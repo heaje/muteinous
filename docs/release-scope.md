@@ -28,3 +28,5 @@ Per-occurrence censorship overrides, manual censor ranges, import/export, transc
 ## Release evidence
 
 Required representative PR safety tests and complete applicable release checks must substantiate source validity, required-edit completeness, PCM/native fidelity, cache/result integrity, native rebuilding, ownership/recovery and Apply restrictions (D160–D161). Never claim automatic game compatibility or full-game censorship from a successful scan/preview alone.
+
+External multimedia and Oodle feasibility investigations ([#64](https://github.com/heaje/muteinous/issues/64), [#65](https://github.com/heaje/muteinous/issues/65)) follow [D168–D171](architecture/decisions.md#approved-external-tool-architecture-2026-11-28). They do not expand the initial-release scope, block the native AST reader (#53), approve dependencies, or authorize game-facing writes or future movie features. Introduce external-tool infrastructure only with actual supported operations.

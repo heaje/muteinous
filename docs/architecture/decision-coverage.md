@@ -186,6 +186,15 @@ PR #43 [run 45863237303](https://github.com/heaje/muteinous/actions/runs/4586323
 
 Issue #52 / PR #59 merged on 2026-11-28 as merge/squash commit `3db77b9bb8b6db38bd62d42910f50d19ec5a9d51`. The reviewed implementation head `27ea843f4d0a945edeacd414be0856893c5c6e87` passed PR-event synthetic-merge [run 46112095723](https://github.com/heaje/muteinous/actions/runs/46112095723): Windows full suite 628 passed and Linux/macOS portable subsets 573 passed each. The final docs-only PR head `6bddd948c43b8cf4564cd45dc83e43bdb88c7e9c` also passed all three required checks in [run 46118025267](https://github.com/heaje/muteinous/actions/runs/46118025267): Windows package and tests, Linux portability, and macOS portability. Linux/macOS CI runs only `pytest.mark.portable` tests. The optional [benchmark methodology tests](../../benchmarks/fingerprinting/test_benchmark_methodology.py) are outside required CI; these CI runs are not benchmark evidence.
 
+## External-tool policy coverage
+
+| Decision | Phase | Status | Issue / PR | Evidence / remaining work |
+| --- | --- | --- | --- | --- |
+| D168 | Cross-cutting | No implementation evidence | [#62](https://github.com/heaje/muteinous/issues/62), [#64](https://github.com/heaje/muteinous/issues/64), [#65](https://github.com/heaje/muteinous/issues/65) | Policy only; actual binary, dependency and rights review outstanding. Existing BLAKE3/frozen-app/native experiment obligations remain. |
+| D169 | Cross-cutting | No implementation evidence | [#64](https://github.com/heaje/muteinous/issues/64), [#65](https://github.com/heaje/muteinous/issues/65) | No production external-tool acquisition, selection or lifecycle implementation approved. |
+| D170 | Cross-cutting | No implementation evidence | [#64](https://github.com/heaje/muteinous/issues/64), [#65](https://github.com/heaje/muteinous/issues/65) | Retained #20 harness is experimental evidence only; production wrappers/execution not established. |
+| D171 | Cross-cutting | No implementation evidence | [#64](https://github.com/heaje/muteinous/issues/64), [#65](https://github.com/heaje/muteinous/issues/65) | Investigations pending; #53 scope unchanged; no production selection or loader approval. |
+
 ## Updating this tracker
 
 The [deferred verification register](../../.agents/current-state.md#deferred-verification) is the cross-task home for outstanding checks transferred from closed implementation issues; issue closure does not change verification status. Experimental branch-only evidence is not main-branch implementation.

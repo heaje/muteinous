@@ -16,6 +16,10 @@ Ownership does not make runtime failures impossible. Validate user-controlled in
 - Use a focused branch and testable PR for each coherent implementation slice. A few meaningful commits or local checkpoints are fine; **squash merge preferred** to avoid noisy permanent history. Parallel agents should avoid editing shared architecture/coordination files simultaneously.
 - PR descriptions: purpose and Issue, affected D-number decisions with actual implementation/verification evidence and unverified parts, scope/exclusions, tests and CI evidence, safety/compatibility implications, and remaining risks. The merger/coordinator reconciles the shared [decision-coverage ledger](architecture/decision-coverage.md) from accepted PR evidence at merge time or promptly afterward; parallel feature branches should not separately maintain the same table. When required checks are in place, review and branch protections should guard merge; don't represent these protections as already configured.
 
+### External dependency review
+
+Apply [D168–D171](architecture/decisions.md#approved-external-tool-architecture-2026-11-28) alongside the project licensing policy. Include actual integration/acquisition/distribution evidence and risk-based transitive/binary review in dependency-introduction or material-change PRs; verify required notices and source/redistribution obligations for actual release artifacts. Keep investigative dependencies and artifacts isolated; the investigation issues are not adoption approval. See [#64](https://github.com/heaje/muteinous/issues/64) and [#65](https://github.com/heaje/muteinous/issues/65).
+
 ### Actionable review findings
 
 For every actionable finding, establish in concise prose:
