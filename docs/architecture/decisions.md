@@ -978,6 +978,22 @@ Keep managed versions in application-owned versioned storage. Notify users of su
 
 Conduct separate early investigations: [#64 multimedia](https://github.com/heaje/muteinous/issues/64) compares standalone FFmpeg/FFprobe, PyAV against an approved LGPL-only FFmpeg build, independent GPL builds and specialized codecs, including actual audio fidelity, resource/concurrency costs, future video/HDR/multitrack/acceleration feasibility, inference dependency implications and licensing/packaging. [#65 Oodle](https://github.com/heaje/muteinous/issues/65) evaluates permissive decompression provenance (including oozextract), independent GPL alternatives, legitimately available local libraries, repak/retoc indirect acquisition and compatible alternative archive compression. Both investigations are independent of #53 and each other after policy reconciliation; isolate experimental artifacts, use permitted fixtures, record exact reproducible evidence and limitations, and obtain separate adoption approval. No specific binary, proprietary download, custom FFmpeg distribution, new production dependency, real game write or loader test is approved. Preserve existing verification gates.
 
+## Approved Issue #53 implementation decisions (2026-11-29)
+
+**Status: Approved by the maintainer for [Issue #53](https://github.com/heaje/muteinous/issues/53); implementation and verification evidence remain separate.** Refines D03, D06, D10–D16, D20, D27–D29, D87–D105 and D132–D139 in the existing M2 sequence; D167–D171 remain applicable.
+
+1. Implement remotely, using the required GitHub Actions checks when a locked local environment is unavailable. Obtain a separate read-only independent review of the exact proposed revision; self-review is not independent review. Maintainer acceptance and merge remain separate.
+2. Begin with evidence-backed native AST stereo signed PCM16; support varying sample rates, frame counts, established loop metadata and supported native block widths. Reject unsupported encodings, channel configurations and structural variants rather than guessing. Use standard-library decoding and the existing PCM foundation; no new external decoder.
+3. Isolate attributable asset failures (unsupported, malformed, inaccessible or unstable); preserve independently verified unaffected results and distinguish incomplete scans from complete scans. Cancellation or interrupted work cannot publish a complete result. No automatic retry or elaborate recovery.
+4. Decode incrementally with bounded temporary memory using the existing PCM block contract; preserve exact samples, precision, sample rate, channel layout and ordering. Validate the decoded stream and source evidence; retain compact scan results, not PCM, temporary audio files or persistent decoded caches.
+5. Each supported standalone AST is initially one native occurrence; internal processing blocks are not segment boundaries. Do not subdivide by silence or assess speech in this slice.
+6. Expose stable segment identities separately from source associations, fingerprints and validity. Retain native encoding, sample rate, channels, representation, exact frame count, derived duration and supported loops, with explicit scan/result validity. No extra analysis statistics or persistence.
+7. Reuse the existing queue, CPU/source-I/O limits, progress, cooperative cancellation, original-context and source verification semantics; no separate pool, scheduler, calibration or automatic optimization.
+8. Complete available automated checks and CI plus separate independent review; preserve unavailable actual-game, external and retained Issue #20 obligations and record exact evidence and limitations. Synthetic format correctness is not evidence of specific game support.
+9. Deliver the approved coherent scope in one PR unless a material conflict requires a separate maintainer decision. No external tools, Ogg, speech analysis, editing/reconstruction, loader testing, persistence, UI, installation or Issues #64–65 work.
+
+This is the first native scan slice, not full initial-release comprehensive speech assessment under D139. D29's compatible-namespace identification and D15's full original/backup resolution must not be inferred from a selected folder or filename. Keep unavailable evidence visible. See [native AST scanning](../ast-scanning.md) for the implemented boundary, limitations and verification procedure.
+
 ## Process rules
 
 - Discuss and settle one substantial architectural decision at a time.

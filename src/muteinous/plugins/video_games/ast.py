@@ -74,7 +74,7 @@ class ASTReader:
             raise UnsupportedAST("Only stereo signed PCM16 AST is supported")
         if header[36:] != bytes(4) + b"\x7f" + bytes(23):
             raise UnsupportedAST("Unverified STRM extension")
-        if not rate or not frames or not first or first % 2:
+        if not rate or not frames or not first or first % 2 or first > frames * 2:
             raise MalformedAST("Invalid STRM rate, frames or block width")
         if flag == 0xFFFF:
             if not 0 <= start < end <= frames:

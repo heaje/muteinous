@@ -10,6 +10,7 @@ from muteinous.plugins.video_games.ast import (
     ASTCancelled,
     ASTReader,
     MalformedAST,
+    UnstableAST,
     UnsupportedAST,
 )
 
@@ -93,6 +94,9 @@ def test_native_block_larger_than_pcm_window() -> None:
         (14, b"\x00\x01", UnsupportedAST),
         (16, bytes(4), MalformedAST),
         (20, b"\xff" * 4, MalformedAST),
+        (24, b"\x00\x00\x00\x02", MalformedAST),
+        (28, b"\x00\x00\x00\x03", MalformedAST),
+        (32, b"\x00\x00\x00\x06", MalformedAST),
         (32, b"\xff" * 4, MalformedAST),
         (40, b"\x01", UnsupportedAST),
         (64, b"NOPE", MalformedAST),
@@ -127,3 +131,33 @@ def test_cancellation_between_windows() -> None:
     cancelled = True
     with pytest.raises(ASTCancelled):
         next(blocks)
+
+
+def test_raw_fingerprint_observer_rejects_changed_second_plane() -> None:
+    raw, _ = fixture([[(1, -2), (3, 4)]])
+
+    class ChangingStream(io.BytesIO):
+        def __init__(self, data: bytes) -> None:
+            super().__init__(data)
+            self.right_reads = 0
+
+        def read(self, size: int = -1, /) -> bytes:
+            if self.tell() == 100:
+                self.right_reads += 1
+                if self.right_reads == 2:
+                    return bytes(len(super().read(size)))
+            return super().read(size)
+
+    stream = ChangingStream(raw)
+    reader = ASTReader(stream, len(raw), observe=lambda data: None)
+    with pytest.raises(UnstableAST):
+        list(reader.blocks())
+
+
+def test_unexpected_trailing_data() -> None:
+    raw, _ = fixture([[(1, 2)]])
+    raw += b"x"
+    raw = raw[:4] + (len(raw) - 64).to_bytes(4, "big") + raw[8:]
+    reader = ASTReader(io.BytesIO(raw), len(raw))
+    with pytest.raises(MalformedAST):
+        list(reader.blocks())

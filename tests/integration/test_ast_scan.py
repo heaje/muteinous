@@ -290,3 +290,28 @@ def test_discovery_probe_does_not_decode(
     candidates = select_folder(tmp_path).candidates
     assert len(candidates) == 1
     assert probe_installation(candidates[0]).ast_signature
+
+
+def test_original_context_rechecked_before_result_publication(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    write_ast(tmp_path / "voice.ast")
+    eligible = True
+    original = ASTReader.blocks
+
+    def check(provider: str, source_id: str, root: Path) -> str | None:
+        if not eligible:
+            return "Original context changed"
+        return originals(provider, source_id, root)
+
+    def invalidate(reader: ASTReader) -> Iterator[bytes]:
+        nonlocal eligible
+        yield from original(reader)
+        eligible = False
+
+    monkeypatch.setattr(ASTReader, "blocks", invalidate)
+    with make_queue(check) as queue:
+        job = submit(queue, tmp_path, ["voice.ast"], check=check)
+        assert queue.drain(5)
+        assert queue.snapshot(job).state == JobState.FAILED
+        assert queue.snapshot(job).result is None
