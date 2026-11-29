@@ -1,11 +1,12 @@
-"""Explicit selected-original AST scans using the existing shared job queue."""
+"""Installation-wide original AST scans using the existing shared job queue."""
 
 import json
 import os
 import stat
 import time
-from collections.abc import Iterable
+from dataclasses import dataclass, field
 from pathlib import Path
+from uuid import uuid4
 
 from muteinous.core.scan import AudioMetadata, ScanFailure, ScanFailureKind, ScanResult
 from muteinous.infrastructure.jobs.queue import (
@@ -27,6 +28,21 @@ from muteinous.models.source import SourceAssetId, SourceFingerprint
 from .ast import ASTCancelled, ASTReader, MalformedAST, UnstableAST, UnsupportedAST
 
 AST_BACKEND = "native-ast"
+
+
+@dataclass(frozen=True, slots=True)
+class ASTNamespace:
+    """Plugin-issued provisional namespace for one verified original context.
+
+    The caller retains this allocation across rescans of that context. No
+    automatic cross-context equivalence is established by this token.
+    """
+
+    provider: str
+    source_id: str
+    content_id: str = field(
+        default_factory=lambda: f"ast-provisional:{uuid4()}", init=False
+    )
 
 
 def validate_ast_scan_plan(plan: JobPlan, check_original: OriginalCheck) -> str | None:
@@ -58,7 +74,7 @@ def _ordinary(path: Path, *, directory: bool) -> None:
         raise OSError("Not an ordinary source path")
 
 
-def _source_path(root: Path, relative: Path) -> Path:
+def _source_path(root: Path, relative: Path, *, directory: bool = False) -> Path:
     if relative.is_absolute() or relative.anchor or not relative.parts:
         raise OSError("Asset path must be relative to the original root")
     if ".." in relative.parts or any("\x00" in part for part in relative.parts):
@@ -69,7 +85,7 @@ def _source_path(root: Path, relative: Path) -> Path:
         if os.name == "nt" and os.path.isreserved(part):
             raise OSError("Reserved source path")
         path = path / part
-        _ordinary(path, directory=index < len(relative.parts) - 1)
+        _ordinary(path, directory=directory or index < len(relative.parts) - 1)
     try:
         path.resolve(strict=True).relative_to(root.resolve(strict=True))
     except (ValueError, RuntimeError) as error:
@@ -77,33 +93,113 @@ def _source_path(root: Path, relative: Path) -> Path:
     return path
 
 
+def _enumerate_ast(
+    root: Path, context: JobContext, failures: dict[str, ScanFailure]
+) -> list[Path]:
+    """Inventory ordinary standalone candidates by extension or STRM signature."""
+    pending = [Path()]
+    selected: list[Path] = []
+    examined = 0
+    last_report = time.monotonic()
+    context.report(Progress(stage="Enumerating AST", stage_count=WorkCount(0)))
+
+    def check() -> None:
+        if context.cancelled:
+            raise ASTCancelled("AST enumeration cancelled")
+
+    def failed(relative: Path, error: OSError) -> None:
+        kind = (
+            ScanFailureKind.UNSTABLE
+            if isinstance(error, UnstableSourceError)
+            else ScanFailureKind.INACCESSIBLE
+        )
+        failures[relative.as_posix()] = ScanFailure(kind, str(error))
+
+    while pending:
+        check()
+        directory = pending.pop()
+        try:
+            if directory.parts:
+                path = _source_path(root, directory, directory=True)
+            else:
+                _ordinary(root, directory=True)
+                path = root
+            with os.scandir(path) as entries:
+                for entry in entries:
+                    check()
+                    relative = directory / entry.name
+                    examined += 1
+                    now = time.monotonic()
+                    if now - last_report >= 0.25:
+                        context.report(
+                            Progress(
+                                stage="Enumerating AST",
+                                activity=relative.as_posix(),
+                                stage_count=WorkCount(examined),
+                            ),
+                            meaningful=True,
+                        )
+                        last_report = now
+                    try:
+                        info = entry.stat(follow_symlinks=False)
+                        if getattr(info, "st_file_attributes", 0) & 0x400:
+                            raise OSError("Reparse point is outside scan boundary")
+                        if stat.S_ISDIR(info.st_mode):
+                            pending.append(relative)
+                        elif stat.S_ISREG(info.st_mode):
+                            if relative.suffix.casefold() == ".ast":
+                                selected.append(relative)
+                            else:
+                                candidate = _source_path(root, relative)
+                                with open_stable_source(candidate) as (stream, _):
+                                    magic = stream.read(4)
+                                _source_path(root, relative)
+                                if magic == b"STRM":
+                                    selected.append(relative)
+                        else:
+                            raise OSError("Not an ordinary source path")
+                    except OSError as error:
+                        failed(relative, error)
+        except OSError as error:
+            failed(directory, error)
+    check()
+    context.report(
+        Progress(
+            stage="Enumerating AST",
+            stage_count=WorkCount(examined),
+            overall_count=WorkCount(0, len(selected), reliable=not failures),
+        ),
+        meaningful=True,
+    )
+    # Use actual directory-entry spellings, never case-folded Path equality.
+    return sorted(selected, key=lambda relative: relative.as_posix())
+
+
 def submit_ast_scan(
     queue: JobQueue,
     *,
-    provider: str,
-    source_id: str,
-    content_id: str,
+    namespace: ASTNamespace,
     root: Path,
-    relative_paths: Iterable[Path],
     check_original: OriginalCheck,
 ) -> str:
-    """Scan a frozen selection of candidate standalone AST originals.
+    """Inventory and scan standalone AST originals in the selected installation.
 
-    The caller must establish original provenance for the actual selection
-    and a compatible occurrence namespace; neither is inferred from paths.
-    Relative native paths identify occurrences within that namespace. No
-    discovery, backup resolution, speech assessment or persistence runs here.
-    A completed job may return an incomplete scan; cancelled jobs publish no
-    result. Completeness covers only the selected candidates.
+    Retain the plugin-issued namespace for the same verified original context.
+    The caller must establish original provenance; the scan never infers it
+    from a path. No cross-installation equivalence, backup resolution, speech
+    assessment or persistence runs here. Cancellation publishes no result.
     """
     root = root.absolute()
-    selected = tuple(dict.fromkeys(relative_paths))
     plan = JobPlan(
-        provider,
+        namespace.provider,
         AST_BACKEND,
         SOURCE_RESOURCES,
         json.dumps(
-            {"source_id": source_id, "content_id": content_id, "root": str(root)}
+            {
+                "source_id": namespace.source_id,
+                "content_id": namespace.content_id,
+                "root": str(root),
+            }
         ),
     )
 
@@ -116,6 +212,8 @@ def submit_ast_scan(
         dependencies: dict[str, frozenset[SourceAssetId]] = {}
         fingerprints: dict[SourceAssetId, SourceFingerprint] = {}
         failures: dict[SourceAssetId, ScanFailure] = {}
+        enumeration_failures: dict[str, ScanFailure] = {}
+        selected = _enumerate_ast(root, context, enumeration_failures)
         total = len(selected)
         for index, relative in enumerate(selected):
             if context.cancelled:
@@ -131,7 +229,7 @@ def submit_ast_scan(
                         activity=str(asset),
                         stage_count=WorkCount(count),
                         overall_count=WorkCount(
-                            index + int(done), total, reliable=True
+                            index + int(done), total, reliable=not enumeration_failures
                         ),
                     ),
                     meaningful=done or count > 0,
@@ -189,13 +287,14 @@ def submit_ast_scan(
         if reason is not None:
             raise ValueError(reason)
         return ScanResult(
-            content_id,
-            source_id,
+            namespace.content_id,
+            namespace.source_id,
             tuple(segments),
             audio,
             dependencies,
             fingerprints,
             failures,
+            enumeration_failures,
         )
 
     return queue.submit(plan, run)

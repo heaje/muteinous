@@ -35,7 +35,7 @@ class AudioMetadata:
 
 @dataclass(frozen=True, slots=True)
 class ScanResult:
-    """Evidence for the requested asset selection, not all game content.
+    """Evidence for the supported native scan, not all game content.
 
     Only fully decoded, worker-verified occurrences appear in these mappings.
     Matching identities do not establish freshness on later use. The source
@@ -49,7 +49,8 @@ class ScanResult:
     dependencies: SegmentAssets
     fingerprints: AssetFingerprints
     failures: Mapping[SourceAssetId, ScanFailure]
+    enumeration_failures: Mapping[str, ScanFailure]
 
     @property
     def complete(self) -> bool:
-        return not self.failures
+        return not self.failures and not self.enumeration_failures

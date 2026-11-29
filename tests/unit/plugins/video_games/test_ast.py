@@ -75,7 +75,14 @@ class BoundedStream(io.BytesIO):
 
 
 def test_native_block_larger_than_pcm_window() -> None:
-    raw, expected = fixture([[(23, -400)] * (BLOCK_FRAMES * 3 + 1)])
+    width = BLOCK_FRAMES * 3 + 1
+    samples = [
+        ((index * 17) % 65536 - 32768, (index * 31 + 123) % 65536 - 32768)
+        for index in range(2 * width + 7)
+    ]
+    raw, expected = fixture(
+        [samples[:width], samples[width : 2 * width], samples[2 * width :]]
+    )
     observed = bytearray()
     reader = ASTReader(BoundedStream(raw), len(raw), observe=observed.extend)
     blocks = list(reader.blocks())
@@ -119,6 +126,16 @@ def test_truncated(cut: int) -> None:
     raw, _ = fixture([[(1, -2), (3, 4)]])
     with pytest.raises(MalformedAST):
         reader = ASTReader(io.BytesIO(raw[:cut]), len(raw))
+        list(reader.blocks())
+
+
+@pytest.mark.parametrize("cut", [65, 100, 105, 139])
+def test_internal_truncation_with_matching_outer_extent(cut: int) -> None:
+    raw, _ = fixture([[(1, -2), (3, 4)], [(5, -6)]])
+    raw = raw[:cut]
+    raw = raw[:4] + (len(raw) - 64).to_bytes(4, "big") + raw[8:]
+    with pytest.raises(MalformedAST):
+        reader = ASTReader(BoundedStream(raw), len(raw))
         list(reader.blocks())
 
 

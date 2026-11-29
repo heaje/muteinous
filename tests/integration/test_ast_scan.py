@@ -2,6 +2,7 @@
 
 import os
 import struct
+import subprocess
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -20,10 +21,12 @@ from muteinous.infrastructure.sources.scheduled import (
 )
 from muteinous.models.segment import SegmentKey
 from muteinous.models.source import SourceAssetId
+from muteinous.plugins.video_games import scan
 from muteinous.plugins.video_games.ast import ASTReader
 from muteinous.plugins.video_games.discovery import probe_installation, select_folder
 from muteinous.plugins.video_games.scan import (
     AST_BACKEND,
+    ASTNamespace,
     submit_ast_scan,
     validate_ast_scan_plan,
 )
@@ -51,7 +54,11 @@ def write_ast(path: Path, left: int = -123, *, codec: int = 1) -> bytes:
 
 
 def originals(provider: str, source_id: str, root: Path) -> str | None:
-    if provider == "video-games" and source_id == "known-originals" and root.is_dir():
+    if (
+        provider == "video-games"
+        and source_id in {"known-originals", "other-originals"}
+        and root.is_dir()
+    ):
         return None
     return "Unverified original context"
 
@@ -79,18 +86,14 @@ def make_queue(
 def submit(
     queue: JobQueue,
     root: Path,
-    paths: list[str],
     *,
-    content_id: str = "synthetic-compatible-content",
+    namespace: ASTNamespace | None = None,
     check: OriginalCheck = originals,
 ) -> str:
     return submit_ast_scan(
         queue,
-        provider="video-games",
-        source_id="known-originals",
-        content_id=content_id,
+        namespace=namespace or ASTNamespace("video-games", "known-originals"),
         root=root,
-        relative_paths=[Path(path) for path in paths],
         check_original=check,
     )
 
@@ -117,17 +120,7 @@ def test_scan_is_explicit_compact_read_only_and_isolates_errors(
         (tmp_path / name).replace(root / name)
 
     with make_queue() as queue:
-        job = submit(
-            queue,
-            root,
-            [
-                "valid.ast",
-                "unsupported.ast",
-                "bad.ast",
-                "missing.ast",
-                "../outside/external.ast",
-            ],
-        )
+        job = submit(queue, root)
         scanned = result(queue, job)
         assert not scanned.complete
         assert len(scanned.segments) == 1
@@ -148,16 +141,12 @@ def test_scan_is_explicit_compact_read_only_and_isolates_errors(
         } == {
             "unsupported.ast": ScanFailureKind.UNSUPPORTED,
             "bad.ast": ScanFailureKind.MALFORMED,
-            "missing.ast": ScanFailureKind.INACCESSIBLE,
-            "../outside/external.ast": ScanFailureKind.INACCESSIBLE,
         }
         assert queue.snapshot(job).progress.overall_count is not None
         assert queue.snapshot(job).progress.overall_count == WorkCount(
-            5, 5, reliable=True
+            3, 3, reliable=True
         )
-        complete = result(queue, submit(queue, root, ["valid.ast"]))
-        assert complete.complete
-        assert complete.segments == scanned.segments
+        assert not scanned.enumeration_failures
     assert (root / "valid.ast").read_bytes() == original
     assert (tmp_path / "outside" / "external.ast").read_bytes() == outside
     assert sorted(path.name for path in root.iterdir()) == [
@@ -176,21 +165,144 @@ def test_identity_is_relative_and_separate_from_content_validity(
     second.mkdir()
     write_ast(first / "voice.ast")
     write_ast(second / "voice.ast")
+    first_namespace = ASTNamespace("video-games", "known-originals")
+    second_namespace = ASTNamespace("video-games", "other-originals")
     with make_queue() as queue:
-        original = result(queue, submit(queue, first, ["voice.ast"]))
-        copied = result(queue, submit(queue, second, ["voice.ast"]))
+        original = result(queue, submit(queue, first, namespace=first_namespace))
+        copied = result(queue, submit(queue, second, namespace=second_namespace))
         write_ast(second / "voice.ast", left=52)
-        changed = result(queue, submit(queue, second, ["voice.ast"]))
-        unrelated = result(
-            queue,
-            submit(queue, second, ["voice.ast"], content_id="different-content"),
-        )
+        changed = result(queue, submit(queue, second, namespace=second_namespace))
     assert original.segments == copied.segments == changed.segments
     assert original.fingerprints == copied.fingerprints
     assert changed.fingerprints != original.fingerprints
+    assert original.content_id != copied.content_id == changed.content_id
+    assert original.source_id != copied.source_id
     assert SegmentKey(original.content_id, original.segments[0].id) != SegmentKey(
-        unrelated.content_id, unrelated.segments[0].id
+        copied.content_id, copied.segments[0].id
     )
+
+
+def test_inventory_finds_nested_and_signature_only_candidates(tmp_path: Path) -> None:
+    nested = tmp_path / "levels" / "one" / "two" / "three"
+    nested.mkdir(parents=True)
+    write_ast(nested / "Voice.AST")
+    write_ast(tmp_path / "stream.bin")
+    (tmp_path / "not_audio.bin").write_bytes(b"other")
+    namespace = ASTNamespace("video-games", "known-originals")
+    with make_queue() as queue:
+        scanned = result(queue, submit(queue, tmp_path, namespace=namespace))
+        repeated = result(queue, submit(queue, tmp_path, namespace=namespace))
+    assert scanned.complete and repeated.complete
+    assert scanned.content_id == repeated.content_id
+    assert scanned.segments == repeated.segments
+    assert set(scanned.fingerprints) == {
+        SourceAssetId("levels/one/two/three/Voice.AST"),
+        SourceAssetId("stream.bin"),
+    }
+
+
+def test_inventory_preserves_native_name_spelling(tmp_path: Path) -> None:
+    root = tmp_path / "Game"
+    root.mkdir()
+    write_ast(root / "Voice.ast")
+    expected = {SourceAssetId("Voice.ast")}
+    other = root / "VOICE.AST"
+    if not other.exists():
+        write_ast(other)
+        expected.add(SourceAssetId("VOICE.AST"))
+    alias = tmp_path / "GAME"
+    namespace = ASTNamespace("video-games", "known-originals")
+    with make_queue() as queue:
+        first = result(queue, submit(queue, root, namespace=namespace))
+        second = result(
+            queue,
+            submit(queue, alias if alias.exists() else root, namespace=namespace),
+        )
+    assert first.complete and second.complete
+    assert set(first.fingerprints) == set(second.fingerprints) == expected
+    assert first.segments == second.segments
+
+
+def test_inventory_refuses_linked_directory(tmp_path: Path) -> None:
+    root = tmp_path / "game"
+    root.mkdir()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    write_ast(outside / "external.ast")
+    write_ast(root / "valid.ast")
+    link = root / "linked"
+    if os.name == "nt":
+        subprocess.run(
+            ["cmd", "/c", "mklink", "/J", str(link), str(outside)],
+            check=True,
+            capture_output=True,
+        )
+    else:
+        link.symlink_to(outside, target_is_directory=True)
+    with make_queue() as queue:
+        scanned = result(queue, submit(queue, root))
+    assert not scanned.complete
+    assert scanned.enumeration_failures["linked"].kind == ScanFailureKind.INACCESSIBLE
+    assert set(scanned.fingerprints) == {SourceAssetId("valid.ast")}
+    assert not scanned.failures
+
+
+def test_enumeration_failure_preserves_unaffected_candidates(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    inaccessible = tmp_path / "inaccessible"
+    inaccessible.mkdir()
+    write_ast(inaccessible / "unknown.ast")
+    write_ast(tmp_path / "valid.ast")
+    ordinary = scan._ordinary
+
+    def deny(path: Path, *, directory: bool) -> None:
+        if path == inaccessible:
+            raise PermissionError("Cannot access directory")
+        ordinary(path, directory=directory)
+
+    monkeypatch.setattr(scan, "_ordinary", deny)
+    with make_queue() as queue:
+        scanned = result(queue, submit(queue, tmp_path))
+    assert not scanned.complete
+    assert scanned.enumeration_failures["inaccessible"].kind == (
+        ScanFailureKind.INACCESSIBLE
+    )
+    assert set(scanned.fingerprints) == {SourceAssetId("valid.ast")}
+    assert not scanned.failures
+
+
+def test_cancellation_during_enumeration(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "signature-check.bin").write_bytes(b"other")
+    entered, release = Event(), Event()
+    source_path = scan._source_path
+
+    def blocked(root: Path, relative: Path, *, directory: bool = False) -> Path:
+        entered.set()
+        assert release.wait(5)
+        return source_path(root, relative, directory=directory)
+
+    monkeypatch.setattr(scan, "_source_path", blocked)
+    with make_queue() as queue:
+        job = submit(queue, tmp_path)
+        try:
+            assert entered.wait(5)
+            assert queue.cancel(job)
+            assert queue.snapshot(job).physical_running
+        finally:
+            release.set()
+        assert queue.drain(5)
+        assert queue.snapshot(job).state == JobState.CANCELLED
+        assert queue.snapshot(job).result is None
+
+
+def test_empty_inventory_is_complete(tmp_path: Path) -> None:
+    with make_queue() as queue:
+        scanned = result(queue, submit(queue, tmp_path))
+    assert scanned.complete
+    assert not scanned.segments
 
 
 def test_detectable_source_change_rejects_only_affected_asset(
@@ -216,7 +328,7 @@ def test_detectable_source_change_rejects_only_affected_asset(
 
     monkeypatch.setattr(ASTReader, "blocks", changed)
     with make_queue() as queue:
-        scanned = result(queue, submit(queue, tmp_path, ["changing.ast", "stable.ast"]))
+        scanned = result(queue, submit(queue, tmp_path))
     assert not scanned.complete
     assert (
         scanned.failures[SourceAssetId("changing.ast")].kind == ScanFailureKind.UNSTABLE
@@ -233,7 +345,7 @@ def test_scan_waits_for_shared_resources(tmp_path: Path, resource: str) -> None:
         try:
             queue.submit(plan(resource), blocker)
             assert blocker.entered.wait(5)
-            job = submit(queue, tmp_path, ["voice.ast"])
+            job = submit(queue, tmp_path)
             eventually(lambda: queue.snapshot(job).detail == f"Waiting for: {resource}")
             assert queue.snapshot(job).state == JobState.QUEUED
         finally:
@@ -255,7 +367,7 @@ def test_cancellation_disallows_late_result(
 
     monkeypatch.setattr(ASTReader, "blocks", blocked)
     with make_queue() as queue:
-        job = submit(queue, tmp_path, ["voice.ast"])
+        job = submit(queue, tmp_path)
         try:
             assert entered.wait(5)
             assert queue.cancel(job)
@@ -276,7 +388,7 @@ def test_original_context_refusal(tmp_path: Path) -> None:
         return "Original provenance unavailable"
 
     with make_queue(refuse) as queue:
-        job = submit(queue, tmp_path, ["voice.ast"], check=refuse)
+        job = submit(queue, tmp_path, check=refuse)
         assert queue.drain(5)
         assert queue.snapshot(job).state == JobState.NEEDS_ATTENTION
         assert queue.snapshot(job).result is None
@@ -315,7 +427,7 @@ def test_original_context_rechecked_before_result_publication(
 
     monkeypatch.setattr(ASTReader, "blocks", invalidate)
     with make_queue(check) as queue:
-        job = submit(queue, tmp_path, ["voice.ast"], check=check)
+        job = submit(queue, tmp_path, check=check)
         assert queue.drain(5)
         assert queue.snapshot(job).state == JobState.FAILED
         assert queue.snapshot(job).result is None
