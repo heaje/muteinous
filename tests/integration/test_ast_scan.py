@@ -3,6 +3,7 @@
 import os
 import struct
 from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from threading import Event
 
@@ -39,9 +40,7 @@ def write_ast(path: Path, left: int = -123, *, codec: int = 1) -> bytes:
         + struct.pack(">hhhh", left, 32767, -32768, 42)
     )
     native = (
-        struct.pack(
-            ">4sI4H5I", b"STRM", len(body), codec, 16, 2, 0, 8000, 2, 0, 2, 4
-        )
+        struct.pack(">4sI4H5I", b"STRM", len(body), codec, 16, 2, 0, 8000, 2, 0, 2, 4)
         + bytes(4)
         + b"\x7f"
         + bytes(23)
@@ -57,10 +56,11 @@ def originals(provider: str, source_id: str, root: Path) -> str | None:
     return "Unverified original context"
 
 
+@contextmanager
 def make_queue(
     check: OriginalCheck = originals, *, cpu: int = 1, source_io: int = 1
-) -> JobQueue:
-    return JobQueue(
+) -> Iterator[JobQueue]:
+    queue = JobQueue(
         source_verification_capacities({"cpu": cpu, "source-io": source_io}),
         lambda submitted: (
             validate_ast_scan_plan(submitted, check)
@@ -70,6 +70,10 @@ def make_queue(
             else None
         ),
     )
+    try:
+        yield queue
+    finally:
+        queue.close()
 
 
 def submit(
@@ -163,7 +167,9 @@ def test_scan_is_explicit_compact_read_only_and_isolates_errors(
     ]
 
 
-def test_identity_is_relative_and_separate_from_content_validity(tmp_path: Path) -> None:
+def test_identity_is_relative_and_separate_from_content_validity(
+    tmp_path: Path,
+) -> None:
     first = tmp_path / "first"
     second = tmp_path / "second"
     first.mkdir()
@@ -210,9 +216,7 @@ def test_detectable_source_change_rejects_only_affected_asset(
 
     monkeypatch.setattr(ASTReader, "blocks", changed)
     with make_queue() as queue:
-        scanned = result(
-            queue, submit(queue, tmp_path, ["changing.ast", "stable.ast"])
-        )
+        scanned = result(queue, submit(queue, tmp_path, ["changing.ast", "stable.ast"]))
     assert not scanned.complete
     assert (
         scanned.failures[SourceAssetId("changing.ast")].kind == ScanFailureKind.UNSTABLE

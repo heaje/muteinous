@@ -163,7 +163,9 @@ def submit_ast_scan(
                 try:
                     _source_path(root, relative)
                 except OSError as error:
-                    raise UnstableSourceError("Source path changed during scan") from error
+                    raise UnstableSourceError(
+                        "Source path changed during scan"
+                    ) from error
             except UnsupportedAST as error:
                 failures[asset] = ScanFailure(ScanFailureKind.UNSUPPORTED, str(error))
             except MalformedAST as error:
