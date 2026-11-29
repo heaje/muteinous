@@ -48,6 +48,10 @@ Create directories and modules only as functionality arrives; this tree is illus
 
 In general, models must not import infrastructure, UI or game adapters; core must not depend on concrete game formats or OS internals; plugins use only necessary shared models/contracts/core functions; the installer validates independently rather than trusting plugin paths or plans. See D160 for finer responsibility and exception details.
 
+## External tools
+
+Follow [D168–D171](decisions.md#approved-external-tool-architecture-2026-11-28). Add shared infrastructure for actual acquisition/resolution/execution needs and narrow tool-specific wrappers only as supported operations arrive. Native adapters retain format interpretation and output validation; use the existing shared job and installer boundaries. Do not add speculative tool registries, codec APIs or movie scaffolding.
+
 ## Video-game plugin growth
 
 Start flat. Split into `discovery/` (launcher candidates), `scanning/` (source evidence, identities and links), `native/` (reusable format detection/extraction/rebuilding/validation), and `reconstruction/` (group required native edits, stage/validate, propose plan) only when real complexity justifies it. Native adapters are internal implementation pieces, **not** independent content plugins or second SDKs.
