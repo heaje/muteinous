@@ -69,8 +69,8 @@ def test_exact_pcm(rate: int, loop: tuple[int, int] | None) -> None:
 
 
 class BoundedStream(io.BytesIO):
-    def read(self, size: int = -1, /) -> bytes:
-        assert 0 <= size <= 2 * BLOCK_FRAMES
+    def read(self, size: int | None = -1, /) -> bytes:
+        assert size is not None and 0 <= size <= 2 * BLOCK_FRAMES
         return super().read(size)
 
 
@@ -141,7 +141,7 @@ def test_raw_fingerprint_observer_rejects_changed_second_plane() -> None:
             super().__init__(data)
             self.right_reads = 0
 
-        def read(self, size: int = -1, /) -> bytes:
+        def read(self, size: int | None = -1, /) -> bytes:
             if self.tell() == 100:
                 self.right_reads += 1
                 if self.right_reads == 2:

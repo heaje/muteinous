@@ -4,8 +4,8 @@ import os
 import stat
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
+from io import FileIO
 from pathlib import Path
-from typing import BinaryIO
 
 from blake3 import blake3
 
@@ -59,7 +59,7 @@ class SourceHasher:
 
 
 @contextmanager
-def open_stable_source(path: Path) -> Iterator[tuple[BinaryIO, int]]:
+def open_stable_source(path: Path) -> Iterator[tuple[FileIO, int]]:
     """Read an established original and reject detectable source changes.
 
     This is not a snapshot or an original-source resolver. Check the opened
