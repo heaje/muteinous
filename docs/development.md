@@ -18,7 +18,7 @@ Ownership does not make runtime failures impossible. Validate user-controlled in
 
 ### External dependency review
 
-Apply [D168–D171](architecture/decisions.md#approved-external-tool-architecture-2026-11-28) alongside the project licensing policy. Include actual integration/acquisition/distribution evidence and risk-based transitive/binary review in dependency-introduction or material-change PRs; verify required notices and source/redistribution obligations for actual release artifacts. Keep investigative dependencies and artifacts isolated; the investigation issues are not adoption approval. See [#64](https://github.com/heaje/muteinous/issues/64) and [#65](https://github.com/heaje/muteinous/issues/65).
+Apply [D168–D171](architecture/decisions.md#approved-external-tool-architecture-2026-11-28) alongside [D167](architecture/decisions.md#d167--license-muteinous-under-apache-20) and the [licensing guidance](licensing.md). Include actual integration/acquisition/distribution evidence and risk-based transitive/binary review in dependency-introduction or material-change PRs; verify required notices and source/redistribution obligations for actual release artifacts. Keep investigative dependencies and artifacts isolated; the investigation issues are not adoption approval. See [#64](https://github.com/heaje/muteinous/issues/64) and [#65](https://github.com/heaje/muteinous/issues/65).
 
 ### Actionable review findings
 
