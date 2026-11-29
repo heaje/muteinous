@@ -23,6 +23,8 @@ from muteinous.infrastructure.sources.scheduled import SOURCE_RESOURCES, Origina
 from muteinous.models.segment import Segment
 from muteinous.models.source import SourceAssetId, SourceFingerprint
 from muteinous.plugins.video_games.formats.audio.ast import (
+    AST_SIGNATURE,
+    AST_SUFFIX,
     ASTCancelled,
     ASTReader,
     MalformedAST,
@@ -30,7 +32,7 @@ from muteinous.plugins.video_games.formats.audio.ast import (
     UnsupportedAST,
 )
 from muteinous.plugins.video_games.scanning.inventory import (
-    enumerate_ast,
+    enumerate_candidates,
     source_path,
 )
 
@@ -112,7 +114,13 @@ def submit_ast_scan(
         fingerprints: dict[SourceAssetId, SourceFingerprint] = {}
         failures: dict[SourceAssetId, ScanFailure] = {}
         enumeration_failures: dict[str, ScanFailure] = {}
-        selected = enumerate_ast(root, context, enumeration_failures)
+        selected = enumerate_candidates(
+            root,
+            context,
+            enumeration_failures,
+            suffixes=frozenset({AST_SUFFIX}),
+            signature=AST_SIGNATURE,
+        )
         total = len(selected)
         for index, relative in enumerate(selected):
             if context.cancelled:

@@ -1,4 +1,4 @@
-"""Safe installation inventory and source-path boundary checks for AST scans."""
+"""Safe installation inventory and source-path boundary checks for scans."""
 
 import os
 import stat
@@ -11,7 +11,10 @@ from muteinous.infrastructure.sources.fingerprints import (
     UnstableSourceError,
     open_stable_source,
 )
-from muteinous.plugins.video_games.formats.audio.ast import ASTCancelled
+
+
+class ScanCancelled(RuntimeError):
+    """The scan was cancelled; no result may be published."""
 
 
 def ordinary_path(path: Path, *, directory: bool) -> None:
@@ -40,19 +43,27 @@ def source_path(root: Path, relative: Path, *, directory: bool = False) -> Path:
     return path
 
 
-def enumerate_ast(
-    root: Path, context: JobContext, failures: dict[str, ScanFailure]
+def enumerate_candidates(
+    root: Path,
+    context: JobContext,
+    failures: dict[str, ScanFailure],
+    *,
+    suffixes: frozenset[str],
+    signature: bytes,
 ) -> list[Path]:
-    """Inventory ordinary standalone candidates by extension or STRM signature."""
+    """Inventory ordinary standalone candidates by suffix or leading signature.
+
+    Callers must provide casefolded suffixes.
+    """
     pending = [Path()]
     selected: list[Path] = []
     examined = 0
     last_report = time.monotonic()
-    context.report(Progress(stage="Enumerating AST", stage_count=WorkCount(0)))
+    context.report(Progress(stage="Enumerating candidates", stage_count=WorkCount(0)))
 
     def check() -> None:
         if context.cancelled:
-            raise ASTCancelled("AST enumeration cancelled")
+            raise ScanCancelled("Scan enumeration cancelled")
 
     def failed(relative: Path, error: OSError) -> None:
         kind = (
@@ -80,7 +91,7 @@ def enumerate_ast(
                     if now - last_report >= 0.25:
                         context.report(
                             Progress(
-                                stage="Enumerating AST",
+                                stage="Enumerating candidates",
                                 activity=relative.as_posix(),
                                 stage_count=WorkCount(examined),
                             ),
@@ -94,14 +105,14 @@ def enumerate_ast(
                         if stat.S_ISDIR(info.st_mode):
                             pending.append(relative)
                         elif stat.S_ISREG(info.st_mode):
-                            if relative.suffix.casefold() == ".ast":
+                            if relative.suffix.casefold() in suffixes:
                                 selected.append(relative)
                             else:
                                 candidate = source_path(root, relative)
                                 with open_stable_source(candidate) as (stream, _):
-                                    magic = stream.read(4)
+                                    magic = stream.read(len(signature))
                                 source_path(root, relative)
-                                if magic == b"STRM":
+                                if magic == signature:
                                     selected.append(relative)
                         else:
                             raise OSError("Not an ordinary source path")
@@ -112,7 +123,7 @@ def enumerate_ast(
     check()
     context.report(
         Progress(
-            stage="Enumerating AST",
+            stage="Enumerating candidates",
             stage_count=WorkCount(examined),
             overall_count=WorkCount(0, len(selected), reliable=not failures),
         ),

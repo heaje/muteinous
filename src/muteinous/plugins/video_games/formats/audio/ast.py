@@ -9,6 +9,10 @@ from typing import BinaryIO
 from muteinous.core.audio.pcm import BLOCK_FRAMES, PCMFormat, checked_blocks
 
 
+AST_SUFFIX = ".ast"
+AST_SIGNATURE = b"STRM"
+
+
 class MalformedAST(ValueError):
     """The supported structure is invalid or incomplete."""
 
@@ -66,7 +70,7 @@ class ASTReader:
             end,
             first,
         ) = struct.unpack_from(">4sI4H5I", header)
-        if magic != b"STRM":
+        if magic != AST_SIGNATURE:
             raise MalformedAST("Invalid STRM signature")
         if body != size - 64:
             raise MalformedAST("STRM length differs from source size")
