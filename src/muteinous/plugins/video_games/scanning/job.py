@@ -1,8 +1,6 @@
-"""Installation-wide original AST scans using the existing shared job queue."""
+"""Scheduled AST scan job and provisional namespace coordination."""
 
 import json
-import os
-import stat
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -24,8 +22,17 @@ from muteinous.infrastructure.sources.fingerprints import (
 from muteinous.infrastructure.sources.scheduled import SOURCE_RESOURCES, OriginalCheck
 from muteinous.models.segment import Segment
 from muteinous.models.source import SourceAssetId, SourceFingerprint
-
-from .ast import ASTCancelled, ASTReader, MalformedAST, UnstableAST, UnsupportedAST
+from muteinous.plugins.video_games.formats.audio.ast import (
+    ASTCancelled,
+    ASTReader,
+    MalformedAST,
+    UnstableAST,
+    UnsupportedAST,
+)
+from muteinous.plugins.video_games.scanning.inventory import (
+    enumerate_ast,
+    source_path,
+)
 
 AST_BACKEND = "native-ast"
 
@@ -67,114 +74,6 @@ def validate_ast_scan_plan(plan: JobPlan, check_original: OriginalCheck) -> str 
     return check_original(plan.provider, source_id, path)
 
 
-def _ordinary(path: Path, *, directory: bool) -> None:
-    info = path.lstat()
-    expected = stat.S_ISDIR if directory else stat.S_ISREG
-    if not expected(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400:
-        raise OSError("Not an ordinary source path")
-
-
-def _source_path(root: Path, relative: Path, *, directory: bool = False) -> Path:
-    if relative.is_absolute() or relative.anchor or not relative.parts:
-        raise OSError("Asset path must be relative to the original root")
-    if ".." in relative.parts or any("\x00" in part for part in relative.parts):
-        raise OSError("Asset path traverses outside the original root")
-    _ordinary(root, directory=True)
-    path = root
-    for index, part in enumerate(relative.parts):
-        if os.name == "nt" and os.path.isreserved(part):
-            raise OSError("Reserved source path")
-        path = path / part
-        _ordinary(path, directory=directory or index < len(relative.parts) - 1)
-    try:
-        path.resolve(strict=True).relative_to(root.resolve(strict=True))
-    except (ValueError, RuntimeError) as error:
-        raise OSError("Invalid original source path") from error
-    return path
-
-
-def _enumerate_ast(
-    root: Path, context: JobContext, failures: dict[str, ScanFailure]
-) -> list[Path]:
-    """Inventory ordinary standalone candidates by extension or STRM signature."""
-    pending = [Path()]
-    selected: list[Path] = []
-    examined = 0
-    last_report = time.monotonic()
-    context.report(Progress(stage="Enumerating AST", stage_count=WorkCount(0)))
-
-    def check() -> None:
-        if context.cancelled:
-            raise ASTCancelled("AST enumeration cancelled")
-
-    def failed(relative: Path, error: OSError) -> None:
-        kind = (
-            ScanFailureKind.UNSTABLE
-            if isinstance(error, UnstableSourceError)
-            else ScanFailureKind.INACCESSIBLE
-        )
-        failures[relative.as_posix()] = ScanFailure(kind, str(error))
-
-    while pending:
-        check()
-        directory = pending.pop()
-        try:
-            if directory.parts:
-                path = _source_path(root, directory, directory=True)
-            else:
-                _ordinary(root, directory=True)
-                path = root
-            with os.scandir(path) as entries:
-                for entry in entries:
-                    check()
-                    relative = directory / entry.name
-                    examined += 1
-                    now = time.monotonic()
-                    if now - last_report >= 0.25:
-                        context.report(
-                            Progress(
-                                stage="Enumerating AST",
-                                activity=relative.as_posix(),
-                                stage_count=WorkCount(examined),
-                            ),
-                            meaningful=True,
-                        )
-                        last_report = now
-                    try:
-                        info = entry.stat(follow_symlinks=False)
-                        if getattr(info, "st_file_attributes", 0) & 0x400:
-                            raise OSError("Reparse point is outside scan boundary")
-                        if stat.S_ISDIR(info.st_mode):
-                            pending.append(relative)
-                        elif stat.S_ISREG(info.st_mode):
-                            if relative.suffix.casefold() == ".ast":
-                                selected.append(relative)
-                            else:
-                                candidate = _source_path(root, relative)
-                                with open_stable_source(candidate) as (stream, _):
-                                    magic = stream.read(4)
-                                _source_path(root, relative)
-                                if magic == b"STRM":
-                                    selected.append(relative)
-                        else:
-                            raise OSError("Not an ordinary source path")
-                    except OSError as error:
-                        failed(relative, error)
-        except OSError as error:
-            failed(directory, error)
-    check()
-    context.report(
-        Progress(
-            stage="Enumerating AST",
-            stage_count=WorkCount(examined),
-            overall_count=WorkCount(0, len(selected), reliable=not failures),
-        ),
-        meaningful=True,
-    )
-    # Use actual directory-entry spellings, never case-folded Path equality.
-    return sorted(selected, key=lambda relative: relative.as_posix())
-
-
 def submit_ast_scan(
     queue: JobQueue,
     *,
@@ -213,7 +112,7 @@ def submit_ast_scan(
         fingerprints: dict[SourceAssetId, SourceFingerprint] = {}
         failures: dict[SourceAssetId, ScanFailure] = {}
         enumeration_failures: dict[str, ScanFailure] = {}
-        selected = _enumerate_ast(root, context, enumeration_failures)
+        selected = enumerate_ast(root, context, enumeration_failures)
         total = len(selected)
         for index, relative in enumerate(selected):
             if context.cancelled:
@@ -245,7 +144,7 @@ def submit_ast_scan(
 
             report(0)
             try:
-                path = _source_path(root, relative)
+                path = source_path(root, relative)
                 with open_stable_source(path) as (stream, size):
                     reader = ASTReader(
                         stream,
@@ -259,7 +158,7 @@ def submit_ast_scan(
                         raise UnstableSourceError("Incomplete source fingerprint")
                 # Recheck the path boundary before accepting the result.
                 try:
-                    _source_path(root, relative)
+                    source_path(root, relative)
                 except OSError as error:
                     raise UnstableSourceError(
                         "Source path changed during scan"

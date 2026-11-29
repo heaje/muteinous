@@ -21,10 +21,10 @@ from muteinous.infrastructure.sources.scheduled import (
 )
 from muteinous.models.segment import SegmentKey
 from muteinous.models.source import SourceAssetId
-from muteinous.plugins.video_games import scan
-from muteinous.plugins.video_games.ast import ASTReader
 from muteinous.plugins.video_games.discovery import probe_installation, select_folder
-from muteinous.plugins.video_games.scan import (
+from muteinous.plugins.video_games.formats.audio.ast import ASTReader
+from muteinous.plugins.video_games.scanning import inventory
+from muteinous.plugins.video_games.scanning.job import (
     AST_BACKEND,
     ASTNamespace,
     submit_ast_scan,
@@ -264,14 +264,14 @@ def test_enumeration_failure_preserves_unaffected_candidates(
     inaccessible.mkdir()
     write_ast(inaccessible / "unknown.ast")
     write_ast(tmp_path / "valid.ast")
-    ordinary = scan._ordinary
+    ordinary = inventory.ordinary_path
 
     def deny(path: Path, *, directory: bool) -> None:
         if path == inaccessible:
             raise PermissionError("Cannot access directory")
         ordinary(path, directory=directory)
 
-    monkeypatch.setattr(scan, "_ordinary", deny)
+    monkeypatch.setattr(inventory, "ordinary_path", deny)
     with make_queue() as queue:
         scanned = result(queue, submit(queue, tmp_path))
     assert not scanned.complete
@@ -288,7 +288,7 @@ def test_cancellation_during_enumeration(
     for index in range(3):
         (tmp_path / f"signature-check-{index}.bin").write_bytes(b"other")
     entered, release = Event(), Event()
-    source_path = scan._source_path
+    source_path = inventory.source_path
     inspected: set[Path] = set()
 
     def blocked(root: Path, relative: Path, *, directory: bool = False) -> Path:
@@ -297,7 +297,7 @@ def test_cancellation_during_enumeration(
         assert release.wait(5)
         return source_path(root, relative, directory=directory)
 
-    monkeypatch.setattr(scan, "_source_path", blocked)
+    monkeypatch.setattr(inventory, "source_path", blocked)
     with make_queue() as queue:
         job = submit(queue, tmp_path)
         try:

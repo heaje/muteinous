@@ -734,6 +734,8 @@ This amendment supersedes D06's WAV-only and no-new-PCM-interface wording. For D
 
 **Illustrative initial module map** (not an instruction to create placeholders):
 
+> **Current interpretation:** See the [2026-11-29 video-game plugin format and scanning layout amendment](#amendment-2026-11-29-video-game-plugin-format-and-scanning-layout).
+
 ```text
 src/muteinous/
   models/              segment.py, speech.py, edits.py, coverage.py
@@ -993,6 +995,16 @@ Conduct separate early investigations: [#64 multimedia](https://github.com/heaje
 9. Deliver the approved coherent scope in one PR unless a material conflict requires a separate maintainer decision. No external tools, Ogg, speech analysis, editing/reconstruction, loader testing, persistence, UI, installation or Issues #64–65 work.
 
 This is the first native scan slice, not full initial-release comprehensive speech assessment under D139. **Maintainer-approved review corrections for #53:** enumerate standalone native AST candidates throughout the selected original installation within the scheduled scan, with cooperative cancellation and explicit enumeration failures separate from asset failures. Derive relative occurrence IDs from actual enumerated directory-entry spellings, not caller aliases. For D29, when reliable compatibility evidence is unavailable, the plugin allocates a distinct provisional opaque namespace for each verified original-source context; the caller retains that allocation for rescans of that context. This is a conservative interim identity policy, not a compatibility determination or a content ID derived from a path, storefront identity or fingerprint. Automatic evidence-based cross-installation compatibility determination and durable namespace retention remain outstanding, to be assigned before combining persisted occurrences from distinct source contexts. D15's full original/backup resolution remains deferred; original provenance must still be established by the caller. Keep unavailable evidence visible. See [native AST scanning](../ast-scanning.md) for the implemented boundary, limitations and verification procedure.
+
+## Amendment 2026-11-29: video-game plugin format and scanning layout
+
+**Status: Approved by the maintainer.** Refines the D160/D16 video-game plugin layout and supersedes its “begin flat” guidance for these packages. The rationale is that multiple formats are already evidenced on real installed games, including WAV/OGG, Opus, Wwise PCK/BNK, CRI USM, AT9, VPK and PAK.
+
+- Replace the illustrative `native/` package name with `formats/`, grouped by what a format holds: `audio/` decodes audio to PCM and may later rebuild it; `text/` holds source-backed text per D18 (subtitles, dialogue scripts and string tables); `containers/` holds archives that only locate and extract inner assets. Containers hand extracted assets to audio or text readers rather than interpreting their contents.
+- Split `scanning/` by responsibility: `inventory` performs the safe installation walk, path checks and candidate detection; `job` owns the scheduled scan job, plan validation and provisional namespace.
+- Multiple evidenced formats supersede “start flat” for these format and scanning packages. Create each subpackage only when its first module arrives; `text/` and `containers/` are documented responsibilities, not packages to scaffold now.
+- “Native” remains an adjective for game-defined formats. This is a naming clarification, not compiled-code “native” in D16.
+- No change to D132–D133 (no title-specific code), D16 (no plugin SDK), or adapter-selection rules.
 
 ## Process rules
 

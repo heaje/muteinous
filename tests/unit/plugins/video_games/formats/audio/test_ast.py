@@ -6,7 +6,7 @@ import struct
 import pytest
 
 from muteinous.core.audio.pcm import BLOCK_FRAMES, PCMFormat
-from muteinous.plugins.video_games.ast import (
+from muteinous.plugins.video_games.formats.audio.ast import (
     ASTCancelled,
     ASTReader,
     MalformedAST,
