@@ -7,4 +7,4 @@ The [software license](../LICENSE) allows commercial and noncommercial use, modi
 - The project does not grant general permission to use the Muteinous name or logo as branding for another product. Seek permission for uses beyond truthful reference and applicable legal rights.
 - Official releases are identified by the project's [GitHub Releases](https://github.com/heaje/muteinous/releases), under the documented [release process](development.md#manual-builds-and-official-releases).
 
-This policy does not restrict lawful nominative/fair use, required attribution, or any other independently available rights. It does not assert registered trademark status. Trademark registration is deferred; name/logo clearance has not been established.
+This policy does not restrict lawful nominative/fair use, required attribution, or any other independently available rights. It does not assert registered trademark status. A preliminary name search found no conflicts (see [Name and trademark](licensing-inventory.md#name-and-trademark)); formal clearance and registration are deferred.
