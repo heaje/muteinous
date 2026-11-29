@@ -61,7 +61,7 @@ def _ordinary(path: Path, *, directory: bool) -> None:
 def _source_path(root: Path, relative: Path) -> Path:
     if relative.is_absolute() or relative.anchor or not relative.parts:
         raise OSError("Asset path must be relative to the original root")
-    if ".." in relative.parts:
+    if ".." in relative.parts or any("\x00" in part for part in relative.parts):
         raise OSError("Asset path traverses outside the original root")
     _ordinary(root, directory=True)
     path = root
@@ -160,7 +160,10 @@ def submit_ast_scan(
                     if hasher.bytes_read != size:
                         raise UnstableSourceError("Incomplete source fingerprint")
                 # Recheck the path boundary before accepting the result.
-                _source_path(root, relative)
+                try:
+                    _source_path(root, relative)
+                except OSError as error:
+                    raise UnstableSourceError("Source path changed during scan") from error
             except UnsupportedAST as error:
                 failures[asset] = ScanFailure(ScanFailureKind.UNSUPPORTED, str(error))
             except MalformedAST as error:
