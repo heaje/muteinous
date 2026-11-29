@@ -195,10 +195,20 @@ def test_inventory_finds_nested_and_signature_only_candidates(tmp_path: Path) ->
     assert scanned.complete and repeated.complete
     assert scanned.content_id == repeated.content_id
     assert scanned.segments == repeated.segments
-    assert set(scanned.fingerprints) == {
+    expected = {
         SourceAssetId("levels/one/two/three/Voice.AST"),
         SourceAssetId("stream.bin"),
     }
+    assert set(scanned.fingerprints) == expected
+    assert len(set(scanned.fingerprints.values())) == 1
+    assert len(scanned.segments) == 2
+    segment_ids = {segment.id for segment in scanned.segments}
+    assert len(segment_ids) == 2
+    assert set(scanned.dependencies) == segment_ids
+    assert set(scanned.dependencies.values()) == {
+        frozenset({asset}) for asset in expected
+    }
+    assert scanned.dependencies == repeated.dependencies
 
 
 def test_inventory_preserves_native_name_spelling(tmp_path: Path) -> None:
@@ -275,11 +285,14 @@ def test_enumeration_failure_preserves_unaffected_candidates(
 def test_cancellation_during_enumeration(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    (tmp_path / "signature-check.bin").write_bytes(b"other")
+    for index in range(3):
+        (tmp_path / f"signature-check-{index}.bin").write_bytes(b"other")
     entered, release = Event(), Event()
     source_path = scan._source_path
+    inspected: set[Path] = set()
 
     def blocked(root: Path, relative: Path, *, directory: bool = False) -> Path:
+        inspected.add(relative)
         entered.set()
         assert release.wait(5)
         return source_path(root, relative, directory=directory)
@@ -296,6 +309,9 @@ def test_cancellation_during_enumeration(
         assert queue.drain(5)
         assert queue.snapshot(job).state == JobState.CANCELLED
         assert queue.snapshot(job).result is None
+        assert not queue.snapshot(job).physical_running
+    # Allow rechecks of the in-flight entry, but no inspection of another entry.
+    assert len(inspected) == 1
 
 
 def test_empty_inventory_is_complete(tmp_path: Path) -> None:
