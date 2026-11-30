@@ -233,6 +233,22 @@ class ModelStore:
                 tuple(destination / entry.local_filename for entry in manifest.files),
             )
 
+    def check_active(self, manifest: ModelManifest) -> str | None:
+        """Cheap dispatch-time check of selection, inventory and installed sizes."""
+        try:
+            with self._lock:
+                active = self._read_active()
+                if active.get(manifest.role) != [manifest.model_id, manifest.revision]:
+                    return f"No active installed model for role {manifest.role}"
+                destination = self._install_path(manifest)
+                if not destination.is_dir():
+                    return f"Active model {manifest.model_id} is absent"
+                self._check_directory(destination)
+                self._check_inventory(manifest, destination)
+        except (OSError, StorageError, ModelStoreError) as error:
+            return f"Active model {manifest.model_id} is unavailable: {error}"
+        return None
+
     def _verify(self, manifest: ModelManifest, directory: Path) -> None:
         try:
             self._check_directory(directory)

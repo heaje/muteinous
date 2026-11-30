@@ -14,6 +14,7 @@ from muteinous.core.speech.stages import (
     Samples,
 )
 
+from .identities import parakeet_identity
 from .models import ResolvedModel
 
 
@@ -37,15 +38,7 @@ class ParakeetRecognizer:
             model_type="nemo_transducer",
             provider="cpu",
         )
-        self.identity = {
-            "engine": "sherpa-onnx",
-            "version": sherpa_onnx.__version__,
-            "model": resolved.manifest.model_id,
-            "revision": resolved.manifest.revision,
-            "precision": "int8",
-            "language": "en",
-            "decoding": "greedy_search",
-        }
+        self.identity = parakeet_identity(resolved.manifest)
 
     def recognize(self, samples: Samples, cancelled: Cancelled) -> Recognition:
         if cancelled():

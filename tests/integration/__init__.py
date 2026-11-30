@@ -1,1 +1,1 @@
-"""Integration tests for real component boundaries."""
+"""Integration tests."""

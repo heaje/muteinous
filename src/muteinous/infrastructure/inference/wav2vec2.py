@@ -13,6 +13,7 @@ import numpy as np
 from muteinous.core.speech.stages import AnalysisCancelled, Cancelled, Samples
 from muteinous.models.speech import WordTiming
 
+from .identities import wav2vec2_identity
 from .models import ResolvedModel
 
 
@@ -190,13 +191,7 @@ class Wav2Vec2Aligner:
         if not isinstance(self.blank_id, int):
             raise ValueError("wav2vec2 vocabulary has no blank/pad id")
         self.input_name = self.session.get_inputs()[0].name
-        self.identity = {
-            "engine": "onnxruntime",
-            "version": ort.__version__,
-            "model": resolved.manifest.model_id,
-            "revision": resolved.manifest.revision,
-            "precision": resolved.manifest.settings.precision,
-        }
+        self.identity = wav2vec2_identity(resolved.manifest)
 
     def _emissions(self, samples: Samples) -> np.ndarray:
         values = np.asarray(samples, dtype=np.float32)

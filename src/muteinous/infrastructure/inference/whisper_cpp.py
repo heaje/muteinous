@@ -20,11 +20,13 @@ import numpy as np
 from muteinous.core.speech.stages import (
     AnalysisCancelled,
     Cancelled,
+    ClipAnalysisError,
     Recognition,
     Samples,
 )
 
 from .execution import ExecutionOutcome, run_process
+from .identities import whisper_identity
 from .models import ResolvedModel
 from .wav2vec2 import PlacementError
 
@@ -39,8 +41,8 @@ HELP_FLAGS = (
 )
 
 
-class WhisperToolError(RuntimeError):
-    """The whisper.cpp tool failed, timed out, or was cancelled."""
+class WhisperToolError(ClipAnalysisError):
+    """The whisper.cpp tool failed for this clip."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -147,16 +149,7 @@ class WhisperCppRecognizer:
             scratch_dir,
             threads,
         )
-        self.identity = {
-            "engine": "whisper.cpp-vulkan",
-            "version": "1.9.6",
-            "tool_sha256": tool.executable_sha256,
-            "model": model.manifest.model_id,
-            "revision": model.manifest.revision,
-            "precision": "q5_0",
-            "language": "en",
-            "decoding": {"max_context": 0, "gpu": True},
-        }
+        self.identity = whisper_identity(tool, model.manifest)
 
     def recognize(self, samples: Samples, cancelled: Cancelled) -> Recognition:
         if cancelled():

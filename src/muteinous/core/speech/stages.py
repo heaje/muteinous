@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from typing import Protocol, TypeAlias
+from typing import Any, Protocol, TypeAlias
 
 import numpy as np
 from numpy.typing import NDArray
@@ -14,11 +14,15 @@ from muteinous.models.speech import WordTiming
 ANALYSIS_RATE = 16000
 Samples: TypeAlias = NDArray[np.float32]
 Cancelled: TypeAlias = Callable[[], bool]
-Identity: TypeAlias = Mapping[str, str | int | float | bool | None]
+Identity: TypeAlias = Mapping[str, Any]
 
 
 class AnalysisCancelled(Exception):
     """A cooperative speech-analysis operation was cancelled."""
+
+
+class ClipAnalysisError(Exception):
+    """A provider failure attributable to the current audio clip."""
 
 
 @dataclass(frozen=True, slots=True)
