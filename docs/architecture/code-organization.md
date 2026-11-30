@@ -58,6 +58,10 @@ Start flat. Split into `discovery/` (launcher candidates), `scanning/` (source e
 
 No curated game list, per-title exception, hardcoded mod path, real-game fixture or game adapter copied from the earlier [Hushpatch implementation](https://github.com/heaje/hushpatch) (D132–D133). A real-world validation target may inform generic support but must not become a runtime dependency.
 
+## Experimental audiobook content plugin
+
+[D172](decisions.md#d172--evidence-led-m4b-audiobook-proof-of-concept) permits a retained-branch M4B experiment, not production scaffolding. The audiobook plugin owns native probing, identities, metadata, extraction, reconstruction and validation; shared core owns filtering/ASR coordination and PCM/text edits. Shared infrastructure alone authorizes and publishes the separate, validated no-overwrite output; tools/plugins write only to owned staging. Keep long-form processing generic where demonstrated and avoid speculative codec/plugin APIs. The existing game-only production layout remains unchanged until separately approved.
+
 ## Testing boundaries
 
 Unit tests can mirror component responsibilities; contract tests validate actual public contracts; deterministic integration tests protect source validity, edit completeness, PCM fidelity, storage, jobs and installation; e2e tests cover the initial-release user flow. Tests need not duplicate the exact code folder hierarchy. See [testing policy](../testing.md). Do not scaffold [deferred capabilities](../release-scope.md) in the initial release.
