@@ -95,7 +95,7 @@ if __name__ == '__main__':
         source = meta_probe(root)
         source_hash = sha(source)
         remux = root/'plain.m4b'
-        ff('-i', source, '-f', 'ffmetadata', '-i', root/'chapters.txt', '-map', '0:a', '-map', '0:v', '-map_metadata', '0', '-map_chapters', 1, '-c', 'copy', '-f', 'mp4', remux)
+        ff('-i', source, '-f', 'ffmetadata', '-i', root/'chapters.txt', '-map', '0:a', '-map', '0:v', '-map_metadata', 0, '-map_chapters', 1, '-c', 'copy', '-f', 'mp4', remux)
         native = root/'native.m4b'
         transplant(source, remux, native)
         reference = MP4(root/'remux.m4b')
