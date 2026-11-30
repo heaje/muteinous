@@ -10,7 +10,12 @@ from typing import Any, cast
 
 import numpy as np
 
-from muteinous.core.speech.stages import AnalysisCancelled, Cancelled, Samples
+from muteinous.core.speech.stages import (
+    AnalysisCancelled,
+    Cancelled,
+    ClipAnalysisError,
+    Samples,
+)
 from muteinous.models.speech import WordTiming
 
 from .identities import wav2vec2_identity
@@ -19,6 +24,10 @@ from .models import ResolvedModel
 
 class PlacementError(RuntimeError):
     """The inference provider did not honor required execution placement."""
+
+
+MIN_ALIGNMENT_SAMPLES = 400
+# The wav2vec2 convolutional feature extractor has a 400-sample receptive field.
 
 
 def normalize_word(word: str) -> str | None:
@@ -198,7 +207,14 @@ class Wav2Vec2Aligner:
         std = float(values.std())
         normalized = (values - float(values.mean())) / max(std, 1e-7)
         if len(values) <= 20 * 16000:
-            result: Any = self.session.run(None, {self.input_name: normalized[None, :]})
+            try:
+                result: Any = self.session.run(
+                    None, {self.input_name: normalized[None, :]}
+                )
+            except Exception as error:
+                raise ClipAnalysisError(
+                    "wav2vec2 inference failed for this clip"
+                ) from error
             logits = np.asarray(result[0])[0]
         else:
             core_size, context = 19 * 16000, 16000
@@ -209,11 +225,15 @@ class Wav2Vec2Aligner:
                     max(0, core_start - context),
                     min(len(values), core_end + context),
                 )
-                result = np.asarray(
-                    self.session.run(
+                try:
+                    output: Any = self.session.run(
                         None, {self.input_name: normalized[None, start:end]}
-                    )[0]
-                )[0]
+                    )
+                except Exception as error:
+                    raise ClipAnalysisError(
+                        "wav2vec2 inference failed for this clip"
+                    ) from error
+                result = np.asarray(output[0])[0]
                 first = (core_start - start) // 320
                 last = min(len(result), (core_end - start) // 320)
                 pieces.append(result[first:last])
@@ -231,6 +251,8 @@ class Wav2Vec2Aligner:
     ) -> tuple[WordTiming, ...]:
         if cancelled():
             raise AnalysisCancelled("alignment cancelled")
+        if len(samples) < MIN_ALIGNMENT_SAMPLES:
+            return tuple(WordTiming(word) for word in words)
         emissions = self._emissions(samples)
         sequences: list[tuple[int, ...] | None] = []
         normalized: list[str | None] = []

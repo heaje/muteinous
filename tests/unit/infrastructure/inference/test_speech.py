@@ -7,7 +7,7 @@ from typing import cast
 import numpy as np
 import pytest
 
-from muteinous.core.speech.stages import AnalysisCancelled
+from muteinous.core.speech.stages import AnalysisCancelled, ClipAnalysisError
 from muteinous.infrastructure.inference.manifest import ModelManifest
 from muteinous.infrastructure.inference.models import ResolvedModel
 from muteinous.infrastructure.inference.parakeet import ParakeetRecognizer
@@ -92,6 +92,40 @@ class FakeSession:
         self.calls.append(inputs["input_values"].shape[1])
         count = (inputs["input_values"].shape[1] - 400) // 320 + 1
         return [self.logits[:count][None, :, :]]
+
+
+@pytest.mark.portable
+def test_wav2vec2_inference_error_is_clip_scoped(tmp_path: Path) -> None:
+    class FailedSession(FakeSession):
+        def run(
+            self, _outputs: object, _inputs: dict[str, np.ndarray]
+        ) -> list[np.ndarray]:
+            raise LookupError("provider failure")
+
+    session = FailedSession(np.zeros((1, 2)))
+    aligner = Wav2Vec2Aligner(
+        _resolved(tmp_path, {"<pad>": 0, "h": 1}),
+        threads=1,
+        session_factory=lambda *_a, **_k: session,
+    )
+    with pytest.raises(ClipAnalysisError):
+        aligner.align(np.zeros(400, dtype=np.float32), ("h",), lambda: False)
+
+
+@pytest.mark.portable
+def test_wav2vec2_too_short_input_leaves_words_unaligned(tmp_path: Path) -> None:
+    session = FakeSession(np.zeros((1, 2)))
+    aligner = Wav2Vec2Aligner(
+        _resolved(tmp_path, {"<pad>": 0, "h": 1}),
+        threads=1,
+        session_factory=lambda *_a, **_k: session,
+    )
+    result = aligner.align(
+        np.zeros(399, dtype=np.float32), ("hello", "world"), lambda: False
+    )
+    assert tuple(word.text for word in result) == ("hello", "world")
+    assert all(word.start is None and word.end is None for word in result)
+    assert session.calls == []
 
 
 @pytest.mark.portable
@@ -351,6 +385,26 @@ def test_parakeet_fake_factory_stream_per_call_and_cancellation(tmp_path: Path) 
     assert len(fake.streams) == 2 and fake.streams[0] is not fake.streams[1]
     with pytest.raises(AnalysisCancelled):
         recognizer.recognize(pcm, lambda: True)
+
+
+@pytest.mark.portable
+def test_parakeet_decode_error_is_clip_scoped(tmp_path: Path) -> None:
+    class FailedRecognizer:
+        def create_stream(self) -> SimpleNamespace:
+            return SimpleNamespace(accept_waveform=lambda *_args: None)
+
+        def decode_stream(self, _stream: SimpleNamespace) -> None:
+            raise LookupError("decode failed")
+
+    recognizer = ParakeetRecognizer(
+        _resolved(tmp_path, {"<pad>": 0}),
+        threads=1,
+        recognizer_factory=lambda **_kwargs: FailedRecognizer(),
+    )
+    with pytest.raises(ClipAnalysisError):
+        recognizer.recognize(np.zeros(100, dtype=np.float32), lambda: False)
+    with pytest.raises(AnalysisCancelled):
+        recognizer.recognize(np.zeros(100, dtype=np.float32), lambda: True)
 
 
 def _whisper_script(tmp_path: Path, mode: str) -> Path:

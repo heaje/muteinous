@@ -75,9 +75,16 @@ class FakeAligner:
     identity: Identity = {"aligner": "fake"}
     max_clip_seconds = 1.0
 
+    def __init__(self, fail_first: bool = False):
+        self.fail_first = fail_first
+        self.calls = 0
+
     def align(
         self, samples: Samples, words: tuple[str, ...], cancelled: Cancelled
     ) -> tuple[WordTiming, ...]:
+        self.calls += 1
+        if self.fail_first and self.calls == 1:
+            raise ClipAnalysisError("clip alignment failure")
         duration = len(samples) / 16000
         return tuple(WordTiming(word, 0.0, duration) for word in words)
 
@@ -89,8 +96,12 @@ class Gate:
         return True
 
 
-def _pipeline(recognizer: FakeRecognizer | None = None) -> SpeechPipeline:
-    return SpeechPipeline.create(recognizer or FakeRecognizer(), FakeAligner(), Gate())
+def _pipeline(
+    recognizer: FakeRecognizer | None = None, aligner: FakeAligner | None = None
+) -> SpeechPipeline:
+    return SpeechPipeline.create(
+        recognizer or FakeRecognizer(), aligner or FakeAligner(), Gate()
+    )
 
 
 @contextmanager
@@ -116,6 +127,7 @@ def _setup(
     root: Path,
     *,
     recognizer: FakeRecognizer | None = None,
+    aligner: FakeAligner | None = None,
     models_available: Callable[[SpeechPlan], str | None] = lambda _plan: None,
     after_scan: Callable[[ScanResult], None] | None = None,
 ) -> Iterator[
@@ -135,7 +147,7 @@ def _setup(
         assert isinstance(scan, ScanResult)
         if after_scan is not None:
             after_scan(scan)
-        pipe = _pipeline(recognizer)
+        pipe = _pipeline(recognizer, aligner)
         plan = SpeechPlan("parakeet", None, (), None, pipe.signature, ("cpu", "speech"))
         speech_job = submit_speech_analysis(
             queue,
@@ -219,6 +231,24 @@ def test_provider_failures_are_clip_or_job_scoped(
                 list(snapshot.result.assessments.values())[1].kind
                 == SpeechAssessmentKind.SPEECH_RECOGNIZED
             )
+
+
+def test_aligner_clip_failure_does_not_fail_speech_job(tmp_path: Path) -> None:
+    write_ast(tmp_path / "first.ast")
+    write_ast(tmp_path / "second.ast", left=52)
+    with _setup(tmp_path, aligner=FakeAligner(fail_first=True)) as (
+        queue,
+        _scan,
+        job,
+        *_,
+    ):
+        assert queue.drain(5)
+        snapshot = queue.snapshot(job)
+        assert snapshot.state == JobState.COMPLETED
+        assert isinstance(snapshot.result, SpeechScanResult)
+        assessments = list(snapshot.result.assessments.values())
+        assert assessments[0].kind == SpeechAssessmentKind.FAILED
+        assert assessments[1].kind == SpeechAssessmentKind.SPEECH_RECOGNIZED
 
 
 def test_cancellation_mid_clip_publishes_no_result(tmp_path: Path) -> None:

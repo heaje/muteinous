@@ -10,6 +10,7 @@ import sherpa_onnx  # type: ignore[import-untyped]
 from muteinous.core.speech.stages import (
     AnalysisCancelled,
     Cancelled,
+    ClipAnalysisError,
     Recognition,
     Samples,
 )
@@ -43,8 +44,13 @@ class ParakeetRecognizer:
     def recognize(self, samples: Samples, cancelled: Cancelled) -> Recognition:
         if cancelled():
             raise AnalysisCancelled("recognition cancelled")
-        stream = self.recognizer.create_stream()
-        stream.accept_waveform(16000, np.asarray(samples, dtype=np.float32))
-        self.recognizer.decode_stream(stream)
-        transcript = str(stream.result.text).strip()
+        try:
+            stream = self.recognizer.create_stream()
+            stream.accept_waveform(16000, np.asarray(samples, dtype=np.float32))
+            self.recognizer.decode_stream(stream)
+            transcript = str(stream.result.text).strip()
+        except Exception as error:
+            raise ClipAnalysisError(
+                "Parakeet inference failed for this clip"
+            ) from error
         return Recognition(transcript, tuple(transcript.split()))
