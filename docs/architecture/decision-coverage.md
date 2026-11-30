@@ -185,7 +185,6 @@ PR #43 [run 45863237303](https://github.com/heaje/muteinous/actions/runs/4586323
 | D169 | Cross-cutting | No implementation evidence | [#64](https://github.com/heaje/muteinous/issues/64), [#65](https://github.com/heaje/muteinous/issues/65) | No production external-tool acquisition, selection or lifecycle implementation approved. |
 | D170 | Cross-cutting | No implementation evidence | [#64](https://github.com/heaje/muteinous/issues/64), [#65](https://github.com/heaje/muteinous/issues/65) | Retained #20 harness is experimental evidence only; production wrappers/execution not established. |
 | D171 | Cross-cutting | No implementation evidence | [#64](https://github.com/heaje/muteinous/issues/64), [#65](https://github.com/heaje/muteinous/issues/65) | Investigations pending; #53 scope unchanged; no production selection or loader approval. |
-
 | D172 | Experimental / release inclusion undecided | No implementation evidence | [#69](https://github.com/heaje/muteinous/issues/69), [#70](https://github.com/heaje/muteinous/issues/70), [#71](https://github.com/heaje/muteinous/issues/71), [#72](https://github.com/heaje/muteinous/issues/72), [#73](https://github.com/heaje/muteinous/issues/73), [#74](https://github.com/heaje/muteinous/issues/74) | Approved design and proposed documentation only; all audiobook feasibility, implementation and verification outstanding. No dependency selection or release expansion; #70 gated on accepted documentation and separate execution authorization. |
 
 ## Issue 52 PR 59 accepted evidence
