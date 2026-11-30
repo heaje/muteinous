@@ -23,8 +23,11 @@ from muteinous.infrastructure.inference.wav2vec2 import PlacementError
 from muteinous.infrastructure.jobs.queue import JobQueue, JobState
 from muteinous.infrastructure.sources.scheduled import source_verification_capacities
 from muteinous.models.segment import SegmentKey
+from muteinous.models.source import SourceAssetId
 from muteinous.models.speech import WordTiming
 from muteinous.plugins.video_games.formats.audio.ast import AST_FORMAT
+from muteinous.plugins.video_games.formats.audio.base import AudioFormat
+from muteinous.plugins.video_games.formats.audio.wav import WAV_FORMAT
 from muteinous.plugins.video_games.scanning.job import ProvisionalNamespace, submit_scan
 from muteinous.plugins.video_games.scanning.speech import (
     SPEECH_BACKEND,
@@ -36,6 +39,7 @@ from tests.integration.plugins.video_games.scanning.test_scan import (
     make_queue,
     originals,
     write_ast,
+    write_wav,
 )
 from tests.integration.plugins.video_games.scanning.test_scan import (
     result as scan_result,
@@ -130,6 +134,7 @@ def _setup(
     aligner: FakeAligner | None = None,
     models_available: Callable[[SpeechPlan], str | None] = lambda _plan: None,
     after_scan: Callable[[ScanResult], None] | None = None,
+    formats: tuple[AudioFormat, ...] = (AST_FORMAT, FAKE_FORMAT),
 ) -> Iterator[
     tuple[JobQueue, ScanResult, str, SpeechPipeline, ProvisionalNamespace, SpeechPlan]
 ]:
@@ -140,7 +145,7 @@ def _setup(
             namespace=namespace,
             root=root,
             check_original=originals,
-            formats=(AST_FORMAT, FAKE_FORMAT),
+            formats=formats,
         )
         assert queue.drain(5)
         scan = queue.snapshot(scan_job).result
@@ -157,7 +162,7 @@ def _setup(
             check_original=originals,
             plan=plan,
             pipeline_factory=lambda _plan: pipe,
-            formats=(AST_FORMAT, FAKE_FORMAT),
+            formats=formats,
             models_available=models_available,
         )
         yield queue, scan, speech_job, pipe, namespace, plan
@@ -204,6 +209,30 @@ def test_speech_success_and_stale_occurrence(tmp_path: Path) -> None:
             assessment.kind == SpeechAssessmentKind.SPEECH_RECOGNIZED
             for segment_id, assessment in result.assessments.items()
             if segment_id != stale_id[0]
+        )
+
+
+def test_wav_occurrence_flows_through_speech_job(tmp_path: Path) -> None:
+    write_wav(tmp_path / "voice.wav", data=b"\x80\x81")
+    with _setup(tmp_path, formats=(AST_FORMAT, FAKE_FORMAT, WAV_FORMAT)) as (
+        queue,
+        scan,
+        job,
+        _pipe,
+        _namespace,
+        _plan,
+    ):
+        assert queue.drain(5)
+        result = queue.snapshot(job).result
+        assert isinstance(result, SpeechScanResult)
+        assert "wav:voice.wav" in result.assessments
+        assert (
+            result.assessments["wav:voice.wav"].kind
+            == SpeechAssessmentKind.SPEECH_RECOGNIZED
+        )
+        assert (
+            result.source_fingerprints[SourceAssetId("voice.wav")]
+            == scan.fingerprints[SourceAssetId("voice.wav")]
         )
 
 
