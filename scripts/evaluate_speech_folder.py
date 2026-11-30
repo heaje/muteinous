@@ -63,6 +63,12 @@ def _validate_paths(input_path: Path, output_path: Path) -> tuple[Path, Path]:
         raise ValueError("--input must be an existing directory")
     input_dir = input_path.resolve()
     output_dir = output_path.resolve()
+    try:
+        output_dir.relative_to(input_dir)
+    except ValueError:
+        pass
+    else:
+        raise ValueError("--out must resolve outside the input directory")
     repo_root = Path(__file__).resolve().parents[1]
     try:
         output_dir.relative_to(repo_root)
@@ -276,6 +282,17 @@ def _summary(
     ]
     words_per_clip = [float(len(record["words"])) for record in readable]
     words = [word for record in records for word in record["words"]]
+    overlapping_consecutive_words = 0
+    for record in records:
+        previous_end: float | None = None
+        for word in record["words"]:
+            start = word["start"]
+            end = word["end"]
+            if start is None or end is None:
+                continue
+            if previous_end is not None and start < previous_end:
+                overlapping_consecutive_words += 1
+            previous_end = end
     aligned = [
         float(word["end"] - word["start"])
         for word in words
@@ -309,7 +326,8 @@ def _summary(
             "p90": _percentile(aligned, 90),
             "max": max(aligned) if aligned else None,
         },
-        "zero_or_negative_gap_anomalies": sum(value <= 0 for value in aligned),
+        "overlapping_consecutive_words": overlapping_consecutive_words,
+        "overlap_metric_note": "Informational only; D68 permits overlapping word intervals.",
         "rtf": {
             "median": median(rtf) if rtf else None,
             "p90": _percentile(rtf, 90),
@@ -385,9 +403,10 @@ def _run(args: argparse.Namespace) -> int:
                 "aligned_word_durations_seconds": summary[
                     "aligned_word_durations_seconds"
                 ],
-                "zero_or_negative_gap_anomalies": summary[
-                    "zero_or_negative_gap_anomalies"
+                "overlapping_consecutive_words": summary[
+                    "overlapping_consecutive_words"
                 ],
+                "overlap_metric_note": summary["overlap_metric_note"],
                 "rtf": summary["rtf"],
                 "total_wall_seconds": summary["total_wall_seconds"],
                 "peak_working_set_bytes": summary["peak_working_set_bytes"],
