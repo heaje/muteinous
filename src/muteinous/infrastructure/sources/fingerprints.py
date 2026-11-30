@@ -2,7 +2,9 @@
 
 import os
 import stat
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
+from io import FileIO
 from pathlib import Path
 
 from blake3 import blake3
@@ -41,6 +43,51 @@ def new_fingerprint_buffer() -> bytearray:
     return bytearray(_HASH_CHUNK_SIZE)
 
 
+class SourceHasher:
+    """One single-threaded, algorithm-tagged source content digest."""
+
+    def __init__(self) -> None:
+        self._hasher = blake3(max_threads=1)
+        self.bytes_read = 0
+
+    def update(self, data: bytes | memoryview) -> None:
+        self._hasher.update(data)
+        self.bytes_read += len(data)
+
+    def fingerprint(self) -> SourceFingerprint:
+        return SourceFingerprint(f"blake3:{self._hasher.hexdigest()}")
+
+
+@contextmanager
+def open_stable_source(path: Path) -> Iterator[tuple[FileIO, int]]:
+    """Read an established original and reject detectable source changes.
+
+    This is not a snapshot or an original-source resolver. Check the opened
+    handle and path even when decoding rejects the contents.
+    """
+    initial = path.stat()
+    if not stat.S_ISREG(initial.st_mode):
+        raise OSError("Source is not a regular file")
+    before = None
+    try:
+        with path.open("rb", buffering=0) as source:
+            before = os.fstat(source.fileno())
+            _check_stable(initial, before)
+            try:
+                yield source, before.st_size
+            finally:
+                _check_stable(before, os.fstat(source.fileno()))
+    finally:
+        if before is not None:
+            try:
+                after = path.stat()
+            except OSError as error:
+                raise UnstableSourceError(
+                    "Source disappeared or became inaccessible"
+                ) from error
+            _check_stable(before, after)
+
+
 def fingerprint_file(
     path: Path,
     *,
@@ -57,19 +104,13 @@ def fingerprint_file(
     be reused for subsequent assets; hash state is always new for each file.
     """
     _check_cancelled(cancelled)
-    initial = path.stat()
-    if not stat.S_ISREG(initial.st_mode):
-        raise OSError("Source is not a regular file")
-    hasher = blake3(max_threads=1)
+    hasher = SourceHasher()
     if buffer is None:
         buffer = new_fingerprint_buffer()
     if len(buffer) != _HASH_CHUNK_SIZE:
         raise ValueError("Fingerprint buffer must be 256 KiB")
     view = memoryview(buffer)
-    completed = 0
-    with path.open("rb", buffering=0) as source:
-        before = os.fstat(source.fileno())
-        _check_stable(initial, before)
+    with open_stable_source(path) as (source, size):
         while True:
             _check_cancelled(cancelled)
             count = source.readinto(buffer)
@@ -77,15 +118,12 @@ def fingerprint_file(
             if not count:
                 break
             hasher.update(view[:count])
-            completed += count
             if report_bytes is not None:
-                report_bytes(completed)
-        _check_stable(before, os.fstat(source.fileno()))
-        if completed != before.st_size:
+                report_bytes(hasher.bytes_read)
+        if hasher.bytes_read != size:
             raise UnstableSourceError("Source size differs from bytes read")
-    _check_stable(before, path.stat())
     _check_cancelled(cancelled)
-    return SourceFingerprint(f"blake3:{hasher.hexdigest()}")
+    return hasher.fingerprint()
 
 
 def fingerprint_assets(

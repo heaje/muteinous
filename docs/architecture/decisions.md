@@ -734,6 +734,8 @@ This amendment supersedes D06's WAV-only and no-new-PCM-interface wording. For D
 
 **Illustrative initial module map** (not an instruction to create placeholders):
 
+> **Current interpretation:** See the [2026-11-29 video-game plugin format and scanning layout amendment](#amendment-2026-11-29-video-game-plugin-format-and-scanning-layout).
+
 ```text
 src/muteinous/
   models/              segment.py, speech.py, edits.py, coverage.py
@@ -755,6 +757,8 @@ src/muteinous/
   ui/desktop/
   cli/                 optional minimal main.py
 ```
+
+> **Current interpretation:** See the [2026-11-29 video-game plugin format and scanning layout amendment](#amendment-2026-11-29-video-game-plugin-format-and-scanning-layout).
 
 **Video-game plugin growth path.** Begin flat, as above. When justified by real format implementations, organize internally into `discovery/` (candidate aggregation; generic launcher integrations such as Steam, Epic, GOG), `scanning/` (read-only probing, inventory, source-asset fingerprint/dependency mapping, stable Segment IDs and observed relationships), `native/` (structural format detection, extraction, rebuilding and validation with reusable **format/engine-family** adapters), and `reconstruction/` (group affected segments by native asset, use shared core PCM/text edit instructions, stage and validate native outputs, assemble the declarative plan). Native adapters are ordinary Python internals, **not** a second public plugin SDK; individual formats may require cooperating adapters. Never add title-specific code, curated game catalogs, per-title path tables, hardcoded compatibility exceptions, or repository-maintained real-game fixtures (D132–D133). Specific adapter folders such as Unreal or Wwise are examples only and must be supported by observed evidence, not assumed initial-release deliverables.
 
@@ -977,6 +981,33 @@ Keep managed versions in application-owned versioned storage. Notify users of su
 **Status: Agreed (discussion decisions 10–11).** Introduce production tool infrastructure only with actual supported functionality; no speculative package manager or movie-specific scaffolding. Keep #53's native PCM AST reader independent of new codec dependencies; retain #20's experiment evidence and outstanding obligations. Do not expand #53, #54, #55 or initial-release scope merely by approving this policy.
 
 Conduct separate early investigations: [#64 multimedia](https://github.com/heaje/muteinous/issues/64) compares standalone FFmpeg/FFprobe, PyAV against an approved LGPL-only FFmpeg build, independent GPL builds and specialized codecs, including actual audio fidelity, resource/concurrency costs, future video/HDR/multitrack/acceleration feasibility, inference dependency implications and licensing/packaging. [#65 Oodle](https://github.com/heaje/muteinous/issues/65) evaluates permissive decompression provenance (including oozextract), independent GPL alternatives, legitimately available local libraries, repak/retoc indirect acquisition and compatible alternative archive compression. Both investigations are independent of #53 and each other after policy reconciliation; isolate experimental artifacts, use permitted fixtures, record exact reproducible evidence and limitations, and obtain separate adoption approval. No specific binary, proprietary download, custom FFmpeg distribution, new production dependency, real game write or loader test is approved. Preserve existing verification gates.
+
+## Approved Issue #53 implementation decisions (2026-11-29)
+
+**Status: Approved by the maintainer for [Issue #53](https://github.com/heaje/muteinous/issues/53); implementation and verification evidence remain separate.** Refines D03, D06, D10–D16, D20, D27–D29, D87–D105 and D132–D139 in the existing M2 sequence; D167–D171 remain applicable.
+
+1. Implement remotely, using the required GitHub Actions checks when a locked local environment is unavailable. Obtain a separate read-only independent review of the exact proposed revision; self-review is not independent review. Maintainer acceptance and merge remain separate.
+2. Begin with evidence-backed native AST stereo signed PCM16; support varying sample rates, frame counts, established loop metadata and supported native block widths. Reject unsupported encodings, channel configurations and structural variants rather than guessing. Use standard-library decoding and the existing PCM foundation; no new external decoder.
+3. Isolate attributable asset failures (unsupported, malformed, inaccessible or unstable); preserve independently verified unaffected results and distinguish incomplete scans from complete scans. Cancellation or interrupted work cannot publish a complete result. No automatic retry or elaborate recovery.
+4. Decode incrementally with bounded temporary memory using the existing PCM block contract; preserve exact samples, precision, sample rate, channel layout and ordering. Validate the decoded stream and source evidence; retain compact scan results, not PCM, temporary audio files or persistent decoded caches.
+5. Each supported standalone AST is initially one native occurrence; internal processing blocks are not segment boundaries. Do not subdivide by silence or assess speech in this slice.
+6. Expose stable segment identities separately from source associations, fingerprints and validity. Retain native encoding, sample rate, channels, representation, exact frame count, derived duration and supported loops, with explicit scan/result validity. No extra analysis statistics or persistence.
+7. Reuse the existing queue, CPU/source-I/O limits, progress, cooperative cancellation, original-context and source verification semantics; no separate pool, scheduler, calibration or automatic optimization.
+8. Complete available automated checks and CI plus separate independent review; preserve unavailable actual-game, external and retained Issue #20 obligations and record exact evidence and limitations. Synthetic format correctness is not evidence of specific game support.
+9. Deliver the approved coherent scope in one PR unless a material conflict requires a separate maintainer decision. No external tools, Ogg, speech analysis, editing/reconstruction, loader testing, persistence, UI, installation or Issues #64–65 work.
+
+This is the first native scan slice, not full initial-release comprehensive speech assessment under D139. **Maintainer-approved review corrections for #53:** enumerate standalone native AST candidates throughout the selected original installation within the scheduled scan, with cooperative cancellation and explicit enumeration failures separate from asset failures. Derive relative occurrence IDs from actual enumerated directory-entry spellings, not caller aliases. For D29, when reliable compatibility evidence is unavailable, the plugin allocates a distinct provisional opaque namespace for each verified original-source context; the caller retains that allocation for rescans of that context. This is a conservative interim identity policy, not a compatibility determination or a content ID derived from a path, storefront identity or fingerprint. Automatic evidence-based cross-installation compatibility determination and durable namespace retention remain outstanding, to be assigned before combining persisted occurrences from distinct source contexts. D15's full original/backup resolution remains deferred; original provenance must still be established by the caller. Keep unavailable evidence visible. See [installation scanning](../scanning.md) and [native AST format](../ast-scanning.md) for the implemented boundary, limitations and verification procedure.
+
+## Amendment 2026-11-29: video-game plugin format and scanning layout
+
+**Status: Approved by the maintainer.** Refines the D160/D16 video-game plugin layout and supersedes its “begin flat” guidance for these packages. The rationale is that multiple formats are already evidenced on real installed games, including WAV/OGG, Opus, Wwise PCK/BNK, CRI USM, AT9, VPK and PAK.
+
+- Replace the illustrative `native/` package name with `formats/`, grouped by what a format holds: `audio/` decodes audio to PCM and may later rebuild it; `text/` holds source-backed text per D30 (subtitles, dialogue scripts and string tables); `containers/` holds archives that only locate and extract inner assets. Containers hand extracted assets to audio or text readers rather than interpreting their contents.
+- Split `scanning/` by responsibility: `inventory` performs the safe installation walk, path checks and candidate detection; `job` owns the scheduled scan job, plan validation and provisional namespace.
+- Multiple evidenced formats supersede “start flat” for these format and scanning packages. Create each subpackage only when its first module arrives; `text/` and `containers/` are documented responsibilities, not packages to scaffold now.
+- “Native” remains an adjective for game-defined formats. This is a naming clarification, not the compiled-code sense used in D25.
+- Formats share a small internal contract (`formats/errors.py` shared errors; `formats/audio/base.py` `AudioReader` protocol and `AudioFormat` descriptor; explicit built-in `formats/audio/supported.py` tuple per D03, with no dynamic registry). `scanning/job` is format-neutral: one scheduled installation scan (`installation-scan`) walks once, classifies candidates by suffix or file head across all supported formats, and returns one result per provisional namespace; segment IDs are `<format id>:<relative asset path>`.
+- No change to D132–D133 (no title-specific code), D16 (no plugin SDK), or adapter-selection rules.
 
 ## Process rules
 
