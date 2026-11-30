@@ -326,7 +326,9 @@ def test_parakeet_fake_factory_stream_per_call_and_cancellation(tmp_path: Path) 
             self.streams: list[SimpleNamespace] = []
 
         def create_stream(self) -> SimpleNamespace:
-            stream = SimpleNamespace(text="hello world", accepted=[])
+            stream = SimpleNamespace(
+                result=SimpleNamespace(text="hello world"), accepted=[]
+            )
             stream.accept_waveform = lambda rate, samples: stream.accepted.append(
                 (rate, samples)
             )
@@ -335,9 +337,6 @@ def test_parakeet_fake_factory_stream_per_call_and_cancellation(tmp_path: Path) 
 
         def decode_stream(self, _stream: SimpleNamespace) -> None:
             pass
-
-        def get_result(self, stream: SimpleNamespace) -> SimpleNamespace:
-            return SimpleNamespace(text=stream.text)
 
     fake = FakeRecognizer()
     recognizer = ParakeetRecognizer(

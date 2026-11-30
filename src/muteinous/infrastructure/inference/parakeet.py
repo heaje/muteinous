@@ -46,6 +46,5 @@ class ParakeetRecognizer:
         stream = self.recognizer.create_stream()
         stream.accept_waveform(16000, np.asarray(samples, dtype=np.float32))
         self.recognizer.decode_stream(stream)
-        result = self.recognizer.get_result(stream)
-        transcript = str(result.text).strip()
+        transcript = str(stream.result.text).strip()
         return Recognition(transcript, tuple(transcript.split()))
