@@ -3,7 +3,9 @@
 import os
 import stat
 import time
+from collections.abc import Callable, Sequence
 from pathlib import Path
+from typing import Protocol
 
 from muteinous.core.scan import ScanFailure, ScanFailureKind
 from muteinous.infrastructure.jobs.queue import JobContext, Progress, WorkCount
@@ -15,6 +17,23 @@ from muteinous.infrastructure.sources.fingerprints import (
 
 class ScanCancelled(RuntimeError):
     """The scan was cancelled; no result may be published."""
+
+
+class CandidateKind(Protocol):
+    @property
+    def suffixes(self) -> frozenset[str]: ...
+
+    @property
+    def head_size(self) -> int: ...
+
+    @property
+    def matches_head(self) -> Callable[[bytes], bool]: ...
+
+
+def _first_claim[K: CandidateKind](
+    kinds: Sequence[K], claims: Callable[[K], bool]
+) -> K | None:
+    return next((kind for kind in kinds if claims(kind)), None)
 
 
 def ordinary_path(path: Path, *, directory: bool) -> None:
@@ -43,20 +62,21 @@ def source_path(root: Path, relative: Path, *, directory: bool = False) -> Path:
     return path
 
 
-def enumerate_candidates(
+def enumerate_candidates[K: CandidateKind](
     root: Path,
     context: JobContext,
     failures: dict[str, ScanFailure],
     *,
-    suffixes: frozenset[str],
-    signature: bytes,
-) -> list[Path]:
-    """Inventory ordinary standalone candidates by suffix or leading signature.
+    kinds: Sequence[K],
+) -> list[tuple[Path, K]]:
+    """Classify ordinary candidates by suffix or head across the given kinds.
 
-    Callers must provide casefolded suffixes.
+    Earlier kinds win when more than one kind claims a file. Suffixes are
+    casefolded by the caller.
     """
     pending = [Path()]
-    selected: list[Path] = []
+    selected: list[tuple[Path, K]] = []
+    head_size = max((kind.head_size for kind in kinds), default=0)
     examined = 0
     last_report = time.monotonic()
     context.report(Progress(stage="Enumerating candidates", stage_count=WorkCount(0)))
@@ -105,15 +125,22 @@ def enumerate_candidates(
                         if stat.S_ISDIR(info.st_mode):
                             pending.append(relative)
                         elif stat.S_ISREG(info.st_mode):
-                            if relative.suffix.casefold() in suffixes:
-                                selected.append(relative)
-                            else:
+                            suffix = relative.suffix.casefold()
+                            matched = _first_claim(
+                                kinds, lambda kind: suffix in kind.suffixes
+                            )
+                            if matched is not None:
+                                selected.append((relative, matched))
+                            elif kinds:
                                 candidate = source_path(root, relative)
                                 with open_stable_source(candidate) as (stream, _):
-                                    magic = stream.read(len(signature))
+                                    head = stream.read(head_size)
                                 source_path(root, relative)
-                                if magic == signature:
-                                    selected.append(relative)
+                                matched = _first_claim(
+                                    kinds, lambda kind: kind.matches_head(head)
+                                )
+                                if matched is not None:
+                                    selected.append((relative, matched))
                         else:
                             raise OSError("Not an ordinary source path")
                     except OSError as error:
@@ -130,4 +157,4 @@ def enumerate_candidates(
         meaningful=True,
     )
     # Use actual directory-entry spellings, never case-folded Path equality.
-    return sorted(selected, key=lambda relative: relative.as_posix())
+    return sorted(selected, key=lambda item: item[0].as_posix())

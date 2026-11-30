@@ -1,17 +1,25 @@
-"""Actual shared-queue AST scans over known synthetic original assets."""
+"""Actual shared-queue installation scans over known synthetic original assets."""
 
+import json
 import os
 import struct
 import subprocess
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from threading import Event
+from typing import BinaryIO
 
 import pytest
 
+from muteinous.core.audio.pcm import PCMFormat
 from muteinous.core.scan import ScanFailureKind, ScanResult
-from muteinous.infrastructure.jobs.queue import JobQueue, JobState, WorkCount
+from muteinous.infrastructure.jobs.queue import (
+    JobPlan,
+    JobQueue,
+    JobState,
+    WorkCount,
+)
 from muteinous.infrastructure.sources.fingerprints import fingerprint_file
 from muteinous.infrastructure.sources.scheduled import (
     SOURCE_RESOURCES,
@@ -22,13 +30,18 @@ from muteinous.infrastructure.sources.scheduled import (
 from muteinous.models.segment import SegmentKey
 from muteinous.models.source import SourceAssetId
 from muteinous.plugins.video_games.discovery import probe_installation, select_folder
-from muteinous.plugins.video_games.formats.audio.ast import ASTReader
+from muteinous.plugins.video_games.formats.audio.ast import AST_FORMAT, ASTReader
+from muteinous.plugins.video_games.formats.audio.base import (
+    AudioFormat,
+    AudioReader,
+)
+from muteinous.plugins.video_games.formats.errors import MalformedFormat, ReadCancelled
 from muteinous.plugins.video_games.scanning import inventory
 from muteinous.plugins.video_games.scanning.job import (
-    AST_BACKEND,
+    SCAN_BACKEND,
     ProvisionalNamespace,
-    submit_ast_scan,
-    validate_ast_scan_plan,
+    submit_scan,
+    validate_scan_plan,
 )
 from tests.support.job_queue import ControlledWorker, eventually, plan
 
@@ -53,6 +66,74 @@ def write_ast(path: Path, left: int = -123, *, codec: int = 1) -> bytes:
     return native
 
 
+class FakeReader:
+    def __init__(
+        self,
+        stream: BinaryIO,
+        size: int,
+        *,
+        observe: Callable[[bytes], None] | None = None,
+        cancelled: Callable[[], bool] | None = None,
+    ) -> None:
+        self._stream = stream
+        self._size = size
+        self._observe = observe
+        self._cancelled = cancelled
+        if size % 4:
+            raise MalformedFormat("Fake source is not stereo s16")
+        self._info = PCMFormat(8000, 2, "s16", size // 4, 3)
+
+    @property
+    def info(self) -> PCMFormat:
+        return self._info
+
+    @property
+    def loop(self) -> tuple[int, int] | None:
+        return None
+
+    @property
+    def native_encoding(self) -> str:
+        return "fake-pcm-s16"
+
+    def blocks(self) -> Iterator[bytes]:
+        read = 0
+        while read < self._size:
+            if self._cancelled is not None and self._cancelled():
+                raise ReadCancelled("Fake reading cancelled")
+            data = self._stream.read(min(4096, self._size - read))
+            if not data:
+                raise OSError("Fake source truncated")
+            read += len(data)
+            if self._observe is not None:
+                self._observe(data)
+            yield data
+        if read != self._size:
+            raise OSError("Fake source size changed")
+
+
+def open_fake(
+    stream: BinaryIO,
+    size: int,
+    *,
+    observe: Callable[[bytes], None] | None = None,
+    cancelled: Callable[[], bool] | None = None,
+) -> AudioReader:
+    return FakeReader(stream, size, observe=observe, cancelled=cancelled)
+
+
+def matches_fake_head(head: bytes) -> bool:
+    return head.startswith(b"FAKEHEAD")
+
+
+FAKE_FORMAT = AudioFormat(
+    id="fake",
+    suffixes=frozenset({".fake"}),
+    head_size=8,
+    matches_head=matches_fake_head,
+    open=open_fake,
+)
+
+
 def originals(provider: str, source_id: str, root: Path) -> str | None:
     if (
         provider == "video-games"
@@ -70,8 +151,8 @@ def make_queue(
     queue = JobQueue(
         source_verification_capacities({"cpu": cpu, "source-io": source_io}),
         lambda submitted: (
-            validate_ast_scan_plan(submitted, check)
-            if submitted.backend == AST_BACKEND
+            validate_scan_plan(submitted, check)
+            if submitted.backend == SCAN_BACKEND
             else validate_source_plan(submitted, check)
             if submitted.backend == "blake3"
             else None
@@ -90,7 +171,7 @@ def submit(
     namespace: ProvisionalNamespace | None = None,
     check: OriginalCheck = originals,
 ) -> str:
-    return submit_ast_scan(
+    return submit_scan(
         queue,
         namespace=namespace or ProvisionalNamespace("video-games", "known-originals"),
         root=root,
@@ -447,3 +528,61 @@ def test_original_context_rechecked_before_result_publication(
         assert queue.drain(5)
         assert queue.snapshot(job).state == JobState.FAILED
         assert queue.snapshot(job).result is None
+
+
+def test_scan_plan_requires_resolved_formats(tmp_path: Path) -> None:
+    for invalid_formats in ([], ["ast", "ast"], ["ast", 1]):
+        invalid_plan = JobPlan(
+            "video-games",
+            SCAN_BACKEND,
+            SOURCE_RESOURCES,
+            json.dumps(
+                {
+                    "source_id": "known-originals",
+                    "content_id": "provisional",
+                    "root": str(tmp_path),
+                    "formats": invalid_formats,
+                }
+            ),
+        )
+        assert validate_scan_plan(invalid_plan, originals) is not None
+
+
+def test_multiple_formats_share_one_installation_scan(tmp_path: Path) -> None:
+    write_ast(tmp_path / "voice.ast")
+    (tmp_path / "line.fake").write_bytes(bytes(16))
+    (tmp_path / "extensionless_fake.bin").write_bytes(b"FAKEHEAD" + bytes(8))
+    write_ast(tmp_path / "stream.bin")
+    formats: tuple[AudioFormat, ...] = (AST_FORMAT, FAKE_FORMAT)
+    with make_queue() as queue:
+        scanned = result(
+            queue,
+            submit_scan(
+                queue,
+                namespace=ProvisionalNamespace("video-games", "known-originals"),
+                root=tmp_path,
+                check_original=originals,
+                formats=formats,
+            ),
+        )
+    expected = {
+        "ast:voice.ast",
+        "ast:stream.bin",
+        "fake:line.fake",
+        "fake:extensionless_fake.bin",
+    }
+    assert scanned.complete
+    assert {segment.id for segment in scanned.segments} == expected
+    assert {
+        segment_id: metadata.native_encoding
+        for segment_id, metadata in scanned.audio.items()
+    } == {
+        "ast:voice.ast": "ast-pcm-s16be-planar",
+        "ast:stream.bin": "ast-pcm-s16be-planar",
+        "fake:line.fake": "fake-pcm-s16",
+        "fake:extensionless_fake.bin": "fake-pcm-s16",
+    }
+    assert dict(scanned.dependencies) == {
+        segment_id: frozenset({SourceAssetId(segment_id.split(":", 1)[1])})
+        for segment_id in expected
+    }

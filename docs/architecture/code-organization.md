@@ -16,12 +16,16 @@ src/muteinous/
     video_games/             # ONE video-game content plugin
       ...                    # discovery, probing, scanning, reconstruction
       formats/
+        errors.py            # shared format reader errors
         audio/               # decode to PCM; rebuild when supported
+          base.py            # AudioReader protocol, AudioFormat descriptor
+          supported.py       # explicit built-in AUDIO_FORMATS
+          ast.py             # AST reader and descriptor
         text/                # documented, not yet created: source-backed D30 text
         containers/          # documented, not yet created: locate/extract inner assets
       scanning/
         inventory.py         # safe installation walk, path checks, candidate detection
-        job.py               # scheduled scan, plan validation, provisional namespace
+        job.py               # single installation scan across supported formats, plan validation, provisional namespace
   infrastructure/
     sources/                 # verified-original source access
     jobs/                    # bounded in-process work, progress/resources
@@ -61,6 +65,8 @@ Follow [D168–D171](decisions.md#approved-external-tool-architecture-2026-11-28
 ## Video-game plugin growth
 
 Use `formats/` grouped by what a format holds: `audio/` decodes to PCM and may later rebuild; `text/` covers source-backed D30 subtitles, dialogue scripts and string tables; and `containers/` only locates and extracts inner assets for audio/text readers. `text/` and `containers/` are documented responsibilities, not yet-created packages. Split `scanning/` into `inventory` (safe installation walk, path checks and candidate detection) and `job` (scheduled scan, plan validation and provisional namespace). Multiple formats are already evidenced on real installed games, so the “start flat” guidance is superseded for these packages by the [maintainer-approved D160/D16 layout amendment](decisions.md#amendment-2026-11-29-video-game-plugin-format-and-scanning-layout). Create subpackages only when their first module arrives. “Native” remains an adjective for game-defined formats; adapters remain internal implementation pieces, **not** independent content plugins or second SDKs.
+
+Audio readers share a small internal format contract, while the scheduled scan job stays format-neutral.
 
 No curated game list, per-title exception, hardcoded mod path, real-game fixture or game adapter copied from the earlier [Hushpatch implementation](https://github.com/heaje/hushpatch) (D132–D133). A real-world validation target may inform generic support but must not become a runtime dependency.
 

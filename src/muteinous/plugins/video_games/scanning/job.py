@@ -1,7 +1,8 @@
-"""Scheduled AST scan job and provisional namespace coordination."""
+"""Scheduled installation scan job and provisional namespace coordination."""
 
 import json
 import time
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from uuid import uuid4
@@ -22,14 +23,11 @@ from muteinous.infrastructure.sources.fingerprints import (
 from muteinous.infrastructure.sources.scheduled import SOURCE_RESOURCES, OriginalCheck
 from muteinous.models.segment import Segment
 from muteinous.models.source import SourceAssetId, SourceFingerprint
-from muteinous.plugins.video_games.formats.audio.ast import (
-    AST_PCM16_ENCODING,
-    AST_SIGNATURE,
-    AST_SUFFIX,
-    ASTReader,
-    MalformedAST,
-    UnstableAST,
-    UnsupportedAST,
+from muteinous.plugins.video_games.formats.audio.base import AudioFormat
+from muteinous.plugins.video_games.formats.audio.supported import AUDIO_FORMATS
+from muteinous.plugins.video_games.formats.errors import (
+    MalformedFormat,
+    UnsupportedFormat,
 )
 from muteinous.plugins.video_games.scanning.inventory import (
     ScanCancelled,
@@ -37,7 +35,7 @@ from muteinous.plugins.video_games.scanning.inventory import (
     source_path,
 )
 
-AST_BACKEND = "native-ast"
+SCAN_BACKEND = "installation-scan"
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,36 +53,42 @@ class ProvisionalNamespace:
     )
 
 
-def validate_ast_scan_plan(plan: JobPlan, check_original: OriginalCheck) -> str | None:
-    """Route AST plans here from the shared queue's lightweight validator."""
-    if plan.backend != AST_BACKEND or plan.resources != SOURCE_RESOURCES:
-        return "AST scan execution context is unavailable"
+def validate_scan_plan(plan: JobPlan, check_original: OriginalCheck) -> str | None:
+    """Route scan plans from the shared queue's lightweight validator."""
+    if plan.backend != SCAN_BACKEND or plan.resources != SOURCE_RESOURCES:
+        return "Scan execution context is unavailable"
     data = json.loads(plan.input_json)
     source_id = data.get("source_id")
     content_id = data.get("content_id")
     root = data.get("root")
+    formats = data.get("formats")
     if (
         not isinstance(source_id, str)
         or not source_id
         or not isinstance(content_id, str)
         or not content_id
         or not isinstance(root, str)
+        or not isinstance(formats, list)
+        or not formats
+        or not all(isinstance(format_id, str) and format_id for format_id in formats)
+        or len(set(formats)) != len(formats)
     ):
-        return "AST scan context is invalid"
+        return "Scan context is invalid"
     path = Path(root)
     if not path.is_absolute() or not path.is_dir():
         return "Original source location is unavailable"
     return check_original(plan.provider, source_id, path)
 
 
-def submit_ast_scan(
+def submit_scan(
     queue: JobQueue,
     *,
     namespace: ProvisionalNamespace,
     root: Path,
     check_original: OriginalCheck,
+    formats: Sequence[AudioFormat] = AUDIO_FORMATS,
 ) -> str:
-    """Inventory and scan standalone AST originals in the selected installation.
+    """Inventory and scan supported standalone audio originals in one job.
 
     Retain the plugin-issued namespace for the same verified original context.
     The caller must establish original provenance; the scan never infers it
@@ -92,21 +96,23 @@ def submit_ast_scan(
     assessment or persistence runs here. Cancellation publishes no result.
     """
     root = root.absolute()
+    formats = tuple(formats)
     plan = JobPlan(
         namespace.provider,
-        AST_BACKEND,
+        SCAN_BACKEND,
         SOURCE_RESOURCES,
         json.dumps(
             {
                 "source_id": namespace.source_id,
                 "content_id": namespace.content_id,
                 "root": str(root),
+                "formats": [audio_format.id for audio_format in formats],
             }
         ),
     )
 
     def run(submitted: JobPlan, context: JobContext) -> ScanResult:
-        reason = validate_ast_scan_plan(submitted, check_original)
+        reason = validate_scan_plan(submitted, check_original)
         if reason is not None:
             raise ValueError(reason)
         segments: list[Segment] = []
@@ -119,11 +125,10 @@ def submit_ast_scan(
             root,
             context,
             enumeration_failures,
-            suffixes=frozenset({AST_SUFFIX}),
-            signature=AST_SIGNATURE,
+            kinds=formats,
         )
         total = len(selected)
-        for index, relative in enumerate(selected):
+        for index, (relative, fmt) in enumerate(selected):
             if context.cancelled:
                 raise ScanCancelled("Scan cancelled")
             asset = SourceAssetId(relative.as_posix())
@@ -133,7 +138,7 @@ def submit_ast_scan(
             def report(count: int, *, done: bool = False) -> None:
                 context.report(
                     Progress(
-                        stage="Scanning AST",
+                        stage="Scanning candidates",
                         activity=str(asset),
                         stage_count=WorkCount(count),
                         overall_count=WorkCount(
@@ -155,7 +160,7 @@ def submit_ast_scan(
             try:
                 path = source_path(root, relative)
                 with open_stable_source(path) as (stream, size):
-                    reader = ASTReader(
+                    reader = fmt.open(
                         stream,
                         size,
                         observe=observe,
@@ -172,26 +177,26 @@ def submit_ast_scan(
                     raise UnstableSourceError(
                         "Source path changed during scan"
                     ) from error
-            except UnsupportedAST as error:
+            except UnsupportedFormat as error:
                 failures[asset] = ScanFailure(ScanFailureKind.UNSUPPORTED, str(error))
-            except MalformedAST as error:
+            except MalformedFormat as error:
                 failures[asset] = ScanFailure(ScanFailureKind.MALFORMED, str(error))
-            except (UnstableAST, UnstableSourceError) as error:
+            except UnstableSourceError as error:
                 failures[asset] = ScanFailure(ScanFailureKind.UNSTABLE, str(error))
             except OSError as error:
                 failures[asset] = ScanFailure(ScanFailureKind.INACCESSIBLE, str(error))
             else:
-                segment = Segment(f"ast:{asset}")
+                segment = Segment(f"{fmt.id}:{asset}")
                 segments.append(segment)
                 audio[segment.id] = AudioMetadata(
-                    AST_PCM16_ENCODING, reader.info, reader.metadata.loop
+                    reader.native_encoding, reader.info, reader.loop
                 )
                 dependencies[segment.id] = frozenset({asset})
                 fingerprints[asset] = hasher.fingerprint()
             report(hasher.bytes_read, done=True)
         if context.cancelled:
             raise ScanCancelled("Scan cancelled")
-        reason = validate_ast_scan_plan(submitted, check_original)
+        reason = validate_scan_plan(submitted, check_original)
         if reason is not None:
             raise ValueError(reason)
         return ScanResult(

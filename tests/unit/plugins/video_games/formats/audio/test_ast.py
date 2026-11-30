@@ -6,12 +6,15 @@ import struct
 import pytest
 
 from muteinous.core.audio.pcm import BLOCK_FRAMES, PCMFormat
+from muteinous.infrastructure.sources.fingerprints import UnstableSourceError
 from muteinous.plugins.video_games.formats.audio.ast import (
-    ASTCancelled,
+    AST_FORMAT,
     ASTReader,
-    MalformedAST,
-    UnstableAST,
-    UnsupportedAST,
+)
+from muteinous.plugins.video_games.formats.errors import (
+    MalformedFormat,
+    ReadCancelled,
+    UnsupportedFormat,
 )
 
 pytestmark = pytest.mark.portable
@@ -63,7 +66,7 @@ def test_exact_pcm(rate: int, loop: tuple[int, int] | None) -> None:
     observed = bytearray()
     reader = ASTReader(io.BytesIO(raw), len(raw), observe=observed.extend)
     assert reader.info == PCMFormat(rate, 2, "s16", 5, 3)
-    assert reader.metadata.loop == loop
+    assert reader.loop == loop
     assert b"".join(reader.blocks()) == expected
     assert observed == raw
 
@@ -94,21 +97,21 @@ def test_native_block_larger_than_pcm_window() -> None:
 @pytest.mark.parametrize(
     ("offset", "replacement", "error"),
     [
-        (0, b"NOPE", MalformedAST),
-        (4, b"\xff" * 4, MalformedAST),
-        (8, b"\x00\x00", UnsupportedAST),
-        (12, b"\x00\x01", UnsupportedAST),
-        (14, b"\x00\x01", UnsupportedAST),
-        (16, bytes(4), MalformedAST),
-        (20, b"\xff" * 4, MalformedAST),
-        (24, b"\x00\x00\x00\x02", MalformedAST),
-        (28, b"\x00\x00\x00\x03", MalformedAST),
-        (32, b"\x00\x00\x00\x06", MalformedAST),
-        (32, b"\xff" * 4, MalformedAST),
-        (40, b"\x01", UnsupportedAST),
-        (64, b"NOPE", MalformedAST),
-        (68, b"\xff" * 4, MalformedAST),
-        (72, b"\x01", UnsupportedAST),
+        (0, b"NOPE", MalformedFormat),
+        (4, b"\xff" * 4, MalformedFormat),
+        (8, b"\x00\x00", UnsupportedFormat),
+        (12, b"\x00\x01", UnsupportedFormat),
+        (14, b"\x00\x01", UnsupportedFormat),
+        (16, bytes(4), MalformedFormat),
+        (20, b"\xff" * 4, MalformedFormat),
+        (24, b"\x00\x00\x00\x02", MalformedFormat),
+        (28, b"\x00\x00\x00\x03", MalformedFormat),
+        (32, b"\x00\x00\x00\x06", MalformedFormat),
+        (32, b"\xff" * 4, MalformedFormat),
+        (40, b"\x01", UnsupportedFormat),
+        (64, b"NOPE", MalformedFormat),
+        (68, b"\xff" * 4, MalformedFormat),
+        (72, b"\x01", UnsupportedFormat),
     ],
 )
 def test_refuses_invalid_structure(
@@ -124,7 +127,7 @@ def test_refuses_invalid_structure(
 @pytest.mark.parametrize("cut", [1, 35, 65, 95, 100])
 def test_truncated(cut: int) -> None:
     raw, _ = fixture([[(1, -2), (3, 4)]])
-    with pytest.raises(MalformedAST):
+    with pytest.raises(MalformedFormat):
         reader = ASTReader(io.BytesIO(raw[:cut]), len(raw))
         list(reader.blocks())
 
@@ -134,7 +137,7 @@ def test_internal_truncation_with_matching_outer_extent(cut: int) -> None:
     raw, _ = fixture([[(1, -2), (3, 4)], [(5, -6)]])
     raw = raw[:cut]
     raw = raw[:4] + (len(raw) - 64).to_bytes(4, "big") + raw[8:]
-    with pytest.raises(MalformedAST):
+    with pytest.raises(MalformedFormat):
         reader = ASTReader(BoundedStream(raw), len(raw))
         list(reader.blocks())
 
@@ -146,7 +149,7 @@ def test_cancellation_between_windows() -> None:
     blocks = reader.blocks()
     next(blocks)
     cancelled = True
-    with pytest.raises(ASTCancelled):
+    with pytest.raises(ReadCancelled):
         next(blocks)
 
 
@@ -167,7 +170,7 @@ def test_raw_fingerprint_observer_rejects_changed_second_plane() -> None:
 
     stream = ChangingStream(raw)
     reader = ASTReader(stream, len(raw), observe=lambda data: None)
-    with pytest.raises(UnstableAST):
+    with pytest.raises(UnstableSourceError):
         list(reader.blocks())
 
 
@@ -176,5 +179,15 @@ def test_unexpected_trailing_data() -> None:
     raw += b"x"
     raw = raw[:4] + (len(raw) - 64).to_bytes(4, "big") + raw[8:]
     reader = ASTReader(io.BytesIO(raw), len(raw))
-    with pytest.raises(MalformedAST):
+    with pytest.raises(MalformedFormat):
         list(reader.blocks())
+
+
+def test_ast_format_recognition_and_encoding() -> None:
+    assert ".ast" in AST_FORMAT.suffixes
+    assert AST_FORMAT.matches_head(b"STRM" + bytes(4))
+    assert not AST_FORMAT.matches_head(b"NOPE" + bytes(4))
+    assert not AST_FORMAT.matches_head(b"STR")
+    raw, _ = fixture([[(1, 2)]])
+    reader = AST_FORMAT.open(io.BytesIO(raw), len(raw))
+    assert reader.native_encoding == "ast-pcm-s16be-planar"
