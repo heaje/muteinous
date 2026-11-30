@@ -182,7 +182,7 @@ def encode_blocks(blocks, path, info):
         raise
 
 
-def benchmark(source, root, mode, seconds):
+def benchmark(source, root, mode, seconds, *, margin=0, fade=0):
     info = PCMFormat(RATE, CHANNELS, 'f32', seconds*RATE, 3)
     ranges = [(i+0.1, i+0.4) for i in range(2, seconds-1, 10)]
     start = time.monotonic()
@@ -196,7 +196,7 @@ def benchmark(source, root, mode, seconds):
         try:
             storage.write(original, info, blocks)
             with storage.open(original) as reader:
-                storage.write(edited, info, censor_blocks(info, reader.blocks(), ranges))
+                storage.write(edited, info, censor_blocks(info, reader.blocks(), ranges, before=margin, after=margin, fade=fade))
             with storage.open(edited) as reader:
                 encode_blocks(reader.blocks(), output, info)
             scratch = original.stat().st_size + edited.stat().st_size
@@ -207,7 +207,7 @@ def benchmark(source, root, mode, seconds):
     elif mode == 'streaming':
         blocks = decoder_blocks(source, info)
         try:
-            encode_blocks(censor_blocks(info, blocks, ranges), output, info)
+            encode_blocks(censor_blocks(info, blocks, ranges, before=margin, after=margin, fade=fade), output, info)
         finally:
             blocks.close()
         scratch = 0
@@ -216,7 +216,7 @@ def benchmark(source, root, mode, seconds):
     elapsed = time.monotonic()-start
     with output.open('rb') as f:
         digest = hashlib.file_digest(f, 'sha256').hexdigest()
-    print('BENCHMARK', json.dumps({'mode': mode, 'seconds': seconds, 'elapsed': elapsed, 'speed': seconds/elapsed, 'scratch_bytes': scratch, 'output_bytes': output.stat().st_size, 'sha256': digest}))
+    print('BENCHMARK', json.dumps({'mode': mode, 'seconds': seconds, 'margin': margin, 'fade': fade, 'elapsed': elapsed, 'speed': seconds/elapsed, 'scratch_bytes': scratch, 'output_bytes': output.stat().st_size, 'sha256': digest}))
 
 
 if __name__ == '__main__':
@@ -226,4 +226,7 @@ if __name__ == '__main__':
     elif sys.argv[1] == 'fixture':
         fixture(Path(sys.argv[2]), int(sys.argv[3]))
     else:
-        benchmark(Path(sys.argv[2]), Path(sys.argv[3]), sys.argv[1], int(sys.argv[4]))
+        settings = {'margin': .08, 'fade': .01} if sys.argv[5:] == ['--trial-80-10'] else {}
+        if sys.argv[5:] and not settings:
+            raise ValueError('unknown trial settings')
+        benchmark(Path(sys.argv[2]), Path(sys.argv[3]), sys.argv[1], int(sys.argv[4]), **settings)

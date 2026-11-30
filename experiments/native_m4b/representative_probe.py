@@ -1,12 +1,13 @@
 """Generated speech/noise/transient comparisons, no ASR or listening claims."""
 import array
+import argparse
 import json
 import math
 import random
 import tempfile
 from pathlib import Path
 
-from extended_probe import BLOCK_FRAMES, PCMFormat, censor_blocks, ff, metrics, raw_decode
+from extended_probe import BLOCK_FRAMES, PCMFormat, censor_blocks, ff, metrics, raw_decode, probe
 from faad_probe import independent_decode
 from metadata_safety_probe import sha
 from native_selective_probe import splice
@@ -47,6 +48,30 @@ def generated(root):
     return source, sorted(ranges)
 
 
+def local_continuity(expected, observed, boundaries, window=1024):
+    """Sample and first-difference errors on each side of a known transition."""
+    a, b = array.array('f', expected), array.array('f', observed)
+    if len(a) != len(b) or len(a) % 2:
+        raise ValueError('local comparison frame mismatch')
+    frames = len(a) // 2
+    result = []
+    for boundary in sorted(set(boundaries)):
+        if not 0 <= boundary <= frames:
+            raise ValueError('boundary outside presentation')
+        record = {'frame': boundary}
+        for name, lo, hi in [('before', max(0, boundary-window), boundary),
+                             ('after', boundary, min(frames, boundary+window))]:
+            errors = [abs(a[i]-b[i]) for i in range(lo*2, hi*2)]
+            record[name+'_max_error'] = max(errors, default=None)
+            record[name+'_rms_error'] = (math.sqrt(sum(x*x for x in errors)/len(errors))
+                                         if errors else None)
+        record['jump_error'] = (max(abs((b[boundary*2+c]-b[(boundary-1)*2+c])
+                                        -(a[boundary*2+c]-a[(boundary-1)*2+c])) for c in (0, 1))
+                                if 0 < boundary < frames else None)
+        result.append(record)
+    return result
+
+
 def main(root):
     source, ranges = generated(root)
     original_hash = sha(source)
@@ -59,7 +84,9 @@ def main(root):
     identity = root / 'identity.m4b'
     encode(raw_path, identity)
     print('REPRESENTATIVE_SOURCE', original_hash, json.dumps(ranges))
-    print('IDENTITY', json.dumps(metrics(raw, raw_decode(identity), [])))
+    identity_pcm = raw_decode(identity)
+    print('IDENTITY', json.dumps(metrics(raw, identity_pcm, [])))
+    packets = probe(source, '-select_streams', 'a:0', '-show_packets')['packets']
     for margin, fade in [(0., 0.), (.08, .01)]:
         padded = [(max(0., lo-margin), min(8., hi+margin)) for lo, hi in ranges]
         blocks = (raw[i:i+BLOCK_FRAMES*8] for i in range(0,len(raw),BLOCK_FRAMES*8))
@@ -76,6 +103,14 @@ def main(root):
         for name, output in [('full', full), ('selective', selective)]:
             qualify(output)
             decoded, faad = raw_decode(output), independent_decode(output)
+            boundaries = [frame for span in frame_ranges for frame in span]
+            if name == 'selective':
+                boundaries += [packets[i]['pts'] for i in range(1, len(packets))
+                               if (i in selected) != (i-1 in selected)
+                               and 0 <= packets[i]['pts'] <= info.frames]
+            print('LOCAL_CONTINUITY', margin, name, json.dumps({
+                'native_vs_intended_pcm': local_continuity(edited, decoded, boundaries),
+                'identity_vs_source': local_continuity(raw, identity_pcm, boundaries)}))
             print('REPRESENTATIVE', margin, name, json.dumps({
                 'selected': len(selected) if name == 'selective' else 376,
                 'ffmpeg_required_peaks': [metrics(raw, decoded, [span])['requested_peak'] for span in ranges],
@@ -86,5 +121,12 @@ def main(root):
 
 
 if __name__ == '__main__':
-    with tempfile.TemporaryDirectory(prefix='ab2-representative-') as directory:
-        main(Path(directory))
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--keep', type=Path, help='fresh local directory for generated listening fixtures')
+    args = parser.parse_args()
+    if args.keep is not None:
+        args.keep.mkdir()
+        main(args.keep)
+    else:
+        with tempfile.TemporaryDirectory(prefix='ab2-representative-') as directory:
+            main(Path(directory))

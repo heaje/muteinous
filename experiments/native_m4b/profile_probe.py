@@ -7,17 +7,17 @@ from pathlib import Path
 
 from extended_probe import decoder_blocks, ff, probe, PCMFormat
 from metadata_safety_probe import meta_probe, sha
-from native_metadata_probe import boxes, one
+from native_metadata_probe import boxes, one, replace
+from bounded_native import layout, moov_payload, sample_extents, copy_with_moov
 
 
 def qualify(path):
-    # Short synthetic specimens only; no arbitrary-input or bounded MP4 parser.
-    top = list(boxes(path.read_bytes()))
-    names = [kind for kind, _ in top]
-    if names not in ([b'ftyp', b'free', b'mdat', b'moov'],
-                     [b'ftyp', b'moov', b'free', b'mdat']):
-        raise ValueError('unsupported top-level structure')
-    moov = one(path.read_bytes(), b'moov')
+    # Finite synthetic layout; packet JSON/index diagnostics still scale with duration.
+    top = layout(path)
+    moov = moov_payload(path, top)
+    mdat = next(entry for entry in top if entry[0] == b'mdat')
+    extents = []
+    audio_extents = None
     children = list(boxes(moov))
     if any(kind in (b'mvex', b'pssh') for kind, _ in children):
         raise ValueError('fragmented or protected structure')
@@ -33,6 +33,13 @@ def qualify(path):
         if len(sample) != 1 or sample[0][0] not in (b'mp4a', b'text'):
             raise ValueError('unsupported or encrypted sample entry')
         entries.append(sample[0][0])
+        track_extents = sample_extents(table, one, mdat)
+        extents.extend(track_extents)
+        if one(one(track, b'mdia'), b'hdlr')[8:12] == b'soun':
+            audio_extents = track_extents
+    ordered = sorted(extents)
+    if any(a + size > b for (a, size), (b, _) in zip(ordered, ordered[1:])):
+        raise ValueError('overlapping native samples')
     data = probe(path, '-show_streams', '-show_chapters', '-show_format')
     chapters = data['chapters']
     audio = [s for s in data['streams'] if s['codec_type'] == 'audio']
@@ -52,6 +59,8 @@ def qualify(path):
     rate, channels = int(stream['sample_rate']), stream['channels']
     duration = int(stream['duration_ts'])
     packets = probe(path, '-select_streams', 'a:0', '-show_packets')['packets']
+    if audio_extents != [(int(p['pos']), int(p['size'])) for p in packets]:
+        raise ValueError('native sample extents differ from demux packets')
     if (rate not in (44100, 48000) or duration <= 0 or stream['time_base'] != f'1/{rate}'
             or stream['start_pts'] != 0 or len(packets) < 2
             or packets[0]['pts'] != -1024
@@ -104,7 +113,25 @@ def main(root):
     encrypted = root / 'encrypted.m4b'
     ff('-i', mono, '-c', 'copy', '-encryption_scheme', 'cenc-aes-ctr',
        '-encryption_key', '00' * 16, '-encryption_kid', '11' * 16, '-f', 'mp4', encrypted)
-    for path in (video, fragmented, truncated, encrypted):
+    # Generated mono negative controls: change native edit rate and chunk offset,
+    # retaining the original file length, box structure and readable headers.
+    top = layout(mono)
+    moov = moov_payload(mono, top)
+    track = one(moov, b'trak')
+    edts = one(track, b'edts')
+    elst = one(edts, b'elst')
+    ambiguous = root / 'ambiguous-edit.m4b'
+    bad_edit = replace(track, b'edts', replace(edts, b'elst', elst[:-4] + struct.pack('>hh', 2, 0)))
+    copy_with_moov(mono, ambiguous, top, replace(moov, b'trak', bad_edit))
+    mdia = one(track, b'mdia')
+    minf = one(mdia, b'minf')
+    stbl = one(minf, b'stbl')
+    stco = one(stbl, b'stco')
+    invalid = root / 'invalid-chunk.m4b'
+    bad_table = replace(stbl, b'stco', stco[:8] + bytes(4) + stco[12:])
+    bad_track = replace(track, b'mdia', replace(mdia, b'minf', replace(minf, b'stbl', bad_table)))
+    copy_with_moov(mono, invalid, top, replace(moov, b'trak', bad_track))
+    for path in (video, fragmented, truncated, encrypted, ambiguous, invalid):
         original = sha(path)
         try:
             qualify(path)

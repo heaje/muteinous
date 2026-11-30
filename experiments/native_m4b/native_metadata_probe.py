@@ -8,6 +8,7 @@ from mutagen.mp4 import MP4  # fixture/reference only, not used by transplant
 
 from metadata_safety_probe import meta_probe, mask, sha, tag_signature, cover_hashes
 from extended_probe import ff, packet_tuples
+from bounded_native import layout, moov_payload, copy_with_moov
 
 EDITS = {'©nam': ('Sample harsh title', 7), 'desc': ('harsh synopsis — cafe\u0301', 0), 'ldes': ('harsh long description', 0), '©cmt': ('Note harsh  café', 5), '----:com.apple.iTunes:SERIES': ('harsh saga', 0), '----:com.apple.iTunes:SUBTITLE': ('Élan harsh 𝄞', 5)}
 
@@ -41,11 +42,11 @@ def replace(data, kind, value):
     return b''.join(box(name, value if name == kind else payload) for name,payload in boxes(data))
 
 
-def metadata_path(data):
-    top = list(boxes(data))
-    if top[-1][0] != b'moov' or [name for name,_ in top[:-1]] != [b'ftyp', b'free', b'mdat']:
+def metadata_path(path):
+    top = layout(path)
+    if top[-1][0] != b'moov':
         raise ValueError('not the narrow generated moov-last layout')
-    moov = top[-1][1]
+    moov = moov_payload(path, top)
     udta = one(moov, b'udta')
     meta = one(udta, b'meta')
     if meta[:4] != bytes(4):
@@ -80,13 +81,10 @@ def edit_meta(meta):
 def transplant(source, remux, destination):
     # All data before the destination moov is retained byte-for-byte; no relocation
     # of media payload or offsets for this deliberately restricted specimen.
-    _, _, _, source_meta = metadata_path(source.read_bytes())
-    top, moov, udta, _ = metadata_path(remux.read_bytes())
+    _, _, _, source_meta = metadata_path(source)
+    top, moov, udta, _ = metadata_path(remux)
     new_moov = replace(moov, b'udta', replace(udta, b'meta', edit_meta(source_meta)))
-    with destination.open('xb') as stream:
-        for kind, value in top[:-1]:
-            stream.write(box(kind, value))
-        stream.write(box(b'moov', new_moov))
+    copy_with_moov(remux, destination, top, new_moov)
 
 
 if __name__ == '__main__':
