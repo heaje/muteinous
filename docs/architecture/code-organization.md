@@ -60,7 +60,7 @@ No curated game list, per-title exception, hardcoded mod path, real-game fixture
 
 ## Experimental audiobook content plugin
 
-[D172](decisions.md#d172--evidence-led-m4b-audiobook-proof-of-concept) permits a retained-branch M4B experiment, not production scaffolding. The audiobook plugin owns native probing, identities, metadata, extraction, reconstruction and validation; shared core owns filtering/ASR coordination and PCM/text edits. Shared infrastructure alone authorizes and publishes the separate, validated no-overwrite output; tools/plugins write only to owned staging. Keep long-form processing generic where demonstrated and avoid speculative codec/plugin APIs. The existing game-only production layout remains unchanged until separately approved.
+[D172](decisions.md#d172--evidence-led-m4b-audiobook-proof-of-concept) permits an M4B experiment on the dedicated `poc/audiobooks-m4b` integration branch, not production scaffolding. All PoC changes, including documentation, arrive through reviewed PRs targeting that branch. The audiobook plugin owns native probing, identities, metadata, extraction, reconstruction and validation; shared core owns filtering/ASR coordination and PCM/text edits. Shared infrastructure alone authorizes and publishes the separate, validated no-overwrite output; tools/plugins write only to owned staging. Keep long-form processing generic where demonstrated and avoid speculative codec/plugin APIs. The existing game-only production layout remains unchanged until separately approved.
 
 ## Testing boundaries
 
