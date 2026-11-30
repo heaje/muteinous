@@ -7,6 +7,9 @@ downloads models and never passes download or activation approvals.
 
 ``occurrences.jsonl`` contains installation paths and transcripts. It is local
 only and must never be committed.
+
+Reported working-set peaks are process-lifetime peaks and include earlier
+phases.
 """
 
 from __future__ import annotations
@@ -297,24 +300,23 @@ def _run(args: argparse.Namespace) -> int:
             (metadata.pcm.rate, metadata.pcm.channels, metadata.pcm.representation)
             for metadata in scan.audio.values()
         )
-        reasons = Counter(
-            (failure.kind.value, failure.detail)
+        reader_reasons = Counter(
+            f"{failure.kind.value}: {failure.detail}"
             for failure in [
                 *scan.failures.values(),
                 *scan.enumeration_failures.values(),
             ]
+            if failure.kind.value in {"unsupported", "malformed"}
         )
         summary["scan"] = {
             "wall_seconds": scan_wall,
-            "peak_working_set_bytes": _memory_peak_bytes(),
+            "process_peak_working_set_bytes": _memory_peak_bytes(),
+            "memory_note": "Process-lifetime peak working set at the end of this phase (includes earlier phases); run with --scan-only in a separate process for a scan-only peak.",
             "segment_count_by_format": dict(sorted(format_counts.items())),
             "complete": scan.complete,
             "asset_failures_by_kind": _counts(scan.failures),
             "enumeration_failures_by_kind": _counts(scan.enumeration_failures),
-            "failure_reasons_by_kind_and_text": {
-                f"{kind}: {reason}": count
-                for (kind, reason), count in sorted(reasons.items())
-            },
+            "reader_failure_reasons": dict(sorted(reader_reasons.items())),
             "occurrences_by_native_encoding": dict(sorted(encodings.items())),
             "occurrences_by_rate_channels_representation": {
                 f"{rate}/{channels}/{representation}": count
@@ -384,14 +386,19 @@ def _run(args: argparse.Namespace) -> int:
                 for word in result.words
             )
             details = Counter(
-                (assessment.detail or "")[:120]
+                (
+                    assessment.detail.partition(":")[0]
+                    if assessment.detail
+                    else "unknown"
+                )
                 for assessment in speech_result.assessments.values()
                 if assessment.kind == SpeechAssessmentKind.FAILED
             )
             summary["speech"] = {
                 "model_load_wall_seconds": model_wall,
                 "wall_seconds": speech_wall,
-                "peak_working_set_bytes": _memory_peak_bytes(),
+                "process_peak_working_set_bytes": _memory_peak_bytes(),
+                "memory_note": "Process-lifetime peak working set at the end of this phase (includes earlier phases); run with --scan-only in a separate process for a scan-only peak.",
                 "coverage": coverage,
                 "assessment_counts_by_kind": dict(
                     sorted(
@@ -412,7 +419,7 @@ def _run(args: argparse.Namespace) -> int:
                 ),
                 "words_total": word_count,
                 "unaligned_words_total": unaligned,
-                "failed_assessment_details": dict(sorted(details.items())),
+                "failed_assessments_by_error_type": dict(sorted(details.items())),
             }
         else:
             summary["speech"] = None
