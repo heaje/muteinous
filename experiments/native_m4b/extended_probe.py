@@ -22,7 +22,18 @@ DISTRIBUTED = [(1.1, 1.3), (3.7, 4.2), (6.1, 6.3)]
 def ff(*args):
     command = ['ffmpeg', '-nostdin', '-v', 'error', '-xerror', '-n', *map(str, args)]
     print('COMMAND', json.dumps(command), flush=True)
-    return subprocess.check_output(command)
+    output = Path(args[-1]) if str(args[-1]) != '-' else None
+    if output is not None and (output.exists() or output.is_symlink()):
+        raise FileExistsError(output)
+    try:
+        result = subprocess.check_output(command)
+        if output is not None and (not output.is_file() or output.stat().st_size == 0):
+            raise RuntimeError('native command produced no output')
+        return result
+    except BaseException:
+        if output is not None:
+            output.unlink(missing_ok=True)
+        raise
 
 
 def probe(path, *args):
@@ -150,17 +161,25 @@ def decoder_blocks(path, info):
 def encode_blocks(blocks, path, info):
     cmd = ['ffmpeg', '-nostdin', '-v', 'error', '-xerror', '-n', '-f', 'f32le', '-ar', str(info.rate), '-ac', str(info.channels), '-i', '-', '-c:a', 'aac', '-b:a', '128k', '-threads', '1', '-f', 'mp4', str(path)]
     print('COMMAND', json.dumps(cmd), flush=True)
-    with subprocess.Popen(cmd, stdin=subprocess.PIPE) as proc:
-        try:
-            for block in blocks:
-                proc.stdin.write(block)
-            proc.stdin.close()
-            if proc.wait():
-                raise RuntimeError('encode failed')
-        finally:
-            if proc.poll() is None:
-                proc.kill()
-                proc.wait()
+    if path.exists() or path.is_symlink():
+        raise FileExistsError(path)
+    try:
+        with subprocess.Popen(cmd, stdin=subprocess.PIPE) as proc:
+            try:
+                for block in blocks:
+                    proc.stdin.write(block)
+                proc.stdin.close()
+                if proc.wait():
+                    raise RuntimeError('encode failed')
+            finally:
+                if proc.poll() is None:
+                    proc.kill()
+                    proc.wait()
+        if not path.is_file() or path.stat().st_size == 0:
+            raise RuntimeError('native encoder produced no output')
+    except BaseException:
+        path.unlink(missing_ok=True)
+        raise
 
 
 def benchmark(source, root, mode, seconds):
@@ -171,14 +190,20 @@ def benchmark(source, root, mode, seconds):
     if mode == 'temporary':
         storage = WaveStorage()
         original, edited = root/'source.wav', root/'edited.wav'
-        storage.write(original, info, decoder_blocks(source, info))
-        with storage.open(original) as reader:
-            storage.write(edited, info, censor_blocks(info, reader.blocks(), ranges))
-        with storage.open(edited) as reader:
-            encode_blocks(reader.blocks(), output, info)
-        scratch = original.stat().st_size + edited.stat().st_size
-        original.unlink()
-        edited.unlink()
+        if any(p.exists() or p.is_symlink() for p in (original, edited, output)):
+            raise FileExistsError('expected fresh owned benchmark destinations')
+        blocks = decoder_blocks(source, info)
+        try:
+            storage.write(original, info, blocks)
+            with storage.open(original) as reader:
+                storage.write(edited, info, censor_blocks(info, reader.blocks(), ranges))
+            with storage.open(edited) as reader:
+                encode_blocks(reader.blocks(), output, info)
+            scratch = original.stat().st_size + edited.stat().st_size
+        finally:
+            blocks.close()
+            original.unlink(missing_ok=True)
+            edited.unlink(missing_ok=True)
     elif mode == 'streaming':
         blocks = decoder_blocks(source, info)
         try:
