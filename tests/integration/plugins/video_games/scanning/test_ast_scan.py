@@ -26,7 +26,7 @@ from muteinous.plugins.video_games.formats.audio.ast import ASTReader
 from muteinous.plugins.video_games.scanning import inventory
 from muteinous.plugins.video_games.scanning.job import (
     AST_BACKEND,
-    ASTNamespace,
+    ProvisionalNamespace,
     submit_ast_scan,
     validate_ast_scan_plan,
 )
@@ -87,12 +87,12 @@ def submit(
     queue: JobQueue,
     root: Path,
     *,
-    namespace: ASTNamespace | None = None,
+    namespace: ProvisionalNamespace | None = None,
     check: OriginalCheck = originals,
 ) -> str:
     return submit_ast_scan(
         queue,
-        namespace=namespace or ASTNamespace("video-games", "known-originals"),
+        namespace=namespace or ProvisionalNamespace("video-games", "known-originals"),
         root=root,
         check_original=check,
     )
@@ -165,8 +165,8 @@ def test_identity_is_relative_and_separate_from_content_validity(
     second.mkdir()
     write_ast(first / "voice.ast")
     write_ast(second / "voice.ast")
-    first_namespace = ASTNamespace("video-games", "known-originals")
-    second_namespace = ASTNamespace("video-games", "other-originals")
+    first_namespace = ProvisionalNamespace("video-games", "known-originals")
+    second_namespace = ProvisionalNamespace("video-games", "other-originals")
     with make_queue() as queue:
         original = result(queue, submit(queue, first, namespace=first_namespace))
         copied = result(queue, submit(queue, second, namespace=second_namespace))
@@ -188,7 +188,7 @@ def test_inventory_finds_nested_and_signature_only_candidates(tmp_path: Path) ->
     write_ast(nested / "Voice.AST")
     write_ast(tmp_path / "stream.bin")
     (tmp_path / "not_audio.bin").write_bytes(b"other")
-    namespace = ASTNamespace("video-games", "known-originals")
+    namespace = ProvisionalNamespace("video-games", "known-originals")
     with make_queue() as queue:
         scanned = result(queue, submit(queue, tmp_path, namespace=namespace))
         repeated = result(queue, submit(queue, tmp_path, namespace=namespace))
@@ -221,7 +221,7 @@ def test_inventory_preserves_native_name_spelling(tmp_path: Path) -> None:
         write_ast(other)
         expected.add(SourceAssetId("VOICE.AST"))
     alias = tmp_path / "GAME"
-    namespace = ASTNamespace("video-games", "known-originals")
+    namespace = ProvisionalNamespace("video-games", "known-originals")
     with make_queue() as queue:
         first = result(queue, submit(queue, root, namespace=namespace))
         second = result(

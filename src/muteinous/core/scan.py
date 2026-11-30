@@ -35,9 +35,9 @@ class AudioMetadata:
 
 @dataclass(frozen=True, slots=True)
 class ScanResult:
-    """Evidence for the supported native scan, not all game content.
+    """Evidence for the supported scan, not all content.
 
-    Only fully decoded, worker-verified occurrences appear in these mappings.
+    Only fully read, worker-verified occurrences appear in these mappings.
     Matching identities do not establish freshness on later use. The source
     context is separate from the compatible occurrence namespace.
     """

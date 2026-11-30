@@ -10,6 +10,7 @@ from muteinous.core.audio.pcm import BLOCK_FRAMES, PCMFormat, checked_blocks
 
 AST_SUFFIX = ".ast"
 AST_SIGNATURE = b"STRM"
+AST_PCM16_ENCODING = "ast-pcm-s16be-planar"
 
 
 class MalformedAST(ValueError):

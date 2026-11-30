@@ -23,15 +23,16 @@ from muteinous.infrastructure.sources.scheduled import SOURCE_RESOURCES, Origina
 from muteinous.models.segment import Segment
 from muteinous.models.source import SourceAssetId, SourceFingerprint
 from muteinous.plugins.video_games.formats.audio.ast import (
+    AST_PCM16_ENCODING,
     AST_SIGNATURE,
     AST_SUFFIX,
-    ASTCancelled,
     ASTReader,
     MalformedAST,
     UnstableAST,
     UnsupportedAST,
 )
 from muteinous.plugins.video_games.scanning.inventory import (
+    ScanCancelled,
     enumerate_candidates,
     source_path,
 )
@@ -40,7 +41,7 @@ AST_BACKEND = "native-ast"
 
 
 @dataclass(frozen=True, slots=True)
-class ASTNamespace:
+class ProvisionalNamespace:
     """Plugin-issued provisional namespace for one verified original context.
 
     The caller retains this allocation across rescans of that context. No
@@ -50,7 +51,7 @@ class ASTNamespace:
     provider: str
     source_id: str
     content_id: str = field(
-        default_factory=lambda: f"ast-provisional:{uuid4()}", init=False
+        default_factory=lambda: f"provisional:{uuid4()}", init=False
     )
 
 
@@ -79,7 +80,7 @@ def validate_ast_scan_plan(plan: JobPlan, check_original: OriginalCheck) -> str 
 def submit_ast_scan(
     queue: JobQueue,
     *,
-    namespace: ASTNamespace,
+    namespace: ProvisionalNamespace,
     root: Path,
     check_original: OriginalCheck,
 ) -> str:
@@ -124,7 +125,7 @@ def submit_ast_scan(
         total = len(selected)
         for index, relative in enumerate(selected):
             if context.cancelled:
-                raise ASTCancelled("AST scan cancelled")
+                raise ScanCancelled("Scan cancelled")
             asset = SourceAssetId(relative.as_posix())
             hasher = SourceHasher()
             last_report = time.monotonic()
@@ -183,13 +184,13 @@ def submit_ast_scan(
                 segment = Segment(f"ast:{asset}")
                 segments.append(segment)
                 audio[segment.id] = AudioMetadata(
-                    "ast-pcm-s16be-planar", reader.info, reader.metadata.loop
+                    AST_PCM16_ENCODING, reader.info, reader.metadata.loop
                 )
                 dependencies[segment.id] = frozenset({asset})
                 fingerprints[asset] = hasher.fingerprint()
             report(hasher.bytes_read, done=True)
         if context.cancelled:
-            raise ASTCancelled("AST scan cancelled")
+            raise ScanCancelled("Scan cancelled")
         reason = validate_ast_scan_plan(submitted, check_original)
         if reason is not None:
             raise ValueError(reason)
