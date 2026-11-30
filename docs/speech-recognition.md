@@ -73,6 +73,10 @@ On Windows, prepare a temporary model root and work directory, then run from the
 
 The script synthesizes its corpus with Windows SAPI. If pinned Parakeet or wav2vec2 assets are absent, it prints the requested artifacts and stops; add `--approve-download` only to explicitly authorize their download. The qualification script exercises the CPU pipeline and synthetic AST scan/job, reports word error and timing-reference comparisons, speed, memory, providers and thread determinism, and writes `evidence.json` in the work directory. It does not fetch Whisper or qualify GPU execution. Its reported metrics are observations, not pass/fail quality gates.
 
+## Real-audio evaluation procedure
+
+With the CPU models installed, run `scripts/evaluate_speech_folder.py` against a local folder of PCM WAV files, for example: `.venv\Scripts\python.exe scripts\evaluate_speech_folder.py --models-root <models root> --input <WAV folder> --out <output folder>`. This is a read-only evaluation and resolves installed models offline; it never downloads models. `--out` must be outside the repository. The output folder receives `clips.jsonl`, `summary.json` and `listen.md` for human spot-checks. Real game audio, transcripts and paths must stay local and must never be committed.
+
 ## Issue 54 CPU qualification evidence (2026-11-30)
 
 **Environment:** Windows 11 Pro, AMD Ryzen 9 9900X (24 logical CPUs), 32 GB RAM, Radeon RX 7900 XT (not used: GPU deferred), CPython 3.14.10 locked env, numpy 2.5.5, onnxruntime 1.32.0, sherpa-onnx 2.0.3, 4 threads.
@@ -101,6 +105,21 @@ The script synthesizes its corpus with Windows SAPI. If pinned Parakeet or wav2v
 - The Parakeet wrapper called a nonexistent sherpa API; fixed in `cac260a` with a regression test.
 - An earlier SAPI reference at 22,050 Hz misreported word positions by ≈ 22050/16000. This was a script reference issue, not production; resolved by 16 kHz synthesis plus the gate.
 
+## Real-audio evaluation (2026-11-30, local only)
+
+CPU engine at `2ef1a5c`, evaluated with `scripts/evaluate_speech_folder.py` on 500 voice and effect WAV clips from one locally installed commercial game. The clips were 48 kHz mono 16/24-bit, median 2.2 s, max 28 s. No game audio, transcripts or paths are recorded in the repository.
+
+- **300 English voice lines:** 293 had speech recognized and 7 no speech recognized. No failures, no output-limit hits and no unaligned words. RTF median 0.048. Peak memory 2.0 GB.
+- **Human spot-check of 20 English lines:**
+  - 16 were correct.
+  - 2 had a character name replaced by similar common words ("at all"), with the rest of the line correct and the timing placed on the name.
+  - 1 had repeated laughter shortened.
+  - 1 overlapping crowd scene possibly missed words (uncertain).
+  - Word timing was not human-verified.
+- **100 Japanese voice lines (unsupported-language control):** 79 produced romanized pseudo-English text. The engine can't tell unsupported-language speech apart, and #54 has no language-evidence input. D51/D52 handling remains for filtering work.
+- **100 sound effects (false-positive control):** 31 produced short filler words ("yeah", "okay", "mm-hmm"). With the default no-op gate, these count as inferred speech.
+- **Not established:** word-timing accuracy on natural speech beyond a spot-check, other titles, multiple speakers, and recognition biasing for proper nouns from source text (later work).
+
 ## Limitations and outstanding verification
 
-Synthetic TTS is not natural speech, and the SAPI reference marks word boundaries rather than acoustic ground truth. Clips under 25 ms are left unaligned because they are shorter than the wav2vec2 feature extractor's receptive field. Qualification observed Parakeet emitting short filler words ("Mm.", "Yeah") on 10–25 ms noise bursts. Evidence is from one machine; there is no real game audio, GPU qualification, or Linux/macOS runtime inference. Quality metrics are reported, not gated. GPU/Vulkan qualification and acquisition remain [#78](https://github.com/heaje/muteinous/issues/78); natural-speech timing evidence, real-game audio kept local, other GPUs/platforms, Silero qualification/acquisition, converted wav2vec2 license confirmation, and native-binary/notice review (including the duplicate onnxruntime DLL) remain open. Peak memory was approximately 4 GB in this run. See the [outstanding verification register](../.agents/current-state.md#deferred-verification) and [licensing inventory](licensing-inventory.md).
+Synthetic TTS is not natural speech, and the SAPI reference marks word boundaries rather than acoustic ground truth. Clips under 25 ms are left unaligned because they are shorter than the wav2vec2 feature extractor's receptive field. Qualification observed Parakeet emitting short filler words ("Mm.", "Yeah") on 10–25 ms noise bursts. The real-audio spot-check found proper names misheard as common words, unsupported-language speech transcribed as pseudo-English, filler words from non-speech effects, and possible misses with overlapping voices. Evidence is from one machine; there is no GPU qualification or Linux/macOS runtime inference. Quality metrics are reported, not gated. GPU/Vulkan qualification and acquisition remain [#78](https://github.com/heaje/muteinous/issues/78); natural-speech timing evidence, other GPUs/platforms, Silero qualification/acquisition, converted wav2vec2 license confirmation, and native-binary/notice review (including the duplicate onnxruntime DLL) remain open. Peak memory was approximately 4 GB in CPU qualification. See the [outstanding verification register](../.agents/current-state.md#deferred-verification) and [licensing inventory](licensing-inventory.md).
