@@ -1,47 +1,106 @@
-# AB2 preliminary native M4B findings (incomplete checkpoint)
+# AB2 native M4B feasibility — single-agent report
 
-Issue [#70](https://github.com/heaje/muteinous/issues/70); coordinate with [#64](https://github.com/heaje/muteinous/issues/64). Base: `poc/audiobooks-m4b` at `369682b36d270530d163064ba0337d1a631da2f9` (merged #75). Work branch: `poc/70-native-m4b-feasibility`. Experimental only; never merge to main. No production dependency, acquisition, publication or ASR.
+Issue [#70](https://github.com/heaje/muteinous/issues/70), [draft PR #77](https://github.com/heaje/muteinous/pull/77), coordinate with [#64](https://github.com/heaje/muteinous/issues/64). Integration branch `poc/audiobooks-m4b`, accepted base `369682b36d270530d163064ba0337d1a631da2f9` (PR #75); work branch `poc/70-native-m4b-feasibility`. Maintainer authorized proceeding with one agent after the initial checkpoint. Experimental evidence only; no independent review, production dependency selection, production compatibility or merge authorization.
 
-## Reproduce
+## Verdict
 
-Run from the repository root with an already available, eligible FFmpeg/FFprobe build and the repository's Python environment:
+Conditional feasibility for tested synthetic AAC-LC profiles. Recommend metadata-only stream copy plus narrow native metadata preservation, full AAC re-encode for audio edits, and bounded streaming through shared PCM editing. Reject the tested selective ADTS/local-packet-splice route for now. Require explicit caller-supplied margins/fades and decoded-native validation; never silently increase margins or accept unresolved censorship. No new default, numerical threshold, or architecture change approved. AB3 remains gated on maintainer acceptance/strategy selection and accepted #53.
+
+## Reproduction
+
+Run only generated fixtures in disposable application-owned staging; no arbitrary/private input. Use already eligible tools; no acquisition authorized. Repository-root Linux commands:
 
 ~~~sh
-PYTHONPATH=src python experiments/native_m4b/preliminary_probe.py
+export PYTHONPATH=src
+python experiments/native_m4b/preliminary_probe.py
+python experiments/native_m4b/extended_probe.py selective
+python experiments/native_m4b/faad_probe.py
+python experiments/native_m4b/metadata_safety_probe.py
+python experiments/native_m4b/native_metadata_probe.py
+python -m pytest -q experiments/native_m4b/test_experimental_contracts.py
+d=$(mktemp -d)
+python experiments/native_m4b/extended_probe.py fixture "$d/long.m4b" 600
+/usr/bin/time -v python experiments/native_m4b/extended_probe.py temporary "$d/long.m4b" "$d" 600
+/usr/bin/time -v python experiments/native_m4b/extended_probe.py streaming "$d/long.m4b" "$d" 600
+sha256sum "$d/"*.m4b
+cmp "$d/temporary.m4b" "$d/streaming.m4b"
+# Clean only this owned disposable directory after inspection.
 ~~~
 
-The script prints all native commands and measurements, generates a fixed eight-second 48 kHz stereo AAC-LC fixture (128 kb/s requested) with two chapters, PNG cover and metadata, and a separate 7.31-second 44.1 kHz mono AAC fixture (64 kb/s requested). A private TemporaryDirectory contains the fixtures and outputs; no external source input is accepted. The script is a small diagnostic, not a general native adapter: it holds the short decoded fixture and packet lists in memory, uses hard-coded source-backed metadata replacements rather than the shared text editor, and reports measurements rather than enforcing native acceptance. Its subprocess handling is not a production cancellation/timeout contract. Do not run it on arbitrary or long files.
+The scripts print native commands. FAAD and Mutagen are optional preinstalled diagnostic dependencies, not production dependencies. Short probes buffer small generated files and packets, not an arbitrary-input adapter; only the resource benchmark uses bounded PCM blocks without whole PCM in RAM. Native metadata transplant buffers the small source/remux; production requires bounded box reads/copies and reference validation. No complete DRM/container security validator. No ASR, private file, game-facing changes, publication, registration or lockfile changes.
 
-The tested probe blob is `3edc5ecad2a4a77faaf202f7836ec5345b4b6e9f`. API-retrieved shared files were reconstructed locally and verified with git hash-object against the base revision: PCM editor `1a4a7e76de3cd8bc83a9b16f411a7653f02058d6`, Storage protocol `a2d41ff76785fb08306bf3b3b855a08313949bb4`, WAVE storage `d7e504774a7810fe8f24e52a952111489d2a9a35`. No changes to these files. The local run used Python 3.13.5 and PYTHONPATH=src, **not** the locked Python 3.14 Task environment.
+Actual base shared PCM, Storage and WAVE files retrieved through API; locally verified blob IDs `1a4a7e76de3cd8bc83a9b16f411a7653f02058d6`, `a2d41ff76785fb08306bf3b3b855a08313949bb4`, `d7e504774a7810fe8f24e52a952111489d2a9a35`. No changes to shared code. Tested experimental blobs: preliminary `3edc5ecad2a4a77faaf202f7836ec5345b4b6e9f`; extended initial `b63fb9a4e580bf73b4a99864eb1efc253fdd3f57`, safety-fixed `dbec3ae1aef45330d68d342742c6fc9142ef423a`; FAAD `b7ab7d337ea9bdb85d54caede21c99a8d8a50a77`; metadata/safety `e2c96b14f5bbf07acfc83d290156884396fba350`; native metadata `8936d6f8887096098a3b5388d4ebbad3c4884547`; tests `ede962a04ca6cf970b572ddc75dbabb76a48b5ce`. Initial detailed evidence retained at [checkpoint e01ee37](https://github.com/heaje/muteinous/blob/e01ee370b1ebe1acbda14982b19e32796c86d14e/experiments/native_m4b/README.md).
 
-## Observed native behavior
+## Inspection, metadata and timing
 
-| Observation | Metadata-only | Sparse audio edit | Distributed audio edit |
-| --- | --- | --- | --- |
-| Audio packet hashes, PTS, durations and side data | all 376 identical | not measured | not measured |
-| Artwork packet tuple | identical | identical | identical |
-| Chapter ordering and timing | identical; first title masked | identical | identical |
-| Unaffected PCM before encoding | n/a | bit-exact | bit-exact |
-| Peak in requested intervals before encoding | n/a | 0 | 0 |
-| Peak in requested intervals after encoding | n/a | 0.056693945080041885 | 0.020498119294643402 |
-| Outside-region SNR after encoding | n/a | 30.182110881255127 dB | 30.27122099106154 dB |
-| Raw decoded frames | not measured | 384000 | 384000 |
-| Output size | not measured | 130364 bytes | 122904 bytes |
+Initial 8-second stereo AAC-LC/mp4a, 48 kHz, fltp decoded to interleaved original-quality f32, 128 kb/s requested, stereo mask 3; 384000 presentation frames, 376 audio packets including one priming packet at -1024. PNG cover and two chapters at 0/4 seconds. Initial source 131847 bytes. Metadata-only remux retained all 376 audio packet hashes/PTS/durations/side data, artwork and chapter timing with title/chapter edit. Source SHA unchanged. Extended fixture adds ISBN, narrator, publisher, series, subtitle and an unknown typed binary field; FFmpeg default remux **drops all six**. Flattened ffprobe metadata alone is insufficient to establish preservation.
 
-Original stereo source: 131847 bytes; SHA-256 unchanged after all operations. Metadata-only output changed Sample harsh title to Sample ***** title and Opening harsh to Opening *****. Author Name, Copyright 2026 and the Unicode comment Unchanged — naïve text were preserved. This does not show arbitrary native atom preservation. The sparse range was [2.1,2.4) seconds; distributed ranges [1.1,1.3), [3.7,4.2), [6.1,6.3). Zero margins and fades were chosen as a diagnostic control; no interval widening. Residual audio demonstrates that shared PCM silence alone is insufficient to accept reconstructed AAC. No numeric native acceptance threshold or policy change is approved. SNR here includes transitions outside requested intervals and is not a perceptual guarantee. The mono raw decode returned 322560 frames although ffprobe audio duration_ts was 322371 at 1/44100: 189 extra frames. Establish decoded presentation semantics using edit lists, priming and final padding; do not blindly trim every source based on a single duration field.
+Mutagen restoration matched native tag values, data types, free-form namespaces, artwork and exact Unicode (combining character, supplementary-plane character, double spaces); contributor names containing target word, copyright and ISBN protected. All encoded audio packets retained; chapter titles Opening ***** / Closing and starts 0/4. Mutagen chapter API read-only. Separate standard-library proof transplants source moov.udta.meta, editing only exact controlled source text, into generated remux with final moov after media; matching all tested Mutagen-reference tags, chapter titles/positions, audio packet tuples, artwork and source digest. Mutagen only fixture/reference for this proof. Narrow generated 32-bit box layout, not general parser. Unknown atoms outside tested meta, arbitrary chapter layouts, Unicode grapheme editing and media relocations unresolved; prefer narrow native preservation to direct GPL-library adoption.
 
-Existing WaveStorage.supports on the pinned code returned True for 3 hours and False for 4 hours at 48 kHz stereo f32 (no large allocation or workload run). Canonical RIFF WAVE has a 32-bit size limit. Long-duration feasibility therefore requires testing bounded streaming or a verified lossless segmented/alternative backend; no new storage architecture is selected.
+Mono AAC-LC 44.1 kHz, 64 kb/s requested, no chapters, 7.31 seconds: 322560 raw decoded frames vs 322371 presentation frames. Continuous packet PTS, first -1024 with Skip Samples=1024; final PTS 321536 duration 835. Excess 189 = 1024-835. FFprobe trace shows one edit list, duration=7310 movie ms, media time=1024, rate=1.0, processed duration 322371 media samples. Explicit atrim after narrow reconciliation gave 322371 frames and exact raw prefix. Full re-encode retained duration 322371, raw 322560, trimmed 322371. Do not blindly truncate arbitrary files based on one duration field. Complex edit lists, fragmented/encrypted media, arbitrary AAC profiles, long indexing and independent container validation unqualified.
 
-## Environment and dependency evidence
+Chapter seek at 4 s yielded expected 12000 frames (0.25 s), max sample error vs sequential 0.04198459. No actual player navigation or human listening claim.
 
-Debian GNU/Linux 13.3 x86_64, kernel 6.18.57, AMD EPYC 9V74, 5 visible logical CPUs, cgroup quota 4 CPUs and 4 GiB memory limit, overlay filesystem. FFmpeg/FFprobe `7.1.5-0+deb13u1`, Debian package version `7:7.1.5-0+deb13u1`; matching libavcodec61/libavformat61/libavutil59 package versions. GCC 14.2.0-19. SHA-256: ffmpeg `e8a8d46f5225f3062cec7c07fb145d58ae73c603cb740dcd5bad34bfb54e455a`; ffprobe `cefc5f81c0b18429cdbf8fa5a89e1e9c759235e10f93f9b329ff1b2fdff26f46`.
+## Full re-encode
 
-Installed Debian /usr/share/doc/ffmpeg/copyright identifies the default GPL-2.0-or-later binaries and distinguishes the extra GPL-3.0-or-later flavor. The observed build is shared and GPL-enabled, not LGPL-only. No binaries are copied, bundled or downloaded; this is use of a preinstalled separate executable, not adoption or redistribution clearance. Relevant configuration includes --enable-gpl, --enable-shared, --enable-libx264, --enable-libx265, --enable-libvorbis, --enable-libopus, --enable-libmp3lame, --enable-libdav1d, --enable-libaom, --enable-gnutls. The full flag inventory, transitive native graph, upstream artifact verification, redistribution/source/notice analysis, other builds and patent questions remain unqualified. PyAV not installed; Mutagen present but not used. No extra tool acquisition was performed. SoX present but independent AAC decoding not established.
+Initial zero-margin/fade tests preserved unaffected PCM bit-exactly before encoding, required peak zero pre-encode; output raw decoded 384000 frames and preserved tested chapters/artwork. Sparse [2.1,2.4) output 130364 bytes; distributed [1.1,1.3), [3.7,4.2), [6.1,6.3) output 122904 bytes. Native reconstruction reintroduced residual audio.
 
-## Handoff / remaining work
+FAAD2 2.11.2 independently decoded AAC (FFmpeg ADTS demux, not independent container parser), 384000 stereo frames; first packet zero samples, following packets 2048 interleaved samples. Explicit D34–D39 synthetic trial settings only, no automatic widening:
 
-The API allowed full tree enumeration and inspection of prior findings, shared audio source, #64 and #70, PR #75, current-state register, implementation workflow, development/testing/licensing guidance and relevant D172/external-tool policy. The retained #20 experiment README/finding evidence motivates encoded preservation checks, independent validation, refusal and bounded subprocess handling; do not copy Vorbis thresholds to AAC. Full original-decision and detailed retained-code/benchmark review remain incomplete; no existing outstanding verification obligation has been changed.
+| Margin each side / fade (ms) | FFmpeg sparse peak | FFmpeg distributed peak | FAAD sparse peak | FAAD distributed peak |
+|---|---:|---:|---:|---:|
+| 0 / 0 | 0.056693945 | 0.020498119 | 0.055831511 | 0.020437077 |
+| 10 / 5 | 0.001550056 | 0.003298099 | 0.001550946 | 0.003303392 |
+| 20 / 10 | 0.000593714 | 0.003353924 | 0.000593693 | 0.003353740 |
+| 40 / 10 | 0.000000006123 | 0.000003047220 | 0.000000006123 | 0.000003047217 |
+| 80 / 10 | 0 | 0 | 0 | 0 |
 
-Next: establish actual native probe/refusal and exact source text edit contracts; use shared owned scratch and bounded blocks; compare metadata-only, full and selective AAC reconstruction (including compatible packet/configuration and edit-list handling); test native censor completeness under authorized margin/fade policy; investigate independently decoded timeline and playback; benchmark temporary vs streaming on longer synthetic workloads with memory, storage, time and cancellation/failure evidence; qualify dependencies under D168–D171 and coordinate #64. Finish decision coverage, focused deterministic tests and all applicable locked Task/PR checks. Separate synthetic-only fidelity evidence from private real-file validation (#73). No production strategy, compatibility profile, threshold, or AB3 go-ahead has been selected.
+Outside authorized padded ranges, at 80 ms FFmpeg SNR sparse/distributed 30.89446/34.70094 dB; FAAD 30.89442/34.70084 dB. Zero margins FFmpeg 30.18211/30.27122 dB, FAAD 30.18211/30.27119. Metrics excluding only required words include intended margins, not unaffected fidelity. No general intelligibility or perceptual transparency guarantee. Tone workload only; speech/noise/short/edge/bitrate qualification and maintainer acceptance criteria unresolved. No invented threshold or Ogg threshold reuse.
 
-Direct Git DNS resolution failed; no full checkout, locked Task executable or independent agent runner was available. No locked tests, CI results, independent review, selective reconstruction, benchmark, playback/listening, comprehensive metadata/DRM/unsupported checks or cancellation tests are claimed. The checkpoint is intentionally incomplete and cannot be merged or accepted as AB2. Independent implementation/review and required checks remain gates.
+## Selective reconstruction
+
+Audio-only 8 s stereo control: remux ADTS with -0.021333333 s offset, edit list enabled, no timestamp shift. All 376 packet tuples and decoded PCM match original in identity control. AAC extradata changed SHA256 b3108813350006ef07740046fab14af9c374938867d16db02fe1a8baa5e72f10 to b65f22439176f7827a0d82a66b34477888f0287450985d8e3dc836d7e32ce79b. Matching ADTS object/rate/channels insufficient. Local windows encoded with four context frames either side; only overlapping packets substituted; no widening.
+
+| Measurement | Sparse | Distributed |
+|---|---:|---:|
+| Selected / total packets | 15/376 | 45/376 |
+| Unselected packet tuples | identical | identical |
+| All PTS and durations | identical | identical |
+| Decoded frames | 384000 | 384000 |
+| FFmpeg required peak | 0.304573119 | 0.383448243 |
+| FAAD required peak | 0.237036780 | 0.305086523 |
+| FFmpeg outside SNR dB | 37.27655 | 31.40883 |
+| FAAD outside SNR dB | 33.91986 | 29.29754 |
+| FFmpeg max outside error | 0.24972889 | 0.29099945 |
+| FAAD max outside error | 0.23996526 | 0.29458728 |
+
+Fails native censorship evidence; codec config changed; no selective chapter/artwork test in audio-only specimen. Other selective designs not ruled out. Full encode simpler and better supported.
+
+## Bounded benchmark
+
+600 s synthetic stereo 48 kHz f32, 28800000 frames; 60 distributed 0.3 s ranges at i+0.1..i+0.4 for i=2,12,...592. Source 9793672 bytes SHA256 4ee609119b98914d7098c13ad1ffbe007f005a07783c2c74eb43b23f66d6a53b unchanged. Same editor/encoder/bitrate/thread option. Temporary mode WaveStorage source+edited PCM, streaming bounded pipes. Scratch excluding input/output 460800160 bytes vs 0. GNU time -v max individual-process RSS, NOT aggregate process-tree memory. Two same-host runs, no genuine cold cache claim or universal baseline.
+
+| Mode | Initial s / RSS KiB | Safety-fixed rerun s / RSS KiB | Output bytes |
+|---|---:|---:|---:|
+| Temporary | 8.55069 / 96660 | 8.48223 / 96676 | 9668891 |
+| Streaming | 8.12676 / 96656 | 7.60970 / 96784 | 9668891 |
+
+All four output SHA256 6aa3f6c14ccc323c8c38e5ce14651c6e72f2005d327d09ad4cae0f4cde20a805. Actual WaveStorage.supports true for 3 h and false for 4 h 48 kHz stereo f32; no 4-hour workload run. Streaming avoids RIFF size limit; prefer for scratch savings/same output, with cancellation, backpressure, longer resource and timing qualification still needed.
+
+## Safety and review
+
+Refused truncated MP4, ALAC, two AAC tracks, WAV disguised as M4B. Real decoder generator close stopped child; injected ENOSPC in WaveStorage.write removed partial scratch. Native -n preserved preexisting sentinel but returned **0** with stderr already exists/Error opening output file. Self-review corrected extended wrapper to precheck fresh owned output and verify nonempty creation, clean failed scratch/output. Preliminary short probe retains original narrow disposable approach. Pytest 9.0.2 three deterministic experimental tests passed in 0.08 s: exact known Unicode source range/stale or splitting refusal, incomplete ADTS frame refusal, false-success and existing-output refusal. Safety-fixed metadata run and benchmark reran. No general process-tree timeout/cancellation, blocked pipe or native ENOSPC qualification. Single agent; no independent review claim. No locked local Task environment. CI separate, PR workflow does not execute native probes. Earlier checkpoint CI [run 46477164509](https://github.com/heaje/muteinous/actions/runs/46477164509) succeeded; final head requires exact evidence.
+
+## Environment and licensing
+
+Debian GNU/Linux 13 x86_64 kernel 6.18.57, AMD EPYC 9V74, 5 visible logical CPUs / cgroup 4 CPU quota, 4 GiB memory limit, overlay filesystem; CPython 3.13.5 partial-source environment not locked 3.14, no Task binary. No new downloads/installations. 
+- FFmpeg/FFprobe 7.1.5-0+deb13u1 Debian package 7:7.1.5-0+deb13u1, libavcodec61/libavformat61/libavutil59 same version, GCC 14.2.0-19. SHA256 ffmpeg e8a8d46f5225f3062cec7c07fb145d58ae73c603cb740dcd5bad34bfb54e455a, ffprobe cefc5f81c0b18429cdbf8fa5a89e1e9c759235e10f93f9b329ff1b2fdff26f46. Build shared, --enable-gpl, x264/x265/vorbis/opus/dav1d/aom; GPL-2-or-later default flavor in installed Debian copyright. ldd reports 212 lines per executable including transitive entries; full graph clearance unresolved. Exact flags obtainable via ffmpeg -version; [upstream license](https://ffmpeg.org/legal.html). Standalone invocation/local use not redistribution clearance; obligations depend on actual build/artifact.
+- FAAD2 Debian libfaad2 2.11.2-1, version API 2.11.2, SHA256 libfaad.so.2 87e85369d0cd0ae6468ab67266ce876376b8af384ef0cf87680066e246c78244. ABI checked against [tagged header](https://github.com/knik0/faad2/blob/2.11.2/include/neaacdec.h). Debian copyright GPL-2+, specific Nero attribution, frontend mp4read GPL-3+. Separate local decoder diagnostic only, not production or redistribution.
+- Mutagen 1.47.0 installed, GPL-2-or-later per distribution metadata and [upstream](https://mutagen.readthedocs.io/en/latest/); [MP4 API](https://mutagen.readthedocs.io/en/latest/api/mp4.html). Reference only. PyAV absent; no need established, wrappers over same libavcodec not independent. SoX 14.4.2 present but no m4a. MP4Box/AtomicParsley absent. Recommend smallest eligible standalone FFmpeg/FFprobe, preferably reviewed LGPL-only build, with native narrow metadata preservation if verified.
+- Preinstalled version/hash/copyright evidence only; exact upstream artifact signature, complete transitive inventory, redistribution/source offer, patents, target platform qualification/maintenance unresolved. Coordinate with #64; no new adoption or acquisition.
+
+## Decisions and gates
+
+D05/D07/D08/D172: synthetic native fidelity evidence (conditional full/metadata, selective failure). D06/D123/D124: bounded benchmark and scratch failure, not production guarantees. D23/D30: known narrow ASCII full-word mask and unaffected Unicode, not general grapheme editing. D167–D171: actual tool/build rights indicators, no acquisition/production selection. D160/D161/D165: experimental tests only; separate locked CI remains required. Existing coverage ledger and outstanding-verification register unchanged; reconcile at accepted merge per policy.
+
+Remaining: conservative complete supported container/DRM detection, bounded native metadata preservation, robust cancellation/failure/resource handling, audio completeness over representative speech/short/edge ranges and acceptance policy, human player/listening, complete dependency rights/platform evidence, final exact PR CI and independent review disposition. AB3 should not start until maintainer accepts evidence and strategy; verify #53 prerequisite. No private file requested, #73 remains gated. No merge without maintainer acceptance.
