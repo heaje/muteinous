@@ -21,6 +21,7 @@ src/muteinous/
           base.py            # AudioReader protocol, AudioFormat descriptor
           supported.py       # explicit built-in AUDIO_FORMATS
           ast.py             # AST reader and descriptor
+          wav.py             # standalone PCM WAV reader and descriptor
         text/                # documented, not yet created: source-backed D30 text
         containers/          # documented, not yet created: locate/extract inner assets
       scanning/

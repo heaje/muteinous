@@ -2,7 +2,7 @@
 
 The video-game plugin is responsible for finding installed games and, eventually, understanding their files so Muteinous can work with their audio and text. It uses information from game launchers and the files themselves rather than a maintained list of supported game titles.
 
-Today, this package implements installation discovery, a small optional file-format check, and the first installation-wide standalone AST scan. Comprehensive speech assessment, other native audio formats, reconstruction and installation of modified files are not implemented here yet.
+Today, this package implements installation discovery, a small optional file-format check, and installation-wide scans for standalone AST and PCM WAV. Comprehensive speech assessment, other native audio formats, reconstruction and installation of modified files are not implemented here yet.
 
 ## Finding games
 
@@ -130,7 +130,7 @@ The two discovery entry points, `discover_installations()` and `select_folder()`
 - Nonstandard launcher locations may be missed, including Epic's relocated PCB-mode metadata.
 - The file checks do not guarantee protection against every ancestor link or a file changing between inspection and opening. Operating-system read-ahead is outside the application's byte limits.
 - Real launcher integration, probe coverage and responsiveness still need verification on Windows installations.
-- Native Linux and macOS launcher discovery and definitive game compatibility checks are future work. Explicit installation scanning (currently standalone AST only) is documented in [installation scanning](../../../../docs/scanning.md); real-game coverage and speech analysis are not established. The browsing limits above do not apply to separately requested scanning.
+- Native Linux and macOS launcher discovery and definitive game compatibility checks are future work. Explicit installation scanning (currently standalone AST and PCM WAV) is documented in [installation scanning](../../../../docs/scanning.md); real-game coverage and speech analysis are not established. The browsing limits above do not apply to separately requested scanning.
 
 ## Testing
 

@@ -1027,6 +1027,18 @@ This is the first native scan slice, not full initial-release comprehensive spee
 
 The table identifies investigated candidates and approved development acquisition scope, not a production manifest or independent digest verification. The actual runtime versions/builds and dependency admission remain subject to qualification. No expansion to multilingual recognition, context judging, manual confirmations, persistence (#55), Apply, original/backup resolution or release scope is authorized. D139 proportional assessment and D140 source-backed versus inferred evidence remain independent of the optional speech gate.
 
+## Amendment 2026-11-30: standalone PCM WAV as the next native audio format
+
+**Status: Approved by the maintainer (2026-11-30) for [Issue #79](https://github.com/heaje/muteinous/issues/79).** Refines the M2 sequencing in the [2026-11-26 scan contract and first native format amendment](#amendment-2026-11-26-scan-contract-and-first-native-format).
+
+- Standalone PCM WAV is the next native audio format, ahead of #55 persistence and ahead of Ogg Vorbis. No installed game available to the maintainer contains AST, so real-installation validation of the M2 scan is impossible; several installed games ship thousands of standalone PCM WAV files.
+- Ogg Vorbis/Opus remain later and depend on [#64](https://github.com/heaje/muteinous/issues/64).
+- Supported scope is integer PCM 8/16/24/32-bit, plain or WAVE_FORMAT_EXTENSIBLE with a PCM subformat. IEEE float WAV is unsupported (none observed; rejected as unsupported by maintainer decision, to be revisited with evidence). No loop metadata is derived in this slice.
+- Accept two structurally defined RIFF padding variants observed in a read-only real-installation header census: an odd-sized final chunk may omit its pad byte, and a `data` size may include one zero padding byte after an odd-sized whole-frame payload. This is evidence-based support under D133, not game-specific knowledge; all other structural rules remain strict.
+- No change to D132–D133, D16, or the scan contract: scanning remains format-neutral, with `<format id>:<relative path>` occurrence IDs.
+
+This amendment records sequencing and supported scope; it is not implementation or verification evidence.
+
 ## Process rules
 
 - Discuss and settle one substantial architectural decision at a time.

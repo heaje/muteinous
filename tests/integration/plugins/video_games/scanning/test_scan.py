@@ -66,6 +66,17 @@ def write_ast(path: Path, left: int = -123, *, codec: int = 1) -> bytes:
     return native
 
 
+def write_wav(path: Path, *, tag: int = 1, data: bytes = b"\x01\x02") -> bytes:
+    fmt = struct.pack("<HHIIHH", tag, 1, 8000, 8000, 1, 8)
+    payload = b"WAVE" + b"fmt " + struct.pack("<I", len(fmt)) + fmt
+    payload += b"data" + struct.pack("<I", len(data)) + data
+    if len(data) & 1:
+        payload += b"\0"
+    native = b"RIFF" + struct.pack("<I", len(payload)) + payload
+    path.write_bytes(native)
+    return native
+
+
 class FakeReader:
     def __init__(
         self,
@@ -235,6 +246,45 @@ def test_scan_is_explicit_compact_read_only_and_isolates_errors(
         "unsupported.ast",
         "valid.ast",
     ]
+
+
+def test_default_scan_includes_wav_candidates_and_is_read_only(tmp_path: Path) -> None:
+    root = tmp_path / "selected"
+    root.mkdir()
+    ast = write_ast(root / "voice.ast")
+    wav = write_wav(root / "voice.wav")
+    signature_wav = write_wav(root / "stream.bin")
+    adpcm = write_wav(root / "unsupported.wav", tag=0x11)
+    broken = wav[:-1]
+    (root / "broken.wav").write_bytes(broken)
+
+    with make_queue() as queue:
+        scanned = result(queue, submit(queue, root))
+
+    assert not scanned.complete
+    assert {segment.id for segment in scanned.segments} == {
+        "ast:voice.ast",
+        "wav:voice.wav",
+        "wav:stream.bin",
+    }
+    assert scanned.audio["wav:voice.wav"].pcm == PCMFormat(8000, 1, "u8", 2)
+    assert scanned.audio["wav:voice.wav"].native_encoding == "wav-pcm-u8"
+    assert scanned.fingerprints == {
+        SourceAssetId("voice.ast"): fingerprint_file(root / "voice.ast"),
+        SourceAssetId("voice.wav"): fingerprint_file(root / "voice.wav"),
+        SourceAssetId("stream.bin"): fingerprint_file(root / "stream.bin"),
+    }
+    assert {
+        str(asset): failure.kind for asset, failure in scanned.failures.items()
+    } == {
+        "unsupported.wav": ScanFailureKind.UNSUPPORTED,
+        "broken.wav": ScanFailureKind.MALFORMED,
+    }
+    assert (root / "voice.ast").read_bytes() == ast
+    assert (root / "voice.wav").read_bytes() == wav
+    assert (root / "stream.bin").read_bytes() == signature_wav
+    assert (root / "unsupported.wav").read_bytes() == adpcm
+    assert (root / "broken.wav").read_bytes() == broken
 
 
 def test_identity_is_relative_and_separate_from_content_validity(
