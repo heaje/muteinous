@@ -74,7 +74,16 @@ def meta_probe(root):
     remuxed.tags.update(expected)
     remuxed.save()
     restored = MP4(output)
-    print('METADATA_RESTORATION', json.dumps({'tags_exact': tag_signature(expected) == tag_signature(restored.tags), 'audio_packets_exact': packet_tuples(source) == packet_tuples(output), 'cover_packets_exact': cover_hashes(source) == cover_hashes(output), 'chapter_titles': [c.title for c in restored.chapters], 'chapter_starts': [c.start for c in restored.chapters], 'source_unchanged': sha(source) == original_hash}, ensure_ascii=False))
+    expected_chapters = probe(source, '-show_chapters')['chapters']
+    expected_chapters[0]['tags']['title'] = mask(chapter, 8, 13, 'harsh')
+    checks = {'tags_exact': tag_signature(expected) == tag_signature(restored.tags),
+              'audio_packets_exact': packet_tuples(source) == packet_tuples(output),
+              'cover_packets_exact': cover_hashes(source) == cover_hashes(output),
+              'chapters_exact': probe(output, '-show_chapters')['chapters'] == expected_chapters,
+              'source_unchanged': sha(source) == original_hash}
+    print('METADATA_RESTORATION', json.dumps(checks, ensure_ascii=False))
+    if not all(checks.values()):
+        raise ValueError('metadata reference preservation failed')
     # FFmpeg seek test at the chapter boundary; report actual rather than assume exactness.
     import array
     raw = raw_decode(output)

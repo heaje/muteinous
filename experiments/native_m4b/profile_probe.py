@@ -102,7 +102,10 @@ def main(root):
     ff('-i', mono, '-c', 'copy', '-movflags', '+faststart', '-f', 'mp4', fast)
     for path in (source, mono, fast):
         original = sha(path)
-        print('QUALIFIED', path.name, json.dumps(qualify(path)), 'source_unchanged', sha(path) == original)
+        result = qualify(path)
+        if sha(path) != original:
+            raise ValueError('qualification changed source')
+        print('QUALIFIED', path.name, json.dumps(result), 'source_unchanged', True)
     video = root / 'video.m4b'
     ff('-i', mono, '-f', 'lavfi', '-i', 'testsrc2=size=64x64:duration=1',
        '-map', '0:a', '-map', '1:v', '-c:a', 'copy', '-c:v', 'mpeg4', '-f', 'mp4', video)
@@ -136,7 +139,9 @@ def main(root):
         try:
             qualify(path)
         except (ValueError, RuntimeError, subprocess.CalledProcessError) as error:
-            print('REFUSED', path.name, str(error), 'source_unchanged', sha(path) == original)
+            if sha(path) != original:
+                raise ValueError('refusal changed source') from error
+            print('REFUSED', path.name, str(error), 'source_unchanged', True)
         else:
             raise RuntimeError(f'unsupported specimen accepted: {path.name}')
 

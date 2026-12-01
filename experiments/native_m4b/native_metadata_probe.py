@@ -7,7 +7,7 @@ from pathlib import Path
 from mutagen.mp4 import MP4  # fixture/reference only, not used by transplant
 
 from metadata_safety_probe import meta_probe, mask, sha, tag_signature, cover_hashes
-from extended_probe import ff, packet_tuples
+from extended_probe import audio_stream, ff, packet_tuples, probe, raw_decode
 from bounded_native import layout, moov_payload, copy_with_moov
 
 EDITS = {'©nam': ('Sample harsh title', 7), 'desc': ('harsh synopsis — cafe\u0301', 0), 'ldes': ('harsh long description', 0), '©cmt': ('Note harsh  café', 5), '----:com.apple.iTunes:SERIES': ('harsh saga', 0), '----:com.apple.iTunes:SUBTITLE': ('Élan harsh 𝄞', 5)}
@@ -98,4 +98,16 @@ if __name__ == '__main__':
         transplant(source, remux, native)
         reference = MP4(root/'remux.m4b')
         result = MP4(native)
-        print('NATIVE_METADATA', json.dumps({'tags_match_reference': tag_signature(reference.tags) == tag_signature(result.tags), 'chapter_titles': [c.title for c in result.chapters], 'chapter_starts': [c.start for c in result.chapters], 'audio_packets_equal': packet_tuples(source) == packet_tuples(native), 'artwork_equal': cover_hashes(source) == cover_hashes(native), 'source_unchanged': sha(source) == source_hash}))
+        expected_chapters = probe(source, '-show_chapters')['chapters']
+        title = expected_chapters[0]['tags']['title']
+        expected_chapters[0]['tags']['title'] = mask(title, 8, 13, 'harsh')
+        checks = {'tags_match_reference': tag_signature(reference.tags) == tag_signature(result.tags),
+                  'chapters_equal': probe(native, '-show_chapters')['chapters'] == expected_chapters,
+                  'audio_packets_equal': packet_tuples(source) == packet_tuples(native),
+                  'configuration_equal': audio_stream(source)['extradata_hash'] == audio_stream(native)['extradata_hash'],
+                  'decoded_pcm_equal': raw_decode(source) == raw_decode(native),
+                  'artwork_equal': cover_hashes(source) == cover_hashes(native),
+                  'source_unchanged': sha(source) == source_hash}
+        print('NATIVE_METADATA', json.dumps(checks))
+        if not all(checks.values()):
+            raise ValueError('native metadata-only preservation failed')

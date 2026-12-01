@@ -37,3 +37,28 @@ def test_adts_rejects_incomplete_frame():
     assert adts_packets(frame + frame) == [frame, frame]
     with pytest.raises(ValueError):
         adts_packets(frame[:-1])
+
+
+def test_metadata_copy_layout_and_exclusive_output(tmp_path):
+    from bounded_native import copy_with_moov, layout, moov_payload
+    from native_metadata_probe import box
+
+    prefix = box(b'ftyp', b'isom') + box(b'free', b'') + box(b'mdat', b'encoded data')
+    moov = box(b'moov', b'old metadata')
+    source = tmp_path/'source.m4b'
+    source.write_bytes(prefix + moov)
+    output = tmp_path/'output.m4b'
+    top = layout(source)
+    assert moov_payload(source, top) == b'old metadata'
+    copy_with_moov(source, output, top, b'new metadata')
+    assert output.read_bytes() == prefix + box(b'moov', b'new metadata')
+    with pytest.raises(FileExistsError):
+        copy_with_moov(source, output, top, b'other metadata')
+    assert output.read_bytes() == prefix + box(b'moov', b'new metadata')
+    assert source.read_bytes() == prefix + moov
+    fast = tmp_path/'fast.m4b'
+    fast.write_bytes(box(b'ftyp', b'isom') + moov + box(b'free', b'') + box(b'mdat', b'encoded data'))
+    refused = tmp_path/'refused.m4b'
+    with pytest.raises(ValueError):
+        copy_with_moov(fast, refused, layout(fast), b'new metadata')
+    assert not refused.exists()
