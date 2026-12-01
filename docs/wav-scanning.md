@@ -36,6 +36,26 @@ PowerShell examples:
 .venv\Scripts\python.exe scripts\validate_installation.py --root <original installation> --out <local output folder> --scan-only
 ```
 
-Real-installation evidence: pending; see Issue #79.
+## Real-installation validation (2026-11-30, local only)
+
+Environment: Windows 11 Pro, AMD Ryzen 9 9900X (24 logical CPUs), 32 GB RAM, locked CPython 3.14.10 environment, CPU speech engine (Parakeet TDT 0.6B v2 int8 with the wav2vec2 aligner), 4 threads, and installed models resolved offline. The run used [`scripts/validate_installation.py`](../scripts/validate_installation.py) on four maintainer-confirmed unmodified original installations, labelled A–D, from one machine's Steam library. A and B ran at `277ce30` with the padding variants accepted; C and D ran at `886d677` and were unaffected (C has no odd-size audio payloads; D has no candidates). Discovery matched every root to its launcher record (0.02 s).
+
+| Install | Regular files / directories | Head reads | Standalone enumeration | WAV candidates | Decoded | Failures | Scan job | Decoded audio |
+| --- | ---: | ---: | --- | ---: | ---: | ---: | --- | --- |
+| A | 32,481 / 2,013 | 18,101 | 7.6 s (repeat run) | 14,380 | 14,380 | 0 | 17.4 s | 10.6 h; 48 kHz mono 16/24-bit dominant |
+| B | 6,972 / 938 | 4,244 | 14.1 s first run; 1.8 s repeat | 2,728 | 2,728 | 0 | 3.2 s | 1.3 h; 22.05/24/48 kHz, 16/24-bit |
+| C | 6,772 / 508 | 5,945 | 20.1 s (first run) | 827 | 827 | 0 | 4.7 s | 0.3 h; 22.05 kHz mono 16-bit |
+| D (control) | 30,840 / 1,834 | 30,840 | 99.2 s (first run) | 0 | — | 0 | 10.9 s | — |
+
+| Install | Speech recognized | No speech recognized | Silent | Failed / not assessed | Speech job wall | RTF | Process peak working set |
+| --- | ---: | ---: | ---: | --- | ---: | ---: | ---: |
+| A | 12,599 | 1,779 | 2 | 0 / 0 | 6,327 s | 0.166 | 2.4 GB |
+| B | 2,101 | 625 | 2 | 0 / 0 | 590 s | 0.125 | 1.9 GB |
+| C | 433 | 394 | 0 | 0 / 0 | 114 s | 0.095 | 1.7 GB |
+
+- **Padding variants:** A read-only header census of all 8 installed games with loose `.wav` files found odd-size audio payloads only in A and B. A had 3,317 files missing the final pad byte (variant a; 6 padded correctly); B had 14 files counting the pad in the data size (variant b; 474 padded correctly). Before variant acceptance, these were rejected as malformed (A scanned 11,063 of 14,380; B 2,714 of 2,728); afterwards both scans were complete.
+- **Unsupported codecs:** None in A–D. The census found 258 IMA ADPCM files (tag `0x11`) in one other installed game; these were headers only, not scanned.
+- **Speech:** A had 12 unaligned words of 67,329; output-limit hits were A 5, B 6 and C 0. There were no failures.
+- **Measurement notes:** “First run” enumerations read uncached file heads; repeat runs are warm. Head reads are regular files without a claimed suffix, derived from a separate stat-only walk. Peak working set is the process-lifetime peak. RTF is speech job wall time divided by the duration of clips that reached recognition. Speech clips are analysed sequentially; throughput (about 1 h 45 min for A) is a known limitation for follow-up. Word timing and transcripts were not human-verified in this run.
 
 Synthetic and real scans do not establish loader acceptance, edit safety or release acceptance. Real WAV producer variants beyond the tested ones are unverified.
