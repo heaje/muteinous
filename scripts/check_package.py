@@ -87,6 +87,20 @@ def validate_licenses(wheel: Path, sdist: Path, root: Path) -> None:
                     )
 
 
+def validate_experiment_exclusion(wheel: Path, sdist: Path) -> None:
+    """Keep retained experimental code out of both distribution formats."""
+    with ZipFile(wheel) as archive:
+        for name in archive.namelist():
+            if "experiments" in PurePosixPath(name).parts:
+                raise RuntimeError(f"Wheel includes experiment: {name}")
+    with open_tar(sdist, "r:gz") as archive:
+        for member in archive.getmembers():
+            if "experiments" in PurePosixPath(member.name).parts[1:]:
+                raise RuntimeError(
+                    f"Source distribution includes experiment: {member.name}"
+                )
+
+
 def main() -> None:
     root = Path(__file__).resolve().parents[1]
     expected = subprocess.check_output(
@@ -113,6 +127,7 @@ def main() -> None:
         sdists = list(output.glob("*.tar.gz"))
         if len(wheels) != 1 or len(sdists) != 1:
             raise RuntimeError("Expected one wheel and one source distribution")
+        validate_experiment_exclusion(wheels[0], sdists[0])
         validate_versions(wheels[0], sdists[0], expected)
         validate_licenses(wheels[0], sdists[0], root)
         environment = work / "venv"
