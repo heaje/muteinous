@@ -75,7 +75,7 @@ def local_continuity(expected, observed, boundaries, window=1024):
 def main(root):
     source, ranges = generated(root)
     original_hash = sha(source)
-    qualify(source)
+    source_profile = qualify(source)
     raw = raw_decode(source)
     independent = independent_decode(source)
     info = PCMFormat(48000, 2, 'f32', 384000, 3)
@@ -101,7 +101,8 @@ def main(root):
         selective = root / f'selective-{margin}.m4b'
         selected = splice(source, full, selective, ranges, margin, 2)
         for name, output in [('full', full), ('selective', selective)]:
-            qualify(output)
+            if qualify(output) != source_profile or sha(source) != original_hash:
+                raise ValueError('representative reconstruction profile or source changed')
             decoded, faad = raw_decode(output), independent_decode(output)
             boundaries = [frame for span in frame_ranges for frame in span]
             if name == 'selective':

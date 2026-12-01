@@ -81,7 +81,7 @@ def main(root):
     source = root / 'source.m4b'
     fixture(source, 8)
     original_hash = sha(source)
-    qualify(source)
+    source_profile = qualify(source)
     raw = raw_decode(source)
     reference = independent_decode(source)
     tuples = packet_tuples(source)
@@ -97,8 +97,15 @@ def main(root):
         for guard in (0, 2, 4):
             output = root / f'{label}-{guard}.m4b'
             selected = splice(source, donor, output, ranges, margin, guard)
-            qualify(output)
+            if qualify(output) != source_profile:
+                raise ValueError('selective reconstruction profile changed')
             result = packet_tuples(output)
+            if (len(result) != len(tuples)
+                    or any(a != b for i, (a, b) in enumerate(zip(tuples, result)) if i not in selected)
+                    or [p[:2] for p in tuples] != [p[:2] for p in result]
+                    or audio_stream(source)['extradata_hash'] != audio_stream(output)['extradata_hash']
+                    or sha(source) != original_hash):
+                raise ValueError('selective reconstruction preservation failed')
             native, independent = raw_decode(output), independent_decode(output)
             print('NATIVE_SELECTIVE', label, guard, json.dumps({
                 'selected': len(selected), 'packets': len(tuples),

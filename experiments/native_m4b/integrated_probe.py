@@ -27,6 +27,7 @@ def restore_native(source, remux, output, combined):
 def main(root):
     source = meta_probe(root)
     original = sha(source)
+    source_profile = qualify(source)
     raw = raw_decode(source)
     reference = independent_decode(source)
     info = PCMFormat(48000, 2, 'f32', 384000, 3)
@@ -85,6 +86,10 @@ def main(root):
                        'faad_outside': metrics(reference, independent, padded),
                        'output_bytes': output.stat().st_size, 'sha256': sha(output), 'restoration_seconds': elapsed}
             print('INTEGRATED', label, mode, json.dumps(results))
+            if props != source_profile or not all(results[key] for key in (
+                    'tag_values_types_exact', 'chapters_exact', 'cover_exact',
+                    'audio_packets_equal_plain', 'source_unchanged')):
+                raise ValueError('integrated reconstruction preservation failed')
 
 
 if __name__ == '__main__':
