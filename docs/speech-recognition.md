@@ -1,0 +1,125 @@
+# Local speech recognition — Issue #54
+
+This guide records the implemented boundary for Issue #54. The approved architecture and its qualifications remain in the [decision log](architecture/decisions.md#approved-issue-54-implementation-decisions-2026-11-29); this guide describes current code, not production admission or broad platform qualification.
+
+## Engines and gate
+
+The CPU recognizer is Parakeet TDT 0.6B v2 int8 through `sherpa-onnx`, configured for CPU execution and English. The GPU recognizer is Whisper Large-v3 Turbo q5_0 through whisper.cpp with Vulkan. Its executable is user-located or supplied by the system and is validated by probing its CLI, Vulkan device evidence and executable digest. This GPU path is implemented but not qualified; see [#78](https://github.com/heaje/muteinous/issues/78). Both recognizers use a separate wav2vec2-base-960h ONNX word aligner through CPU ONNX Runtime. Recognition-engine selection does not select or replace the aligner.
+
+The speech gate defaults to a no-op that allows each clip to proceed. Silero is not implemented or approved for acquisition; no detector silently skips audio.
+
+## Pinned model artifacts and provenance
+
+The code-pinned manifests are in [`manifest.py`](../src/muteinous/infrastructure/inference/manifest.py). Bytes are exact manifest sizes and SHA-256 values. The Whisper model is included as a supported GPU artifact although it was not downloaded in the CPU qualification.
+
+| Model ID / role | Upstream repository @ revision | Files (bytes; SHA-256) | Total bytes | License |
+| --- | --- | --- | ---: | --- |
+| `parakeet-tdt-0.6b-v2-int8` — CPU recognizer | [`csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8`](https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/tree/84b478d541cdbf0c296a7ab5f1e20a6f8f998114) @ `84b478d541cdbf0c296a7ab5f1e20a6f8f998114` | `encoder.int8.onnx` 652,282,309 — `92a10bd9c23936ea0566c29f963bc57c2a5df4261b6a8921c39abea66557ca8b`; `decoder.int8.onnx` 7,257,753 — `4d097bae3bac5c96018d5293ba39f1b657296102b142affda40378f38b020f41`; `joiner.int8.onnx` 1,739,080 — `77a29f3e5ac7d37074e0af465391b80f314015d5b97f0f90c6c7767f1d56f428`; `tokens.txt` 9,384 — `ec182b70dd42113aff6c5372c75cac58c952443eb22322f57bbd7f53977d497d` | 661,288,526 | CC-BY-4.0; attribution required: “NVIDIA parakeet-tdt-0.6b-v2; int8 ONNX conversion by sherpa-onnx/k2-fsa” |
+| `wav2vec2-base-960h-onnx` — CPU aligner | [`onnx-community/wav2vec2-base-960h-ONNX`](https://huggingface.co/onnx-community/wav2vec2-base-960h-ONNX/tree/729c1a6730fb549c20a1c73a3d3f96f11020225e) @ `729c1a6730fb549c20a1c73a3d3f96f11020225e` | `onnx/model.onnx` 377,911,891 — `00b7cc69516c1ab63c429e63a2b543e4d42bb77441ec5b98ee935de175b00de1`; `vocab.json` 358 — `4178db26b3c7570f6a47f14ac6a1c7b32950b8c2800fb097287e53776934f1c5` | 377,912,249 | Apache-2.0 inherited from `facebook/wav2vec2-base-960h`; converted artifact declares no license, an open production-admission item |
+| `whisper-large-v3-turbo-q5_0` — Vulkan recognizer | [`ggerganov/whisper.cpp`](https://huggingface.co/ggerganov/whisper.cpp/tree/5359861c739e955e79d9a303bcbc70fb988958b1) @ `5359861c739e955e79d9a303bcbc70fb988958b1` | `ggml-large-v3-turbo-q5_0.bin` 574,041,195 — `394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2` | 574,041,195 | MIT |
+
+Digests were independently verified on 2026-11-30 against the Hugging Face tree API at each pinned revision: LFS SHA-256 for large files; git-blob SHA-1 verification for `tokens.txt` and `vocab.json`, followed by SHA-256 computation. This replaces the investigation's trust-on-first-use small-file digests.
+
+## Model storage and device selection
+
+`ModelStore` uses the caller-provided application-owned root and downloads only from `huggingface.co` over HTTPS. A download request describes the pinned revision, purpose, file set, total bytes, host, license and artifact key. `DownloadApproval` is bound to that exact artifact set. Files are fetched into a separate staging directory and size/digest checked before publication; failed or cancelled staging is removed, and an existing valid revision is preserved. Download approval does not activate a model: `ActivationApproval` separately names the model and revision. There are no automatic downloads or updates and no mirrors.
+
+Active models resolve offline. Inventory and sizes are checked each time; content hashing is performed once per model/revision per `ModelStore` instance and successful hash verification is cached. Call `invalidate_verification` after a possible same-size local mutation to force rehashing. Missing, inactive, corrupt or otherwise unverifiable models produce the typed `SetupBlocker` at required-model resolution rather than an implicit model switch.
+
+Device selection is `Automatic`, explicit `CPU`, or explicit `GPU(device_id)`. Automatic chooses a validated GPU when one has been established, otherwise CPU. Explicit CPU always selects CPU; an explicit unavailable GPU raises typed `DeviceUnavailable`, rather than falling back. Engine planning itself does not probe hardware. The implemented GPU tool probe and runtime placement checks do not establish qualification of a particular GPU.
+
+## Bounded analysis and validity
+
+The shared output bound allows at most `max(8, ceil(duration_seconds × 8))` words and truncates after an eight-fold repeated pattern of one through four words. `SpeechAssessment.bounded_output` records whether output was bounded. The recognizer and aligner each declare a 120-second clip maximum; longer decoded clips are `not-assessed`.
+
+Analysis audio is decoded from supported interleaved PCM, converted to float, averaged to mono and resampled to 16 kHz with the deterministic NumPy Kaiser polyphase procedure. The preparation identity is `numpy-kaiser-polyphase`, version 1. Invalid non-finite float PCM is refused.
+
+The canonical analysis signature includes recognizer, aligner and gate identities, output-limit identity, audio-preparation identity, and the recognizer's effective language. It is sorted compact JSON plus its SHA-256. It does not include source fingerprints/audio contents, segment IDs, job IDs, model-cache paths, or resource allocations. Engine identities include their relevant pinned model/runtime/tool identity and settings; execution thread count and physical device identity are not represented by the stage identities.
+
+## Assessment and coverage meaning
+
+- `speech-recognized`: recognition supplied words and analysis produced the ordered word result. This is inferred likely speech, not a confirmed speech role or verified transcript.
+- `no-speech-recognized`: recognition succeeded with an empty transcript. This does not prove absence of speech.
+- `silent`: every prepared sample is exactly zero; this establishes known non-speech for the prepared clip.
+- `gate-skipped`: an enabled gate reported no speech. It is not verified absence; the current default no-op gate does not produce this outcome.
+- `not-assessed`: analysis was proportionally skipped, currently because decoded duration exceeds the clip limit. This does not evidence speech absence.
+- `stale-source`: source identity/fingerprint or PCM metadata no longer matches the completed scan. This is not an analysis.
+- `failed`: clip analysis failed. This does not evidence speech absence.
+- `unsupported/uninspected`: coverage summary counts scan failures and enumeration failures; no inference is made about their speech content.
+
+The speech result separately retains successful analyses, per-occurrence assessments, and verified source fingerprints. A successful empty recognition has an empty `SpeechAnalysisResult`; failures and skips do not fabricate one.
+
+D139's proportional order is to prefer inexpensive structural/source evidence and lightweight signal checks before heavier decoding/inference; investigate ambiguous candidates with generic analysis or targeted recognition only where useful and proportionate. It does not require full ASR of every sound, music file or unsupported asset. Evidence and coverage remain distinct: detection or a negative result does not prove speech role/absence, transcript correctness, source-backed text, or complete game coverage. The present code provides the independent scheduled speech-analysis job after a completed scan, rather than an automatic candidate classifier or filtering workflow.
+
+## Scheduled speech-analysis job
+
+`submit_speech_analysis` consumes a completed `ScanResult` and serializes a pinned `SpeechPlan`, source/content context, root and occurrence inputs (segment and asset IDs, scanned fingerprint, format and PCM metadata) into a shared in-process job. The selected engine, model revisions, signature and named resource requirements stay pinned while queued. Dispatch validates the original context and required model availability; the worker checks cancellation between clips and validates the plan/context again before publishing.
+
+For each occurrence the worker opens and reads a stable source, recomputes its fingerprint, checks exact PCM metadata against the scan, and only then prepares inference audio. Changed source evidence yields `STALE_SOURCE`. Per clip, provider runtime errors (including whisper.cpp tool failures), invalid provider output, and decode/analysis failures are recorded as `failed`; other clips continue. The whole job fails on placement errors, setup/model or plan errors, and unexpected internal errors. Cancellation cancels the job rather than producing a successful partial result. A successful job result can still contain per-clip failures. Cancellation is cooperative; blocked native or OS work may delay physical release. The shared scheduler limits speech work to one and uses the shared CPU/source-I/O capacities; GPU plans additionally reserve one GPU capacity. There is no persistence or restart recovery for the in-process queue.
+
+The bounded D77–D86 retry contract is not applicable yet: no matching/filtering stage determines that an unaligned word requires censorship, and there is no matching or filtering behavior here.
+
+## Scope and non-goals
+
+This work does not add speech-result persistence (#55), edits or Apply, manual confirmations (D162), multilingual recognition, or a Silero gate. English is the implemented language. Inferred speech transcripts remain distinct from text present in source content. No speech result authorizes native edits or writes.
+
+## Qualification procedure
+
+On Windows, prepare a temporary model root and work directory, then run from the repository root:
+
+```powershell
+.venv\Scripts\python.exe scripts\qualify_speech.py --models-root <temp models root> --work <temp work dir>
+```
+
+The script synthesizes its corpus with Windows SAPI. If pinned Parakeet or wav2vec2 assets are absent, it prints the requested artifacts and stops; add `--approve-download` only to explicitly authorize their download. The qualification script exercises the CPU pipeline and synthetic AST scan/job, reports word error and timing-reference comparisons, speed, memory, providers and thread determinism, and writes `evidence.json` in the work directory. It does not fetch Whisper or qualify GPU execution. Its reported metrics are observations, not pass/fail quality gates.
+
+## Real-audio evaluation procedure
+
+With the CPU models installed, run `scripts/evaluate_speech_folder.py` against a local folder of PCM WAV files, for example: `.venv\Scripts\python.exe scripts\evaluate_speech_folder.py --models-root <models root> --input <WAV folder> --out <output folder>`. This is a read-only evaluation and resolves installed models offline; it never downloads models. `--out` must be outside the repository. The output folder receives `clips.jsonl`, `summary.json` and `listen.md` for human spot-checks. Real game audio, transcripts and paths must stay local and must never be committed.
+
+## Issue 54 CPU qualification evidence (2026-11-30)
+
+**Environment:** Windows 11 Pro, AMD Ryzen 9 9900X (24 logical CPUs), 32 GB RAM, Radeon RX 7900 XT (not used: GPU deferred), CPython 3.14.10 locked env, numpy 2.5.5, onnxruntime 1.32.0, sherpa-onnx 2.0.3, 4 threads.
+
+**Revision:** production code at `cac260a`; script as committed in `eea6c6b`. Command: `.venv\Scripts\python.exe scripts\qualify_speech.py --models-root <temp models root> --work <temp work dir>` (download run with `--approve-download` earlier).
+
+**Model sets:** Parakeet (661,288,526 B) and wav2vec2 (377,912,249 B) downloaded through `ModelStore` from huggingface.co at the pinned revisions, verified and activated. A fresh-store offline resolve with full hashing took 0.39 s and 0.22 s (warm OS cache). Whisper Turbo was not downloaded.
+
+**Engine and providers:** Automatic → CPU engine (parakeet); the scan and speech jobs completed. Aligner session providers `CPUExecutionProvider` (available: Azure, CPU); sherpa-onnx provider cpu; both ran in one process. Loaded modules: onnxruntime package `onnxruntime_pybind11_state.pyd` / `onnxruntime_providers_shared.dll`, and `sherpa_onnx\lib\onnxruntime.dll`.
+
+**Corpus:** 12 synthetic Windows SAPI English clips synthesized at 16 kHz and written as synthetic AST at alternating 22,050/44,100 Hz via linear interpolation. Coverage: speech-recognized 9, no-speech-recognized 1 (white noise, empty transcript), silent 1, not-assessed 1 (330 s > 120 s limit), unsupported/uninspected 0.
+
+**WER:** 0.0 on 7 of 9 speech clips; 0.111 (short-03, "1,250"/"42" number formatting vs reference tokens) and 0.10 (short-04).
+
+**Word start error** vs SAPI reference (reference trusted only where every reference start falls in active audio by a 20 ms RMS gate; short-02 was rejected as untrusted and excluded):
+- medians 40–70 ms; p90 ≤ 88 ms; max ≤ 100 ms except one word in medium-2 (730 ms);
+- the 91.1 s long-window clip (exercises > 20 s emission windowing): 40/70/85 ms, all 216 words aligned, WER 0.
+
+**Speed:** recognition RTF ≈ 0.021–0.029, alignment RTF ≈ 0.016–0.024 (≈ 40–60× real time).
+
+**Memory:** peak process working set ≈ 3.9–4.1 GB.
+
+**Threads:** 1 vs 4 gave identical words and timings on long-window and medium-1.
+
+**Defects found and fixed during qualification:**
+- The Parakeet wrapper called a nonexistent sherpa API; fixed in `cac260a` with a regression test.
+- An earlier SAPI reference at 22,050 Hz misreported word positions by ≈ 22050/16000. This was a script reference issue, not production; resolved by 16 kHz synthesis plus the gate.
+
+## Real-audio evaluation (2026-11-30, local only)
+
+CPU engine at `2ef1a5c`, evaluated with `scripts/evaluate_speech_folder.py` on 500 voice and effect WAV clips from one locally installed commercial game. The clips were 48 kHz mono 16/24-bit, median 2.2 s, max 28 s. No game audio, transcripts or paths are recorded in the repository.
+
+- **300 English voice lines:** 293 had speech recognized and 7 no speech recognized. No failures, no output-limit hits and no unaligned words. RTF median 0.048. Peak memory 2.0 GB.
+- **Human spot-check of 20 English lines:**
+  - 16 were correct.
+  - 2 had a character name replaced by similar common words ("at all"), with the rest of the line correct and the timing placed on the name.
+  - 1 had repeated laughter shortened.
+  - 1 overlapping crowd scene possibly missed words (uncertain).
+  - Word timing was not human-verified.
+- **100 Japanese voice lines (unsupported-language control):** 79 produced romanized pseudo-English text. The engine can't tell unsupported-language speech apart, and #54 has no language-evidence input. D51/D52 handling remains for filtering work.
+- **100 sound effects (false-positive control):** 31 produced short filler words ("yeah", "okay", "mm-hmm"). With the default no-op gate, these count as inferred speech.
+- **Not established:** word-timing accuracy on natural speech beyond a spot-check, other titles, multiple speakers, and recognition biasing for proper nouns from source text (later work).
+
+## Limitations and outstanding verification
+
+Synthetic TTS is not natural speech, and the SAPI reference marks word boundaries rather than acoustic ground truth. Clips under 25 ms are left unaligned because they are shorter than the wav2vec2 feature extractor's receptive field. Qualification observed Parakeet emitting short filler words ("Mm.", "Yeah") on 10–25 ms noise bursts. The real-audio spot-check found proper names misheard as common words, unsupported-language speech transcribed as pseudo-English, filler words from non-speech effects, and possible misses with overlapping voices. Evidence is from one machine; there is no GPU qualification or Linux/macOS runtime inference. Quality metrics are reported, not gated. GPU/Vulkan qualification and acquisition remain [#78](https://github.com/heaje/muteinous/issues/78); natural-speech timing evidence, other GPUs/platforms, Silero qualification/acquisition, converted wav2vec2 license confirmation, and native-binary/notice review (including the duplicate onnxruntime DLL) remain open. Peak memory was approximately 4 GB in CPU qualification. See the [outstanding verification register](../.agents/current-state.md#deferred-verification) and [licensing inventory](licensing-inventory.md).
