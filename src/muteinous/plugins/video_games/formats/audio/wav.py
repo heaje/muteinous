@@ -68,14 +68,19 @@ class WAVReader:
                 if fmt is None:
                     raise MalformedFormat("Data chunk precedes fmt chunk")
                 frame_bytes, representation, rate, channels, mask, tag = fmt
-                if chunk_size % frame_bytes:
+                remainder = chunk_size % frame_bytes
+                if remainder and not (chunk_size % 2 == 0 and remainder == 1):
                     raise MalformedFormat("Data size is not frame-aligned")
                 self._data_size = chunk_size
-                self._data_pad = chunk_size & 1
-                self._data_remaining = chunk_size
+                self._data_extra_pad = remainder
+                self._data_remaining = chunk_size - remainder
                 self._frame_bytes = frame_bytes
                 self._info = PCMFormat(
-                    rate, channels, representation, chunk_size // frame_bytes, mask
+                    rate,
+                    channels,
+                    representation,
+                    (chunk_size - remainder) // frame_bytes,
+                    mask,
                 )
                 rep = {
                     "u8": "u8",
@@ -121,7 +126,9 @@ class WAVReader:
         return self._stream.tell()
 
     def _check_chunk_extent(self, chunk_size: int) -> None:
-        if self._position() + chunk_size + (chunk_size & 1) > self._size:
+        body_end = self._position() + chunk_size
+        # Odd chunks at EOF may omit padding (producer variant); otherwise _consume_pad reads it.
+        if body_end > self._size:
             raise MalformedFormat("WAV chunk exceeds source size")
 
     def _skip(self, count: int) -> None:
@@ -131,7 +138,7 @@ class WAVReader:
             count -= size
 
     def _consume_pad(self, chunk_size: int) -> None:
-        if chunk_size & 1:
+        if chunk_size & 1 and self._position() < self._size:
             self._read(1)
 
     def _parse_fmt(
@@ -187,6 +194,9 @@ class WAVReader:
             block = self._read(frames * self._frame_bytes)
             remaining -= len(block)
             yield block
+        if self._data_extra_pad:
+            if self._read(self._data_extra_pad) != b"\0":
+                raise MalformedFormat("Nonzero producer padding byte in data chunk")
         self._consume_pad(self._data_size)
         while self._position() < self._size:
             if self._size - self._position() < 8:

@@ -1034,6 +1034,7 @@ The table identifies investigated candidates and approved development acquisitio
 - Standalone PCM WAV is the next native audio format, ahead of #55 persistence and ahead of Ogg Vorbis. No installed game available to the maintainer contains AST, so real-installation validation of the M2 scan is impossible; several installed games ship thousands of standalone PCM WAV files.
 - Ogg Vorbis/Opus remain later and depend on [#64](https://github.com/heaje/muteinous/issues/64).
 - Supported scope is integer PCM 8/16/24/32-bit, plain or WAVE_FORMAT_EXTENSIBLE with a PCM subformat. IEEE float WAV is unsupported (none observed; rejected as unsupported by maintainer decision, to be revisited with evidence). No loop metadata is derived in this slice.
+- Accept two structurally defined RIFF padding variants observed in a read-only real-installation header census: an odd-sized final chunk may omit its pad byte, and a `data` size may include one zero padding byte after an odd-sized whole-frame payload. This is evidence-based support under D133, not game-specific knowledge; all other structural rules remain strict.
 - No change to D132–D133, D16, or the scan contract: scanning remains format-neutral, with `<format id>:<relative path>` occurrence IDs.
 
 This amendment records sequencing and supported scope; it is not implementation or verification evidence.

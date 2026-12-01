@@ -168,6 +168,51 @@ def test_pcm_fmt_extension_with_zero_cb_size_is_valid() -> None:
     assert b"".join(reader.blocks()) == b"\x01"
 
 
+def test_final_odd_data_without_pad_is_accepted() -> None:
+    raw = fixture(data=b"\x01", data_pad=False)
+    observed = bytearray()
+    reader = WAVReader(io.BytesIO(raw), len(raw), observe=observed.extend)
+    assert reader.info.frames == 1
+    assert b"".join(reader.blocks()) == b"\x01"
+    assert observed == raw
+
+
+def test_final_odd_unknown_chunk_without_pad_is_accepted() -> None:
+    raw = fixture(
+        data=b"\x01\x02",
+        after=(chunk(b"LIST", b"odd", pad=False),),
+    )
+    observed = bytearray()
+    reader = WAVReader(io.BytesIO(raw), len(raw), observe=observed.extend)
+    assert b"".join(reader.blocks()) == b"\x01\x02"
+    assert observed == raw
+
+
+def test_odd_data_without_pad_before_another_chunk_is_malformed() -> None:
+    raw = fixture(
+        data=b"\x01",
+        data_pad=False,
+        after=(chunk(b"LIST", b"tail"),),
+    )
+    reader = WAVReader(io.BytesIO(raw), len(raw))
+    with pytest.raises(MalformedFormat):
+        list(reader.blocks())
+
+
+def test_data_size_includes_zero_producer_padding_byte() -> None:
+    samples = bytes(range(9))
+    raw = fixture(
+        bits=24,
+        data=samples + b"\0",
+        after=(chunk(b"LIST", b"tail"),),
+    )
+    observed = bytearray()
+    reader = WAVReader(io.BytesIO(raw), len(raw), observe=observed.extend)
+    assert reader.info == PCMFormat(8000, 1, "s24", 3)
+    assert b"".join(reader.blocks()) == samples
+    assert observed == raw
+
+
 @pytest.mark.parametrize(
     ("raw", "error"),
     [
@@ -179,7 +224,14 @@ def test_pcm_fmt_extension_with_zero_cb_size_is_valid() -> None:
             fixture()[:4] + struct.pack("<I", len(fixture()) - 9) + fixture()[8:],
             MalformedFormat,
         ),
-        (fixture(data=b"\x01", data_pad=False), MalformedFormat),
+        (fixture(bits=16, data=b"\x01\x02\x03"), MalformedFormat),
+        (fixture(bits=24, data=b"\x01\x02\x03\x04\x05"), MalformedFormat),
+        (
+            fixture(
+                bits=24, data=bytes(range(9)) + b"\x01", after=(chunk(b"LIST", b"x"),)
+            ),
+            MalformedFormat,
+        ),
         (fixture(after=(b"JUNK" + struct.pack("<I", 100) + b"x",)), MalformedFormat),
         (
             b"RIFF"
@@ -237,7 +289,7 @@ def test_rejects_invalid_wav(raw: bytes, error: type[ValueError]) -> None:
         list(reader.blocks())
 
 
-@pytest.mark.parametrize("cut", [1, 12, 20, 40, 47, 50])
+@pytest.mark.parametrize("cut", [1, 12, 20, 40, 46, 50])
 def test_truncated_stream(cut: int) -> None:
     raw = fixture(after=(chunk(b"JUNK", b"tail"),))
     raw = raw[:cut]
