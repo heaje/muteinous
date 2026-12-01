@@ -9,13 +9,24 @@ import time
 from pathlib import Path
 from unittest.mock import patch
 
-from mutagen.mp4 import MP4
-
-from extended_probe import (BLOCK_FRAMES, PCMFormat, benchmark, censor_blocks, decoder_blocks, ff,
-                            fixture, metrics, packet_tuples, probe, raw_decode)
+from extended_probe import (
+    BLOCK_FRAMES,
+    PCMFormat,
+    benchmark,
+    censor_blocks,
+    chapter_records,
+    decoder_blocks,
+    ff,
+    fixture,
+    metrics,
+    packet_tuples,
+    probe,
+    raw_decode,
+)
 from faad_probe import independent_decode
 from integrated_probe import restore_native
 from metadata_safety_probe import cover_hashes, meta_probe, sha, tag_signature
+from mutagen.mp4 import MP4
 from native_selective_probe import splice
 from profile_probe import qualify
 from representative_probe import encode
@@ -101,7 +112,7 @@ def remux_restore(source, edited, root):
     restore_native(source, plain, output, False)
     if (tag_signature(MP4(source).tags) != tag_signature(MP4(output).tags)
             or cover_hashes(source) != cover_hashes(output)
-            or probe(source, '-show_chapters')['chapters'] != probe(output, '-show_chapters')['chapters']
+            or chapter_records(source) != chapter_records(output)
             or packet_tuples(edited) != packet_tuples(output)
             or qualify(source) != qualify(output)):
         raise ValueError('integrated preservation failed')

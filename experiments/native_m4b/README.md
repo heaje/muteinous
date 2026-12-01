@@ -1,8 +1,10 @@
 # AB2 native M4B feasibility — single-agent report
 
-Issue [#70](https://github.com/heaje/muteinous/issues/70), [draft PR #77](https://github.com/heaje/muteinous/pull/77), coordinate with [#64](https://github.com/heaje/muteinous/issues/64). Integration branch `poc/audiobooks-m4b`, accepted base `369682b36d270530d163064ba0337d1a631da2f9` (PR #75); work branch `poc/70-native-m4b-feasibility`. Maintainer authorized proceeding with one agent after the initial checkpoint. Experimental evidence only; no independent review, production dependency selection, production compatibility or merge authorization.
+Issue [#70](https://github.com/heaje/muteinous/issues/70); [PR #77](https://github.com/heaje/muteinous/pull/77) (squash-merged into `poc/audiobooks-m4b` as `f6f5dc5`) and follow-up [PR #81](https://github.com/heaje/muteinous/pull/81); coordinate with [#64](https://github.com/heaje/muteinous/issues/64). Integration branch `poc/audiobooks-m4b`, original accepted base `369682b36d270530d163064ba0337d1a631da2f9` (PR #75); work branch `poc/70-native-m4b-feasibility`. Experimental evidence only; no production dependency selection or production compatibility claim. Sections below are retained as recorded at each checkpoint; the selected AB2 strategy is in [Maintainer selection](#maintainer-selection-2026-11-30) and the [D172 amendment](../../docs/architecture/decisions.md#d172--evidence-led-m4b-audiobook-proof-of-concept).
 
 ## Verdict
+
+*Historical provisional verdict, superseded by the [maintainer selection](#maintainer-selection-2026-11-30).*
 
 Conditional feasibility for tested synthetic AAC-LC profiles. Recommend metadata-only stream copy plus narrow native metadata preservation, full AAC re-encode for audio edits, and bounded streaming through shared PCM editing. Reject the tested selective ADTS/local-packet-splice route for now. Require explicit caller-supplied margins/fades and decoded-native validation; never silently increase margins or accept unresolved censorship. No new default, numerical threshold, or architecture change approved. AB3 remains gated on maintainer acceptance/strategy selection and accepted #53.
 
@@ -253,3 +255,120 @@ F01 remains resolved (distribution exclusions preserved, existing locked packagi
 Local listening comparison files were generated without uploading audio: use existing `--keep` commands above. Mixed source SHA256 `34aefc674dc8d77507bca2cd5550539798431f58b4c59a64af928c4a8141975f`, identity `a42c7d1cb74dbac24bc9af830cbac47aa482753c6bf97b3ab2cb87ed8b322d1a`, full 80/10 `51cfd21c1787a1d0286462ad2519d6bb798e5f74c56307265d635e591abcf453`, selective 80/10 `ecf3e45164436b94e68fde4195e6f3ef5649e7cff28b0d6d4e2235fb9b0c2dbd`. Compare mixed [2,2.82975), [5,5.72575) and surrounding speech, beginning/end transients, then isolated edge words and retained phrase at 3s; listen to original and identity first, compare full/selective and zero-margin negative controls without changing gain, repeat transitions. In a real M4B player use followup base source/remux, mono source/native and rich source/both native outputs; inspect artwork, chapter title/position, duration and seeking at 3.655s mono / 60s rich. Record exact fixture hash, player/version/platform, residual recognizable words, unintended changes, transitions, navigation and artifact preferences, and explicitly mark any unavailable test. No audio/transcript upload. Maintainer must supply human observations or explicitly direct an alternative authorized verification process; no numerical threshold or strategy acceptance can be inferred before that.
 
 CI verified on predecessor `71c3444` runs 46536077744 and 46536130497 (success), original 46516682824 success after rerun, and first continuation `c393d57` [run 46549041529](https://github.com/heaje/muteinous/actions/runs/46549041529) Windows package/lint/format/type/decisions/conventions/version/pytest and Linux/macOS portability/package tests all success. Final head CI to be recorded against its actual SHA in PR discussion, not inferred. Exact full local locked Task run and complete local checkout unavailable; no independent-review claim. Leave PR draft, issue open, no AB3, sync, merge, dependency adoption or release expansion.
+
+## Fifth continuation — Windows FFmpeg 9.1 reproduction, human listening and VLC qualification (2026-11-30)
+
+### Scope and authorization
+
+Maintainer-authorized local external verification of the outstanding D172/R05/F04 human-listening and real-player items. Tested revision: scripts at `67a40ad`, plus portability commit `d355b4a` (this section's revision). PR #77 was squash-merged into `poc/audiobooks-m4b` as `f6f5dc5` (identical tree to `67a40ad`); this continuation is follow-up [draft PR #81](https://github.com/heaje/muteinous/pull/81). The maintainer was physically present and performed all listening and player interaction; the coordinator agent generated fixtures, ran objective checks, and recorded the maintainer's observations verbatim. This was not an independent review. No audio, artwork, or transcript was uploaded; fixtures were kept only in a local owned directory outside the repository.
+
+### Environment
+
+- Windows 11 Pro 10.0.26300, AMD Ryzen 9 9900X, 31.6 GB RAM; no WSL distribution.
+- Locked `uv` environment: CPython 3.14.10, uv 0.13.10, Go Task 3.54.0, pytest 9.2.0, psutil 7.2.2 (locked dev group). Mutagen 1.48.1 was added only ephemerally via `uv run --with mutagen==1.48.1` (maintainer-approved local experiment use; not in `pyproject.toml` or the lockfile; GPL reference/diagnostic only, as before).
+- FFmpeg/FFprobe/FFplay 9.1 `full_build` from www.gyan.dev, installed by the maintainer via winget package `Gyan.FFmpeg`; static GPLv3 build (`--enable-gpl --enable-version3 --enable-static ... --enable-libflite`). SHA-256: `ffmpeg.exe` `3AB4A9C404504EBFF6662D6A48661DB952F88EE7FB7D5949A711CAD7A763B2CF`, `ffprobe.exe` `FF181A5B52664AAE7A9F673C3A718440706B33511E8A3E38064FF4F21F1A7BED`, `ffplay.exe` `35FA7C57B0C9E7FE64991F70DFF52C5A273FCE47D0FC329E7820362108590700`. Unlike the Debian 7.1.5 record, this uses a different AAC encoder/demuxer version, so encoded hashes differ from earlier sections; earlier hashes are not expected to reproduce.
+- VLC 3.0.23 (`C:\Program Files\VideoLAN\VLC\vlc.exe`), SHA-256 `BFA5740F028A8F310CA01C779BBC5F2F1B435C41539C54DE592F715BB0C10389`, default settings (no equaliser/effects enabled). Windows Media Player (`Microsoft.ZuneMusic` 11.2609.11.0) was installed but `.m4b` had no file association and was not used.
+- Local tool rights: local experimental use only; no redistribution clearance. The Gyan build is GPLv3 static and is not a distribution candidate as-is; coordinate with [#64](https://github.com/heaje/muteinous/issues/64).
+
+### Not performed (explicit)
+
+- FAAD2 independent decoding: the probe loads Linux `libfaad.so.2` through ctypes, unavailable on Windows. The maintainer confirmed Muteinous must remain cross-platform and FAAD2 was only ever an experiment-time diagnostic, never a dependency. In this run `faad_probe.independent_decode` was replaced in-process by the FFmpeg decode, so every `faad_*` field printed on Windows is **INVALID** and is not reported. Earlier Debian FAAD evidence stands unchanged.
+- `resource_probe.py` (POSIX-only) and the `followup_probe.py` RLIMIT_FSIZE write-failure diagnostic (printed “untested: POSIX file-size limit unavailable”) were not performed. No Windows cancellation, backpressure, or native write-failure claim.
+- `rich_resource_probe.py` ran, but its native-process count reads 0 on Windows because psutil reports `ffmpeg.exe`; that column is invalid on Windows. Its RSS/time values are single sampled runs and not comparable with Linux.
+- Second real player, additional listeners, and other output devices were not tested. Listening used the maintainer's own system audio (device not recorded).
+
+The exact in-process harness was not committed:
+
+```python
+import sys, runpy
+import faad_probe, extended_probe
+def stub(path): return extended_probe.raw_decode(path)
+faad_probe.independent_decode = stub   # FAAD not performed; faad_* fields invalid
+target = sys.argv[1]; sys.argv = [target] + sys.argv[2:]
+runpy.run_path(target, run_name='__main__')
+```
+
+It was run as `uv run --locked --with mutagen==1.48.1 python -c "<harness>" experiments/native_m4b/<probe>.py [args]`, with `PYTHONPATH=src;experiments/native_m4b` and the FFmpeg 9.1 `bin` directory first on `PATH`.
+
+### FFmpeg 9.1 portability finding (commit d355b4a)
+
+Initial runs at `67a40ad` failed qualification on valid, semantically identical files:
+
+1. `mvhd` timescale was written as the media rate (48000; 720000 or 4410000 after remux) instead of 1000, producing `ambiguous edit list`.
+2. Mono tail trim was signalled as last packet duration 1024 plus `Skip Samples` `discard_padding` 189 (Debian 7.1.5 used duration 835). FFmpeg 9.1's decoder now outputs exactly the 322371 presentation frames (`raw = presentation`), triggering `unsupported presentation timeline`.
+3. The chapter track was remuxed with time_base 1/720000 instead of 1/48000 at identical second positions; raw FFprobe chapter-dict comparison failed.
+
+Commit `d355b4a` qualifies on the exact duration identity with any positive timescale, subtracts last-packet discard padding at the presentation end (refusing padding < 0 or ≥ last duration), and compares chapters by order, title, and exact rational start/end (`chapter_records`). All previous refusals remain. Initial in-memory equivalent patches were used to find all three issues before the commit; failed partial outputs were retained locally and not used. Implication: production qualification must rest on semantic container invariants, not one FFmpeg version's representation, and the native tool version must be pinned/qualified ([#64](https://github.com/heaje/muteinous/issues/64)). `preliminary_probe.py` was intentionally not changed and now prints `chapters_equal: false` for the same time_base representation reason.
+
+### Objective results at d355b4a (FFmpeg 9.1, Windows)
+
+All ten probe runs exited 0: representative, followup, profile, native_metadata, metadata_safety, integrated, native_selective, preliminary, `extended_probe.py selective`, and rich_resource. Experimental pytest: 6 passed. Every artifact used for listening/player tests was regenerated by committed code byte-identically (16/16 SHA-256 equal).
+
+- Profile: accepted rich stereo (384000/384000 frames, 2 chapters, 1 cover), mono and faststart (322371 presentation = 322371 raw); refused video, fragmented, truncated, encrypted, ambiguous-edit (rate 2), and invalid-chunk; all sources unchanged.
+- Metadata-only (native moov transplant): tags, chapters, packets, AAC configuration, decoded PCM, and artwork equal; source unchanged; output byte-identical to Mutagen reference (`9d6e582d…`). Plain remux still drops the six protected tags (ISBN, NARRATOR, PUBLISHER, SERIES, SUBTITLE, opaque).
+- Integrated full AAC (rich stereo tone, explicit 80/10): native and Mutagen restoration byte-identical per case (audio-only `ebe8859eb885462bb1124707f2884fdd0070c292d8aaee37fa64ed453bdb6525`, combined `8191adc00a51ebb34e5b63a78e4bd390917226e4db52d7ece2a643486a739bcb`); required peak 0; outside-padded SNR 60.67 dB (Debian 7.1.5: 30.89 dB).
+- Mixed speech/noise/transients (`representative_probe`, FFmpeg decoder only), source `f6f63bca57d794558ec813784e25f835fca673639b53dd8f7b0377dff7782e80`, ranges [0,.015),[2,2.82975),[5,5.72575),[7.985,8): identity outside SNR 27.372 dB (Debian 15.78), max error .0606.
+
+| Margin/technique | Packets | Required peaks | Outside padded SNR dB | Max outside error | SHA-256 |
+|---|---:|---|---:|---:|---|
+| 0/full | 376 | .0102, .0340, .0528, .0124 | 27.827 | .0651 | `081d73e81ad87b4c…` |
+| 0/selective (2 guards) | 90 | same as full | 40.454 | .0651 | `618e9bbd21500ac9…` |
+| 80ms·10ms/full | 376 | 0,0,0,0 | 25.179 | .0402 | `76f7ca20bc181bec…` |
+| 80ms·10ms/selective (2 guards) | 113 | 0,0,0,0 | 41.823 | .0205 | `8e7c436f2a7e4982…` |
+
+Local continuity: maximum native-vs-intended first-difference error at boundaries .0252 (80/10), identical for full and selective; .1105 at zero margins (frame 240000, adjacent to a deliberate fixture transient). On FFmpeg 9.1 selective has a large objective outside-SNR advantage on this mixed workload (opposite the Debian 7.1.5 finding); the listening below did not perceive it.
+
+- Edge words (`followup_probe`): ranges [0,.8297291667),[7.2742708333,8); zero margins both techniques peaks 1.33e-5 / 7.31e-7 (79 selective packets); 80/10 both zero (86 selective packets). SHA: full-0 `dee88e7c…`, selective-0 `c04f5c94…`, full-0.08 `2d54e245…`, selective-0.08 `b7e7813f…`, source `913c47e0…`.
+- Rich mono 44.1 kHz: 322371 presentation = raw, 2 chapters, cover; two required peaks 0; CLI seek at 3.655 s max error .13515 source / .13515 output (nonexact); output `db65ecc2bd16d58eca3a078c6e544f62d4034954eb7939e6811f2a42372e2d03`.
+- Rich 120 s stereo: temporary and streaming outputs byte-identical `7d44045d2206507e0f0fb39f271fce6ab17fbfb8fa6f814d5420076d18841054`, 12 required peaks 0, scratch 92160160 vs 0 bytes, seek at 60 s max error .0097.
+- Rich 600 s (`rich_resource_probe`): temporary and streaming final outputs byte-identical `fa1e293cefe3a185222fd4213456a2fc42e604fffe941a3dda422d7640cf13c6`, 28800000 presentation/raw frames, 2 chapters, 1 cover, all 60 required peaks 0, source unchanged; transport sampled work bytes 469975244 (temporary) vs 9333054 (streaming). Single runs, with Windows limitations above.
+- Native selective full-context donor (tone): sparse guards 0/2/4 → 23/27/31 packets, outside SNR 69.52/75.57/73.00 dB; distributed 68/80/92 packets, 35.61/71.71/70.78 dB; all unselected tuples, timing, configuration exact, required peaks 0. New observation: distributed guard 0 has max outside error .233 (Debian: 58.95 dB); guard 2 does not. Guard choice remains experimental.
+- ADTS local-window selective remains negative (required peaks .2366/.3048, AAC configuration changed).
+- Native `-n` existing-output refusal now returns nonzero on Windows FFmpeg 9.1 (4294967279, i.e. -17), unlike Debian 7.1.5's 0; existing output was preserved in both.
+
+### Human listening (maintainer; blinded)
+
+Method: playback with FFplay 9.1 (`-nodisp -autoexit`, no filters, default volume) of byte-identical blinded copies with neutral labels. Label-to-file/SHA mapping was held in a local file and revealed only after all listening; maintainer was asked not to inspect commands. Fixed system volume, headphones suggested, audio enhancements disabled if easy (actual device/settings not recorded). Speech is generated Flite (kal) synthetic voice. Observations below are quoted verbatim.
+
+| Test | Files compared | Maintainer observation | Result |
+|---|---|---|---|
+| A — original vs identity re-encode | A-1 = identity, A-2 = source (2 plays) | “No audible difference” | Identity generation loss not perceptible to this listener. |
+| B — required censorship, mixed | M-1 full 80/10, M-2 selective 0, M-3 full 0, M-4 source, M-5 identity, M-6 selective 80/10 | “harsh”/“bad”: M-1, M-2, M-3, M-6 “Gone”; M-4, M-5 “Fully present”/“Fully present”. M-1 note: “Well, they sound like a robot, but no different than the first clips you played”; others “Nothing noteworthy” | No recognizable residue in any censored candidate, including zero-margin negative controls. |
+| C — transitions | Excerpts 1.6–3.2 s and 4.6–6.1 s of M-1/2/3/6 | “They all had a pop sound somewhere in the middle when the audio came back in”. Investigation: same pop in unencoded intended edits R-0/R-80 (“Same pop in both”); unchanged with exploratory 40 ms/80 ms fades inside the same 80 ms margin (“No difference”; exploratory only, not proposed); present in unedited source (“Pop in S too”); localized to source plosive at end of unaffected word “part” (~4.65 s, peak .114) (“Only in (1), end of 'part'”); return-only windows 2.6–3.2 s and 5.5–6.1 s of all four M4B candidates: “All clean, all alike” | No transition artifact attributable to editing or reconstruction; pop is fixture content captured by excerpt window. |
+| D — unaffected speech | “keep this part” 3.3–4.9 s: source then M-1/2/3/6 | “All the same as S” | No perceptible full vs selective difference. |
+| E — presentation-boundary words | E-1 source, E-2 selective 0, E-3 full 0, E-4 full 80/10, E-5 selective 80/10 | E-1 “Fully present” both; E-2…E-5 “Gone” both; all “Middle intact, nothing else” | Edge censorship complete to this listener; no truncation or edge artifacts. |
+| F — overall | — | Degradation: “None unacceptable”; censorship: “Acceptable everywhere”; selective benefit: “No perceptible benefit” | One listener's observation only. |
+
+Limits: one listener, synthetic speech and noise, short fixtures, one playback chain; zero-margin candidates retain measurable residual (peaks .010–.053). Inaudibility to one listener is not absence of residual and does not relax the decoded required-range check; no perceptual transparency or numeric threshold is inferred.
+
+### Real-player qualification — VLC 3.0.23 (maintainer)
+
+Byte-identical copies of native M4B artifacts were used without conversion.
+
+| ID | Artifact SHA prefix | Observation |
+|---|---|---|
+| P1a — short rich source | `563192c4…` | Opened, 00:08, blue cover; chapters “Opening harsh”/“Closing” in correct order. General: Title “Sample harsh title”, Artist “harsh Author”, Comments “Note harsh  café”, cover. Metadata tab: ISBN 9780000000000, SERIES harsh saga, NARRATOR harsh Narrator, SUBTITLE “Élan harsh 𝄞”, PUBLISHER harsh Publisher. Copyright (present in file per FFprobe) not displayed by VLC; opaque binary not displayed. |
+| P1b — metadata-only native | `9d6e582d…` | “All as expected”; same tone; Title “Sample ***** title”, Artist “harsh Author”, Comments “Note *****  café”, cover; SERIES “***** saga”, SUBTITLE “Élan ***** 𝄞”, ISBN/NARRATOR/PUBLISHER unchanged. |
+| P2a — mono source / P2b — mono native | `abb2f0cb…` / `db65ecc2…` | “Both as expected” (00:07, cover, no glitches, intended gaps in P2b); “Both 00:03, titles correct” (chapter stored at 3.655 s); “Matches in both”. |
+| P3a — rich 120 s source / P3b temporary / P3c streaming | `861d8718…` / both `7d44045d…` | “All as expected” (02:00, cover, metadata, gaps only in outputs); “00:59 for all three” (stored 60 s); seek forward/back, play through a gap, pause/resume, play to end: “All normal, P3b = P3c”. |
+| P4a — mixed full 80/10 / P4b — selective 80/10 | `76f7ca20…` / `8e7c436f…` | Seeking repeatedly to just before/inside censored words: “Never audible; normal; no difference”. These fixtures carry no tags/chapters/cover by design; VLC correctly showed no chapters and only the file name as title. |
+
+Chapter landing: paused jump to “Closing” displayed 00:03 every time (×3) for both P1a and P1b. Stored positions are exactly 4.000 s in both `chpl` (40,000,000 × 100 ns) and chapter text track (192000/48000 and 2880000/720000). VLC shows whole seconds; landing slightly before the chapter (e.g. AAC packet boundary 3.989 s) is a hypothesis; behavior was identical for source and reconstruction. No sample-exact navigation claim.
+
+### Finding dispositions (implementer view; pending independent review)
+
+F01 unchanged/resolved. F02: narrow profile reproduced on Windows FFmpeg 9.1 after the semantic portability fix; encoder-version representation variability is now an explicit qualification concern. F03: metadata-only and integrated native preservation reproduced and confirmed in a real player (tags, protected fields, chapters, cover). F04: human listening and real-player items performed for this scope (one listener, one player, synthetic fixtures): no recognizable residue in any censored candidate, no transition/unaffected-speech/edge degradation, no perceptible selective benefit; FAAD and second player not performed. F05: Windows transport equality (120 s and 600 s) reproduced; Windows cancellation/backpressure/write-failure not performed.
+
+### Strategy recommendation after combined evidence (not a selection)
+
+Metadata-only: encoded packet copy plus narrow native metadata preservation (confirmed in VLC). Audio edits: full AAC re-encode — selective's objective advantage on FFmpeg 9.1 was not perceptible and it carries full-track donor cost, splice machinery, and a guard-0 localized-error case; recommend closing selective research under R01 as negative practical benefit, retaining the evidence. Metadata: native narrow preservation over Mutagen (byte-identical; no GPL runtime). Transport: streaming PCM (byte-identical outputs on Windows too). Refusal: keep explicit caller-supplied margins/fades and the decoded required-range completeness check as the refusal gate (R02); human inaudibility of zero-margin residual does not relax it. Quality: no numeric threshold proposed from one listener and synthetic speech. Tools: qualify a pinned eligible FFmpeg/FFprobe build on semantic invariants with [#64](https://github.com/heaje/muteinous/issues/64); this GPLv3 static build is local evidence only. Maintainer selection, independent review, and #64 qualification remain gates. No AB3, merge, #70 closure, or sync.
+
+### Maintainer selection (2026-11-30)
+
+- **D1 — AB2 strategy selected:** metadata-only edits use encoded audio packet copy with narrow native metadata preservation; audio edits use full AAC re-encode from shared original-quality PCM editing; use native narrow metadata preservation, not Mutagen (no GPL runtime dependency); use streaming PCM transport. This supersedes the earlier “Verdict” section's provisional recommendation as the selected AB2 strategy, accepted by the maintainer (separate independent review of PR #81 waived by the maintainer). This is a PoC strategy selection, not production adoption, release inclusion, or tool selection.
+- **D2 — R01:** selective packet reconstruction research is closed as negative practical benefit (no perceptible benefit in listening; full-track donor cost and splice complexity; guard-0 localized-error case). Evidence is retained; no further selective work.
+- **D3 — acceptance basis:** require explicit caller-supplied margins/fades and refuse any output whose decoded required ranges are not silent (objective decoded required-range check, R02/D24). No numeric perceptual quality threshold. Human inaudibility of residual does not relax the gate.
+- **D4 — R05/F04:** the one-listener (maintainer), blinded, synthetic-speech listening and VLC 3.0.23 player qualification are sufficient for AB2 R05/F04. Real-speech listening on the maintainer's authorized private file belongs to [#73](https://github.com/heaje/muteinous/issues/73).
+- **D5 — tools deferred to #64:** FFmpeg acquisition and version policy are deferred. The open question recorded there is whether to (a) bundle one pinned, vetted (preferably LGPL-only) build, controlling the version while taking on redistribution/notice/source/patent obligations, or (b) use user-supplied FFmpeg, requiring support for a version range with a minimum version, runtime capability qualification, and multi-version regression checks. Either way, AB2 qualification relies on semantic container invariants (commit `d355b4a`) reproduced on FFmpeg 7.1.5 (Debian) and 9.1 (Windows), with refusal when a file cannot be qualified. FFmpeg licensing depends on build configuration (LGPL-2.1+ default, GPL with `--enable-gpl`, nonfree not redistributable); AAC encoding patents are a separate concern.
+
+Acceptance: the maintainer accepted this evidence and the selections above on 2026-11-30 and merged PR #81 without a separate independent review of #81 (explicit maintainer waiver); earlier AB2 heads received the independent reviews recorded on PR #77. Carried forward, not AB2 gates: FFmpeg/FFprobe acquisition and version policy ([#64](https://github.com/heaje/muteinous/issues/64)); Windows cancellation, backpressure and native write-failure qualification of the selected streaming transport before production use; real-speech listening and broader player checks ([#73](https://github.com/heaje/muteinous/issues/73)). AB3/[#71](https://github.com/heaje/muteinous/issues/71) additionally requires the reviewed main-to-PoC synchronization of the accepted #53 contract. No production adoption, release inclusion or tool selection follows from this record.

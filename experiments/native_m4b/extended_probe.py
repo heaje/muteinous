@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from fractions import Fraction
 from pathlib import Path
 
 from muteinous.core.audio.pcm import BLOCK_FRAMES, PCMFormat, censor_blocks
@@ -40,6 +41,21 @@ def probe(path, *args):
     command = ['ffprobe', '-v', 'error', *args, '-of', 'json', str(path)]
     print('COMMAND', json.dumps(command), flush=True)
     return json.loads(subprocess.check_output(command))
+
+
+def discard_padding(packet):
+    return sum(int(item.get('discard_padding', 0))
+               for item in packet.get('side_data_list', [])
+               if item.get('side_data_type') == 'Skip Samples')
+
+
+def chapter_records(path):
+    chapters = probe(path, '-show_chapters')['chapters']
+    return [{'id': chapter['id'],
+             'start': str(Fraction(chapter['start']) * Fraction(chapter['time_base'])),
+             'end': str(Fraction(chapter['end']) * Fraction(chapter['time_base'])),
+             'start_time': chapter['start_time'],
+             'tags': chapter['tags']} for chapter in chapters]
 
 
 def packet_tuples(path, selector='a:0'):
