@@ -5,14 +5,22 @@ import tempfile
 import time
 from pathlib import Path
 
-from mutagen.mp4 import MP4
-
-from extended_probe import (BLOCK_FRAMES, PCMFormat, SPARSE, censor_blocks, ff,
-                            metrics, packet_tuples, probe, raw_decode)
+from bounded_native import copy_with_moov
+from extended_probe import (
+    BLOCK_FRAMES,
+    SPARSE,
+    PCMFormat,
+    censor_blocks,
+    chapter_records,
+    ff,
+    metrics,
+    packet_tuples,
+    raw_decode,
+)
 from faad_probe import independent_decode
 from metadata_safety_probe import cover_hashes, meta_probe, sha, tag_signature
+from mutagen.mp4 import MP4
 from native_metadata_probe import edit_meta, metadata_path, replace
-from bounded_native import copy_with_moov
 from profile_probe import qualify
 
 
@@ -66,8 +74,8 @@ def main(root):
             props = qualify(output)
             native = raw_decode(output)
             independent = independent_decode(output)
-            chapters = probe(output, '-show_chapters')['chapters']
-            expected_chapters = probe(source, '-show_chapters')['chapters']
+            chapters = chapter_records(output)
+            expected_chapters = chapter_records(source)
             if combined:
                 # Source-backed oracle, not the shared remux output used by both methods.
                 if expected_chapters[0]['tags']['title'] != 'Opening harsh':

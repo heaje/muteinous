@@ -7,10 +7,20 @@ import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
+from extended_probe import (
+    BLOCK_FRAMES,
+    PCMFormat,
+    WaveStorage,
+    censor_blocks,
+    chapter_records,
+    decoder_blocks,
+    discard_padding,
+    ff,
+    packet_tuples,
+    probe,
+    raw_decode,
+)
 from mutagen.mp4 import MP4, MP4FreeForm
-
-from extended_probe import (BLOCK_FRAMES, PCMFormat, WaveStorage, censor_blocks,
-                            decoder_blocks, ff, packet_tuples, probe, raw_decode)
 from preliminary_probe import metadata
 
 
@@ -74,12 +84,12 @@ def meta_probe(root):
     remuxed.tags.update(expected)
     remuxed.save()
     restored = MP4(output)
-    expected_chapters = probe(source, '-show_chapters')['chapters']
+    expected_chapters = chapter_records(source)
     expected_chapters[0]['tags']['title'] = mask(chapter, 8, 13, 'harsh')
     checks = {'tags_exact': tag_signature(expected) == tag_signature(restored.tags),
               'audio_packets_exact': packet_tuples(source) == packet_tuples(output),
               'cover_packets_exact': cover_hashes(source) == cover_hashes(output),
-              'chapters_exact': probe(output, '-show_chapters')['chapters'] == expected_chapters,
+              'chapters_exact': chapter_records(output) == expected_chapters,
               'source_unchanged': sha(source) == original_hash}
     print('METADATA_RESTORATION', json.dumps(checks, ensure_ascii=False))
     if not all(checks.values()):
@@ -114,7 +124,7 @@ def timeline_probe(root):
     if (stream['time_base'] != '1/44100' or int(stream['start_pts']) != 0
             or packets[0]['pts'] != -1024 or packets[0]['side_data_list'][0]['skip_samples'] != 1024
             or any(a['pts'] + a['duration'] != b['pts'] for a,b in zip(packets, packets[1:]))
-            or packets[-1]['pts'] + packets[-1]['duration'] != expected):
+            or packets[-1]['pts'] + packets[-1]['duration'] - discard_padding(packets[-1]) != expected):
         raise ValueError('ambiguous synthetic presentation timeline')
     raw = raw_decode(mono)
     if len(raw)//4 - expected != 1024-packets[-1]['duration']:

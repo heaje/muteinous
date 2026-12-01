@@ -3,7 +3,7 @@ from unittest.mock import patch
 
 import pytest
 
-from extended_probe import adts_packets, ff
+from extended_probe import adts_packets, chapter_records, discard_padding, ff
 from metadata_safety_probe import mask
 
 
@@ -37,6 +37,35 @@ def test_adts_rejects_incomplete_frame():
     assert adts_packets(frame + frame) == [frame, frame]
     with pytest.raises(ValueError):
         adts_packets(frame[:-1])
+
+
+def test_chapter_records_normalize_time_bases_and_preserve_meaning():
+    chapters = [
+        {'id': 0, 'time_base': '1/48000', 'start': 192000, 'end': 288000,
+         'start_time': '4.000000', 'tags': {'title': 'Opening'}},
+        {'id': 0, 'time_base': '1/720000', 'start': 2880000, 'end': 4320000,
+         'start_time': '4.000000', 'tags': {'title': 'Opening'}},
+    ]
+    with patch('extended_probe.probe', return_value={'chapters': chapters}):
+        first = chapter_records('first')
+    with patch('extended_probe.probe', return_value={'chapters': [chapters[1]]}):
+        equivalent = chapter_records('second')
+    assert first[0] == equivalent[0]
+    changed_start = {**chapters[1], 'start': 2880001}
+    with patch('extended_probe.probe', return_value={'chapters': [changed_start]}):
+        assert chapter_records('changed-start') != equivalent
+    changed_title = {**chapters[1], 'tags': {'title': 'Different'}}
+    with patch('extended_probe.probe', return_value={'chapters': [changed_title]}):
+        assert chapter_records('changed-title') != equivalent
+
+
+def test_discard_padding_reads_skip_samples_only():
+    assert discard_padding({'pts': 1}) == 0
+    packet = {'side_data_list': [
+        {'side_data_type': 'Skip Samples', 'discard_padding': 189},
+        {'side_data_type': 'Other', 'discard_padding': 12},
+    ]}
+    assert discard_padding(packet) == 189
 
 
 def test_metadata_copy_layout_and_exclusive_output(tmp_path):

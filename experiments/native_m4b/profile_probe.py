@@ -5,10 +5,10 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from extended_probe import decoder_blocks, ff, probe, PCMFormat
+from bounded_native import copy_with_moov, layout, moov_payload, sample_extents
+from extended_probe import PCMFormat, decoder_blocks, discard_padding, ff, probe
 from metadata_safety_probe import meta_probe, sha
 from native_metadata_probe import boxes, one, replace
-from bounded_native import layout, moov_payload, sample_extents, copy_with_moov
 
 
 def qualify(path):
@@ -61,14 +61,16 @@ def qualify(path):
     packets = probe(path, '-select_streams', 'a:0', '-show_packets')['packets']
     if audio_extents != [(int(p['pos']), int(p['size'])) for p in packets]:
         raise ValueError('native sample extents differ from demux packets')
+    padding = discard_padding(packets[-1]) if packets else 0
     if (rate not in (44100, 48000) or duration <= 0 or stream['time_base'] != f'1/{rate}'
             or stream['start_pts'] != 0 or len(packets) < 2
             or packets[0]['pts'] != -1024
             or not any(s.get('skip_samples') == 1024 for s in packets[0].get('side_data_list', []))
             or any(p['duration'] != 1024 for p in packets[:-1])
             or not 0 < packets[-1]['duration'] <= 1024
+            or padding < 0 or padding >= packets[-1]['duration']
             or any(a['pts'] + a['duration'] != b['pts'] for a, b in zip(packets, packets[1:]))
-            or packets[-1]['pts'] + packets[-1]['duration'] != duration):
+            or packets[-1]['pts'] + packets[-1]['duration'] - padding != duration):
         raise ValueError('unsupported presentation timeline')
     # Check the actual single-entry edit list, not just flattened timestamps.
     track = next(t for k, t in children if k == b'trak'
@@ -81,7 +83,7 @@ def qualify(path):
     if mvhd[0] != 0:
         raise ValueError('unsupported movie header')
     timescale = struct.unpack_from('>I', mvhd, 12)[0]
-    if (timescale != 1000 or media_time != 1024 or (speed, fraction) != (1, 0)
+    if (timescale <= 0 or media_time != 1024 or (speed, fraction) != (1, 0)
             or movie_duration * rate != duration * timescale):
         raise ValueError('ambiguous edit list')
     raw_frames = duration + 1024 - packets[-1]['duration']
