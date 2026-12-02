@@ -37,6 +37,7 @@ from muteinous.infrastructure.sources.fingerprints import (
     open_stable_source,
 )
 from muteinous.infrastructure.sources.scheduled import OriginalCheck
+from muteinous.infrastructure.sources.validity import compare_source_evidence
 from muteinous.models.segment import SegmentKey
 from muteinous.models.source import SourceAssetId, SourceFingerprint
 from muteinous.plugins.video_games.formats.audio.base import AudioFormat
@@ -126,7 +127,13 @@ def submit_speech_analysis(
     pipeline_factory: Callable[[SpeechPlan], SpeechPipeline],
     formats: Sequence[AudioFormat] = AUDIO_FORMATS,
     models_available: Callable[[SpeechPlan], str | None] = lambda _plan: None,
+    previous: tuple[ScanResult, SpeechScanResult] | None = None,
 ) -> str:
+    if (scan.content_id, scan.source_id) != (
+        namespace.content_id,
+        namespace.source_id,
+    ):
+        raise ValueError("Scan belongs to a different original context")
     formats_by_id = {fmt.id: fmt for fmt in formats}
     root = root.absolute()
     occurrences: list[dict[str, object]] = []
@@ -164,6 +171,40 @@ def submit_speech_analysis(
         if reason is not None:
             raise ValueError(reason)
         pipeline = pipeline_factory(plan)
+        if pipeline.signature != plan.signature:
+            raise ValueError("Actual analysis signature differs from submitted plan")
+        reusable: dict[str, SpeechAssessment] = {}
+        old_speech: SpeechScanResult | None = None
+        if previous is not None:
+            old_scan, old_speech = previous
+            if (
+                old_scan.content_id == scan.content_id
+                and old_scan.source_id == scan.source_id
+                and old_speech.content_id == scan.content_id
+                and old_speech.source_id == scan.source_id
+                and old_speech.signature == pipeline.signature
+            ):
+                candidates = {
+                    key: item
+                    for key, item in old_speech.assessments.items()
+                    if key in scan.audio
+                    and old_scan.audio.get(key) == scan.audio[key]
+                    and item.kind
+                    in {
+                        SpeechAssessmentKind.SPEECH_RECOGNIZED,
+                        SpeechAssessmentKind.NO_SPEECH_RECOGNIZED,
+                        SpeechAssessmentKind.SILENT,
+                        SpeechAssessmentKind.GATE_SKIPPED,
+                    }
+                }
+                validity = compare_source_evidence(
+                    candidates,
+                    old_scan.dependencies,
+                    scan.dependencies,
+                    old_speech.source_fingerprints,
+                    scan.fingerprints,
+                )
+                reusable = dict(validity.retained)
         analyses = {}
         assessments: dict[str, SpeechAssessment] = {}
         verified: dict[SourceAssetId, SourceFingerprint] = {}
@@ -219,6 +260,11 @@ def submit_speech_analysis(
                     )
                     continue
                 verified[asset] = verified_fingerprint
+                if old_speech is not None and segment_id in reusable:
+                    assessments[segment_id] = reusable[segment_id]
+                    if segment_id in old_speech.analyses:
+                        analyses[segment_id] = old_speech.analyses[segment_id]
+                    continue
                 samples = prepare_analysis_audio(reader.info, blocks)
             except ValueError as error:
                 assessments[segment_id] = SpeechAssessment(

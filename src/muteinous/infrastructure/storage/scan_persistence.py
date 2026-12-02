@@ -84,7 +84,8 @@ def allocate_namespace(
             raise StorageError("Namespace identity differs from original context")
 
         def validate(directory: Path) -> None:
-            _allocation(directory)
+            if _allocation(directory) != identity.generation:
+                raise StorageError("Namespace allocation does not match its identity")
 
         with store.open_current(key, identity, validate_domain=validate) as path:
             content_id = _allocation(path)
