@@ -177,9 +177,10 @@ remain later M4 work. A source fingerprint is evidence of content validity
 only; it does not authorize installation or any write to user-owned content.
 
 This is a narrow scheduled foundation only. Automatic rescanning, cache persistence,
-comprehensive scan/preview workflow integration, native-format discovery/decoding, verified-original
-resolution, installation-state management, and installation authorization are
+comprehensive scan/preview workflow integration, verified-original resolution,
+installation-state management, and installation authorization are
 out of scope.
+Native-format candidate discovery and decoding belong to the [installation scan](scanning.md), not this foundation.
 
 ## Follow-up benchmark and advisory recheck (2026-11-26)
 
