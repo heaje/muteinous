@@ -292,8 +292,9 @@ def test_cached_speech_rechecks_source_changed_after_refresh(tmp_path: Path) -> 
             SpeechAssessmentKind.STALE_SOURCE
         )
         assert set(updated.analyses) == {"ast:second.ast"}
-        assert updated.analyses["ast:second.ast"] == old.analyses["ast:second.ast"]
-        assert updated.assessments["ast:second.ast"] == old.assessments["ast:second.ast"]
+        unchanged = "ast:second.ast"
+        assert updated.analyses[unchanged] == old.analyses[unchanged]
+        assert updated.assessments[unchanged] == old.assessments[unchanged]
         assert updated.source_fingerprints == {
             SourceAssetId("second.ast"): scan.fingerprints[SourceAssetId("second.ast")]
         }
@@ -316,7 +317,8 @@ def test_completed_scan_superseded_before_publication(tmp_path: Path) -> None:
     with make_queue() as queue:
         installation = _installation(queue, root, storage)
         baseline = _scan(installation)
-        selected = installation.persistence.scan_selection()
+        persistence = installation.persistence
+        selected = persistence.scan_selection()
         write_ast(first, left=42)
         older = installation.start_scan()
         assert queue.drain(5)
@@ -326,12 +328,12 @@ def test_completed_scan_superseded_before_publication(tmp_path: Path) -> None:
         newer = installation.start_scan()
         with pytest.raises(ValueError):
             installation.publish_scan(older)
-        assert installation.persistence.scan_selection() == selected
-        assert installation.persistence.load_scan(installation.configuration) == baseline
+        assert persistence.scan_selection() == selected
+        assert persistence.load_scan(installation.configuration) == baseline
 
         assert queue.drain(5)
         assert queue.snapshot(newer).state == JobState.COMPLETED
         replacement = installation.publish_scan(newer)
         assert replacement.fingerprints != baseline.fingerprints
-        assert installation.persistence.scan_selection() != selected
-        assert installation.persistence.load_scan(installation.configuration) == replacement
+        assert persistence.scan_selection() != selected
+        assert persistence.load_scan(installation.configuration) == replacement
