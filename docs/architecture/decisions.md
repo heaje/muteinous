@@ -1039,6 +1039,18 @@ The table identifies investigated candidates and approved development acquisitio
 
 This amendment records sequencing and supported scope; it is not implementation or verification evidence.
 
+
+## Approved Issue #55 implementation decisions (2026-12-01)
+
+**Status: Approved by the maintainer for [Issue #55](https://github.com/heaje/muteinous/issues/55); implementation and verification remain outstanding.** See the [approval record](https://github.com/heaje/muteinous/issues/55#issuecomment-7325790509). Refines D20, D29, D46, D69, D102 and D105–D110 while preserving the existing source-validity and result-integrity amendments.
+
+- **PERSIST-D01 — Separate bundles (B):** use separate immutable current scan and speech-analysis bundles per verified original context, through the existing M1 result store. Keep the source identity, per-occurrence source dependencies, fingerprints, decoded-duration provenance and applicable analysis signature/validity evidence necessary to validate independent reuse. A speech-signature change must not invalidate otherwise valid native scan evidence. Do not treat partial word alignment as a failure or fabricate timings; preserve the D69/D71 contract and failure/coverage distinctions.
+- **PERSIST-D02 — Independent durable allocation (B):** persist the provisional opaque occurrence namespace allocation independently of scan publication. Restore it only for the same original context positively established by the caller. Do not infer namespace compatibility from paths, launcher identity or matching fingerprints. The broader compatibility investigation remains [#68](https://github.com/heaje/muteinous/issues/68); original/backup resolution remains M4.
+- **PERSIST-D03 — Explicit inventory refresh and verified reuse (B):** a structurally valid persisted result is not authoritative solely because it was loaded after restart. Verify actual applicable source content before authoritative reuse. Refresh candidate inventory during an explicitly requested comprehensive scan; retain positively verified unaffected results, invalidate changed, missing, unreadable or unstable evidence, and broaden invalidation when dependency uncertainty cannot reliably be isolated. No automatic comprehensive scan or inference at startup; metadata-only equality never establishes source validity.
+- **PERSIST-D04 — Publication after successful queue completion (D):** only publish results after the existing queue has accepted successful completion. Cancelled or failed attempts cannot publish; the queue already rejects late cancelled results and refuses cancellation of completed jobs. Report durable publication failures separately from successful analysis completion. Retain the existing result store's expected-selection, generation/freshness, domain and integrity checks; capture the applicable selection and generation before producing results. No new cancellation locks, job states or transaction framework solely to address cancellation/publication coordination.
+
+Reuse the existing storage, scheduling and source-validity contracts. Keep shared persistence independent of native video-game formats without introducing a general persistence framework or modifying the audiobook PoC. D111/D112 reader-reference/reclamation and optional historical-cache policy remain deferred; no durable queue or automatic job resumption. No new dependency/model acquisitions, real-installation validation, Apply or excluded follow-up issues are authorized by these choices. Preserve all existing outstanding verification obligations; the approval does not establish successful persistence, authoritative reload, review or platform verification.
+
 ## Process rules
 
 - Discuss and settle one substantial architectural decision at a time.
