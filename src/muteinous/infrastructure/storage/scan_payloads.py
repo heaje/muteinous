@@ -32,10 +32,13 @@ def _fingerprints(value: dict[str, Any]) -> dict[SourceAssetId, SourceFingerprin
 
 
 def _failures(value: dict[str, Any]) -> dict[str, ScanFailure]:
-    return {
-        _text(key): ScanFailure(ScanFailureKind(item["kind"]), _text(item["detail"]))
-        for key, item in value.items()
-    }
+    failures: dict[str, ScanFailure] = {}
+    for key, item in value.items():
+        detail = item["detail"]
+        if not isinstance(detail, str):
+            raise ValueError("Invalid scan failure detail")
+        failures[_text(key)] = ScanFailure(ScanFailureKind(item["kind"]), detail)
+    return failures
 
 
 def scan_value(scan: ScanResult) -> dict[str, object]:
@@ -144,7 +147,10 @@ def decode_speech(raw: bytes) -> tuple[ScanResult, SpeechScanResult]:
         if (
             not isinstance(signature_payload, dict)
             or json.dumps(
-                signature_payload, sort_keys=True, separators=(",", ":"), allow_nan=False
+                signature_payload,
+                sort_keys=True,
+                separators=(",", ":"),
+                allow_nan=False,
             )
             != signature.canonical_json
             or digest(signature.canonical_json.encode()) != signature.sha256

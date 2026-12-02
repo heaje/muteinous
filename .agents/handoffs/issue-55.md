@@ -6,10 +6,10 @@ This is a temporary branch-local handoff, not a new architecture authority. Remo
 
 - Issue: [#55](https://github.com/heaje/muteinous/issues/55); [maintainer approvals](https://github.com/heaje/muteinous/issues/55#issuecomment-7325790509).
 - Branch: `feat/55-scan-persistence`; base verified at `bba7ab03b7ef07d6d665719ccf920ab32668f57c` (accepted #83, following #76 and #80).
-- The branch contains the approved #55 amendment in [decisions.md](../../docs/architecture/decisions.md#approved-issue-55-implementation-decisions-2026-12-01). No implementation or tests have been changed. No architecture approval is outstanding for the four recorded choices.
+- The branch contains the approved #55 amendment in [decisions.md](../../docs/architecture/decisions.md#approved-issue-55-implementation-decisions-2026-12-01). Implementation and initial synthetic tests are now present on the branch; see the draft PR for the current revision and verification status. No architecture approval is outstanding for the four recorded choices.
 - Reverify branch HEAD, current main, issue and relevant prerequisites before changes. Use an isolated checkout and the [implement-issue workflow](../workflows/implement-issue.md), including full discovery and separate agent roles.
 
-## Implementation work remaining
+## Implementation checklist / review targets
 
 1. Inspect [ResultStore](../../src/muteinous/infrastructure/storage/bundles.py), [storage foundation](../../docs/storage-foundation.md), [source evidence comparison](../../src/muteinous/infrastructure/sources/validity.py), [scan model](../../src/muteinous/core/scan.py), [speech result](../../src/muteinous/core/speech/results.py), [queue](../../src/muteinous/infrastructure/jobs/queue.py) and existing tests. Reuse the existing contracts and validators. Confirm actual result-store identity and selection interfaces rather than adding a parallel persistence system.
 2. Implement minimal shared persistence for scan results, speech results and a separate durable provisional namespace allocation. Validate loaded schemas and domain invariants at the storage boundary; preserve per-occurrence source evidence and decoded duration, canonical analysis signatures, coverage/failure distinctions and partial alignment. Keep namespaces tied to the caller-verified original context; no speculative compatibility.
@@ -21,6 +21,6 @@ This is a temporary branch-local handoff, not a new architecture authority. Remo
 
 ## Blockers and verification
 
-The preparatory session used authenticated GitHub file/branch operations. Direct Git checkout failed with DNS resolution for github.com; Go Task was absent, installed Python was 3.13.5 rather than the locked 3.14.10, and no separate implementation/review-agent runner was available. No locked Task checks, CI checks or independent review have been performed for this branch. Do not represent preparation as implementation or review evidence.
+The preparatory session used authenticated GitHub file/branch operations. Direct Git checkout failed with DNS resolution for github.com; Go Task was absent, installed Python was 3.13.5 rather than the locked 3.14.10, and no separate implementation/review-agent runner was available. Local locked Task checks and independent review remain unavailable. Consult the draft PR for exact-revision GitHub Actions results. The initial implementation still needs CI, independent review, confirmed corrections and any missing acceptance cases. Do not represent preparation as implementation or review evidence.
 
 No new downloads or real-installation validation are authorized. Preserve the scope exclusions and deferred obligations from #55, the [outstanding register](../current-state.md) and #68; leave the audiobook PoC and main untouched.

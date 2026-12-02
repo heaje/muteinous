@@ -191,6 +191,16 @@ def submit_scan(
                     report(hasher.bytes_read)
                     last_report = now
 
+            hashed_bytes = 0
+
+            def report_hash(count: int) -> None:
+                nonlocal last_report, hashed_bytes
+                hashed_bytes = count
+                now = time.monotonic()
+                if now - last_report >= 0.25:
+                    report(count)
+                    last_report = now
+
             report(0)
             try:
                 path = source_path(root, relative)
@@ -204,6 +214,7 @@ def submit_scan(
                         path,
                         buffer=buffer,
                         cancelled=lambda: context.cancelled,
+                        report_bytes=report_hash,
                     )
                     source_path(root, relative)
                     if fingerprint == previous.fingerprints[asset]:
@@ -211,7 +222,7 @@ def submit_scan(
                         audio[segment.id] = previous.audio[segment.id]
                         dependencies[segment.id] = frozenset({asset})
                         fingerprints[asset] = fingerprint
-                        report(0, done=True)
+                        report(hashed_bytes, done=True)
                         continue
                 with open_stable_source(path) as (stream, size):
                     reader = fmt.open(

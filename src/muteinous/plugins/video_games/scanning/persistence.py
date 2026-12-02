@@ -99,7 +99,7 @@ class InstallationPersistence:
             snapshot,
             self.configuration,
             expected=pending[1],
-            is_current=lambda: self._scan == pending and self._original(),
+            is_current=lambda: self._scan is pending and self._original(),
         )
         result = snapshot.result
         assert isinstance(result, ScanResult)

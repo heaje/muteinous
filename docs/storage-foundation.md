@@ -1,6 +1,6 @@
 # Result storage foundation (M1.7)
 
-This describes the internal implementation of [Issue #22](https://github.com/heaje/muteinous/issues/22), under D105–D112, D123–D131 and D160 of the [canonical decisions](architecture/decisions.md). It does not establish a scan serialization format, cache policy, or native installation staging mechanism.
+This describes the internal implementation of [Issue #22](https://github.com/heaje/muteinous/issues/22), under D105–D112, D123–D131 and D160 of the [canonical decisions](architecture/decisions.md). It does not itself establish a scan serialization format, cache policy, or native installation staging mechanism. [Issue #55 scan persistence](scanning.md#explicit-persistence-and-restart-55) builds on this foundation.
 
 ## Boundaries and use
 
@@ -11,6 +11,8 @@ This describes the internal implementation of [Issue #22](https://github.com/hea
 - Write only into the private payload. Use `area.space_assessments` for advisory uncertainty warnings. Include any additional simultaneous temporary/destination requirements in `other_requirements`. A known minimum shortage refuses work; unknown upper estimates are allowed cautiously. A failed free-space measurement refuses rather than guessing. No reservation, background monitoring or cache deletion occurs. ENOSPC/EDQUOT and Windows disk-full errors during the staging context or publication are reported as insufficient space; other I/O failures propagate.
 - Call `publish` with the captured expected selection, current source/configuration/generation, domain validator and final authoritative freshness callback. The callback must be synchronized by the caller with changes to those dependencies and must not recursively acquire the storage guard. Stale producers cannot replace a newer manifest. The storage layer cannot derive source freshness by itself.
 - Use `with store.open_current(...) as path` for read-only access. It validates the exact manifest-selected bundle against expected identities, deterministic integrity metadata and domain validity before exposing it. It yields an ordinary path for caller-convention read-only use and holds no lifetime pin or reader reference. All reuse rehashes; no session verdict exists to become stale (D127–D128 optimization not implemented). Readers must not modify published files. No published bundle is deleted by this component, including orphan candidates and superseded versions. Implement D112 reader-reference acquisition before adding any published-bundle reclamation.
+
+For restart integration, `current_identity(result)` reads the manifest-bound metadata identity as a hint, not a validity verdict. The caller checks the expected original context and configuration and then uses the unchanged `open_current` full integrity and domain validation. Never expose the hint as validated result data.
 
 ## Publication and recovery
 

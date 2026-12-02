@@ -1,0 +1,184 @@
+"""Explicit discovery, scan, speech, restart and verified reuse."""
+
+import os
+from pathlib import Path
+
+import pytest
+
+from muteinous.core.scan import ScanResult
+from muteinous.core.speech.results import SpeechScanResult
+from muteinous.infrastructure.inference.pipeline import SpeechPlan
+from muteinous.infrastructure.jobs.queue import JobQueue, JobState
+from muteinous.infrastructure.storage._filesystem import StorageError
+from muteinous.infrastructure.storage.bundles import ResultStore
+from muteinous.plugins.video_games.discovery import probe_installation, select_folder
+from muteinous.plugins.video_games.scanning import job as scan_job
+from muteinous.plugins.video_games.scanning.persistence import InstallationPersistence
+from tests.integration.plugins.video_games.scanning.test_scan import (
+    make_queue,
+    originals,
+    write_ast,
+    write_wav,
+)
+from tests.integration.plugins.video_games.scanning.test_speech import (
+    FakeRecognizer,
+    _pipeline,
+    _queue,
+)
+
+pytestmark = pytest.mark.portable
+
+
+def _installation(
+    queue: JobQueue, root: Path, storage: Path, source_id: str = "known-originals"
+) -> InstallationPersistence:
+    return InstallationPersistence(
+        ResultStore(storage, atomic_rename_supported=True),
+        queue,
+        provider="video-games",
+        source_id=source_id,
+        root=root,
+        check_original=originals,
+    )
+
+
+def _scan(installation: InstallationPersistence) -> ScanResult:
+    job = installation.start_scan()
+    assert installation.queue.drain(5)
+    assert installation.queue.snapshot(job).state == JobState.COMPLETED
+    return installation.publish_scan(job)
+
+
+def _speech(
+    installation: InstallationPersistence, scan: ScanResult, recognizer: FakeRecognizer
+) -> SpeechScanResult:
+    pipeline = _pipeline(recognizer)
+    plan = SpeechPlan("parakeet", None, (), None, pipeline.signature, ("cpu", "speech"))
+    job = installation.start_speech(scan, plan, lambda _plan: pipeline)
+    assert installation.queue.drain(5)
+    installation.publish_speech(job)
+    result = installation.queue.snapshot(job).result
+    assert isinstance(result, SpeechScanResult)
+    return result
+
+
+def test_restart_revalidates_native_inventory_and_reuses_only_unchanged_speech(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "original"
+    root.mkdir()
+    storage = tmp_path / "storage"
+    storage.mkdir()
+    first = root / "first.ast"
+    write_ast(first)
+    write_ast(root / "second.ast", left=52)
+    write_wav(root / "removed.wav", data=b"\x80\x81")
+    candidates = select_folder(root).candidates
+    assert len(candidates) == 1
+    assert probe_installation(candidates[0]).ast_signature
+
+    with _queue() as queue:
+        initial = _installation(queue, root, storage)
+        scan = _scan(initial)
+        speech = _speech(initial, scan, FakeRecognizer())
+        assert set(speech.analyses) == {
+            "ast:first.ast",
+            "ast:second.ast",
+            "wav:removed.wav",
+        }
+
+    with _queue() as queue:
+        restarted = _installation(queue, root, storage)
+        restarted.persistence.store.cleanup_abandoned()
+        assert restarted.namespace.content_id == scan.content_id
+        assert restarted.persistence.load_scan(restarted.configuration) == scan
+        assert restarted.persistence.load_speech(speech.signature) == (scan, speech)
+        same = _scan(restarted)
+        unused = FakeRecognizer("clip")
+        assert _speech(restarted, same, unused) == speech
+        assert unused.calls == 0
+
+    before = first.stat()
+    write_ast(first, left=44)
+    os.utime(first, ns=(before.st_atime_ns, before.st_mtime_ns))
+    (root / "removed.wav").unlink()
+    write_wav(root / "added.wav", data=b"\x80\x81")
+    with _queue() as queue:
+        restarted = _installation(queue, root, storage)
+        refreshed = _scan(restarted)
+        assert refreshed.content_id == scan.content_id
+        assert refreshed.fingerprints != scan.fingerprints
+        assert set(refreshed.audio) == {
+            "ast:first.ast",
+            "ast:second.ast",
+            "wav:added.wav",
+        }
+        recognizer = FakeRecognizer()
+        updated = _speech(restarted, refreshed, recognizer)
+        assert recognizer.calls == 2
+        assert updated.analyses["ast:second.ast"] == speech.analyses["ast:second.ast"]
+        assert "wav:removed.wav" not in updated.analyses
+
+        changed = FakeRecognizer()
+        changed.identity = {"recognizer": "different"}
+        replacement = _speech(restarted, refreshed, changed)
+        assert replacement.signature != updated.signature
+        assert changed.calls == 3
+        assert restarted.persistence.load_scan(restarted.configuration) == refreshed
+
+
+def test_unreadable_dependency_does_not_discard_verified_other_asset(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "original"
+    root.mkdir()
+    storage = tmp_path / "storage"
+    storage.mkdir()
+    write_ast(root / "unreadable.ast")
+    write_ast(root / "other.ast")
+    with _queue() as queue:
+        installation = _installation(queue, root, storage)
+        scan = _scan(installation)
+        old = _speech(installation, scan, FakeRecognizer())
+
+    real_source_path = scan_job.source_path
+
+    def deny(root: Path, relative: Path, *, directory: bool = False) -> Path:
+        if relative.name == "unreadable.ast":
+            raise PermissionError("synthetic unreadable original")
+        return real_source_path(root, relative, directory=directory)
+
+    monkeypatch.setattr(scan_job, "source_path", deny)
+    with _queue() as queue:
+        installation = _installation(queue, root, storage)
+        refreshed = _scan(installation)
+        assert not refreshed.complete
+        assert set(refreshed.audio) == {"ast:other.ast"}
+        recognizer = FakeRecognizer("clip")
+        new = _speech(installation, refreshed, recognizer)
+        assert recognizer.calls == 0
+        assert new.analyses["ast:other.ast"] == old.analyses["ast:other.ast"]
+
+
+def test_cancelled_scan_cannot_replace_previous_commit(tmp_path: Path) -> None:
+    root = tmp_path / "original"
+    root.mkdir()
+    storage = tmp_path / "storage"
+    storage.mkdir()
+    write_ast(root / "first.ast")
+    with make_queue() as queue:
+        installation = _installation(queue, root, storage)
+        old = _scan(installation)
+        selected = installation.persistence.scan_selection()
+
+    with make_queue(cpu=0) as queue:
+        restarted = _installation(queue, root, storage)
+        job = restarted.start_scan()
+        assert queue.cancel(job)
+        assert queue.drain(5)
+        with pytest.raises(StorageError):
+            restarted.publish_scan(job)
+        assert restarted.persistence.scan_selection() == selected
+        assert restarted.persistence.load_scan(restarted.configuration) == old
+        other = _installation(queue, root, storage, "other-originals")
+        assert other.namespace.content_id != old.content_id

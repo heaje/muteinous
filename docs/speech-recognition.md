@@ -61,7 +61,7 @@ The bounded D77–D86 retry contract is not applicable yet: no matching/filterin
 
 ## Scope and non-goals
 
-This work does not add speech-result persistence (#55), edits or Apply, manual confirmations (D162), multilingual recognition, or a Silero gate. English is the implemented language. Inferred speech transcripts remain distinct from text present in source content. No speech result authorizes native edits or writes.
+See [#55 persistence and restart](scanning.md#explicit-persistence-and-restart-55) for the subsequent separate speech-bundle and verified-reuse integration. This work does not add edits or Apply, manual confirmations (D162), multilingual recognition, or a Silero gate. English is the implemented language. Inferred speech transcripts remain distinct from text present in source content. No speech result authorizes native edits or writes.
 
 ## Qualification procedure
 
