@@ -20,8 +20,33 @@ A preliminary name search on 2026-11-28 found no conflicts: a Trademarkia search
 
 ## Native-format tools, models and release artifacts
 
-The retained [AST experiment](../.agents/findings/ast-pcm-roundtrip.md) used a GPL-enabled FFmpeg build and vgmstream with third-party components; the [Vorbis experiment](../.agents/findings/vorbis-lossy-roundtrip.md) also documents SoX/Vorbis tools. These were experiments, not production dependencies. Preserve #20's remaining per-binary/third-party review and all other deferred checks. PyAV/FFmpeg selection for #53 is independent and must evaluate the exact proposed distribution configuration.
+The retained [AST experiment](../.agents/findings/ast-pcm-roundtrip.md) used a GPL-enabled FFmpeg build and vgmstream with third-party components; the [Vorbis experiment](../.agents/findings/vorbis-lossy-roundtrip.md) also documents SoX/Vorbis tools. These were experiments, not production dependencies. Preserve #20's remaining per-binary/third-party review and all other deferred checks. Issue #53's AST reader uses only the standard library and adds no decoder dependency; any later PyAV/FFmpeg selection ([#64](https://github.com/heaje/muteinous/issues/64)) must evaluate the exact proposed distribution configuration.
 
 No model license or redistribution rights are inferred from the selected ASR architecture. Review the actual pinned model/runtime artifacts before admission and redistribution. Proprietary game content is not licensed by this project.
 
 Outstanding: release-time verification of actual wheel/sdist and any future bundled components; existing frozen-app and #20 obligations. Formal trademark clearance is deferred and does not block #62. See the [verification register](../.agents/current-state.md). Keep [#62](https://github.com/heaje/muteinous/issues/62) open until package/CI evidence and independent review of the licensing change are accepted under the repository's work-unit policy; no unperformed check is a pass.
+
+## Speech recognition runtime dependencies and models (#54)
+
+The following are the new lock packages versus main `9355c58`, with versions from `uv.lock` and license labels from installed distribution metadata. The entries describe declared package metadata, not a complete transitive or native-binary audit.
+
+| Package | Version | Installed metadata license |
+| --- | ---: | --- |
+| numpy | 2.5.5 | BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0 |
+| onnxruntime | 1.32.0 | MIT License |
+| sherpa-onnx (`sherpa_onnx`) | 2.0.3 | Apache licensed, as found in the LICENSE file |
+| sherpa-onnx-core | 2.0.3 | Apache-2.0 |
+| flatbuffers | 25.12.19 | Apache 2.0 |
+| protobuf | 7.36.2 | 3-Clause BSD License |
+
+`sherpa-onnx-core` bundles its own `onnxruntime.dll`, in addition to the separately installed ONNX Runtime package. Both ORT builds loaded in the same process and worked in the Windows CPU qualification. This duplicate native runtime still requires native-binary and notice review. The inventory is not a complete transitive/native binary audit or redistribution clearance; frozen-app and release-time verification remain open.
+
+Model license evidence and qualification manifests:
+
+| Model / use | Upstream repository @ pinned revision | Files (pinned bytes) | Total bytes | License / status |
+| --- | --- | --- | ---: | --- |
+| Parakeet TDT 0.6B v2 int8 recognizer | [`csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8`](https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/tree/84b478d541cdbf0c296a7ab5f1e20a6f8f998114) @ `84b478d541cdbf0c296a7ab5f1e20a6f8f998114` | `encoder.int8.onnx` 652,282,309 B (SHA-256 `92a10bd9c23936ea0566c29f963bc57c2a5df4261b6a8921c39abea66557ca8b`); `decoder.int8.onnx` 7,257,753 B (`4d097bae3bac5c96018d5293ba39f1b657296102b142affda40378f38b020f41`); `joiner.int8.onnx` 1,739,080 B (`77a29f3e5ac7d37074e0af465391b80f314015d5b97f0f90c6c7767f1d56f428`); `tokens.txt` 9,384 B (`ec182b70dd42113aff6c5372c75cac58c952443eb22322f57bbd7f53977d497d`) | 661,288,526 | CC-BY-4.0; attribution required: “NVIDIA parakeet-tdt-0.6b-v2; int8 ONNX conversion by sherpa-onnx/k2-fsa” |
+| wav2vec2-base-960h ONNX CPU aligner | [`onnx-community/wav2vec2-base-960h-ONNX`](https://huggingface.co/onnx-community/wav2vec2-base-960h-ONNX/tree/729c1a6730fb549c20a1c73a3d3f96f11020225e) @ `729c1a6730fb549c20a1c73a3d3f96f11020225e` | `onnx/model.onnx` 377,911,891 B (SHA-256 `00b7cc69516c1ab63c429e63a2b543e4d42bb77441ec5b98ee935de175b00de1`); `vocab.json` 358 B (`4178db26b3c7570f6a47f14ac6a1c7b32950b8c2800fb097287e53776934f1c5`) | 377,912,249 | Apache-2.0 inherited from `facebook/wav2vec2-base-960h`; converted artifact declares no license; confirmation remains an open production-admission item |
+| Whisper Large-v3 Turbo q5_0 GPU recognizer | [`ggerganov/whisper.cpp`](https://huggingface.co/ggerganov/whisper.cpp/tree/5359861c739e955e79d9a303bcbc70fb988958b1) @ `5359861c739e955e79d9a303bcbc70fb988958b1` | `ggml-large-v3-turbo-q5_0.bin` 574,041,195 B (SHA-256 `394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2`) | 574,041,195 | MIT |
+
+Model digests were independently verified on 2026-11-30 against the Hugging Face tree API at each pinned revision: LFS SHA-256 for large files; git-blob SHA-1 verification for `tokens.txt` and `vocab.json`, followed by SHA-256 computation. This supersedes the investigation's trust-on-first-use digests. Users download the pinned models from upstream only after approval; Muteinous does not redistribute or mirror them. See the [implemented speech boundary](speech-recognition.md) for acquisition and runtime behavior.
