@@ -644,6 +644,7 @@ def _chapter_records(
         raise MalformedFormat("trailing chpl data")
     track = text_tracks[0]
     chapter_edts = _children(track, b"edts", required=False)
+    chapter_edit_duration = None
     if chapter_edts is not None:
         version, _, edit_body = _full(chapter_edts[1], b"elst")
         width = 20 if version == 1 else 12
@@ -653,9 +654,13 @@ def _chapter_records(
         if entry_count != 1 or len(edit_body) != 4 + width:
             raise UnsupportedFormat("unsupported chapter edit list")
         if version == 1:
-            _, media_time, integer, fraction = struct.unpack_from(">Qqhh", edit_body, 4)
+            chapter_edit_duration, media_time, integer, fraction = struct.unpack_from(
+                ">Qqhh", edit_body, 4
+            )
         else:
-            _, media_time, integer, fraction = struct.unpack_from(">Iihh", edit_body, 4)
+            chapter_edit_duration, media_time, integer, fraction = struct.unpack_from(
+                ">Iihh", edit_body, 4
+            )
         if media_time != 0 or (integer, fraction) != (1, 0):
             raise UnsupportedFormat("unsupported chapter edit list")
     tkhd = _children(track, b"tkhd")
@@ -705,6 +710,20 @@ def _chapter_records(
         clock += duration
     if count_samples != len(native) or [start for start, _ in native] != starts:
         raise UnsupportedFormat("chpl and chapter text track disagree")
+    if chapter_edit_duration is not None:
+        mvhd = _children(moov, b"mvhd")
+        if mvhd is None or not mvhd[1]:
+            raise MalformedFormat("invalid mvhd")
+        movie_version = mvhd[1][0]
+        movie_scale_offset = 20 if movie_version == 1 else 12
+        if movie_version not in (0, 1) or len(mvhd[1]) < movie_scale_offset + 4:
+            raise MalformedFormat("invalid mvhd")
+        movie_scale = struct.unpack_from(">I", mvhd[1], movie_scale_offset)[0]
+        if movie_scale == 0:
+            raise MalformedFormat("zero movie timescale")
+        edit_duration = Fraction(chapter_edit_duration, movie_scale)
+        if any(start > edit_duration for start in starts):
+            raise UnsupportedFormat("unsupported chapter edit list")
     presentation_duration = Fraction(profile.presentation_frames, profile.rate)
     if any(start > presentation_duration for start, _ in native):
         raise UnsupportedFormat("chapter start exceeds audio presentation duration")

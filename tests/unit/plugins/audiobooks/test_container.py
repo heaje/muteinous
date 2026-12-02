@@ -58,9 +58,10 @@ def full_elst(
     integer: int,
     fraction: int,
     *,
+    duration: int = 1000,
     entries: tuple[tuple[int, int, int, int], ...] | None = None,
 ) -> bytes:
-    records = entries or ((1000, media_time, integer, fraction),)
+    records = entries or ((duration, media_time, integer, fraction),)
     fmt = ">Qqhh" if version == 1 else ">Iihh"
     body = struct.pack(">I", len(records)) + b"".join(
         struct.pack(fmt, *entry) for entry in records
@@ -343,6 +344,21 @@ def test_accepts_identity_chapter_edit_list_and_no_edit_list(version: int) -> No
             ("One", Fraction(0)),
             ("Two", Fraction(1, 50)),
         ]
+
+
+@pytest.mark.parametrize("version", [0, 1])
+def test_chapter_edit_list_duration_covers_chapter_starts(version: int) -> None:
+    # make_mp4 uses the audio rate (44100) as its movie timescale.
+    short_edit = box(b"edts", full_elst(version, 0, 1, 0, duration=441))
+    with pytest.raises(UnsupportedFormat, match="chapter edit list"):
+        metadata_for(make_mp4(chapters=True, chapter_edts=short_edit))
+
+    exact_edit = box(b"edts", full_elst(version, 0, 1, 0, duration=882))
+    records = metadata_for(make_mp4(chapters=True, chapter_edts=exact_edit))
+    assert [chapter.start for chapter in records.chapters] == [
+        Fraction(0),
+        Fraction(1, 50),
+    ]
 
 
 def test_chapter_text_without_encd_trailer_remains_supported() -> None:
