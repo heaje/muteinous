@@ -78,5 +78,7 @@ not tool selection or redistribution clearance. FFmpeg 7.1.5 and Linux/macOS
 were not rerun (portable fake-tool tests only there). The exact accepted
 five-byte AudioSpecificConfig extension form has only been observed with
 FFmpeg 9.1, so version variability remains unverified. The FFmpeg build's GPL
-flags do not establish redistribution clearance. PR #90's final head and CI are
-recorded on the PR; its CI has not run.
+flags do not establish redistribution clearance. Required CI for the final PR
+head is recorded on the PR (committed documentation cannot name its own head);
+no CI result is asserted here.
+The exact kind/detail assertions for the truncated, WAV and video controls were added after the first recorded run (commit following `497bc5b`); the harness was re-run afterwards with the same refusal lines (worker-reported), and CI does not execute this harness. (CI runs only the pytest suites.)
