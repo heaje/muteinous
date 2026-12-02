@@ -12,7 +12,6 @@ import tempfile
 from pathlib import Path
 from typing import cast
 
-from muteinous.core.scan import ScanFailure
 from muteinous.infrastructure.jobs.queue import JobQueue, JobState
 from muteinous.infrastructure.sources.scheduled import (
     OriginalCheck,
@@ -280,19 +279,6 @@ def _describe_scan(
     return scan
 
 
-def _describe_refusal(label: str, source: Path, tool: ToolIdentity) -> None:
-    before = _sha256(source)
-    scan = _scan(tool, source)
-    after = _sha256(source)
-    if before != after:
-        raise AssertionError(f"Source changed during refusal check: {source.name}")
-    failure: ScanFailure | None = scan.result.failures.get(SourceAssetId(source.name))
-    if failure is None:
-        raise AssertionError(f"{label} was not refused")
-    print(f"{label}: refused={failure.kind.value}: {failure.detail}")
-    print(f"  source_sha256={before} unchanged={before == after}")
-
-
 def _describe_expected_refusal(
     label: str,
     source: Path,
@@ -456,7 +442,13 @@ def main() -> None:
 
         truncated = directory / "truncated.m4b"
         truncated.write_bytes(mono.read_bytes()[:-1])
-        _describe_refusal("truncated_copy", truncated, tool)
+        _describe_expected_refusal(
+            "truncated_copy",
+            truncated,
+            tool,
+            kind="malformed",
+            detail="top-level box is truncated or out of range",
+        )
 
         wav = directory / "renamed.wav"
         _run(
@@ -477,7 +469,13 @@ def main() -> None:
         )
         disguised = directory / "wav_as_m4b.m4b"
         wav.rename(disguised)
-        _describe_refusal("wav_renamed_m4b", disguised, tool)
+        _describe_expected_refusal(
+            "wav_renamed_m4b",
+            disguised,
+            tool,
+            kind="malformed",
+            detail="top-level box is truncated or out of range",
+        )
 
         video = directory / "video_track.m4b"
         _run(
@@ -508,7 +506,13 @@ def main() -> None:
                 str(video),
             ]
         )
-        _describe_refusal("video_track", video, tool)
+        _describe_expected_refusal(
+            "video_track",
+            video,
+            tool,
+            kind="unsupported",
+            detail="video tracks are unsupported",
+        )
 
 
 if __name__ == "__main__":

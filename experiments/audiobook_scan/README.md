@@ -1,25 +1,27 @@
 # AB3 real-tool audiobook scan check
 
 This generated-only experiment qualifies the implemented audiobook scan boundary
-against an explicitly selected local FFmpeg. It does not read private audiobooks,
-search `PATH`, upload artifacts, or write outside a temporary directory. Run from
-the repository root:
+against an explicitly selected local FFmpeg. The original implementation merged
+in [PR #88](https://github.com/heaje/muteinous/pull/88); corrective work is in
+draft [PR #90](https://github.com/heaje/muteinous/pull/90). AB3 and Issue #71 are
+not accepted. It does not read private audiobooks, search `PATH`, upload artifacts,
+or write outside a temporary directory. Run from the repository root:
 
 ```powershell
 $env:PYTHONPATH = "src"
 python experiments/audiobook_scan/real_tool_check.py (Get-Command ffmpeg).Source
 ```
 
-The executable argument must resolve to an absolute path. The check generates a
-mono AAC/no-metadata sample, a stereo AAC sample with two FFmetadata chapters and
-a PNG attached cover, and refusal controls (truncated MP4, WAV renamed `.m4b`,
-and an MP4 with a video track). It scans through the shared `JobQueue` and uses
-the production decoded-frame counter. It prints the tool identity, scan details,
-exact refusal reasons, and confirms source SHA-256 stability. Metadata text is
-printed with JSON Unicode escapes so combining marks and supplementary-plane
-characters remain exact on Windows consoles with legacy encodings.
+The executable argument must resolve to an absolute path. Extended generated
+controls cover all four mono/stereo and 44.1/48 kHz combinations, stereo chapters
+with PNG artwork and Unicode tags, JPEG artwork, a falsified rate declaration,
+a chapter beyond presentation duration, truncated MP4, WAV renamed `.m4b`, and
+an MP4 with a video track. It scans through the shared `JobQueue` and confirms
+source SHA-256 stability. Metadata text is printed with JSON Unicode escapes so
+combining marks and supplementary-plane characters remain exact on Windows
+consoles with legacy encodings.
 
-Local Windows FFmpeg 9.1 Gyan full_build run recorded at revision
+Historical local Windows FFmpeg 9.1 Gyan full_build run recorded at revision
 `8d2b9dd2cc8fcdb155d596988e46c759d062ce3c`: executable SHA-256
 `3ab4a9c404504ebff6662d6a48661db952f88ee7fb7d5949a711cad7a763b2cf`,
 configuration includes `--enable-gpl --enable-version3 --enable-static`.
@@ -44,3 +46,37 @@ As with the shared scan (#53), only detectable source changes are rejected:
 size/mtime/inode checks and a before/after path check are used, without an
 atomic snapshot. A same-size rewrite that restores mtime during a scan is not
 detected; this is an accepted contract limitation, not a stronger guarantee.
+
+## Corrective real-tool run (PR #90)
+
+At code commit `497bc5b`, a coordinator-run locked `task check` on Windows with
+Python 3.14.10 passed: 927 tests. Separately, the worker-reported real-tool run
+was performed before the commit on the identical tree using the already-installed
+Windows FFmpeg 9.1 Gyan full_build (SHA-256
+`3ab4a9c404504ebff6662d6a48661db952f88ee7fb7d5949a711cad7a763b2cf`;
+`--enable-gpl --enable-version3 --enable-static`). The exact invocation was:
+
+```powershell
+cmd /c "set PYTHONPATH=src&& .venv\Scripts\python.exe experiments/audiobook_scan/real_tool_check.py <ffmpeg.exe>"
+```
+
+The generated fixtures qualified at 322371/322371 frames (mono 44.1 kHz),
+384000/384000 (stereo 48 kHz with Opening 0 s / Closing 4 s, Unicode tags, PNG
+artwork flag 14, 219 bytes), 44100/44100 (stereo 44.1 kHz), 48000/48000 (mono
+48 kHz), and 48000/48000 (stereo 48 kHz with JPEG flag 13, 248 bytes). A
+contradictory rate was refused as `malformed: AAC sample-entry rate disagrees
+with AudioSpecificConfig`; a chapter beyond presentation as `unsupported:
+chapter start exceeds audio presentation duration`. Truncated and renamed-WAV
+sources were refused as `malformed: top-level box is truncated or out of
+range`, and video as `unsupported: video tracks are unsupported`. Source
+SHA-256 was unchanged in every case. Scratch specimens across mono/stereo, both
+rates, PNG with chapters, JPEG, and a 0.5-second chapter-beyond-duration case
+behaved consistently.
+
+This is generated-fixture, local Windows evidence from one FFmpeg build; it is
+not tool selection or redistribution clearance. FFmpeg 7.1.5 and Linux/macOS
+were not rerun (portable fake-tool tests only there). The exact accepted
+five-byte AudioSpecificConfig extension form has only been observed with
+FFmpeg 9.1, so version variability remains unverified. The FFmpeg build's GPL
+flags do not establish redistribution clearance. PR #90's final head and CI are
+recorded on the PR; its CI has not run.
