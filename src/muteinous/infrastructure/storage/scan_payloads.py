@@ -204,9 +204,10 @@ def decode_speech(raw: bytes) -> tuple[ScanResult, SpeechScanResult]:
                 fingerprints
             ):
                 raise ValueError("Missing verified speech dependency")
-            if item.kind == SpeechAssessmentKind.SPEECH_RECOGNIZED and not analyses[
-                key
-            ].words:
+            if (
+                item.kind == SpeechAssessmentKind.SPEECH_RECOGNIZED
+                and not analyses[key].words
+            ):
                 raise ValueError("Recognized speech has no words")
             if item.kind == SpeechAssessmentKind.NO_SPEECH_RECOGNIZED and (
                 analyses[key].words or analyses[key].transcript

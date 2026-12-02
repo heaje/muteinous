@@ -178,10 +178,11 @@ class ScanPersistence:
             return decode(path)
 
     def load_speech(
-        self, signature: AnalysisSignature
+        self, signature: AnalysisSignature, scan_configuration: str
     ) -> tuple[ScanResult, SpeechScanResult] | None:
         """Read historical speech only for the matching analysis signature."""
-        identity = self._identity(self._speech, signature.sha256)
+        configuration = canonical_json([scan_configuration, signature.sha256]).decode()
+        identity = self._identity(self._speech, configuration)
         if identity is None:
             return None
 
@@ -226,6 +227,7 @@ class ScanPersistence:
         job: JobSnapshot,
         scan: ScanResult,
         signature: AnalysisSignature,
+        scan_configuration: str,
         *,
         expected: SelectionState,
         is_current: Freshness,
@@ -248,7 +250,7 @@ class ScanPersistence:
         return self._publish(
             self._speech,
             job.job_id,
-            signature.sha256,
+            canonical_json([scan_configuration, signature.sha256]).decode(),
             raw,
             expected,
             is_current,

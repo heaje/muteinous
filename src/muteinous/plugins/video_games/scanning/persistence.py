@@ -58,9 +58,9 @@ class InstallationPersistence:
             separators=(",", ":"),
         )
         self._scan: tuple[str, SelectionState] | None = None
-        self._speech: tuple[str, SelectionState, ScanResult, AnalysisSignature] | None = (
-            None
-        )
+        self._speech: (
+            tuple[str, SelectionState, ScanResult, AnalysisSignature] | None
+        ) = None
 
     def _original(self) -> bool:
         return (
@@ -115,7 +115,11 @@ class InstallationPersistence:
         reuse: bool = True,
     ) -> str:
         expected = self.persistence.speech_selection()
-        previous = self.persistence.load_speech(plan.signature) if reuse else None
+        previous = (
+            self.persistence.load_speech(plan.signature, self.configuration)
+            if reuse
+            else None
+        )
         job = submit_speech_analysis(
             self.queue,
             namespace=self.namespace,
@@ -139,6 +143,7 @@ class InstallationPersistence:
             self.queue.snapshot(job),
             pending[2],
             pending[3],
+            self.configuration,
             expected=pending[1],
             is_current=lambda: self._speech is pending and self._original(),
         )

@@ -92,7 +92,12 @@ def test_restart_revalidates_native_inventory_and_reuses_only_unchanged_speech(
         restarted.persistence.store.cleanup_abandoned()
         assert restarted.namespace.content_id == scan.content_id
         assert restarted.persistence.load_scan(restarted.configuration) == scan
-        assert restarted.persistence.load_speech(speech.signature) == (scan, speech)
+        assert restarted.persistence.load_speech(
+            speech.signature, restarted.configuration
+        ) == (scan, speech)
+        assert (
+            restarted.persistence.load_speech(speech.signature, "other-config") is None
+        )
         same = _scan(restarted)
         unused = FakeRecognizer("clip")
         assert _speech(restarted, same, unused) == speech
