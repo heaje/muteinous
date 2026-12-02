@@ -10,11 +10,11 @@ from muteinous.core.speech.results import SpeechScanResult
 from muteinous.infrastructure.inference.pipeline import SpeechPlan
 from muteinous.infrastructure.jobs.queue import JobQueue, JobState
 from muteinous.infrastructure.sources.fingerprints import UnstableSourceError
-from muteinous.infrastructure.storage import bundles
 from muteinous.infrastructure.storage._filesystem import StorageError
 from muteinous.infrastructure.storage.bundles import ResultStore, Selection
 from muteinous.plugins.video_games.discovery import probe_installation, select_folder
 from muteinous.plugins.video_games.scanning import job as scan_job
+from muteinous.plugins.video_games.scanning.inventory import source_path
 from muteinous.plugins.video_games.scanning.persistence import InstallationPersistence
 from tests.integration.plugins.video_games.scanning.test_scan import (
     make_queue,
@@ -158,12 +158,10 @@ def test_unverified_dependency_does_not_discard_verified_other_asset(
         scan = _scan(installation)
         old = _speech(installation, scan, FakeRecognizer())
 
-    real_source_path = scan_job.source_path
-
     def deny(root: Path, relative: Path, *, directory: bool = False) -> Path:
         if relative.name == "unreadable.ast":
             raise error("synthetic unavailable original")
-        return real_source_path(root, relative, directory=directory)
+        return source_path(root, relative, directory=directory)
 
     monkeypatch.setattr(scan_job, "source_path", deny)
     with _queue() as queue:
@@ -224,7 +222,7 @@ def test_failed_publication_preserves_committed_scan(
             raise OSError("synthetic manifest replacement failure")
 
         with monkeypatch.context() as patch:
-            patch.setattr(bundles.os, "replace", interrupt)
+            patch.setattr(os, "replace", interrupt)
             with pytest.raises(OSError):
                 installation.publish_scan(job)
         assert installation.persistence.scan_selection() == selected
