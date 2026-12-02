@@ -76,6 +76,34 @@ def test_chpl_and_text_track_chapters_are_reconciled() -> None:
     qualify(BytesIO(source), len(source))
 
 
+def test_chapter_text_without_encd_trailer_remains_supported() -> None:
+    source = make_mp4(chapters=True, chapter_encd=False)
+    records = extract_metadata(BytesIO(source), len(source))
+    assert [(chapter.title, chapter.start) for chapter in records.chapters] == [
+        ("One", Fraction(0)),
+        ("Two", Fraction(1)),
+    ]
+
+
+def test_unknown_chapter_text_trailer_is_refused() -> None:
+    source = make_mp4(chapters=True, chapter_trailer=b"unknown")
+    with pytest.raises(UnsupportedFormat, match="chapter text sample trailer"):
+        extract_metadata(BytesIO(source), len(source))
+
+
+def test_non_utf8_chapter_text_encd_value_is_refused() -> None:
+    trailer = box(b"encd", (0x00000101).to_bytes(4, "big"))
+    source = make_mp4(chapters=True, chapter_trailer=trailer)
+    with pytest.raises(UnsupportedFormat, match="chapter text encoding"):
+        extract_metadata(BytesIO(source), len(source))
+
+
+def test_chapter_text_length_cannot_exceed_sample() -> None:
+    source = make_mp4(chapters=True).replace(b"\x00\x03One", b"\x00\xffOne", 1)
+    with pytest.raises(MalformedFormat, match="chapter text length prefix"):
+        extract_metadata(BytesIO(source), len(source))
+
+
 def test_disagreeing_chapter_representations_are_refused() -> None:
     source = make_mp4(chapters=True).replace(b"One", b"Bad", 1)
     with pytest.raises(UnsupportedFormat, match="disagree"):

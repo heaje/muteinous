@@ -591,10 +591,20 @@ def _chapter_records(
         stream.seek(sample_offset)
         sample = _read_exact(stream, sample_size)
         text_size = int.from_bytes(sample[:2], "big")
-        if text_size != sample_size - 2:
+        if text_size > sample_size - 2:
             raise MalformedFormat("invalid chapter text length prefix")
+        text_end = 2 + text_size
+        trailer = sample[text_end:]
+        if trailer:
+            if len(trailer) != 12:
+                raise UnsupportedFormat("unsupported chapter text sample trailer")
+            atom_size, atom_type = struct.unpack_from(">I4s", trailer)
+            if atom_size != 12 or atom_type != b"encd":
+                raise UnsupportedFormat("unsupported chapter text sample trailer")
+            if int.from_bytes(trailer[8:12], "big") != 0x00000100:
+                raise UnsupportedFormat("unsupported chapter text encoding")
         try:
-            title = sample[2:].decode("utf-8")
+            title = sample[2:text_end].decode("utf-8")
         except UnicodeDecodeError as error:
             raise MalformedFormat("invalid chapter text UTF-8") from error
         text_records.append((start, title))

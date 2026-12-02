@@ -99,6 +99,8 @@ def make_mp4(
     freeform: bool = True,
     media_bytes: bytes = b"abc",
     chapters: bool = False,
+    chapter_encd: bool = True,
+    chapter_trailer: bytes | None = None,
     codec: bytes = b"mp4a",
     encrypted_entry: bool = False,
     second_audio: bool = False,
@@ -108,7 +110,18 @@ def make_mp4(
     ftyp = box(b"ftyp", b"M4A " + bytes(4) + b"M4A ")
     free = box(b"free", b"")
     # The final moov is independent of the media offset; compute stco after sizing.
-    chapter_data = b"\x00\x03One\x00\x03Two" if chapters else b""
+    trailer = (
+        chapter_trailer
+        if chapter_trailer is not None
+        else box(b"encd", struct.pack(">I", 0x00000100))
+        if chapter_encd
+        else b""
+    )
+    chapter_samples = tuple(
+        len(title).to_bytes(2, "big") + title + trailer for title in (b"One", b"Two")
+    )
+    chapter_sample_sizes = (len(chapter_samples[0]), len(chapter_samples[1]))
+    chapter_data = b"".join(chapter_samples) if chapters else b""
     media = media_bytes + chapter_data
     provisional = build_moov(
         rate,
@@ -116,6 +129,7 @@ def make_mp4(
         metadata,
         extra_moov,
         chapters=chapters,
+        chapter_sample_sizes=chapter_sample_sizes,
         codec=codec,
         encrypted_entry=encrypted_entry,
         second_audio=second_audio,
@@ -132,6 +146,7 @@ def make_mp4(
             offset,
             chapters=chapters,
             chapter_offset=offset + (0 if overlapping_samples else len(media_bytes)),
+            chapter_sample_sizes=chapter_sample_sizes,
             codec=codec,
             encrypted_entry=encrypted_entry,
             second_audio=second_audio,
@@ -148,6 +163,7 @@ def make_mp4(
         offset,
         chapters=chapters,
         chapter_offset=offset + (0 if overlapping_samples else len(media_bytes)),
+        chapter_sample_sizes=chapter_sample_sizes,
         codec=codec,
         encrypted_entry=encrypted_entry,
         second_audio=second_audio,
@@ -166,6 +182,7 @@ def build_moov(
     *,
     chapters: bool = False,
     chapter_offset: int = 0,
+    chapter_sample_sizes: tuple[int, int] = (5, 5),
     codec: bytes = b"mp4a",
     encrypted_entry: bool = False,
     second_audio: bool = False,
@@ -186,7 +203,7 @@ def build_moov(
     track = track.replace(box(b"stco", bytes(4) + struct.pack(">II", 1, 0)), stco)
     other_tracks = b""
     if chapters:
-        other_tracks = chapter_track(chapter_offset)
+        other_tracks = chapter_track(chapter_offset, chapter_sample_sizes)
         chpl = box(
             b"chpl",
             bytes((1, 0, 0, 0, 0, 0, 0, 0, 2))
@@ -228,12 +245,15 @@ def build_moov(
     return box(b"moov", mvhd + track + other_tracks + udta + bytes(other_metadata))
 
 
-def chapter_track(offset: int) -> bytes:
+def chapter_track(offset: int, sample_sizes: tuple[int, int] = (5, 5)) -> bytes:
     entry = box(b"text", bytes(16))
     stsd = full(b"stsd", struct.pack(">I", 1) + entry)
     stts = table(b"stts", struct.pack(">IIII", 1, 1, 1, 1), 2)
     stsc = table(b"stsc", struct.pack(">III", 1, 2, 1), 1)
-    stsz = box(b"stsz", bytes(4) + struct.pack(">II", 0, 2) + struct.pack(">II", 5, 5))
+    stsz = box(
+        b"stsz",
+        bytes(4) + struct.pack(">II", 0, 2) + struct.pack(">II", *sample_sizes),
+    )
     stco = table(b"stco", struct.pack(">I", offset), 1)
     stbl = box(b"stbl", stsd + stts + stsc + stsz + stco)
     mdhd = full(b"mdhd", struct.pack(">IIIIHH", 0, 0, 1, 2, 0, 0))
