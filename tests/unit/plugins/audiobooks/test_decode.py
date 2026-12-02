@@ -59,6 +59,39 @@ def test_count_frames_streams_read_only_pcm_in_bounded_blocks(
     assert seen["block_size"] == 1 * 4 * 4096
 
 
+@pytest.mark.parametrize(
+    ("offset", "accepted"),
+    [(0, True), (1023, True), (-1, False), (1024, False)],
+    ids=("presentation", "max-padding", "below-presentation", "excess-padding"),
+)
+def test_count_frames_enforces_presentation_timeline_bounds(
+    monkeypatch: pytest.MonkeyPatch, offset: int, accepted: bool
+) -> None:
+    selected_profile = profile()
+    decoded = selected_profile.presentation_frames + offset
+    outcome = SimpleNamespace(
+        cancelled=False, timed_out=False, launch_error=None, exit_code=0
+    )
+
+    @contextmanager
+    def stream(argv: list[str], **kwargs: object) -> Iterator[FakeRunner]:
+        yield FakeRunner((bytes(decoded * selected_profile.channels * 4),), outcome)
+
+    monkeypatch.setattr(decode, "stream_process", stream)
+    if accepted:
+        assert (
+            decode.count_decoded_frames(
+                Path(sys.executable), Path("book.m4b"), selected_profile
+            )
+            == decoded
+        )
+    else:
+        with pytest.raises(MalformedFormat):
+            decode.count_decoded_frames(
+                Path(sys.executable), Path("book.m4b"), selected_profile
+            )
+
+
 def test_count_frames_refuses_unaligned_or_failed_output(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

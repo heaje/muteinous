@@ -19,7 +19,8 @@ exact refusal reasons, and confirms source SHA-256 stability. Metadata text is
 printed with JSON Unicode escapes so combining marks and supplementary-plane
 characters remain exact on Windows consoles with legacy encodings.
 
-Local Windows FFmpeg 9.1 Gyan full_build run: executable SHA-256
+Local Windows FFmpeg 9.1 Gyan full_build run recorded at revision
+`8d2b9dd2cc8fcdb155d596988e46c759d062ce3c`: executable SHA-256
 `3ab4a9c404504ebff6662d6a48661db952f88ee7fb7d5949a711cad7a763b2cf`,
 configuration includes `--enable-gpl --enable-version3 --enable-static`.
 Mono qualified with 322371 presentation/decoded frames at 44100 Hz, one channel.
@@ -38,3 +39,8 @@ Refusal controls remain: truncated and renamed-WAV sources were malformed
 This is local experimental evidence only; it does not establish general MP4
 support, tool selection or licensing, long-form performance, playback, or
 production readiness.
+
+As with the shared scan (#53), only detectable source changes are rejected:
+size/mtime/inode checks and a before/after path check are used, without an
+atomic snapshot. A same-size rewrite that restores mtime during a scan is not
+detected; this is an accepted contract limitation, not a stronger guarantee.

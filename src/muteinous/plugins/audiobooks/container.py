@@ -1,9 +1,10 @@
 """Bounded native MP4/M4B inspection for the approved AAC-LC profile.
 
-Only 32-bit boxes are supported. ``moov`` is capped at 16 MiB, and any
-expanded sample table is capped at 1,000,000 entries. Media payloads are
-never read for audio qualification; chapter text samples are individually
-read from their validated mdat extents.
+Only 32-bit boxes are supported. ``moov`` is capped at 16 MiB, and each
+expanded sample table is capped at 1,000,000 entries. At most one audio track
+and one chapter text track are accepted. Media payloads are never read for
+audio qualification; chapter text samples are individually read from their
+validated mdat extents.
 """
 
 from __future__ import annotations
@@ -324,6 +325,7 @@ def _qualify(stream: BinaryIO, size: int) -> Profile:
         raise MalformedFormat("zero movie timescale")
     tracks = [payload for kind, payload, _ in moov_boxes if kind == b"trak"]
     audio: list[tuple[bytes, bytes, bytes]] = []
+    text_track_count = 0
     for track in tracks:
         mdia = _children(track, b"mdia")
         if mdia is None:
@@ -360,6 +362,9 @@ def _qualify(stream: BinaryIO, size: int) -> Profile:
             audio.append((track, mdia[1], stbl[1]))
         elif handler == b"text":
             # The separately validated QuickTime chapter track is permitted.
+            text_track_count += 1
+            if text_track_count > 1:
+                raise UnsupportedFormat("multiple chapter text tracks are unsupported")
             minf = _children(mdia[1], b"minf")
             if minf is None:
                 raise MalformedFormat("missing chapter minf")

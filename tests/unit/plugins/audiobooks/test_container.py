@@ -5,6 +5,7 @@ from io import BytesIO
 
 import pytest
 
+from muteinous.plugins.audiobooks import container
 from muteinous.plugins.audiobooks.container import (
     extract_metadata,
     qualify,
@@ -171,6 +172,19 @@ def test_disagreeing_chapter_representations_are_refused() -> None:
     source = make_mp4(chapters=True).replace(b"One", b"Bad", 1)
     with pytest.raises(UnsupportedFormat, match="disagree"):
         extract_metadata(BytesIO(source), len(source))
+
+
+def test_multiple_chapter_text_tracks_are_refused_before_extent_expansion(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    source = make_mp4(chapters=True, second_text=True)
+
+    def unexpected_extent_expansion(*args: object, **kwargs: object) -> object:
+        raise AssertionError("sample extents must not be expanded")
+
+    monkeypatch.setattr(container, "_sample_tables", unexpected_extent_expansion)
+    with pytest.raises(UnsupportedFormat, match="multiple chapter text tracks"):
+        qualify(BytesIO(source), len(source))
 
 
 @pytest.mark.parametrize(

@@ -111,6 +111,7 @@ def make_mp4(
     chapter_mdhd_payload: bytes | None = None,
     chapter_tkhd_payload: bytes | None = None,
     chapter_chpl: bool = True,
+    second_text: bool = False,
     codec: bytes = b"mp4a",
     encrypted_entry: bool = False,
     second_audio: bool = False,
@@ -145,6 +146,7 @@ def make_mp4(
         chapter_mdhd_payload=chapter_mdhd_payload,
         chapter_tkhd_payload=chapter_tkhd_payload,
         chapter_chpl=chapter_chpl,
+        second_text=second_text,
         codec=codec,
         encrypted_entry=encrypted_entry,
         second_audio=second_audio,
@@ -167,6 +169,7 @@ def make_mp4(
             chapter_mdhd_payload=chapter_mdhd_payload,
             chapter_tkhd_payload=chapter_tkhd_payload,
             chapter_chpl=chapter_chpl,
+            second_text=second_text,
             codec=codec,
             encrypted_entry=encrypted_entry,
             second_audio=second_audio,
@@ -189,6 +192,7 @@ def make_mp4(
         chapter_mdhd_payload=chapter_mdhd_payload,
         chapter_tkhd_payload=chapter_tkhd_payload,
         chapter_chpl=chapter_chpl,
+        second_text=second_text,
         codec=codec,
         encrypted_entry=encrypted_entry,
         second_audio=second_audio,
@@ -213,6 +217,7 @@ def build_moov(
     chapter_mdhd_payload: bytes | None = None,
     chapter_tkhd_payload: bytes | None = None,
     chapter_chpl: bool = True,
+    second_text: bool = False,
     codec: bytes = b"mp4a",
     encrypted_entry: bool = False,
     second_audio: bool = False,
@@ -240,6 +245,8 @@ def build_moov(
             mdhd_payload=chapter_mdhd_payload,
             tkhd_payload=chapter_tkhd_payload,
         )
+        if second_text:
+            other_tracks += chapter_track(chapter_offset, chapter_sample_sizes)
         chpl = box(
             b"chpl",
             bytes((1, 0, 0, 0, 0, 0, 0, 0, 2))
