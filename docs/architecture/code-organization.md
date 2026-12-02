@@ -61,6 +61,10 @@ Create directories and modules only as functionality arrives; this tree is illus
 
 In general, models must not import infrastructure, UI or game adapters; core must not depend on concrete game formats or OS internals; plugins use only necessary shared models/contracts/core functions; the installer validates independently rather than trusting plugin paths or plans. See D160 for finer responsibility and exception details.
 
+## M3 filtering responsibilities
+
+Under D172–D183, shared core owns effective settings, catalog/matching, language and context policy, concrete edit planning, selective reevaluation and preview/coverage coordination. Keep occurrence evidence separate from executable audio/native text instructions and reuse the PCM editor. Infrastructure owns approved context-model acquisition/activation/inference and immutable filtering-result publication through the existing ResultStore, plus separate durable user settings and source-bound contextual choices. Do not introduce a second result store, global classification cache, model-free judge or speculative replacement-speech abstractions. A small runnable diagnostic composition entry point exercises the application preview service; the production desktop interface remains later work. Native adapters retain format ownership; no plugin-specific policy or installer authority changes.
+
 ## External tools
 
 Follow [D168–D171](decisions.md#approved-external-tool-architecture-2026-11-28). Add shared infrastructure for actual acquisition/resolution/execution needs and narrow tool-specific wrappers only as supported operations arrive. Native adapters retain format interpretation and output validation; use the existing shared job and installer boundaries. Do not add speculative tool registries, codec APIs or movie scaffolding.
