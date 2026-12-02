@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import struct
 
 
@@ -27,6 +28,33 @@ def descriptor(kind: int, body: bytes) -> bytes:
     return bytes((kind,)) + encoded + body
 
 
+def audio_specific_config(rate: int, channels: int, *, extension: bytes = b"") -> bytes:
+    """Build a supported AAC-LC AudioSpecificConfig used by fixtures."""
+    rates = (
+        96000,
+        88200,
+        64000,
+        48000,
+        44100,
+        32000,
+        24000,
+        22050,
+        16000,
+        12000,
+        11025,
+        8000,
+        7350,
+    )
+    try:
+        frequency_index = rates.index(rate)
+    except ValueError as error:
+        raise ValueError(f"unsupported fixture sampling rate: {rate}") from error
+    if not 0 <= channels <= 15:
+        raise ValueError(f"invalid fixture channel configuration: {channels}")
+    bits = (2 << 11) | (frequency_index << 7) | (channels << 3)
+    return bits.to_bytes(2, "big") + extension
+
+
 def audio_track(
     rate: int = 44100,
     channels: int = 1,
@@ -43,16 +71,30 @@ def audio_track(
     edit_time: int = 1024,
     chapter_reference: bool = False,
     mdhd_payload: bytes | None = None,
+    asc: bytes | None = None,
+    sample_entry_rate: int | None = None,
+    sample_entry_channels: int | None = None,
+    sample_entry_version: int = 0,
 ) -> bytes:
-    config = descriptor(5, bytes(((2 << 3) | 4, 0x10)))  # AAC-LC, 44.1 kHz, mono
+    config = descriptor(
+        5, asc if asc is not None else audio_specific_config(rate, channels)
+    )
     decoder = descriptor(4, bytes((0x40, 0x15)) + bytes(11) + config)
     es = descriptor(3, struct.pack(">HB", 1, 0) + decoder)
     esds = full(b"esds", es)
     entry = (
         bytes(6)
         + struct.pack(">H", 1)
-        + bytes(8)
-        + struct.pack(">HHHHI", channels, 16, 0, 0, rate << 16)
+        + struct.pack(">H", sample_entry_version)
+        + bytes(6)
+        + struct.pack(
+            ">HHHHI",
+            channels if sample_entry_channels is None else sample_entry_channels,
+            16,
+            0,
+            0,
+            (rate if sample_entry_rate is None else sample_entry_rate) << 16,
+        )
         + esds
     )
     sample_kind = b"enca" if encrypted_entry else codec
@@ -111,12 +153,19 @@ def make_mp4(
     chapter_mdhd_payload: bytes | None = None,
     chapter_tkhd_payload: bytes | None = None,
     chapter_chpl: bool = True,
+    chapter_starts_ms: tuple[int, ...] = (0, 20),
+    chapter_sample_count: int = 2,
+    chapter_edts: bytes | None = None,
     second_text: bool = False,
     codec: bytes = b"mp4a",
     encrypted_entry: bool = False,
     second_audio: bool = False,
     video: bool = False,
     overlapping_samples: bool = False,
+    asc: bytes | None = None,
+    sample_entry_rate: int | None = None,
+    sample_entry_channels: int | None = None,
+    sample_entry_version: int = 0,
 ) -> bytes:
     ftyp = box(b"ftyp", b"M4A " + bytes(4) + b"M4A ")
     free = box(b"free", b"")
@@ -128,10 +177,13 @@ def make_mp4(
         if chapter_encd
         else b""
     )
-    chapter_samples = tuple(
-        len(title).to_bytes(2, "big") + title + trailer for title in (b"One", b"Two")
+    titles = (b"One", b"Two") + tuple(
+        f"Extra {i}".encode() for i in range(2, chapter_sample_count)
     )
-    chapter_sample_sizes = (len(chapter_samples[0]), len(chapter_samples[1]))
+    chapter_samples = tuple(
+        len(title).to_bytes(2, "big") + title + trailer for title in titles
+    )
+    chapter_sample_sizes = tuple(map(len, chapter_samples))
     chapter_data = b"".join(chapter_samples) if chapters else b""
     media = media_bytes + chapter_data
     provisional = build_moov(
@@ -141,17 +193,24 @@ def make_mp4(
         extra_moov,
         chapters=chapters,
         chapter_sample_sizes=chapter_sample_sizes,
+        chapter_sample_count=chapter_sample_count,
         mvhd_payload=mvhd_payload,
         audio_mdhd_payload=audio_mdhd_payload,
         chapter_mdhd_payload=chapter_mdhd_payload,
         chapter_tkhd_payload=chapter_tkhd_payload,
         chapter_chpl=chapter_chpl,
+        chapter_starts_ms=chapter_starts_ms,
+        chapter_edts=chapter_edts,
         second_text=second_text,
         codec=codec,
         encrypted_entry=encrypted_entry,
         second_audio=second_audio,
         video=video,
         overlapping_samples=overlapping_samples,
+        asc=asc,
+        sample_entry_rate=sample_entry_rate,
+        sample_entry_channels=sample_entry_channels,
+        sample_entry_version=sample_entry_version,
     )
     if layout_name == "moov-last":
         offset = len(ftyp) + len(free) + 8
@@ -164,17 +223,24 @@ def make_mp4(
             chapters=chapters,
             chapter_offset=offset + (0 if overlapping_samples else len(media_bytes)),
             chapter_sample_sizes=chapter_sample_sizes,
+            chapter_sample_count=chapter_sample_count,
             mvhd_payload=mvhd_payload,
             audio_mdhd_payload=audio_mdhd_payload,
             chapter_mdhd_payload=chapter_mdhd_payload,
             chapter_tkhd_payload=chapter_tkhd_payload,
             chapter_chpl=chapter_chpl,
+            chapter_starts_ms=chapter_starts_ms,
+            chapter_edts=chapter_edts,
             second_text=second_text,
             codec=codec,
             encrypted_entry=encrypted_entry,
             second_audio=second_audio,
             video=video,
             overlapping_samples=overlapping_samples,
+            asc=asc,
+            sample_entry_rate=sample_entry_rate,
+            sample_entry_channels=sample_entry_channels,
+            sample_entry_version=sample_entry_version,
         )
         return ftyp + free + box(b"mdat", media) + moov
     offset = len(ftyp) + len(provisional) + len(free) + 8
@@ -187,17 +253,24 @@ def make_mp4(
         chapters=chapters,
         chapter_offset=offset + (0 if overlapping_samples else len(media_bytes)),
         chapter_sample_sizes=chapter_sample_sizes,
+        chapter_sample_count=chapter_sample_count,
         mvhd_payload=mvhd_payload,
         audio_mdhd_payload=audio_mdhd_payload,
         chapter_mdhd_payload=chapter_mdhd_payload,
         chapter_tkhd_payload=chapter_tkhd_payload,
         chapter_chpl=chapter_chpl,
+        chapter_starts_ms=chapter_starts_ms,
+        chapter_edts=chapter_edts,
         second_text=second_text,
         codec=codec,
         encrypted_entry=encrypted_entry,
         second_audio=second_audio,
         video=video,
         overlapping_samples=overlapping_samples,
+        asc=asc,
+        sample_entry_rate=sample_entry_rate,
+        sample_entry_channels=sample_entry_channels,
+        sample_entry_version=sample_entry_version,
     )
     return ftyp + moov + free + box(b"mdat", media)
 
@@ -211,7 +284,10 @@ def build_moov(
     *,
     chapters: bool = False,
     chapter_offset: int = 0,
-    chapter_sample_sizes: tuple[int, int] = (5, 5),
+    chapter_sample_sizes: tuple[int, ...] = (5, 5),
+    chapter_sample_count: int = 2,
+    chapter_starts_ms: tuple[int, ...] = (0, 20),
+    chapter_edts: bytes | None = None,
     mvhd_payload: bytes | None = None,
     audio_mdhd_payload: bytes | None = None,
     chapter_mdhd_payload: bytes | None = None,
@@ -223,6 +299,10 @@ def build_moov(
     second_audio: bool = False,
     video: bool = False,
     overlapping_samples: bool = False,
+    asc: bytes | None = None,
+    sample_entry_rate: int | None = None,
+    sample_entry_channels: int | None = None,
+    sample_entry_version: int = 0,
 ) -> bytes:
     track = audio_track(
         rate,
@@ -232,6 +312,10 @@ def build_moov(
         encrypted_entry=encrypted_entry,
         chapter_reference=chapters,
         mdhd_payload=audio_mdhd_payload,
+        asc=asc,
+        sample_entry_rate=sample_entry_rate,
+        sample_entry_channels=sample_entry_channels,
+        sample_entry_version=sample_entry_version,
     )
     # Replace computed 0 stco only; the source's one-chunk table begins at fixed offset.
     stco = box(b"stco", bytes(4) + struct.pack(">II", 1, offset))
@@ -244,18 +328,34 @@ def build_moov(
             chapter_sample_sizes,
             mdhd_payload=chapter_mdhd_payload,
             tkhd_payload=chapter_tkhd_payload,
+            starts_ms=tuple(chapter_starts_ms)
+            + tuple(
+                range(
+                    (chapter_starts_ms[-1] + 1) if chapter_starts_ms else 0,
+                    (
+                        chapter_starts_ms[-1]
+                        + chapter_sample_count
+                        - len(chapter_starts_ms)
+                        + 1
+                    )
+                    if chapter_starts_ms
+                    else chapter_sample_count,
+                )
+            ),
+            edts=chapter_edts,
         )
         if second_text:
             other_tracks += chapter_track(chapter_offset, chapter_sample_sizes)
         chpl = box(
             b"chpl",
-            bytes((1, 0, 0, 0, 0, 0, 0, 0, 2))
-            + (0).to_bytes(8, "big")
-            + bytes((3,))
-            + b"One"
-            + (10_000_000).to_bytes(8, "big")
-            + bytes((3,))
-            + b"Two",
+            bytes((1, 0, 0, 0, 0, 0, 0, 0, len(chapter_starts_ms)))
+            + b"".join(
+                ticks.to_bytes(8, "big") + bytes((len(title),)) + title
+                for ticks, title in zip(
+                    (start * 10_000 for start in chapter_starts_ms),
+                    (b"One", b"Two"),
+                )
+            ),
         )
         if chapter_chpl:
             extra += box(b"udta", chpl)
@@ -296,18 +396,38 @@ def build_moov(
 
 def chapter_track(
     offset: int,
-    sample_sizes: tuple[int, int] = (5, 5),
+    sample_sizes: tuple[int, ...] = (5, 5),
     *,
     mdhd_payload: bytes | None = None,
     tkhd_payload: bytes | None = None,
+    starts_ms: tuple[int, ...] = (0, 20),
+    edts: bytes | None = None,
 ) -> bytes:
     entry = box(b"text", bytes(16))
     stsd = full(b"stsd", struct.pack(">I", 1) + entry)
-    stts = table(b"stts", struct.pack(">IIII", 1, 1, 1, 1), 2)
-    stsc = table(b"stsc", struct.pack(">III", 1, 2, 1), 1)
+    sample_count = len(sample_sizes)
+    deltas = tuple(
+        starts_ms[i + 1] - start for i, start in enumerate(starts_ms[:-1])
+    ) + (1,)
+    stts = (
+        table(b"stts", struct.pack(">II", sample_count, 1), 1)
+        if sample_count > 2
+        else table(
+            b"stts",
+            b"".join(struct.pack(">II", 1, duration) for duration in deltas),
+            len(deltas),
+        )
+    )
+    stsc = table(b"stsc", struct.pack(">III", 1, sample_count, 1), 1)
     stsz = box(
         b"stsz",
-        bytes(4) + struct.pack(">II", 0, 2) + struct.pack(">II", *sample_sizes),
+        bytes(4)
+        + struct.pack(">II", 1 if sample_count > 2 else 0, sample_count)
+        + (
+            b""
+            if sample_count > 2
+            else b"".join(struct.pack(">I", size) for size in sample_sizes)
+        ),
     )
     stco = table(b"stco", struct.pack(">I", offset), 1)
     stbl = box(b"stbl", stsd + stts + stsc + stsz + stco)
@@ -315,7 +435,7 @@ def chapter_track(
         b"mdhd",
         mdhd_payload
         if mdhd_payload is not None
-        else struct.pack(">IIIIHH", 0, 0, 1, 2, 0, 0),
+        else struct.pack(">IIIIHH", 0, 0, 1000, sum(deltas), 0, 0),
     )
     hdlr = full(b"hdlr", bytes(4) + b"text" + bytes(12))
     mdia = box(b"mdia", mdhd + hdlr + box(b"minf", stbl))
@@ -325,7 +445,7 @@ def chapter_track(
         if tkhd_payload is not None
         else struct.pack(">IIIII", 0, 0, 2, 0, 0) + bytes(24),
     )
-    return box(b"trak", tkhd + mdia)
+    return box(b"trak", tkhd + (edts or b"") + mdia)
 
 
 def text_item(kind: bytes, text: str, *, data_type: int = 1) -> bytes:
@@ -335,7 +455,11 @@ def text_item(kind: bytes, text: str, *, data_type: int = 1) -> bytes:
 
 
 def metadata_atoms(
-    *, duplicate: bool = False, cover: bool = False, all_eligible: bool = False
+    *,
+    duplicate: bool = False,
+    cover: bool = False,
+    cover_atoms: tuple[bytes, ...] | None = None,
+    all_eligible: bool = False,
 ) -> bytes:
     values = text_item(b"\xa9nam", "cafe\u0301  \U0001d11e") + text_item(
         b"\xa9alb", "not eligible"
@@ -360,8 +484,17 @@ def metadata_atoms(
     if duplicate:
         values += text_item(b"\xa9nam", "duplicate")
     if cover:
-        values += box(
-            b"covr",
-            box(b"data", struct.pack(">II", 13, 0) + b"cover bytes"),
+        jpeg = base64.b64decode(
+            "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP////////////////////////////"
+            "//////////////////////////2wBDAf////////////////////////////"
+            "//////////////////////////wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQ"
+            "AAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAI"
+            "QAxAAAAH/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oACAEBAAE/AIH/xAAUEQE"
+            "AAAAAAAAAAAAAAAAAAAAA/9oACAEDAQE/AKf/xAAUEQEAAAAAAAAAAAAAAAA"
+            "AAAAA/9oACAECAQE/AKf/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIR"
+            "AxEAPwCP/9k="
         )
+        values += box(b"covr", box(b"data", struct.pack(">II", 13, 0) + jpeg))
+    if cover_atoms:
+        values += b"".join(box(b"covr", atom_payload) for atom_payload in cover_atoms)
     return box(b"udta", box(b"meta", bytes(4) + box(b"ilst", values)))

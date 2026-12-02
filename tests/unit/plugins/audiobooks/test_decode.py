@@ -54,6 +54,7 @@ def test_count_frames_streams_read_only_pcm_in_bounded_blocks(
     )
     argv = seen["argv"]
     assert isinstance(argv, list)
+    assert argv[argv.index("-c:a") : argv.index("-i")] == ["-c:a", "aac"]
     assert argv[-3:] == ["-f", "f32le", "-"]
     assert "-y" not in argv
     assert seen["block_size"] == 1 * 4 * 4096

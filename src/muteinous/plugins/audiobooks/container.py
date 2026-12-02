@@ -21,6 +21,7 @@ from muteinous.plugins.video_games.formats.errors import (
 
 MOOV_LIMIT = 16 * 1024 * 1024
 ENTRY_LIMIT = 1_000_000
+CHAPTER_LIMIT = 255
 BLOCK_SIZE = 64 * 1024
 Box = tuple[bytes, bytes, int]
 _TEXT_KEYS = {b"\xa9nam": "©nam", b"desc": "desc", b"ldes": "ldes", b"\xa9cmt": "©cmt"}
@@ -75,6 +76,12 @@ class Metadata:
     fields: tuple[MetadataField, ...]
     chapters: tuple[Chapter, ...]
     artwork: tuple[Artwork, ...]
+
+
+@dataclass(frozen=True)
+class _AACProfile:
+    rate: int
+    channels: int
 
 
 def _read_exact(stream: BinaryIO, amount: int) -> bytes:
@@ -156,7 +163,11 @@ def inspect_layout(stream: BinaryIO, size: int) -> tuple[Layout, bytes]:
 
 
 def _sample_tables(
-    stbl: bytes, layout: Layout, *, want_extents: bool = True
+    stbl: bytes,
+    layout: Layout,
+    *,
+    want_extents: bool = True,
+    limit: int = ENTRY_LIMIT,
 ) -> tuple[list[int], int, list[tuple[int, int]]]:
     boxes = _box_list(stbl)
     stts = _one(boxes, b"stts")
@@ -172,7 +183,7 @@ def _sample_tables(
         if len(payload) < 8 or payload[:4] != bytes(4):
             raise MalformedFormat("invalid sample table header")
         count = struct.unpack_from(">I", payload, 4)[0]
-        if count > ENTRY_LIMIT or len(payload) != 8 + count * row_size:
+        if count > limit or len(payload) != 8 + count * row_size:
             raise UnsupportedFormat("sample table exceeds entry limit or is malformed")
         return list(
             struct.iter_unpack(
@@ -187,7 +198,7 @@ def _sample_tables(
     if len(sizes_data) < 12 or sizes_data[:4] != bytes(4):
         raise MalformedFormat("invalid stsz")
     constant, count = struct.unpack_from(">II", sizes_data, 4)
-    if count > ENTRY_LIMIT or len(sizes_data) != 12 + (0 if constant else count * 4):
+    if count > limit or len(sizes_data) != 12 + (0 if constant else count * 4):
         raise UnsupportedFormat("stsz exceeds entry limit or is malformed")
     if not count or not chunks or not mapping or not timing:
         raise MalformedFormat("empty audio sample table")
@@ -261,7 +272,7 @@ def _descriptor(data: bytes, offset: int = 0) -> tuple[int, bytes, int]:
     return tag, data[offset:end], end
 
 
-def _aac_object_type(esds: bytes) -> int:
+def _aac_profile(esds: bytes) -> _AACProfile:
     if len(esds) < 4:
         raise MalformedFormat("short esds")
     data = esds[4:]
@@ -285,10 +296,37 @@ def _aac_object_type(esds: bytes) -> int:
                     child_pos = 13
                     while child_pos < len(body):
                         config, body_value, child_pos = _descriptor(body, child_pos)
-                        if config == 5 and body_value:
-                            return body_value[0] >> 3
+                        if config == 5:
+                            return _parse_asc(body_value)
         cursor = end
     raise UnsupportedFormat("AAC AudioSpecificConfig is missing")
+
+
+def _parse_asc(data: bytes) -> _AACProfile:
+    if len(data) == 5:
+        # FFmpeg's extension explicitly signals AAC-LC with SBR absent.
+        if data[2:] != b"\x56\xe5\x00":
+            raise UnsupportedFormat("unsupported AAC AudioSpecificConfig extension")
+    elif len(data) != 2:
+        raise UnsupportedFormat("unsupported AAC AudioSpecificConfig length")
+    bits = int.from_bytes(data[:2], "big")
+    object_type = bits >> 11
+    frequency_index = (bits >> 7) & 0xF
+    channel_configuration = (bits >> 3) & 0xF
+    frame_length_flag = (bits >> 2) & 1
+    depends_on_core_coder = (bits >> 1) & 1
+    extension_flag = bits & 1
+    if object_type != 2:
+        raise UnsupportedFormat("audio is not AAC-LC")
+    rates = {3: 48000, 4: 44100}
+    if frequency_index not in rates:
+        raise UnsupportedFormat("unsupported AAC sampling frequency")
+    channels = {1: 1, 2: 2}
+    if channel_configuration not in channels:
+        raise UnsupportedFormat("unsupported AAC channel configuration")
+    if frame_length_flag or depends_on_core_coder or extension_flag:
+        raise UnsupportedFormat("unsupported AAC-LC GASpecificConfig")
+    return _AACProfile(rates[frequency_index], channels[channel_configuration])
 
 
 def _handler(mdia: bytes) -> bytes:
@@ -324,7 +362,7 @@ def _qualify(stream: BinaryIO, size: int) -> Profile:
     if movie_scale == 0:
         raise MalformedFormat("zero movie timescale")
     tracks = [payload for kind, payload, _ in moov_boxes if kind == b"trak"]
-    audio: list[tuple[bytes, bytes, bytes]] = []
+    audio: list[tuple[bytes, bytes, bytes, _AACProfile, int]] = []
     text_track_count = 0
     for track in tracks:
         mdia = _children(track, b"mdia")
@@ -349,17 +387,18 @@ def _qualify(stream: BinaryIO, size: int) -> Profile:
             entry = desc[0][1]
             if len(entry) < 28:
                 raise MalformedFormat("short mp4a sample entry")
+            if struct.unpack_from(">H", entry, 8)[0] != 0:
+                raise UnsupportedFormat("unsupported mp4a sample-entry version")
             child_boxes = _box_list(entry[28:])
             if any(kind in (b"sinf", b"enca", b"encv") for kind, _, _ in child_boxes):
                 raise UnsupportedFormat("encrypted sample entry")
-            channels = struct.unpack_from(">H", entry, 16)[0]
-            rate = struct.unpack_from(">I", entry, 24)[0] >> 16
+            # The mp4a sample-entry channelcount is advisory; ASC is authoritative.
+            declared_rate = struct.unpack_from(">I", entry, 24)[0] >> 16
             esds = _children(entry[28:], b"esds")
             if esds is None:
                 raise MalformedFormat("missing AAC esds")
-            if _aac_object_type(esds[1]) != 2:
-                raise UnsupportedFormat("audio is not AAC-LC")
-            audio.append((track, mdia[1], stbl[1]))
+            profile = _aac_profile(esds[1])
+            audio.append((track, mdia[1], stbl[1], profile, declared_rate))
         elif handler == b"text":
             # The separately validated QuickTime chapter track is permitted.
             text_track_count += 1
@@ -392,9 +431,17 @@ def _qualify(stream: BinaryIO, size: int) -> Profile:
             stbl_box = _children(minf_box[1], b"stbl")
             if stbl_box is None:
                 raise MalformedFormat("missing chapter stbl")
-            _, _, text_extents = _sample_tables(stbl_box[1], layout)
+            _, _, text_extents = _sample_tables(
+                stbl_box[1], layout, limit=CHAPTER_LIMIT
+            )
             all_extents.extend(text_extents)
-    audio_track_data, audio_mdia, audio_stbl = audio[0]
+    (
+        audio_track_data,
+        audio_mdia,
+        audio_stbl,
+        profile,
+        declared_rate,
+    ) = audio[0]
     mdhd = _children(audio_mdia, b"mdhd")
     if mdhd is None or not mdhd[1]:
         raise MalformedFormat("invalid mdhd")
@@ -410,8 +457,17 @@ def _qualify(stream: BinaryIO, size: int) -> Profile:
     ordered = sorted(all_extents)
     if any(a + size_a > b for (a, size_a), (b, _) in zip(ordered, ordered[1:])):
         raise MalformedFormat("sample extents overlap")
-    if channels not in (1, 2) or rate not in (44100, 48000) or media_scale != rate:
-        raise UnsupportedFormat("unsupported AAC rate or channel count")
+    if declared_rate not in (44100, 48000):
+        raise UnsupportedFormat("unsupported AAC sample-entry rate")
+    if media_scale not in (44100, 48000):
+        raise UnsupportedFormat("unsupported AAC media timescale")
+    if declared_rate != profile.rate:
+        raise MalformedFormat(
+            "AAC sample-entry rate disagrees with AudioSpecificConfig"
+        )
+    if media_scale != profile.rate:
+        raise MalformedFormat("AAC media timescale disagrees with AudioSpecificConfig")
+    rate, channels = profile.rate, profile.channels
     if any(value != 1024 for value in durations[:-1]) or not 0 < durations[-1] <= 1024:
         raise UnsupportedFormat("unsupported AAC packet durations")
     edits = _children(audio_track_data, b"edts")
@@ -443,7 +499,9 @@ def _qualify(stream: BinaryIO, size: int) -> Profile:
     return Profile(rate, channels, presentation, count, layout)
 
 
-def _metadata(moov: bytes, stream: BinaryIO, layout: Layout) -> Metadata:
+def _metadata(
+    moov: bytes, stream: BinaryIO, layout: Layout, profile: Profile
+) -> Metadata:
     udta = _children(moov, b"udta", required=False)
     fields: list[MetadataField] = []
     artwork: list[Artwork] = []
@@ -456,7 +514,10 @@ def _metadata(moov: bytes, stream: BinaryIO, layout: Layout) -> Metadata:
         ilst = _one(_box_list(meta[1][4:], base=meta[2] + 12), b"ilst", required=False)
         if ilst:
             seen: set[str] = set()
-            for kind, item_payload, item_offset in _box_list(ilst[1], base=ilst[2] + 8):
+            items = _box_list(ilst[1], base=ilst[2] + 8)
+            if sum(kind == b"covr" for kind, _, _ in items) > 1:
+                raise UnsupportedFormat("unsupported artwork cardinality")
+            for kind, item_payload, item_offset in items:
                 key = _TEXT_KEYS.get(kind)
                 item_boxes = _box_list(item_payload, base=item_offset + 8)
                 if kind == b"----":
@@ -477,17 +538,33 @@ def _metadata(moov: bytes, stream: BinaryIO, layout: Layout) -> Metadata:
                         ) from error
                     key = _FREEFORM_KEYS.get(pair)
                 if kind == b"covr":
-                    for entry_kind, data, absolute in item_boxes:
-                        if entry_kind == b"data":
-                            if len(data) < 8:
-                                raise MalformedFormat("short artwork data atom")
-                            artwork.append(
-                                Artwork(
-                                    int.from_bytes(data[:4], "big"),
-                                    len(data) - 8,
-                                    layout.moov_start + 8 + absolute + 16,
-                                )
-                            )
+                    data_atoms = [entry for entry in item_boxes if entry[0] == b"data"]
+                    if not data_atoms:
+                        raise MalformedFormat("cover has no data atom")
+                    if len(data_atoms) != 1:
+                        raise UnsupportedFormat("unsupported artwork cardinality")
+                    _, data, absolute = data_atoms[0]
+                    if len(data) < 8:
+                        raise MalformedFormat("short artwork data atom")
+                    type_flag = int.from_bytes(data[:4], "big")
+                    payload = data[8:]
+                    if not payload:
+                        raise MalformedFormat("empty artwork payload")
+                    if type_flag not in (13, 14):
+                        raise UnsupportedFormat("unsupported artwork type")
+                    signature = (
+                        b"\x89PNG\r\n\x1a\n" if type_flag == 14 else b"\xff\xd8\xff"
+                    )
+                    # Signature inspection identifies the declared representation only.
+                    if not payload.startswith(signature):
+                        raise MalformedFormat("artwork signature disagrees with type")
+                    artwork.append(
+                        Artwork(
+                            type_flag,
+                            len(payload),
+                            layout.moov_start + 8 + absolute + 16,
+                        )
+                    )
                     continue
                 if key is None:
                     continue
@@ -507,12 +584,12 @@ def _metadata(moov: bytes, stream: BinaryIO, layout: Layout) -> Metadata:
                     raise MalformedFormat("invalid UTF-8 metadata text") from error
                 fields.append(MetadataField(key, text))
                 seen.add(key)
-    chapters = _chapter_records(moov, stream, layout)
+    chapters = _chapter_records(moov, stream, layout, profile)
     return Metadata(tuple(fields), chapters, tuple(artwork))
 
 
 def _chapter_records(
-    moov: bytes, stream: BinaryIO, layout: Layout
+    moov: bytes, stream: BinaryIO, layout: Layout, profile: Profile
 ) -> tuple[Chapter, ...]:
     # Chapter timelines must be represented by both chpl and a QuickTime text track.
     udta = _children(moov, b"udta", required=False)
@@ -566,6 +643,26 @@ def _chapter_records(
     if pos != len(chpl):
         raise MalformedFormat("trailing chpl data")
     track = text_tracks[0]
+    chapter_edts = _children(track, b"edts", required=False)
+    chapter_edit_duration = None
+    if chapter_edts is not None:
+        version, _, edit_body = _full(chapter_edts[1], b"elst")
+        width = 20 if version == 1 else 12
+        if version not in (0, 1) or len(edit_body) < 4:
+            raise MalformedFormat("invalid chapter elst")
+        entry_count = struct.unpack_from(">I", edit_body)[0]
+        if entry_count != 1 or len(edit_body) != 4 + width:
+            raise UnsupportedFormat("unsupported chapter edit list")
+        if version == 1:
+            chapter_edit_duration, media_time, integer, fraction = struct.unpack_from(
+                ">Qqhh", edit_body, 4
+            )
+        else:
+            chapter_edit_duration, media_time, integer, fraction = struct.unpack_from(
+                ">Iihh", edit_body, 4
+            )
+        if media_time != 0 or (integer, fraction) != (1, 0):
+            raise UnsupportedFormat("unsupported chapter edit list")
     tkhd = _children(track, b"tkhd")
     if tkhd is None:
         raise MalformedFormat("missing chapter tkhd")
@@ -603,8 +700,7 @@ def _chapter_records(
     descriptions = _box_list(stsd[4:]) if len(stsd) >= 4 else []
     if len(descriptions) != 1 or descriptions[0][0] != b"text":
         raise UnsupportedFormat("unsupported chapter text sample entry")
-    # Text samples are capped by the same entry limit and individually bounded.
-    times, count_samples, extents = _sample_tables(stbl[1], layout)
+    times, count_samples, extents = _sample_tables(stbl[1], layout, limit=CHAPTER_LIMIT)
     if count_samples != len(extents):
         raise MalformedFormat("invalid chapter sample table")
     starts: list[Fraction] = []
@@ -612,6 +708,25 @@ def _chapter_records(
     for duration in times:
         starts.append(Fraction(clock, timescale))
         clock += duration
+    if count_samples != len(native) or [start for start, _ in native] != starts:
+        raise UnsupportedFormat("chpl and chapter text track disagree")
+    if chapter_edit_duration is not None:
+        mvhd = _children(moov, b"mvhd")
+        if mvhd is None or not mvhd[1]:
+            raise MalformedFormat("invalid mvhd")
+        movie_version = mvhd[1][0]
+        movie_scale_offset = 20 if movie_version == 1 else 12
+        if movie_version not in (0, 1) or len(mvhd[1]) < movie_scale_offset + 4:
+            raise MalformedFormat("invalid mvhd")
+        movie_scale = struct.unpack_from(">I", mvhd[1], movie_scale_offset)[0]
+        if movie_scale == 0:
+            raise MalformedFormat("zero movie timescale")
+        edit_duration = Fraction(chapter_edit_duration, movie_scale)
+        if any(start > edit_duration for start in starts):
+            raise UnsupportedFormat("unsupported chapter edit list")
+    presentation_duration = Fraction(profile.presentation_frames, profile.rate)
+    if any(start > presentation_duration for start, _ in native):
+        raise UnsupportedFormat("chapter start exceeds audio presentation duration")
     text_records: list[tuple[Fraction, str]] = []
     for (sample_offset, sample_size), start in zip(extents, starts):
         if sample_size < 2 or sample_size > 2 + 0xFFFF + 12:
@@ -641,11 +756,11 @@ def _chapter_records(
     return tuple(Chapter(i, title, start) for i, (start, title) in enumerate(native))
 
 
-def extract_metadata(stream: BinaryIO, size: int) -> Metadata:
+def extract_metadata(stream: BinaryIO, size: int, profile: Profile) -> Metadata:
     """Extract only eligible native fields and validated chapter/artwork records."""
     position = stream.tell()
     try:
         layout, moov = inspect_layout(stream, size)
-        return _metadata(moov, stream, layout)
+        return _metadata(moov, stream, layout, profile)
     finally:
         stream.seek(position)

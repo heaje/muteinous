@@ -15,13 +15,59 @@ from muteinous.plugins.audiobooks.tools import (
 def test_parse_ffmpeg_build_identity_and_aac_capability() -> None:
     result = parse_tool_identity(
         "ffmpeg version 9.1-full_build\nconfiguration: --enable-gpl --enable-version3 --enable-libx\n",
-        " A..... aac                  AAC (Advanced Audio Coding)\n",
+        "Decoders:\n"
+        " A..... = Audio\n"
+        " ------\n"
+        " A....D aac                  AAC (Advanced Audio Coding)\n",
         Path("ffmpeg.exe"),
         "ab" * 32,
     )
     assert result.version_banner == "ffmpeg version 9.1-full_build"
     assert result.flags == frozenset({"gpl", "version3"})
     assert result.aac_decoder
+
+
+@pytest.mark.parametrize(
+    ("listing", "capable"),
+    [
+        (
+            "Decoders:\n A..... = Audio\n ------\n"
+            " A....D aac                  AAC (Advanced Audio Coding)\n",
+            True,
+        ),
+        (
+            "Decoders:\n A..... = Audio\n ------\n"
+            " A....D aac                  AAC (Advanced Audio Coding)\n"
+            " A....D aac_fixed            AAC (Advanced Audio Coding) (codec aac)\n"
+            " A....D aac_latm             AAC LATM (Advanced Audio Coding LATM syntax)\n",
+            True,
+        ),
+        (
+            "Decoders:\n A..... = Audio\n ------\n"
+            " A....D aac_latm             AAC LATM (Advanced Audio Coding LATM syntax)\n",
+            False,
+        ),
+        (
+            "Decoders:\n A..... = Audio\n ------\n"
+            " A....D aac_fixed            AAC (Advanced Audio Coding) (codec aac)\n",
+            False,
+        ),
+        (
+            "Decoders:\n V..... = Video\n ------\n"
+            " V....D 012v                 Uncompressed 4:2:2 10-bit AAC\n",
+            False,
+        ),
+    ],
+    ids=("aac", "aac-family-with-aac", "latm-only", "fixed-only", "non-audio"),
+)
+def test_parse_aac_capability_uses_audio_decoder_name(
+    listing: str, capable: bool
+) -> None:
+    result = parse_tool_identity(
+        "ffmpeg version 9.1\n", listing, Path("ffmpeg"), "ab" * 32
+    )
+
+    assert result.aac_decoder is capable
 
 
 def test_parse_minimal_lgpl_build_without_aac() -> None:
@@ -59,7 +105,7 @@ def test_identify_tool_hashes_selected_file_and_queries_without_path_search(
     outcomes = iter(
         [
             _outcome(b"ffmpeg version test\nconfiguration: --enable-shared\n"),
-            _outcome(b" A..... aac AAC decoder\n"),
+            _outcome(b"Decoders:\n A..... = Audio\n ------\n A....D aac AAC decoder\n"),
         ]
     )
 
@@ -106,9 +152,31 @@ def test_identify_tool_refuses_missing_aac_decoder(
     outcomes = iter(
         [
             _outcome(b"ffmpeg version test\n"),
-            _outcome(b" V..... h264 H.264 decoder\n"),
+            _outcome(
+                b"Decoders:\n V..... = Video\n ------\n V....D h264 H.264 decoder\n"
+            ),
         ]
     )
     monkeypatch.setattr(tools, "run_process", lambda *args, **kwargs: next(outcomes))
+    with pytest.raises(ToolUnavailable, match="no AAC decoder"):
+        identify_tool(executable)
+
+
+def test_identify_tool_refuses_aac_latm_without_native_aac(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    executable = tmp_path / "ffmpeg"
+    executable.write_bytes(b"tool")
+    outcomes = iter(
+        [
+            _outcome(b"ffmpeg version test\n"),
+            _outcome(
+                b"Decoders:\n A..... = Audio\n ------\n"
+                b" A....D aac_latm AAC LATM (Advanced Audio Coding LATM syntax)\n"
+            ),
+        ]
+    )
+    monkeypatch.setattr(tools, "run_process", lambda *args, **kwargs: next(outcomes))
+
     with pytest.raises(ToolUnavailable, match="no AAC decoder"):
         identify_tool(executable)
