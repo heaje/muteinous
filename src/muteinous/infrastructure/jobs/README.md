@@ -53,7 +53,7 @@ The [canonical decisions](../../../../docs/architecture/decisions.md) remain aut
   [queue-scheduling tests](../../../../tests/integration/jobs/test_job_queue_scheduling.py)
   and [queue-failure tests](../../../../tests/integration/jobs/test_job_queue_failures.py).
 
-## Remaining integration
+## Implemented adapters and remaining integration
 
 The narrow source verification adapter uses explicit CPU and source-I/O slots
 and caller-owned original-context validation (see [source validity](../../../../docs/source-validity.md)).
@@ -61,7 +61,8 @@ Queue owners use `source_verification_capacities` to apply the approved default
 of two source-I/O slots unless explicitly configured otherwise; shared CPU
 capacity and provider safety still constrain execution. The generic queue
 continues to treat unknown capacities as unavailable and has no domain defaults.
-Other provider adapters and configuration/source validation, provider/model
+The explicit [installation scan](../../../../docs/scanning.md#explicit-scheduled-scan-boundary) and [speech analysis](../../../../docs/speech-recognition.md#scheduled-speech-analysis-job) also use this queue. Scan and speech plans have domain validators; speech checks resolved plan/resources and model availability, uses shared CPU/source-I/O and speech capacities, and adds GPU capacity for GPU plans. Scan enumeration reports without an invented total; scan processing reports bytes and candidate counts, and speech reports occurrence counts with a known denominator. These are adapters, not UI polling or broad qualification. [Result persistence](../../../../docs/scanning.md#explicit-persistence-and-restart-55) is separate from queue/job persistence.
+Other provider adapters, broader configuration/source validation, provider/model
 safety limits and other resource defaults (D90), persistent settings and
 alignment-specific budgets,
 retry and stale-result coordination (D77–D86/D102), stall warnings (D94), UI

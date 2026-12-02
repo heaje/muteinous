@@ -2,7 +2,7 @@
 
 The video-game plugin is responsible for finding installed games and, eventually, understanding their files so Muteinous can work with their audio and text. It uses information from game launchers and the files themselves rather than a maintained list of supported game titles.
 
-Today, this package implements installation discovery, a small optional file-format check, and installation-wide scans for standalone AST and PCM WAV. Comprehensive speech assessment, other native audio formats, reconstruction and installation of modified files are not implemented here yet.
+Today, this package implements installation discovery, a small optional file-format check, and installation-wide scans for standalone AST and PCM WAV. Separate explicitly submitted local speech-analysis jobs and validated scan/speech bundle persistence with restart/reuse are implemented for supported occurrences; see [speech recognition](../../../../docs/speech-recognition.md) and [persistence](../../../../docs/scanning.md#explicit-persistence-and-restart-55). Automatic comprehensive speech assessment, filtering, other native audio formats, reconstruction and installation of modified files remain outside implemented scope.
 
 ## Finding games
 
@@ -13,7 +13,7 @@ Today, this package implements installation discovery, a small optional file-for
 | GOG | Implemented | Not yet | Not yet |
 | Manually selected folder | Implemented | Implemented | Implemented |
 
-The table describes implemented discovery methods, not verified game compatibility. Automatic discovery has been tested with simulated launcher installations; testing against actual Windows launcher installations is still outstanding.
+The table describes implemented discovery methods, not verified game compatibility. Automatic discovery has simulated-launcher coverage. During [#79's limited real Windows validation](../../../../docs/wav-scanning.md#real-installation-validation-2026-11-30-local-only), discovery matched four maintainer-confirmed original roots in one Steam library to launcher records (0.02 s). Broader Steam, Epic/GOG, actual registry-key and probe validation remain open ([#103](https://github.com/heaje/muteinous/issues/103)).
 
 Manual folder selection works without a launcher, so users can locate games that automatic discovery misses.
 
@@ -129,8 +129,8 @@ The two discovery entry points, `discover_installations()` and `select_folder()`
 
 - Nonstandard launcher locations may be missed, including Epic's relocated PCB-mode metadata.
 - The file checks do not guarantee protection against every ancestor link or a file changing between inspection and opening. Operating-system read-ahead is outside the application's byte limits.
-- Real launcher integration, probe coverage and responsiveness still need verification on Windows installations.
-- Native Linux and macOS launcher discovery and definitive game compatibility checks are future work. Explicit installation scanning (currently standalone AST and PCM WAV) is documented in [installation scanning](../../../../docs/scanning.md); real-game coverage and speech analysis are not established. The browsing limits above do not apply to separately requested scanning.
+- Broader real launcher integration, probe coverage and responsiveness still need verification beyond #79's limited Windows Steam evidence.
+- Native Linux and macOS launcher discovery and definitive game compatibility checks are future work. Explicit installation scanning (currently standalone AST and PCM WAV) is documented in [installation scanning](../../../../docs/scanning.md); local real WAV scans and CPU speech runs provide limited evidence, not broad game coverage or human-verified recognition/timing; see [#103](https://github.com/heaje/muteinous/issues/103) and [#104](https://github.com/heaje/muteinous/issues/104). The browsing limits above do not apply to separately requested scanning.
 
 ## Testing
 
