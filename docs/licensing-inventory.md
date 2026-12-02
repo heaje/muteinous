@@ -12,7 +12,7 @@ At accepted main `dd096b292d893a3a8c8e443e238c44f01850b293`, the [project manife
 
 ## Development and build tools
 
-The development and build tools locked in [uv.lock](../uv.lock) (test, lint, type-check, versioning and packaging tools) are not distributed in Muteinous wheels, sdists or releases, so a licence review of them is not applicable (maintainer decision, 2026-11-28). Review a tool's terms only if the tool itself, or material copied or generated from it, is redistributed.
+The licence-review exemption approved on 2026-11-28 applies to exclusively development and build tools locked in [uv.lock](../uv.lock) that are not distributed in Muteinous wheels, sdists or releases. Review such a tool's terms if the tool itself, or material copied or generated from it, is redistributed. A package also required at runtime is outside this development-only exemption.
 
 ## Name and trademark
 
@@ -28,7 +28,7 @@ Outstanding: release-time verification of actual wheel/sdist and any future bund
 
 ## Speech recognition runtime dependencies and models (#54)
 
-The following are the new lock packages versus main `9355c58`, with versions from `uv.lock` and license labels from installed distribution metadata. The entries describe declared package metadata, not a complete transitive or native-binary audit.
+The following are the new lock packages versus main `9355c58`, with versions from `uv.lock` and license labels from installed distribution metadata. The entries describe declared package metadata, not a complete transitive or native-binary audit. `packaging` 26.4 was already in the lock and is also a transitive runtime requirement of ONNX Runtime; it is not a new lock package. Its applicable licensing metadata and redistribution obligations remain to be reviewed as part of the runtime graph.
 
 | Package | Version | Installed metadata license |
 | --- | ---: | --- |
