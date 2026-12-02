@@ -6,12 +6,14 @@ from pathlib import Path
 import pytest
 
 from muteinous.core.scan import ScanFailureKind, ScanResult
+from muteinous.core.speech.analysis import SpeechAssessmentKind
 from muteinous.core.speech.results import SpeechScanResult
 from muteinous.infrastructure.inference.pipeline import SpeechPlan
 from muteinous.infrastructure.jobs.queue import JobQueue, JobState
 from muteinous.infrastructure.sources.fingerprints import UnstableSourceError
 from muteinous.infrastructure.storage._filesystem import StorageError
 from muteinous.infrastructure.storage.bundles import ResultStore, Selection
+from muteinous.models.source import SourceAssetId
 from muteinous.plugins.video_games.discovery import probe_installation, select_folder
 from muteinous.plugins.video_games.scanning import job as scan_job
 from muteinous.plugins.video_games.scanning.inventory import source_path
@@ -259,3 +261,77 @@ def test_damaged_result_is_not_used_and_requires_explicit_regeneration(
         job = restarted.start_scan(reuse=False)
         assert queue.drain(5)
         assert restarted.publish_scan(job) == old
+
+
+def test_cached_speech_rechecks_source_changed_after_refresh(tmp_path: Path) -> None:
+    root = tmp_path / "original"
+    root.mkdir()
+    storage = tmp_path / "storage"
+    storage.mkdir()
+    first = root / "first.ast"
+    write_ast(first)
+    write_ast(root / "second.ast", left=52)
+    with _queue() as queue:
+        initial = _installation(queue, root, storage)
+        scan = _scan(initial)
+        old = _speech(initial, scan, FakeRecognizer())
+        assert set(old.analyses) == {"ast:first.ast", "ast:second.ast"}
+
+    with _queue() as queue:
+        restarted = _installation(queue, root, storage)
+        refreshed = _scan(restarted)
+        assert refreshed == scan
+        before = first.stat()
+        write_ast(first, left=44)
+        os.utime(first, ns=(before.st_atime_ns, before.st_mtime_ns))
+
+        recognizer = FakeRecognizer("clip")
+        updated = _speech(restarted, refreshed, recognizer)
+        assert updated.signature == old.signature
+        assert updated.assessments["ast:first.ast"].kind == (
+            SpeechAssessmentKind.STALE_SOURCE
+        )
+        assert set(updated.analyses) == {"ast:second.ast"}
+        assert updated.analyses["ast:second.ast"] == old.analyses["ast:second.ast"]
+        assert updated.assessments["ast:second.ast"] == old.assessments["ast:second.ast"]
+        assert updated.source_fingerprints == {
+            SourceAssetId("second.ast"): scan.fingerprints[SourceAssetId("second.ast")]
+        }
+        assert recognizer.calls == 0
+
+    with _queue() as queue:
+        restarted = _installation(queue, root, storage)
+        assert restarted.persistence.load_speech(
+            updated.signature, restarted.configuration
+        ) == (refreshed, updated)
+
+
+def test_completed_scan_superseded_before_publication(tmp_path: Path) -> None:
+    root = tmp_path / "original"
+    root.mkdir()
+    storage = tmp_path / "storage"
+    storage.mkdir()
+    first = root / "first.ast"
+    write_ast(first)
+    with make_queue() as queue:
+        installation = _installation(queue, root, storage)
+        baseline = _scan(installation)
+        selected = installation.persistence.scan_selection()
+        write_ast(first, left=42)
+        older = installation.start_scan()
+        assert queue.drain(5)
+        assert queue.snapshot(older).state == JobState.COMPLETED
+
+        write_ast(first, left=44)
+        newer = installation.start_scan()
+        with pytest.raises(ValueError):
+            installation.publish_scan(older)
+        assert installation.persistence.scan_selection() == selected
+        assert installation.persistence.load_scan(installation.configuration) == baseline
+
+        assert queue.drain(5)
+        assert queue.snapshot(newer).state == JobState.COMPLETED
+        replacement = installation.publish_scan(newer)
+        assert replacement.fingerprints != baseline.fingerprints
+        assert installation.persistence.scan_selection() != selected
+        assert installation.persistence.load_scan(installation.configuration) == replacement
