@@ -52,9 +52,9 @@ from muteinous.infrastructure.sources.scheduled import (
     source_verification_capacities,
     validate_source_plan,
 )
+from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespace
 from muteinous.models.speech import SpeechAnalysisResult, WordTiming
 from muteinous.plugins.video_games.scanning.job import (
-    ProvisionalNamespace,
     submit_scan,
     validate_scan_plan,
 )

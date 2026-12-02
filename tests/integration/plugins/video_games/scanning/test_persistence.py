@@ -11,12 +11,12 @@ from muteinous.core.speech.results import SpeechScanResult
 from muteinous.infrastructure.inference.pipeline import SpeechPlan
 from muteinous.infrastructure.jobs.queue import JobQueue, JobState
 from muteinous.infrastructure.sources.fingerprints import UnstableSourceError
+from muteinous.infrastructure.sources.paths import source_path
 from muteinous.infrastructure.storage._filesystem import StorageError
 from muteinous.infrastructure.storage.bundles import ResultStore, Selection
 from muteinous.models.source import SourceAssetId
 from muteinous.plugins.video_games.discovery import probe_installation, select_folder
 from muteinous.plugins.video_games.scanning import job as scan_job
-from muteinous.plugins.video_games.scanning.inventory import source_path
 from muteinous.plugins.video_games.scanning.persistence import InstallationPersistence
 from tests.integration.plugins.video_games.scanning.test_scan import (
     make_queue,

@@ -1,13 +1,11 @@
-"""Scheduled installation scan job and provisional namespace coordination."""
+"""Scheduled installation scan job across supported formats."""
 
 from __future__ import annotations
 
 import json
 import time
 from collections.abc import Sequence
-from dataclasses import dataclass, field
 from pathlib import Path
-from uuid import uuid4
 
 from muteinous.core.scan import AudioMetadata, ScanFailure, ScanFailureKind, ScanResult
 from muteinous.infrastructure.jobs.queue import (
@@ -24,9 +22,9 @@ from muteinous.infrastructure.sources.fingerprints import (
     new_fingerprint_buffer,
     open_stable_source,
 )
+from muteinous.infrastructure.sources.paths import ScanCancelled, source_path
 from muteinous.infrastructure.sources.scheduled import SOURCE_RESOURCES, OriginalCheck
-from muteinous.infrastructure.storage.bundles import ResultStore
-from muteinous.infrastructure.storage.scan_persistence import allocate_namespace
+from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespace
 from muteinous.models.segment import Segment
 from muteinous.models.source import SourceAssetId, SourceFingerprint
 from muteinous.plugins.video_games.formats.audio.base import AudioFormat
@@ -35,48 +33,9 @@ from muteinous.plugins.video_games.formats.errors import (
     MalformedFormat,
     UnsupportedFormat,
 )
-from muteinous.plugins.video_games.scanning.inventory import (
-    ScanCancelled,
-    enumerate_candidates,
-    source_path,
-)
+from muteinous.plugins.video_games.scanning.inventory import enumerate_candidates
 
 SCAN_BACKEND = "installation-scan"
-
-
-@dataclass(frozen=True, slots=True)
-class ProvisionalNamespace:
-    """Plugin-issued provisional namespace for one verified original context.
-
-    The caller retains this allocation across rescans of that context. No
-    automatic cross-context equivalence is established by this token.
-    """
-
-    provider: str
-    source_id: str
-    content_id: str = field(
-        default_factory=lambda: f"provisional:{uuid4()}", init=False
-    )
-
-    @classmethod
-    def for_original(
-        cls,
-        store: ResultStore,
-        provider: str,
-        source_id: str,
-        root: Path,
-        check_original: OriginalCheck,
-    ) -> ProvisionalNamespace:
-        """Restore the durable allocation for an explicitly verified context."""
-        namespace = cls(provider, source_id)
-        content_id = allocate_namespace(
-            store,
-            provider,
-            source_id,
-            is_original=lambda: check_original(provider, source_id, root) is None,
-        )
-        object.__setattr__(namespace, "content_id", content_id)
-        return namespace
 
 
 def validate_scan_plan(plan: JobPlan, check_original: OriginalCheck) -> str | None:
