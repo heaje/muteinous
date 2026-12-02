@@ -32,6 +32,7 @@ def audio_track(
     channels: int = 1,
     *,
     codec: bytes = b"mp4a",
+    encrypted_entry: bool = False,
     track_id: int = 1,
     sample_sizes: tuple[int, ...] = (1, 1, 1),
     durations: tuple[int, ...] = (1024, 1024, 800),
@@ -53,9 +54,12 @@ def audio_track(
         + struct.pack(">HHHHI", channels, 16, 0, 0, rate << 16)
         + esds
     )
+    sample_kind = b"enca" if encrypted_entry else codec
+    if encrypted_entry:
+        entry += box(b"sinf", box(b"frma", b"mp4a"))
     if codec == b"text":
         entry = bytes(6) + struct.pack(">H", 1) + bytes(8)
-    stsd = full(b"stsd", struct.pack(">I", 1) + box(codec, entry))
+    stsd = full(b"stsd", struct.pack(">I", 1) + box(sample_kind, entry))
     stts = table(
         b"stts", b"".join(struct.pack(">II", 1, n) for n in durations), len(durations)
     )
@@ -96,6 +100,7 @@ def make_mp4(
     media_bytes: bytes = b"abc",
     chapters: bool = False,
     codec: bytes = b"mp4a",
+    encrypted_entry: bool = False,
     second_audio: bool = False,
     video: bool = False,
     overlapping_samples: bool = False,
@@ -112,6 +117,7 @@ def make_mp4(
         extra_moov,
         chapters=chapters,
         codec=codec,
+        encrypted_entry=encrypted_entry,
         second_audio=second_audio,
         video=video,
         overlapping_samples=overlapping_samples,
@@ -127,6 +133,7 @@ def make_mp4(
             chapters=chapters,
             chapter_offset=offset + (0 if overlapping_samples else len(media_bytes)),
             codec=codec,
+            encrypted_entry=encrypted_entry,
             second_audio=second_audio,
             video=video,
             overlapping_samples=overlapping_samples,
@@ -142,6 +149,7 @@ def make_mp4(
         chapters=chapters,
         chapter_offset=offset + (0 if overlapping_samples else len(media_bytes)),
         codec=codec,
+        encrypted_entry=encrypted_entry,
         second_audio=second_audio,
         video=video,
         overlapping_samples=overlapping_samples,
@@ -159,12 +167,18 @@ def build_moov(
     chapters: bool = False,
     chapter_offset: int = 0,
     codec: bytes = b"mp4a",
+    encrypted_entry: bool = False,
     second_audio: bool = False,
     video: bool = False,
     overlapping_samples: bool = False,
 ) -> bytes:
     track = audio_track(
-        rate, channels, chunk_offset=offset, codec=codec, chapter_reference=chapters
+        rate,
+        channels,
+        chunk_offset=offset,
+        codec=codec,
+        encrypted_entry=encrypted_entry,
+        chapter_reference=chapters,
     )
     # Replace computed 0 stco only; the source's one-chunk table begins at fixed offset.
     stco = box(b"stco", bytes(4) + struct.pack(">II", 1, offset))
@@ -196,7 +210,22 @@ def build_moov(
             handler=b"vide",
         )
     mvhd = full(b"mvhd", struct.pack(">IIII", 0, 0, rate, 1824) + bytes(80))
-    return box(b"moov", mvhd + track + other_tracks + extra + metadata)
+    # Native metadata and chapter fixtures share the container's single udta.
+    sources = (extra, metadata)
+    udta_payload = bytearray()
+    other_metadata = bytearray()
+    for source in sources:
+        offset = 0
+        while offset < len(source):
+            size, kind = struct.unpack_from(">I4s", source, offset)
+            payload = source[offset + 8 : offset + size]
+            if kind == b"udta":
+                udta_payload.extend(payload)
+            else:
+                other_metadata.extend(source[offset : offset + size])
+            offset += size
+    udta = box(b"udta", bytes(udta_payload)) if udta_payload else b""
+    return box(b"moov", mvhd + track + other_tracks + udta + bytes(other_metadata))
 
 
 def chapter_track(offset: int) -> bytes:
