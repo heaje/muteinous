@@ -150,7 +150,7 @@ def submit_audiobook_scan(
             )
             with open_stable_source(path) as (stream, size):
                 profile = qualify(stream, size)
-                metadata = extract_metadata(stream, size)
+                metadata = extract_metadata(stream, size, profile)
             decoded_frames = decoder(
                 ffmpeg.path, path, profile, cancelled=lambda: context.cancelled
             )

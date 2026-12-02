@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import struct
+from fractions import Fraction
 from pathlib import Path
 from threading import Event
 from typing import cast
@@ -92,7 +93,7 @@ def test_scan_builds_audio_and_text_segments_without_modifying_source(
         "chapter:0": "One",
         "chapter:1": "Two",
     }
-    assert scanned.metadata.chapters[1].start == 1
+    assert scanned.metadata.chapters[1].start == Fraction(1, 50)
     assert scanned.metadata.artwork
     assert result.audio["audio"].pcm.channels == 1
     asset = SourceAssetId("book.m4b")

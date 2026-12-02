@@ -42,7 +42,9 @@ def parse_tool_identity(
         if flag in {"gpl", "version3", "nonfree"}
     )
     aac = any(
-        re.match(r"^\s*A.{5}\s+.*\baac\b", line, re.IGNORECASE)
+        (match := re.match(r"^\s*(\S{6})\s+(\S+)\s+", line))
+        and match.group(1)[0].casefold() == "a"
+        and match.group(2) == "aac"
         for line in decoders_text.splitlines()
     )
     return ToolIdentity(path, sha256, version, config, flags, aac)

@@ -27,6 +27,8 @@ def count_decoded_frames(
         "-v",
         "error",
         "-xerror",
+        "-c:a",
+        "aac",
         "-i",
         str(source),
         "-map",
