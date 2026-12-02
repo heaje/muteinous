@@ -375,7 +375,7 @@ Acceptance: the maintainer accepted this evidence and the selections above on 20
 
 ## AB3 (#71) scan integration
 
-AB3 implements a read-only scheduled scan, explicit FFmpeg identity/capability inspection, bounded native MP4 qualification and decoded-frame counting. PR #88 merged the original implementation on 2026-12-02 as `7dd3b8b`; corrective changes are in [PR #90](https://github.com/heaje/muteinous/pull/90). The supported profile parses AAC-LC AudioSpecificConfig (ASC; 44.1/48 kHz, mono/stereo, GASpecificConfig flags 0; either exactly two bytes or two bytes followed by `56 e5 00`, FFmpeg 9.1's explicit sync-extension 0x2B7 / extension type 5 / sbrPresentFlag 0). Other extensions, including `56 e5 80`, are refused. `Profile.rate`/channels derive from ASC; the `mp4a` sample-entry rate/channelcount and audio `mdhd` timescale must agree; sample-entry version is 0. Chapter starts use exact fractions and may not exceed presentation duration (a start exactly at the end is allowed); the chapter-track edit list is absent or one entry with media_time 0 and rate 1.0. Artwork is at most one `covr` item with exactly one nonempty data atom, JPEG/PNG type flag 13/14 and matching payload signature (type identification only, no decoding). Decoder capability is the decoder named exactly `aac`, and decode argv pins `-c:a aac`. This remains a PoC-only import of video-game scan helpers; promotion is tracked in [#86](https://github.com/heaje/muteinous/issues/86).
+AB3 implements a read-only scheduled scan, explicit FFmpeg identity/capability inspection, bounded native MP4 qualification and decoded-frame counting. PR #88 merged the original implementation on 2026-12-02 as `7dd3b8b`; corrective changes are in [PR #90](https://github.com/heaje/muteinous/pull/90). The supported profile parses AAC-LC AudioSpecificConfig (ASC; 44.1/48 kHz, mono/stereo, GASpecificConfig flags 0; either exactly two bytes or two bytes followed by `56 e5 00`, FFmpeg 9.1's explicit sync-extension 0x2B7 / extension type 5 / sbrPresentFlag 0). Other extensions, including `56 e5 80`, are refused. The ASC is authoritative for rate and channels; the sample-entry rate and the audio mdhd timescale must agree with the ASC rate; the sample-entry channelcount is advisory and ignored. Sample-entry version is 0. Chapter starts use exact fractions and may not exceed presentation duration (a start exactly at the end is allowed); the chapter-track edit list is absent or one entry with media_time 0 and rate 1.0. Artwork is at most one `covr` item with exactly one nonempty data atom, JPEG/PNG type flag 13/14 and matching payload signature (type identification only, no decoding). Decoder capability is the decoder named exactly `aac`, and decode argv pins `-c:a aac`. This remains a PoC-only import of video-game scan helpers; promotion is tracked in [#86](https://github.com/heaje/muteinous/issues/86).
 
 Merging PR #88 or PR #90 is not by itself AB3 acceptance, milestone, production or release acceptance; acceptance of AB3 and the closure of Issue #71 are maintainer decisions recorded on [Issue #71](https://github.com/heaje/muteinous/issues/71).
 
@@ -456,7 +456,7 @@ here; see
 
 | Finding | Disposition | Correction in PR #90 | Evidence pointer |
 | --- | --- | --- | --- |
-| R01 | Confirmed but narrowed: the native ASC representation was not established before this correction; falsified rate alone was not reproduced as accepted by old `qualify` end to end. With presentation frames held equal, it accepted a 48 kHz profile while decoded count refused on an incidental 11-frame discrepancy (88,189 vs 88,200). | Parse AAC-LC ASC (44.1/48 kHz, mono/stereo, flags 0; exactly 2 bytes or 2 bytes plus `56 e5 00`); derive `Profile.rate`/channels from it and require sample-entry rate/channelcount and audio `mdhd` timescale to agree. | [container tests](../../tests/unit/plugins/audiobooks/test_container.py); [real-tool check](../audiobook_scan/real_tool_check.py) |
+| R01 | Confirmed but narrowed: the native ASC representation was not established before this correction; falsified rate alone was not reproduced as accepted by old `qualify` end to end. With presentation frames held equal, it accepted a 48 kHz profile while decoded count refused on an incidental 11-frame discrepancy (88,189 vs 88,200). | Parse AAC-LC ASC (44.1/48 kHz, mono/stereo, flags 0; exactly 2 bytes or 2 bytes plus `56 e5 00`); derive `Profile.rate`/channels from it; require the sample-entry rate and audio `mdhd` timescale to agree with ASC rate; ignore the advisory sample-entry channelcount. | [container tests](../../tests/unit/plugins/audiobooks/test_container.py); [real-tool check](../audiobook_scan/real_tool_check.py) |
 | R02 | Confirmed: the synthetic unit fixture declared 1,824 presentation frames (~0.041 s at 44.1 kHz) yet placed a chapter at 1 s. Separately, the real FFmpeg 0.5 s specimen with chapters at 0 s and 1 s was accepted by the old code. | Compare chapter starts with presentation duration using exact fractions; require chapter-track edit list absent or one identity entry. Chapter counts/starts are reconciled separately under R04. | [container tests](../../tests/unit/plugins/audiobooks/test_container.py) |
 | R03 | Partially confirmed (artwork). | Allow at most one `covr` item with exactly one nonempty `data` atom; require type flag 13 (JPEG) or 14 (PNG), with payload starting with the matching signature (type identification only, no decoding); use real PNG/JPEG test payloads. | [container tests](../../tests/unit/plugins/audiobooks/test_container.py) |
 | R04 | Confirmed. | Bound chapter table header counts to 255 before row expansion at both call sites; reconcile chapter count and start positions before reading any chapter text sample. | [container tests](../../tests/unit/plugins/audiobooks/test_container.py) |
@@ -467,11 +467,14 @@ The earlier 855-test local result belongs to predecessor
 (`e2bf826`, code-identical to PR #88 head `15385dd`) and Windows CI result are
 distinct evidence.
 
-Decisions made without explicit maintainer guidance; their disposition is
-recorded on PR #90/Issue #71: ASC is authoritative and declarations must agree;
-chapter exactly at presentation end is not refused; artwork payload signature
-must agree with its type flag (not stated by D172/AB2); decoder capability is
-limited to `aac`.
+Four decisions were made without explicit guidance in the first instance;
+maintainer-confirmed 2026-12-02 (recorded in this session's decision; details on
+PR #90), with decision 1 amended to ignore the sample-entry channelcount and
+decisions 2–4 confirmed as built: (1) the ASC is authoritative for rate and
+channels; the sample-entry rate and the audio mdhd timescale must agree with
+the ASC rate; the sample-entry channelcount is advisory and ignored; (2) a
+chapter exactly at presentation end is allowed; (3) artwork payload signature
+must match its type flag; (4) decoder capability is limited to `aac`.
 
 Merging PR #88 or PR #90 is not by itself AB3 acceptance, milestone, production
 or release acceptance; acceptance of AB3 and the closure of Issue #71 are

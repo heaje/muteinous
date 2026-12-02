@@ -118,42 +118,36 @@ def test_qualifies_ffmpeg_aac_lc_backward_compatible_extension() -> None:
     assert (profile.rate, profile.channels) == (44100, 1)
 
 
+@pytest.mark.portable
+@pytest.mark.parametrize(("asc_channels", "entry_channels"), [(1, 2), (2, 1)])
+def test_sample_entry_channelcount_is_advisory(
+    asc_channels: int, entry_channels: int
+) -> None:
+    source = make_mp4(channels=asc_channels, sample_entry_channels=entry_channels)
+    profile = qualify(BytesIO(source), len(source))
+    assert profile.channels == asc_channels
+
+
+@pytest.mark.portable
 @pytest.mark.parametrize(
-    ("kwargs", "error", "message"),
+    ("kwargs", "message"),
     [
         (
-            {
-                "rate": 48000,
-                "sample_entry_rate": 48000,
-                "asc": b"\x12\x08",
-            },
-            MalformedFormat,
+            {"rate": 48000, "sample_entry_rate": 48000, "asc": b"\x12\x08"},
             "sample-entry rate disagrees",
         ),
         (
-            {"sample_entry_channels": 2},
-            MalformedFormat,
-            "channel declaration disagrees",
-        ),
-        (
-            {"asc": b"\x12\x10"},
-            MalformedFormat,
-            "channel declaration disagrees",
-        ),
-        (
             {"audio_mdhd_payload": struct.pack(">IIIIHH", 0, 0, 48000, 2848, 0, 0)},
-            MalformedFormat,
             "media timescale disagrees",
         ),
     ],
-    ids=("sample-rate", "declared-stereo", "asc-stereo", "media-timescale"),
+    ids=("sample-rate", "media-timescale"),
 )
-@pytest.mark.portable
-def test_refuses_contradictory_aac_declarations(
-    kwargs: dict[str, object], error: type[Exception], message: str
+def test_refuses_contradictory_aac_rate_declarations(
+    kwargs: dict[str, object], message: str
 ) -> None:
     source = make_mp4(**kwargs)  # type: ignore[arg-type]
-    with pytest.raises(error, match=message):
+    with pytest.raises(MalformedFormat, match=message):
         qualify(BytesIO(source), len(source))
 
 

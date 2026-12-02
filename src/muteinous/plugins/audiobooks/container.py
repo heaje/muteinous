@@ -362,7 +362,7 @@ def _qualify(stream: BinaryIO, size: int) -> Profile:
     if movie_scale == 0:
         raise MalformedFormat("zero movie timescale")
     tracks = [payload for kind, payload, _ in moov_boxes if kind == b"trak"]
-    audio: list[tuple[bytes, bytes, bytes, _AACProfile, int, int]] = []
+    audio: list[tuple[bytes, bytes, bytes, _AACProfile, int]] = []
     text_track_count = 0
     for track in tracks:
         mdia = _children(track, b"mdia")
@@ -392,15 +392,13 @@ def _qualify(stream: BinaryIO, size: int) -> Profile:
             child_boxes = _box_list(entry[28:])
             if any(kind in (b"sinf", b"enca", b"encv") for kind, _, _ in child_boxes):
                 raise UnsupportedFormat("encrypted sample entry")
-            declared_channels = struct.unpack_from(">H", entry, 16)[0]
+            # The mp4a sample-entry channelcount is advisory; ASC is authoritative.
             declared_rate = struct.unpack_from(">I", entry, 24)[0] >> 16
             esds = _children(entry[28:], b"esds")
             if esds is None:
                 raise MalformedFormat("missing AAC esds")
             profile = _aac_profile(esds[1])
-            audio.append(
-                (track, mdia[1], stbl[1], profile, declared_rate, declared_channels)
-            )
+            audio.append((track, mdia[1], stbl[1], profile, declared_rate))
         elif handler == b"text":
             # The separately validated QuickTime chapter track is permitted.
             text_track_count += 1
@@ -443,7 +441,6 @@ def _qualify(stream: BinaryIO, size: int) -> Profile:
         audio_stbl,
         profile,
         declared_rate,
-        declared_channels,
     ) = audio[0]
     mdhd = _children(audio_mdia, b"mdhd")
     if mdhd is None or not mdhd[1]:
@@ -460,16 +457,10 @@ def _qualify(stream: BinaryIO, size: int) -> Profile:
     ordered = sorted(all_extents)
     if any(a + size_a > b for (a, size_a), (b, _) in zip(ordered, ordered[1:])):
         raise MalformedFormat("sample extents overlap")
-    if declared_channels not in (1, 2):
-        raise UnsupportedFormat("unsupported AAC rate or channel count")
     if declared_rate not in (44100, 48000):
         raise UnsupportedFormat("unsupported AAC rate or channel count")
     if media_scale not in (44100, 48000):
         raise UnsupportedFormat("unsupported AAC media timescale")
-    if declared_channels != profile.channels:
-        raise MalformedFormat(
-            "AAC channel declaration disagrees with AudioSpecificConfig"
-        )
     if declared_rate != profile.rate:
         raise MalformedFormat(
             "AAC sample-entry rate disagrees with AudioSpecificConfig"
