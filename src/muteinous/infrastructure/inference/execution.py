@@ -8,9 +8,10 @@ import subprocess
 import threading
 import time
 from collections.abc import Callable, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import IO
+from typing import IO, Iterator
 
 Cancelled = Callable[[], bool]
 
@@ -24,6 +25,16 @@ class ExecutionOutcome:
     stdout: bytes
     stderr: bytes
     stdout_truncated: bool
+    stderr_truncated: bool
+
+
+@dataclass(frozen=True, slots=True)
+class StreamExecutionOutcome:
+    exit_code: int | None
+    cancelled: bool
+    timed_out: bool
+    launch_error: str | None
+    stderr: bytes
     stderr_truncated: bool
 
 
@@ -41,6 +52,151 @@ class _Capture:
                 self.data.extend(chunk[:remaining])
             if len(chunk) > remaining:
                 self.truncated = True
+
+
+class _StreamingProcess:
+    def __init__(
+        self,
+        process: subprocess.Popen[bytes],
+        *,
+        cancelled: Cancelled,
+        block_size: int,
+        timeout: float | None,
+        stderr_limit: int,
+    ) -> None:
+        assert process.stdout is not None and process.stderr is not None
+        self.process = process
+        self.stdout = process.stdout
+        self.stderr = _Capture(process.stderr, stderr_limit)
+        self.block_size = block_size
+        self.started = time.monotonic()
+        self.cancelled_check = cancelled
+        self.stop_event = threading.Event()
+        self.finished = False
+        self.stdout_exhausted = False
+        self.cancelled = False
+        self.timed_out = False
+        self.outcome: StreamExecutionOutcome | None = None
+        self.stderr_reader = threading.Thread(target=self.stderr.read, daemon=True)
+        self.watchdog = threading.Thread(
+            target=self._watch,
+            args=(timeout,),
+            daemon=True,
+        )
+        self.stderr_reader.start()
+        self.watchdog.start()
+
+    def _watch(self, timeout: float | None) -> None:
+        while not self.stop_event.wait(0.02) and self.process.poll() is None:
+            if self.cancelled_check():
+                self.cancelled = True
+                _stop_process_tree(self.process)
+                return
+            if timeout is not None and time.monotonic() - self.started >= timeout:
+                self.timed_out = True
+                _stop_process_tree(self.process)
+                return
+
+    def blocks(self) -> Iterator[bytes]:
+        exhausted = False
+        try:
+            while block := self.stdout.read(self.block_size):
+                yield block
+            exhausted = True
+            self.stdout_exhausted = True
+        finally:
+            self.stdout_exhausted = exhausted
+            self.close()
+
+    def close(self) -> None:
+        if self.finished:
+            return
+        # Closing before stdout reaches EOF is an explicit early stop.
+        if self.process.poll() is None and not self.stdout_exhausted:
+            _stop_process_tree(self.process)
+        self.stop_event.set()
+        self.process.wait()
+        self.watchdog.join()
+        self.stdout.close()
+        self.stderr_reader.join()
+        self.outcome = StreamExecutionOutcome(
+            self.process.returncode,
+            self.cancelled,
+            self.timed_out,
+            None,
+            bytes(self.stderr.data),
+            self.stderr.truncated,
+        )
+        self.finished = True
+
+
+@contextmanager
+def stream_process(
+    argv: Sequence[str],
+    *,
+    cwd: Path,
+    cancelled: Cancelled = lambda: False,
+    block_size: int,
+    timeout: float | None = None,
+    stderr_limit: int = 1024 * 1024,
+) -> Iterator[_StreamingProcess | _FailedStreamingProcess]:
+    """Yield bounded stdout blocks while draining and capping stderr."""
+    if (
+        not argv
+        or not all(isinstance(part, str) and part for part in argv)
+        or type(block_size) is not int
+        or block_size <= 0
+        or type(stderr_limit) is not int
+        or stderr_limit < 0
+        or (timeout is not None and (timeout <= 0 or not float(timeout) < float("inf")))
+    ):
+        raise ValueError("Invalid process execution arguments")
+    try:
+        if os.name == "nt":
+            process = subprocess.Popen(
+                list(argv),
+                cwd=cwd,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                shell=False,
+                creationflags=subprocess.CREATE_NEW_PROCESS_GROUP,
+            )
+        else:
+            process = subprocess.Popen(
+                list(argv),
+                cwd=cwd,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                shell=False,
+                start_new_session=True,
+            )
+    except OSError as exc:
+        yield _FailedStreamingProcess(str(exc))
+        return
+    runner = _StreamingProcess(
+        process,
+        cancelled=cancelled,
+        block_size=block_size,
+        timeout=timeout,
+        stderr_limit=stderr_limit,
+    )
+    try:
+        yield runner
+    finally:
+        runner.close()
+
+
+class _FailedStreamingProcess:
+    def __init__(self, error: str) -> None:
+        self.outcome = StreamExecutionOutcome(None, False, False, error, b"", False)
+
+    def blocks(self) -> Iterator[bytes]:
+        return iter(())
+
+    def close(self) -> None:
+        pass
 
 
 def run_process(
