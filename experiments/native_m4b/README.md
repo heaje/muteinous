@@ -382,8 +382,10 @@ AB3 implements a read-only scheduled scan, explicit FFmpeg identity/capability i
 Executed with the already-installed FFmpeg 9.1 Gyan full_build static executable; no acquisition or private input. Exact command:
 
 ```powershell
-cmd /c "set PYTHONPATH=src&& .venv\Scripts\python.exe experiments/audiobook_scan/real_tool_check.py C:\Users\corey\AppData\Local\Microsoft\WinGet\Packages\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\ffmpeg-9.1-full_build\bin\ffmpeg.exe"
+cmd /c "set PYTHONPATH=src&& .venv\Scripts\python.exe experiments/audiobook_scan/real_tool_check.py <path-to-ffmpeg.exe>"
 ```
+
+The tool actually used was the Gyan FFmpeg 9.1 full_build recorded above.
 
 Tool identity printed by `identify_tool`: version banner `ffmpeg version 9.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers`; executable SHA-256 `3ab4a9c404504ebff6662d6a48661db952f88ee7fb7d5949a711cad7a763b2cf`; configuration flags include `--enable-gpl --enable-version3 --enable-static` (the full configuration line is recorded by the command output). This is a GPL/version3 build and local identity evidence only, not a tool-selection or redistribution decision.
 
