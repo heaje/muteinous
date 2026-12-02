@@ -240,9 +240,7 @@ def main() -> None:
             rich=True,
         )
         _describe_scan("mono_no_metadata", mono, tool)
-        rich_scan = _describe_scan(
-            "stereo_chapters_cover", rich, tool, allow_refusal=True
-        )
+        rich_scan = _describe_scan("stereo_chapters_cover", rich, tool)
         expected_texts = {
             "field:©nam": "Title e\u0301  \U0001d11e",
             "field:desc": "Description e\u0301  \U0001d11e",
@@ -250,17 +248,18 @@ def main() -> None:
             "chapter:0": "Opening",
             "chapter:1": "Closing",
         }
-        if rich_scan is not None:
-            if dict(rich_scan.texts) != expected_texts:
-                raise AssertionError(
-                    f"Unexpected exact metadata text: {dict(rich_scan.texts)!r}"
-                )
-            if [
-                (chapter.title, chapter.start) for chapter in rich_scan.metadata.chapters
-            ] != [("Opening", 0), ("Closing", 4)]:
-                raise AssertionError("Unexpected chapters")
-            if not rich_scan.metadata.artwork:
-                raise AssertionError("Expected attached cover artwork")
+        if rich_scan is None:
+            raise AssertionError("Expected rich stereo scan")
+        if dict(rich_scan.texts) != expected_texts:
+            raise AssertionError(
+                f"Unexpected exact metadata text: {dict(rich_scan.texts)!r}"
+            )
+        if [
+            (chapter.title, chapter.start) for chapter in rich_scan.metadata.chapters
+        ] != [("Opening", 0), ("Closing", 4)]:
+            raise AssertionError("Unexpected chapters")
+        if not rich_scan.metadata.artwork:
+            raise AssertionError("Expected attached cover artwork")
 
         truncated = directory / "truncated.m4b"
         truncated.write_bytes(mono.read_bytes()[:-1])

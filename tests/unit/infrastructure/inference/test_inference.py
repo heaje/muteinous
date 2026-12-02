@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import hashlib
-import os
 import sys
 import time
 from collections.abc import Callable
@@ -10,6 +9,7 @@ from pathlib import Path
 from typing import BinaryIO
 from urllib.parse import urlsplit
 
+import psutil  # type: ignore[import-untyped]
 import pytest
 
 from muteinous.infrastructure.inference.devices import (
@@ -352,8 +352,7 @@ def test_stream_process_early_close_stops_and_reaps_child(tmp_path: Path) -> Non
             break
     assert process.outcome is not None and process.outcome.exit_code is not None
     pid = int(pid_file.read_text())
-    with pytest.raises(OSError):
-        os.kill(pid, 0)
+    assert not psutil.pid_exists(pid)
 
 
 @pytest.mark.portable

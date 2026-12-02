@@ -187,14 +187,21 @@ def test_scan_refusals_return_failures_without_modifying_source(
     assert source.stat().st_mtime_ns == before.st_mtime_ns
 
 
-def test_decoder_mismatch_is_malformed_failure_without_segments(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("offset", "complete"),
+    [(-1, False), (1023, True), (1024, False)],
+    ids=("below-presentation", "max-padding-accepted", "padding-too-large"),
+)
+def test_decoded_frame_count_bounds(
+    tmp_path: Path, offset: int, complete: bool
+) -> None:
     source = tmp_path / "bad.m4b"
     source.write_bytes(make_mp4())
 
     def mismatch(
         ffmpeg: Path, selected: Path, profile: Profile, *, cancelled: object
     ) -> int:
-        return profile.presentation_frames - 1
+        return profile.presentation_frames + offset
 
     queue = make_queue()
     try:
@@ -210,12 +217,48 @@ def test_decoder_mismatch_is_malformed_failure_without_segments(tmp_path: Path) 
         scanned = cast(AudiobookScan, queue.snapshot(job).result)
     finally:
         queue.close()
-    assert not scanned.result.complete
+    assert scanned.result.complete is complete
+    if complete:
+        assert scanned.result.segments
+        assert not scanned.result.failures
+    else:
+        assert not scanned.result.segments
+        assert (
+            scanned.result.failures[SourceAssetId("bad.m4b")].kind
+            == ScanFailureKind.MALFORMED
+        )
+
+
+def test_source_changed_during_decode_is_unstable_without_segments(
+    tmp_path: Path,
+) -> None:
+    source = tmp_path / "changed.m4b"
+    source.write_bytes(make_mp4())
+
+    def mutate(
+        ffmpeg: Path, selected: Path, profile: Profile, *, cancelled: object
+    ) -> int:
+        with selected.open("ab") as target:
+            target.write(b"changed")
+        return profile.presentation_frames
+
+    queue = make_queue()
+    try:
+        job = submit_audiobook_scan(
+            queue,
+            namespace=ProvisionalNamespace("audiobooks", "original"),
+            path=source,
+            check_original=known_original,
+            ffmpeg=fake_tool(),
+            decoder=mutate,
+        )
+        assert queue.drain(5)
+        scanned = cast(AudiobookScan, queue.snapshot(job).result)
+    finally:
+        queue.close()
+    failure = scanned.result.failures[SourceAssetId(source.name)]
+    assert failure.kind == ScanFailureKind.UNSTABLE
     assert not scanned.result.segments
-    assert (
-        scanned.result.failures[SourceAssetId("bad.m4b")].kind
-        == ScanFailureKind.MALFORMED
-    )
 
 
 def test_original_refusal_prevents_scan(tmp_path: Path) -> None:

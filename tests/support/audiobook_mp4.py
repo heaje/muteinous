@@ -42,6 +42,7 @@ def audio_track(
     edit_frames: int = 1824,
     edit_time: int = 1024,
     chapter_reference: bool = False,
+    mdhd_payload: bytes | None = None,
 ) -> bytes:
     config = descriptor(5, bytes(((2 << 3) | 4, 0x10)))  # AAC-LC, 44.1 kHz, mono
     decoder = descriptor(4, bytes((0x40, 0x15)) + bytes(11) + config)
@@ -74,7 +75,12 @@ def audio_track(
     stbl = box(b"stbl", stsd + stts + stsc + stsz + stco)
     minf = box(b"minf", stbl)
     handler = handler or (b"soun" if media else b"text")
-    mdhd = full(b"mdhd", struct.pack(">IIIIHH", 0, 0, rate, sum(durations), 0, 0))
+    mdhd = full(
+        b"mdhd",
+        mdhd_payload
+        if mdhd_payload is not None
+        else struct.pack(">IIIIHH", 0, 0, rate, sum(durations), 0, 0),
+    )
     hdlr = full(b"hdlr", bytes(4) + handler + bytes(12))
     mdia = box(b"mdia", mdhd + hdlr + minf)
     tkhd = full(
@@ -96,11 +102,15 @@ def make_mp4(
     layout_name: str = "moov-last",
     metadata: bytes = b"",
     extra_moov: bytes = b"",
-    freeform: bool = True,
     media_bytes: bytes = b"abc",
     chapters: bool = False,
     chapter_encd: bool = True,
     chapter_trailer: bytes | None = None,
+    mvhd_payload: bytes | None = None,
+    audio_mdhd_payload: bytes | None = None,
+    chapter_mdhd_payload: bytes | None = None,
+    chapter_tkhd_payload: bytes | None = None,
+    chapter_chpl: bool = True,
     codec: bytes = b"mp4a",
     encrypted_entry: bool = False,
     second_audio: bool = False,
@@ -130,6 +140,11 @@ def make_mp4(
         extra_moov,
         chapters=chapters,
         chapter_sample_sizes=chapter_sample_sizes,
+        mvhd_payload=mvhd_payload,
+        audio_mdhd_payload=audio_mdhd_payload,
+        chapter_mdhd_payload=chapter_mdhd_payload,
+        chapter_tkhd_payload=chapter_tkhd_payload,
+        chapter_chpl=chapter_chpl,
         codec=codec,
         encrypted_entry=encrypted_entry,
         second_audio=second_audio,
@@ -147,6 +162,11 @@ def make_mp4(
             chapters=chapters,
             chapter_offset=offset + (0 if overlapping_samples else len(media_bytes)),
             chapter_sample_sizes=chapter_sample_sizes,
+            mvhd_payload=mvhd_payload,
+            audio_mdhd_payload=audio_mdhd_payload,
+            chapter_mdhd_payload=chapter_mdhd_payload,
+            chapter_tkhd_payload=chapter_tkhd_payload,
+            chapter_chpl=chapter_chpl,
             codec=codec,
             encrypted_entry=encrypted_entry,
             second_audio=second_audio,
@@ -164,6 +184,11 @@ def make_mp4(
         chapters=chapters,
         chapter_offset=offset + (0 if overlapping_samples else len(media_bytes)),
         chapter_sample_sizes=chapter_sample_sizes,
+        mvhd_payload=mvhd_payload,
+        audio_mdhd_payload=audio_mdhd_payload,
+        chapter_mdhd_payload=chapter_mdhd_payload,
+        chapter_tkhd_payload=chapter_tkhd_payload,
+        chapter_chpl=chapter_chpl,
         codec=codec,
         encrypted_entry=encrypted_entry,
         second_audio=second_audio,
@@ -183,6 +208,11 @@ def build_moov(
     chapters: bool = False,
     chapter_offset: int = 0,
     chapter_sample_sizes: tuple[int, int] = (5, 5),
+    mvhd_payload: bytes | None = None,
+    audio_mdhd_payload: bytes | None = None,
+    chapter_mdhd_payload: bytes | None = None,
+    chapter_tkhd_payload: bytes | None = None,
+    chapter_chpl: bool = True,
     codec: bytes = b"mp4a",
     encrypted_entry: bool = False,
     second_audio: bool = False,
@@ -196,6 +226,7 @@ def build_moov(
         codec=codec,
         encrypted_entry=encrypted_entry,
         chapter_reference=chapters,
+        mdhd_payload=audio_mdhd_payload,
     )
     # Replace computed 0 stco only; the source's one-chunk table begins at fixed offset.
     stco = box(b"stco", bytes(4) + struct.pack(">II", 1, offset))
@@ -203,7 +234,12 @@ def build_moov(
     track = track.replace(box(b"stco", bytes(4) + struct.pack(">II", 1, 0)), stco)
     other_tracks = b""
     if chapters:
-        other_tracks = chapter_track(chapter_offset, chapter_sample_sizes)
+        other_tracks = chapter_track(
+            chapter_offset,
+            chapter_sample_sizes,
+            mdhd_payload=chapter_mdhd_payload,
+            tkhd_payload=chapter_tkhd_payload,
+        )
         chpl = box(
             b"chpl",
             bytes((1, 0, 0, 0, 0, 0, 0, 0, 2))
@@ -214,7 +250,8 @@ def build_moov(
             + bytes((3,))
             + b"Two",
         )
-        extra += box(b"udta", chpl)
+        if chapter_chpl:
+            extra += box(b"udta", chpl)
     if second_audio:
         other_tracks += audio_track(rate, channels, track_id=3, chunk_offset=offset)
     if video:
@@ -226,7 +263,12 @@ def build_moov(
             media=False,
             handler=b"vide",
         )
-    mvhd = full(b"mvhd", struct.pack(">IIII", 0, 0, rate, 1824) + bytes(80))
+    mvhd = full(
+        b"mvhd",
+        mvhd_payload
+        if mvhd_payload is not None
+        else struct.pack(">IIII", 0, 0, rate, 1824) + bytes(80),
+    )
     # Native metadata and chapter fixtures share the container's single udta.
     sources = (extra, metadata)
     udta_payload = bytearray()
@@ -245,7 +287,13 @@ def build_moov(
     return box(b"moov", mvhd + track + other_tracks + udta + bytes(other_metadata))
 
 
-def chapter_track(offset: int, sample_sizes: tuple[int, int] = (5, 5)) -> bytes:
+def chapter_track(
+    offset: int,
+    sample_sizes: tuple[int, int] = (5, 5),
+    *,
+    mdhd_payload: bytes | None = None,
+    tkhd_payload: bytes | None = None,
+) -> bytes:
     entry = box(b"text", bytes(16))
     stsd = full(b"stsd", struct.pack(">I", 1) + entry)
     stts = table(b"stts", struct.pack(">IIII", 1, 1, 1, 1), 2)
@@ -256,10 +304,20 @@ def chapter_track(offset: int, sample_sizes: tuple[int, int] = (5, 5)) -> bytes:
     )
     stco = table(b"stco", struct.pack(">I", offset), 1)
     stbl = box(b"stbl", stsd + stts + stsc + stsz + stco)
-    mdhd = full(b"mdhd", struct.pack(">IIIIHH", 0, 0, 1, 2, 0, 0))
+    mdhd = full(
+        b"mdhd",
+        mdhd_payload
+        if mdhd_payload is not None
+        else struct.pack(">IIIIHH", 0, 0, 1, 2, 0, 0),
+    )
     hdlr = full(b"hdlr", bytes(4) + b"text" + bytes(12))
     mdia = box(b"mdia", mdhd + hdlr + box(b"minf", stbl))
-    tkhd = full(b"tkhd", struct.pack(">IIIII", 0, 0, 2, 0, 0) + bytes(24))
+    tkhd = full(
+        b"tkhd",
+        tkhd_payload
+        if tkhd_payload is not None
+        else struct.pack(">IIIII", 0, 0, 2, 0, 0) + bytes(24),
+    )
     return box(b"trak", tkhd + mdia)
 
 
@@ -269,10 +327,29 @@ def text_item(kind: bytes, text: str, *, data_type: int = 1) -> bytes:
     )
 
 
-def metadata_atoms(*, duplicate: bool = False, cover: bool = False) -> bytes:
+def metadata_atoms(
+    *, duplicate: bool = False, cover: bool = False, all_eligible: bool = False
+) -> bytes:
     values = text_item(b"\xa9nam", "cafe\u0301  \U0001d11e") + text_item(
         b"\xa9alb", "not eligible"
     )
+    if all_eligible:
+        text = "cafe\u0301  \U0001d11e"
+        values += text_item(b"desc", text) + text_item(b"ldes", text)
+        values += text_item(b"\xa9cmt", text)
+        values += box(
+            b"----",
+            box(b"mean", bytes(4) + b"com.apple.iTunes")
+            + box(b"name", bytes(4) + b"SERIES")
+            + box(b"data", struct.pack(">II", 1, 0) + text.encode("utf-8")),
+        )
+        values += box(
+            b"----",
+            box(b"mean", bytes(4) + b"com.apple.iTunes")
+            + box(b"name", bytes(4) + b"SUBTITLE")
+            + box(b"data", struct.pack(">II", 1, 0) + text.encode("utf-8")),
+        )
+        values += text_item(b"\xa9xyz", "not eligible")
     if duplicate:
         values += text_item(b"\xa9nam", "duplicate")
     if cover:

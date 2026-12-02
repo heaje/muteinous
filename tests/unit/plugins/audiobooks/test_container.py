@@ -46,6 +46,20 @@ def test_extracts_only_exact_eligible_utf8_metadata() -> None:
     assert record.artwork == ()
 
 
+def test_extracts_all_six_eligible_metadata_keys_and_excludes_others() -> None:
+    source = make_mp4(metadata=metadata_atoms(all_eligible=True))
+    record = extract_metadata(BytesIO(source), len(source))
+    expected = "cafe\u0301  \U0001d11e"
+    assert [(field.native_key, field.text) for field in record.fields] == [
+        ("©nam", expected),
+        ("desc", expected),
+        ("ldes", expected),
+        ("©cmt", expected),
+        ("----:com.apple.iTunes:SERIES", expected),
+        ("----:com.apple.iTunes:SUBTITLE", expected),
+    ]
+
+
 def test_artwork_is_returned_as_an_offset_record_not_text() -> None:
     source = make_mp4(metadata=metadata_atoms(cover=True))
     record = extract_metadata(BytesIO(source), len(source))
@@ -102,6 +116,55 @@ def test_chapter_text_length_cannot_exceed_sample() -> None:
     source = make_mp4(chapters=True).replace(b"\x00\x03One", b"\x00\xffOne", 1)
     with pytest.raises(MalformedFormat, match="chapter text length prefix"):
         extract_metadata(BytesIO(source), len(source))
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "operation"),
+    [
+        ({"mvhd_payload": b""}, "qualify"),
+        ({"audio_mdhd_payload": b""}, "qualify"),
+        ({"chapters": True, "chapter_tkhd_payload": b""}, "metadata"),
+        ({"chapters": True, "chapter_mdhd_payload": b""}, "metadata"),
+    ],
+    ids=("mvhd", "mdhd", "tkhd", "chapter-mdhd"),
+)
+def test_truncated_time_and_track_header_bodies_are_malformed(
+    kwargs: dict[str, object], operation: str
+) -> None:
+    source = make_mp4(**kwargs)  # type: ignore[arg-type]
+    with pytest.raises(MalformedFormat):
+        if operation == "qualify":
+            qualify(BytesIO(source), len(source))
+        else:
+            extract_metadata(BytesIO(source), len(source))
+
+
+def test_oversized_chapter_sample_is_rejected_before_sample_read() -> None:
+    trailer = bytes(0xFFFF + 13)
+    source = make_mp4(chapters=True, chapter_trailer=trailer)
+    mdat_start = source.index(b"mdat") + 4
+    chapter_start = mdat_start + 3
+
+    class ReadGuard(BytesIO):
+        def read(self, size: int | None = -1) -> bytes:
+            if self.tell() == chapter_start:
+                raise AssertionError("oversized chapter sample was read")
+            return super().read(size)
+
+    with pytest.raises(MalformedFormat, match="sample size"):
+        extract_metadata(ReadGuard(source), len(source))
+
+
+def test_chapter_text_track_without_udta_is_refused_but_no_track_is_valid() -> None:
+    source = make_mp4(chapters=True, chapter_chpl=False)
+    with pytest.raises(UnsupportedFormat, match="representations are incomplete"):
+        extract_metadata(BytesIO(source), len(source))
+
+    source_without_chapter_track = make_mp4()
+    records = extract_metadata(
+        BytesIO(source_without_chapter_track), len(source_without_chapter_track)
+    )
+    assert records.chapters == ()
 
 
 def test_disagreeing_chapter_representations_are_refused() -> None:

@@ -142,6 +142,7 @@ def submit_audiobook_scan(
             if not ffmpeg.aac_decoder:
                 raise ToolUnavailable("Selected tool has no AAC decoder")
             source_path(root, relative)
+            before_fingerprint = path.stat()
             fingerprint = fingerprint_file(
                 path,
                 cancelled=lambda: context.cancelled,
@@ -153,6 +154,20 @@ def submit_audiobook_scan(
             decoded_frames = decoder(
                 ffmpeg.path, path, profile, cancelled=lambda: context.cancelled
             )
+            try:
+                after_decode = path.stat()
+            except OSError as error:
+                raise UnstableSourceError("Source path changed during scan") from error
+            if (
+                before_fingerprint.st_size != after_decode.st_size
+                or before_fingerprint.st_mtime_ns != after_decode.st_mtime_ns
+                or (
+                    before_fingerprint.st_ino
+                    and after_decode.st_ino
+                    and before_fingerprint.st_ino != after_decode.st_ino
+                )
+            ):
+                raise UnstableSourceError("Source changed during scan")
             if not (
                 profile.presentation_frames
                 <= decoded_frames

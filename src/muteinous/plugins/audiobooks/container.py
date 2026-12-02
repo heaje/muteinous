@@ -113,7 +113,8 @@ def _children(data: bytes, kind: bytes, *, required: bool = True) -> Box | None:
 
 def _full(data: bytes, kind: bytes) -> tuple[int, int, bytes]:
     entry = _children(data, kind)
-    assert entry is not None
+    if entry is None:
+        raise MalformedFormat(f"missing {kind!r} full box")
     payload = entry[1]
     if len(payload) < 4:
         raise MalformedFormat(f"short {kind!r} full box")
@@ -163,9 +164,8 @@ def _sample_tables(
     stco = _one(boxes, b"stco")
     if any(item is None for item in (stts, stsc, stsz, stco)):
         raise MalformedFormat("required sample table missing")
-    assert (
-        stts is not None and stsc is not None and stsz is not None and stco is not None
-    )
+    if stts is None or stsc is None or stsz is None or stco is None:
+        raise MalformedFormat("required sample table missing")
 
     def entries(payload: bytes, row_size: int) -> list[tuple[int, ...]]:
         if len(payload) < 8 or payload[:4] != bytes(4):
@@ -313,7 +313,8 @@ def _qualify(stream: BinaryIO, size: int) -> Profile:
     if any(kind in (b"mvex", b"pssh", b"moof") for kind, _, _ in moov_boxes):
         raise UnsupportedFormat("fragmented or protected MP4 is unsupported")
     mvhd = _children(moov_data, b"mvhd")
-    assert mvhd is not None
+    if mvhd is None or not mvhd[1]:
+        raise MalformedFormat("invalid mvhd")
     mv_version = mvhd[1][0]
     movie_scale_offset = 20 if mv_version == 1 else 12
     if mv_version not in (0, 1) or len(mvhd[1]) < movie_scale_offset + 4:
@@ -325,15 +326,18 @@ def _qualify(stream: BinaryIO, size: int) -> Profile:
     audio: list[tuple[bytes, bytes, bytes]] = []
     for track in tracks:
         mdia = _children(track, b"mdia")
-        assert mdia is not None
+        if mdia is None:
+            raise MalformedFormat("missing track mdia")
         handler = _handler(mdia[1])
         if handler == b"vide":
             raise UnsupportedFormat("video tracks are unsupported")
         if handler == b"soun":
             minf = _children(mdia[1], b"minf")
-            assert minf is not None
+            if minf is None:
+                raise MalformedFormat("missing audio minf")
             stbl = _children(minf[1], b"stbl")
-            assert stbl is not None
+            if stbl is None:
+                raise MalformedFormat("missing audio stbl")
             stsd = _full(stbl[1], b"stsd")[2]
             if len(stsd) < 4 or struct.unpack_from(">I", stsd)[0] != 1:
                 raise UnsupportedFormat("audio must have one sample description")
@@ -349,16 +353,19 @@ def _qualify(stream: BinaryIO, size: int) -> Profile:
             channels = struct.unpack_from(">H", entry, 16)[0]
             rate = struct.unpack_from(">I", entry, 24)[0] >> 16
             esds = _children(entry[28:], b"esds")
-            assert esds is not None
+            if esds is None:
+                raise MalformedFormat("missing AAC esds")
             if _aac_object_type(esds[1]) != 2:
                 raise UnsupportedFormat("audio is not AAC-LC")
             audio.append((track, mdia[1], stbl[1]))
         elif handler == b"text":
             # The separately validated QuickTime chapter track is permitted.
             minf = _children(mdia[1], b"minf")
-            assert minf is not None
+            if minf is None:
+                raise MalformedFormat("missing chapter minf")
             stbl = _children(minf[1], b"stbl")
-            assert stbl is not None
+            if stbl is None:
+                raise MalformedFormat("missing chapter stbl")
             stsd = _full(stbl[1], b"stsd")[2]
             desc = _box_list(stsd[4:]) if len(stsd) >= 4 else []
             if len(desc) != 1 or desc[0][0] != b"text":
@@ -370,18 +377,22 @@ def _qualify(stream: BinaryIO, size: int) -> Profile:
     all_extents: list[tuple[int, int]] = []
     for track_payload in tracks:
         mdia_box = _children(track_payload, b"mdia")
-        assert mdia_box is not None
+        if mdia_box is None:
+            raise MalformedFormat("missing track mdia")
         handler = _handler(mdia_box[1])
         if handler == b"text":
             minf_box = _children(mdia_box[1], b"minf")
-            assert minf_box is not None
+            if minf_box is None:
+                raise MalformedFormat("missing chapter minf")
             stbl_box = _children(minf_box[1], b"stbl")
-            assert stbl_box is not None
+            if stbl_box is None:
+                raise MalformedFormat("missing chapter stbl")
             _, _, text_extents = _sample_tables(stbl_box[1], layout)
             all_extents.extend(text_extents)
     audio_track_data, audio_mdia, audio_stbl = audio[0]
     mdhd = _children(audio_mdia, b"mdhd")
-    assert mdhd is not None
+    if mdhd is None or not mdhd[1]:
+        raise MalformedFormat("invalid mdhd")
     version = mdhd[1][0]
     scale_offset = 20 if version == 1 else 12
     if version not in (0, 1) or len(mdhd[1]) < scale_offset + 4:
@@ -399,7 +410,8 @@ def _qualify(stream: BinaryIO, size: int) -> Profile:
     if any(value != 1024 for value in durations[:-1]) or not 0 < durations[-1] <= 1024:
         raise UnsupportedFormat("unsupported AAC packet durations")
     edits = _children(audio_track_data, b"edts")
-    assert edits is not None
+    if edits is None:
+        raise MalformedFormat("missing audio edit list")
     elst = _full(edits[1], b"elst")
     eversion, _, body = elst
     width = 20 if eversion == 1 else 12
@@ -431,9 +443,7 @@ def _metadata(moov: bytes, stream: BinaryIO, layout: Layout) -> Metadata:
     fields: list[MetadataField] = []
     artwork: list[Artwork] = []
     chapters: tuple[Chapter, ...] = ()
-    if udta is None:
-        return Metadata((), (), ())
-    uboxes = _box_list(udta[1], base=udta[2] + 8)
+    uboxes = _box_list(udta[1], base=udta[2] + 8) if udta else []
     meta = _one(uboxes, b"meta", required=False)
     if meta:
         if len(meta[1]) < 4 or meta[1][:4] != bytes(4):
@@ -447,7 +457,8 @@ def _metadata(moov: bytes, stream: BinaryIO, layout: Layout) -> Metadata:
                 if kind == b"----":
                     mean = _one(item_boxes, b"mean")
                     name = _one(item_boxes, b"name")
-                    assert mean and name
+                    if mean is None or name is None:
+                        raise MalformedFormat("freeform metadata key is incomplete")
                     if len(mean[1]) < 4 or len(name[1]) < 4:
                         raise MalformedFormat("short freeform metadata key")
                     try:
@@ -509,7 +520,8 @@ def _chapter_records(
     text_tracks = []
     for track in tracks:
         mdia = _children(track, b"mdia")
-        assert mdia
+        if mdia is None:
+            raise MalformedFormat("missing track mdia")
         handler = _handler(mdia[1])
         if handler == b"soun":
             audio_track = track
@@ -550,27 +562,38 @@ def _chapter_records(
         raise MalformedFormat("trailing chpl data")
     track = text_tracks[0]
     tkhd = _children(track, b"tkhd")
-    assert tkhd
+    if tkhd is None:
+        raise MalformedFormat("missing chapter tkhd")
     tkbody = _full(track, b"tkhd")[2]
+    if not tkhd[1]:
+        raise MalformedFormat("short chapter tkhd")
     track_id_offset = 16 if tkhd[1][0] == 1 else 8
+    if len(tkbody) < track_id_offset + 4:
+        raise MalformedFormat("short chapter tkhd track id")
     track_id = struct.unpack_from(">I", tkbody, track_id_offset)[0]
     if len(linked[0]) % 4 or struct.unpack(
         ">" + "I" * (len(linked[0]) // 4), linked[0]
     ) != (track_id,):
         raise UnsupportedFormat("chapter text track is not referenced by audio")
     mdia = _children(track, b"mdia")
-    assert mdia
+    if mdia is None:
+        raise MalformedFormat("missing chapter mdia")
     mdhd = _children(mdia[1], b"mdhd")
-    assert mdhd
+    if mdhd is None or not mdhd[1]:
+        raise MalformedFormat("invalid chapter mdhd")
     body = _full(mdia[1], b"mdhd")[2]
     offset = 16 if mdhd[1][0] == 1 else 8
+    if len(body) < offset + 4:
+        raise MalformedFormat("short chapter mdhd timescale")
     timescale = struct.unpack_from(">I", body, offset)[0]
     if timescale == 0:
         raise MalformedFormat("zero chapter timescale")
     minf = _children(mdia[1], b"minf")
-    assert minf
+    if minf is None:
+        raise MalformedFormat("missing chapter minf")
     stbl = _children(minf[1], b"stbl")
-    assert stbl
+    if stbl is None:
+        raise MalformedFormat("missing chapter stbl")
     stsd = _full(stbl[1], b"stsd")[2]
     descriptions = _box_list(stsd[4:]) if len(stsd) >= 4 else []
     if len(descriptions) != 1 or descriptions[0][0] != b"text":
@@ -586,8 +609,8 @@ def _chapter_records(
         clock += duration
     text_records: list[tuple[Fraction, str]] = []
     for (sample_offset, sample_size), start in zip(extents, starts):
-        if sample_size < 2:
-            raise MalformedFormat("short chapter text sample")
+        if sample_size < 2 or sample_size > 2 + 0xFFFF + 12:
+            raise MalformedFormat("chapter text sample size is out of bounds")
         stream.seek(sample_offset)
         sample = _read_exact(stream, sample_size)
         text_size = int.from_bytes(sample[:2], "big")
