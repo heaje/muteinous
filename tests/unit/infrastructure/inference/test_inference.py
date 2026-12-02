@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import BinaryIO
 from urllib.parse import urlsplit
 
+import psutil  # type: ignore[import-untyped]
 import pytest
 
 from muteinous.infrastructure.inference.devices import (
@@ -18,7 +19,7 @@ from muteinous.infrastructure.inference.devices import (
     DeviceUnavailable,
     resolve_engine,
 )
-from muteinous.infrastructure.inference.execution import run_process
+from muteinous.infrastructure.inference.execution import run_process, stream_process
 from muteinous.infrastructure.inference.manifest import (
     MODEL_MANIFESTS,
     ModelFile,
@@ -318,3 +319,99 @@ def test_execution_timeout_is_distinct_from_cancellation(tmp_path: Path) -> None
     assert outcome.timed_out
     assert not outcome.cancelled
     assert outcome.exit_code is not None
+
+
+@pytest.mark.portable
+def test_stream_process_yields_bounded_blocks_without_losing_output(
+    tmp_path: Path,
+) -> None:
+    expected = 2 * 1024 * 1024
+    with stream_process(
+        _python("import sys; sys.stdout.buffer.write(b'x' * (2 * 1024 * 1024))"),
+        cwd=tmp_path,
+        block_size=8191,
+    ) as process:
+        blocks = list(process.blocks())
+    assert sum(map(len, blocks)) == expected
+    assert all(0 < len(block) <= 8191 for block in blocks)
+    assert process.outcome is not None and process.outcome.exit_code == 0
+
+
+@pytest.mark.portable
+def test_stream_process_early_close_stops_and_reaps_child(tmp_path: Path) -> None:
+    pid_file = tmp_path / "child.pid"
+    code = (
+        "import os, sys, time; "
+        f"open({str(pid_file)!r}, 'w').write(str(os.getpid())); "
+        "sys.stdout.write('ready\\n'); sys.stdout.flush()\n"
+        "while True: sys.stdout.write('x' * 4096); sys.stdout.flush()"
+    )
+    with stream_process(_python(code), cwd=tmp_path, block_size=64) as process:
+        for block in process.blocks():
+            assert block.startswith(b"ready")
+            break
+    assert process.outcome is not None and process.outcome.exit_code is not None
+    pid = int(pid_file.read_text())
+    assert not psutil.pid_exists(pid)
+
+
+@pytest.mark.portable
+def test_stream_process_cancellation_stops_silent_child(tmp_path: Path) -> None:
+    started = time.monotonic()
+    with stream_process(
+        _python("import time; time.sleep(30)"),
+        cwd=tmp_path,
+        block_size=64,
+        cancelled=lambda: time.monotonic() - started >= 0.15,
+    ) as process:
+        assert list(process.blocks()) == []
+    assert process.outcome is not None and process.outcome.cancelled
+    assert process.outcome.exit_code is not None
+
+
+@pytest.mark.portable
+def test_stream_process_timeout_stops_silent_child(tmp_path: Path) -> None:
+    with stream_process(
+        _python("import time; time.sleep(30)"),
+        cwd=tmp_path,
+        block_size=64,
+        timeout=0.15,
+    ) as process:
+        assert list(process.blocks()) == []
+    assert process.outcome is not None and process.outcome.timed_out
+    assert process.outcome.exit_code is not None
+
+
+@pytest.mark.portable
+def test_stream_process_drains_and_bounds_stderr(tmp_path: Path) -> None:
+    with stream_process(
+        _python("import sys; sys.stderr.buffer.write(b'e' * (2 * 1024 * 1024))"),
+        cwd=tmp_path,
+        block_size=64,
+        stderr_limit=128,
+    ) as process:
+        assert list(process.blocks()) == []
+    assert process.outcome is not None
+    assert process.outcome.exit_code == 0
+    assert len(process.outcome.stderr) == 128
+    assert process.outcome.stderr_truncated
+
+
+@pytest.mark.portable
+def test_stream_process_reports_nonzero_exit(tmp_path: Path) -> None:
+    with stream_process(
+        _python("raise SystemExit(7)"), cwd=tmp_path, block_size=64
+    ) as process:
+        assert list(process.blocks()) == []
+    assert process.outcome is not None and process.outcome.exit_code == 7
+
+
+@pytest.mark.portable
+def test_stream_process_reports_launch_error(tmp_path: Path) -> None:
+    with stream_process(
+        [str(tmp_path / "missing-executable")], cwd=tmp_path, block_size=64
+    ) as process:
+        assert list(process.blocks()) == []
+    assert process.outcome is not None
+    assert process.outcome.exit_code is None
+    assert process.outcome.launch_error

@@ -372,3 +372,30 @@ Metadata-only: encoded packet copy plus narrow native metadata preservation (con
 - **D5 — tools deferred to #64:** FFmpeg acquisition and version policy are deferred. The open question recorded there is whether to (a) bundle one pinned, vetted (preferably LGPL-only) build, controlling the version while taking on redistribution/notice/source/patent obligations, or (b) use user-supplied FFmpeg, requiring support for a version range with a minimum version, runtime capability qualification, and multi-version regression checks. Either way, AB2 qualification relies on semantic container invariants (commit `d355b4a`) reproduced on FFmpeg 7.1.5 (Debian) and 9.1 (Windows), with refusal when a file cannot be qualified. FFmpeg licensing depends on build configuration (LGPL-2.1+ default, GPL with `--enable-gpl`, nonfree not redistributable); AAC encoding patents are a separate concern.
 
 Acceptance: the maintainer accepted this evidence and the selections above on 2026-11-30 and merged PR #81 without a separate independent review of #81 (explicit maintainer waiver); earlier AB2 heads received the independent reviews recorded on PR #77. Carried forward, not AB2 gates: FFmpeg/FFprobe acquisition and version policy ([#64](https://github.com/heaje/muteinous/issues/64)); Windows cancellation, backpressure and native write-failure qualification of the selected streaming transport before production use; real-speech listening and broader player checks ([#73](https://github.com/heaje/muteinous/issues/73)). AB3/[#71](https://github.com/heaje/muteinous/issues/71) additionally requires the reviewed main-to-PoC synchronization of the accepted #53 contract. No production adoption, release inclusion or tool selection follows from this record.
+
+## AB3 (#71) scan integration
+
+AB3 implements a read-only scheduled scan, explicit FFmpeg identity/capability inspection, bounded native MP4 qualification and decoded-frame counting. The current container profile accepts only supported 32-bit layouts, one unprotected AAC-LC `mp4a` audio track (mono/stereo at 44.1/48 kHz), and the qualified single-entry priming edit timeline; it permits only the validated QuickTime text chapter representation and the implemented UTF-8 metadata keys/artwork representation. It rejects moving-video tracks and unsupported or ambiguous structures. This is a PoC-only import of video-game scan helpers; promotion is tracked in [#86](https://github.com/heaje/muteinous/issues/86). The AB3 implementation is pending independent review and maintainer acceptance, not verified or production-ready.
+
+### Local real-tool result (Windows; generated fixtures only)
+
+Executed with the already-installed FFmpeg 9.1 Gyan full_build static executable; no acquisition or private input. Exact command:
+
+```powershell
+cmd /c "set PYTHONPATH=src&& .venv\Scripts\python.exe experiments/audiobook_scan/real_tool_check.py <path-to-ffmpeg.exe>"
+```
+
+The tool actually used was the Gyan FFmpeg 9.1 full_build recorded above.
+
+Tool identity printed by `identify_tool`: version banner `ffmpeg version 9.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers`; executable SHA-256 `3ab4a9c404504ebff6662d6a48661db952f88ee7fb7d5949a711cad7a763b2cf`; configuration flags include `--enable-gpl --enable-version3 --enable-static` (the full configuration line is recorded by the command output). This is a GPL/version3 build and local identity evidence only, not a tool-selection or redistribution decision.
+
+The first real-tool run exposed a parser defect that synthetic fixtures had masked: FFmpeg's chapter text samples append a 12-byte `encd` atom (`size=12`, type `encd`, value `0x00000100`) after the length-prefixed UTF-8 title. The original parser rejected this as `invalid chapter text length prefix`. The narrow correction accepts no trailer or exactly this single UTF-8 marker; other trailers and encodings remain refused.
+
+After that correction, the generated mono 44.1 kHz, 7.31 s AAC fixture qualified: profile 322371 presentation frames, decoded count 322371, one `audio` segment, no metadata/chapters/artwork, BLAKE3 fingerprint `blake3:8e978d17d555a328ee8de441cd998e952f31d4a4a156552066e0ee2ea61c2891`; source SHA-256 `d9e18eb8bf4cc2d137d32f4aad5ca76deb364265b7c490481f9252e868cf82e0` was unchanged. The generated stereo fixture also qualified: 384000 presentation/decoded frames, 48000 Hz, two channels; segments `audio`, `chapter:0`, `chapter:1`, `field:desc`, `field:©cmt`, `field:©nam`; exact texts `Title e\u0301  \U0001d11e`, `Description e\u0301  \U0001d11e`, `Comment e\u0301  \U0001d11e`, `Opening`, `Closing`; chapters at 0 and 4 seconds; PNG artwork present. Its BLAKE3 fingerprint was `blake3:25bbf40bb7be0bf06c4722e1366fec93e7f4667ff98ea4bde7977abd1e78c263`; source SHA-256 `3c6f9798ab3d7a6293dafec342219a181eaa09e923254fa5e5c9336cc9da6c93` was unchanged. Negative controls were refused with exact reasons: truncated copy — `top-level box is truncated or out of range`; WAV renamed `.m4b` — same; video-track MP4 — `video tracks are unsupported`.
+
+This is a single local Windows real-tool run. Linux/macOS have only portable fake-tool tests, not real-tool qualification. No general MP4 support, long-duration performance, real audiobook compatibility, player behavior, tool policy, or distribution readiness is claimed.
+
+As with the shared scan (#53), only detectable source changes are rejected:
+size/mtime/inode checks and a before/after path check are used, without an
+atomic snapshot. A same-size rewrite that restores mtime during a scan is not
+detected; this is an accepted contract limitation, not a stronger guarantee.
