@@ -375,7 +375,9 @@ Acceptance: the maintainer accepted this evidence and the selections above on 20
 
 ## AB3 (#71) scan integration
 
-AB3 implements a read-only scheduled scan, explicit FFmpeg identity/capability inspection, bounded native MP4 qualification and decoded-frame counting. PR #88 merged the original implementation on 2026-12-02 as `7dd3b8b`; corrective work is in [draft PR #90](https://github.com/heaje/muteinous/pull/90), code commit `497bc5b`. AB3 and #71 are not accepted. The supported profile parses AAC-LC AudioSpecificConfig (ASC; 44.1/48 kHz, mono/stereo, GASpecificConfig flags 0; either exactly two bytes or two bytes followed by `56 e5 00`, FFmpeg 9.1's explicit sync-extension 0x2B7 / extension type 5 / sbrPresentFlag 0). Other extensions, including `56 e5 80`, are refused. `Profile.rate`/channels derive from ASC; the `mp4a` sample-entry rate/channelcount and audio `mdhd` timescale must agree; sample-entry version is 0. Chapter starts use exact fractions and may not exceed presentation duration (a start exactly at the end is allowed); the chapter-track edit list is absent or one entry with media_time 0 and rate 1.0. Artwork is at most one `covr` item with exactly one nonempty data atom, JPEG/PNG type flag 13/14 and matching payload signature (type identification only, no decoding). Decoder capability is the decoder named exactly `aac`, and decode argv pins `-c:a aac`. This remains a PoC-only import of video-game scan helpers; promotion is tracked in [#86](https://github.com/heaje/muteinous/issues/86).
+AB3 implements a read-only scheduled scan, explicit FFmpeg identity/capability inspection, bounded native MP4 qualification and decoded-frame counting. PR #88 merged the original implementation on 2026-12-02 as `7dd3b8b`; corrective changes are in [PR #90](https://github.com/heaje/muteinous/pull/90). The supported profile parses AAC-LC AudioSpecificConfig (ASC; 44.1/48 kHz, mono/stereo, GASpecificConfig flags 0; either exactly two bytes or two bytes followed by `56 e5 00`, FFmpeg 9.1's explicit sync-extension 0x2B7 / extension type 5 / sbrPresentFlag 0). Other extensions, including `56 e5 80`, are refused. `Profile.rate`/channels derive from ASC; the `mp4a` sample-entry rate/channelcount and audio `mdhd` timescale must agree; sample-entry version is 0. Chapter starts use exact fractions and may not exceed presentation duration (a start exactly at the end is allowed); the chapter-track edit list is absent or one entry with media_time 0 and rate 1.0. Artwork is at most one `covr` item with exactly one nonempty data atom, JPEG/PNG type flag 13/14 and matching payload signature (type identification only, no decoding). Decoder capability is the decoder named exactly `aac`, and decode argv pins `-c:a aac`. This remains a PoC-only import of video-game scan helpers; promotion is tracked in [#86](https://github.com/heaje/muteinous/issues/86).
+
+Merging PR #88 or PR #90 is not by itself AB3 acceptance, milestone, production or release acceptance; acceptance of AB3 and the closure of Issue #71 are maintainer decisions recorded on [Issue #71](https://github.com/heaje/muteinous/issues/71).
 
 ### Historical local real-tool result (Windows; generated fixtures only)
 
@@ -402,7 +404,8 @@ detected; this is an accepted contract limitation, not a stronger guarantee.
 
 ### Corrective real-tool run (PR #90)
 
-At code commit `497bc5b`, a coordinator-run locked `task check` on Windows with
+At the PR #90 code head `497bc5b` (retained in the PR's history; a squash merge
+does not keep it on the branch), a coordinator-run locked `task check` on Windows with
 Python 3.14.10 passed: 927 tests. Separately, the worker-reported real-tool run
 was performed before the commit on the identical tree using the already-installed
 Windows FFmpeg 9.1 Gyan full_build (SHA-256
@@ -430,9 +433,10 @@ Local generated-fixture evidence from one FFmpeg build on Windows only; no
 FFmpeg selection or redistribution clearance. FFmpeg 7.1.5 and Linux/macOS were
 not rerun (portable fake-tool tests only there). The accepted five-byte ASC
 extension form has been observed only with FFmpeg 9.1; version variability is
-unverified. Required CI for the final PR head is recorded on the PR (committed
-documentation cannot name its own head); no CI result is asserted here.
-The exact kind/detail assertions for the truncated, WAV and video controls were added after the first recorded run (commit following `497bc5b`); the harness was re-run afterwards with the same refusal lines (worker-reported), and CI does not execute this harness. (CI runs only the pytest suites.)
+unverified. PR #90's independent review and required CI evidence for the final
+head are recorded on the PR (committed documentation cannot name its own head);
+no CI result is asserted here.
+The exact kind/detail assertions for the truncated, WAV and video controls were added after the first recorded run (a later PR #90 commit); the harness was re-run afterwards with the same refusal lines (worker-reported), and CI does not execute this harness. (CI runs only the pytest suites.)
 
 ### Retrospective review findings (AB3-R01..R05)
 
@@ -450,7 +454,7 @@ retrospective, not pre-merge. Finding dispositions and corrections are summarize
 here; see
 [PR #90](https://github.com/heaje/muteinous/pull/90) for the findings table.
 
-| Finding | Disposition | Correction in `497bc5b` | Evidence pointer |
+| Finding | Disposition | Correction in PR #90 | Evidence pointer |
 | --- | --- | --- | --- |
 | R01 | Confirmed but narrowed: the native ASC representation was not established before this correction; falsified rate alone was not reproduced as accepted by old `qualify` end to end. With presentation frames held equal, it accepted a 48 kHz profile while decoded count refused on an incidental 11-frame discrepancy (88,189 vs 88,200). | Parse AAC-LC ASC (44.1/48 kHz, mono/stereo, flags 0; exactly 2 bytes or 2 bytes plus `56 e5 00`); derive `Profile.rate`/channels from it and require sample-entry rate/channelcount and audio `mdhd` timescale to agree. | [container tests](../../tests/unit/plugins/audiobooks/test_container.py); [real-tool check](../audiobook_scan/real_tool_check.py) |
 | R02 | Confirmed: the synthetic unit fixture declared 1,824 presentation frames (~0.041 s at 44.1 kHz) yet placed a chapter at 1 s. Separately, the real FFmpeg 0.5 s specimen with chapters at 0 s and 1 s was accepted by the old code. | Compare chapter starts with presentation duration using exact fractions; require chapter-track edit list absent or one identity entry. Chapter counts/starts are reconciled separately under R04. | [container tests](../../tests/unit/plugins/audiobooks/test_container.py) |
@@ -463,13 +467,16 @@ The earlier 855-test local result belongs to predecessor
 (`e2bf826`, code-identical to PR #88 head `15385dd`) and Windows CI result are
 distinct evidence.
 
-Decisions made without explicit maintainer guidance, listed for maintainer
-review: ASC is authoritative and declarations must agree; chapter exactly at
-presentation end is not refused; artwork payload signature must agree with its
-type flag (not stated by D172/AB2); decoder capability is limited to `aac`.
+Decisions made without explicit maintainer guidance; their disposition is
+recorded on PR #90/Issue #71: ASC is authoritative and declarations must agree;
+chapter exactly at presentation end is not refused; artwork payload signature
+must agree with its type flag (not stated by D172/AB2); decoder capability is
+limited to `aac`.
 
-AB3/#71 remain unaccepted; PR #90 awaits review of its final head, CI and
-maintainer acceptance. Deferred obligations remain #64, #68, #72, #73 and #74,
+Merging PR #88 or PR #90 is not by itself AB3 acceptance, milestone, production
+or release acceptance; acceptance of AB3 and the closure of Issue #71 are
+maintainer decisions recorded on [Issue #71](https://github.com/heaje/muteinous/issues/71).
+Deferred obligations remain #64, #68, #72, #73 and #74,
 Windows cancellation/backpressure/native write-failure qualification, the
 shared ASR 120 s clip cap, non-atomic source validity, the AB2 packet-position
 cross-check not retained, and real-speech/private audiobook evidence (#73).

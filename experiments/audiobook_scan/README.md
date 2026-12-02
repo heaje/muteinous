@@ -2,10 +2,13 @@
 
 This generated-only experiment qualifies the implemented audiobook scan boundary
 against an explicitly selected local FFmpeg. The original implementation merged
-in [PR #88](https://github.com/heaje/muteinous/pull/88); corrective work is in
-draft [PR #90](https://github.com/heaje/muteinous/pull/90). AB3 and Issue #71 are
-not accepted. It does not read private audiobooks, search `PATH`, upload artifacts,
+in [PR #88](https://github.com/heaje/muteinous/pull/88); corrective changes are in
+[PR #90](https://github.com/heaje/muteinous/pull/90). It does not read private audiobooks, search `PATH`, upload artifacts,
 or write outside a temporary directory. Run from the repository root:
+
+Merging PR #88 or PR #90 is not by itself AB3 acceptance, milestone, production
+or release acceptance; acceptance of AB3 and the closure of Issue #71 are
+maintainer decisions recorded on [Issue #71](https://github.com/heaje/muteinous/issues/71).
 
 ```powershell
 $env:PYTHONPATH = "src"
@@ -49,7 +52,8 @@ detected; this is an accepted contract limitation, not a stronger guarantee.
 
 ## Corrective real-tool run (PR #90)
 
-At code commit `497bc5b`, a coordinator-run locked `task check` on Windows with
+At the PR #90 code head `497bc5b` (retained in the PR's history; a squash merge
+does not keep it on the branch), a coordinator-run locked `task check` on Windows with
 Python 3.14.10 passed: 927 tests. Separately, the worker-reported real-tool run
 was performed before the commit on the identical tree using the already-installed
 Windows FFmpeg 9.1 Gyan full_build (SHA-256
@@ -79,6 +83,6 @@ were not rerun (portable fake-tool tests only there). The exact accepted
 five-byte AudioSpecificConfig extension form has only been observed with
 FFmpeg 9.1, so version variability remains unverified. The FFmpeg build's GPL
 flags do not establish redistribution clearance. Required CI for the final PR
-head is recorded on the PR (committed documentation cannot name its own head);
-no CI result is asserted here.
-The exact kind/detail assertions for the truncated, WAV and video controls were added after the first recorded run (commit following `497bc5b`); the harness was re-run afterwards with the same refusal lines (worker-reported), and CI does not execute this harness. (CI runs only the pytest suites.)
+head, and independent review evidence, are recorded on PR #90 (committed
+documentation cannot name its own head); no CI result is asserted here.
+The exact kind/detail assertions for the truncated, WAV and video controls were added after the first recorded run (a later PR #90 commit); the harness was re-run afterwards with the same refusal lines (worker-reported), and CI does not execute this harness. (CI runs only the pytest suites.)
