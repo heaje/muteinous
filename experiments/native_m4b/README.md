@@ -468,7 +468,7 @@ The earlier 855-test local result belongs to predecessor
 distinct evidence.
 
 Four decisions were made without explicit guidance in the first instance;
-maintainer-confirmed 2026-12-02 (recorded in this session's decision; details on
+maintainer-confirmed 2026-12-02 (recorded on [Issue #71](https://github.com/heaje/muteinous/issues/71#issuecomment-7349028876); details on
 PR #90), with decision 1 amended to ignore the sample-entry channelcount and
 decisions 2–4 confirmed as built: (1) the ASC is authoritative for rate and
 channels; the sample-entry rate and the audio mdhd timescale must agree with

@@ -458,7 +458,7 @@ def _qualify(stream: BinaryIO, size: int) -> Profile:
     if any(a + size_a > b for (a, size_a), (b, _) in zip(ordered, ordered[1:])):
         raise MalformedFormat("sample extents overlap")
     if declared_rate not in (44100, 48000):
-        raise UnsupportedFormat("unsupported AAC rate or channel count")
+        raise UnsupportedFormat("unsupported AAC sample-entry rate")
     if media_scale not in (44100, 48000):
         raise UnsupportedFormat("unsupported AAC media timescale")
     if declared_rate != profile.rate:
