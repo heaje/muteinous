@@ -43,6 +43,7 @@ from muteinous.infrastructure.sources.scheduled import (
     SOURCE_RESOURCES,
     source_verification_capacities,
 )
+from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespace
 from muteinous.plugins.video_games.discovery.service import (
     discover_installations,
     select_folder,
@@ -50,7 +51,6 @@ from muteinous.plugins.video_games.discovery.service import (
 from muteinous.plugins.video_games.formats.audio.supported import AUDIO_FORMATS
 from muteinous.plugins.video_games.scanning.inventory import enumerate_candidates
 from muteinous.plugins.video_games.scanning.job import (
-    ProvisionalNamespace,
     submit_scan,
     validate_scan_plan,
 )

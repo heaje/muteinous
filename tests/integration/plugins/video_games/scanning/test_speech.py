@@ -22,13 +22,14 @@ from muteinous.infrastructure.inference.pipeline import SpeechPlan
 from muteinous.infrastructure.inference.wav2vec2 import PlacementError
 from muteinous.infrastructure.jobs.queue import JobQueue, JobState
 from muteinous.infrastructure.sources.scheduled import source_verification_capacities
+from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespace
 from muteinous.models.segment import SegmentKey
 from muteinous.models.source import SourceAssetId
 from muteinous.models.speech import WordTiming
 from muteinous.plugins.video_games.formats.audio.ast import AST_FORMAT
 from muteinous.plugins.video_games.formats.audio.base import AudioFormat
 from muteinous.plugins.video_games.formats.audio.wav import WAV_FORMAT
-from muteinous.plugins.video_games.scanning.job import ProvisionalNamespace, submit_scan
+from muteinous.plugins.video_games.scanning.job import submit_scan
 from muteinous.plugins.video_games.scanning.speech import (
     SPEECH_BACKEND,
     submit_speech_analysis,

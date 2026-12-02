@@ -36,8 +36,10 @@ from muteinous.infrastructure.sources.fingerprints import (
     UnstableSourceError,
     open_stable_source,
 )
+from muteinous.infrastructure.sources.paths import ScanCancelled, source_path
 from muteinous.infrastructure.sources.scheduled import OriginalCheck
 from muteinous.infrastructure.sources.validity import compare_source_evidence
+from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespace
 from muteinous.models.segment import SegmentKey
 from muteinous.models.source import SourceAssetId, SourceFingerprint
 from muteinous.plugins.video_games.formats.audio.base import AudioFormat
@@ -46,9 +48,6 @@ from muteinous.plugins.video_games.formats.errors import (
     MalformedFormat,
     UnsupportedFormat,
 )
-
-from .inventory import ScanCancelled, source_path
-from .job import ProvisionalNamespace
 
 SPEECH_BACKEND = "speech-analysis"
 

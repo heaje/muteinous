@@ -8,7 +8,9 @@ with publication as required by ResultStore.
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
 from muteinous.core.scan import ScanResult
@@ -19,6 +21,9 @@ from muteinous.infrastructure.jobs.queue import JobSnapshot, JobState
 from ._filesystem import StorageError, canonical_json, digest, read_json
 from .bundles import ResultIdentity, ResultStore, Selection, SelectionState
 from .scan_payloads import decode_scan, decode_speech, scan_value, speech_value
+
+if TYPE_CHECKING:
+    from muteinous.infrastructure.sources.scheduled import OriginalCheck
 
 Freshness = Callable[[], bool]
 _PAYLOAD = "result.json"
@@ -113,6 +118,41 @@ def allocate_namespace(
             validate_domain=validate_new,
         )
     return content_id
+
+
+@dataclass(frozen=True, slots=True)
+class ProvisionalNamespace:
+    """Plugin-issued provisional namespace for one verified original context.
+
+    The caller retains this allocation across rescans of that context. No
+    automatic cross-context equivalence is established by this token.
+    """
+
+    provider: str
+    source_id: str
+    content_id: str = field(
+        default_factory=lambda: f"provisional:{uuid4()}", init=False
+    )
+
+    @classmethod
+    def for_original(
+        cls,
+        store: ResultStore,
+        provider: str,
+        source_id: str,
+        root: Path,
+        check_original: OriginalCheck,
+    ) -> ProvisionalNamespace:
+        """Restore the durable allocation for an explicitly verified context."""
+        namespace = cls(provider, source_id)
+        content_id = allocate_namespace(
+            store,
+            provider,
+            source_id,
+            is_original=lambda: check_original(provider, source_id, root) is None,
+        )
+        object.__setattr__(namespace, "content_id", content_id)
+        return namespace
 
 
 class ScanPersistence:

@@ -13,11 +13,14 @@ from muteinous.infrastructure.inference.pipeline import SpeechPlan
 from muteinous.infrastructure.jobs.queue import JobQueue
 from muteinous.infrastructure.sources.scheduled import OriginalCheck
 from muteinous.infrastructure.storage.bundles import ResultStore, SelectionState
-from muteinous.infrastructure.storage.scan_persistence import ScanPersistence
+from muteinous.infrastructure.storage.scan_persistence import (
+    ProvisionalNamespace,
+    ScanPersistence,
+)
 from muteinous.plugins.video_games.formats.audio.base import AudioFormat
 from muteinous.plugins.video_games.formats.audio.supported import AUDIO_FORMATS
 
-from .job import ProvisionalNamespace, submit_scan
+from .job import submit_scan
 from .speech import submit_speech_analysis
 
 

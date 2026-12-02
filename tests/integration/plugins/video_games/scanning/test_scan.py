@@ -20,13 +20,17 @@ from muteinous.infrastructure.jobs.queue import (
     JobState,
     WorkCount,
 )
+from muteinous.infrastructure.sources import paths as source_paths
 from muteinous.infrastructure.sources.fingerprints import fingerprint_file
+from muteinous.infrastructure.sources.paths import ordinary_path as shared_ordinary_path
+from muteinous.infrastructure.sources.paths import source_path as shared_source_path
 from muteinous.infrastructure.sources.scheduled import (
     SOURCE_RESOURCES,
     OriginalCheck,
     source_verification_capacities,
     validate_source_plan,
 )
+from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespace
 from muteinous.models.segment import SegmentKey
 from muteinous.models.source import SourceAssetId
 from muteinous.plugins.video_games.discovery import probe_installation, select_folder
@@ -39,7 +43,6 @@ from muteinous.plugins.video_games.formats.errors import MalformedFormat, ReadCa
 from muteinous.plugins.video_games.scanning import inventory
 from muteinous.plugins.video_games.scanning.job import (
     SCAN_BACKEND,
-    ProvisionalNamespace,
     submit_scan,
     validate_scan_plan,
 )
@@ -395,14 +398,14 @@ def test_enumeration_failure_preserves_unaffected_candidates(
     inaccessible.mkdir()
     write_ast(inaccessible / "unknown.ast")
     write_ast(tmp_path / "valid.ast")
-    ordinary = inventory.ordinary_path
+    ordinary = shared_ordinary_path
 
     def deny(path: Path, *, directory: bool) -> None:
         if path == inaccessible:
             raise PermissionError("Cannot access directory")
         ordinary(path, directory=directory)
 
-    monkeypatch.setattr(inventory, "ordinary_path", deny)
+    monkeypatch.setattr(source_paths, "ordinary_path", deny)
     with make_queue() as queue:
         scanned = result(queue, submit(queue, tmp_path))
     assert not scanned.complete
@@ -419,7 +422,7 @@ def test_cancellation_during_enumeration(
     for index in range(3):
         (tmp_path / f"signature-check-{index}.bin").write_bytes(b"other")
     entered, release = Event(), Event()
-    source_path = inventory.source_path
+    source_path = shared_source_path
     inspected: set[Path] = set()
 
     def blocked(root: Path, relative: Path, *, directory: bool = False) -> Path:
