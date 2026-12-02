@@ -5,12 +5,14 @@ from pathlib import Path
 
 import pytest
 
-from muteinous.core.scan import ScanResult
+from muteinous.core.scan import ScanFailureKind, ScanResult
 from muteinous.core.speech.results import SpeechScanResult
 from muteinous.infrastructure.inference.pipeline import SpeechPlan
 from muteinous.infrastructure.jobs.queue import JobQueue, JobState
+from muteinous.infrastructure.sources.fingerprints import UnstableSourceError
+from muteinous.infrastructure.storage import bundles
 from muteinous.infrastructure.storage._filesystem import StorageError
-from muteinous.infrastructure.storage.bundles import ResultStore
+from muteinous.infrastructure.storage.bundles import ResultStore, Selection
 from muteinous.plugins.video_games.discovery import probe_installation, select_folder
 from muteinous.plugins.video_games.scanning import job as scan_job
 from muteinous.plugins.video_games.scanning.persistence import InstallationPersistence
@@ -132,8 +134,18 @@ def test_restart_revalidates_native_inventory_and_reuses_only_unchanged_speech(
         assert restarted.persistence.load_scan(restarted.configuration) == refreshed
 
 
-def test_unreadable_dependency_does_not_discard_verified_other_asset(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    ("error", "kind"),
+    [
+        (PermissionError, ScanFailureKind.INACCESSIBLE),
+        (UnstableSourceError, ScanFailureKind.UNSTABLE),
+    ],
+)
+def test_unverified_dependency_does_not_discard_verified_other_asset(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    error: type[OSError],
+    kind: ScanFailureKind,
 ) -> None:
     root = tmp_path / "original"
     root.mkdir()
@@ -150,7 +162,7 @@ def test_unreadable_dependency_does_not_discard_verified_other_asset(
 
     def deny(root: Path, relative: Path, *, directory: bool = False) -> Path:
         if relative.name == "unreadable.ast":
-            raise PermissionError("synthetic unreadable original")
+            raise error("synthetic unavailable original")
         return real_source_path(root, relative, directory=directory)
 
     monkeypatch.setattr(scan_job, "source_path", deny)
@@ -158,6 +170,7 @@ def test_unreadable_dependency_does_not_discard_verified_other_asset(
         installation = _installation(queue, root, storage)
         refreshed = _scan(installation)
         assert not refreshed.complete
+        assert {item.kind for item in refreshed.failures.values()} == {kind}
         assert set(refreshed.audio) == {"ast:other.ast"}
         recognizer = FakeRecognizer("clip")
         new = _speech(installation, refreshed, recognizer)
@@ -187,3 +200,64 @@ def test_cancelled_scan_cannot_replace_previous_commit(tmp_path: Path) -> None:
         assert restarted.persistence.load_scan(restarted.configuration) == old
         other = _installation(queue, root, storage, "other-originals")
         assert other.namespace.content_id != old.content_id
+
+
+def test_failed_publication_preserves_committed_scan(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "original"
+    root.mkdir()
+    storage = tmp_path / "storage"
+    storage.mkdir()
+    write_ast(root / "first.ast")
+    with make_queue() as queue:
+        installation = _installation(queue, root, storage)
+        old = _scan(installation)
+        selected = installation.persistence.scan_selection()
+        write_ast(root / "first.ast", left=42)
+        job = installation.start_scan()
+        assert queue.drain(5)
+        assert queue.snapshot(job).state == JobState.COMPLETED
+        assert not queue.cancel(job)
+
+        def interrupt(*args: object, **kwargs: object) -> None:
+            raise OSError("synthetic manifest replacement failure")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(bundles.os, "replace", interrupt)
+            with pytest.raises(OSError):
+                installation.publish_scan(job)
+        assert installation.persistence.scan_selection() == selected
+
+    with make_queue() as queue:
+        restarted = _installation(queue, root, storage)
+        assert restarted.persistence.load_scan(restarted.configuration) == old
+        assert _scan(restarted).fingerprints != old.fingerprints
+
+
+def test_damaged_result_is_not_used_and_requires_explicit_regeneration(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "original"
+    root.mkdir()
+    storage = tmp_path / "storage"
+    storage.mkdir()
+    write_ast(root / "first.ast")
+    write_ast(root / "second.ast")
+    with make_queue() as queue:
+        installation = _installation(queue, root, storage)
+        old = _scan(installation)
+        selected = installation.persistence.scan_selection()
+        assert isinstance(selected, Selection)
+        payload = storage / "bundles" / selected.bundle / "result.json"
+        payload.write_bytes(b"{}")
+
+    with make_queue() as queue:
+        restarted = _installation(queue, root, storage)
+        assert restarted.namespace.content_id == old.content_id
+        with pytest.raises(StorageError):
+            restarted.start_scan()
+        assert restarted.persistence.scan_selection() == selected
+        job = restarted.start_scan(reuse=False)
+        assert queue.drain(5)
+        assert restarted.publish_scan(job) == old
