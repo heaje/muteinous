@@ -25,12 +25,14 @@ src/muteinous/
         text/                # documented, not yet created: source-backed D30 text
         containers/          # documented, not yet created: locate/extract inner assets
       scanning/
-        inventory.py         # safe installation walk, path checks, candidate detection
-        job.py               # single installation scan across supported formats, plan validation, provisional namespace
+        inventory.py         # safe installation walk and candidate detection
+        job.py               # single installation scan across supported formats and plan validation
   infrastructure/
-    sources/                 # verified-original source access
+    sources/                 # verified-original source access and shared path checks
+      paths.py               # ordinary source path validation and scan cancellation
     jobs/                    # bounded in-process work, progress/resources
     storage/                 # result bundles, staging, integrity, optional cache
+      scan_persistence.py    # durable scan data and provisional namespace allocation
     installation/            # SHARED game-facing writes, ownership, recovery
     inference/               # real model/backends/devices
     persistence/             # user settings and result persistence
@@ -65,7 +67,7 @@ Follow [D168–D171](decisions.md#approved-external-tool-architecture-2026-11-28
 
 ## Video-game plugin growth
 
-Use `formats/` grouped by what a format holds: `audio/` decodes to PCM and may later rebuild; `text/` covers source-backed D30 subtitles, dialogue scripts and string tables; and `containers/` only locates and extracts inner assets for audio/text readers. `text/` and `containers/` are documented responsibilities, not yet-created packages. Split `scanning/` into `inventory` (safe installation walk, path checks and candidate detection) and `job` (scheduled scan, plan validation and provisional namespace). Multiple formats are already evidenced on real installed games, so the “start flat” guidance is superseded for these packages by the [maintainer-approved D160/D16 layout amendment](decisions.md#amendment-2026-11-29-video-game-plugin-format-and-scanning-layout). Create subpackages only when their first module arrives. “Native” remains an adjective for game-defined formats; adapters remain internal implementation pieces, **not** independent content plugins or second SDKs.
+Use `formats/` grouped by what a format holds: `audio/` decodes to PCM and may later rebuild; `text/` covers source-backed D30 subtitles, dialogue scripts and string tables; and `containers/` only locates and extracts inner assets for audio/text readers. `text/` and `containers/` are documented responsibilities, not yet-created packages. Split `scanning/` into `inventory` (safe installation walk and candidate detection) and `job` (scheduled scan and plan validation). Format-neutral ordinary-path checks and scan cancellation live in `infrastructure/sources/paths.py`; `ProvisionalNamespace` and its durable allocation live in `infrastructure/storage/scan_persistence.py`. This refines the [D160](decisions.md#d160--python-and-test-organization) layout in line with the [maintainer-approved D160/D16 layout amendment](decisions.md#amendment-2026-11-29-video-game-plugin-format-and-scanning-layout). Multiple formats are evidenced on real installed games, so the “start flat” guidance is superseded for these packages. Create subpackages only when their first module arrives. “Native” remains an adjective for game-defined formats; adapters remain internal implementation pieces, **not** independent content plugins or second SDKs.
 
 Audio readers share a small internal format contract, while the scheduled scan job stays format-neutral.
 
