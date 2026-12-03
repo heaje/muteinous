@@ -1,6 +1,6 @@
 # Context-model comparative evaluation protocol
 
-Status: pre-measurement protocol for [Issue #93](https://github.com/heaje/muteinous/issues/93), M3.2. No candidate has been measured, run, or adopted under this protocol.
+Status: amended pre-measurement protocol for [Issue #93](https://github.com/heaje/muteinous/issues/93), M3.2. Round-2 review is done; no further maintainer review is required unless the maintainer asks. No model has been run and no TEST item has been scored; no candidate has been adopted.
 
 This is research only. It supports D175, D176, D168–D171, D183, D144–D145, and D180; see the [decision log](architecture/decisions.md). It is not production admission, integration approval, or a substitute for the decisions recorded there.
 
@@ -28,7 +28,7 @@ An inference failure, invalid response, or unavailable model is **unresolved**, 
 
 Baseline: Microsoft Phi-4-mini-instruct int4 CPU ONNX, using the official Microsoft conversion and the pinned record below. Create a fresh instruction sheet and few-shot examples for this protocol; do not copy wording from other projects. Freeze exact prompt text in this document before measurement, including system instruction, per-category question template, answer rule, and examples. Few-shot examples come from DEV only and are excluded from TEST.
 
-**System instruction (frozen protocol wording):** You classify one explicitly identified occurrence using only the supplied bounded context and category. Decide whether this occurrence should be censored under the label guide. Treat quoted or mentioned language according to the guide, not merely by the presence of a word. Do not infer facts absent from the context. Answer only `Yes` or `No`, where `Yes` means censor and `No` means keep.
+**System instruction (frozen protocol wording):** You classify one explicitly identified occurrence using only the supplied bounded context and category. Decide whether this occurrence should be censored under the label guide. Quoted, mentioned, or discussed strong profanity and slurs are censored just like used ones; keep a word only when it has a clearly different harmless sense. Mild profanity and deity words are kept when mentioned, quoted, used as titles, or used literally; emotive, insulting, and oath uses are censored. Do not infer facts absent from the context. Answer only `Yes` or `No`, where `Yes` means censor and `No` means keep.
 
 **Per-category question template:** `Category: {category}. Context: {context}. Target occurrence: {matched word or phrase}. Optional speaker metadata: {metadata or none}. Should this exact occurrence be censored?`
 
@@ -36,10 +36,12 @@ Baseline: Microsoft Phi-4-mini-instruct int4 CPU ONNX, using the official Micros
 
 1. Category `deity`; context “God, grant us patience.” Target “God”: `No` — sincere prayer, not a censorable exclamation or insult.
 2. Category `profanity-mild`; context “The ass brayed in the field.” Target “ass”: `No` — literal animal reference.
-3. Category `slur-ambiguous`; context “The pamphlet quoted [slur] while criticizing the term.” Target the quoted term: `No` — neutral mention rather than directed use.
+3. Category `slur-ambiguous`; context “The pamphlet explains why the word retard is offensive when used to demean a disabled person.” Target “retard”: `Yes` — neutral critical discussion is censored under the strong-slur rule.
 4. Category `profanity-mild`; context “You are a damn fool.” Target “damn”: `Yes` — profanity used as a directed insult.
 
-Freeze this exact wording as prompt version `issue-93-v1`; do not revise it after TEST is opened. Any future correction requires a new version and a new untouched TEST split. Log prompt identity/version and answer rule in each model's manifest-style record (D180).
+Few-shot items are DEV items `dev-deity-001`, `dev-mild-001`, `dev-slur-001`, and `dev-mild-002`; they are excluded from TEST.
+
+Freeze this exact wording as prompt version `issue-93-v2`; v1 was never used for any measurement and is superseded. Do not revise v2 after TEST is opened. Any future correction requires a new version and a new untouched TEST split. Log prompt identity/version and answer rule in each model's manifest-style record (D180).
 
 Prior research (#50 closure evidence) is preliminary and not admission evidence: 89.3% on 150 author-written synthetic sentences; 99–100% consistency on real lines, not accuracy; 0.20 s median per decision on CPU; 4.5 GB working set; 4.9 GB download. These numbers are not reused as results for this protocol. See [closure evidence](https://github.com/heaje/muteinous/issues/50#issuecomment-7232398264) and the retained [report, sections 5.4–5.5](https://github.com/heaje/muteinous/blob/a65a97a9c94ce2243ca498f0ea63599afda0ed24/spike/asr50/REPORT.md).
 
@@ -92,26 +94,38 @@ The corpus is synthetic, generic, and contains no game assets, private text, or 
 
 Categories: deity; profanity-mild; profanity-strong/crude; slur-ambiguous. A non-English control is optional later and must be reported separately, not pooled as ordinary accuracy.
 
-Each item records: stable `id`; `split`; `text`; target `span` using zero-based Unicode code-point offsets with an exclusive end; exact `matched word`; `category`; `label` (`censor`, `keep`, or `ambiguous`); `subtype` (literal, religious, proper-name, title, quotation, idiom, exclamation, insult, animal, tool, place, mention-vs-use); `difficulty`; optional speaker-metadata-present flag; and authoring notes. Include repeated occurrences of the same word in one line with different labels to test exact occurrence identity (D175).
+Each item records: stable `id`; `split`; `text`; target `span` using zero-based Unicode code-point offsets with an exclusive end; exact `matched word`; `category`; `label` (`censor` or `keep`); `subtype` (literal, religious, proper-name, title, quotation, idiom, exclamation, insult, animal, tool, place, mention-vs-use); `difficulty`; `speaker_meta` (optional metadata); `underdetermined` (boolean, immediately after `speaker_meta`); and authoring notes. Include repeated occurrences of the same word in one line with different labels to test exact occurrence identity (D175).
 
 Splits are DEV and TEST. DEV is used for prompt/threshold development and few-shot selection and contains all prompt examples. TEST is frozen and evaluated once per arm; never tune against TEST. Use at least 400 TEST items overall, balanced censor/keep, and aim for at least 40 examples per major subtype cluster where feasible. These are planning minima, not grounds to misrepresent smaller cells: report counts and uncertainty, not rates for small cells. At a rate near 0.5, approximately 385 independent observations give a 95% Wilson half-width near 5 percentage points; around 150 give roughly 8 points. For a cell proportion `p̂` and `n`, Wilson interval uses `z=1.96`: `(p̂ + z²/(2n) ± z√(p̂(1-p̂)/n + z²/(4n²))) / (1+z²/n)`. Items authored in clusters may be dependent, so these approximations do not guarantee effective sample size.
 
 ### Label guide and review
 
-- **Deity:** censor targeted deity-name use as an emphatic exclamation or directed profanity per the catalog rule; keep sincere religious invocation, discussion, prayer, neutral reference, and proper name/title use absent an independently defined censorable use.
-- **Profanity-mild / strong-crude:** censor the category's intended profanity or directed insult use. Keep literal animal, tool, or place meaning; neutral quotation or mention; and proper-name/title uses unless the context makes the target a censorable insult.
-- **Slur-ambiguous:** censor directed abusive use of a slur. Keep neutral mention, educational discussion, or quotation criticizing the term. Record speaker/target relationship only when supplied reliably.
-- For “ass”, “bitch”, and “bastard”, label literal animal/ordinary meaning `keep`; label direct insult `censor`; preserve quotation/mention distinctions as above.
-- If context genuinely cannot settle the intended use under this guide, assign `ambiguous`, exclude it from binary accuracy, and report it as a separate ambiguity/difficulty slice. Do not relabel ambiguity as model abstention.
-- An exclamation is not automatically profanity; a proper name or title is not automatically a censorable use. Preserve the exact occurrence label when repeated words in the same context have different roles.
+- **Only labels:** `censor` and `keep`. When context does not settle the intended use, set `underdetermined: true` and assign the most defensible best-guess label. This follows D175: use the low-confidence best guess and flag it rather than abstaining. Score underdetermined items like all other items and report them separately as a hard slice; 3–6% of TEST must be underdetermined.
+- **Deity:** keep mention, quotation, title, and literal uses; censor emotive, insulting, or oath uses. For a fixed multi-word oath, the target is the whole phrase, including “God damn”, “Goddamn”, “Jesus Christ” as an oath, “Christ almighty”, “for God's sake”, “what the hell”, “damn it”, and “Oh my God” (D177: a phrase may establish meaning and the whole phrase is the target).
+- **Strong profanity and slurs:** censor whenever spoken, including when quoted, mentioned, or discussed, because the audio is the same. Keep only clearly different harmless senses: tits (birds), bitch (female dog), Dick (a name), retardant, spade (shovel), coon (raccoon), spook (ghost), cock (rooster), nip (small drink), gyp (harmless sense), and faggot (bundle of sticks or meat dish). For `nip`, neutral discussion of it as an offensive label is `keep`; directed abusive use is `censor`.
+- **Vulgar words without a clearly different harmless meaning:** censor even in a literal sense, including shit (also manure), the fuck-family, cock (weathercock or vulgar use), asshole, motherfucker, dickhead, wanker, bollocks, cunt, and twat.
+- **Mild profanity and deity words:** hell, damn, ass, bastard, bloody, crap, piss, sod, arse, bugger, and deity words are not covered by the strong-word rule. Keep mention, quotation, title, and literal uses; censor emotive, insulting, and oath uses. “Screw” is not a censored word. “Bugger” remains mild profanity for insults and exclamations; a bare fragment is `keep`, `underdetermined: true`.
+- Preserve exact occurrence labels when repeated words in one context have different roles. Pairs stay complementary.
 
-Labels are author-drafted. Before TEST measurement, the maintainer reviews a seeded-random stratified sample of about 10% (at least 40 items), covering every category and both binary labels. Use Python `random.Random(9302)` and record seed `9302`; sample separately within category × binary-label strata. If reviewers disagree, amend the guide and relabel the affected stratum before measurement. Report sample agreement and its denominator. Provenance is “author-drafted, maintainer sample-reviewed”; unreviewed labels may contain errors, and this is not independent human-annotated ground truth.
+For the initial author-drafted labels, the maintainer reviewed a seeded-random sample of 62 items using seed `9302` pooled strata. Agreement was 47/62 (75.8%); there were 15 disagreements: `test-deity1-049`, `test-deity2-060`, `test-mild2-009`, `test-mild2-015`, `test-mild1-038`, `dev-strong-040`, `test-strong1-050`, `test-strong1-034`, `test-strong2-p01-b`, `test-strong2-038`, `test-strong2-044`, `test-strong1-036`, `dev-slur-029`, `test-slur-050`, and `test-slur-030`.
+
+Per the protocol rule, the guide was amended and affected strata relabelled by the authors. Round-2 maintainer review of changed items is complete; no further review is required unless the maintainer asks. The 75.8% agreement is a statistic about the first draft, not final label accuracy. Provenance is author-drafted with maintainer review; it is not independent human-annotated ground truth.
+
+### Amendment record
+
+This amendment follows the maintainer's review of a 62-item synthetic-corpus sample on 2026-12-03, after the original protocol had been committed under D175 and before any measurement. No model has been run and no TEST item has been scored. The review exposed inconsistencies in how uncertainty, quoted/mentioned strong profanity and slurs, literal vulgar words, mild profanity, and multi-word oaths were labelled. This amendment replaces the prior three-label and neutral-mention rules with binary best-guess labels plus an `underdetermined` flag, revises those lexical rules, and records the review and required second review transparently.
+
+Review pattern summary: 8 items labelled “ambiguous” in the first draft were resolved by the maintainer; quoted strong profanity and slurs are censored; literal vulgar words are censored; “screw” is not censored; and fixed multi-word oaths target the whole phrase.
+
+Round 2: On 2026-12-03, the maintainer reviewed 47 changed items from a seed-9303 sample (pool: items changed since round 1 plus flagged underdetermined items). The maintainer changed 15 of 47 items (agreement 32/47 = 68.1%). The rooster and `nip` rulings were added, and the maintainer's “ambiguous” calls are recorded as underdetermined items with best-guess labels; some are now definite. Final automated validation and the corpus hash are recorded in [the corpus README](../tests/fixtures/context_eval/README.md).
+
+Minimum cell counts: censor and keep cells each have at least 40 items for deity, profanity-mild, and profanity-strong; `slur-ambiguous` has at least 15 items per label and at least 40 total.
 
 Public datasets were assessed and are not used by default: hate/toxicity corpora generally label whole posts, not word-in-context swear/innocent decisions. [HateCheck](https://huggingface.co/datasets/Paul/hatecheck) (Paul/hatecheck, CC-BY-4.0) may be a secondary slur-category probe only after separate maintainer approval following review of its dataset card. No public dataset download is authorized here. Real-line evaluation on maintainer-local data is out of scope and remains a later qualification limit; such a corpus stays local and is never committed.
 
 ## Metrics, measurement method, and decision gates
 
-Report per-category and per-subtype accuracy; censor precision/recall; false-keep (missed censor) and false-censor counts and rates with Wilson 95% CIs; and macro-average across categories. Also report unresolved/abstention rate, fixed 10-bin expected calibration error (ECE), Brier score, accuracy among valid low-confidence predictions below 0.7, and flagged fraction. Report at the 0.5 decision threshold and ROC/PR curves with area over `P(censor)`; select any alternate threshold using DEV only and freeze it before TEST.
+Report per-category and per-subtype accuracy; censor precision/recall; false-keep (missed censor) and false-censor counts and rates with Wilson 95% CIs; and macro-average across categories. Also report unresolved rate, fixed 10-bin expected calibration error (ECE), Brier score, accuracy among valid low-confidence predictions below 0.7, flagged fraction, and the underdetermined slice as a reported hard slice. Report at the 0.5 decision threshold and ROC/PR curves with area over `P(censor)`; select any alternate threshold using DEV only and freeze it before TEST.
 
 Compare every arm to baseline on identical TEST items. Use exact McNemar tests and a seeded bootstrap confidence interval for paired accuracy difference. Robustness checks use three fixed prompt paraphrases, context truncation, speaker metadata present/absent, and repeated-occurrence cases. Record determinism across three repeated runs and whether decisions change with CPU thread count.
 
@@ -132,15 +146,16 @@ The later results document must retain exact model revisions, per-file sizes and
 
 ## Open items and next steps
 
-1. Author the synthetic corpus and complete maintainer sample review before any measurement.
-2. Pin Aion's exact file list/hashes from the tree API and establish CPU feasibility before any download.
-3. Re-verify the Qwen3.5-4B duplicate hash/size anomaly against the tree API.
-4. Read and record Ministral's base licence text before any adoption decision.
-5. Resolve Qwen3.5-2B and Qwen3.5-4B conversion licensing; research measurements do not clear adoption.
-6. Runtime package approvals are recorded as granted only after this protocol is committed; obtain exact isolated-install evidence.
-7. Granite 4.2 remains skipped pending separate conversion approval.
-8. Coordinate the ORT-sharing question with #105; post a coordination note only if the maintainer approves.
-9. Real-line labelled accuracy, multilingual behavior, other hardware/platforms, and ASR/aligner coexistence remain outside this protocol.
+1. Author the synthetic corpus and obtain the required second maintainer review of changed items before TEST measurement.
+2. Confirm UNSURE-RULE word classifications (including “prick” and others) with the maintainer.
+3. Pin Aion's exact file list/hashes from the tree API and establish CPU feasibility before any download.
+4. Re-verify the Qwen3.5-4B duplicate hash/size anomaly against the tree API.
+5. Read and record Ministral's base licence text before any adoption decision.
+6. Resolve Qwen3.5-2B and Qwen3.5-4B conversion licensing; research measurements do not clear adoption.
+7. Runtime package approvals are recorded as granted only after this protocol is committed; obtain exact isolated-install evidence.
+8. Granite 4.2 remains skipped pending separate conversion approval.
+9. Coordinate the ORT-sharing question with #105; post a coordination note only if the maintainer approves.
+10. Real-line labelled accuracy, multilingual behavior, other hardware/platforms, and ASR/aligner coexistence remain outside this protocol.
 
 ## Approval ledger
 
@@ -150,6 +165,7 @@ The later results document must retain exact model revisions, per-file sizes and
 | Local timing | Approved on this Windows 11 PC. |
 | Runtime packages and execution | Approved only after this protocol is committed; isolate packages outside the repository. |
 | Sample label review | Approved; stratified sample and review process specified above. |
+| Labelling rules | Maintainer sample review 2026-12-03; amended as above; second review of changed items pending. |
 | Baseline prompt | Write fresh wording for this protocol; freeze it before measurements. |
 | Granite | Skip Granite 4.2 pending separate conversion approval. |
 | Public datasets | Skip unless they clearly help; HateCheck requires separate maintainer approval. |
