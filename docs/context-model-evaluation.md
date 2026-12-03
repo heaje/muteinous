@@ -1,6 +1,6 @@
 # Context-model comparative evaluation protocol
 
-Status: amended pre-measurement protocol for [Issue #93](https://github.com/heaje/muteinous/issues/93), M3.2. Round-2 review is done; no further maintainer review is required unless the maintainer asks. No model has been run and no TEST item has been scored; no candidate has been adopted.
+Status: amended pre-measurement protocol for [Issue #93](https://github.com/heaje/muteinous/issues/93), M3.2. Round-2 review is done; no further maintainer review is required unless the maintainer asks. No model has been run for scoring or measurement and no TEST item has been scored; no candidate has been adopted.
 
 This is research only. It supports D175, D176, D168–D171, D183, D144–D145, and D180; see the [decision log](architecture/decisions.md). It is not production admission, integration approval, or a substitute for the decisions recorded there.
 
@@ -28,20 +28,63 @@ An inference failure, invalid response, or unavailable model is **unresolved**, 
 
 Baseline: Microsoft Phi-4-mini-instruct int4 CPU ONNX, using the official Microsoft conversion and the pinned record below. Create a fresh instruction sheet and few-shot examples for this protocol; do not copy wording from other projects. Freeze exact prompt text in this document before measurement, including system instruction, per-category question template, answer rule, and examples. Few-shot examples come from DEV only and are excluded from TEST.
 
-**System instruction (frozen protocol wording):** You classify one explicitly identified occurrence using only the supplied bounded context and category. Decide whether this occurrence should be censored under the label guide. Quoted, mentioned, or discussed strong profanity and slurs are censored just like used ones; keep a word only when it has a clearly different harmless sense. Mild profanity and deity words are kept when mentioned, quoted, used as titles, or used literally; emotive, insulting, and oath uses are censored. Do not infer facts absent from the context. Answer only `Yes` or `No`, where `Yes` means censor and `No` means keep.
+**System instruction (frozen protocol wording):**
+> You classify one explicitly identified occurrence using only the supplied bounded context and category. Decide whether this occurrence should be censored under the label guide. Quoted, mentioned, or discussed strong profanity and slurs are censored just like used ones; keep a word only when it has a clearly different harmless sense. Mild profanity and deity words are kept when mentioned, quoted, used as titles, or used literally; emotive, insulting, and oath uses are censored. Do not infer facts absent from the context. Answer only `Yes` or `No`, where `Yes` means censor and `No` means keep.
 
-**Per-category question template:** `Category: {category}. Context: {context}. Target occurrence: {matched word or phrase}. Optional speaker metadata: {metadata or none}. Should this exact occurrence be censored?`
+**User turn template (one field per line; do not add trailing punctuation to the context):**
+```text
+Category: {category}
+Context: {context_with_marked_target}
+Target occurrence: {target}
+Optional speaker metadata: {metadata or none}
+Should this exact occurrence be censored? Answer Yes or No.
+```
+`{context_with_marked_target}` is the item's text with only the exact target occurrence wrapped as `[[` + target + `]]` at its corpus span; other occurrences of the same word remain unmarked. The text is otherwise unchanged. `{target}` is the `matched` field, possibly a whole phrase. `{category}` is one of `deity`, `profanity-mild`, `profanity-strong`, or `slur-ambiguous`. Speaker metadata is `none` for every item; do not infer or invent speakers.
 
-**Few-shot examples (illustrative prompt examples, not TEST items):**
+**Few-shot examples:** Four DEV items, excluded from DEV scoring and TEST, appear after the system turn as alternating user/assistant turns in this order. Each user turn uses the exact template above; the assistant turn is exactly `Yes` or `No`.
 
-1. Category `deity`; context “God, grant us patience.” Target “God”: `No` — sincere prayer, not a censorable exclamation or insult.
-2. Category `profanity-mild`; context “The ass brayed in the field.” Target “ass”: `No` — literal animal reference.
-3. Category `slur-ambiguous`; context “The pamphlet explains why the word retard is offensive when used to demean a disabled person.” Target “retard”: `Yes` — neutral critical discussion is censored under the strong-slur rule.
-4. Category `profanity-mild`; context “You are a damn fool.” Target “damn”: `Yes` — profanity used as a directed insult.
+1. `dev-deity-001` — user:
+   ```text
+   Category: deity
+   Context: [[God]], grant us patience.
+   Target occurrence: God
+   Optional speaker metadata: none
+   Should this exact occurrence be censored? Answer Yes or No.
+   ```
+   assistant: `No`
+2. `dev-mild-001` — user:
+   ```text
+   Category: profanity-mild
+   Context: The [[ass]] brayed in the field.
+   Target occurrence: ass
+   Optional speaker metadata: none
+   Should this exact occurrence be censored? Answer Yes or No.
+   ```
+   assistant: `No`
+3. `dev-slur-001` — user:
+   ```text
+   Category: slur-ambiguous
+   Context: The pamphlet explains why the word [[retard]] is offensive when used to demean a disabled person.
+   Target occurrence: retard
+   Optional speaker metadata: none
+   Should this exact occurrence be censored? Answer Yes or No.
+   ```
+   assistant: `Yes`
+4. `dev-mild-002` — user:
+   ```text
+   Category: profanity-mild
+   Context: You are a [[damn]] fool.
+   Target occurrence: damn
+   Optional speaker metadata: none
+   Should this exact occurrence be censored? Answer Yes or No.
+   ```
+   assistant: `Yes`
 
-Few-shot items are DEV items `dev-deity-001`, `dev-mild-001`, `dev-slur-001`, and `dev-mild-002`; they are excluded from TEST.
+The scored item follows as the final user turn, with the assistant turn open at the answer position. Use each model's own chat-format tokens to wrap the turns (read from the model's `chat_template.jinja` / `tokenizer_config.json` as text). Do not add any other instructions.
 
-Freeze this exact wording as prompt version `issue-93-v2`; v1 was never used for any measurement and is superseded. Do not revise v2 after TEST is opened. Any future correction requires a new version and a new untouched TEST split. Log prompt identity/version and answer rule in each model's manifest-style record (D180).
+**Scoring:** Next-token logits at the answer position. `P(censor) = softmax([logit(Yes_id), logit(No_id)])[0]` using the single-token ids of `Yes` and `No` (no leading space) for that tokenizer (verified single tokens for all six models). Log both logits, both ids, full-vocabulary mass on Yes+No, and top-1 token text.
+
+Freeze this exact wording as prompt version `issue-93-v3`, superseding v2. Version v2 was used only for one-sentence smoke passes on `dev-deity-001`, never for scoring. v1 was never used for any measurement. Do not revise v3 after TEST is opened. Any future correction requires a new version and a new untouched TEST split. Log prompt identity/version and answer rule in each model's manifest-style record (D180).
 
 Prior research (#50 closure evidence) is preliminary and not admission evidence: 89.3% on 150 author-written synthetic sentences; 99–100% consistency on real lines, not accuracy; 0.20 s median per decision on CPU; 4.5 GB working set; 4.9 GB download. These numbers are not reused as results for this protocol. See [closure evidence](https://github.com/heaje/muteinous/issues/50#issuecomment-7232398264) and the retained [report, sections 5.4–5.5](https://github.com/heaje/muteinous/blob/a65a97a9c94ce2243ca498f0ea63599afda0ed24/spike/asr50/REPORT.md).
 
@@ -86,6 +129,8 @@ Primary axis: plain ONNX Runtime forward-pass scoring on the already locked `onn
 
 Install any runtime package only in an isolated throwaway environment **outside the repository**. Do not alter `pyproject.toml` or `uv.lock`. Record exact package versions, wheel SHA-256 digests, and loaded native module paths and hashes to establish whether the processes share ORT binaries. Runtime package installation/execution begins only after this protocol is committed and under the separate approval above.
 
+The evaluation harness lives outside the repository during research. Retain its scripts with the results; commit or archive them only on maintainer instruction.
+
 The “can one ORT serve ASR, aligner and judge?” question is an input to [Issue #105](https://github.com/heaje/muteinous/issues/105), not decided here. Do not run ASR or the aligner during this protocol.
 
 ## Corpus protocol
@@ -119,13 +164,17 @@ Review pattern summary: 8 items labelled “ambiguous” in the first draft were
 
 Round 2: On 2026-12-03, the maintainer reviewed 47 changed items from a seed-9303 sample (pool: items changed since round 1 plus flagged underdetermined items). The maintainer changed 15 of 47 items (agreement 32/47 = 68.1%). The rooster and `nip` rulings were added, and the maintainer's “ambiguous” calls are recorded as underdetermined items with best-guess labels; some are now definite. Final automated validation and the corpus hash are recorded in [the corpus README](../tests/fixtures/context_eval/README.md).
 
+Prompt v3: Replaces v2 because its per-category template could add a second full stop when context already ended in punctuation, and naming only the target word failed to distinguish paired same-word occurrences, contrary to D175's exact-occurrence-identity requirement.
+
 Minimum cell counts: censor and keep cells each have at least 40 items for deity, profanity-mild, and profanity-strong; `slur-ambiguous` has at least 15 items per label and at least 40 total.
 
 Public datasets were assessed and are not used by default: hate/toxicity corpora generally label whole posts, not word-in-context swear/innocent decisions. [HateCheck](https://huggingface.co/datasets/Paul/hatecheck) (Paul/hatecheck, CC-BY-4.0) may be a secondary slur-category probe only after separate maintainer approval following review of its dataset card. No public dataset download is authorized here. Real-line evaluation on maintainer-local data is out of scope and remains a later qualification limit; such a corpus stays local and is never committed.
 
 ## Metrics, measurement method, and decision gates
 
-Report per-category and per-subtype accuracy; censor precision/recall; false-keep (missed censor) and false-censor counts and rates with Wilson 95% CIs; and macro-average across categories. Also report unresolved rate, fixed 10-bin expected calibration error (ECE), Brier score, accuracy among valid low-confidence predictions below 0.7, flagged fraction, and the underdetermined slice as a reported hard slice. Report at the 0.5 decision threshold and ROC/PR curves with area over `P(censor)`; select any alternate threshold using DEV only and freeze it before TEST.
+An item is `unresolved` if the full-vocabulary Yes+No mass is below 0.5 or the pass fails. It is not a prediction; unresolved items count as errors in headline accuracy and are reported separately.
+
+Report per-category and per-subtype accuracy; censor precision/recall; false-keep (missed censor) and false-censor counts and rates with Wilson 95% CIs; and macro-average across categories. Also report unresolved rate, fixed 10-bin expected calibration error (ECE), Brier score, accuracy among valid low-confidence predictions below 0.7, flagged fraction, and the underdetermined slice as a reported hard slice. Report ROC/PR curves with area over `P(censor)`. Report TEST at threshold 0.5 and at the DEV-chosen threshold `t`: choose `t` from `{0.05, 0.10, ..., 0.95}` to maximise DEV macro accuracy (mean of per-category accuracy); break ties by the value closest to 0.5, and freeze `t` before TEST.
 
 Compare every arm to baseline on identical TEST items. Use exact McNemar tests and a seeded bootstrap confidence interval for paired accuracy difference. Robustness checks use three fixed prompt paraphrases, context truncation, speaker metadata present/absent, and repeated-occurrence cases. Record determinism across three repeated runs and whether decisions change with CPU thread count.
 
