@@ -1,6 +1,6 @@
 # Context-model comparative evaluation protocol
 
-Status: amended pre-measurement protocol for [Issue #93](https://github.com/heaje/muteinous/issues/93), M3.2. Round-2 review is done; no further maintainer review is required unless the maintainer asks. No model has been run for scoring or measurement and no TEST item has been scored; no candidate has been adopted.
+Status: measurements and TEST scoring are complete; see the [results](context-model-evaluation-results.md). No candidate has been adopted.
 
 This is research only. It supports D175, D176, D168–D171, D183, D144–D145, and D180; see the [decision log](architecture/decisions.md). It is not production admission, integration approval, or a substitute for the decisions recorded there.
 
