@@ -176,7 +176,7 @@ must be rejected by the caller. D14–D15 verified-original and backup access
 remain later M4 work. A source fingerprint is evidence of content validity
 only; it does not authorize installation or any write to user-owned content.
 
-This is a narrow scheduled foundation only. Explicit scans and speech jobs now
+The scheduled source-verification adapter remains narrow, but source-validity behavior is also integrated into explicit installation scans and speech jobs. These jobs now
 verify actual source content before reusing restart-loaded results through
 [#55 persistence and restart](scanning.md#explicit-persistence-and-restart-55).
 Automatic/startup rescanning, historical cache policy, comprehensive
