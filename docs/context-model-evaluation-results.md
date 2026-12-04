@@ -12,6 +12,8 @@ Exclamation/oath uses account for the largest share of Phi-4-mini's errors. Its 
 
 Adopt nothing. A bare small-model Yes/No judge is not shown sufficient. Retain Phi-4-mini only as the comparison baseline, not as an endorsement or production model. Prompt/label-guide redesign as a new version tested on DEV, a rules-plus-model hybrid, and fine-tuning are untested follow-up options, not recommendations. Any prompt redesign requires a new untouched TEST split. The numerical claims in this summary are repeated in the generated summary-evidence table below.
 
+The GPU addendum below compares three WebGPU execution paths with their CPU counterparts on the same frozen thresholds. It provides separate accuracy, gate, performance, and determinism evidence; it does not change the recommendation or establish behavior on other GPUs or platforms.
+
 ## Method, scope, and reproducibility
 
 The scoring method followed the amended `issue-93-v3` protocol in [context-model-evaluation.md](context-model-evaluation.md): each model received one exact marked occurrence and bounded context using its supplied chat template; classification used the first-answer-token Yes/No logit comparison. Thresholds were selected on DEV using the protocol's category-macro accuracy objective and tie rule, then frozen before TEST scoring. A prediction with full-vocabulary Yes+No mass below 0.5 or a failed pass is unresolved and counted as an error; the supplied TEST results record no unresolved items.
@@ -364,6 +366,81 @@ No candidate is qualified for recommendation. The results do not establish a Par
 The recorded Aion probe successfully loaded and forwarded through both ONNX Runtime GenAI and plain ONNX Runtime routes, with matching selected logits and identical repeated outputs. GenAI loaded `onnxruntime.dll` (SHA-256 `f529520505e46ba357e8042bb690f30135b2df01f5ff674b8d069f8201e091e9`); plain ONNX Runtime loaded `onnxruntime_pybind11_state.pyd` (SHA-256 `5a645357c5d8ea5a853b01a7dd7158d3b6b86bd9833f786868e63fe559f9f4ba`) and `onnxruntime_providers_shared.dll` (SHA-256 `a3c19ef4c526f9d5f9275a6598ecac810189863c8503964ffaf2692c3be207c1`). The probe did not find the same-path/hash ORT DLL in both route inventories. This establishes distinct observed artifacts in those separate processes, not safe simultaneous loading or package/binary admission.
 
 The retained CPU smoke records include successful forward passes for Phi-4-mini and the five Wave 1 alternatives; the same plain ONNX Runtime installation was used for those alternatives. Phi-4-mini also has a measured GenAI route. Wave 2 model measurements are present in the all-model scoring/performance records, but no Wave 2 smoke artifacts are supplied in the `smoke` directory. Do not infer a Wave 2 dual-route comparison. ASR and aligner were not run, and no coexistence test was performed; Issue #105 remains open for runtime binary/license/notice review and actual coexistence evidence.
+
+## GPU addendum (AMD Radeon RX 7900 XT, Windows)
+
+This addendum reports the GPU execution-path comparison; it does not change the CPU-based recommendation.
+
+### Run and environment
+
+The three measured arms were `aion-2.3b-gpu`, `phi4mini-gpu`, and `smollm3-3b-gpu`. They used frozen prompt `issue-93-v3` and the CPU thresholds copied without re-selection (aion-2.3b-gpu 0.40, phi4mini-gpu 0.15, smollm3-3b-gpu 0.75). Each arm scored 156 DEV items and 434 TEST items. Models ran one process at a time; decisions were sequential, with batch size 1.
+
+Environment: Python 3.14.10, onnxruntime 1.32.0 and onnxruntime-ep-webgpu 0.6.0. The installs were hash-pinned in a separate throwaway environment. GPU: AMD Radeon RX 7900 XT; driver 32.0.32029.2010 dated 2026-11-17; 20,420 MB dedicated VRAM and 16,201 MB shared memory. The discovered execution-provider device was AMD Radeon RX 7900 XT on WebGpuExecutionProvider.
+
+The CPU Execution Provider handled unsupported nodes for every measured model; none ran fully on the GPU. Fallback operators and placement:
+
+| Arm | GPU nodes | CPU nodes | CPU fallback operator types |
+| --- | --- | --- | --- |
+| Aion 2.3B | 317 | 1 | `Cast` |
+| Phi-4-mini (plain ONNX Runtime) | 197 | 7 | `Cast`, `Gather`, `Greater`, `ReduceSum`, `Shape`, `Sub` |
+| SmolLM3-3B | 203 | 6 | `Cast`, `Gather`, `ReduceSum`, `Shape`, `Sub` |
+
+### GPU versus CPU accuracy and decision agreement
+
+At the frozen CPU threshold (copied without selection), decision flips and paired exact McNemar statistics compare GPU and CPU outputs. Accuracy is shown as micro / category-macro.
+
+| Arm | Split | n | Frozen t | GPU micro / macro at frozen t | CPU micro / macro at same frozen t | GPU micro / macro at 0.50 | CPU micro / macro at 0.50 | GPU censor→keep / keep→censor flips | Mean / max \|Δ p(censor)\| | Exact McNemar b / c / two-sided p |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Aion 2.3B | DEV | 156 | 0.40 | 64.1% / 65.1% | 66.0% / 66.9% | 62.8% / 63.5% | 63.5% / 64.0% | 4 / 7 | 0.020 / 0.101 | 4 / 7 / 0.549 |
+| Aion 2.3B | TEST | 434 | 0.40 | 63.6% / 66.0% | 64.3% / 66.4% | 61.8% / 63.5% | 62.7% / 64.0% | 7 / 4 | 0.016 / 0.075 | 4 / 7 / 0.549 |
+| Phi-4-mini (plain ONNX Runtime) | DEV | 156 | 0.15 | 67.3% / 68.5% | 68.6% / 69.7% | 64.7% / 65.7% | 65.4% / 66.2% | 0 / 2 | 0.008 / 0.074 | 0 / 2 / 0.500 |
+| Phi-4-mini (plain ONNX Runtime) | TEST | 434 | 0.15 | 68.0% / 69.6% | 67.7% / 69.7% | 66.4% / 67.7% | 65.9% / 67.0% | 3 / 2 | 0.009 / 0.107 | 3 / 2 / 1.000 |
+| SmolLM3-3B | DEV | 156 | 0.75 | 75.0% / 75.6% | 75.0% / 75.3% | 73.1% / 73.8% | 73.7% / 74.6% | 0 / 2 | 0.016 / 0.233 | 1 / 1 / 1.000 |
+| SmolLM3-3B | TEST | 434 | 0.75 | 70.5% / 71.5% | 69.8% / 71.0% | 68.2% / 70.0% | 68.0% / 69.8% | 4 / 3 | 0.022 / 0.347 | 5 / 2 / 0.453 |
+
+### TEST gates versus Phi-4-mini GPU
+
+Macro differences are candidate minus Phi-4-mini GPU; the displayed bound is the one-sided 95% lower bootstrap bound. False-keep scope is censor items in deity, mild profanity, and strong profanity only; the displayed bound is the one-sided 95% upper bootstrap bound. These are not two-sided Wilson intervals.
+
+| Arm | Macro difference / lower bound (pp) | False keeps in scope: candidate vs baseline | False-keep difference / upper bound (pp) | Interval type | GPU p95 (s) | Peak working set (GiB) |
+| --- | --- | --- | --- | --- | --- | --- |
+| Aion 2.3B | -3.6 pp / -7.3 pp | 75/211 vs 67/211 | +3.8 pp / +8.5 pp | one-sided 95% bootstrap bounds | 0.122 | 1.58 |
+| Phi-4-mini (plain ONNX Runtime) (reference) | — | — | — | — | 0.265 | 4.83 |
+| SmolLM3-3B | +1.9 pp / -1.8 pp | 69/211 vs 67/211 | +0.9 pp / +5.1 pp | one-sided 95% bootstrap bounds | 0.233 | 1.62 |
+
+### GPU and CPU performance
+
+Each GPU cell is the worst (maximum) observed per-repeat summary across 3 completed performance repeats; p50/p95/p99 are per-repeat latency percentiles. CPU p95 is the worst observed p95 from the CPU performance repeats. GPU dedicated/shared values are per-process peaks.
+
+| Arm | GPU repeats | p50 (s) | p95 (s) | p99 (s) | Max latency (s) | Cold load (s) | Peak RAM working set (GiB) | Peak pagefile (MB) | GPU dedicated peak (MB) | GPU shared peak (MB) | GPU memory samples | CPU p95 (s) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Aion 2.3B | 3 | 0.121 | 0.122 | 0.123 | 0.123 | 1.478 | 1.58 | 3117 | 1856 | 409 | 54–54 per run | 0.723 |
+| Phi-4-mini (plain ONNX Runtime) | 3 | 0.263 | 0.265 | 0.265 | 0.331 | 3.394 | 4.83 | 7387 | 5528 | 383 | 114–116 per run | 1.244 |
+| SmolLM3-3B | 3 | 0.223 | 0.233 | 0.258 | 0.260 | 2.894 | 1.62 | 5173 | 3279 | 257 | 99–99 per run | 1.364 |
+
+GPU memory was sampled with Windows “GPU Process Memory” counters for the process ID and adapter LUID (Windows PDH API via ctypes, 0.5-second polling; matched process PID and adapter LUID); per-process dedicated/shared memory is reported above. Adapter-level “before” memory is affected by other programs sharing the GPU. The earlier Aion DEV run's GPU-memory sampler failed; the separate performance runs measured GPU memory.
+
+### GPU determinism
+
+Determinism was measured on the fixed 20-item DEV probe: 3 fresh default-thread processes compared pairwise, plus 1 fresh single-thread process compared with default run `default-1`.
+
+| Arm | Max \|Δ logit\| default runs (Yes / No) | Max \|Δ logit\| one-thread vs default (Yes / No) | Default decision flips | One-thread decision flips | Probe verdict |
+| --- | --- | --- | --- | --- | --- |
+| Aion 2.3B | 0.000000 / 0.000000 | 0.000000 / 0.000000 | 0/40 | 0/20 | Pass |
+| Phi-4-mini (plain ONNX Runtime) | 0.000000 / 0.000000 | 0.000000 / 0.000000 | 0/40 | 0/20 | Pass |
+| SmolLM3-3B | 0.000000 / 0.000000 | 0.000000 / 0.000000 | 0/40 | 0/20 | Pass |
+
+### GPU smoke observations
+
+Qwen3.5-4B loaded on the GPU in smoke testing but was slower than CPU: median of the sampled per-item medians was 23.3 s GPU versus 5.0 s CPU. Its decoder placed 3036 nodes on GPU and 308 on CPU; peak working set was about 8.5 GB. It was not evaluated further by maintainer decision.
+
+Phi-4-mini smoke item `dev-deity-004` flipped decision direction versus CPU near the 0.5 boundary (GPU p(censor) 46.6%).
+
+### Scope and limitations
+
+Evidence is from one AMD GPU on Windows only: AMD Radeon RX 7900 XT. No NVIDIA, Intel, Linux, or macOS GPU was tested. The onnxruntime-ep-webgpu 0.6.0 distribution publishes Windows x64/ARM64, Linux x64/ARM64, and macOS 14+ universal2 wheels (PyPI metadata verified 2026-12-03); wheel availability does not establish runtime behavior on those platforms.
+
+Scoring was sequential at batch size 1, and GPU utilization was not measured; these timings are not an upper bound on achievable GPU throughput. Reusing the fixed prompt prefix, batching, and avoiding CPU fallbacks are untested ideas only. For Issue #105, standard ONNX Runtime plus the WebGPU plugin ran these three models; the ONNX Runtime GenAI route was not used for GPU runs. No ASR/aligner coexistence test was performed.
 
 ## Limits, omissions, and approvals
 
