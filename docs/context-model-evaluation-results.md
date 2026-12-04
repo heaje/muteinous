@@ -12,7 +12,7 @@ Exclamation/oath uses account for the largest share of Phi-4-mini's errors. Its 
 
 Adopt nothing. A bare small-model Yes/No judge is not shown sufficient. Retain Phi-4-mini only as the comparison baseline, not as an endorsement or production model. Prompt/label-guide redesign as a new version tested on DEV, a rules-plus-model hybrid, and fine-tuning are untested follow-up options, not recommendations. Any prompt redesign requires a new untouched TEST split. The numerical claims in this summary are repeated in the generated summary-evidence table below.
 
-The GPU addendum below compares three WebGPU execution paths with their CPU counterparts on the same frozen thresholds. It provides separate accuracy, gate, performance, and determinism evidence; it does not change the recommendation or establish behavior on other GPUs or platforms.
+The GPU addendum below compares three WebGPU execution paths with their CPU counterparts on the same frozen thresholds. It provides separate accuracy, gate, performance, and determinism evidence; batching gave at most 1.13x (Phi-4-mini, batch 2), and Aion could not be batched. It does not change the recommendation or establish behavior on other GPUs or platforms.
 
 ## Method, scope, and reproducibility
 
@@ -350,6 +350,7 @@ All numeric tables below are generated from the retained JSON scoring, performan
 | Gemma 4 E4B | Stable on 20-item probe | Unverified: offline load was not recorded |
 | SmolLM3-3B | Stable on 20-item probe | Unverified: offline load was not recorded |
 
+<!-- GPU batching summary value 1.13x (Phi-4-mini, batch 2), generated from batch evidence. -->
 
 ## Comparisons, gates, and interpretation
 
@@ -436,11 +437,65 @@ Qwen3.5-4B loaded on the GPU in smoke testing but was slower than CPU: median of
 
 Phi-4-mini smoke item `dev-deity-004` flipped decision direction versus CPU near the 0.5 boundary (GPU p(censor) 46.6%).
 
+### GPU batching (parallel decisions)
+
+The experiment evaluated 156 scored DEV items. Each configuration used one warm-up pass followed by three timed passes. Scaling stopped at the first failure or when throughput gain over the preceding configuration was below 5%. Batch-size-1 throughput is the measured serial reference; equivalence comparisons use the existing GPU batch-1 DEV/TEST results.
+
+Two methods were tested:
+
+- **Equal-token-length bucketing:** no padding; only prompts with identical token lengths shared a forward pass. At requested batch size 2, the effective-batch-size distribution was Aion 2.3B {'1': 10, '2': 73}, Phi-4-mini {'1': 10, '2': 73}, and SmolLM3 {'1': 10, '2': 73}. Most effective batches were 1–2, so this method cannot establish large-batch behavior.
+- **Right-padded batches:** rows were padded on the right, with per-row gathering of logits at each row's last real position. This requires models to return logits at all positions; it was feasible for Phi-4-mini and SmolLM3.
+
+Aion 2.3B could not be batched: its logits output is `[1, 1, 200029]` (last position only), and the exact batch error was `Input 'query' and 'value' shall have same dim 0 (batch size)`. Two and four concurrent independent sessions reached 8.5 and 8.3 items/s, respectively, versus 8.1 items/s for one session; these are not batched runs.
+Phi-4-mini and SmolLM3 can be batched; SmolLM3 requires sequential `position_ids`.
+
+Throughput and resource measurements:
+
+| Model / method | Requested batch | Items/s | Speedup vs batch 1 | Mean time per batch (s) | Padding overhead (tokens / real; %) | Peak GPU dedicated / shared (MB) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Aion 2.3B / equal-length | 1 | 8.113 | 1.000 | 0.123 | 0 / —; 0% | Not isolated by batch size |
+| Aion 2.3B / equal-length | 2 | — | — | — | 0 / —; 0% | Not isolated by batch size |
+| Phi-4-mini / equal-length | 1 | 3.842 | 1.000 | 0.260 | 0 / —; 0% | Not isolated by batch size |
+| Phi-4-mini / equal-length | 2 | 4.240 | 1.104 | 0.443 | 0 / —; 0% | Not isolated by batch size |
+| Phi-4-mini / equal-length | 4 | 4.057 | 1.056 | 0.801 | 0 / —; 0% | Not isolated by batch size |
+| SmolLM3 / equal-length | 1 | 4.413 | 1.000 | 0.227 | 0 / —; 0% | Not isolated by batch size |
+| SmolLM3 / equal-length | 2 | 4.438 | 1.006 | 0.424 | 0 / —; 0% | Not isolated by batch size |
+| Phi-4-mini / right-padded | 1 | 3.787 | 1.000 | 0.264 | 0 / 58110; 0.000% | 10300.9 / 381.8 |
+| Phi-4-mini / right-padded | 2 | 4.280 | 1.130 | 0.467 | 10 / 58110; 0.017% | 10921.7 / 641.1 |
+| Phi-4-mini / right-padded | 4 | 4.045 | 1.068 | 0.989 | 30 / 58110; 0.052% | 12289.5 / 1225.7 |
+| SmolLM3 / right-padded | 1 | 4.421 | 1.000 | 0.226 | 0 / 66370; 0.000% | 10740.2 / 256.8 |
+| SmolLM3 / right-padded | 2 | 4.501 | 1.018 | 0.444 | 8 / 66370; 0.012% | 11287.0 / 468.2 |
+
+For equal-length runs, GPU memory was sampled across the configuration sweep, not separately per requested batch size; per-size memory values are unavailable. Right-padded rows use per-configuration sampler peaks.
+Phi-4-mini right-padded batch 16 failed with the exact recorded device error: `[Device] is lost`. SmolLM3 right-padded scaling stopped at batch 2 because the throughput gain did not meet the stopping rule; larger batches were not timed, although its batch-16 correctness check ran.
+
+Equivalence against existing batch-1 results at frozen thresholds (flip directions are batched relative to reference):
+
+| Model / method | DEV n | max / mean \|delta logit\| (Yes; No) | max / mean \|delta p(censor)\| | DEV flips censor→keep / keep→censor | Exact McNemar b / c / p | DEV accuracy / macro: batch vs reference | TEST n | TEST accuracy / macro: batch vs reference | TEST flips censor→keep / keep→censor; exact McNemar b / c / p |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Phi-4-mini / equal-length | 156 | Yes 0.000 / 0.000; No 0.000 / 0.000 | 0.000 / 0.000 | 0 / 0 | 0 / 0 / 1.000 | 67.3% / 68.5% vs 67.3% / 68.5% | 434 | 68.0% / 69.6% vs 68.0% / 69.6% | 0 / 0; 0 / 0 / 1.000 |
+| SmolLM3 / equal-length | 156 | Yes 0.000 / 0.000; No 0.000 / 0.000 | 0.000 / 0.000 | 0 / 0 | 0 / 0 / 1.000 | 75.0% / 75.6% vs 75.0% / 75.6% | 434 | 70.5% / 71.5% vs 70.5% / 71.5% | 0 / 0; 0 / 0 / 1.000 |
+| Phi-4-mini / right-padded | 156 | Yes 0.000 / 0.000; No 0.000 / 0.000 | 0.000 / 0.000 | 0 / 0 | 0 / 0 / 1.000 | 67.3% / 68.5% vs 67.3% / 68.5% | 434 | 68.0% / 69.6% vs 68.0% / 69.6% | 0 / 0; 0 / 0 / 1.000 |
+| SmolLM3 / right-padded | 156 | Yes 0.000 / 0.000; No 0.000 / 0.000 | 0.000 / 0.000 | 0 / 0 | 0 / 0 / 1.000 | 75.0% / 75.6% vs 75.0% / 75.6% | 434 | 70.5% / 71.5% vs 70.5% / 71.5% | 0 / 0; 0 / 0 / 1.000 |
+
+All equivalence comparisons had zero item errors. For equal-length bucketing, reverse-order and repeat-run DEV checks each had 0 decision flips and exact McNemar p=1.000; for right-padded batches, seeded-shuffle (seed 20261203) and repeat-run DEV checks each had 0 decision flips and exact McNemar p=1.000. The TEST pass was an equivalence check against already-scored results, not a new evaluation.
+
+Batch-1 latency versus prompt length diagnostic (linear fit on a few prompt lengths, not a proof):
+
+| Model | Slope (ms/token) | Intercept (ms) |
+| --- | ---: | ---: |
+| Phi-4-mini | 0.591 | 28.984 |
+| SmolLM3 | 0.438 | 32.473 |
+| Aion 2.3B | 0.236 | 27.143 |
+
+The close-to-linear increase with token count suggests decisions are close to compute-bound (latency largely proportional to prompt length), so batching did not help materially in these runs.
+The per-batch GPU sampler in right-padded runs appears to report adapter-level values larger than the earlier per-process performance runs; the earlier per-process figures remain the reference. Aion graph constants could not be inspected because the `onnx` package was unavailable.
+
 ### Scope and limitations
 
 Evidence is from one AMD GPU on Windows only: AMD Radeon RX 7900 XT. No NVIDIA, Intel, Linux, or macOS GPU was tested. The onnxruntime-ep-webgpu 0.6.0 distribution publishes Windows x64/ARM64, Linux x64/ARM64, and macOS 14+ universal2 wheels (PyPI metadata verified 2026-12-03); wheel availability does not establish runtime behavior on those platforms.
 
-Scoring was sequential at batch size 1, and GPU utilization was not measured; these timings are not an upper bound on achievable GPU throughput. Reusing the fixed prompt prefix, batching, and avoiding CPU fallbacks are untested ideas only. For Issue #105, standard ONNX Runtime plus the WebGPU plugin ran these three models; the ONNX Runtime GenAI route was not used for GPU runs. No ASR/aligner coexistence test was performed.
+GPU utilization was not measured; these timings are not an upper bound on achievable GPU throughput. Batching was tested and was not materially helpful in these runs. Reusing the fixed prompt prefix and avoiding CPU fallbacks remain untested ideas. For Issue #105, standard ONNX Runtime plus the WebGPU plugin ran these three models; the ONNX Runtime GenAI route was not used for GPU runs. No ASR/aligner coexistence test was performed.
 
 ## Limits, omissions, and approvals
 
