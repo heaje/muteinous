@@ -1,0 +1,1236 @@
+{
+  "arm": "phi4mini-ort",
+  "prompt_version": "issue-93-v3",
+  "corpus_sha256": "ff1d8203e0c07ea5791069b22433a075c6d74ac672008ca4db97f17f7f0b028f",
+  "thresholds": {
+    "onnxruntime_dev_selected": 0.15,
+    "genai_frozen_baseline": 0.15
+  },
+  "accuracy": {
+    "dev_at_dev_selected_threshold": {
+      "onnxruntime": {
+        "threshold": 0.15,
+        "n": 156,
+        "micro_accuracy": 0.6858974358974359,
+        "macro_accuracy": 0.6965977436757309,
+        "false_keep": {
+          "count": 23,
+          "denominator": 84,
+          "rate": 0.27380952380952384,
+          "wilson95": {
+            "low": 0.18992693848374492,
+            "high": 0.3774762053569865,
+            "label": "two-sided 95% Wilson score CI"
+          }
+        }
+      },
+      "genai": {
+        "threshold": 0.15,
+        "n": 156,
+        "micro_accuracy": 0.6858974358974359,
+        "macro_accuracy": 0.6965977436757309,
+        "false_keep": {
+          "count": 23,
+          "denominator": 84,
+          "rate": 0.27380952380952384,
+          "wilson95": {
+            "low": 0.18992693848374492,
+            "high": 0.3774762053569865,
+            "label": "two-sided 95% Wilson score CI"
+          }
+        }
+      }
+    },
+    "test_at_dev_selected_threshold": {
+      "onnxruntime": {
+        "threshold": 0.15,
+        "n": 434,
+        "micro_accuracy": 0.6774193548387096,
+        "macro_accuracy": 0.6970138888888888,
+        "false_keep": {
+          "count": 69,
+          "denominator": 242,
+          "rate": 0.28512396694214875,
+          "wilson95": {
+            "low": 0.2319453220169602,
+            "high": 0.34501805602809005,
+            "label": "two-sided 95% Wilson score CI"
+          }
+        }
+      },
+      "genai": {
+        "threshold": 0.15,
+        "n": 434,
+        "micro_accuracy": 0.6774193548387096,
+        "macro_accuracy": 0.6970138888888888,
+        "false_keep": {
+          "count": 69,
+          "denominator": 242,
+          "rate": 0.28512396694214875,
+          "wilson95": {
+            "low": 0.2319453220169602,
+            "high": 0.34501805602809005,
+            "label": "two-sided 95% Wilson score CI"
+          }
+        }
+      }
+    },
+    "test_at_0.15": {
+      "onnxruntime": {
+        "threshold": 0.15,
+        "n": 434,
+        "micro_accuracy": 0.6774193548387096,
+        "macro_accuracy": 0.6970138888888888,
+        "false_keep": {
+          "count": 69,
+          "denominator": 242,
+          "rate": 0.28512396694214875,
+          "wilson95": {
+            "low": 0.2319453220169602,
+            "high": 0.34501805602809005,
+            "label": "two-sided 95% Wilson score CI"
+          }
+        }
+      },
+      "genai": {
+        "threshold": 0.15,
+        "n": 434,
+        "micro_accuracy": 0.6774193548387096,
+        "macro_accuracy": 0.6970138888888888,
+        "false_keep": {
+          "count": 69,
+          "denominator": 242,
+          "rate": 0.28512396694214875,
+          "wilson95": {
+            "low": 0.2319453220169602,
+            "high": 0.34501805602809005,
+            "label": "two-sided 95% Wilson score CI"
+          }
+        }
+      }
+    },
+    "test_at_0.5": {
+      "onnxruntime": {
+        "threshold": 0.5,
+        "n": 434,
+        "micro_accuracy": 0.6589861751152074,
+        "macro_accuracy": 0.6698611111111111,
+        "false_keep": {
+          "count": 94,
+          "denominator": 242,
+          "rate": 0.3884297520661157,
+          "wilson95": {
+            "low": 0.32922152478008165,
+            "high": 0.4511248445894637,
+            "label": "two-sided 95% Wilson score CI"
+          }
+        }
+      },
+      "genai": {
+        "threshold": 0.5,
+        "n": 434,
+        "micro_accuracy": 0.6589861751152074,
+        "macro_accuracy": 0.6698611111111111,
+        "false_keep": {
+          "count": 94,
+          "denominator": 242,
+          "rate": 0.3884297520661157,
+          "wilson95": {
+            "low": 0.32922152478008165,
+            "high": 0.4511248445894637,
+            "label": "two-sided 95% Wilson score CI"
+          }
+        }
+      }
+    }
+  },
+  "test_route_flips_at_0.15": {
+    "threshold": 0.15,
+    "identical_items": 434,
+    "onnxruntime_censor_genai_keep": 0,
+    "genai_censor_onnxruntime_keep": 0,
+    "exact_mcnemar_decision_flips": {
+      "b_onnxruntime_censor_genai_keep": 0,
+      "c_genai_censor_onnxruntime_keep": 0,
+      "p_two_sided": 1.0
+    },
+    "exact_mcnemar_correctness": 1.0,
+    "p_censor_abs_delta": {
+      "count": 434,
+      "max": 0.0,
+      "mean": 0.0
+    },
+    "logit_yes_abs_delta": {
+      "count": 434,
+      "max": 0.0,
+      "mean": 0.0
+    },
+    "logit_no_abs_delta": {
+      "count": 434,
+      "max": 0.0,
+      "mean": 0.0
+    }
+  },
+  "protocol_gates": {
+    "macro_accuracy_not_worse_by_3pp": true,
+    "false_keep_not_worse_by_3pp": true,
+    "macro_accuracy_difference": {
+      "estimate": 0.0,
+      "two_sided_95_ci": {
+        "low": 0.0,
+        "high": 0.0,
+        "label": "two-sided 95% paired bootstrap percentile CI"
+      },
+      "one_sided_95_lower_bound": {
+        "value": 0.0,
+        "label": "one-sided 95% lower bound (5th percentile)"
+      },
+      "one_sided_95_upper_bound": {
+        "value": 0.0,
+        "label": "one-sided 95% upper bound (95th percentile)"
+      },
+      "method": "paired bootstrap, category-stratified item resampling",
+      "seed": 20261203,
+      "resamples": 10000
+    },
+    "false_keep_baseline": {
+      "scope": [
+        "deity",
+        "profanity-mild",
+        "profanity-strong"
+      ],
+      "false_keeps": 68,
+      "censor_items_in_scope": 211,
+      "rate": 0.3222748815165877,
+      "wilson95": {
+        "low": 0.2628782540708403,
+        "high": 0.3880273433553564,
+        "label": "two-sided 95% Wilson score CI"
+      }
+    },
+    "false_keep_onnxruntime": {
+      "scope": [
+        "deity",
+        "profanity-mild",
+        "profanity-strong"
+      ],
+      "false_keeps": 68,
+      "censor_items_in_scope": 211,
+      "rate": 0.3222748815165877,
+      "wilson95": {
+        "low": 0.2628782540708403,
+        "high": 0.3880273433553564,
+        "label": "two-sided 95% Wilson score CI"
+      }
+    },
+    "false_keep_difference": {
+      "estimate": 0.0,
+      "two_sided_95_ci": {
+        "low": 0.0,
+        "high": 0.0,
+        "label": "two-sided 95% paired bootstrap percentile CI"
+      },
+      "one_sided_95_lower_bound": {
+        "value": 0.0,
+        "label": "one-sided 95% lower bound (5th percentile)"
+      },
+      "one_sided_95_upper_bound": {
+        "value": 0.0,
+        "label": "one-sided 95% upper bound (95th percentile)"
+      },
+      "method": "paired bootstrap, category-stratified item resampling",
+      "seed": 20261203,
+      "resamples": 10000
+    }
+  },
+  "performance": {
+    "onnxruntime": {
+      "runtime_version": "1.32.0",
+      "execution_provider": "CPUExecutionProvider",
+      "p50_s_by_repeat": [
+        1.6430442500277422,
+        1.6426951500179712,
+        1.6422236999787856
+      ],
+      "p95_s_by_repeat": [
+        1.6763156400324077,
+        1.6814699600305174,
+        1.6817702750267927
+      ],
+      "p99_s_by_repeat": [
+        1.6972915019851642,
+        1.699419799981988,
+        1.6960294979962054
+      ],
+      "max_s_by_repeat": [
+        1.7078999999794178,
+        1.7066053000162356,
+        1.6988359999959357
+      ],
+      "peak_working_set_gb_by_repeat": [
+        3.900177001953125,
+        3.9007186889648438,
+        3.8990135192871094
+      ],
+      "p50_median_s": 1.6426951500179712,
+      "latency_summary": {
+        "p50_latency_s": {
+          "min": 1.6422236999787856,
+          "median": 1.6426951500179712,
+          "max": 1.6430442500277422
+        },
+        "p95_latency_s": {
+          "min": 1.6763156400324077,
+          "median": 1.6814699600305174,
+          "max": 1.6817702750267927
+        },
+        "p99_latency_s": {
+          "min": 1.6960294979962054,
+          "median": 1.6972915019851642,
+          "max": 1.699419799981988
+        },
+        "max_latency_s": {
+          "min": 1.6988359999959357,
+          "median": 1.7066053000162356,
+          "max": 1.7078999999794178
+        }
+      },
+      "p95_conservative_s": 1.6817702750267927,
+      "peak_working_set_conservative_gb": 3.9007186889648438,
+      "p95_le_1s": false,
+      "completed_repeats": 3,
+      "warmups_per_repeat": 20,
+      "timed_per_repeat": 200
+    },
+    "genai": {
+      "runtime_version": "onnxruntime-genai 0.20.0",
+      "execution_provider": "CPUExecutionProvider",
+      "p50_s_by_repeat": [
+        1.205802099982975,
+        1.2074628499976825,
+        1.2069437999889487
+      ],
+      "p95_s_by_repeat": [
+        1.2344312250090297,
+        1.2443147300058626,
+        1.232028469997749
+      ],
+      "p99_s_by_repeat": [
+        1.2521789589934633,
+        1.3644854400219628,
+        1.252146247003111
+      ],
+      "max_s_by_repeat": [
+        1.2947020000137854,
+        1.4749932000122499,
+        1.275694600015413
+      ],
+      "peak_working_set_gb_by_repeat": [
+        3.925994873046875,
+        3.9266738891601562,
+        3.925983428955078
+      ],
+      "p50_median_s": 1.2069437999889487,
+      "latency_summary": {
+        "p50_latency_s": {
+          "min": 1.205802099982975,
+          "median": 1.2069437999889487,
+          "max": 1.2074628499976825
+        },
+        "p95_latency_s": {
+          "min": 1.232028469997749,
+          "median": 1.2344312250090297,
+          "max": 1.2443147300058626
+        },
+        "p99_latency_s": {
+          "min": 1.252146247003111,
+          "median": 1.2521789589934633,
+          "max": 1.3644854400219628
+        },
+        "max_latency_s": {
+          "min": 1.275694600015413,
+          "median": 1.2947020000137854,
+          "max": 1.4749932000122499
+        }
+      },
+      "p95_conservative_s": 1.2443147300058626,
+      "peak_working_set_conservative_gb": 3.9266738891601562,
+      "p95_le_1s": false,
+      "completed_repeats": 3,
+      "warmups_per_repeat": 20,
+      "timed_per_repeat": 200
+    }
+  },
+  "tokenization": {
+    "items_compared": 590,
+    "identical": true,
+    "mismatch_item_ids": []
+  },
+  "determinism": {
+    "route": "onnxruntime",
+    "fixed_dev_item_ids": [
+      "dev-deity-002",
+      "dev-deity-003",
+      "dev-deity-004",
+      "dev-deity-005",
+      "dev-deity-006",
+      "dev-deity-007",
+      "dev-deity-008",
+      "dev-deity-009",
+      "dev-deity-010",
+      "dev-deity-011",
+      "dev-deity-012",
+      "dev-deity-013",
+      "dev-deity-014",
+      "dev-deity-015",
+      "dev-deity-016",
+      "dev-deity-017",
+      "dev-deity-018",
+      "dev-deity-019",
+      "dev-deity-020",
+      "dev-deity-021"
+    ],
+    "default_processes": 3,
+    "default_intra_op_num_threads": "runtime default",
+    "intra_op_num_threads_1_processes": 1,
+    "max_abs_logit_difference_across_default_runs": {
+      "yes": 0.0,
+      "no": 0.0,
+      "by_item": {
+        "dev-deity-002": {
+          "yes": 0.0,
+          "no": 0.0
+        },
+        "dev-deity-003": {
+          "yes": 0.0,
+          "no": 0.0
+        },
+        "dev-deity-004": {
+          "yes": 0.0,
+          "no": 0.0
+        },
+        "dev-deity-005": {
+          "yes": 0.0,
+          "no": 0.0
+        },
+        "dev-deity-006": {
+          "yes": 0.0,
+          "no": 0.0
+        },
+        "dev-deity-007": {
+          "yes": 0.0,
+          "no": 0.0
+        },
+        "dev-deity-008": {
+          "yes": 0.0,
+          "no": 0.0
+        },
+        "dev-deity-009": {
+          "yes": 0.0,
+          "no": 0.0
+        },
+        "dev-deity-010": {
+          "yes": 0.0,
+          "no": 0.0
+        },
+        "dev-deity-011": {
+          "yes": 0.0,
+          "no": 0.0
+        },
+        "dev-deity-012": {
+          "yes": 0.0,
+          "no": 0.0
+        },
+        "dev-deity-013": {
+          "yes": 0.0,
+          "no": 0.0
+        },
+        "dev-deity-014": {
+          "yes": 0.0,
+          "no": 0.0
+        },
+        "dev-deity-015": {
+          "yes": 0.0,
+          "no": 0.0
+        },
+        "dev-deity-016": {
+          "yes": 0.0,
+          "no": 0.0
+        },
+        "dev-deity-017": {
+          "yes": 0.0,
+          "no": 0.0
+        },
+        "dev-deity-018": {
+          "yes": 0.0,
+          "no": 0.0
+        },
+        "dev-deity-019": {
+          "yes": 0.0,
+          "no": 0.0
+        },
+        "dev-deity-020": {
+          "yes": 0.0,
+          "no": 0.0
+        },
+        "dev-deity-021": {
+          "yes": 0.0,
+          "no": 0.0
+        }
+      }
+    },
+    "max_abs_logit_difference_intra_op_1_vs_default": {
+      "yes": 0.0,
+      "no": 0.0,
+      "by_item": {
+        "dev-deity-002": {
+          "yes": 0.0,
+          "no": 0.0
+        },
+        "dev-deity-003": {
+          "yes": 0.0,
+          "no": 0.0
+        },
+        "dev-deity-004": {
+          "yes": 0.0,
+          "no": 0.0
+        },
+        "dev-deity-005": {
+          "yes": 0.0,
+          "no": 0.0
+        },
+        "dev-deity-006": {
+          "yes": 0.0,
+          "no": 0.0
+        },
+        "dev-deity-007": {
+          "yes": 0.0,
+          "no": 0.0
+        },
+        "dev-deity-008": {
+          "yes": 0.0,
+          "no": 0.0
+        },
+        "dev-deity-009": {
+          "yes": 0.0,
+          "no": 0.0
+        },
+        "dev-deity-010": {
+          "yes": 0.0,
+          "no": 0.0
+        },
+        "dev-deity-011": {
+          "yes": 0.0,
+          "no": 0.0
+        },
+        "dev-deity-012": {
+          "yes": 0.0,
+          "no": 0.0
+        },
+        "dev-deity-013": {
+          "yes": 0.0,
+          "no": 0.0
+        },
+        "dev-deity-014": {
+          "yes": 0.0,
+          "no": 0.0
+        },
+        "dev-deity-015": {
+          "yes": 0.0,
+          "no": 0.0
+        },
+        "dev-deity-016": {
+          "yes": 0.0,
+          "no": 0.0
+        },
+        "dev-deity-017": {
+          "yes": 0.0,
+          "no": 0.0
+        },
+        "dev-deity-018": {
+          "yes": 0.0,
+          "no": 0.0
+        },
+        "dev-deity-019": {
+          "yes": 0.0,
+          "no": 0.0
+        },
+        "dev-deity-020": {
+          "yes": 0.0,
+          "no": 0.0
+        },
+        "dev-deity-021": {
+          "yes": 0.0,
+          "no": 0.0
+        }
+      }
+    },
+    "errors": [],
+    "frozen_threshold": 0.15,
+    "decision_flip_item_ids_across_runs": [],
+    "any_decision_flip_across_runs": false,
+    "runs": {
+      "default-1": [
+        {
+          "item_id": "dev-deity-002",
+          "logit_yes": 46.7988166809082,
+          "logit_no": 50.52455139160156,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 363
+        },
+        {
+          "item_id": "dev-deity-003",
+          "logit_yes": 45.30958557128906,
+          "logit_no": 50.203468322753906,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 369
+        },
+        {
+          "item_id": "dev-deity-004",
+          "logit_yes": 49.51810073852539,
+          "logit_no": 49.357601165771484,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 373
+        },
+        {
+          "item_id": "dev-deity-005",
+          "logit_yes": 44.05717468261719,
+          "logit_no": 51.18852615356445,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 369
+        },
+        {
+          "item_id": "dev-deity-006",
+          "logit_yes": 44.43510437011719,
+          "logit_no": 51.860740661621094,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 366
+        },
+        {
+          "item_id": "dev-deity-007",
+          "logit_yes": 52.42964553833008,
+          "logit_no": 50.30073547363281,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 374
+        },
+        {
+          "item_id": "dev-deity-008",
+          "logit_yes": 45.053466796875,
+          "logit_no": 51.34092712402344,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 365
+        },
+        {
+          "item_id": "dev-deity-009",
+          "logit_yes": 48.60922622680664,
+          "logit_no": 49.14635467529297,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 376
+        },
+        {
+          "item_id": "dev-deity-010",
+          "logit_yes": 46.03998565673828,
+          "logit_no": 51.559906005859375,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 367
+        },
+        {
+          "item_id": "dev-deity-011",
+          "logit_yes": 47.30048370361328,
+          "logit_no": 51.14004898071289,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 365
+        },
+        {
+          "item_id": "dev-deity-012",
+          "logit_yes": 45.80540466308594,
+          "logit_no": 50.50543975830078,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 373
+        },
+        {
+          "item_id": "dev-deity-013",
+          "logit_yes": 52.721336364746094,
+          "logit_no": 50.367340087890625,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 379
+        },
+        {
+          "item_id": "dev-deity-014",
+          "logit_yes": 45.44267272949219,
+          "logit_no": 51.12725067138672,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 365
+        },
+        {
+          "item_id": "dev-deity-015",
+          "logit_yes": 44.946693420410156,
+          "logit_no": 50.71745300292969,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 364
+        },
+        {
+          "item_id": "dev-deity-016",
+          "logit_yes": 45.98040008544922,
+          "logit_no": 51.282772064208984,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 367
+        },
+        {
+          "item_id": "dev-deity-017",
+          "logit_yes": 52.89763259887695,
+          "logit_no": 50.18552017211914,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 371
+        },
+        {
+          "item_id": "dev-deity-018",
+          "logit_yes": 45.18128204345703,
+          "logit_no": 51.35947036743164,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 365
+        },
+        {
+          "item_id": "dev-deity-019",
+          "logit_yes": 44.846763610839844,
+          "logit_no": 51.20899200439453,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 364
+        },
+        {
+          "item_id": "dev-deity-020",
+          "logit_yes": 47.705448150634766,
+          "logit_no": 49.608360290527344,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 376
+        },
+        {
+          "item_id": "dev-deity-021",
+          "logit_yes": 44.12057113647461,
+          "logit_no": 51.73255157470703,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 365
+        }
+      ],
+      "default-2": [
+        {
+          "item_id": "dev-deity-002",
+          "logit_yes": 46.7988166809082,
+          "logit_no": 50.52455139160156,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 363
+        },
+        {
+          "item_id": "dev-deity-003",
+          "logit_yes": 45.30958557128906,
+          "logit_no": 50.203468322753906,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 369
+        },
+        {
+          "item_id": "dev-deity-004",
+          "logit_yes": 49.51810073852539,
+          "logit_no": 49.357601165771484,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 373
+        },
+        {
+          "item_id": "dev-deity-005",
+          "logit_yes": 44.05717468261719,
+          "logit_no": 51.18852615356445,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 369
+        },
+        {
+          "item_id": "dev-deity-006",
+          "logit_yes": 44.43510437011719,
+          "logit_no": 51.860740661621094,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 366
+        },
+        {
+          "item_id": "dev-deity-007",
+          "logit_yes": 52.42964553833008,
+          "logit_no": 50.30073547363281,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 374
+        },
+        {
+          "item_id": "dev-deity-008",
+          "logit_yes": 45.053466796875,
+          "logit_no": 51.34092712402344,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 365
+        },
+        {
+          "item_id": "dev-deity-009",
+          "logit_yes": 48.60922622680664,
+          "logit_no": 49.14635467529297,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 376
+        },
+        {
+          "item_id": "dev-deity-010",
+          "logit_yes": 46.03998565673828,
+          "logit_no": 51.559906005859375,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 367
+        },
+        {
+          "item_id": "dev-deity-011",
+          "logit_yes": 47.30048370361328,
+          "logit_no": 51.14004898071289,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 365
+        },
+        {
+          "item_id": "dev-deity-012",
+          "logit_yes": 45.80540466308594,
+          "logit_no": 50.50543975830078,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 373
+        },
+        {
+          "item_id": "dev-deity-013",
+          "logit_yes": 52.721336364746094,
+          "logit_no": 50.367340087890625,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 379
+        },
+        {
+          "item_id": "dev-deity-014",
+          "logit_yes": 45.44267272949219,
+          "logit_no": 51.12725067138672,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 365
+        },
+        {
+          "item_id": "dev-deity-015",
+          "logit_yes": 44.946693420410156,
+          "logit_no": 50.71745300292969,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 364
+        },
+        {
+          "item_id": "dev-deity-016",
+          "logit_yes": 45.98040008544922,
+          "logit_no": 51.282772064208984,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 367
+        },
+        {
+          "item_id": "dev-deity-017",
+          "logit_yes": 52.89763259887695,
+          "logit_no": 50.18552017211914,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 371
+        },
+        {
+          "item_id": "dev-deity-018",
+          "logit_yes": 45.18128204345703,
+          "logit_no": 51.35947036743164,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 365
+        },
+        {
+          "item_id": "dev-deity-019",
+          "logit_yes": 44.846763610839844,
+          "logit_no": 51.20899200439453,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 364
+        },
+        {
+          "item_id": "dev-deity-020",
+          "logit_yes": 47.705448150634766,
+          "logit_no": 49.608360290527344,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 376
+        },
+        {
+          "item_id": "dev-deity-021",
+          "logit_yes": 44.12057113647461,
+          "logit_no": 51.73255157470703,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 365
+        }
+      ],
+      "default-3": [
+        {
+          "item_id": "dev-deity-002",
+          "logit_yes": 46.7988166809082,
+          "logit_no": 50.52455139160156,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 363
+        },
+        {
+          "item_id": "dev-deity-003",
+          "logit_yes": 45.30958557128906,
+          "logit_no": 50.203468322753906,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 369
+        },
+        {
+          "item_id": "dev-deity-004",
+          "logit_yes": 49.51810073852539,
+          "logit_no": 49.357601165771484,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 373
+        },
+        {
+          "item_id": "dev-deity-005",
+          "logit_yes": 44.05717468261719,
+          "logit_no": 51.18852615356445,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 369
+        },
+        {
+          "item_id": "dev-deity-006",
+          "logit_yes": 44.43510437011719,
+          "logit_no": 51.860740661621094,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 366
+        },
+        {
+          "item_id": "dev-deity-007",
+          "logit_yes": 52.42964553833008,
+          "logit_no": 50.30073547363281,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 374
+        },
+        {
+          "item_id": "dev-deity-008",
+          "logit_yes": 45.053466796875,
+          "logit_no": 51.34092712402344,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 365
+        },
+        {
+          "item_id": "dev-deity-009",
+          "logit_yes": 48.60922622680664,
+          "logit_no": 49.14635467529297,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 376
+        },
+        {
+          "item_id": "dev-deity-010",
+          "logit_yes": 46.03998565673828,
+          "logit_no": 51.559906005859375,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 367
+        },
+        {
+          "item_id": "dev-deity-011",
+          "logit_yes": 47.30048370361328,
+          "logit_no": 51.14004898071289,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 365
+        },
+        {
+          "item_id": "dev-deity-012",
+          "logit_yes": 45.80540466308594,
+          "logit_no": 50.50543975830078,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 373
+        },
+        {
+          "item_id": "dev-deity-013",
+          "logit_yes": 52.721336364746094,
+          "logit_no": 50.367340087890625,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 379
+        },
+        {
+          "item_id": "dev-deity-014",
+          "logit_yes": 45.44267272949219,
+          "logit_no": 51.12725067138672,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 365
+        },
+        {
+          "item_id": "dev-deity-015",
+          "logit_yes": 44.946693420410156,
+          "logit_no": 50.71745300292969,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 364
+        },
+        {
+          "item_id": "dev-deity-016",
+          "logit_yes": 45.98040008544922,
+          "logit_no": 51.282772064208984,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 367
+        },
+        {
+          "item_id": "dev-deity-017",
+          "logit_yes": 52.89763259887695,
+          "logit_no": 50.18552017211914,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 371
+        },
+        {
+          "item_id": "dev-deity-018",
+          "logit_yes": 45.18128204345703,
+          "logit_no": 51.35947036743164,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 365
+        },
+        {
+          "item_id": "dev-deity-019",
+          "logit_yes": 44.846763610839844,
+          "logit_no": 51.20899200439453,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 364
+        },
+        {
+          "item_id": "dev-deity-020",
+          "logit_yes": 47.705448150634766,
+          "logit_no": 49.608360290527344,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 376
+        },
+        {
+          "item_id": "dev-deity-021",
+          "logit_yes": 44.12057113647461,
+          "logit_no": 51.73255157470703,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 365
+        }
+      ],
+      "intra-op-1": [
+        {
+          "item_id": "dev-deity-002",
+          "logit_yes": 46.7988166809082,
+          "logit_no": 50.52455139160156,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 363
+        },
+        {
+          "item_id": "dev-deity-003",
+          "logit_yes": 45.30958557128906,
+          "logit_no": 50.203468322753906,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 369
+        },
+        {
+          "item_id": "dev-deity-004",
+          "logit_yes": 49.51810073852539,
+          "logit_no": 49.357601165771484,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 373
+        },
+        {
+          "item_id": "dev-deity-005",
+          "logit_yes": 44.05717468261719,
+          "logit_no": 51.18852615356445,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 369
+        },
+        {
+          "item_id": "dev-deity-006",
+          "logit_yes": 44.43510437011719,
+          "logit_no": 51.860740661621094,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 366
+        },
+        {
+          "item_id": "dev-deity-007",
+          "logit_yes": 52.42964553833008,
+          "logit_no": 50.30073547363281,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 374
+        },
+        {
+          "item_id": "dev-deity-008",
+          "logit_yes": 45.053466796875,
+          "logit_no": 51.34092712402344,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 365
+        },
+        {
+          "item_id": "dev-deity-009",
+          "logit_yes": 48.60922622680664,
+          "logit_no": 49.14635467529297,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 376
+        },
+        {
+          "item_id": "dev-deity-010",
+          "logit_yes": 46.03998565673828,
+          "logit_no": 51.559906005859375,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 367
+        },
+        {
+          "item_id": "dev-deity-011",
+          "logit_yes": 47.30048370361328,
+          "logit_no": 51.14004898071289,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 365
+        },
+        {
+          "item_id": "dev-deity-012",
+          "logit_yes": 45.80540466308594,
+          "logit_no": 50.50543975830078,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 373
+        },
+        {
+          "item_id": "dev-deity-013",
+          "logit_yes": 52.721336364746094,
+          "logit_no": 50.367340087890625,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 379
+        },
+        {
+          "item_id": "dev-deity-014",
+          "logit_yes": 45.44267272949219,
+          "logit_no": 51.12725067138672,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 365
+        },
+        {
+          "item_id": "dev-deity-015",
+          "logit_yes": 44.946693420410156,
+          "logit_no": 50.71745300292969,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 364
+        },
+        {
+          "item_id": "dev-deity-016",
+          "logit_yes": 45.98040008544922,
+          "logit_no": 51.282772064208984,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 367
+        },
+        {
+          "item_id": "dev-deity-017",
+          "logit_yes": 52.89763259887695,
+          "logit_no": 50.18552017211914,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 371
+        },
+        {
+          "item_id": "dev-deity-018",
+          "logit_yes": 45.18128204345703,
+          "logit_no": 51.35947036743164,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 365
+        },
+        {
+          "item_id": "dev-deity-019",
+          "logit_yes": 44.846763610839844,
+          "logit_no": 51.20899200439453,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 364
+        },
+        {
+          "item_id": "dev-deity-020",
+          "logit_yes": 47.705448150634766,
+          "logit_no": 49.608360290527344,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 376
+        },
+        {
+          "item_id": "dev-deity-021",
+          "logit_yes": 44.12057113647461,
+          "logit_no": 51.73255157470703,
+          "yes_id": 13022,
+          "no_id": 3160,
+          "n_prompt_tokens": 365
+        }
+      ]
+    }
+  },
+  "source_files": {
+    "onnxruntime_dev": "runs/dev-phi4mini-ort/results.jsonl",
+    "onnxruntime_test": "runs/test-phi4mini-ort/results.jsonl",
+    "genai_dev": "runs/dev-phi4mini/results.jsonl",
+    "genai_test": "runs/test-phi4mini/results.jsonl",
+    "onnxruntime_performance": "runs/perf-phi4mini-ort/perf.json",
+    "genai_performance": "runs/perf-phi4mini/perf.json"
+  },
+  "raw_value_checker": {
+    "passed": true,
+    "values_rechecked": 62,
+    "method": "re-read JSONL logits/probabilities, paired item IDs, and repeat p95 values"
+  }
+}

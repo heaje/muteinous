@@ -39,6 +39,8 @@ The compact table's Phi-4-mini full-prompt CPU p95 and prefix values are plain O
 
 The scoring method followed the amended `issue-93-v3` protocol in [context-model-evaluation.md](context-model-evaluation.md): each model received one exact marked occurrence and bounded context using its supplied chat template; classification used the first-answer-token Yes/No logit comparison. Thresholds were selected on DEV using the protocol's category-macro accuracy objective and tie rule, then frozen before TEST scoring. A prediction with full-vocabulary Yes+No mass below 0.5 or a failed pass is unresolved and counted as an error; the supplied TEST results record no unresolved items.
 
+The retained research code and compact artifacts are in the [context-model evaluation harness](../benchmarks/context_model/README.md).
+
 - Corpus SHA-256: `ff1d8203e0c07ea5791069b22433a075c6d74ac672008ca4db97f17f7f0b028f`. DEV has 160 items, with the four prescribed few-shot items excluded, leaving 156 scored per model. TEST has 434 items; 22 (5.1%) are underdetermined. All model reports show 156 scored DEV items with zero errors, and 434 TEST items with zero errors.
 - Wave 1 consisted of Phi-4-mini plus Aion 2.3B, Qwen3.5-0.8B, Qwen3.5-2B, Gemma 4 E2B, and Ministral 3 3B. The later Wave 2 addendum adds Qwen3.5-4B, Gemma 4 E4B, and SmolLM3-3B. The combined TEST JSON contains nine arms evaluated on the same 434 items.
 - The original threshold freeze and Wave 1 measurements predate Wave 2. Wave 2 is transparently reported as a later addendum; it is not represented as part of the original pre-registered comparison.

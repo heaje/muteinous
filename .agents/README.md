@@ -27,6 +27,16 @@ For a focused delegated investigation or correction, follow the [scoped discover
 
 Temporary notes never override the [architecture decision log](../docs/architecture/decisions.md) or infer that an unverified suggestion is implemented. Read only findings relevant to the task and verify against the code.
 
+## Retained experiments and reusable harnesses
+
+| Experiment | Issue/PR | Location | Purpose | Open obligations/status |
+| --- | --- | --- | --- | --- |
+| Native formats PoC | [#20](https://github.com/heaje/muteinous/issues/20), [PR #61](https://github.com/heaje/muteinous/pull/61) | [pinned branch snapshot](https://github.com/heaje/muteinous/tree/ccaf315096509037e3784f1d73dca0d25841fdda) (`experiments/native_ast`, `experiments/native_ogg`) | Native AST/Ogg reconstruction experiments | Retained snapshot; qualification and licensing follow-ups remain. |
+| Audiobook PoC | [#72–#74](https://github.com/heaje/muteinous/issues/72) | [on-hold branch](https://github.com/heaje/muteinous/tree/poc/audiobooks-m4b) | Audiobook workflow exploration | On hold; no synchronization or adoption. |
+| Context-model research | [#50](https://github.com/heaje/muteinous/issues/50) | [pinned research snapshot](https://github.com/heaje/muteinous/tree/a65a97a9c94ce2243ca498f0ea63599afda0ed24) | Preliminary context-model evaluation | Research only; qualification and adoption separate. |
+| Fingerprinting harness | [#17](https://github.com/heaje/muteinous/issues/17), [#52](https://github.com/heaje/muteinous/issues/52) | [`benchmarks/fingerprinting/`](../benchmarks/fingerprinting/README.md) | Source-hash measurements | Retained; platform/cold-cache obligations remain. |
+| Context-model harness | [#93](https://github.com/heaje/muteinous/issues/93) | [`benchmarks/context_model/`](../benchmarks/context_model/README.md) | Reproduce context-model scoring and systems experiments | Research only; separate adoption and qualification obligations remain. |
+
 ## Reusable findings
 
 Create a separate focused Markdown file in [`findings/`](findings/README.md) only when a discovery would save another agent meaningful investigation. Prefer an actionable conclusion and **reproducible evidence** over a transcript of attempts.

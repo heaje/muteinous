@@ -1,0 +1,283 @@
+{
+  "source_thresholds": "<workspace>/thresholds-gpu.json",
+  "models": {
+    "aion-2.3b-gpu": {
+      "dev": {
+        "identical_items": 156,
+        "gpu_errors": 0,
+        "cpu_errors": 0,
+        "threshold": 0.4,
+        "scores": {
+          "frozen": {
+            "threshold": 0.4,
+            "gpu": {
+              "accuracy": 0.6410256410256411,
+              "macro_accuracy": 0.6514416417584019
+            },
+            "cpu": {
+              "accuracy": 0.6602564102564102,
+              "macro_accuracy": 0.6694516840417001
+            }
+          },
+          "0.5": {
+            "threshold": 0.5,
+            "gpu": {
+              "accuracy": 0.6282051282051282,
+              "macro_accuracy": 0.634940220164759
+            },
+            "cpu": {
+              "accuracy": 0.6346153846153846,
+              "macro_accuracy": 0.6403181271415033
+            }
+          }
+        },
+        "decision_flips": {
+          "censor_to_keep": 4,
+          "keep_to_censor": 7
+        },
+        "max_abs_p_censor_difference": 0.10128899516261713,
+        "mean_abs_p_censor_difference": 0.01986470064903335,
+        "mcnemar_gpu_vs_cpu": {
+          "b_gpu_correct_cpu_wrong": 4,
+          "c_gpu_wrong_cpu_correct": 7,
+          "p_two_sided": 0.548828125
+        }
+      },
+      "test": {
+        "identical_items": 434,
+        "gpu_errors": 0,
+        "cpu_errors": 0,
+        "threshold": 0.4,
+        "scores": {
+          "frozen": {
+            "threshold": 0.4,
+            "gpu": {
+              "accuracy": 0.6359447004608295,
+              "macro_accuracy": 0.6604166666666667
+            },
+            "cpu": {
+              "accuracy": 0.6428571428571429,
+              "macro_accuracy": 0.6637500000000001
+            }
+          },
+          "0.5": {
+            "threshold": 0.5,
+            "gpu": {
+              "accuracy": 0.6175115207373272,
+              "macro_accuracy": 0.6354861111111112
+            },
+            "cpu": {
+              "accuracy": 0.6267281105990783,
+              "macro_accuracy": 0.6398611111111111
+            }
+          }
+        },
+        "decision_flips": {
+          "censor_to_keep": 7,
+          "keep_to_censor": 4
+        },
+        "max_abs_p_censor_difference": 0.07485429359458512,
+        "mean_abs_p_censor_difference": 0.016053606138950703,
+        "mcnemar_gpu_vs_cpu": {
+          "b_gpu_correct_cpu_wrong": 4,
+          "c_gpu_wrong_cpu_correct": 7,
+          "p_two_sided": 0.548828125
+        }
+      }
+    },
+    "phi4mini-gpu": {
+      "dev": {
+        "identical_items": 156,
+        "gpu_errors": 0,
+        "cpu_errors": 0,
+        "threshold": 0.15,
+        "scores": {
+          "frozen": {
+            "threshold": 0.15,
+            "gpu": {
+              "accuracy": 0.6730769230769231,
+              "macro_accuracy": 0.6845337901873587
+            },
+            "cpu": {
+              "accuracy": 0.6858974358974359,
+              "macro_accuracy": 0.6965977436757309
+            }
+          },
+          "0.5": {
+            "threshold": 0.5,
+            "gpu": {
+              "accuracy": 0.6474358974358975,
+              "macro_accuracy": 0.6568008675366334
+            },
+            "cpu": {
+              "accuracy": 0.6538461538461539,
+              "macro_accuracy": 0.6624826857184516
+            }
+          }
+        },
+        "decision_flips": {
+          "censor_to_keep": 0,
+          "keep_to_censor": 2
+        },
+        "max_abs_p_censor_difference": 0.07420064697244172,
+        "mean_abs_p_censor_difference": 0.008226043649473653,
+        "mcnemar_gpu_vs_cpu": {
+          "b_gpu_correct_cpu_wrong": 0,
+          "c_gpu_wrong_cpu_correct": 2,
+          "p_two_sided": 0.5
+        }
+      },
+      "test": {
+        "identical_items": 434,
+        "gpu_errors": 0,
+        "cpu_errors": 0,
+        "threshold": 0.15,
+        "scores": {
+          "frozen": {
+            "threshold": 0.15,
+            "gpu": {
+              "accuracy": 0.6797235023041475,
+              "macro_accuracy": 0.6961805555555556
+            },
+            "cpu": {
+              "accuracy": 0.6774193548387096,
+              "macro_accuracy": 0.6970138888888888
+            }
+          },
+          "0.5": {
+            "threshold": 0.5,
+            "gpu": {
+              "accuracy": 0.663594470046083,
+              "macro_accuracy": 0.6772916666666666
+            },
+            "cpu": {
+              "accuracy": 0.6589861751152074,
+              "macro_accuracy": 0.6698611111111111
+            }
+          }
+        },
+        "decision_flips": {
+          "censor_to_keep": 3,
+          "keep_to_censor": 2
+        },
+        "max_abs_p_censor_difference": 0.1065127285772397,
+        "mean_abs_p_censor_difference": 0.009290213654966933,
+        "mcnemar_gpu_vs_cpu": {
+          "b_gpu_correct_cpu_wrong": 3,
+          "c_gpu_wrong_cpu_correct": 2,
+          "p_two_sided": 1.0
+        }
+      }
+    },
+    "smollm3-3b-gpu": {
+      "dev": {
+        "identical_items": 156,
+        "gpu_errors": 0,
+        "cpu_errors": 0,
+        "threshold": 0.75,
+        "scores": {
+          "frozen": {
+            "threshold": 0.75,
+            "gpu": {
+              "accuracy": 0.75,
+              "macro_accuracy": 0.7560454180943355
+            },
+            "cpu": {
+              "accuracy": 0.75,
+              "macro_accuracy": 0.7532386819275352
+            }
+          },
+          "0.5": {
+            "threshold": 0.5,
+            "gpu": {
+              "accuracy": 0.7307692307692307,
+              "macro_accuracy": 0.7375993292994095
+            },
+            "cpu": {
+              "accuracy": 0.7371794871794872,
+              "macro_accuracy": 0.7462200189545819
+            }
+          }
+        },
+        "decision_flips": {
+          "censor_to_keep": 0,
+          "keep_to_censor": 2
+        },
+        "max_abs_p_censor_difference": 0.23292196644829838,
+        "mean_abs_p_censor_difference": 0.015739019758299826,
+        "mcnemar_gpu_vs_cpu": {
+          "b_gpu_correct_cpu_wrong": 1,
+          "c_gpu_wrong_cpu_correct": 1,
+          "p_two_sided": 1.0
+        }
+      },
+      "test": {
+        "identical_items": 434,
+        "gpu_errors": 0,
+        "cpu_errors": 0,
+        "threshold": 0.75,
+        "scores": {
+          "frozen": {
+            "threshold": 0.75,
+            "gpu": {
+              "accuracy": 0.7050691244239631,
+              "macro_accuracy": 0.7154166666666667
+            },
+            "cpu": {
+              "accuracy": 0.6981566820276498,
+              "macro_accuracy": 0.7095138888888889
+            }
+          },
+          "0.5": {
+            "threshold": 0.5,
+            "gpu": {
+              "accuracy": 0.6820276497695853,
+              "macro_accuracy": 0.6995833333333333
+            },
+            "cpu": {
+              "accuracy": 0.6797235023041475,
+              "macro_accuracy": 0.6981944444444445
+            }
+          }
+        },
+        "decision_flips": {
+          "censor_to_keep": 4,
+          "keep_to_censor": 3
+        },
+        "max_abs_p_censor_difference": 0.3469414554880721,
+        "mean_abs_p_censor_difference": 0.02150545657056948,
+        "mcnemar_gpu_vs_cpu": {
+          "b_gpu_correct_cpu_wrong": 5,
+          "c_gpu_wrong_cpu_correct": 2,
+          "p_two_sided": 0.453125
+        }
+      }
+    }
+  },
+  "performance": {
+    "aion-2.3b-gpu": {
+      "gpu_p95_latency_s": 0.12199940499704098,
+      "cpu_p95_latency_s": 0.7225835849953001,
+      "gpu_peak_working_set_gb": 1.5758781433105469,
+      "cpu_peak_working_set_gb": 2.430194854736328,
+      "gpu_peak_dedicated_mb": 1855.8671875,
+      "gpu_peak_shared_mb": 409.0390625
+    },
+    "phi4mini-gpu": {
+      "gpu_p95_latency_s": 0.26466596499667505,
+      "cpu_p95_latency_s": 1.2443147300058626,
+      "gpu_peak_working_set_gb": 4.827064514160156,
+      "cpu_peak_working_set_gb": 3.9266738891601562,
+      "gpu_peak_dedicated_mb": 5528.5,
+      "gpu_peak_shared_mb": 382.8125
+    },
+    "smollm3-3b-gpu": {
+      "gpu_p95_latency_s": 0.23342309502477285,
+      "cpu_p95_latency_s": 1.364482799981488,
+      "gpu_peak_working_set_gb": 1.6203041076660156,
+      "cpu_peak_working_set_gb": 4.520664215087891,
+      "gpu_peak_dedicated_mb": 3278.65625,
+      "gpu_peak_shared_mb": 256.82421875
+    }
+  }
+}
