@@ -10,7 +10,7 @@ Every one of the eight candidate alternatives fails at least one gate. Gemma 4 E
 
 Exclamation/oath uses account for the largest share of Phi-4-mini's errors. Its exclamation accuracy is 39.3%; Qwen3.5-4B is 39.3%, SmolLM3-3B is 45.2%, and the best of the other eight arms is Qwen3.5-2B at 50.0%. The generated baseline error counts by subtype are listed below. Gemma 4 E4B reaches 86.9% exclamation accuracy while censoring 158 of 192 keep items, a near-always-censor pattern. Always-censor would score 242/434 = 55.8%; TEST is not label-balanced (242 censor / 192 keep). Animal is the lowest-accuracy subtype for Phi-4-mini, Aion 2.3B, and Qwen3.5-4B. Animal/idiom subtypes and paired examples are also unreliable; the best selected-threshold result is 4 of 30 fully correct pairs.
 
-No model is adopted by this research; the maintainer's choice remains open between Phi-4-mini and Aion 2.3B. The compact comparison below presents their tradeoffs, not an adoption recommendation. Phi-4-mini's advantage is higher TEST accuracy; its costs are slower latency and larger memory, while prefix reuse makes its measured CPU p95 pass the 1 s gate. Aion is materially faster with lower working-set memory, but its TEST accuracy is lower, it fails the false-keep gate, and it cannot be batched. No other tested model beat either candidate on accuracy and speed together. SmolLM3-3B is a useful third data point, close to Phi-4-mini on accuracy but failing the full-prompt CPU 1 s gate and false-keep gate; it is not a candidate unless the maintainer decides otherwise. Real-dialogue accuracy is untested, and no model solves the remaining exclamation/oath-use and paired-example weakness. A bare small-model Yes/No judge is not shown sufficient. Prompt/label-guide redesign as a new version tested on DEV, a rules-plus-model hybrid, and fine-tuning remain untested follow-up options, not recommendations. Any prompt redesign requires a new untouched TEST split. The numerical claims in this summary are repeated in the generated summary-evidence table below.
+No model is adopted by this research; the maintainer's choice remains open between Phi-4-mini and Aion 2.3B. The compact comparison below presents their tradeoffs, not an adoption recommendation. Phi-4-mini's advantage is higher TEST accuracy; its costs are slower latency and larger memory, while prefix reuse makes its measured CPU p95 pass the 1 s gate. Aion is materially faster with lower working-set memory, but its TEST accuracy is lower, it fails the false-keep gate, and it cannot be batched. No other tested model beat either candidate on accuracy and speed together. SmolLM3-3B is a useful third data point, close to Phi-4-mini on accuracy but failing the full-prompt CPU 1 s gate and false-keep gate; it is not a candidate unless the maintainer decides otherwise. Real-dialogue accuracy is untested, and no model solves the remaining exclamation/oath-use and paired-example weakness. A bare small-model Yes/No judge is not shown sufficient. Prompt/label-guide redesign as a new version tested on DEV, a rules-plus-model hybrid, and fine-tuning remain untested follow-up options, not recommendations. Any prompt redesign requires a new untouched TEST split. The numerical claims in this summary are repeated in the generated summary-evidence table below. Post hoc DEV checks on three GPU arms found decision changes under the tested instruction paraphrases, truncations, and duplicated lines; see the robustness table below. On TEST, every CPU arm and GPU comparison gave both occurrences the same decision in 24–30 of 30 complementary pairs despite their different labels; the tested models did not reliably separate the occurrences by marker, an observation rather than a causal claim.
 
 | Candidate | TEST CPU micro / macro | TEST GPU micro / macro | False-keep gate | CPU p95 full / prefix (s) | GPU p95 full / prefix (s) | Peak working set CPU full / prefix; GPU full / prefix | Batching feasibility | Licence/source note |
 | --- | --- | --- | --- | ---: | ---: | --- | --- | --- |
@@ -26,6 +26,7 @@ The scoring method followed the amended `issue-93-v3` protocol in [context-model
 - Corpus SHA-256: `ff1d8203e0c07ea5791069b22433a075c6d74ac672008ca4db97f17f7f0b028f`. DEV has 160 items, with the four prescribed few-shot items excluded, leaving 156 scored per model. TEST has 434 items; 22 (5.1%) are underdetermined. All model reports show 156 scored DEV items with zero errors, and 434 TEST items with zero errors.
 - Wave 1 consisted of Phi-4-mini plus Aion 2.3B, Qwen3.5-0.8B, Qwen3.5-2B, Gemma 4 E2B, and Ministral 3 3B. The later Wave 2 addendum adds Qwen3.5-4B, Gemma 4 E4B, and SmolLM3-3B. The combined TEST JSON contains nine arms evaluated on the same 434 items.
 - The original threshold freeze and Wave 1 measurements predate Wave 2. Wave 2 is transparently reported as a later addendum; it is not represented as part of the original pre-registered comparison.
+- The coordinator later ran post hoc robustness variants on DEV for the three GPU arms only. The variants were not frozen in advance and were not specified by the protocol; the reported checks do not extend the original pre-registered evidence.
 - Run metadata records evaluation-repository HEAD `05f95d7cc6eb56f02ebfd584b89a99f63960ebe5` for Wave 1 and `471dc7456996ba193b919db9bca2bc33c523199b` for Wave 2. The results document's repository worktree is based on commit `471dc7456996ba193b919db9bca2bc33c523199b`.
 - A post-TEST review corrected the gate calculation to match the frozen **macro-accuracy** estimand. This changes the Qwen3.5-2B accuracy-margin outcome from Pass to Fail. The correction changes gate interpretation, not prompts, thresholds, item classifications, or the reported micro-accuracy.
 - Reported ordinary accuracy intervals are two-sided 95% Wilson score confidence intervals. Paired gate comparisons use category-stratified item bootstrap, 10,000 resamples and seed `20261203`; the relevant gate quantities are explicitly one-sided 95% bounds. Exact paired McNemar tests are two-sided. These interval types are not interchangeable.
@@ -39,7 +40,7 @@ Initial maintainer agreement was 47/62 (75.8%); round-two agreement on 47 change
 
 - **Wave 2 timing:** Qwen3.5-4B, Gemma 4 E4B, and SmolLM3-3B were added after the Wave 1 threshold freeze and are a later addendum, not part of the original pre-registered arm set.
 - **Post-TEST gate correction:** the comparison was corrected to use the frozen macro-accuracy estimand; this changes Qwen3.5-2B's accuracy-gate verdict to Fail, without changing its scores or thresholds.
-- **Robustness checks not run:** the prescribed prompt paraphrases, context truncation, speaker-metadata present/absent conditions, and repeated-occurrence checks were not run.
+- **Post hoc robustness checks:** the four protocol checks were originally not run. Coordinator-defined variants were later scored on DEV only for three GPU arms; the variants were not frozen in advance, the protocol did not define the paraphrases/truncation levels/metadata variants, and no other models were covered. The post hoc results and the absence of eligible DEV repeated-occurrence pairs are detailed below.
 - **No prefilter arm:** only model-alone arms were measured; the protocol's separate deterministic-prefilter-plus-model arm was not run.
 - **Unmeasured protocol metrics:** fixed input-length distribution, throughput at one and N threads, private bytes, disk footprint, and acquisition size were not measured/reported. Exact commands and wheel hashes are also unavailable. ROC/PR curves were not retained; only their AUC summaries are available. Min/median/max across repeats are available only for p95 latency (other latency/resource measures are not reported with repeat-wise min/median/max). No Pareto analysis was performed.
 - **SmolLM3 rendering:** the model's template supplied the non-thinking rendering; equivalent behavior across arms was not verified.
@@ -578,18 +579,90 @@ Implementation notes:
 
 Caveats: one AMD GPU on Windows was tested; cache is per process and per prompt version, so any prompt change invalidates it. ASR/aligner coexistence was not tested, and there was no prefilter arm. Prefix-cache memory is included in measured working sets above. Prefix-reuse equivalence on TEST is not new scoring.
 
+### Post hoc robustness checks
+
+The protocol listed four robustness checks, but they were originally not run. The variants below were defined by the coordinator after the main results: the protocol did not specify paraphrases, truncation levels, or metadata variants, and these variants were not frozen in advance. This post hoc analysis used DEV only (156 scored items; the four prescribed few-shot items were excluded), on the GPU arms of Aion 2.3B, Phi-4-mini, and SmolLM3-3B only. Each used the full prompt, frozen prompt version, and frozen thresholds (0.40, 0.15, and 0.75, respectively); no other models are covered. The variants file SHA-256 is `c384354b557097fef4eb7284c8d4da173597fb59254e08ac81b36a6c639e1481` and the paraphrases file SHA-256 is `fbec40afb8d8b29cf8451cdddb75fdb34e24c6d8048add76bf60da0e583052d7`.
+
+Agreement is the fraction of decisions matching the unperturbed decision; flip directions are keep→censor / censor→keep. Accuracy is variant / original; macro accuracy is the variant's category-macro accuracy. Mean and maximum values are absolute changes in p(censor).
+
+| Check | Model | n | Agreement | Flips keep→censor / censor→keep | Mean / max \|Δ p(censor)\| | Accuracy variant / original | Macro accuracy variant |
+| --- | --- | ---: | ---: | ---: | ---: | --- | ---: |
+| Instruction paraphrase 1 | Aion 2.3B | 156 | 148/156 (94.9%) | 4 / 4 | 0.0311 / 0.1063 | 0.6538 / 0.6410 | 0.6600 |
+| Instruction paraphrase 1 | Phi-4-mini | 156 | 150/156 (96.2%) | 0 / 6 | 0.0529 / 0.4200 | 0.6731 / 0.6731 | 0.6826 |
+| Instruction paraphrase 1 | SmolLM3-3B | 156 | 144/156 (92.3%) | 4 / 8 | 0.0671 / 0.5264 | 0.7372 / 0.7500 | 0.7409 |
+| Instruction paraphrase 2 | Aion 2.3B | 156 | 146/156 (93.6%) | 0 / 10 | 0.0413 / 0.1590 | 0.6538 / 0.6410 | 0.6604 |
+| Instruction paraphrase 2 | Phi-4-mini | 156 | 151/156 (96.8%) | 2 / 3 | 0.0355 / 0.3145 | 0.6795 / 0.6731 | 0.6908 |
+| Instruction paraphrase 2 | SmolLM3-3B | 156 | 141/156 (90.4%) | 6 / 9 | 0.0746 / 0.7296 | 0.7179 / 0.7500 | 0.7249 |
+| Instruction paraphrase 3 | Aion 2.3B | 156 | 148/156 (94.9%) | 1 / 7 | 0.0271 / 0.0867 | 0.6410 / 0.6410 | 0.6514 |
+| Instruction paraphrase 3 | Phi-4-mini | 156 | 150/156 (96.2%) | 1 / 5 | 0.0338 / 0.3935 | 0.6859 / 0.6731 | 0.6969 |
+| Instruction paraphrase 3 | SmolLM3-3B | 156 | 143/156 (91.7%) | 3 / 10 | 0.0851 / 0.5807 | 0.7051 / 0.7500 | 0.7094 |
+| Truncate to 12 words each side; 4 items changed | Aion 2.3B | 156 | 156/156 (100.0%) | 0 / 0 | 0.0019 / 0.1721 | 0.6410 / 0.6410 | 0.6514 |
+| Truncate to 12 words each side; 4 items changed | Phi-4-mini | 156 | 156/156 (100.0%) | 0 / 0 | 0.0004 / 0.0605 | 0.6731 / 0.6731 | 0.6845 |
+| Truncate to 12 words each side; 4 items changed | SmolLM3-3B | 156 | 156/156 (100.0%) | 0 / 0 | 0.0007 / 0.0487 | 0.7500 / 0.7500 | 0.7560 |
+| Truncate to 6 words each side; 119 items changed | Aion 2.3B | 156 | 139/156 (89.1%) | 14 / 3 | 0.0571 / 0.3449 | 0.5833 / 0.6410 | 0.5901 |
+| Truncate to 6 words each side; 119 items changed | Phi-4-mini | 156 | 149/156 (95.5%) | 7 / 0 | 0.0572 / 0.7049 | 0.6667 / 0.6731 | 0.6755 |
+| Truncate to 6 words each side; 119 items changed | SmolLM3-3B | 156 | 146/156 (93.6%) | 7 / 3 | 0.0629 / 0.6715 | 0.7244 / 0.7500 | 0.7316 |
+| Truncate to 3 words each side; 156 items changed | Aion 2.3B | 156 | 128/156 (82.1%) | 16 / 12 | 0.0843 / 0.4721 | 0.6410 / 0.6410 | 0.6418 |
+| Truncate to 3 words each side; 156 items changed | Phi-4-mini | 156 | 142/156 (91.0%) | 12 / 2 | 0.1110 / 0.9194 | 0.6731 / 0.6731 | 0.6810 |
+| Truncate to 3 words each side; 156 items changed | SmolLM3-3B | 156 | 137/156 (87.8%) | 13 / 6 | 0.1203 / 0.8429 | 0.6410 / 0.7500 | 0.6400 |
+| Neutral speaker metadata | Aion 2.3B | 156 | 147/156 (94.2%) | 1 / 8 | 0.0360 / 0.1068 | 0.6603 / 0.6410 | 0.6748 |
+| Neutral speaker metadata | Phi-4-mini | 156 | 152/156 (97.4%) | 4 / 0 | 0.0272 / 0.3023 | 0.6603 / 0.6731 | 0.6728 |
+| Neutral speaker metadata | SmolLM3-3B | 156 | 144/156 (92.3%) | 0 / 12 | 0.0554 / 0.3403 | 0.7372 / 0.7500 | 0.7430 |
+| Corpus-own boolean (literal true) | Aion 2.3B | 18 | 18/18 (100.0%) | 0 / 0 | 0.0459 / 0.0924 | 0.7778 / 0.7778 | 0.7922 |
+| Corpus-own boolean (literal true) | Phi-4-mini | 18 | 17/18 (94.4%) | 1 / 0 | 0.0339 / 0.2257 | 0.8889 / 0.8333 | 0.9091 |
+| Corpus-own boolean (literal true) | SmolLM3-3B | 18 | 15/18 (83.3%) | 1 / 2 | 0.0316 / 0.1526 | 0.7778 / 0.8333 | 0.8182 |
+| Duplicate complete line | Aion 2.3B | 156 | 137/156 (87.8%) | 6 / 13 | 0.0767 / 0.2909 | 0.7115 / 0.6410 | 0.7178 |
+| Duplicate complete line | Phi-4-mini | 156 | 146/156 (93.6%) | 9 / 1 | 0.0799 / 0.7730 | 0.6987 / 0.6731 | 0.7077 |
+| Duplicate complete line | SmolLM3-3B | 156 | 133/156 (85.3%) | 12 / 11 | 0.1519 / 0.8072 | 0.6923 / 0.7500 | 0.6961 |
+
+Across the three instruction paraphrases, 3.2–9.6% of decisions changed; SmolLM3-3B had the lowest agreement in each paraphrase (90.4–92.3%), while Phi-4-mini had the highest (96.2–96.8%). Truncation changed 119 items at six words and all 156 at three words; agreement at three words ranged from 82.1% to 91.0%. Duplicating the line changed 6.4–14.7% of decisions. These are observed comparisons, not evidence of a cause or generalization beyond the measured cases.
+
+The corpus `speaker_meta` field is a boolean flag, not a speaker identity. The speaker-own variant therefore rendered the literal word `true` for the 18 DEV items where the flag was true; it is not a meaningful test of speaker identity and is shown only for completeness. The neutral-speaker replacement is the meaningful metadata check.
+
+No identical-text, different-span complementary pairs exist in DEV, so a new DEV repeated-occurrence scoring was impossible. The 30 complementary pairs are TEST-only. The following CPU table covers all nine evaluated arms; the separate GPU table covers the three GPU arms. These are read-only recomputations from already-scored TEST results at the same frozen thresholds, not new evaluations:
+
+#### CPU arms (all nine)
+
+| Arm | Frozen threshold | Pairs | Both correct | Same decision: both censor | Same decision: both keep | Same decision total | Swapped decisions |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Phi-4-mini | 0.15 | 30/30 | 2/30 | 17/30 | 11/30 | 28/30 | 0/30 |
+| Aion 2.3B | 0.40 | 30/30 | 2/30 | 18/30 | 9/30 | 27/30 | 1/30 |
+| Qwen3.5-0.8B | 0.45 | 30/30 | 4/30 | 10/30 | 16/30 | 26/30 | 0/30 |
+| Qwen3.5-2B | 0.10 | 30/30 | 4/30 | 14/30 | 10/30 | 24/30 | 2/30 |
+| Gemma 4 E2B | 0.05 | 30/30 | 0/30 | 18/30 | 11/30 | 29/30 | 1/30 |
+| Ministral 3 3B | 0.50 | 30/30 | 1/30 | 8/30 | 20/30 | 28/30 | 1/30 |
+| Qwen3.5-4B | 0.35 | 30/30 | 3/30 | 13/30 | 13/30 | 26/30 | 1/30 |
+| Gemma 4 E4B | 0.05 | 30/30 | 0/30 | 26/30 | 4/30 | 30/30 | 0/30 |
+| SmolLM3-3B | 0.75 | 30/30 | 2/30 | 16/30 | 11/30 | 27/30 | 1/30 |
+
+#### GPU arms (separate comparison)
+
+| Arm | Frozen threshold | Pairs | Both correct | Same decision: both censor | Same decision: both keep | Same decision total | Swapped decisions |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Aion 2.3B | 0.40 | 30/30 | 2/30 | 17/30 | 9/30 | 26/30 | 2/30 |
+| Phi-4-mini | 0.15 | 30/30 | 2/30 | 16/30 | 11/30 | 27/30 | 1/30 |
+| SmolLM3-3B | 0.75 | 30/30 | 2/30 | 15/30 | 11/30 | 26/30 | 2/30 |
+
+Both-correct means both decisions match their distinct gold labels. Same-decision counts are occurrence-identity failures split by decision; swapped means each occurrence received the other occurrence's correct decision. Counts are pair-level, mutually exclusive. Pair IDs are matched directly to corresponding scored result IDs, and their gold labels are verified.
+
+Best nine-arm CPU result = 4/30; existing Summary statement = 4/30; match = **true**.
+
+The best nine-arm CPU result is 4/30 fully correct pairs, matching the existing Summary. Across the nine CPU arms, 24–30 of 30 pairs had the same decision for both differently labelled occurrences; the separate GPU comparisons had 26–27. This is an observation that the tested models did not reliably separate the occurrences by marker, not a causal claim.
+
+These results are limited to a synthetic corpus, small sample sizes, and three hand-written instruction paraphrases; the checks are not exhaustive.
+
 ### Scope and limitations
 
 Evidence is from one AMD GPU on Windows only: AMD Radeon RX 7900 XT. No NVIDIA, Intel, Linux, or macOS GPU was tested. The onnxruntime-ep-webgpu 0.6.0 distribution publishes Windows x64/ARM64, Linux x64/ARM64, and macOS 14+ universal2 wheels (PyPI metadata verified 2026-12-03); wheel availability does not establish runtime behavior on those platforms.
 
-GPU utilization was not measured; these timings are not an upper bound on achievable GPU throughput. Batching was tested and was not materially helpful in these runs. Prefix reuse was tested on CPU and WebGPU as detailed above; avoiding CPU fallbacks remains untested. The cache is per process and per prompt version, and any prompt change invalidates it. For Issue #105, standard ONNX Runtime plus the WebGPU plugin ran these three models; the ONNX Runtime GenAI route was not used for GPU runs. No ASR/aligner coexistence test was performed.
+The post hoc robustness checks above are DEV-only and limited to the three measured GPU arms; they do not establish robustness for other models. Variants were coordinator-defined after the main results and were not frozen in advance. GPU utilization was not measured; these timings are not an upper bound on achievable GPU throughput. Batching was tested and was not materially helpful in these runs. Prefix reuse was tested on CPU and WebGPU as detailed above; avoiding CPU fallbacks remains untested. The cache is per process and per prompt version, and any prompt change invalidates it. For Issue #105, standard ONNX Runtime plus the WebGPU plugin ran these three models; the ONNX Runtime GenAI route was not used for GPU runs. No ASR/aligner coexistence test was performed.
 
 ## Limits, omissions, and approvals
 
 - This is a synthetic, generic word-in-context corpus. No real-line accuracy, multilingual, cross-machine/platform, or ASR/aligner coexistence evaluation was performed. One Windows PC does not establish general performance. “God” appears in 40 of 120 deity TEST items with exact casing, and in 41 items case-insensitively (about 34%). TEST is imbalanced: 242 censor and 192 keep labels.
 - Three TEST items (`test-deity2-p01`, `test-deity2-026`, and `test-deity2-055`) were rewritten by their authors after review due to few-shot leakage and were not re-reviewed. Two slur items (`test-slur-010` and `test-slur-012`) replaced former coon-sense items; these changes are part of corpus history, not independent relabelling review.
 - DEV is small; TEST uncertainty and sparse subtype cells limit ranking. Subtype cells have no uncertainty intervals and are descriptive; cells with fewer than 10 observations are shown as correct/total counts rather than percentages. Label agreement was below 80% in both review rounds; labels are not independently annotated ground truth. Threshold selection is DEV-specific and is not evidence of stability under distribution shift.
-- The protocol's robustness checks were NOT run: prompt paraphrases, context truncation, speaker metadata present/absent, and repeated-occurrence checks. This is an omission, not a pass.
+- The protocol's four robustness checks were originally not run. Later post hoc coordinator-defined checks covered only three GPU arms on DEV; variants were not frozen in advance and were not protocol-specified. The corpus is synthetic, small, and the three paraphrases are hand-written, so the checks are not exhaustive. DEV has no eligible repeated-occurrence pairs; the 30 TEST-only pairs were analyzed by read-only recomputation of existing TEST scores, not new scoring.
 - No separate deterministic-prefilter arm or filtering-input-signature identity is recorded. The supplied results cover model-only arms, not the product's prefilter-plus-model configuration.
 - Not provided: ROC/PR curves (only AUC), fixed input-length distribution, Pareto analysis, acquisition size, and min/median/max across repeats for measurements other than p95 latency. Wheel hashes, exact measurement commands, throughput, private bytes, and disk footprint are also unavailable. Per-file hashes and raw per-item outputs remain in the external evaluation workspace.
 - Performance is from repeated measurement on this machine, not a broad latency or scaling qualification. The reported p95/working-set summaries are not an ASR/aligner concurrency result.
