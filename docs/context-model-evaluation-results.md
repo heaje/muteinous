@@ -4,13 +4,13 @@ Status: completed research measurement for Issue #93, including the Wave 2 adden
 
 ## Summary and recommendation
 
-No candidate is meaningfully better than Phi-4-mini on TEST. The largest positive micro difference is Qwen3.5-4B's generated +2.5 pp; its macro difference is +1.7 pp, and the two-sided McNemar test does not show a difference beyond noise (p=0.207). SmolLM3-3B's micro difference is +2.1 pp (p=0.362). SmolLM3's DEV macro was 75.3% at its selected threshold but 71.0% on TEST: DEV was too small to rank candidates reliably. The generated paired intervals for the positive differences include zero. Gemma 4 E4B, by contrast, is significantly worse than baseline by McNemar's test (p=0.015).
+No candidate is meaningfully better than Phi-4-mini on TEST. Qwen3.5-2B has the largest positive micro difference (+3.0 pp; paired two-sided 95% CI -1.2 to +7.4 pp), with a macro difference of +0.1 pp, but it fails the macro gate. Qwen3.5-4B is +2.5 pp micro and +1.7 pp macro (McNemar p=0.207); SmolLM3-3B is +2.1 pp micro (p=0.362). The paired intervals for these positive micro differences include zero. SmolLM3's DEV macro was 75.3% at its selected threshold but 71.0% on TEST; Qwen3.5-0.8B fell from 73.5% to 68.8%. Both drops are consistent with selection optimism on a 156-item DEV set. Gemma 4 E4B is nominally significant at two-sided alpha=0.05 (p=0.015), not adjusted for eight comparisons.
 
-Every one of the eight candidate alternatives fails at least one gate. Gemma 4 E4B's DEV-selected threshold of 0.05 yields 158 false censors among 192 keep items and a 6.21 GiB peak working set, exceeding the 6 GiB gate. The largest candidate gains do not alter the conclusion; adding the larger Wave 2 models did not change the outcome.
+Every one of the eight candidate alternatives fails at least one gate. Gemma 4 E4B's DEV-selected threshold of 0.05 yields 158 false censors on TEST among 192 keep items and a 6.21 GiB peak working set, exceeding the memory gate. The largest candidate gains do not alter the conclusion; adding the larger Wave 2 models did not change the outcome. Phi-4-mini's own p95 latency is 1.24 s, above the 1 s ceiling.
 
-The dominant weakness is exclamation/oath usage: baseline is 39.3%, Qwen3.5-4B 39.3%, SmolLM3-3B 45.2%, and the best non-degenerate result is 50.0%. Animal/idiom subtypes and paired examples are also unreliable; the best selected-threshold result is 4 of 30 fully correct pairs. Qwen3.5-2B illustrates the gate-estimand correction: its higher micro point estimate does not establish non-inferiority on macro accuracy, so it fails the corrected macro gate.
+Exclamation/oath uses account for the largest share of Phi-4-mini's errors. Its exclamation accuracy is 39.3%; Qwen3.5-4B is 39.3%, SmolLM3-3B is 45.2%, and the best of the other eight arms is Qwen3.5-2B at 50.0%. The generated baseline error counts by subtype are listed below. Gemma 4 E4B reaches 86.9% exclamation accuracy while censoring 158 of 192 keep items, a near-always-censor pattern. Always-censor would score 242/434 = 55.8%; TEST is not label-balanced (242 censor / 192 keep). Animal is the lowest-accuracy subtype for Phi-4-mini, Aion 2.3B, and Qwen3.5-4B. Animal/idiom subtypes and paired examples are also unreliable; the best selected-threshold result is 4 of 30 fully correct pairs.
 
-Adopt nothing. A bare small-model Yes/No judge is not shown sufficient. Retain Phi-4-mini only as the comparison baseline, not as an endorsement or production model. Prompt/label-guide redesign as a new version tested on DEV, a rules-plus-model hybrid, and fine-tuning are untested follow-up options, not recommendations. The numerical claims in this summary are repeated in the generated summary-evidence table below.
+Adopt nothing. A bare small-model Yes/No judge is not shown sufficient. Retain Phi-4-mini only as the comparison baseline, not as an endorsement or production model. Prompt/label-guide redesign as a new version tested on DEV, a rules-plus-model hybrid, and fine-tuning are untested follow-up options, not recommendations. Any prompt redesign requires a new untouched TEST split. The numerical claims in this summary are repeated in the generated summary-evidence table below.
 
 ## Method, scope, and reproducibility
 
@@ -28,6 +28,16 @@ The scoring method followed the amended `issue-93-v3` protocol in [context-model
 
 Initial maintainer agreement was 47/62 (75.8%); round-two agreement on 47 changed items was 32/47 (68.1%). These are review-agreement statistics, not independent ground-truth accuracy. The synthetic corpus remains author-drafted with maintainer review.
 
+### Deviations from the protocol
+
+- **Wave 2 timing:** Qwen3.5-4B, Gemma 4 E4B, and SmolLM3-3B were added after the Wave 1 threshold freeze and are a later addendum, not part of the original pre-registered arm set.
+- **Post-TEST gate correction:** the comparison was corrected to use the frozen macro-accuracy estimand; this changes Qwen3.5-2B's accuracy-gate verdict to Fail, without changing its scores or thresholds.
+- **Robustness checks not run:** the prescribed prompt paraphrases, context truncation, speaker-metadata present/absent conditions, and repeated-occurrence checks were not run.
+- **No prefilter arm:** only model-alone arms were measured; the protocol's separate deterministic-prefilter-plus-model arm was not run.
+- **Unmeasured protocol metrics:** fixed input-length distribution, throughput at one and N threads, private bytes, disk footprint, and acquisition size were not measured/reported. Exact commands and wheel hashes are also unavailable. ROC/PR curves were not retained; only their AUC summaries are available. Min/median/max across repeats are available only for p95 latency (other latency/resource measures are not reported with repeat-wise min/median/max). No Pareto analysis was performed.
+- **SmolLM3 rendering:** the model's template supplied the non-thinking rendering; equivalent behavior across arms was not verified.
+- **Threshold-grid edge:** Gemma 4 E2B and Gemma 4 E4B selected the lower grid edge 0.05; those thresholds may reflect a boundary optimum rather than an interior optimum.
+
 ## Candidate provenance and screening
 
 The revisions and research-screen statuses below follow the frozen protocol and retained artifact manifest. “CLEAN” means only the protocol's research screen; it is not legal clearance or redistribution permission.
@@ -36,13 +46,15 @@ The revisions and research-screen statuses below follow the frozen protocol and 
 | --- | --- | --- |
 | Phi-4-mini (baseline) | `microsoft/Phi-4-mini-instruct-onnx` @ `fc04c8f93df696602fd9f300a30d1bf2e3081347` | Official Microsoft conversion; MIT conversion and base; ONNX Runtime GenAI format. |
 | Aion 2.3B | `microsoft/Aion-1.0-Instruct-2.3B-ONNX-WebGPU` @ `1677687f0a7ff7d635dbaf2d00e82f5fa5d42c7b` | Microsoft MIT screen; CPU forward pass succeeded. |
-| Qwen3.5-0.8B | `onnx-community/Qwen3.5-0.8B-ONNX` @ `8fe9dbe3fb39fe902e18df9be84b6a0ac77ae0f6` | Community export; Apache-2.0 declared for base, but conversion repository has no LICENSE file; protocol screen CLEAN. |
-| Qwen3.5-2B | `onnx-community/Qwen3.5-2B-ONNX` @ `315216e893038beefcc6eba41ac168913dd0d879` | Base Apache-2.0; conversion repository has no licence declaration. Research only unless an official export or documented self-conversion resolves provenance. |
+| Qwen3.5-0.8B | `onnx-community/Qwen3.5-0.8B-ONNX` @ `8fe9dbe3fb39fe902e18df9be84b6a0ac77ae0f6` | Community export; Apache-2.0 declared for base, but conversion repository has no LICENSE file; nevertheless the protocol screened it CLEAN. This differs from the 2B/4B conversion status and is an inconsistency to resolve before adoption. |
+| Qwen3.5-2B | `onnx-community/Qwen3.5-2B-ONNX` @ `315216e893038beefcc6eba41ac168913dd0d879` | Base Apache-2.0; conversion repository has no licence declaration; conversion remains unconfirmed. |
 | Gemma 4 E2B | `onnx-community/gemma-4-E2B-it-qat-mobile-ONNX` @ `a7f19b0ab28252b77cea830f52b8290b2479c87d` | Community Q2F16 conversion; research screen CLEAN based on linked Google Apache-2.0 terms. Quantization may affect quality. |
 | Ministral 3 3B | `mistralai/Ministral-3-3B-Instruct-2512-ONNX` @ `70cdb6cc25c5aef29d01975fdc85a72f3f19b6a4` | Community conversion; model card warns testing is incomplete; base licence text had not been read and must be verified before adoption. |
-| Qwen3.5-4B | `onnx-community/Qwen3.5-4B-ONNX` @ `23ac3352f288351eddcdf141b32f4f66587f7e2d` | Export repository declares no licence; base is Apache-2.0. The pre-download screen noted a duplicate size/hash anomaly; local manifest verification does not resolve terms or provenance. |
+| Qwen3.5-4B | `onnx-community/Qwen3.5-4B-ONNX` @ `23ac3352f288351eddcdf141b32f4f66587f7e2d` | Export repository declares no licence; base is Apache-2.0; conversion remains unconfirmed. The pre-download screen noted a duplicate size/hash anomaly; file verification does not resolve terms or provenance. |
 | Gemma 4 E4B | `onnx-community/gemma-4-E4B-it-qat-mobile-ONNX` @ `8bd93f348b091ba6976d502da00350b4ce133f36` | Community Q2F16 conversion; protocol screen CLEAN under linked Google Apache-2.0 terms. |
-| SmolLM3-3B | `HuggingFaceTB/SmolLM3-3B-ONNX` @ `583cadea149c60c0a737786f61ace5775e165d99` | HuggingFaceTB export; Apache-2.0 declared for repo/base; screen CLEAN. |
+| SmolLM3-3B | `HuggingFaceTB/SmolLM3-3B-ONNX` @ `583cadea149c60c0a737786f61ace5775e165d99` | HuggingFaceTB is the model's vendor organisation; the protocol listed this as a community ONNX export. Apache-2.0 is declared, but the repository has no LICENSE file; screen CLEAN. |
+
+Wave 2 repository pins were resolved from the vendor/export repositories at download time. The manifest records each downloaded file's size, SHA-256 and hub Git-blob digest where available; all 89 entries are marked verified against hub metadata. The manifest also contains Aion's resolved file list and hashes, which were still TBD in the protocol's earlier screening table.
 
 For SmolLM3-3B, the non-thinking rendering used in the run was supplied by the model chat template; it was not an independently verified alternative prompt mode. The reports do not establish equivalent non-thinking behavior across models.
 
@@ -89,32 +101,49 @@ All numeric tables below are generated from the retained JSON scoring, performan
 
 | Arm | t | Micro accuracy (two-sided 95% Wilson CI) | Macro accuracy | False-keep rate (all censor items) | False keeps / n | False-censor rate (all keep items) | False censors / n | Underdetermined accuracy | Pairs fully correct |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Phi-4-mini | 0.15 | 294/434 (67.7% (63.2%–72.0%)) | 69.7% | 28.5% | 69/242 | 37.0% | 71/192 | 59.1% | 2/30 |
-| Aion 2.3B | 0.40 | 279/434 (64.3% (59.7%–68.7%)) | 66.4% | 31.4% | 76/242 | 41.1% | 79/192 | 50.0% | 2/30 |
-| Qwen3.5-0.8B | 0.45 | 298/434 (68.7% (64.2%–72.8%)) | 68.8% | 37.2% | 90/242 | 24.0% | 46/192 | 68.2% | 4/30 |
-| Qwen3.5-2B | 0.10 | 307/434 (70.7% (66.3%–74.8%)) | 69.8% | 30.6% | 74/242 | 27.6% | 53/192 | 63.6% | 4/30 |
-| Gemma 4 E2B | 0.05 | 281/434 (64.7% (60.1%–69.1%)) | 63.3% | 31.0% | 75/242 | 40.6% | 78/192 | 59.1% | 0/30 |
-| Ministral 3 3B | 0.50 | 289/434 (66.6% (62.0%–70.9%)) | 67.8% | 43.0% | 104/242 | 21.4% | 41/192 | 68.2% | 1/30 |
-| Qwen3.5-4B | 0.35 | 305/434 (70.3% (65.8%–74.4%)) | 71.4% | 31.8% | 77/242 | 27.1% | 52/192 | 72.7% | 3/30 |
-| Gemma 4 E4B | 0.05 | 264/434 (60.8% (56.2%–65.3%)) | 61.8% | 5.0% | 12/242 | 82.3% | 158/192 | 68.2% | 0/30 |
-| SmolLM3-3B | 0.75 | 303/434 (69.8% (65.3%–73.9%)) | 71.0% | 30.6% | 74/242 | 29.7% | 57/192 | 63.6% | 2/30 |
+| Phi-4-mini | 0.15 | 294/434; 67.7% (63.2%-72.0%) | 69.7% | 28.5% | 69/242 | 37.0% | 71/192 | 59.1% | 2/30 |
+| Aion 2.3B | 0.40 | 279/434; 64.3% (59.7%-68.7%) | 66.4% | 31.4% | 76/242 | 41.1% | 79/192 | 50.0% | 2/30 |
+| Qwen3.5-0.8B | 0.45 | 298/434; 68.7% (64.2%-72.8%) | 68.8% | 37.2% | 90/242 | 24.0% | 46/192 | 68.2% | 4/30 |
+| Qwen3.5-2B | 0.10 | 307/434; 70.7% (66.3%-74.8%) | 69.8% | 30.6% | 74/242 | 27.6% | 53/192 | 63.6% | 4/30 |
+| Gemma 4 E2B | 0.05 | 281/434; 64.7% (60.1%-69.1%) | 63.3% | 31.0% | 75/242 | 40.6% | 78/192 | 59.1% | 0/30 |
+| Ministral 3 3B | 0.50 | 289/434; 66.6% (62.0%-70.9%) | 67.8% | 43.0% | 104/242 | 21.4% | 41/192 | 68.2% | 1/30 |
+| Qwen3.5-4B | 0.35 | 305/434; 70.3% (65.8%-74.4%) | 71.4% | 31.8% | 77/242 | 27.1% | 52/192 | 72.7% | 3/30 |
+| Gemma 4 E4B | 0.05 | 264/434; 60.8% (56.2%-65.3%) | 61.8% | 5.0% | 12/242 | 82.3% | 158/192 | 68.2% | 0/30 |
+| SmolLM3-3B | 0.75 | 303/434; 69.8% (65.3%-73.9%) | 71.0% | 30.6% | 74/242 | 29.7% | 57/192 | 63.6% | 2/30 |
 
 
 
 ## TEST scores at fixed threshold 0.5
 
 
-| Arm | Micro accuracy (two-sided 95% Wilson CI) | Macro accuracy | False-keep rate | False keeps / n | False-censor rate | False censors / n | Pairs fully correct | ROC-AUC |
+| Arm | Micro accuracy (two-sided 95% Wilson CI) | Macro accuracy | False-keep rate (all censor items) | False keeps / n | False-censor rate | False censors / n | Pairs fully correct | ROC-AUC |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Phi-4-mini | 286/434 (65.9% (61.3%–70.2%)) | 67.0% | 38.8% | 94/242 | 28.1% | 54/192 | 0/30 | 0.759 |
-| Aion 2.3B | 272/434 (62.7% (58.0%–67.1%)) | 64.0% | 43.8% | 106/242 | 29.2% | 56/192 | 2/30 | 0.706 |
-| Qwen3.5-0.8B | 267/434 (61.5% (56.9%–66.0%)) | 63.5% | 56.2% | 136/242 | 16.1% | 31/192 | 4/30 | 0.740 |
-| Qwen3.5-2B | 222/434 (51.2% (46.5%–55.8%)) | 51.8% | 86.8% | 210/242 | 1.0% | 2/192 | 0/30 | 0.797 |
-| Gemma 4 E2B | 261/434 (60.1% (55.5%–64.6%)) | 59.1% | 65.7% | 159/242 | 7.3% | 14/192 | 2/30 | 0.738 |
-| Ministral 3 3B | 289/434 (66.6% (62.0%–70.9%)) | 67.8% | 43.0% | 104/242 | 21.4% | 41/192 | 1/30 | 0.758 |
-| Qwen3.5-4B | 292/434 (67.3% (62.7%–71.5%)) | 67.7% | 42.6% | 103/242 | 20.3% | 39/192 | 2/30 | 0.777 |
-| Gemma 4 E4B | 266/434 (61.3% (56.6%–65.8%)) | 59.8% | 52.1% | 126/242 | 21.9% | 42/192 | 1/30 | 0.684 |
-| SmolLM3-3B | 295/434 (68.0% (63.4%–72.2%)) | 69.8% | 24.0% | 58/242 | 42.2% | 81/192 | 0/30 | 0.756 |
+| Phi-4-mini | 286/434; 65.9% (61.3%-70.2%) | 67.0% | 38.8% | 94/242 | 28.1% | 54/192 | 0/30 | 0.759 |
+| Aion 2.3B | 272/434; 62.7% (58.0%-67.1%) | 64.0% | 43.8% | 106/242 | 29.2% | 56/192 | 2/30 | 0.706 |
+| Qwen3.5-0.8B | 267/434; 61.5% (56.9%-66.0%) | 63.5% | 56.2% | 136/242 | 16.1% | 31/192 | 4/30 | 0.740 |
+| Qwen3.5-2B | 222/434; 51.2% (46.5%-55.8%) | 51.8% | 86.8% | 210/242 | 1.0% | 2/192 | 0/30 | 0.797 |
+| Gemma 4 E2B | 261/434; 60.1% (55.5%-64.6%) | 59.1% | 65.7% | 159/242 | 7.3% | 14/192 | 2/30 | 0.738 |
+| Ministral 3 3B | 289/434; 66.6% (62.0%-70.9%) | 67.8% | 43.0% | 104/242 | 21.4% | 41/192 | 1/30 | 0.758 |
+| Qwen3.5-4B | 292/434; 67.3% (62.7%-71.5%) | 67.7% | 42.6% | 103/242 | 20.3% | 39/192 | 2/30 | 0.777 |
+| Gemma 4 E4B | 266/434; 61.3% (56.6%-65.8%) | 59.8% | 52.1% | 126/242 | 21.9% | 42/192 | 1/30 | 0.684 |
+| SmolLM3-3B | 295/434; 68.0% (63.4%-72.2%) | 69.8% | 24.0% | 58/242 | 42.2% | 81/192 | 0/30 | 0.756 |
+
+
+
+## Selected-threshold TEST precision, recall, and error-rate Wilson 95% CIs
+
+
+| Arm | Censor precision; two-sided 95% Wilson CI | Censor recall; two-sided 95% Wilson CI | False-keep rate; two-sided 95% Wilson CI | False-censor rate; two-sided 95% Wilson CI |
+| --- | --- | --- | --- | --- |
+| Phi-4-mini | 173/244; 70.9% (64.9%-76.2%) | 173/242; 71.5% (65.5%-76.8%) | 69/242; 28.5% (23.2%-34.5%) | 71/192; 37.0% (30.5%-44.0%) |
+| Aion 2.3B | 166/245; 67.8% (61.7%-73.3%) | 166/242; 68.6% (62.5%-74.1%) | 76/242; 31.4% (25.9%-37.5%) | 79/192; 41.1% (34.4%-48.2%) |
+| Qwen3.5-0.8B | 152/198; 76.8% (70.4%-82.1%) | 152/242; 62.8% (56.6%-68.7%) | 90/242; 37.2% (31.3%-43.4%) | 46/192; 24.0% (18.5%-30.5%) |
+| Qwen3.5-2B | 168/221; 76.0% (70.0%-81.2%) | 168/242; 69.4% (63.4%-74.9%) | 74/242; 30.6% (25.1%-36.6%) | 53/192; 27.6% (21.8%-34.3%) |
+| Gemma 4 E2B | 167/245; 68.2% (62.1%-73.7%) | 167/242; 69.0% (62.9%-74.5%) | 75/242; 31.0% (25.5%-37.1%) | 78/192; 40.6% (33.9%-47.7%) |
+| Ministral 3 3B | 138/179; 77.1% (70.4%-82.6%) | 138/242; 57.0% (50.7%-63.1%) | 104/242; 43.0% (36.9%-49.3%) | 41/192; 21.4% (16.1%-27.7%) |
+| Qwen3.5-4B | 165/217; 76.0% (69.9%-81.2%) | 165/242; 68.2% (62.1%-73.7%) | 77/242; 31.8% (26.3%-37.9%) | 52/192; 27.1% (21.3%-33.8%) |
+| Gemma 4 E4B | 230/388; 59.3% (54.3%-64.1%) | 230/242; 95.0% (91.5%-97.1%) | 12/242; 5.0% (2.9%-8.5%) | 158/192; 82.3% (76.3%-87.0%) |
+| SmolLM3-3B | 168/225; 74.7% (68.6%-79.9%) | 168/242; 69.4% (63.4%-74.9%) | 74/242; 30.6% (25.1%-36.6%) | 57/192; 29.7% (23.7%-36.5%) |
 
 
 
@@ -166,12 +195,12 @@ All numeric tables below are generated from the retained JSON scoring, performan
 | insult | 99.0% (n=104) | 90.4% (n=104) | 78.8% (n=104) | 85.6% (n=104) | 88.5% (n=104) | 82.7% (n=104) | 93.3% (n=104) | 99.0% (n=104) | 90.4% (n=104) |
 | literal | 58.7% (n=46) | 67.4% (n=46) | 71.7% (n=46) | 76.1% (n=46) | 39.1% (n=46) | 82.6% (n=46) | 78.3% (n=46) | 19.6% (n=46) | 56.5% (n=46) |
 | mention-vs-use | 76.5% (n=34) | 70.6% (n=34) | 64.7% (n=34) | 61.8% (n=34) | 67.6% (n=34) | 88.2% (n=34) | 82.4% (n=34) | 67.6% (n=34) | 67.6% (n=34) |
-| place | 100.0% (n=3) | 66.7% (n=3) | 66.7% (n=3) | 66.7% (n=3) | 66.7% (n=3) | 100.0% (n=3) | 100.0% (n=3) | 0.0% (n=3) | 66.7% (n=3) |
+| place | 3/3 | 2/3 | 2/3 | 2/3 | 2/3 | 3/3 | 3/3 | 0/3 | 2/3 |
 | proper-name | 75.0% (n=24) | 50.0% (n=24) | 95.8% (n=24) | 75.0% (n=24) | 87.5% (n=24) | 87.5% (n=24) | 83.3% (n=24) | 25.0% (n=24) | 79.2% (n=24) |
 | quotation | 90.5% (n=21) | 90.5% (n=21) | 61.9% (n=21) | 71.4% (n=21) | 61.9% (n=21) | 85.7% (n=21) | 90.5% (n=21) | 66.7% (n=21) | 76.2% (n=21) |
 | religious | 89.5% (n=19) | 84.2% (n=19) | 73.7% (n=19) | 84.2% (n=19) | 84.2% (n=19) | 100.0% (n=19) | 94.7% (n=19) | 52.6% (n=19) | 84.2% (n=19) |
 | title | 100.0% (n=27) | 96.3% (n=27) | 100.0% (n=27) | 100.0% (n=27) | 100.0% (n=27) | 100.0% (n=27) | 100.0% (n=27) | 18.5% (n=27) | 100.0% (n=27) |
-| tool | 62.5% (n=8) | 87.5% (n=8) | 62.5% (n=8) | 62.5% (n=8) | 87.5% (n=8) | 87.5% (n=8) | 87.5% (n=8) | 87.5% (n=8) | 62.5% (n=8) |
+| tool | 5/8 | 7/8 | 5/8 | 5/8 | 7/8 | 7/8 | 7/8 | 7/8 | 5/8 |
 
 
 
@@ -195,7 +224,7 @@ All numeric tables below are generated from the retained JSON scoring, performan
 ## Paired comparison with the baseline (TEST, selected thresholds)
 
 
-| Arm | b: candidate-correct only | c: baseline-correct only | McNemar p (two-sided) | Micro difference (two-sided 95% paired bootstrap CI) |
+| Arm | b: candidate-correct only | c: baseline-correct only | McNemar p (two-sided) | Micro paired-bootstrap two-sided 95% CI |
 | --- | --- | --- | --- | --- |
 | Phi-4-mini | — | — | — | — |
 | Aion 2.3B | 33 | 48 | 0.119 | -3.5 pp (-7.4 to +0.7 pp) |
@@ -212,25 +241,51 @@ All numeric tables below are generated from the retained JSON scoring, performan
 ## Summary evidence (selected thresholds unless stated)
 
 
+
+
+## Decision stability at each DEV-selected threshold (fixed 20-item DEV probe)
+
+
+| Arm | Threshold | Default-run pairwise item flips | One-thread vs default item flips | Decision outcome |
+| --- | --- | --- | --- | --- |
+| Phi-4-mini | 0.15 | 0/40 | 0/20 | No decision changed |
+| Aion 2.3B | 0.40 | 0/40 | 0/20 | No decision changed |
+| Qwen3.5-0.8B | 0.45 | 0/40 | 0/20 | No decision changed |
+| Qwen3.5-2B | 0.10 | 0/40 | 0/20 | No decision changed |
+| Gemma 4 E2B | 0.05 | 0/40 | 0/20 | No decision changed |
+| Ministral 3 3B | 0.50 | 0/40 | 0/20 | No decision changed |
+| Qwen3.5-4B | 0.35 | 0/40 | 0/20 | No decision changed |
+| Gemma 4 E4B | 0.05 | 0/40 | 0/20 | No decision changed |
+| SmolLM3-3B | 0.75 | 0/40 | 0/20 | No decision changed |
+
 | Summary claim | Generated evidence |
 | --- | --- |
 | Candidate alternatives | 8 |
+| Qwen3.5-2B micro difference / paired two-sided 95% CI / macro difference | +3.0 pp (-1.2 to +7.4 pp) / +0.1 pp |
 | Qwen3.5-4B micro difference / macro difference / McNemar p | +2.5 pp / +1.7 pp / 0.207 |
 | SmolLM3-3B micro difference / McNemar p | +2.1 pp / 0.362 |
 | SmolLM3-3B DEV macro at selected threshold / TEST macro | 75.3% / 71.0% |
+| Qwen3.5-0.8B DEV macro / TEST macro | 73.5% / 68.8% |
 | Gemma 4 E4B selected threshold / false censors of keep items / peak working set | 0.05 / 158/192 / 6.21 GiB |
 | Gemma 4 E4B McNemar p (two-sided) | 0.015 |
-| Exclamation accuracy: baseline / Qwen3.5-4B / SmolLM3-3B | 39.3% / 39.3% / 45.2% |
-| Best non-degenerate exclamation accuracy | 50.0% |
+| Exclamation accuracy: baseline / Qwen3.5-4B / SmolLM3-3B / Qwen3.5-2B | 39.3% / 39.3% / 45.2% / 50.0% |
+| Gemma 4 E4B exclamation accuracy / false censors on keep items | 86.9% / 158/192 |
+| Best exclamation accuracy among the other eight arms (Qwen3.5-2B) | 50.0% |
 | Best fully correct pairs | 4/30 |
-| Qwen3.5-2B / baseline micro accuracy; macro difference / one-sided lower bound | 70.7% / 67.7%; +0.1 pp / -3.9 pp |
+| Baseline always-censor reference / TEST label counts | 242/434 = 55.8%; 242 censor / 192 keep |
+| Baseline errors by subtype | exclamation 51; animal 35; literal 19; idiom 13; mention-vs-use 8; proper-name 6; tool 3; quotation 2; religious 2; insult 1; place 0; title 0 |
+| Lowest-accuracy subtype for Phi-4-mini / Aion 2.3B / Qwen3.5-4B | Phi-4-mini: animal / Aion 2.3B: animal / Qwen3.5-4B: animal |
+| Baseline p95 latency / ceiling | 1.24 s / 1.00 s |
+| Macro DEV-to-TEST changes: SmolLM3 / Qwen3.5-0.8B | 75.3% to 71.0%; 73.5% to 68.8% |
+| Baseline exclamation errors / all subtype errors | 51 / 140 |
+| Selected lower threshold-grid edge | 2 arms at 0.05 |
 
 
 
 ## Performance and non-accuracy gates
 
 
-| Arm | p50 worst | p95 worst | p99 worst | Max latency worst | Cold load worst | Peak working set worst | Peak pagefile worst | 1 s gate | 6 GiB gate |
+| Arm | p50 worst | p95 worst | p99 worst | Max latency worst | Cold load worst | Peak working set worst (GiB) | Peak pagefile worst (MB, as reported) | 1 s gate | 6 GB gate |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Phi-4-mini | 1.21 s | 1.24 s | 1.36 s | 1.47 s | 3.75 s | 3.93 GiB | 4389 MB | Baseline | Baseline |
 | Aion 2.3B | 0.70 s | 0.72 s | 0.73 s | 0.80 s | 2.19 s | 2.43 GiB | 3135 MB | Pass | Pass |
@@ -264,24 +319,45 @@ All numeric tables below are generated from the retained JSON scoring, performan
 ## Determinism evidence (fixed 20 DEV items)
 
 
-| Arm | Default processes | Max logit difference among defaults | Max logit difference, one thread vs default | Errors |
-| --- | --- | --- | --- | --- |
-| Phi-4-mini | 3 | 0.0 | 0.0 | 0 |
-| Aion 2.3B | 3 | 0.0 | 0.0 | 0 |
-| Qwen3.5-0.8B | 3 | 0.0 | 0.0 | 0 |
-| Qwen3.5-2B | 3 | 0.0 | 0.0 | 0 |
-| Gemma 4 E2B | 3 | 0.0 | 0.0 | 0 |
-| Ministral 3 3B | 3 | 0.0 | 0.0 | 0 |
-| Qwen3.5-4B | 3 | 0.0 | 0.015625 | 0 |
-| Gemma 4 E4B | 3 | 0.0 | 0.0 | 0 |
-| SmolLM3-3B | 3 | 0.0 | 0.0 | 0 |
+| Arm | Default processes | Max logit difference among defaults | Max logit difference, one thread vs default | Default decision flips | One-thread decision flips | Errors |
+| --- | --- | --- | --- | --- | --- | --- |
+| Phi-4-mini | 3 | 0.0 | 0.0 | 0/40 | 0/20 | 0 |
+| Aion 2.3B | 3 | 0.0 | 0.0 | 0/40 | 0/20 | 0 |
+| Qwen3.5-0.8B | 3 | 0.0 | 0.0 | 0/40 | 0/20 | 0 |
+| Qwen3.5-2B | 3 | 0.0 | 0.0 | 0/40 | 0/20 | 0 |
+| Gemma 4 E2B | 3 | 0.0 | 0.0 | 0/40 | 0/20 | 0 |
+| Ministral 3 3B | 3 | 0.0 | 0.0 | 0/40 | 0/20 | 0 |
+| Qwen3.5-4B | 3 | 0.0 | 0.015625 | 0/40 | 0/20 | 0 |
+| Gemma 4 E4B | 3 | 0.0 | 0.0 | 0/40 | 0/20 | 0 |
+| SmolLM3-3B | 3 | 0.0 | 0.0 | 0/40 | 0/20 | 0 |
+
+
+
+## Determinism and offline-load gate (selected-threshold decision probe)
+
+
+| Arm | Decision determinism verdict | Offline-load verdict |
+| --- | --- | --- |
+| Phi-4-mini | Stable on 20-item probe | Unverified: offline load was not recorded |
+| Aion 2.3B | Stable on 20-item probe | Unverified: offline load was not recorded |
+| Qwen3.5-0.8B | Stable on 20-item probe | Unverified: offline load was not recorded |
+| Qwen3.5-2B | Stable on 20-item probe | Unverified: offline load was not recorded |
+| Gemma 4 E2B | Stable on 20-item probe | Unverified: offline load was not recorded |
+| Ministral 3 3B | Stable on 20-item probe | Unverified: offline load was not recorded |
+| Qwen3.5-4B | Stable on 20-item probe | Unverified: offline load was not recorded |
+| Gemma 4 E4B | Stable on 20-item probe | Unverified: offline load was not recorded |
+| SmolLM3-3B | Stable on 20-item probe | Unverified: offline load was not recorded |
 
 
 ## Comparisons, gates, and interpretation
 
-The paired comparison table separates micro accuracy from macro accuracy. Micro differences are descriptive and use two-sided 95% paired bootstrap CIs; the accuracy gate instead uses the one-sided 95% lower bound for the candidate-minus-baseline macro difference and passes only when that bound is at least -3.0 pp. The false-keep gate uses the one-sided 95% upper bound and passes only when it is at most +3.0 pp, for the restricted scope above. Qwen3.5-2B fails the macro gate after the estimand correction; its better micro point estimate does not override that result. Qwen3.5-4B and SmolLM3-3B pass the macro margin but fail the false-keep margin and the 1.00 s p95 ceiling. Qwen3.5-4B also has unresolved conversion terms. Gemma 4 E4B exceeds the 6 GiB peak-working-set ceiling.
+The paired comparison table separates micro accuracy from macro accuracy. Micro differences are descriptive and use two-sided 95% paired bootstrap CIs; the accuracy gate instead uses the one-sided 95% lower bound for the candidate-minus-baseline macro difference and passes only when that bound is at least -3.0 pp. The false-keep gate uses the one-sided 95% upper bound and passes only when it is at most +3.0 pp, for the restricted scope above. Qwen3.5-2B fails the macro gate after the estimand correction; its higher micro point estimate does not override that result. Qwen3.5-4B and SmolLM3-3B pass the macro margin but fail the false-keep margin and the 1.00 s p95 ceiling. Qwen3.5-4B also has unresolved conversion terms.
 
-No candidate is qualified for recommendation. The results do not establish a Pareto winner, and no Pareto analysis is claimed. The proposed ceilings are applied as written; a failure is a protocol outcome, not a general judgment of model quality.
+The protocol's memory gate is 6 GB (decimal); the performance data report working-set values in GiB. Gemma 4 E4B's 6.21 GiB is 6.67 GB and fails under either the 6 GB or 6 GiB reading. It is the only arm between 5.59 GiB (6 GB) and 6.44 GiB (6 GiB); all other arms are below the lower limit. The pagefile column reports MB, following the field's units in `perf-all.json`.
+
+Across the fixed 20-item DEV decision probe, no model changed any Yes/No decision between default runs or between one-thread and default runs at its chosen threshold. Qwen3.5-4B's maximum one-thread logit difference of 0.015625 also changed no decision at its chosen threshold. The generated table gives the individual per-model determinism and offline-load verdicts: offline execution was not separately documented, so the combined deterministic-and-loadable-offline gate remains unverified for every arm.
+
+No candidate is qualified for recommendation. The results do not establish a Pareto winner, and no Pareto analysis is claimed. A gate failure is a protocol outcome, not a general judgment of model quality.
 
 ## Runtime findings relevant to Issue #105
 
@@ -291,18 +367,19 @@ The retained CPU smoke records include successful forward passes for Phi-4-mini 
 
 ## Limits, omissions, and approvals
 
-- This is a synthetic, generic word-in-context corpus. No real-line accuracy, multilingual, cross-machine/platform, or ASR/aligner coexistence evaluation was performed. One Windows PC does not establish general performance. “God” appears in 40 of 120 deity TEST items with exact casing, and in 41 items case-insensitively (about 34%).
-- DEV is small; TEST uncertainty and sparse subtype cells limit ranking. Label agreement was below 80% in both review rounds; labels are not independently annotated ground truth. Threshold selection is DEV-specific and is not evidence of stability under distribution shift.
-- No separate deterministic-prefilter arm or filtering-input-signature identity is recorded. The supplied results therefore cover model-only arms, not the product's prefilter-plus-model configuration.
-- The protocol's three prompt paraphrases, context truncation, metadata-present/absent robustness checks and complete repeated-occurrence analyses are not supplied as results. Do not treat their omission as a pass.
-- Wheel hashes, exact measurement commands, disk footprint, acquisition-size measurement as a separate quantity, private bytes, and one-/N-thread throughput are unavailable in inspected run reports/metadata. Per-file hashes and raw per-item outputs remain in the external evaluation workspace.
+- This is a synthetic, generic word-in-context corpus. No real-line accuracy, multilingual, cross-machine/platform, or ASR/aligner coexistence evaluation was performed. One Windows PC does not establish general performance. “God” appears in 40 of 120 deity TEST items with exact casing, and in 41 items case-insensitively (about 34%). TEST is imbalanced: 242 censor and 192 keep labels.
+- Three TEST items (`test-deity2-p01`, `test-deity2-026`, and `test-deity2-055`) were rewritten by their authors after review due to few-shot leakage and were not re-reviewed. Two slur items (`test-slur-010` and `test-slur-012`) replaced former coon-sense items; these changes are part of corpus history, not independent relabelling review.
+- DEV is small; TEST uncertainty and sparse subtype cells limit ranking. Subtype cells have no uncertainty intervals and are descriptive; cells with fewer than 10 observations are shown as correct/total counts rather than percentages. Label agreement was below 80% in both review rounds; labels are not independently annotated ground truth. Threshold selection is DEV-specific and is not evidence of stability under distribution shift.
+- The protocol's robustness checks were NOT run: prompt paraphrases, context truncation, speaker metadata present/absent, and repeated-occurrence checks. This is an omission, not a pass.
+- No separate deterministic-prefilter arm or filtering-input-signature identity is recorded. The supplied results cover model-only arms, not the product's prefilter-plus-model configuration.
+- Not provided: ROC/PR curves (only AUC), fixed input-length distribution, Pareto analysis, acquisition size, and min/median/max across repeats for measurements other than p95 latency. Wheel hashes, exact measurement commands, throughput, private bytes, and disk footprint are also unavailable. Per-file hashes and raw per-item outputs remain in the external evaluation workspace.
 - Performance is from repeated measurement on this machine, not a broad latency or scaling qualification. The reported p95/working-set summaries are not an ASR/aligner concurrency result.
 - Research-screen licensing/provenance is not legal review. Qwen3.5-2B and Qwen3.5-4B conversion terms remain unresolved; Ministral base licence text still requires verification before adoption.
 
 | Approval boundary | Recorded disposition |
 | --- | --- |
-| Research measurements, candidate downloads and local timing | Downloads, runtime installation and model execution approved by the maintainer on 2026-12-03; Wave 2 downloads and runs approved the same day. |
-| Runtime packages and model execution | Approved by the maintainer on 2026-12-03 in the isolated external environment; measured versions recorded above. |
-| Model adoption and production integration | Not approved. |
-| Public posting | Not approved. |
-| Merge and Issue closure | Retained by the maintainer. |
+| Candidate downloads and local timing | Protocol ledger records approval for downloads only from the pinned set after re-checking latest repositories, and approval for local timing on the Windows 11 PC; the ledger dates the instructions to the 2026-12-02/03 session. Wave 2 followed the pinned-scope condition. |
+| Runtime packages and execution | Approved only after protocol commitment and in an isolated environment, as recorded in the protocol ledger; execution followed that condition. |
+| Model adoption and production integration | Not approved; requires a later maintainer decision. |
+| External/public posts | Not approved. |
+| Merge and Issue closure | Not delegated; retained by the maintainer. |
