@@ -1,6 +1,6 @@
 # Context-model evaluation results
 
-Status: completed research measurement for Issue #93, including the Wave 2 addendum. This report makes no model-adoption or production-integration recommendation.
+Status: completed research measurement for Issue #93, including the Wave 2 addendum and an aggregate-only real-dialogue spot check. This report recommends a starting point for a later, separate adoption decision; it does not adopt a model or approve production integration.
 
 ## Summary and recommendation
 
@@ -11,20 +11,21 @@ Every one of the eight candidate alternatives fails at least one gate. Gemma 4 E
 Exclamation/oath uses account for the largest share of Phi-4-mini's errors. Its exclamation accuracy is 39.3%; Qwen3.5-4B is 39.3%, SmolLM3-3B is 45.2%, and the best of the other eight arms is Qwen3.5-2B at 50.0%. The generated baseline error counts by subtype are listed below. Gemma 4 E4B reaches 86.9% exclamation accuracy while censoring 158 of 192 keep items, a near-always-censor pattern. Always-censor would score 242/434 = 55.8%; TEST is not label-balanced (242 censor / 192 keep). Animal is the lowest-accuracy subtype for Phi-4-mini, Aion 2.3B, and Qwen3.5-4B. Animal/idiom subtypes and paired examples are also unreliable; the best selected-threshold result is 4 of 30 fully correct pairs.
 
 <!-- BEGIN MANAGED PHI-AION TRADEOFF -->
-No model is adopted by this research; the choice remains open between Phi-4-mini and Aion 2.3B. With prefix reuse, Phi-4-mini on plain ORT has CPU p95 0.258413 s and Aion has CPU p95 0.167474 s; both are well under the 1 s gate, so speed no longer separates them at that gate. The remaining tradeoff is memory against accuracy: CPU peak working set with prefix reuse is 3.852 GB for Phi-4-mini versus 2.429 GB for Aion, GPU per-process dedicated peak memory is 5528.5 MB versus 1855.9 MB, and TEST macro accuracy is 69.7% versus 66.4% at the DEV-selected thresholds. Aion fails the false-keep gate on 211 deity/profanity-mild/profanity-strong censor items (72/211 = 34.1% versus Phi-4-mini 68/211 = 32.2%; difference +1.9 pp; one-sided 95% upper bound +6.5 pp). False-keeps—profanity or deity items that should be censored but were kept—are the safety-relevant error for a censoring product; both candidates miss about one in three in this gate scope, and the maintainer must weigh that risk against accuracy and memory. The deciding memory factor for an end-user product is the combined footprint with the ASR and aligner models; that was not measured and belongs to Issue #105, so these model-only results make no end-user memory-headroom claim.
+The research recommends Phi-4-mini on plain ONNX Runtime with prefix reuse behind a thin judge interface (one small function: marked word plus context, returning censor or keep) as the starting point for a later, separate adoption decision. This research adopts nothing; adoption and integration remain a separate gate. On synthetic TEST, Phi-4-mini has higher macro accuracy than Aion (69.7% vs 66.4%), but this difference is not significant. In the private real-dialogue spot check, reweighted accuracy is 81.7% for Phi-4-mini vs 74.0% for Aion (overlapping Wilson intervals); Phi-4-mini is significantly better on the 96-item disagreement set (66 correct vs 30; exact two-sided McNemar p=0.000306, covering every discordant item among the 468 hits). With prefix reuse, both pass the 1 s CPU p95 gate (0.258 s vs 0.167 s). Aion remains the lighter alternative: CPU prefix peak working set is 2.429 GB vs 3.852 GB, and GPU per-process dedicated peak memory is 1855.9 MB vs 5528.5 MB. However, Aion keeps more items labelled censor in the real-dialogue sample, especially mild-profanity and deity items. Aion fails the synthetic false-keep gate on 211 deity/profanity-mild/profanity-strong censor items (72/211 = 34.1% vs Phi-4-mini 68/211 = 32.2%; difference +1.9 pp; one-sided 95% upper bound +6.5 pp). The combined ASR/aligner footprint was not measured and belongs to Issue #105; retain Aion as the lighter alternative if that combined footprint makes Phi-4-mini unacceptable and its miss rate is tolerable. On this profane novel always-censor outscored both models, so the judge's value depends on how many real keeps the material contains. False-keeps are safety-relevant: these are items that should be censored but were kept. These model-only results make no end-user memory-headroom claim.
 
 ### Options if the maintainer chooses
 
-- One possible configuration is Phi-4-mini first with Aion retained as a lighter configurable option; this is not an adoption recommendation.
-- Put either model behind one judge interface while keeping per-model prefix-cache code: Phi-4-mini uses a declared float16 KV cache and no `position_ids`; Aion uses fused RoPE with implicit cached positions.
+- **Recommended starting point for a later adoption decision:** Phi-4-mini on plain ONNX Runtime with prefix reuse, behind a thin judge interface (one small function: marked word plus context, returning censor or keep). This research itself adopts nothing; adoption and integration remain a separate gate.
+- Keep per-model prefix-cache code behind that interface: Phi-4-mini uses a declared float16 KV cache and no `position_ids`; Aion uses fused RoPE with implicit cached positions.
+- Retain Aion 2.3B as the lighter alternative if the unmeasured combined ASR/aligner footprint makes Phi-4-mini unacceptable and Aion's miss rate is tolerable.
 - **Untested idea:** try a stricter Aion threshold; it might reduce false-keeps at the cost of more false-censors. No threshold result is claimed.
 
-Other tested models do not settle the maintainer's choice. SmolLM3-3B remains a useful third data point; real-dialogue accuracy is untested, and no model resolves the remaining exclamation/oath-use and paired-example weakness. Prompt/label-guide redesign, a rules-plus-model hybrid, and fine-tuning remain untested follow-up options, not recommendations; any prompt redesign requires a new untouched TEST split. Post hoc DEV checks on three GPU arms found decision changes under tested instruction paraphrases, truncations, and duplicated lines. On TEST, models gave both occurrences the same decision in 24–30 of 30 complementary pairs despite different labels; they did not reliably separate the occurrences by marker, an observation rather than a causal claim.
+Other tested models do not change the recommended starting point. SmolLM3-3B remains a useful third synthetic data point; real-dialogue evidence is limited to the one-transcript spot check below, not a general accuracy estimate. No model resolves the remaining exclamation/oath-use and paired-example weakness. Prompt/label-guide redesign, a rules-plus-model hybrid, and fine-tuning remain untested follow-up options, not recommendations; any prompt redesign requires a new untouched TEST split. Post hoc DEV checks on three GPU arms found decision changes under tested instruction paraphrases, truncations, and duplicated lines. On TEST, models gave both occurrences the same decision in 24–30 of 30 complementary pairs despite different labels; they did not reliably separate the occurrences by marker, an observation rather than a causal claim.
 
 | Model | Pros | Cons / tradeoffs |
 | --- | --- | --- |
-| Phi-4-mini | Higher TEST macro accuracy (69.7%); plain-ORT CPU prefix p95 0.258413 s, under the 1 s gate. | CPU prefix peak working set 3.852 GB; GPU per-process dedicated peak 5528.5 MB. |
-| Aion 2.3B | Lower CPU prefix peak working set (2.429 GB) and GPU per-process dedicated peak (1855.9 MB); CPU prefix p95 0.167474 s, under the 1 s gate. | TEST macro accuracy 66.4%; false-keep gate fails on 211 deity/profanity-mild/profanity-strong censor items (72/211 = 34.1% vs Phi-4-mini 68/211 = 32.2%; difference +1.9 pp; one-sided 95% upper bound +6.5 pp). |
+| Phi-4-mini | Recommended starting point for a later adoption decision; higher synthetic TEST macro accuracy (69.7% vs 66.4%, not significant); higher real-dialogue reweighted accuracy (81.7% vs 74.0%) and wins the disagreement-set test (66/96 vs 30/96; p=0.000306); CPU prefix p95 0.258 s, under the 1 s gate. | Higher CPU prefix peak working set (3.852 GB) and GPU per-process dedicated peak (5528.5 MB); reweighted false-censor rate is 48.7% (22.5–75.5% CI), based on only 27 labelled keeps. |
+| Aion 2.3B | Lower CPU prefix peak working set (2.429 GB) and GPU per-process dedicated peak (1855.9 MB); CPU prefix p95 0.167 s, under the 1 s gate. | Lower synthetic TEST macro accuracy (66.4% vs 69.7%, not significant); lower real-dialogue reweighted accuracy (74.0% vs 81.7%); 26.9% reweighted false-keep rate and more misses of labelled censor items, especially mild-profanity and deity. |
 <!-- END MANAGED PHI-AION TRADEOFF -->
 
 | Candidate | TEST CPU micro / macro | TEST GPU micro / macro | False-keep gate | CPU p95 full / prefix (s) | GPU p95 full / prefix (s) | Peak working set CPU full / prefix; GPU full / prefix | Batching feasibility | Licence/source note |
@@ -687,6 +688,69 @@ The best nine-arm CPU result is 4/30 fully correct pairs, matching the existing 
 
 These results are limited to a synthetic corpus, small sample sizes, and three hand-written instruction paraphrases; the checks are not exhaustive.
 
+### Real-dialogue spot check
+
+The source was a private real-audiobook ASR transcript (one profane novel, ASR word-level transcript), kept outside the repository. This aggregate-only spot check covered all 468 distinct word-list hit occurrences from the POC: 408 had been censored and 60 flagged for review; categories were strong profanity (183), mild profanity (201), deity (81), and slur-ambiguous (3). Contexts were reconstructed from the word-level ASR transcript using punctuation for sentence boundaries, or 25 words on each side otherwise. The same frozen `issue-93-v3` prompt and frozen GPU-arm thresholds were used (Aion 2.3B 0.40; Phi-4-mini 0.15). Category assignments were resolved for 39 items using a corpus-majority/stronger-category tie rule; 109 non-exact word matches were mapped to the closest corpus word and flagged.
+
+One maintainer labelled 136 items using an offline page, with model decisions hidden: all 96 model-disagreement items plus a seeded (`20261203`), category-stratified sample of 40 agreement items. Estimates were reweighted by each stratum's share of all 468 hits, with Wilson 95% intervals. The labelled unit was sometimes a whole phrase (13 items, all labelled censor: 9 deity and 4 mild-profanity).
+
+| Category | POC hits | Aion censor | Aion rate | Phi-4-mini censor | Phi-4-mini rate |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Strong profanity | 183 | 181 | 98.9% | 182 | 99.5% |
+| Mild profanity | 201 | 110 | 54.7% | 173 | 86.1% |
+| Deity | 81 | 18 | 22.2% | 23 | 28.4% |
+| Slur-ambiguous | 3 | 0 | 0.0% | 1 | 33.3% |
+
+| Category | Both agree | Disagree |
+| --- | ---: | ---: |
+| Strong profanity | 180 | 3 |
+| Mild profanity | 128 | 73 |
+| Deity | 62 | 19 |
+| Slur-ambiguous | 2 | 1 |
+
+| Category | Disagree censor / keep | Agree-sample censor / keep |
+| --- | ---: | ---: |
+| Strong profanity | 3 / 0 | 19 / 0 |
+| Mild profanity | 53 / 20 | 11 / 3 |
+| Deity | 16 / 3 | 6 / 1 |
+| Slur-ambiguous | 1 / 0 | 0 / 0 |
+
+| Evaluation | Model | Accuracy | False-keep | False-censor |
+| --- | --- | ---: | ---: | ---: |
+| Reweighted, all labels | Aion 2.3B | 74.0% (61.8%–83.3%) | 26.9% (16.7%–40.2%) | 20.4% (5.8%–51.7%) |
+| Reweighted, all labels | Phi-4-mini | 81.7% (70.3%–89.4%) | 13.9% (7.0%–25.7%) | 48.7% (22.5%–75.5%) |
+| Excluding 13 phrase labels | Aion 2.3B | 78.3% (65.7%–87.1%) | 21.9% (12.4%–35.8%) | 20.6% (5.7%–52.6%) |
+| Excluding 13 phrase labels | Phi-4-mini | 85.3% (73.7%–92.3%) | 9.4% (3.9%–21.2%) | 47.7% (21.4%–75.2%) |
+
+| Label stratum | Censor | Keep | Total |
+| --- | ---: | ---: | ---: |
+| Disagree | 73 | 23 | 96 |
+| Agree | 36 | 4 | 40 |
+
+| Model | Correct on all 96 disagreements | Strong | Mild | Deity | Slur-ambiguous |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Aion 2.3B | 30/96 | 1/3 | 25/73 | 4/19 | 0/1 |
+| Phi-4-mini | 66/96 | 2/3 | 48/73 | 15/19 | 1/1 |
+
+Exact two-sided McNemar p on the 96 labelled discordant items: 0.000306.
+
+| Baseline | Reweighted accuracy (95% Wilson interval) |
+| --- | ---: |
+| Always censor | 87.1% (76.6%–93.4%) |
+| Always keep | 12.9% (6.6%–23.4%) |
+| Category rule | 51.5% (39.3%–63.5%) |
+
+| Labelled keep rate | Keeps / labelled |
+| --- | ---: |
+| Strong profanity | 0/22 (0.0%) |
+| Mild profanity | 23/87 (26.4%) |
+| Deity | 4/26 (15.4%) |
+| Slur-ambiguous | 0/1 (0.0%) |
+
+Because all 96 discordant items were labelled, this paired test covers every discordant item among the 468 hits. Phi-4-mini's reweighted accuracy was higher than Aion's (81.7% vs 74.0%); their Wilson intervals overlap, while the all-discordance paired test is significant. Aion's additional errors were mostly mild-profanity and deity items it kept that the maintainer labelled censor. Both models kept most exclamation-style deity uses. Always-censor scored higher (87.1%) than either model on this one profane novel because 109 of 136 labelled items were censored; the table shows that real keeps were concentrated in deity (15.4%) and mild profanity (26.4%), with none among labelled strong-profanity items. Thus, the judge adds value where real keeps occur, and its role includes rescuing keeps. Phi-4-mini falsely censored 48.7% of keeps after reweighting (95% interval 22.5%–75.5%), estimated from only 27 labelled keeps.
+
+This is a limited spot check, not a general real-world accuracy estimate: one labeller, one profane novel, ASR text, and 27 labelled keeps. The estimates depend on reweighting from a 40-item agreement sample; labels were not double-annotated, and no label-guide calibration beyond the protocol was performed. Cells are small, including slur-ambiguous (n=1). No source text, title, chapter names, timestamps, occurrence identifiers, or verbatim snippets are reproduced here.
+
 ### Scope and limitations
 
 Evidence is from one AMD GPU on Windows only: AMD Radeon RX 7900 XT. No NVIDIA, Intel, Linux, or macOS GPU was tested. The onnxruntime-ep-webgpu 0.6.0 distribution publishes Windows x64/ARM64, Linux x64/ARM64, and macOS 14+ universal2 wheels (PyPI metadata verified 2026-12-03); wheel availability does not establish runtime behavior on those platforms.
@@ -695,7 +759,7 @@ The post hoc robustness checks above are DEV-only and limited to the three measu
 
 ## Limits, omissions, and approvals
 
-- This is a synthetic, generic word-in-context corpus. No real-line accuracy, multilingual, cross-machine/platform, or ASR/aligner coexistence evaluation was performed. One Windows PC does not establish general performance. “God” appears in 40 of 120 deity TEST items with exact casing, and in 41 items case-insensitively (about 34%). TEST is imbalanced: 242 censor and 192 keep labels.
+- The main evaluation is a synthetic, generic word-in-context corpus. Beyond the limited one-transcript spot check above, no broader real-line accuracy, multilingual, cross-machine/platform, or ASR/aligner coexistence evaluation was performed. One Windows PC does not establish general performance. “God” appears in 40 of 120 deity TEST items with exact casing, and in 41 items case-insensitively (about 34%). TEST is imbalanced: 242 censor and 192 keep labels.
 - Three TEST items (`test-deity2-p01`, `test-deity2-026`, and `test-deity2-055`) were rewritten by their authors after review due to few-shot leakage and were not re-reviewed. Two slur items (`test-slur-010` and `test-slur-012`) replaced former coon-sense items; these changes are part of corpus history, not independent relabelling review.
 - DEV is small; TEST uncertainty and sparse subtype cells limit ranking. Subtype cells have no uncertainty intervals and are descriptive; cells with fewer than 10 observations are shown as correct/total counts rather than percentages. Label agreement was below 80% in both review rounds; labels are not independently annotated ground truth. Threshold selection is DEV-specific and is not evidence of stability under distribution shift.
 - The protocol's four robustness checks were originally not run. Later post hoc coordinator-defined checks covered only three GPU arms on DEV; variants were not frozen in advance and were not protocol-specified. The corpus is synthetic, small, and the three paraphrases are hand-written, so the checks are not exhaustive. DEV has no eligible repeated-occurrence pairs; the 30 TEST-only pairs were analyzed by read-only recomputation of existing TEST scores, not new scoring.
