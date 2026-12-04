@@ -10,9 +10,14 @@ Every one of the eight candidate alternatives fails at least one gate. Gemma 4 E
 
 Exclamation/oath uses account for the largest share of Phi-4-mini's errors. Its exclamation accuracy is 39.3%; Qwen3.5-4B is 39.3%, SmolLM3-3B is 45.2%, and the best of the other eight arms is Qwen3.5-2B at 50.0%. The generated baseline error counts by subtype are listed below. Gemma 4 E4B reaches 86.9% exclamation accuracy while censoring 158 of 192 keep items, a near-always-censor pattern. Always-censor would score 242/434 = 55.8%; TEST is not label-balanced (242 censor / 192 keep). Animal is the lowest-accuracy subtype for Phi-4-mini, Aion 2.3B, and Qwen3.5-4B. Animal/idiom subtypes and paired examples are also unreliable; the best selected-threshold result is 4 of 30 fully correct pairs.
 
-Adopt nothing. A bare small-model Yes/No judge is not shown sufficient. Retain Phi-4-mini only as the comparison baseline, not as an endorsement or production model. Prompt/label-guide redesign as a new version tested on DEV, a rules-plus-model hybrid, and fine-tuning are untested follow-up options, not recommendations. Any prompt redesign requires a new untouched TEST split. The numerical claims in this summary are repeated in the generated summary-evidence table below.
+No model is adopted by this research; the maintainer's choice remains open between Phi-4-mini and Aion 2.3B. The compact comparison below presents their tradeoffs, not an adoption recommendation. Phi-4-mini's advantage is higher TEST accuracy; its costs are slower latency and larger memory, while prefix reuse makes its measured CPU p95 pass the 1 s gate. Aion is materially faster with lower working-set memory, but its TEST accuracy is lower, it fails the false-keep gate, and it cannot be batched. No other tested model beat either candidate on accuracy and speed together. SmolLM3-3B is a useful third data point, close to Phi-4-mini on accuracy but failing the full-prompt CPU 1 s gate and false-keep gate; it is not a candidate unless the maintainer decides otherwise. Real-dialogue accuracy is untested, and no model solves the remaining exclamation/oath-use and paired-example weakness. A bare small-model Yes/No judge is not shown sufficient. Prompt/label-guide redesign as a new version tested on DEV, a rules-plus-model hybrid, and fine-tuning remain untested follow-up options, not recommendations. Any prompt redesign requires a new untouched TEST split. The numerical claims in this summary are repeated in the generated summary-evidence table below.
 
-The GPU addendum below compares three WebGPU execution paths with their CPU counterparts on the same frozen thresholds. It provides separate accuracy, gate, performance, and determinism evidence; batching gave at most 1.13x (Phi-4-mini, batch 2), and Aion could not be batched. It does not change the recommendation or establish behavior on other GPUs or platforms.
+| Candidate | TEST CPU micro / macro | TEST GPU micro / macro | False-keep gate | CPU p95 full / prefix (s) | GPU p95 full / prefix (s) | Peak working set CPU full / prefix; GPU full / prefix | Batching feasibility | Licence/source note |
+| --- | --- | --- | --- | ---: | ---: | --- | --- | --- |
+| Phi-4-mini | 67.7% / 69.7% | 68.0% / 69.6% | Baseline | 1.665 / 0.258 | 0.266 / 0.093 | 3.90 / 3.85; GPU 4.83 / 4.83 GiB | Feasible; right-padded and equal-length tested; max 1.130x | MIT conversion/base; official Microsoft conversion |
+| Aion 2.3B | 64.3% / 66.4% | 63.6% / 66.0% | Fail (31.4% vs 28.5%; +8.5 pp upper bound) | 0.997 / 0.167 | 0.124 / 0.068 | 2.43 / 2.43; GPU 1.58 / 0.95 GiB | Not batchable (last-position-only logits); concurrent sessions are not batching | Microsoft MIT research screen; CPU forward pass succeeded |
+
+Prefix reuse cut CPU p95 about 6x (5.953–6.445x) and GPU p95 about 2–4x (1.821–2.865x on the host path; 2.310–4.276x with IO-binding), with no decision changes; it brings Phi-4-mini and SmolLM3-3B under the 1 s CPU gate. The GPU addendum compares three WebGPU execution paths with their CPU counterparts on frozen thresholds. It provides separate accuracy, gate, performance, and determinism evidence; batching gave at most 1.13x (Phi-4-mini, batch 2), and Aion could not be batched. It does not establish behavior on other GPUs or platforms.
 
 ## Method, scope, and reproducibility
 
@@ -350,8 +355,6 @@ All numeric tables below are generated from the retained JSON scoring, performan
 | Gemma 4 E4B | Stable on 20-item probe | Unverified: offline load was not recorded |
 | SmolLM3-3B | Stable on 20-item probe | Unverified: offline load was not recorded |
 
-<!-- GPU batching summary value 1.13x (Phi-4-mini, batch 2), generated from batch evidence. -->
-
 ## Comparisons, gates, and interpretation
 
 The paired comparison table separates micro accuracy from macro accuracy. Micro differences are descriptive and use two-sided 95% paired bootstrap CIs; the accuracy gate instead uses the one-sided 95% lower bound for the candidate-minus-baseline macro difference and passes only when that bound is at least -3.0 pp. The false-keep gate uses the one-sided 95% upper bound and passes only when it is at most +3.0 pp, for the restricted scope above. Qwen3.5-2B fails the macro gate after the estimand correction; its higher micro point estimate does not override that result. Qwen3.5-4B and SmolLM3-3B pass the macro margin but fail the false-keep margin and the 1.00 s p95 ceiling. Qwen3.5-4B also has unresolved conversion terms.
@@ -360,7 +363,7 @@ The protocol's memory gate is 6 GB (decimal); the performance data report workin
 
 Across the fixed 20-item DEV decision probe, no model changed any Yes/No decision between default runs or between one-thread and default runs at its chosen threshold. Qwen3.5-4B's maximum one-thread logit difference of 0.015625 also changed no decision at its chosen threshold. The generated table gives the individual per-model determinism and offline-load verdicts: offline execution was not separately documented, so the combined deterministic-and-loadable-offline gate remains unverified for every arm.
 
-No candidate is qualified for recommendation. The results do not establish a Pareto winner, and no Pareto analysis is claimed. A gate failure is a protocol outcome, not a general judgment of model quality.
+No model is adopted by this research; the choice remains open between Phi-4-mini and Aion 2.3B. No other tested model beat either on accuracy and speed together. SmolLM3-3B is a third data point, not a candidate unless the maintainer decides otherwise. The results do not establish a Pareto winner, and no Pareto analysis is claimed. A gate failure is a protocol outcome, not a general judgment of model quality.
 
 ## Runtime findings relevant to Issue #105
 
@@ -370,7 +373,7 @@ The retained CPU smoke records include successful forward passes for Phi-4-mini 
 
 ## GPU addendum (AMD Radeon RX 7900 XT, Windows)
 
-This addendum reports the GPU execution-path comparison; it does not change the CPU-based recommendation.
+This addendum reports the GPU execution-path comparison; it provides additional evidence for the open maintainer choice and is not an adoption decision.
 
 ### Run and environment
 
@@ -491,11 +494,95 @@ Batch-1 latency versus prompt length diagnostic (linear fit on a few prompt leng
 The close-to-linear increase with token count suggests decisions are close to compute-bound (latency largely proportional to prompt length), so batching did not help materially in these runs.
 The per-batch GPU sampler in right-padded runs appears to report adapter-level values larger than the earlier per-process performance runs; the earlier per-process figures remain the reference. Aion graph constants could not be inspected because the `onnx` package was unavailable.
 
+### Prefix reuse (cached prompt prefix)
+
+The fixed prefix (system instruction plus four few-shot turns) is computed once per process; its key/value cache is reused, and each item supplies only its own suffix tokens. The boundary is immediately after the opening token(s) of the final user turn, and the tokenized prefix must be an exact leading slice of the full prompt. Frozen thresholds were Aion 2.3B 0.40, Phi-4-mini 0.15, and SmolLM3-3B 0.75. All arms used plain ONNX Runtime (CPU EP or WebGPU EP as labeled). These CPU full-prompt latencies are not comparable to the main results' CPU table, where the Phi-4-mini baseline used the GenAI route; the CPU thread count was not recorded, and the cause of the higher plain-ORT latencies is unexplained.
+
+Boundary check (mean suffix length is over the split):
+
+| Model | Split | Prefix tokens | Mean suffix tokens | Failures |
+| --- | --- | ---: | ---: | ---: |
+| Aion 2.3B | DEV | 322 | 50.500 | 0 |
+| Aion 2.3B | TEST | 322 | 52.336 | 0 |
+| Phi-4-mini | DEV | 322 | 50.500 | 0 |
+| Phi-4-mini | TEST | 322 | 52.336 | 0 |
+| SmolLM3-3B | DEV | 368 | 57.449 | 0 |
+| SmolLM3-3B | TEST | 368 | 59.569 | 0 |
+
+Equivalence comparisons use the same frozen thresholds: GPU prefix against existing batch-1 GPU results; CPU prefix against full-prompt results in the same plain-ORT CPU environment. Delta columns are maximum / mean absolute changes; flips are censor→keep / keep→censor, followed by exact two-sided McNemar p. Accuracy and macro accuracy are prefix vs reference. CPU deltas are all exactly 0; GPU TEST deltas are exactly 0. On GPU DEV, exactly one item per model differs, with no decision flips. The TEST pass is an equivalence check against already-scored results, not a new evaluation.
+
+| Model | EP / path | Split | n | max / mean ΔYes | max / mean ΔNo | max / mean Δp(censor) | Flips b/c; exact McNemar p | Accuracy prefix/reference | Macro prefix/reference |
+| --- | --- | --- | ---: | --- | --- | --- | --- | --- | --- |
+| Aion 2.3B | cpu | DEV | 156 | 0.000 / 0.000 | 0.000 / 0.000 | 0.000 / 0.000 | 0/0; 1.000 | 0.660256 / 0.660256 | 0.669452 / 0.669452 |
+| Aion 2.3B | cpu | TEST | 434 | 0.000 / 0.000 | 0.000 / 0.000 | 0.000 / 0.000 | 0/0; 1.000 | 0.642857 / 0.642857 | 0.663750 / 0.663750 |
+| Aion 2.3B | webgpu | DEV | 156 | 0.047 / 0.000 | 0.141 / 0.001 | 0.036 / 0.000 | 0/0; 1.000 | 0.641026 / 0.641026 | 0.651442 / 0.651442 |
+| Aion 2.3B | webgpu | TEST | 434 | 0.000 / 0.000 | 0.000 / 0.000 | 0.000 / 0.000 | 0/0; 1.000 | 0.635945 / 0.635945 | 0.660417 / 0.660417 |
+| Aion 2.3B | webgpu IO-binding | DEV | 156 | 0.047 / 0.000 | 0.141 / 0.001 | 0.036 / 0.000 | 0/0; 1.000 | 0.641026 / 0.641026 | 0.651442 / 0.651442 |
+| Phi-4-mini | cpu | DEV | 156 | 0.000 / 0.000 | 0.000 / 0.000 | 0.000 / 0.000 | 0/0; 1.000 | 0.685897 / 0.685897 | 0.696598 / 0.696598 |
+| Phi-4-mini | cpu | TEST | 434 | 0.000 / 0.000 | 0.000 / 0.000 | 0.000 / 0.000 | 0/0; 1.000 | 0.677419 / 0.677419 | 0.697014 / 0.697014 |
+| Phi-4-mini | webgpu | DEV | 156 | 0.162 / 0.001 | 0.092 / 0.001 | 0.002 / 0.000 | 0/0; 1.000 | 0.673077 / 0.673077 | 0.684534 / 0.684534 |
+| Phi-4-mini | webgpu | TEST | 434 | 0.000 / 0.000 | 0.000 / 0.000 | 0.000 / 0.000 | 0/0; 1.000 | 0.679724 / 0.679724 | 0.696181 / 0.696181 |
+| Phi-4-mini | webgpu IO-binding | DEV | 156 | 0.162 / 0.001 | 0.092 / 0.001 | 0.002 / 0.000 | 0/0; 1.000 | 0.673077 / 0.673077 | 0.684534 / 0.684534 |
+| SmolLM3-3B | cpu | DEV | 156 | 0.000 / 0.000 | 0.000 / 0.000 | 0.000 / 0.000 | 0/0; 1.000 | 0.750000 / 0.750000 | 0.753239 / 0.753239 |
+| SmolLM3-3B | cpu | TEST | 434 | 0.000 / 0.000 | 0.000 / 0.000 | 0.000 / 0.000 | 0/0; 1.000 | 0.698157 / 0.698157 | 0.709514 / 0.709514 |
+| SmolLM3-3B | webgpu | DEV | 156 | 0.156 / 0.001 | 0.062 / 0.000 | 0.001 / 0.000 | 0/0; 1.000 | 0.750000 / 0.750000 | 0.756045 / 0.756045 |
+| SmolLM3-3B | webgpu | TEST | 434 | 0.000 / 0.000 | 0.000 / 0.000 | 0.000 / 0.000 | 0/0; 1.000 | 0.705069 / 0.705069 | 0.715417 / 0.715417 |
+| SmolLM3-3B | webgpu IO-binding | DEV | 156 | 0.156 / 0.001 | 0.062 / 0.000 | 0.001 / 0.000 | 0/0; 1.000 | 0.750000 / 0.750000 | 0.756045 / 0.756045 |
+
+Repeat-run and reversed-item-order determinism were exact: maximum absolute logit difference 0 on CPU and WebGPU for each model.
+
+Performance values are means across 3 fresh processes (20 warm-ups and 200 timed decisions in each); p95 parentheses give the per-process min..max. Prefix compute and load are seconds; peak working set is GB. GPU memory is peak dedicated/shared MB, with each per-process sample listed. GPU memory used the Windows GPU Process Memory sampler: Windows PDH process counters matched to PID and adapter LUID, polled every 0.5 seconds.
+
+| Model | EP / path | p50 (s) | p95 mean (range) (s) | Speedup vs full | Prefix compute (s) | Load (s) | Peak WS (GB) | GPU dedicated/shared MB, 3 processes |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| Aion 2.3B | cpu / full | 0.976618 | 0.996972 (0.991368..1.000149) | 1.000 | 0.000000 | 2.145860 | 2.433 | n/a |
+| Aion 2.3B | cpu / prefix | 0.150732 | 0.167474 (0.166864..0.168347) | 5.953 | 0.640450 | 2.153917 | 2.429 | n/a |
+| Aion 2.3B | webgpu / full | 0.121666 | 0.124360 (0.123759..0.124918) | 1.000 | 0.000000 | 1.484974 | 1.579 | 1855.9/409.0; 1855.9/409.0; 1855.9/409.0 |
+| Aion 2.3B | webgpu / prefix | 0.066435 | 0.068299 (0.067886..0.068609) | 1.821 | 0.332842 | 1.437965 | 0.946 | 1907.9/409.0; 1907.9/409.0; 1907.9/409.0 |
+| Aion 2.3B | webgpu / iobinding | 0.052723 | 0.053842 (0.053799..0.053903) | 2.310 | 0.322270 | 1.479383 | 1.579 | 1903.9/409.0; 1903.9/409.0; 1903.9/409.0 |
+| Phi-4-mini | cpu / full | 1.631129 | 1.665352 (1.664622..1.665985) | 1.000 | 0.000000 | 3.288120 | 3.902 | n/a |
+| Phi-4-mini | cpu / prefix | 0.230220 | 0.258413 (0.257711..0.259273) | 6.445 | 1.430522 | 3.278264 | 3.852 | n/a |
+| Phi-4-mini | webgpu / full | 0.263102 | 0.265848 (0.264516..0.267349) | 1.000 | 0.000000 | 3.028858 | 4.828 | 5528.5/381.8; 5528.5/381.8; 5528.5/381.8 |
+| Phi-4-mini | webgpu / prefix | 0.090923 | 0.092807 (0.092590..0.093045) | 2.865 | 0.430294 | 3.018610 | 4.829 | 5549.0/381.8; 5549.0/381.8; 5549.0/381.8 |
+| Phi-4-mini | webgpu / iobinding | 0.061005 | 0.062175 (0.062070..0.062250) | 4.276 | 0.401177 | 3.007992 | 4.829 | 5481.0/381.8; 5481.0/381.8; 5481.0/381.8 |
+| SmolLM3-3B | cpu / full | 1.766898 | 1.796788 (1.795591..1.797574) | 1.000 | 0.000000 | 3.634997 | 4.522 | n/a |
+| SmolLM3-3B | cpu / prefix | 0.257322 | 0.283589 (0.282509..0.285658) | 6.336 | 1.532032 | 3.642595 | 4.522 | n/a |
+| SmolLM3-3B | webgpu / full | 0.224742 | 0.233505 (0.231087..0.235049) | 1.000 | 0.000000 | 2.439651 | 1.624 | 3278.7/256.8; 3278.7/256.8; 3278.7/256.8 |
+| SmolLM3-3B | webgpu / prefix | 0.094993 | 0.097103 (0.097046..0.097184) | 2.405 | 0.313170 | 2.455181 | 1.623 | 3229.4/80.3; 3229.4/79.8; 3229.4/80.3 |
+| SmolLM3-3B | webgpu / iobinding | 0.083332 | 0.085596 (0.085468..0.085848) | 2.728 | 0.296183 | 2.447287 | 1.623 | 3216.9/76.3; 3216.9/76.3; 3216.9/76.3 |
+
+Host-path vs IO-binding GPU p95 means (seconds):
+
+| Model | Host prefix | IO-binding |
+| --- | ---: | ---: |
+| Aion 2.3B | 0.068299 | 0.053842 |
+| Phi-4-mini | 0.092807 | 0.062175 |
+| SmolLM3-3B | 0.097103 | 0.085596 |
+
+CPU 1 s p95 gate uses the mean across three repeats:
+
+| Model | Full p95 (s) | Full | Prefix p95 (s) | Prefix |
+| --- | ---: | --- | ---: | --- |
+| Aion 2.3B | 0.996972 | PASS | 0.167474 | PASS |
+| Phi-4-mini | 1.665352 | FAIL | 0.258413 | PASS |
+| SmolLM3-3B | 1.796788 | FAIL | 0.283589 | PASS |
+
+Aion's full-prompt pass is marginal: its mean was 0.997 s, but repeat 2 was above 1 s. The three full-prompt p95 values were 0.991368, 1.000149, 0.999398 s. Phi-4-mini and SmolLM3 fail with full prompts and pass with prefix reuse.
+
+Implementation notes:
+
+- **Aion 2.3B:** Single decoder; GroupQueryAttention KV tensors use declared float16 cache shapes; fused RoPE uses implicit cached positions; attention mask spans prefix plus suffix.
+- **Phi-4-mini:** Single decoder; declared float16 KV cache and prefix-plus-suffix attention mask; no position_ids input.
+- **SmolLM3-3B:** Single graph; float16 past/present KV cache and position_ids begin at prefix length; attention mask spans prefix plus suffix.
+- **GPU IO-binding:** Present KV outputs bind to WebGPU device 0; cache OrtValues are rebound directly as past inputs; logits alone bind/copy to CPU.
+
+Caveats: one AMD GPU on Windows was tested; cache is per process and per prompt version, so any prompt change invalidates it. ASR/aligner coexistence was not tested, and there was no prefilter arm. Prefix-cache memory is included in measured working sets above. Prefix-reuse equivalence on TEST is not new scoring.
+
 ### Scope and limitations
 
 Evidence is from one AMD GPU on Windows only: AMD Radeon RX 7900 XT. No NVIDIA, Intel, Linux, or macOS GPU was tested. The onnxruntime-ep-webgpu 0.6.0 distribution publishes Windows x64/ARM64, Linux x64/ARM64, and macOS 14+ universal2 wheels (PyPI metadata verified 2026-12-03); wheel availability does not establish runtime behavior on those platforms.
 
-GPU utilization was not measured; these timings are not an upper bound on achievable GPU throughput. Batching was tested and was not materially helpful in these runs. Reusing the fixed prompt prefix and avoiding CPU fallbacks remain untested ideas. For Issue #105, standard ONNX Runtime plus the WebGPU plugin ran these three models; the ONNX Runtime GenAI route was not used for GPU runs. No ASR/aligner coexistence test was performed.
+GPU utilization was not measured; these timings are not an upper bound on achievable GPU throughput. Batching was tested and was not materially helpful in these runs. Prefix reuse was tested on CPU and WebGPU as detailed above; avoiding CPU fallbacks remains untested. The cache is per process and per prompt version, and any prompt change invalidates it. For Issue #105, standard ONNX Runtime plus the WebGPU plugin ran these three models; the ONNX Runtime GenAI route was not used for GPU runs. No ASR/aligner coexistence test was performed.
 
 ## Limits, omissions, and approvals
 
