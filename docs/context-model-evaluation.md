@@ -1,6 +1,6 @@
 # Context-model comparative evaluation protocol
 
-Status: measurements and TEST scoring are complete; see the [results](context-model-evaluation-results.md). No candidate has been adopted.
+Status: measurements and TEST scoring are complete, including the Wave 2 addendum; see the [results](context-model-evaluation-results.md). No candidate has been adopted.
 
 This is research only. It supports D175, D176, D168–D171, D183, D144–D145, and D180; see the [decision log](architecture/decisions.md). It is not production admission, integration approval, or a substitute for the decisions recorded there.
 
