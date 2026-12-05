@@ -1,0 +1,144 @@
+# Speech-throughput measurement harness — Issue #82
+
+This is a local research harness, not product code or an adoption decision.
+It is isolated from `src/`; application code must not import it. It measures
+scan-backed per-clip analysis, thread configurations, concurrent scheduling,
+result identity, and exploratory batching.
+
+## Requirements and privacy
+
+Use the repository's locked `.venv` (Python 3.14 with numpy, onnxruntime,
+sherpa-onnx and psutil) and an existing offline model root. Corpus synthesis
+requires Windows SAPI. Do not install dependencies or download models for this
+experiment. Real-installation runs pass `--root` to any scanned root; never
+access or modify an installation. All raw output must live outside both the
+repository and input installation. Raw files may contain paths and transcripts
+and must remain local. Only `aggregate.py` output may be published. Never commit
+paths, names, clip IDs, transcripts, or per-clip results.
+
+## Commands
+
+From repository root in PowerShell:
+
+```powershell
+.venv\Scripts\python.exe benchmarks\speech_throughput\corpus.py --out <scratch>\synthetic\corpus
+.venv\Scripts\python.exe benchmarks\speech_throughput\profile.py --root <WAV root> --models-root <models root> --out <scratch>\profile --sample 40 --seed 1 --threads 4
+.venv\Scripts\python.exe benchmarks\speech_throughput\profile.py --root <WAV root> --models-root <models root> --out <scratch>\profile-job --sample 40 --seed 1 --threads 4 --job-crosscheck
+.venv\Scripts\python.exe benchmarks\speech_throughput\prepare_scaling.py --root <WAV root> --out <scratch>\prepare-scaling.json --sample 40 --seed 1
+.venv\Scripts\python.exe benchmarks\speech_throughput\resample_candidate.py --root <WAV root> --models-root <models root> --out <scratch>\resample-candidate.json --sample 40 --seed 1 --threads 4
+.venv\Scripts\python.exe benchmarks\speech_throughput\job_overhead.py --root <WAV root> --models-root <models root> --out <scratch>\job-overhead.json --sample 120 --seed 1 --threads 4
+.venv\Scripts\python.exe benchmarks\speech_throughput\sweep.py --root <WAV root> --models-root <models root> --raw <scratch>\runs.jsonl --out <scratch>\children --preset threads-sweep --sample 40 --seed 1
+.venv\Scripts\python.exe benchmarks\speech_throughput\sweep.py --root <WAV root> --models-root <models root> --raw <scratch>\runs.jsonl --out <scratch>\children --preset concurrency-sweep --sample 40 --seed 1
+.venv\Scripts\python.exe benchmarks\speech_throughput\sweep.py --root <WAV root> --models-root <models root> --raw <scratch>\runs.jsonl --out <scratch>\children --preset shared-sweep --sample 40 --seed 1
+.venv\Scripts\python.exe benchmarks\speech_throughput\sweep.py --root <WAV root> --models-root <models root> --raw <scratch>\shared-wide.jsonl --out <scratch>\children --preset shared-wide --prepare production --sample 40 --seed 1
+.venv\Scripts\python.exe benchmarks\speech_throughput\sweep.py --root <WAV root> --models-root <models root> --raw <scratch>\shared-wide-candidate.jsonl --out <scratch>\children --preset shared-wide --prepare candidate --sample 40 --seed 1
+.venv\Scripts\python.exe benchmarks\speech_throughput\sweep.py --root <WAV root> --models-root <models root> --raw <scratch>\candidate-runs.jsonl --out <scratch>\children --preset candidate-threads-sweep --sample 40 --seed 1
+.venv\Scripts\python.exe benchmarks\speech_throughput\sweep.py --root <WAV root> --models-root <models root> --raw <scratch>\candidate-runs.jsonl --out <scratch>\children --preset candidate-concurrency-sweep --sample 40 --seed 1
+.venv\Scripts\python.exe benchmarks\speech_throughput\sweep.py --root <WAV root> --models-root <models root> --raw <scratch>\one-run.jsonl --out <scratch>\children --config <config.json> --clips-out <scratch>\one-run.clips.jsonl --sample 320
+.venv\Scripts\python.exe benchmarks\speech_throughput\batching.py --root <WAV root> --models-root <models root> --out <scratch>\batching.json --sample 24
+.venv\Scripts\python.exe benchmarks\speech_throughput\aggregate.py aggregate --raw <scratch>\runs.jsonl --out <publishable>\aggregate.json --check-no-identifiers --deny-list <local deny list>
+.venv\Scripts\python.exe benchmarks\speech_throughput\aggregate.py compare --baseline <baseline run JSON> --other <other run JSON>
+.venv\Scripts\python.exe benchmarks\speech_throughput\aggregate.py compare --baseline <runs.jsonl> --baseline-index <index> --other <runs.jsonl> --other-index <index>
+.venv\Scripts\python.exe benchmarks\speech_throughput\publish.py --raw-real-production <runs.jsonl> --raw-real-candidate <runs.jsonl> --raw-synthetic <runs.jsonl> --raw-real-full <runs.jsonl> --full-run-records <baseline.json> <processes.json> <shared-a.json> <shared-b.json> --profile-real <summary.json> --profile-synthetic <summary.json> --overhead-real <overhead.json> --overhead-synthetic <overhead.json> --scaling-real <scaling.json> --scaling-synthetic <scaling.json> --resample-real <resample.json> --resample-synthetic <resample.json> --batching-real <batching.json> --batching-synthetic <batching.json> --out benchmarks/speech_throughput/results --deny-list <local deny list>
+.venv\Scripts\python.exe -m unittest discover -s benchmarks/speech_throughput
+.venv\Scripts\python.exe -m ruff check benchmarks/speech_throughput
+.venv\Scripts\python.exe -m ruff format --check benchmarks/speech_throughput
+```
+
+For one custom configuration, write its JSON to a local file and pass that file
+to `sweep.py --config <config.json>` (inline JSON is also accepted). The
+`processes` mode uses spawn-based worker processes; each loads and warms a model
+pipeline before a shared measured-start barrier. `threads` uses one pipeline
+per thread, while `shared` shares one pipeline among threads. Timeout and
+memory refusals are retained as status-bearing JSONL rows. Configuration memory
+projection is `workers × 2.6 GB + 1 GB` for `threads` and `processes`; `shared`
+projects one pipeline plus `0.1 GB` per worker thread, against `--max-memory-gb`
+(default 24). The `shared-wide` preset covers workers 8, 10, 12, 16, and 24,
+with intra-thread counts 1–4 subject to at most 64 total worker threads.
+Run metadata is appended to the raw JSONL. Per-clip results stream to separate
+completion-order JSONL files and are recorded by `clips_file`; `--clips-out`
+selects the file for a one-config run. Without `--sample`, all discovered clips
+are measured with bounded parent memory, and progress is written to stderr each
+500 completed clips. The digest is computed in scan order from a temporary
+disk-backed index. `aggregate.py compare` compares streamed clip files without
+loading the full runs into memory. Pass two single-record JSON files with
+`--baseline` and `--other`, or pass a `runs.jsonl` to each and select records
+using `--baseline-index` and `--other-index`. For full streamed runs, pass the
+single-run record JSON files; their `clips_file` references are resolved
+relative to each record file. The aggregate contains only config-level timing,
+resource, preparation-axis and identity metrics.
+
+## Retained publication
+
+`publish.py` accepts local inputs as explicit paths and emits only allow-listed
+aggregate metrics. Supply production and candidate real sweep files together
+under their corresponding options; real shared-wide candidate runs belong in
+the candidate list. The real sample is a seeded 600-clip sample, and the
+synthetic sample is a seeded 200-clip sample. Full-installation results cover
+14,380 clips. The synthetic corpus is SAPI-generated. Superseded refused
+shared-mode candidate rows are excluded. Raw outputs and deny-list data remain
+local; never publish raw runs, clip files, transcripts or source paths.
+
+`real-sweeps.json` and `synthetic-sweeps.json` contain per-configuration
+timing, throughput, resource, assessment-count and digest aggregates; matching
+`.md` files are compact tables. `real-full-runs.json` and `.md` contain the
+four full-installation runs and per-clip identity counts against the sequential
+baseline. `profile-real.json` and `profile-synthetic.json` contain stage totals
+and shares, duration buckets, linear fits, preparation breakdown, job
+cross-checks and job-overhead attribution. `prepare-scaling-{real,synthetic}.json`,
+`resample-candidate-{real,synthetic}.json` and
+`batching-{real,synthetic}.json` contain allow-listed experiment summaries.
+`environment.json` records the CPU, cores, RAM, OS family/version, package
+versions and repository commit. These are one-machine research observations,
+not an adoption recommendation.
+
+Presets accept `--prepare production` (default) or `--prepare candidate`.
+An explicit `prepare` in a config file controls that run. Full-run config
+examples (without `--sample`, so all discovered clips are used):
+
+```json
+{"mode":"shared","workers":8,"intra_threads":4,"prepare":"candidate"}
+{"mode":"sequential","workers":1,"intra_threads":4}
+```
+
+Pass either file with `--config <config.json> --clips-out <path>`.
+Sweep configs accept `prepare: production` (default) or `prepare: candidate`.
+The candidate is benchmark-only and uses the phase-table resampler prototype;
+the candidate presets vary only preparation-compatible configurations.
+
+## Method and limitations
+
+The harness discovers and analyzes WAV files through the production installation
+scan path and verifies each source fingerprint before using it. Its signature
+is the production analysis signature. SAPI synthesis writes 48 kHz mono PCM,
+with resampled 22.05 kHz and 24-bit examples. Warm-up is excluded from measured
+wall time. Page-cache state is uncontrolled; warm-up does not control it.
+Results are one-machine observations, not a policy recommendation.
+
+`batching.py` is exploratory. Recognition compares sherpa's public stream batch
+decoding with per-stream decoding; alignment compares padded ONNX batches with
+the production per-clip aligner, retaining per-utterance normalization before
+padding. Both bypass wrapper cancellation/error handling and are not
+product-compatible measurements. `profile.py --job-crosscheck` additionally
+submits the selected clips through the production scan and speech-job path and
+reports the pipeline-factory and validation timings, remaining job-path time,
+and comparisons with both harness stage sum and full harness wall time.
+
+`prepare_scaling.py` compares sequential preparation, thread pools, and spawned
+process pools. Threads reuse preloaded source blocks; process workers read their
+own selected clips, so process wall time includes startup, I/O, and output
+transfer. Outputs are compared bit-for-bit against sequential preparation.
+
+`resample_candidate.py` tests a benchmark-only phase-table variant of the
+production Kaiser-windowed sinc resampler. It reports synthetic rate/duration
+and sampled-corpus timing/identity summaries, then compares downstream
+assessment, words, and timings using the same recognition/alignment stage calls.
+The candidate does not change product code. Any non-bit-identical preparation
+output requires a new `PREPARATION_IDENTITY` version and therefore a new
+analysis signature. These experiments do not imply adoption.
+
+`job_overhead.py` runs a normal and cProfile-instrumented production speech job
+against a harness pass. It reports per-clip stage, progress, source-operation,
+analysis and GC timing indicators. Inclusive profiler categories and queue-drain
+wait are diagnostic (not additive); unexplained remainder stays explicitly
+unattributed rather than being assigned speculatively.

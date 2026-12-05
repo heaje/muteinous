@@ -58,4 +58,6 @@ Environment: Windows 11 Pro, AMD Ryzen 9 9900X (24 logical CPUs), 32 GB RAM, loc
 - **Speech:** A had 12 unaligned words of 67,329; output-limit hits were A 5, B 6 and C 0. There were no failures.
 - **Measurement notes:** “First run” enumerations read uncached file heads; repeat runs are warm. Head reads are regular files without a claimed suffix, derived from a separate stat-only walk. Peak working set is the process-lifetime peak. RTF is speech job wall time divided by the duration of clips that reached recognition. Speech clips are analysed sequentially; throughput (about 1 h 45 min for A) is a known limitation for follow-up. Word timing and transcripts were not human-verified in this run.
 
+The separate Issue #82 throughput evaluation uses only approved aggregates and records a proposed, not adopted, design: [speech-throughput evaluation and proposal](speech-throughput-evaluation.md).
+
 Synthetic and real scans do not establish loader acceptance, edit safety or release acceptance. Real WAV producer variants beyond the tested ones are unverified.

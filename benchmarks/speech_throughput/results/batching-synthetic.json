@@ -1,0 +1,115 @@
+{
+  "exploratory_only": true,
+  "recognition": [
+    {
+      "grouping": 0,
+      "batch_size": 1,
+      "recognition_stage_seconds": 8.453,
+      "transcript_identity_count": 64,
+      "token_identity_count": 64,
+      "clips_compared": 64,
+      "token_timestamp_max_difference_seconds": 0.0,
+      "timestamp_comparisons_available": 57
+    },
+    {
+      "grouping": 0,
+      "batch_size": 2,
+      "recognition_stage_seconds": 8.845,
+      "transcript_identity_count": 64,
+      "token_identity_count": 63,
+      "clips_compared": 64,
+      "token_timestamp_max_difference_seconds": 0.24,
+      "timestamp_comparisons_available": 57
+    },
+    {
+      "grouping": 0,
+      "batch_size": 4,
+      "recognition_stage_seconds": 10.155,
+      "transcript_identity_count": 64,
+      "token_identity_count": 62,
+      "clips_compared": 64,
+      "token_timestamp_max_difference_seconds": 0.32,
+      "timestamp_comparisons_available": 57
+    },
+    {
+      "grouping": 0,
+      "batch_size": 8,
+      "recognition_stage_seconds": 12.737,
+      "transcript_identity_count": 64,
+      "token_identity_count": 61,
+      "clips_compared": 64,
+      "token_timestamp_max_difference_seconds": 0.24,
+      "timestamp_comparisons_available": 57
+    },
+    {
+      "grouping": 1,
+      "batch_size": 1,
+      "recognition_stage_seconds": 7.486,
+      "transcript_identity_count": 64,
+      "token_identity_count": 64,
+      "clips_compared": 64,
+      "token_timestamp_max_difference_seconds": 0.0,
+      "timestamp_comparisons_available": 57
+    },
+    {
+      "grouping": 1,
+      "batch_size": 2,
+      "recognition_stage_seconds": 7.27,
+      "transcript_identity_count": 64,
+      "token_identity_count": 64,
+      "clips_compared": 64,
+      "token_timestamp_max_difference_seconds": 0.24,
+      "timestamp_comparisons_available": 57
+    },
+    {
+      "grouping": 1,
+      "batch_size": 4,
+      "recognition_stage_seconds": 7.396,
+      "transcript_identity_count": 64,
+      "token_identity_count": 64,
+      "clips_compared": 64,
+      "token_timestamp_max_difference_seconds": 0.24,
+      "timestamp_comparisons_available": 57
+    },
+    {
+      "grouping": 1,
+      "batch_size": 8,
+      "recognition_stage_seconds": 8.052,
+      "transcript_identity_count": 64,
+      "token_identity_count": 64,
+      "clips_compared": 64,
+      "token_timestamp_max_difference_seconds": 0.24,
+      "timestamp_comparisons_available": 57
+    }
+  ],
+  "alignment_zero_padding": [
+    {
+      "batch_size": 1,
+      "alignment_stage_seconds": 6.212,
+      "clips_changed": 0,
+      "clips_compared": 64,
+      "max_abs_start_end_difference_seconds": 0.0
+    },
+    {
+      "batch_size": 2,
+      "alignment_stage_seconds": 7.691,
+      "clips_changed": 15,
+      "clips_compared": 64,
+      "max_abs_start_end_difference_seconds": 0.08
+    },
+    {
+      "batch_size": 4,
+      "alignment_stage_seconds": 9.323,
+      "clips_changed": 29,
+      "clips_compared": 64,
+      "max_abs_start_end_difference_seconds": 0.08
+    },
+    {
+      "batch_size": 8,
+      "alignment_stage_seconds": 12.228,
+      "clips_changed": 33,
+      "clips_compared": 64,
+      "max_abs_start_end_difference_seconds": 0.08
+    }
+  ]
+}

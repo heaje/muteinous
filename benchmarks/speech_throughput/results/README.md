@@ -1,0 +1,58 @@
+# Retained results
+
+Only allow-listed aggregate metrics are retained here. Raw runs, per-clip
+records, source paths, names, identifiers and transcripts remain local.
+
+## Production procedure
+
+The publisher reads raw inputs from local paths, builds new output objects by
+copying only approved numeric and enum fields, checks every output string
+against path-separator and deny-list rules, and writes JSON plus compact
+Markdown tables. The command below is the exact publisher invocation shape;
+replace every placeholder with its corresponding local input path. Nothing from
+the raw-input location should be copied into this directory.
+
+| Output | Publisher inputs |
+| --- | --- |
+| `real-sweeps.json` / `.md` | `--raw-real-production <real-production-sweeps.jsonl>` and `--raw-real-candidate <real-candidate-sweeps.jsonl> <real-shared-wide-candidate-sweeps.jsonl>` |
+| `synthetic-sweeps.json` / `.md` | `--raw-synthetic <synthetic-sweeps.jsonl>` |
+| `real-full-runs.json` / `.md` | `--raw-real-full <real-full-runs.jsonl>` and `--full-run-records <real-sequential-t4.json> <real-processes-6x2.json> <real-shared-12x4-candidate.json> <real-shared-8x2-candidate.json>` |
+| `profile-real.json` | `--profile-real <real-profile-summary.json>` and `--overhead-real <real-job-overhead.json>` |
+| `profile-synthetic.json` | `--profile-synthetic <synthetic-profile-summary.json>` and `--overhead-synthetic <synthetic-job-overhead.json>` |
+| `prepare-scaling-real.json` / `resample-candidate-real.json` / `batching-real.json` | `--scaling-real <real-prepare-scaling.json>`, `--resample-real <real-resample-candidate.json>`, and `--batching-real <real-batching.json>` |
+| `prepare-scaling-synthetic.json` / `resample-candidate-synthetic.json` / `batching-synthetic.json` | `--scaling-synthetic <synthetic-prepare-scaling.json>`, `--resample-synthetic <synthetic-resample-candidate.json>`, and `--batching-synthetic <synthetic-batching.json>` |
+| `environment.json` | Environment from the first `--full-run-records` input, plus OS metadata |
+| All outputs | `--out <results-directory>` and `--deny-list <local-deny-list>` |
+
+```powershell
+.venv\Scripts\python.exe benchmarks\speech_throughput\publish.py --raw-real-production <real-production-sweeps.jsonl> --raw-real-candidate <real-candidate-sweeps.jsonl> <real-shared-wide-candidate-sweeps.jsonl> --raw-synthetic <synthetic-sweeps.jsonl> --raw-real-full <real-full-runs.jsonl> --full-run-records <real-sequential-t4.json> <real-processes-6x2.json> <real-shared-12x4-candidate.json> <real-shared-8x2-candidate.json> --profile-real <real-profile-summary.json> --profile-synthetic <synthetic-profile-summary.json> --overhead-real <real-job-overhead.json> --overhead-synthetic <synthetic-job-overhead.json> --scaling-real <real-prepare-scaling.json> --scaling-synthetic <synthetic-prepare-scaling.json> --resample-real <real-resample-candidate.json> --resample-synthetic <synthetic-resample-candidate.json> --batching-real <real-batching.json> --batching-synthetic <synthetic-batching.json> --out <results-directory> --deny-list <local-deny-list>
+```
+
+The real sweeps use a seeded 600-clip sample. Production runs, candidate runs
+and the later shared-wide candidate sweep are supplied together, with
+superseded shared-memory refusals omitted. Synthetic sweeps use a seeded
+200-clip sample from SAPI-generated audio. The four full-installation results
+cover 14,380 clips; identity counts are computed by streaming comparisons
+against the sequential baseline. Profile, prepare-scaling, resampler and
+batching output reflects the same local samples as their raw experiments.
+`environment.json` is derived from the captured run environment plus the OS
+family and version, with only the documented machine/package/commit fields.
+
+## Files
+
+- `real-sweeps.json` / `.md` and `synthetic-sweeps.json` / `.md`: one aggregate
+  row per preparation/mode/worker/thread configuration.
+- `real-full-runs.json` / `.md`: four full-installation aggregate rows and
+  assessment, words and timing identity counts.
+- `profile-real.json` / `profile-synthetic.json`: stage profiles, duration
+  buckets, linear fits, preparation breakdowns, job cross-check and overhead
+  attribution.
+- `prepare-scaling-real.json` / `prepare-scaling-synthetic.json`,
+  `resample-candidate-real.json` / `resample-candidate-synthetic.json`, and
+  `batching-real.json` / `batching-synthetic.json`: numeric and enum experiment
+summaries without clip-level detail.
+- `environment.json`: CPU model, core counts, RAM size, OS family/version,
+  Python and package versions, and repository commit.
+
+Raw outputs and the deny list remain local. Published data are
+single-machine research results, not an adoption decision.

@@ -59,6 +59,10 @@ For each occurrence the worker opens and reads a stable source, recomputes its f
 
 The bounded D77–D86 retry contract is not applicable yet: no matching/filtering stage determines that an unaligned word requires censorship, and there is no matching or filtering behavior here.
 
+## Throughput evaluation and proposal
+
+The coordinator remains sequential within each speech job, and the shared queue runs one speech job at a time. Issue #82 throughput measurements and a non-adopted design proposal are recorded in the [speech-throughput evaluation](speech-throughput-evaluation.md). No concurrency optimization, default, or resource-policy change is implemented or approved.
+
 ## Scope and non-goals
 
 See [#55 persistence and restart](scanning.md#explicit-persistence-and-restart-55) for the subsequent separate speech-bundle and verified-reuse integration. This work does not add edits or Apply, manual confirmations (D162), multilingual recognition, or a Silero gate. English is the implemented language. Inferred speech transcripts remain distinct from text present in source content. No speech result authorizes native edits or writes.
