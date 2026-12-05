@@ -24,12 +24,12 @@ From repository root in PowerShell:
 ```powershell
 .venv\Scripts\python.exe benchmarks\speech_throughput\corpus.py --out <scratch>\synthetic\corpus
 .venv\Scripts\python.exe benchmarks\speech_throughput\profile.py --root <real WAV root> --models-root <models root> --out <scratch>\profile-real --sample 600 --seed 1 --threads 4
-.venv\Scripts\python.exe benchmarks\speech_throughput\profile.py --root <synthetic WAV root> --models-root <models root> --out <scratch>\profile-synthetic --sample 200 --seed 1 --threads 4
+.venv\Scripts\python.exe benchmarks\speech_throughput\profile.py --root <synthetic WAV root> --models-root <models root> --out <scratch>\profile-synthetic --seed 1 --threads 4
 .venv\Scripts\python.exe benchmarks\speech_throughput\profile.py --root <real WAV root> --models-root <models root> --out <scratch>\profile-real-verified --sample 600 --seed 1 --threads 4 --verify-reference-all
 .venv\Scripts\python.exe benchmarks\speech_throughput\prepare_scaling.py --root <real WAV root> --out <scratch>\prepare-scaling-real.json --sample 600 --seed 1
-.venv\Scripts\python.exe benchmarks\speech_throughput\prepare_scaling.py --root <synthetic WAV root> --out <scratch>\prepare-scaling-synthetic.json --sample 200 --seed 1
+.venv\Scripts\python.exe benchmarks\speech_throughput\prepare_scaling.py --root <synthetic WAV root> --out <scratch>\prepare-scaling-synthetic.json --seed 1
 .venv\Scripts\python.exe benchmarks\speech_throughput\resample_candidate.py --root <real WAV root> --models-root <models root> --out <scratch>\resample-candidate-real.json --sample 600 --seed 1 --threads 4
-.venv\Scripts\python.exe benchmarks\speech_throughput\resample_candidate.py --root <synthetic WAV root> --models-root <models root> --out <scratch>\resample-candidate-synthetic.json --sample 200 --seed 1 --threads 4
+.venv\Scripts\python.exe benchmarks\speech_throughput\resample_candidate.py --root <synthetic WAV root> --models-root <models root> --out <scratch>\resample-candidate-synthetic.json --sample 40 --seed 1 --threads 4
 .venv\Scripts\python.exe benchmarks\speech_throughput\job_overhead.py --root <real WAV root> --models-root <models root> --out <scratch>\job-overhead-real.json --sample 300 --seed 1 --threads 4
 .venv\Scripts\python.exe benchmarks\speech_throughput\job_overhead.py --root <synthetic WAV root> --models-root <models root> --out <scratch>\job-overhead-synthetic.json --sample 120 --seed 1 --threads 4
 .venv\Scripts\python.exe benchmarks\speech_throughput\sweep.py --root <real WAV root> --models-root <models root> --raw <scratch>\real-runs.jsonl --out <scratch>\children --preset threads-sweep --sample 600 --seed 1
@@ -55,12 +55,14 @@ From repository root in PowerShell:
 .venv\Scripts\python.exe -m ruff format --check benchmarks/speech_throughput
 ```
 
-The retained real sweeps use 600 clips with seed 1. The generated synthetic
-corpus contains 320 clips; retained synthetic sweeps use a 200-clip sample with
-seed 1. `prepare_scaling.py` and `resample_candidate.py` use those same
-real/synthetic sample sizes. Retained job-overhead runs use 300 real clips and
-120 synthetic clips. Full-installation runs omit `--sample` and process all
-14,380 clips. `--verify-reference-all` is optional and defaults off; on
+The retained real sweeps use 600 clips with seed 1; retained synthetic sweeps
+use a 200-clip sample from the 320-clip generated corpus. The retained profiles
+use 600 real clips and all 320 synthetic clips (no `--sample` for synthetic).
+Preparation scaling uses 600 real clips and the `prepare_scaling.py` default of
+40 synthetic clips. Resample-candidate uses 600 real clips and a 40-clip
+synthetic sample. Retained job-overhead runs use 300 real clips and 120
+synthetic clips. Full-installation runs omit `--sample` and process all 14,380
+clips. `--verify-reference-all` is optional and defaults off; on
 `profile.py` or `sweep.py`, it compares every clip with production
 `analyze_clip`. The comparison runs after the harness result is captured: it is
 excluded from stage timings, but included in the overall wall time, so verified
@@ -96,9 +98,11 @@ aggregate metrics. Supply production and candidate real sweep files together
 under their corresponding options; real shared-wide candidate runs belong in
 the candidate list. The real sample is a seeded 600-clip sample, and the
 synthetic sample is a seeded 200-clip sample. Full-installation results cover
-14,380 clips. The synthetic corpus is SAPI-generated. Superseded refused
-shared-mode candidate rows are excluded. Raw outputs and deny-list data remain
-local; never publish raw runs, clip files, transcripts or source paths.
+14,380 clips. The synthetic corpus is SAPI-generated. Only shared-mode memory
+refusals superseded by a completed run of the same configuration in another
+input are excluded; unsuperseded refusals remain in the aggregate. Raw outputs
+and deny-list data remain local; never publish raw runs, clip files, transcripts
+or source paths.
 
 `real-sweeps.json` and `synthetic-sweeps.json` contain per-configuration
 timing, throughput, resource, assessment-count and digest aggregates; matching
@@ -147,9 +151,18 @@ reports the pipeline-factory and validation timings, remaining job-path time,
 and comparisons with both harness stage sum and full harness wall time.
 
 `analyze_occurrence` reimplements `analyze_clip`'s control flow stage by stage so
-the harness can report separate timings. Equivalence is covered by the
-controlled fake-pipeline unit test and can be checked on every measured clip
-with `--verify-reference-all`.
+the harness can report separate timings. The controlled fake-pipeline unit test
+compares `analyze_prepared_occurrence` with `analyze_clip` for representative
+analysis cases. `--verify-reference-all` runs compare the full
+`analyze_occurrence` path with production `analyze_clip` for every processed
+clip.
+
+The harness catches all exceptions from its analysis section and records a
+`failed` assessment. In contrast, the production speech job catches
+`ClipAnalysisError`, `ValueError`, and `OSError` around source reading and audio
+preparation, then invokes `analyze_clip` outside that isolation block; other
+exceptions from `analyze_clip` fail the job. Consequently, harness `failed`
+counts cannot detect that production exception-handling gap.
 
 `prepare_scaling.py` compares sequential preparation, thread pools, and spawned
 process pools. Threads reuse preloaded source blocks; process workers read their

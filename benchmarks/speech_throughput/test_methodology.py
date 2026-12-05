@@ -31,10 +31,12 @@ from common import (
 )
 from prepare_scaling import _total_cpu_seconds
 from publish import (
+    markdown_table,
     reference_verification_markdown,
     reference_verification_rows,
     repeat_summary,
     round_published,
+    sweep_row,
     sweep_set,
 )
 from resample_candidate import phase_table_resample
@@ -286,6 +288,66 @@ class MethodologyTests(unittest.TestCase):
         self.assertAlmostEqual(
             summary[0]["relative_spread_percent"], 22.222222, places=5
         )
+
+    def test_sweep_set_drops_only_shared_memory_refusals_superseded_elsewhere(
+        self,
+    ) -> None:
+        superseded_config = {
+            "prepare": "candidate",
+            "mode": "shared",
+            "workers": 8,
+            "intra_threads": 2,
+        }
+        unsuperseded_config = {
+            "prepare": "candidate",
+            "mode": "shared",
+            "workers": 10,
+            "intra_threads": 1,
+        }
+        superseded = aborted_record(
+            "superseded", superseded_config, "aborted-memory", "projection refused"
+        )
+        unsuperseded = aborted_record(
+            "unsuperseded",
+            unsuperseded_config,
+            "aborted-memory",
+            "projection refused",
+        )
+        completed = {
+            "config_id": "superseded",
+            "config": superseded_config,
+            "status": "completed",
+            "aborted": False,
+            "wall_seconds": 2.0,
+            "run_digest": "digest",
+        }
+        rows_by_path = {
+            Path("refusals"): [superseded, unsuperseded],
+            Path("completed"): [completed],
+        }
+        with patch("publish.read_jsonl", side_effect=lambda path: rows_by_path[path]):
+            rows = sweep_set(list(rows_by_path))
+        self.assertEqual(
+            [(row["config_id"], row["status"]) for row in rows],
+            [("unsuperseded", "aborted-memory"), ("superseded", "completed")],
+        )
+        refusal = rows[0]
+        self.assertEqual(refusal["cause"], "projection refused")
+        self.assertTrue(refusal["failures"])
+        self.assertIn(
+            "True (cause: projection refused)",
+            markdown_table("Synthetic sweeps", [refusal]),
+        )
+        self.assertEqual(superseded["cause"], "projection refused")
+        self.assertEqual(unsuperseded["cause"], "projection refused")
+        process_refusal = aborted_record(
+            "process",
+            {**unsuperseded_config, "mode": "processes"},
+            "aborted-memory",
+            "private diagnostic",
+        )
+        self.assertIn("cause", process_refusal)
+        self.assertNotIn("cause", sweep_row(process_refusal, None))
 
     def test_repeated_sweep_runs_use_distinct_clip_output_paths(self) -> None:
         raw = Path("runs.jsonl")

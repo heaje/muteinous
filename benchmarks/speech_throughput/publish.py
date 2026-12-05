@@ -186,6 +186,19 @@ def sweep_row(row: dict[str, Any], baseline: float) -> dict[str, Any]:
         ),
         "failures": row.get("failures", aborted),
         "status": row.get("status", "completed"),
+        **(
+            {
+                "cause": row.get("cause")
+                or (
+                    row.get("errors", [""])[0]
+                    if row.get("status") == "aborted-memory" and row.get("errors")
+                    else ""
+                )
+            }
+            if row.get("status") == "aborted-memory"
+            and row.get("config", {}).get("mode") == "shared"
+            else {}
+        ),
         "assessment_count_total": sum(
             select(
                 row.get("assessment_kind_counts", {}),
@@ -205,14 +218,36 @@ def sweep_row(row: dict[str, Any], baseline: float) -> dict[str, Any]:
 def sweep_set(
     paths: list[Path], include_superseded: bool = False
 ) -> list[dict[str, Any]]:
-    records = [row for path in paths for row in read_jsonl(path)]
+    records = [
+        (input_index, row)
+        for input_index, path in enumerate(paths)
+        for row in read_jsonl(path)
+    ]
+    completed_by_input: dict[str, set[int]] = {}
+    for input_index, row in records:
+        if row.get("status") == "completed" and not row.get("aborted"):
+            config_key = json.dumps(
+                row.get("config", {}), sort_keys=True, separators=(",", ":")
+            )
+            completed_by_input.setdefault(config_key, set()).add(input_index)
     records = [
         row
-        for row in records
-        if not (
+        for input_index, row in records
+        if include_superseded
+        or not (
             row.get("status") == "aborted-memory"
             and row.get("config", {}).get("mode") == "shared"
-            and not include_superseded
+            and any(
+                completed_input != input_index
+                for completed_input in completed_by_input.get(
+                    json.dumps(
+                        row.get("config", {}),
+                        sort_keys=True,
+                        separators=(",", ":"),
+                    ),
+                    set(),
+                )
+            )
         )
     ]
     baseline = next(
@@ -594,7 +629,15 @@ def markdown_table(title: str, rows: list[dict[str, Any]]) -> str:
     lines.extend(
         "| "
         + " | ".join(
-            str(round_published(row.get(key), key) if row.get(key) is not None else "")
+            (
+                f"{row.get(key)} (cause: {row['cause']})"
+                if key == "failures" and row.get("cause")
+                else str(
+                    round_published(row.get(key), key)
+                    if row.get(key) is not None
+                    else ""
+                )
+            )
             for key in columns
         )
         + " |"

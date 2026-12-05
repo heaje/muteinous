@@ -96,3 +96,7 @@
 | candidate | shared | 8 | 1 | 200 | 680.294 | 19.202 | 0.02823 | 35.43 | 6.686 | 0.308 | 2.13 | 9c62491304f7 | 177 | False |  | 1 | 1 | 0 | 0 |
 | candidate | shared | 8 | 2 | 200 | 680.294 | 15.81 | 0.02324 | 43.03 | 8.12 | 0.413 | 2.08 | 9c62491304f7 | 177 | False |  | 1 | 1 | 0 | 0 |
 | candidate | shared | 8 | 4 | 200 | 680.294 | 13.099 | 0.01926 | 51.93 | 9.8 | 0.612 | 2.08 | 9c62491304f7 | 177 | False |  | 1 | 1 | 0 | 0 |
+| candidate | shared | 10 | 1 | 0 |  |  |  |  |  |  |  |  | 0 | True (cause: Projected memory 27.0 GB exceeds limit 24.0 GB) |  | 1 | 1 | 0 | 0 |
+| candidate | shared | 10 | 2 | 0 |  |  |  |  |  |  |  |  | 0 | True (cause: Projected memory 27.0 GB exceeds limit 24.0 GB) |  | 1 | 1 | 0 | 0 |
+| candidate | shared | 12 | 1 | 0 |  |  |  |  |  |  |  |  | 0 | True (cause: Projected memory 32.2 GB exceeds limit 24.0 GB) |  | 1 | 1 | 0 | 0 |
+| candidate | shared | 12 | 2 | 0 |  |  |  |  |  |  |  |  | 0 | True (cause: Projected memory 32.2 GB exceeds limit 24.0 GB) |  | 1 | 1 | 0 | 0 |

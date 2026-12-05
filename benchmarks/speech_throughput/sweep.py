@@ -210,6 +210,7 @@ def aborted_record(
         "status": status,
         "aborted": True,
         "partial": {"clip_count": 0, "completed_clips": 0},
+        "cause": error,
         "errors": [error],
     }
 
