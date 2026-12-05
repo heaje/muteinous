@@ -45,7 +45,7 @@ From repository root in PowerShell:
 .venv\Scripts\python.exe benchmarks\speech_throughput\sweep.py --root <synthetic WAV root> --models-root <models root> --raw <scratch>\synthetic-candidate-runs.jsonl --out <scratch>\children --preset candidate-concurrency-sweep --prepare candidate --sample 200 --seed 1
 .venv\Scripts\python.exe benchmarks\speech_throughput\sweep.py --root <real WAV root> --models-root <models root> --raw <scratch>\full-runs.jsonl --out <scratch>\children --config <full-run-config.json>
 .venv\Scripts\python.exe benchmarks\speech_throughput\sweep.py --root <synthetic WAV root> --models-root <models root> --raw <scratch>\one-run.jsonl --out <scratch>\children --config <config.json> --clips-out <scratch>\one-run.clips.jsonl --sample 320
-.venv\Scripts\python.exe benchmarks\speech_throughput\batching.py --root <WAV root> --models-root <models root> --out <scratch>\batching.json --sample 24 --seed 1
+.venv\Scripts\python.exe benchmarks\speech_throughput\batching.py --root <WAV root> --models-root <models root> --out <scratch>\batching.json --sample 64 --seed 1
 .venv\Scripts\python.exe benchmarks\speech_throughput\aggregate.py aggregate --raw <scratch>\runs.jsonl --out <publishable>\aggregate.json --check-no-identifiers --deny-list <local deny list>
 .venv\Scripts\python.exe benchmarks\speech_throughput\aggregate.py compare --baseline <baseline run JSON> --other <other run JSON>
 .venv\Scripts\python.exe benchmarks\speech_throughput\aggregate.py compare --baseline <runs.jsonl> --baseline-index <index> --other <runs.jsonl> --other-index <index>
@@ -75,8 +75,8 @@ pipeline before a shared measured-start barrier. `threads` uses one pipeline
 per thread, while `shared` shares one pipeline among threads. Timeout and
 memory refusals are retained as status-bearing JSONL rows. Configuration memory
 projection is `workers × 2.6 GB + 1 GB` for `threads` and `processes`; `shared`
-projects one pipeline plus `0.1 GB` per worker thread, against `--max-memory-gb`
-(default 24). The `shared-wide` preset covers workers 8, 10, 12, 16, and 24,
+projects `2.6 GB + 1 GB + workers × intra-op threads × 0.1 GB`, against
+`--max-memory-gb` (default 24). The `shared-wide` preset covers workers 8, 10, 12, 16, and 24,
 with intra-thread counts 1–4 subject to at most 64 total worker threads.
 Run metadata is appended to the raw JSONL. Per-clip results stream to separate
 completion-order JSONL files and are recorded by `clips_file`; `--clips-out`
@@ -157,12 +157,15 @@ analysis cases. `--verify-reference-all` runs compare the full
 `analyze_occurrence` path with production `analyze_clip` for every processed
 clip.
 
-The harness catches all exceptions from its analysis section and records a
-`failed` assessment. In contrast, the production speech job catches
-`ClipAnalysisError`, `ValueError`, and `OSError` around source reading and audio
-preparation, then invokes `analyze_clip` outside that isolation block; other
-exceptions from `analyze_clip` fail the job. Consequently, harness `failed`
-counts cannot detect that production exception-handling gap.
+The `analyze_occurrence` harness wraps the full occurrence body—source read and
+verification, preparation, and analysis—in a try block; its `except Exception`
+records a `failed` assessment. The production speech job instead catches
+`ValueError` and `UnsupportedFormat`, `MalformedFormat`, `UnstableSourceError`,
+or `OSError` around source reading and preparation. `ClipAnalysisError` is
+handled inside `analyze_clip`; other exceptions from `analyze_clip` (for example,
+a `ValueError` raised by the wav2vec2 aligner) are not caught by the job and can
+fail it. Therefore, harness `failed` counts cannot detect that production
+exception-handling gap.
 
 `prepare_scaling.py` compares sequential preparation, thread pools, and spawned
 process pools. Threads reuse preloaded source blocks; process workers read their

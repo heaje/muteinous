@@ -349,6 +349,59 @@ class MethodologyTests(unittest.TestCase):
         self.assertIn("cause", process_refusal)
         self.assertNotIn("cause", sweep_row(process_refusal, None))
 
+    def test_sweep_set_retains_superseded_non_shared_memory_refusal(self) -> None:
+        config = {
+            "prepare": "candidate",
+            "mode": "processes",
+            "workers": 10,
+            "intra_threads": 2,
+        }
+        refusal = aborted_record("same-config", config, "aborted-memory", "refused")
+        completed = {
+            "config_id": "same-config",
+            "config": config,
+            "status": "completed",
+            "aborted": False,
+            "wall_seconds": 2.0,
+            "run_digest": "digest",
+        }
+        rows_by_path = {
+            Path("refusal"): [refusal],
+            Path("completed"): [completed],
+        }
+        with patch("publish.read_jsonl", side_effect=lambda path: rows_by_path[path]):
+            rows = sweep_set(list(rows_by_path))
+        self.assertEqual(
+            [(row["status"], row["mode"]) for row in rows],
+            [("aborted-memory", "processes"), ("completed", "processes")],
+        )
+
+    def test_sweep_set_requires_completed_superseding_run_in_another_input(
+        self,
+    ) -> None:
+        config = {
+            "prepare": "candidate",
+            "mode": "shared",
+            "workers": 8,
+            "intra_threads": 2,
+        }
+        refusal = aborted_record("same-config", config, "aborted-memory", "refused")
+        completed = {
+            "config_id": "same-config",
+            "config": config,
+            "status": "completed",
+            "aborted": False,
+            "wall_seconds": 2.0,
+            "run_digest": "digest",
+        }
+        input_path = Path("same-input")
+        with patch("publish.read_jsonl", return_value=[refusal, completed]):
+            rows = sweep_set([input_path])
+        self.assertEqual(
+            [row["status"] for row in rows],
+            ["aborted-memory", "completed"],
+        )
+
     def test_repeated_sweep_runs_use_distinct_clip_output_paths(self) -> None:
         raw = Path("runs.jsonl")
         clips = Path("run.clips.jsonl")
