@@ -104,7 +104,7 @@ Licence screen performed 2026-12-02 against then-current Hugging Face metadata. 
 | onnx-community/gemma-4-E4B-it-qat-mobile-ONNX @ `8bd93f348b091ba6976d502da00350b4ce133f36` | Same licence status as E2B, Google-linked Apache-2.0 | Community conversion | `decoder_model_merged_q2f16.onnx` 1,013,800 B; `3fc7e42aabdfd888a38abca2ec18724327e1d3da7a6f983b6a9d45c4fbe51a66`; `.onnx_data` 2,076,424,192 B; `3858d5941c21ae80c55557d80be432634877c318bba164dd2fc7b84ba238139d`; `.onnx_data_1` 352,126,976 B; `b2a2e5bb409d8a55b0d723aa1d61c383ab95a8e4914041787e5c731aa68f557d`; `embed_tokens_q2f16.onnx` 5,486 B; `a456efb2ae6a1332972f07e26fc0b78f2a80076e2e308fd193267bd4ec92dade`; embed `.onnx_data` 899,678,208 B; `bc88d5e2bd20d8e543817c57e9f9c15c0a67881bcc95326cdf2310298b82a974` | Q2F16. **CLEAN; second wave.** |
 | mistralai/Ministral-3-3B-Instruct-2512-ONNX @ `70cdb6cc25c5aef29d01975fdc85a72f3f19b6a4` | Mistral-hosted repo card says Apache-2.0; base licence file text not yet read | Conversion contributed by Xenova/Hugging Face; card warns testing is incomplete | `onnx/decoder_model_merged_q4f16.onnx` 281,991 B; `9e591109067dcc9efc1b14daaa6e0e78ed917f03ff242a3a1bf4e3bc13478a56`; `.onnx_data` 1,996,158,976 B; `d5985999bc1755741860a1cf4838549f381bc5d32eb09379add5ee60f0282dd2`; `onnx/embed_tokens_q4f16.onnx` 1,065 B; `bab0a291678334b4463d0d5c6e65fbcc1169fea9c1ebcbb849176c4e1baaf8de`; embed `.onnx_data` 440,401,920 B; `a0c032f7d6a902861b58b9f2432a6f9128ecc0c0e85bffed3089972ccc60f96b` | Plain ONNX-family candidate. **CLEAN screen; wave 1; verify base licence text before adoption.** |
 | HuggingFaceTB/SmolLM3-3B-ONNX @ `583cadea149c60c0a737786f61ace5775e165d99` | Apache-2.0 declared on card/base; no LICENSE files | Community ONNX export | `onnx/model_q4f16.onnx` 301,534 B; `611ecc276b84aa6e01e073fbb4d9fc9aec59cd4584f3d6cf19d19d7f46d1df4c`; `model_q4f16.onnx_data` 2,124,320,768 B; `de9041ea9b8a3f5ee102142dc9fb4684a111616bac4d9d9bac5f945e01a816e2` | Low priority. **CLEAN screen; second wave.** |
-| microsoft/Aion-1.0-Instruct-2.3B-ONNX-WebGPU @ `1677687f0a7ff7d635dbaf2d00e82f5fa5d42c7b` (created/modified 2026-11-18) | Microsoft; MIT, LICENSE present | Microsoft Windows Applied Sciences | File list and exact hashes **TBD**, pin from tree API before download; approximately 1.3 GB INT4 | Targets WebGPU + ONNX Runtime GenAI; CPU suitability not established. Newest Microsoft small model; **CLEAN screen, wave 1 only if CPU-loadable after pinning.** |
+| microsoft/Aion-1.0-Instruct-2.3B-ONNX-WebGPU @ `1677687f0a7ff7d635dbaf2d00e82f5fa5d42c7b` (created/modified 2026-11-18) | Microsoft; MIT, LICENSE present | Microsoft Windows Applied Sciences | File list and exact hashes **TBD**, pin from tree API before download; approximately 1.3 GB INT4 | Targets WebGPU + ONNX Runtime GenAI; CPU suitability not established. Newest Microsoft small model; **CLEAN screen, wave 1 only if CPU-loadable after pinning.** Resolved file list and hashes were recorded in the evaluation manifest; see the [results](context-model-evaluation-results.md). |
 
 The conversion repo's terms do not automatically follow from a base model's licence. Treat all unconfirmed conversion cases as research-only. Before adoption, follow [licensing review](licensing.md#dependency-admission-and-changes) and resolve actual artifact provenance, terms, dependencies, and notices.
 
@@ -195,7 +195,7 @@ The later results document must retain exact model revisions, per-file sizes and
 
 ## Open items and next steps
 
-1. Author the synthetic corpus and obtain the required second maintainer review of changed items before TEST measurement.
+1. Completed before TEST measurement: author the synthetic corpus and obtain the required second maintainer review of changed items; see the [corpus README](../tests/fixtures/context_eval/README.md) and review record above.
 2. Confirm UNSURE-RULE word classifications (including “prick” and others) with the maintainer.
 3. Pin Aion's exact file list/hashes from the tree API and establish CPU feasibility before any download.
 4. Re-verify the Qwen3.5-4B duplicate hash/size anomaly against the tree API.
@@ -214,7 +214,7 @@ The later results document must retain exact model revisions, per-file sizes and
 | Local timing | Approved on this Windows 11 PC. |
 | Runtime packages and execution | Approved only after this protocol is committed; isolate packages outside the repository. |
 | Sample label review | Approved; stratified sample and review process specified above. |
-| Labelling rules | Maintainer sample review 2026-12-03; amended as above; second review of changed items pending. |
+| Labelling rules | Maintainer sample review 2026-12-03; amended as above; second review of changed items complete on 2026-12-03. |
 | Baseline prompt | Write fresh wording for this protocol; freeze it before measurements. |
 | Granite | Skip Granite 4.2 pending separate conversion approval. |
 | Public datasets | Skip unless they clearly help; HateCheck requires separate maintainer approval. |
