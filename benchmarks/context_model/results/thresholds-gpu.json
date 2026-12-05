@@ -1,0 +1,6 @@
+{
+  "aion-2.3b-gpu": 0.4,
+  "phi4mini-gpu": 0.15,
+  "smollm3-3b-gpu": 0.75,
+  "_source": "Copied without re-selection from thresholds-all.json (CPU frozen thresholds)."
+}

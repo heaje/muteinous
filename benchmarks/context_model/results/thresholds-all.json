@@ -1,0 +1,11 @@
+{
+  "phi4mini": 0.15,
+  "aion-2.3b": 0.4,
+  "qwen35-08b": 0.45,
+  "qwen35-2b": 0.1,
+  "gemma4-e2b": 0.05,
+  "ministral3-3b": 0.5,
+  "qwen35-4b": 0.35,
+  "gemma4-e4b": 0.05,
+  "smollm3-3b": 0.75
+}
