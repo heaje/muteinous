@@ -30,6 +30,7 @@ From repository root in PowerShell:
 .venv\Scripts\python.exe benchmarks\speech_throughput\prepare_scaling.py --root <synthetic WAV root> --out <scratch>\prepare-scaling-synthetic.json --seed 1
 .venv\Scripts\python.exe benchmarks\speech_throughput\resample_candidate.py --root <real WAV root> --models-root <models root> --out <scratch>\resample-candidate-real.json --sample 600 --seed 1 --threads 4
 .venv\Scripts\python.exe benchmarks\speech_throughput\resample_candidate.py --root <synthetic WAV root> --models-root <models root> --out <scratch>\resample-candidate-synthetic.json --sample 40 --seed 1 --threads 4
+.venv\Scripts\python.exe benchmarks\speech_throughput\resample_diagnosis.py
 .venv\Scripts\python.exe benchmarks\speech_throughput\job_overhead.py --root <real WAV root> --models-root <models root> --out <scratch>\job-overhead-real.json --sample 300 --seed 1 --threads 4
 .venv\Scripts\python.exe benchmarks\speech_throughput\job_overhead.py --root <synthetic WAV root> --models-root <models root> --out <scratch>\job-overhead-synthetic.json --sample 120 --seed 1 --threads 4
 .venv\Scripts\python.exe benchmarks\speech_throughput\sweep.py --root <real WAV root> --models-root <models root> --raw <scratch>\real-runs.jsonl --out <scratch>\children --preset threads-sweep --sample 600 --seed 1
@@ -45,6 +46,7 @@ From repository root in PowerShell:
 .venv\Scripts\python.exe benchmarks\speech_throughput\sweep.py --root <synthetic WAV root> --models-root <models root> --raw <scratch>\synthetic-candidate-runs.jsonl --out <scratch>\children --preset candidate-concurrency-sweep --prepare candidate --sample 200 --seed 1
 .venv\Scripts\python.exe benchmarks\speech_throughput\sweep.py --root <real WAV root> --models-root <models root> --raw <scratch>\full-runs.jsonl --out <scratch>\children --config <full-run-config.json>
 .venv\Scripts\python.exe benchmarks\speech_throughput\sweep.py --root <synthetic WAV root> --models-root <models root> --raw <scratch>\one-run.jsonl --out <scratch>\children --config <config.json> --clips-out <scratch>\one-run.clips.jsonl --sample 320
+.venv\Scripts\python.exe benchmarks\speech_throughput\cold_cache.py status
 .venv\Scripts\python.exe benchmarks\speech_throughput\batching.py --root <WAV root> --models-root <models root> --out <scratch>\batching.json --sample 64 --seed 1
 .venv\Scripts\python.exe benchmarks\speech_throughput\aggregate.py aggregate --raw <scratch>\runs.jsonl --out <publishable>\aggregate.json --check-no-identifiers --deny-list <local deny list>
 .venv\Scripts\python.exe benchmarks\speech_throughput\aggregate.py compare --baseline <baseline run JSON> --other <other run JSON>
@@ -140,6 +142,30 @@ is the production analysis signature. SAPI synthesis writes 48 kHz mono PCM,
 with resampled 22.05 kHz and 24-bit examples. Warm-up is excluded from measured
 wall time. Page-cache state is uncontrolled; warm-up does not control it.
 Results are one-machine observations, not a policy recommendation.
+
+## Cold-cache procedure
+
+On Windows, an administrator PowerShell session is required to purge the
+standby list. From the repository root, use the same synthetic or otherwise
+authorized corpus and run these commands immediately in sequence:
+
+```powershell
+.venv\Scripts\python.exe benchmarks\speech_throughput\cold_cache.py purge
+.venv\Scripts\python.exe benchmarks\speech_throughput\cold_cache.py probe --root <WAV root> --sample 20 --seed 1
+.venv\Scripts\python.exe benchmarks\speech_throughput\sweep.py --root <WAV root> --models-root <models root> --raw <scratch>\cold-runs.jsonl --out <scratch>\children --config <config.json> --sample 20 --seed 1 --cache-state-label cold
+```
+
+The purge first flushes modified pages and then purges the standby list. It also
+drops cached data used by other applications. A subsequent model load and
+warm-up can be slower, but these occur before the measured window. The
+before/after standby counters and the probe's first-versus-second read ratio
+provide evidence of cache state and effectiveness. Unprivileged runs cannot
+purge; they may still use `status` and `probe`. Raw probe output contains only
+aggregate counts and timings.
+
+`sweep.py` records `standby_cache_bytes_at_start` after its measured-start
+barrier; counter failures are retained as null. `--cache-state-label` is an
+optional `warm` or `cold` label on the run record.
 
 `batching.py` is exploratory. Recognition compares sherpa's public stream batch
 decoding with per-stream decoding; alignment compares padded ONNX batches with

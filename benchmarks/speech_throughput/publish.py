@@ -120,7 +120,7 @@ def round_published(value: Any, field: str = "") -> Any:
         return float(f"{value:.4g}")
     if "utilisation" in field or "fraction" in field or field.endswith(".share"):
         return round(value, 3)
-    if field.endswith("_gib"):
+    if field.endswith("_gib") or "standby_cache_gib" in field:
         return round(value, 2)
     if "seconds" in field:
         return round(value, 3)
@@ -174,6 +174,12 @@ def sweep_row(row: dict[str, Any], baseline: float) -> dict[str, Any]:
             if row.get("peak_working_set_bytes") is not None
             else None
         ),
+        "standby_cache_gib_at_start": (
+            row["standby_cache_bytes_at_start"] / 1024**3
+            if row.get("standby_cache_bytes_at_start") is not None
+            else None
+        ),
+        "cache_state_label": row.get("cache_state_label"),
         "run_digest": row.get("run_digest", "")[:12] or None,
         "assessment_kind_counts": select(
             row.get("assessment_kind_counts", {}),
@@ -611,6 +617,8 @@ def markdown_table(title: str, rows: list[dict[str, Any]]) -> str:
         "speedup_vs_production_sequential_t4",
         "machine_cpu_utilisation",
         "peak_working_set_gib",
+        "standby_cache_gib_at_start",
+        "cache_state_label",
         "run_digest",
         "assessment_count_total",
         "failures",

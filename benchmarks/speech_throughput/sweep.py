@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 import psutil
+from cold_cache import standby_cache_bytes
 from common import (
     ResourceSampler,
     _canonical_clip,
@@ -308,6 +309,10 @@ def run_configuration(
         sampler = ResourceSampler()
         sampler.start()
         barrier.wait()
+        try:
+            standby_at_start = standby_cache_bytes()
+        except OSError, RuntimeError, ValueError, subprocess.SubprocessError:
+            standby_at_start = None
         started = time.perf_counter()
         sampler.mark_started()
         cpu_before = current_process_cpu_times()
@@ -387,6 +392,10 @@ def run_configuration(
             cpu_before = current_process_cpu_times()
             sampler.start()
             barrier.wait()
+            try:
+                standby_at_start = standby_cache_bytes()
+            except OSError, RuntimeError, ValueError, subprocess.SubprocessError:
+                standby_at_start = None
             started = time.perf_counter()
             sampler.mark_started()
             cpu_before = current_process_cpu_times()
@@ -420,6 +429,8 @@ def run_configuration(
         "reference_checked": sink.reference_checked,
         "reference_mismatches": sink.reference_mismatches,
         "audio_seconds": audio,
+        "standby_cache_bytes_at_start": standby_at_start,
+        "cache_state_label": args.cache_state_label,
         "setup_seconds": max(setup_times, default=0.0),
         "worker_setup_seconds": setup_times,
         "wall_seconds": wall,
@@ -476,6 +487,7 @@ def main() -> None:
     parser.add_argument("--config")
     parser.add_argument("--_child", action="store_true")
     parser.add_argument("--verify-reference-all", action="store_true")
+    parser.add_argument("--cache-state-label", choices=("warm", "cold"))
     args = parser.parse_args()
     configs = load_configs(args.config, args.preset)
     if not args.config:
@@ -547,6 +559,8 @@ def main() -> None:
             ]
             if args.verify_reference_all:
                 command.append("--verify-reference-all")
+            if args.cache_state_label is not None:
+                command.extend(("--cache-state-label", args.cache_state_label))
             if args.sample is not None:
                 sample_position = command.index("--seed")
                 command[sample_position:sample_position] = [

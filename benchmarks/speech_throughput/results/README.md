@@ -64,3 +64,14 @@ summaries without clip-level detail.
 
 Raw outputs and the deny list remain local. Published data are
 single-machine research results, not an adoption decision.
+
+## Resampler rounding diagnosis
+
+`resample-diagnosis.json` retains deterministic aggregate rounding errors
+against exact rational tap distances, seeded-noise float32 difference rates,
+and the verified hybrid-dispatch identity counts. Regenerate it with
+`.venv\Scripts\python.exe benchmarks\speech_throughput\resample_diagnosis.py`.
+The evidence shows that output-index float64 rounding grows for non-power-of-two
+upsampling factors, while phase-local calculations remain bounded; the
+power-of-two factors tested remain bit-identical. Hybrid dispatch was checked
+at 0.2, 4.5, and 25 seconds for each tested source rate.

@@ -19,6 +19,12 @@ from aggregate import (
 )
 from batching import _timings_differ
 from check_privacy import files_to_check
+from cold_cache import (
+    enable_profile_privilege,
+    purge_lists,
+    purge_succeeded,
+)
+from cold_cache import probe as cold_probe
 from common import (
     WorkItem,
     analyze_occurrence,
@@ -40,6 +46,7 @@ from publish import (
     sweep_set,
 )
 from resample_candidate import phase_table_resample
+from resample_diagnosis import diagnose, distance_errors, is_power_of_two
 from sweep import (
     PRESETS,
     _clip_output_path,
@@ -58,6 +65,86 @@ from muteinous.models.speech import WordTiming
 
 
 class MethodologyTests(unittest.TestCase):
+    def test_cold_cache_privilege_failure_is_clear(self) -> None:
+        class FakeAdvapi:
+            def OpenProcessToken(self, *_args: object) -> bool:
+                return False
+
+        class FakeKernel:
+            def GetCurrentProcess(self) -> int:
+                return 1
+
+        with (
+            patch("cold_cache.ctypes.get_last_error", return_value=6, create=True),
+            self.assertRaisesRegex(RuntimeError, "OpenProcessToken failed"),
+        ):
+            enable_profile_privilege(FakeAdvapi(), FakeKernel())
+
+    def test_cold_cache_purge_commands_are_flush_then_purge(self) -> None:
+        commands: list[int] = []
+
+        class FakeNtdll:
+            def NtSetSystemInformation(
+                self, _kind: int, pointer: object, _size: int
+            ) -> int:
+                commands.append(pointer._obj.value)
+                return 0
+
+        purge_lists(FakeNtdll())
+        self.assertEqual(commands, [3, 4])
+
+    def test_cold_cache_purge_success_threshold(self) -> None:
+        gib = 1024**3
+        self.assertTrue(purge_succeeded(4 * gib, 0.4 * gib))
+        self.assertFalse(purge_succeeded(4 * gib, 0.5 * gib))
+        self.assertFalse(purge_succeeded(8 * gib, 0.9 * gib))
+
+    def test_sweep_publication_includes_cache_evidence_and_label(self) -> None:
+        row = {
+            "config": {"mode": "sequential", "workers": 1, "intra_threads": 1},
+            "wall_seconds": 1.0,
+            "standby_cache_bytes_at_start": 1.2345 * 1024**3,
+            "cache_state_label": "cold",
+        }
+        published = sweep_row(row, None)
+        self.assertEqual(round_published(published)["standby_cache_gib_at_start"], 1.23)
+        self.assertEqual(published["cache_state_label"], "cold")
+        old_row = sweep_row({"config": {}}, None)
+        self.assertIsNone(old_row["standby_cache_gib_at_start"])
+        self.assertIsNone(old_row["cache_state_label"])
+
+    def test_cold_cache_probe_aggregates_without_paths(self) -> None:
+        import wave
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for index in range(3):
+                path = root / f"sample-{index}.wav"
+                with wave.open(str(path), "wb") as stream:
+                    stream.setnchannels(1)
+                    stream.setsampwidth(2)
+                    stream.setframerate(16000)
+                    stream.writeframes(bytes(3200))
+            result = cold_probe(root, 2, 17)
+        encoded = json.dumps(result)
+        self.assertEqual(result["files"], 2)
+        self.assertEqual(result["bytes"], 6488)
+        self.assertNotRegex(encoded, r"[A-Za-z]:[\\/]|[\\/]")
+        self.assertGreaterEqual(result["first_seconds"], 0)
+        self.assertGreaterEqual(result["second_seconds"], 0)
+
+    def test_resample_power_two_position_predicate(self) -> None:
+        self.assertTrue(is_power_of_two(1))
+        self.assertTrue(is_power_of_two(16))
+        self.assertFalse(is_power_of_two(0))
+        self.assertFalse(is_power_of_two(160))
+        self.assertEqual(distance_errors(48000)["production_max_abs_error_vs_exact"], 0)
+
+    def test_resample_diagnosis_smoke(self) -> None:
+        result = diagnose((48000,), (0.01,))
+        self.assertEqual(result["hybrid_bit_identical_cases"], 1)
+        self.assertEqual(result["hybrid_case_count"], 1)
+
     def test_process_pool_cpu_uses_parent_plus_worker_reports_once(self) -> None:
         reports = [
             SimpleNamespace(before=(2.0, 1.0), after=(2.5, 1.0)),
