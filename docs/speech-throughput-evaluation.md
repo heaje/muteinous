@@ -6,7 +6,7 @@
 
 The current speech-analysis coordinator processes clips sequentially. Issue #82's retained experiment measured a 600-clip real sample (1,613.184 audio seconds) and a 200-clip synthetic sample, plus four full-installation aggregate runs (14,380 clips; 38,105.991 audio seconds). On the real sample, production preparation with one sequential pipeline took 293.139 s at T=4 (RTF 0.1817). Production shared-pipeline execution reached 2.327× versus that sequential T=4 baseline at N=8,T=4, peaking at 2.62 GiB. Separate production pipelines reached 2.686× at N=6,T=2, but peaked at 9.19 GiB. More workers did not provide sustained scaling.
 
-With the benchmark-only candidate preparation, shared execution reached RTF 0.01594 at N=12,T=4 on the sample and had reached a similar RTF near 0.016 in the 14,380-clip full run. The full candidate shared run took 623.352 s (10.4 min), 11.902× faster than the harness sequential baseline (production preparation, four threads), with a 3.09 GiB peak working set and identical assessments, words, and byte-identical timings for all 14,380 compared clips. This is not current production behavior. The maintainer selected the candidate with a new preparation identity version; implementation and the resulting one-time speech-analysis invalidation remain pending.
+With the benchmark-only candidate preparation, shared execution reached RTF 0.01594 at N=12,T=4 on the sample and had reached a similar RTF near 0.016 in the 14,380-clip full run. The full candidate shared run took 623.352 s (10.4 min), 11.902× faster than the harness sequential baseline (production preparation, four threads), with a 3.09 GiB peak working set and identical assessments, words, and byte-identical timings for all 14,380 compared clips. A post-scan purge then produced a valid cold-window run at 611.399 s; this single run was not slower than the warm reference beyond what can be distinguished without repeat measurements. This is not current production behavior. The maintainer selected the candidate with a new preparation identity version; implementation and the resulting one-time speech-analysis invalidation remain pending.
 
 The measured evidence makes shared model instances a serious design option, not something to rule out by assumption. Option B—one shared CPU recognizer and aligner with bounded per-clip workers—was selected conditionally, subject to wrapper code review and a controlled concurrent-call test; fall back to A if D90 serialized-call requirements or the review demand it. The resampler decision is independent of concurrency.
 
@@ -20,8 +20,8 @@ These are the maintainer's answers recorded in this document, not an amendment t
 | Resampler | Adopt the faster resampler with a new `PREPARATION_IDENTITY` version, using the fast path at every sample rate. | Stored speech results are invalidated and speech analysis (not the file scan) reruns once. The new preparation differs from version 1 only in float32 rounding at 44.1 and 22.05 kHz and is bit-identical at 48, 24, and 16 kHz. The hybrid alternative (fast table only where bit-identical by construction, old code elsewhere, no version bump) was considered and not chosen. Implementation requires its own approved version-bump text and the D46/D50 reasoning written down at implementation time. |
 | Default CPU budget | About half the logical CPUs: 2 intra-op threads per worker and workers approximately logical CPUs ÷ 3. | User-configurable through D90's persisted, user-overridable defaults. Hard provider-safety constraints are not overridable. The settings UI remains open in D90 and outside #82. |
 | Memory policy | A configured worker-count cap derived once from detected RAM under D90, not a per-job RAM estimate. | Requires a D89 clarification at implementation time. |
-| `source-io` | Deferred until the cold-cache result. | Revisit after measurement. |
-| Cold-cache measurement | Required before choosing broadly applicable defaults. | Measure by purging the Windows standby list with `benchmarks/speech_throughput/cold_cache.py` from an elevated shell, with evidence of effectiveness from standby counters and a first-vs-second read probe. Results are pending and will be added here when available. |
+| `source-io` | Still deferred; cold evidence suggests whole-installation reads cost about 5 s against a 10-minute run on this disk, so a reader cap protects little here. The decision whether speech jobs take `source-io` is waiting for the maintainer. | `source-io` is a queue resource limiting how many jobs read the game folder at once. Scan and source verification take it; speech jobs reserve CPU and speech but not `source-io`. |
+| Cold-cache measurement | Measured 2026-12-05. | The valid post-scan-purge runs were not slower than their warm references beyond what can be distinguished from a single run; this does not establish a run-to-run spread or generalize to slower storage. |
 | Aligner `ValueError` gap | Tracked separately as issue #112. | Fix before concurrency work. |
 | Resource-slot declaration for N workers | Open; not decided. | Decide between multiple `cpu` slots and a single slot with an internal bound. |
 | In-job versus scheduler concurrency | Open; not decided. | Define whether in-job clip concurrency coexists with scheduler concurrency. |
@@ -33,13 +33,53 @@ The experiment is an isolated research harness. It follows the production scan p
 
 Separate retained reference-verification runs compared every clip's harness result with production `analyze_clip` on the same prepared samples: 320 × 3 synthetic checks, 600 × 3 real-sample checks, and 14,380 × 1 full-run checks, all with zero mismatches. These are scoped equivalence checks, not timing runs or accuracy assessments; they do not establish production job-queue or persistence behavior. Results are in [`reference-verification.json`](../benchmarks/speech_throughput/results/reference-verification.json).
 
-The experiments were run on one Windows machine with 24 logical CPUs and about 31.6 GiB RAM. Page-cache state was warm/uncontrolled; there was no cold-cache or concurrent-application-load run. All values below are rounded to the precision retained in the current result files. Sweep speedup is relative to the production-preparation sequential T=4 row unless otherwise stated. CPU utilisation is the reported fraction of the 24-logical-CPU machine, not a reserved share or a per-worker core count.
+The experiments were run on one Windows machine with 24 logical CPUs and about 31.6 GiB RAM. The original sweep comparisons used uncontrolled cache state; the separately measured cold-cache runs are described below. There was no concurrent-application-load run. All values below are rounded to the precision retained in the current result files. Sweep speedup is relative to the production-preparation sequential T=4 row unless otherwise stated. CPU utilisation is the reported fraction of the 24-logical-CPU machine, not a reserved share or a per-worker core count.
 
 For the candidate efficiency column only, **efficiency = throughput (audio seconds / second) ÷ (machine CPU utilisation × 24 logical CPUs)**. It expresses measured audio-seconds advanced per busy logical-CPU-second. It is a comparison aid, not a platform-independent efficiency rating. In this report, **peak working set** means the sum of per-process lifetime peak working sets in process mode; in other modes it is the maximum sampled sum across the process tree, using each process's peak working set when available and resident set size otherwise.
 
 No game or installation name, source path, clip identifier, transcript, or per-clip record is disclosed. Raw experiment outputs and deny lists remain local.
 
 ## Measurements
+
+### Cold-cache measurement
+
+The valid cold windows purged the standby list after the scan and clip selection,
+then began measuring after pipeline setup and worker warm-up. The production
+sequential 600-clip run used the same preparation and sample as its warm
+reference. The full candidate run used the candidate preparation and was
+compared both with the warm candidate run and with the warm production baseline.
+Identity uses the streamed comparison of assessment, words, and exact word
+timings; it is output identity for these measured clips, not an accuracy claim.
+
+| Run | Cache state | Wall s | RTF | Peak working set GiB | vs warm reference | Identity |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| Production sequential, 600 clips, T=4 | Valid cold window | 288.735 | 0.1790 | 1.58 | 0.985× (warm 293.139 s) | 600/600 assessments, words, and byte-identical timings |
+| Candidate shared, 14,380 clips, N=12,T=4 | Valid cold window | 611.399 | 0.01604 | 3.13 | 0.981× (warm candidate 623.352 s) | 14,380/14,380 assessments, words, and byte-identical timings; same result against warm production baseline |
+
+The observed cold wall times were lower, but with only one run each and no
+cold spread estimate, these results do not establish that cold-cache runs are
+faster or meaningfully different from warm runs. The full candidate run's
+`read_verify` stage busy time was 98.257 s versus 87.412 s warm (the raw stage
+busy totals sum to about 7,320 s cold and 7,459 s warm). The cold read probes
+each covered 100 files and about 30 MB: first reads were about 30% slower than
+the immediately repeated reads (first/second duration ratios 1.31 and 1.29),
+with measured single-thread first-read rates of about 870 and 855 MB/s. At
+those probe rates, reading the selected full-run audio volume (about 4.54 GB)
+would take about 5 s. This is an extrapolation from small probes, not a
+measurement of a separate full-installation read pass.
+
+The first pair of runs labelled “cold” purged before the sweep, so the
+production scan re-warmed the audio; they measured cold models but warm audio.
+They are superseded by the valid runs above. The harness ordering was fixed
+with `--purge-after-scan`, and `cold_window_valid` distinguishes those earlier
+runs. The superseded results and purge/read probe aggregates remain separately
+identified in [`cold-cache.json`](../benchmarks/speech_throughput/results/cold-cache.json).
+
+Cold-cache limitations are material: this was one fast NVMe disk, one run per
+configuration with no repetition or spread estimate, and the first three
+warm-up clips per worker were read before the measured barrier. These data do
+not cover a slow HDD or network share. The full cold run still used all CPUs
+(about 88% machine CPU utilisation), so it was not a source-read-only timing.
 
 ### Stage profile, preparation cost, and coordinator cross-check
 
@@ -53,7 +93,7 @@ The real profile covered 600 clips and 1,613.184 audio seconds:
 | Alignment | 38.228 | about 12.5% |
 | Other measured work | 0.041 | less than 0.1% |
 
-Warm-cache source read/verification was about 1 ms per clip and 0.25% of measured harness time. Cold source-I/O cost is unknown. Preparation is the dominant measured stage. Across the populated real duration buckets, the reported preparation slope was 0.12748–0.13317 seconds per audio second (approximately 0.13 s/audio-second) for clips under 1 s, 1–3 s, and 3–10 s. The bucketed profile does not establish a universal absence of fixed costs: its `fixed_overhead_seconds` fields are 0.131, 0.304, and 0.359 respectively. Thus the near-constant per-audio-second slope is supported; a categorical “no fixed per-clip component” claim is not verifiable from these retained aggregates.
+Warm-cache source read/verification was about 1 ms per clip and 0.25% of measured harness time. The cold probes suggest an approximately 5 s read for the selected full-run audio at the probed single-thread rate on this disk, but do not establish behavior on slower storage. Preparation is the dominant measured stage. Across the populated real duration buckets, the reported preparation slope was 0.12748–0.13317 seconds per audio second (approximately 0.13 s/audio-second) for clips under 1 s, 1–3 s, and 3–10 s. The bucketed profile does not establish a universal absence of fixed costs: its `fixed_overhead_seconds` fields are 0.131, 0.304, and 0.359 respectively. Thus the near-constant per-audio-second slope is supported; a categorical “no fixed per-clip component” claim is not verifiable from these retained aggregates.
 
 The one 600-clip coordinator cross-check showed job wall time about 9% slower than the harness loop after pipeline construction was accounted for. A later, dedicated 300-clip overhead-attribution run showed no separate per-clip overhead distinguishable in that comparison: normal job wall time was close to the measured harness stage sum (indeed, the stage sum was slightly longer). The cause of the first cross-check gap is unexplained. The current evidence therefore identifies no separate, repeatable per-clip overhead target apart from preparation and the ordinary measured stages; small differences should be interpreted against the repeated-run spread described in Limitations.
 
@@ -292,8 +332,8 @@ Each item records its status and the measured consequence or follow-up.
 2. **Decided 2026-12-05: adopt the faster resampler at every rate with a new `PREPARATION_IDENTITY` version.** Stored speech results are invalidated; speech analysis, not the file scan, reruns once. Implementation still requires approved version-bump text and D46/D50 reasoning. The hybrid alternative was considered and not chosen.
 3. **Decided 2026-12-05: default CPU budget about half the logical CPUs** (2 intra-op threads per worker; workers approximately logical CPUs ÷ 3), user-configurable through D90 persisted, user-overridable defaults. Hard provider-safety constraints are not overridable; settings UI remains open under D90 and outside #82. On the 24-logical-CPU machine, candidate shared N=8,T=2 used 47% CPU at RTF 0.02139; N=12,T=4 used 86.4% at RTF 0.01594. More busy CPU approached saturation with diminishing efficiency; no measured defaults exist for 8- or 16-logical-CPU machines.
 4. **Decided 2026-12-05: memory cap is a configured worker-count cap derived once from detected RAM under D90, not a per-job RAM estimate.** Requires a D89 clarification at implementation time. **Open:** whether an N-worker job declares multiple `cpu` slots or one slot with an internal bound. The observed shared wide sweep rose from 1.49 GiB at N=1 to 2.47 GiB at N=24; separate pipelines reached 9.19 GiB at six and 12.18 GiB at eight.
-5. **Deferred:** whether speech reserves `source-io`, until the cold-cache result. Warm read/verify was about 0.25% of the profile and around 1 ms/clip; cold cache and concurrent source reads were not measured. The current speech plan does not reserve `source-io` (see [current coordinator contract](speech-recognition.md#scheduled-speech-analysis-job)).
-6. **Decided 2026-12-05: yes, measure cold cache before broadly applicable defaults.** Use the elevated-shell standby-list purge and effectiveness evidence described above; results are pending.
+5. **Still deferred:** whether speech reserves `source-io`. Cold evidence suggests whole-installation reads cost about 5 s against a 10-minute run on this disk, so a reader cap protects little here; the maintainer's decision whether speech jobs take `source-io` is waiting. `source-io` is a queue resource limiting how many jobs read the game folder at once. Scan and source verification take it; speech jobs reserve CPU and speech but not `source-io`. See the [current coordinator contract](speech-recognition.md#scheduled-speech-analysis-job).
+6. **Measured 2026-12-05:** cold-cache measurement. The valid post-scan-purge runs were not slower than their warm references beyond what can be distinguished from these single runs; no cold spread estimate is available.
 7. **Decided 2026-12-05: B is conditional on wrapper review and a controlled concurrent-call test, with A fallback as above.** D90 requires hard provider/inference-session/model-instance safety restrictions, including serialized calls where required; no user override may bypass them. Upstream concurrent `DecodeStreams` usage is not a formal guarantee for the Parakeet/NeMo-transducer wrapper on pinned sherpa-onnx 2.0.3.
 8. **Open:** whether in-job clip concurrency coexists with scheduler concurrency. D87/D88 provide scheduler resource limits and resource-aware FIFO, while the current speech queue runs one speech job at a time.
 9. **Open:** how speech resource slots represent N workers: multiple `cpu` slots or one slot with an internal bound. Today a speech plan declares one `cpu` and one `speech` slot.
@@ -301,11 +341,11 @@ Each item records its status and the measured consequence or follow-up.
 ## Limitations and unverified claims
 
 - **Single machine:** one Windows host, 24 logical CPUs, 12 physical cores, and 31.6 GiB RAM. No measurements on Linux or macOS and no evidence for all supported CPUs.
-- **Warm/uncontrolled cache:** page-cache conditions were not controlled. Cold-cache measurement using the documented Windows standby-list purge, counters, and read probe is pending.
+- **Cold-cache scope:** one valid run per configuration on a single fast NVMe disk, with no repetition or cold spread estimate. The first three warm-up clips per worker were read before the measured barrier; results do not cover a slow HDD or network share. The cold candidate full run used about 88% of machine CPU, so it still used all CPUs.
 - **Population differences:** real 600-clip sample, synthetic 200-clip SAPI sweep, 40-input resampler synthetic run, and 14,380-clip full run are different populations and should not be cross-compared as repetitions.
 - **Identity is not accuracy:** the comparison baseline is the harness sequential run (production preparation, four threads), not the production job. Byte-identical outputs show agreement with that baseline, not correct recognition or human-verified timings. No natural-speech accuracy conclusion follows from synthetic or aggregate identity.
 - **Sweep identity evidence is limited:** completed rows in each 600-clip real sweep share the harness digest described above, but per-clip transcript/timing counters are not retained and the digest is the harness's own evidence, not an independent identity check. The full-run result includes explicit counts for all three output identities.
-- **Repeated-run spread:** candidate shared N=8,T=1/2/4 appears twice, with both runs retained. The retained `repeat_summary` reports relative wall-time spreads of 2.583% at T=1, 1.206% at T=2, and 0.066% at T=4. Comparisons at the 1–5% level are within or near those observed spreads and should not be treated as conclusive without repeated measurements.
+- **Repeated-run spread:** candidate shared N=8,T=1/2/4 appears twice, with both runs retained. The retained `repeat_summary` reports relative wall-time spreads of 2.583% at T=1, 1.206% at T=2, and 0.066% at T=4. Cold runs were not repeated and have no spread estimate. Comparisons at the 1–5% level are within or near the warm observed spreads and should not be treated as conclusive without repeated measurements.
 - **Preparation timing variability:** the real 600-clip sequential preparation measured about 187 s in a first pass and 209.506 s in the re-measured pass (about 12% apart on the same sample). The first-pass file was superseded and is not retained. Sweep repeats also differ by 0.07–2.6%; differences of a few percent should not be treated as significant.
 - **Baseline gap:** this baseline is about 2 h 4 min; the separate #79 observation is about 1 h 45 min. Same setup/cache is not established and the cause is unknown.
 - **Memory-bandwidth explanation:** contention or memory bandwidth may explain diminishing scaling, but this is a **hypothesis**, not established by a bandwidth measurement.
@@ -327,7 +367,7 @@ Each item records its status and the measured consequence or follow-up.
 | Preparation-only scaling | [`prepare-scaling-real.json`](../benchmarks/speech_throughput/results/prepare-scaling-real.json), [`prepare-scaling-synthetic.json`](../benchmarks/speech_throughput/results/prepare-scaling-synthetic.json) |
 | Candidate resampling speed, bit identity, float32 difference; downstream full-run identity | [`resample-candidate-real.json`](../benchmarks/speech_throughput/results/resample-candidate-real.json), [`resample-candidate-synthetic.json`](../benchmarks/speech_throughput/results/resample-candidate-synthetic.json), [`real-full-runs.json`](../benchmarks/speech_throughput/results/real-full-runs.json) |
 | Resampler distance rounding versus exact rational arithmetic, seeded-noise differing-sample fractions, and hybrid dispatch identity | [`resample-diagnosis.json`](../benchmarks/speech_throughput/results/resample-diagnosis.json) |
-| Cold-cache procedure and status | [Cold-cache procedure](../benchmarks/speech_throughput/README.md#cold-cache-procedure); measurements pending |
+| Cold-cache procedure, valid and superseded runs, purge evidence, probe aggregates, and identity comparisons | [Cold-cache procedure](../benchmarks/speech_throughput/README.md#cold-cache-procedure); [`cold-cache.json`](../benchmarks/speech_throughput/results/cold-cache.json) |
 | Exploratory recognition batching/alignment comparisons | [`batching-real.json`](../benchmarks/speech_throughput/results/batching-real.json), [`batching-synthetic.json`](../benchmarks/speech_throughput/results/batching-synthetic.json) |
 | Machine/package context and OS family | [`environment.json`](../benchmarks/speech_throughput/results/environment.json) |
 | Separate earlier ~1 h 45 min real validation | [WAV scanning evidence for #79](wav-scanning.md#real-installation-validation-2026-11-30-local-only) |

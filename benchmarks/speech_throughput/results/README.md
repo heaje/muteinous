@@ -65,6 +65,23 @@ summaries without clip-level detail.
 Raw outputs and the deny list remain local. Published data are
 single-machine research results, not an adoption decision.
 
+## Cold-cache results
+
+Cold-cache aggregates are generated separately so publishing them does not
+regenerate or change the existing results. The publisher compares each clip
+stream with its warm reference using the same assessment, words, and byte-exact
+timing comparison as the full-run publisher; the 600-clip reference-verification
+stream is used only for identity, never timing.
+
+```powershell
+.venv\Scripts\python.exe benchmarks\speech_throughput\publish_cold.py --valid-runs <valid-cold-runs.jsonl> --superseded-runs <superseded-cold-runs.jsonl> --warm-sample-runs <warm-sample-reference-runs.jsonl> --warm-full-records <warm-full-runs.jsonl> --warm-sweeps <real-sweeps.json> --warm-full-results <real-full-runs.json> --probe-1 <cold-read-probe-1.json> --probe-2 <cold-read-probe-2.json> --purge-1 <cold-read-purge-1.json> --purge-2 <cold-read-purge-2.json> --out benchmarks\speech_throughput\results --deny-list <local-deny-list>
+```
+
+- `cold-cache.json` and `.md`: valid and superseded cold-window run aggregates,
+  streaming identity counts, warm timing comparisons, purge evidence, stage
+  busy times, and aggregate cold-read probes. Raw clip output and local paths
+  are not retained.
+
 ## Resampler rounding diagnosis
 
 `resample-diagnosis.json` retains deterministic aggregate rounding errors

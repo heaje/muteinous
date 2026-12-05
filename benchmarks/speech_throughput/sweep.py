@@ -7,6 +7,7 @@ import concurrent.futures
 import hashlib
 import json
 import multiprocessing
+import os
 import queue
 import sqlite3
 import subprocess
@@ -18,7 +19,7 @@ from pathlib import Path
 from typing import Any
 
 import psutil
-from cold_cache import standby_cache_bytes
+from cold_cache import purge_evidence, standby_cache_bytes
 from common import (
     ResourceSampler,
     _canonical_clip,
@@ -263,6 +264,34 @@ def run_configuration(
 ) -> dict[str, Any]:
     items, _ = scan_root(args.root)
     items = sampled(items, args.sample, args.seed)
+    selected_audio_bytes = sum(os.stat(item.path).st_size for item in items)
+    purge_result = purge_evidence() if args.purge_after_scan else None
+    purge_record = (
+        purge_result
+        if purge_result is not None
+        else {
+            "before_standby_cache_bytes": None,
+            "after_standby_cache_bytes": None,
+            "success": None,
+        }
+    )
+    if purge_result is not None and not purge_result["success"]:
+        error = purge_result.get("error", "Standby cache purge failed")
+        return {
+            "config_id": hashlib.sha256(
+                json.dumps(config, sort_keys=True).encode()
+            ).hexdigest()[:12],
+            "config": config,
+            "status": "error",
+            "errors": [error],
+            "cause": error,
+            "aborted": True,
+            "partial": {"clip_count": 0, "completed_clips": 0},
+            "clips_file": str(args.clips_out),
+            "purge_after_scan": True,
+            "purge_evidence": purge_record,
+            "selected_audio_bytes": selected_audio_bytes,
+        }
     config["prepare"] = config.get("prepare", "production")
     prepare_audio = preparation_function(config["prepare"])
     workers = config["workers"] if config["mode"] != "sequential" else 1
@@ -431,6 +460,9 @@ def run_configuration(
         "audio_seconds": audio,
         "standby_cache_bytes_at_start": standby_at_start,
         "cache_state_label": args.cache_state_label,
+        "purge_after_scan": args.purge_after_scan,
+        "purge_evidence": purge_record,
+        "selected_audio_bytes": selected_audio_bytes,
         "setup_seconds": max(setup_times, default=0.0),
         "worker_setup_seconds": setup_times,
         "wall_seconds": wall,
@@ -488,6 +520,7 @@ def main() -> None:
     parser.add_argument("--_child", action="store_true")
     parser.add_argument("--verify-reference-all", action="store_true")
     parser.add_argument("--cache-state-label", choices=("warm", "cold"))
+    parser.add_argument("--purge-after-scan", action="store_true")
     args = parser.parse_args()
     configs = load_configs(args.config, args.preset)
     if not args.config:
@@ -561,6 +594,8 @@ def main() -> None:
                 command.append("--verify-reference-all")
             if args.cache_state_label is not None:
                 command.extend(("--cache-state-label", args.cache_state_label))
+            if args.purge_after_scan:
+                command.append("--purge-after-scan")
             if args.sample is not None:
                 sample_position = command.index("--seed")
                 command[sample_position:sample_position] = [
@@ -588,6 +623,8 @@ def main() -> None:
                     pass
                 process.wait()
                 row = aborted_record(key, config, status, status)
+            elif process.returncode and temp.exists():
+                row = json.loads(temp.read_text(encoding="utf-8"))
             elif process.returncode:
                 row = aborted_record(
                     key, config, "error", f"child exited {process.returncode}"
@@ -615,17 +652,21 @@ def main() -> None:
                 "clips_file": str(clips_path),
             }
         else:
-            row["status"] = "completed"
+            if not row.get("aborted"):
+                row["status"] = "completed"
         args.out.mkdir(parents=True, exist_ok=True)
         (args.out / f"{key}.json").write_text(
             json.dumps(row, ensure_ascii=False, allow_nan=False) + "\n",
             encoding="utf-8",
         )
         if args._child:
+            if row.get("aborted"):
+                return 1
             continue
         with args.raw.open("a", encoding="utf-8", newline="\n") as stream:
             stream.write(json.dumps(row, ensure_ascii=False, allow_nan=False) + "\n")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

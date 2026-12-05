@@ -150,6 +150,20 @@ def sweep_row(row: dict[str, Any], baseline: float) -> dict[str, Any]:
     config = row.get("config", {})
     wall = row.get("wall_seconds")
     aborted = row.get("aborted", False)
+    purge = row.get("purge_evidence")
+    selected_audio_bytes = row.get("selected_audio_bytes")
+    standby_bytes = row.get("standby_cache_bytes_at_start")
+    cold_window_valid = None
+    cold_window_note = None
+    if row.get("cache_state_label") == "cold":
+        if not row.get("purge_after_scan"):
+            cold_window_valid = False
+            cold_window_note = "audio re-warmed by the pre-window scan"
+        elif selected_audio_bytes is not None and standby_bytes is not None:
+            # Allow 2 GiB for models/libraries plus half the selected audio size.
+            cold_window_valid = standby_bytes < 0.5 * selected_audio_bytes + 2 * 1024**3
+        else:
+            cold_window_valid = False
     return {
         "config_id": row.get("config_id"),
         "prepare": config.get("prepare", "production"),
@@ -180,6 +194,29 @@ def sweep_row(row: dict[str, Any], baseline: float) -> dict[str, Any]:
             else None
         ),
         "cache_state_label": row.get("cache_state_label"),
+        "purge_after_scan": row.get("purge_after_scan"),
+        "purge_evidence": (
+            {
+                "before_standby_cache_gib": (
+                    purge["before_standby_cache_bytes"] / 1024**3
+                    if purge.get("before_standby_cache_bytes") is not None
+                    else None
+                ),
+                "after_standby_cache_gib": (
+                    purge["after_standby_cache_bytes"] / 1024**3
+                    if purge.get("after_standby_cache_bytes") is not None
+                    else None
+                ),
+                "success": purge.get("success"),
+            }
+            if purge is not None
+            else None
+        ),
+        "selected_audio_gib": (
+            selected_audio_bytes / 1024**3 if selected_audio_bytes is not None else None
+        ),
+        "cold_window_valid": cold_window_valid,
+        "cold_window_note": cold_window_note,
         "run_digest": row.get("run_digest", "")[:12] or None,
         "assessment_kind_counts": select(
             row.get("assessment_kind_counts", {}),

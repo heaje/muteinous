@@ -141,27 +141,38 @@ scan path and verifies each source fingerprint before using it. Its signature
 is the production analysis signature. SAPI synthesis writes 48 kHz mono PCM,
 with resampled 22.05 kHz and 24-bit examples. Warm-up is excluded from measured
 wall time. Page-cache state is uncontrolled; warm-up does not control it.
-Results are one-machine observations, not a policy recommendation.
+Results are one-machine observations, not a policy recommendation. Each worker
+warms its first three selected clips before the measured-start barrier; those
+up to three clips per worker may therefore be warm when the window starts.
 
 ## Cold-cache procedure
 
 On Windows, an administrator PowerShell session is required to purge the
 standby list. From the repository root, use the same synthetic or otherwise
-authorized corpus and run these commands immediately in sequence:
+authorized corpus. The purge/probe pair remains useful for independent
+evidence; the sweep also purges itself after its scan:
 
 ```powershell
 .venv\Scripts\python.exe benchmarks\speech_throughput\cold_cache.py purge
 .venv\Scripts\python.exe benchmarks\speech_throughput\cold_cache.py probe --root <WAV root> --sample 20 --seed 1
-.venv\Scripts\python.exe benchmarks\speech_throughput\sweep.py --root <WAV root> --models-root <models root> --raw <scratch>\cold-runs.jsonl --out <scratch>\children --config <config.json> --sample 20 --seed 1 --cache-state-label cold
+.venv\Scripts\python.exe benchmarks\speech_throughput\sweep.py --root <WAV root> --models-root <models root> --raw <scratch>\cold-runs.jsonl --out <scratch>\children --config <config.json> --sample 20 --seed 1 --cache-state-label cold --purge-after-scan
 ```
 
 The purge first flushes modified pages and then purges the standby list. It also
 drops cached data used by other applications. A subsequent model load and
 warm-up can be slower, but these occur before the measured window. The
 before/after standby counters and the probe's first-versus-second read ratio
-provide evidence of cache state and effectiveness. Unprivileged runs cannot
-purge; they may still use `status` and `probe`. Raw probe output contains only
-aggregate counts and timings.
+provide evidence of cache state and effectiveness. The production scan reads
+and fingerprints every file before selection; purging only before launching
+the sweep lets that scan warm the audio again. `--purge-after-scan` purges
+after scan and selection, before pipeline construction and worker warm-up.
+The run is published as a valid cold window only when its cold label and
+successful post-scan purge are present and
+`standby_cache_bytes_at_start < 0.5 * selected_audio_bytes + 2 GiB`
+(the allowance accounts for models and libraries). The first three selected
+clips per worker are warmed before the measured window. Unprivileged runs
+cannot purge; they may still use `status` and `probe`. Raw probe output contains
+only aggregate counts and timings.
 
 `sweep.py` records `standby_cache_bytes_at_start` after its measured-start
 barrier; counter failures are retained as null. `--cache-state-label` is an

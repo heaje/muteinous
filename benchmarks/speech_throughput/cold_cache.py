@@ -67,6 +67,40 @@ def purge_succeeded(before: int, after: int, threshold_fraction: float = 0.1) ->
     return after < max(0.5 * GIB, threshold_fraction * before)
 
 
+def purge_evidence(
+    counter_reader: Any = standby_cache_bytes,
+    privilege_enabler: Any | None = None,
+    purge: Any | None = None,
+) -> dict[str, Any]:
+    """Purge standby lists and return aggregate evidence, including failures."""
+    evidence: dict[str, Any] = {
+        "before_standby_cache_bytes": None,
+        "after_standby_cache_bytes": None,
+        "success": False,
+    }
+    try:
+        before = int(counter_reader())
+        evidence["before_standby_cache_bytes"] = before
+        (privilege_enabler or enable_profile_privilege)()
+        if purge is None:
+            ntdll = ctypes.WinDLL("ntdll", use_last_error=True)
+
+            def purge() -> None:
+                purge_lists(ntdll)
+
+        purge()
+        after = int(counter_reader())
+        evidence["after_standby_cache_bytes"] = after
+        evidence["success"] = purge_succeeded(before, after)
+        if not evidence["success"]:
+            evidence["error"] = (
+                "Standby cache did not fall below the purge success threshold"
+            )
+    except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
+        evidence["error"] = str(error)
+    return evidence
+
+
 def _windows_error(message: str) -> RuntimeError:
     return RuntimeError(message)
 
@@ -249,22 +283,11 @@ def main() -> int:
         elif args.action == "probe":
             print(json.dumps(probe(args.root, args.sample, args.seed), allow_nan=False))
         else:
-            before = standby_cache_bytes()
-            enable_profile_privilege()
-            ntdll = ctypes.WinDLL("ntdll", use_last_error=True)
-            purge_lists(ntdll)
-            after = standby_cache_bytes()
-            evidence = {
-                "before_standby_cache_bytes": before,
-                "after_standby_cache_bytes": after,
-                "available_memory_bytes": psutil.virtual_memory().available,
-                "timestamp_utc": datetime.now(timezone.utc).isoformat(),
-                "success": purge_succeeded(before, after),
-            }
+            evidence = purge_evidence()
             print(json.dumps(evidence))
             if not evidence["success"]:
                 print(
-                    "Standby cache did not fall below the purge success threshold",
+                    evidence.get("error", "Standby cache purge failed"),
                     file=sys.stderr,
                 )
                 return 1
