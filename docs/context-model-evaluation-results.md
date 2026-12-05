@@ -24,8 +24,8 @@ Other tested models do not change the recommended starting point. SmolLM3-3B rem
 
 | Model | Pros | Cons / tradeoffs |
 | --- | --- | --- |
-| Phi-4-mini | Recommended starting point for a later adoption decision; higher synthetic TEST macro accuracy (69.7% vs 66.4%, not significant); higher real-dialogue reweighted accuracy (81.7% vs 74.0%) and wins the disagreement-set test (66/96 vs 30/96; p=0.000306); CPU prefix p95 0.258 s, under the 1 s gate. | Higher CPU prefix peak working set (3.852 GB) and GPU per-process dedicated peak (5528.5 MB); reweighted false-censor rate is 48.7% (22.5–75.5% CI), based on only 27 labelled keeps. |
-| Aion 2.3B | Lower CPU prefix peak working set (2.429 GB) and GPU per-process dedicated peak (1855.9 MB); CPU prefix p95 0.167 s, under the 1 s gate. | Lower synthetic TEST macro accuracy (66.4% vs 69.7%, not significant); lower real-dialogue reweighted accuracy (74.0% vs 81.7%); 26.9% reweighted false-keep rate and more misses of labelled censor items, especially mild-profanity and deity. |
+| Phi-4-mini | Recommended starting point for a later adoption decision; higher synthetic TEST macro accuracy (69.7% vs 66.4%, not significant); higher real-dialogue reweighted accuracy (81.7% vs 74.0%) and wins the disagreement-set test (66/96 vs 30/96; p=0.000306); CPU prefix p95 0.258 s, under the 1 s gate. | Higher CPU prefix peak working set (3.852 GB), GPU per-process dedicated peak (5528.5 MB), and pinned model-file acquisition size (4.59 GiB); reweighted false-censor rate is 48.7% (22.5–75.5% CI), based on only 27 labelled keeps. |
+| Aion 2.3B | Lower CPU prefix peak working set (2.429 GB), GPU per-process dedicated peak (1855.9 MB), and pinned model-file acquisition size (1.22 GiB); CPU prefix p95 0.167 s, under the 1 s gate. | Lower synthetic TEST macro accuracy (66.4% vs 69.7%, not significant); lower real-dialogue reweighted accuracy (74.0% vs 81.7%); 26.9% reweighted false-keep rate and more misses of labelled censor items, especially mild-profanity and deity. |
 <!-- END MANAGED PHI-AION TRADEOFF -->
 
 | Candidate | TEST CPU micro / macro | TEST GPU micro / macro | False-keep gate | CPU p95 full / prefix (s) | GPU p95 full / prefix (s) | Peak working set CPU full / prefix; GPU full / prefix | Batching feasibility | Licence/source note |
@@ -51,7 +51,7 @@ The retained research code and compact artifacts are in the [context-model evalu
 - Reported ordinary accuracy intervals are two-sided 95% Wilson score confidence intervals. Paired gate comparisons use category-stratified item bootstrap, 10,000 resamples and seed `20261203`; the relevant gate quantities are explicitly one-sided 95% bounds. Exact paired McNemar tests are two-sided. These interval types are not interchangeable.
 - The separate false-keep gate is not the overall false-keep rate in the score tables: its scope is censor items in deity, mild profanity, and strong profanity, excluding ambiguous slurs. The paired-comparison JSON gives 211 in-scope censor items. The headline all-censor false-keep rates use 242 items, including the slur category.
 - Run records specify ONNX Runtime 1.32.0 and ONNX Runtime GenAI 0.20.0 for Phi-4-mini; NumPy 2.5.5, tokenizers 0.23.3 and Python 3.14.10. CPU-only Windows 11 (`10.0.26300`), AMD64 Family 26 Model 68, 24 logical CPUs and 32.0 GB RAM were recorded. OMP/ORT thread environment variables were unset for ordinary runs.
-- The retained manifest lists 89 artifact files (21,335,045,940 bytes), all marked verified and none failed. Per-file sizes/hashes remain in the external evaluation manifest rather than being repeated here. Wheel hashes and an exact command log are unavailable in the inspected run records.
+- The retained manifest lists 89 artifact files (21,335,045,940 bytes), all marked verified and none failed. Per-file sizes/hashes remain in the external evaluation manifest rather than being repeated here. Wheel hashes and a contemporaneous command log are unavailable in the inspected run records; exact measurement commands are documented in the [context-model benchmark README](../benchmarks/context_model/README.md).
 
 Initial maintainer agreement was 47/62 (75.8%); round-two agreement on 47 changed items was 32/47 (68.1%). These are review-agreement statistics, not independent ground-truth accuracy. The synthetic corpus remains author-drafted with maintainer review.
 
@@ -62,7 +62,7 @@ Initial maintainer agreement was 47/62 (75.8%); round-two agreement on 47 change
 - **Post-TEST gate correction:** the comparison was corrected to use the frozen macro-accuracy estimand; this changes Qwen3.5-2B's accuracy-gate verdict to Fail, without changing its scores or thresholds.
 - **Post hoc robustness checks:** the four protocol checks were originally not run. Coordinator-defined variants were later scored on DEV only for three GPU arms; the variants were not frozen in advance, the protocol did not define the paraphrases/truncation levels/metadata variants, and no other models were covered. The post hoc results and the absence of eligible DEV repeated-occurrence pairs are detailed below.
 - **No prefilter arm:** only model-alone arms were measured; the protocol's separate deterministic-prefilter-plus-model arm was not run.
-- **Unmeasured protocol metrics:** fixed input-length distribution, throughput at one and N threads, private bytes, disk footprint, and acquisition size were not measured/reported. Exact commands and wheel hashes are also unavailable. ROC/PR curves were not retained; only their AUC summaries are available. Min/median/max across repeats are available only for p95 latency (other latency/resource measures are not reported with repeat-wise min/median/max). No Pareto analysis was performed.
+- **Unmeasured protocol metrics:** fixed input-length distribution, throughput at one and N threads, private bytes, and runtime/package disk footprint were not measured/reported; pinned model-file acquisition size is reported in the candidate provenance section. Exact measurement commands are documented in the [context-model benchmark README](../benchmarks/context_model/README.md); wheel hashes are unavailable. ROC/PR curves were not retained; only their AUC summaries are available. Min/median/max across repeats are available only for p95 latency (other latency/resource measures are not reported with repeat-wise min/median/max). No Pareto analysis was performed.
 - **SmolLM3 rendering:** the model's template supplied the non-thinking rendering; equivalent behavior across arms was not verified.
 - **Threshold-grid edge:** Gemma 4 E2B and Gemma 4 E4B selected the lower grid edge 0.05; those thresholds may reflect a boundary optimum rather than an interior optimum.
 
@@ -83,6 +83,22 @@ The revisions and research-screen statuses below follow the frozen protocol and 
 | SmolLM3-3B | `HuggingFaceTB/SmolLM3-3B-ONNX` @ `583cadea149c60c0a737786f61ace5775e165d99` | HuggingFaceTB is the model's vendor organisation; the protocol listed this as a community ONNX export. Apache-2.0 is declared, but the repository has no LICENSE file; screen CLEAN. |
 
 Wave 2 repository pins were resolved from the vendor/export repositories at download time. The manifest records each downloaded file's size, SHA-256 and hub Git-blob digest where available; all 89 entries are marked verified against hub metadata. The manifest also contains Aion's resolved file list and hashes, which were still TBD in the protocol's earlier screening table.
+
+### Model acquisition size (on-disk, pinned files as downloaded)
+
+| Model | On-disk acquisition size (GiB) |
+| --- | ---: |
+| Aion 2.3B | 1.22 |
+| Gemma 4 E2B | 2.16 |
+| Gemma 4 E4B | 3.13 |
+| Ministral 3 3B | 2.28 |
+| Phi-4-mini | 4.59 |
+| Qwen3.5-0.8B | 0.56 |
+| Qwen3.5-2B | 1.31 |
+| Qwen3.5-4B | 2.62 |
+| SmolLM3-3B | 1.99 |
+
+GiB uses 2^30 bytes. The Qwen3.5-4B manifest paths for its tokenizer files differ from the on-disk `base/` paths; both files' byte sizes match.
 
 For SmolLM3-3B, the non-thinking rendering used in the run was supplied by the model chat template; it was not an independently verified alternative prompt mode. The reports do not establish equivalent non-thinking behavior across models.
 
@@ -386,7 +402,7 @@ The protocol's memory gate is 6 GB (decimal); the performance data report workin
 
 Across the fixed 20-item DEV decision probe, no model changed any Yes/No decision between default runs or between one-thread and default runs at its chosen threshold. Qwen3.5-4B's maximum one-thread logit difference of 0.015625 also changed no decision at its chosen threshold. The generated table gives the individual per-model determinism and offline-load verdicts: offline execution was not separately documented, so the combined deterministic-and-loadable-offline gate remains unverified for every arm.
 
-No model is adopted by this research; the choice remains open between Phi-4-mini and Aion 2.3B. No other tested model beat either on accuracy and speed together. SmolLM3-3B is a third data point, not a candidate unless the maintainer decides otherwise. The results do not establish a Pareto winner, and no Pareto analysis is claimed. A gate failure is a protocol outcome, not a general judgment of model quality.
+Nothing is adopted by this research. The recommended starting point for a separate adoption decision is Phi-4-mini on plain ORT with prefix reuse behind a thin judge interface; Aion 2.3B remains the lighter alternative. No other tested model beat either on accuracy and speed together. SmolLM3-3B is a third data point, not a candidate unless the maintainer decides otherwise. The results do not establish a Pareto winner, and no Pareto analysis is claimed. A gate failure is a protocol outcome, not a general judgment of model quality.
 
 ## Runtime findings relevant to Issue #105
 
@@ -409,7 +425,7 @@ The main performance table's Phi-4-mini row is the GenAI route. Against candidat
 
 ## GPU addendum (AMD Radeon RX 7900 XT, Windows)
 
-This addendum reports the GPU execution-path comparison; it provides additional evidence for the open maintainer choice and is not an adoption decision.
+This addendum reports the GPU execution-path comparison; it provides additional evidence relevant to the recommended starting point, without adopting a model.
 
 ### Run and environment
 
@@ -766,7 +782,7 @@ The post hoc robustness checks above are DEV-only and limited to the three measu
 - DEV is small; TEST uncertainty and sparse subtype cells limit ranking. Subtype cells have no uncertainty intervals and are descriptive; cells with fewer than 10 observations are shown as correct/total counts rather than percentages. Label agreement was below 80% in both review rounds; labels are not independently annotated ground truth. Threshold selection is DEV-specific and is not evidence of stability under distribution shift.
 - The protocol's four robustness checks were originally not run. Later post hoc coordinator-defined checks covered only three GPU arms on DEV; variants were not frozen in advance and were not protocol-specified. The corpus is synthetic, small, and the three paraphrases are hand-written, so the checks are not exhaustive. DEV has no eligible repeated-occurrence pairs; the 30 TEST-only pairs were analyzed by read-only recomputation of existing TEST scores, not new scoring.
 - No separate deterministic-prefilter arm or filtering-input-signature identity is recorded. The supplied results cover model-only arms, not the product's prefilter-plus-model configuration.
-- Not provided: ROC/PR curves (only AUC), fixed input-length distribution, Pareto analysis, acquisition size, and min/median/max across repeats for measurements other than p95 latency. Wheel hashes, exact measurement commands, throughput, private bytes, and disk footprint are also unavailable. Per-file hashes and raw per-item outputs remain in the external evaluation workspace.
+- Not provided: ROC/PR curves (only AUC), fixed input-length distribution, Pareto analysis, throughput at one and N threads, private bytes, runtime/package disk footprint, and min/median/max across repeats for measurements other than p95 latency. Wheel hashes remain unavailable. Exact measurement commands are documented in the [context-model benchmark README](../benchmarks/context_model/README.md); pinned model-file acquisition sizes are reported above. Per-file hashes and raw per-item outputs remain in the external evaluation workspace.
 - Performance is from repeated measurement on this machine, not a broad latency or scaling qualification. The reported p95/working-set summaries are not an ASR/aligner concurrency result.
 - Research-screen licensing/provenance is not legal review. Qwen3.5-2B and Qwen3.5-4B conversion terms remain unresolved; Ministral base licence text still requires verification before adoption.
 
@@ -774,6 +790,14 @@ The post hoc robustness checks above are DEV-only and limited to the three measu
 | --- | --- |
 | Candidate downloads and local timing | Protocol ledger records approval for downloads only from the pinned set after re-checking latest repositories, and approval for local timing on the Windows 11 PC; the ledger dates the instructions to the 2026-12-02/03 session. Wave 2 followed the pinned-scope condition. |
 | Runtime packages and execution | Approved only after protocol commitment and in an isolated environment, as recorded in the protocol ledger; execution followed that condition. |
+| GPU runs | Maintainer instruction in the 2026-12-03/04 session: run the GPU smoke test and then full GPU DEV and TEST runs for Aion 2.3B, Phi-4-mini and SmolLM3-3B on one AMD GPU with the WebGPU plugin. The plugin install in an isolated environment outside the repository fell under the protocol ledger's runtime-package approval. |
+| Batching and prefix reuse | Maintainer instruction in the 2026-12-03/04 session: run the batching and prefix-reuse experiments. |
+| Plain-ORT Phi-4-mini arm | Maintainer instruction in the 2026-12-03/04 session: run the plain-ORT Phi-4-mini arm. |
+| Post hoc robustness checks | Maintainer instruction in the 2026-12-03/04 session: run the post hoc robustness checks. |
+| Private real-audiobook spot check | Maintainer instruction in the 2026-12-03/04 session: allow local read-only use of a private real-audiobook ASR transcript (one profane novel, ASR word-level transcript), kept outside the repository, for an aggregate-only spot check; no source text, title, IDs, or timestamps in the repository. |
+| Evaluation harness | Maintainer instruction in the 2026-12-03/04 session: commit the evaluation harness under `benchmarks/context_model/`. |
 | Model adoption and production integration | Not approved; requires a later maintainer decision. |
-| External/public posts | Not approved. |
+| External post | Maintainer instruction in the 2026-12-03/04 session: one external post to Issue #105, with the summary note approved after the draft was shown. |
 | Merge and Issue closure | Not delegated; retained by the maintainer. |
+
+The protocol ledger's “External posts: not approved” reflects the pre-measurement state and is superseded for that one Issue #105 note only. Merge and Issue closure remain with the maintainer.
