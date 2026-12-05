@@ -18,7 +18,7 @@
       "transcript_identity_count": 64,
       "token_identity_count": 45,
       "clips_compared": 64,
-      "token_timestamp_max_difference_seconds": 2.08,
+      "token_timestamp_max_difference_seconds": 2.08000004292,
       "timestamp_comparisons_available": 55
     },
     {
@@ -28,7 +28,7 @@
       "transcript_identity_count": 64,
       "token_identity_count": 47,
       "clips_compared": 64,
-      "token_timestamp_max_difference_seconds": 2.08,
+      "token_timestamp_max_difference_seconds": 2.08000004292,
       "timestamp_comparisons_available": 55
     },
     {
@@ -38,7 +38,7 @@
       "transcript_identity_count": 64,
       "token_identity_count": 47,
       "clips_compared": 64,
-      "token_timestamp_max_difference_seconds": 1.04,
+      "token_timestamp_max_difference_seconds": 1.03999993205,
       "timestamp_comparisons_available": 55
     },
     {
@@ -58,7 +58,7 @@
       "transcript_identity_count": 64,
       "token_identity_count": 50,
       "clips_compared": 64,
-      "token_timestamp_max_difference_seconds": 0.96,
+      "token_timestamp_max_difference_seconds": 0.960000038147,
       "timestamp_comparisons_available": 54
     },
     {
@@ -68,7 +68,7 @@
       "transcript_identity_count": 64,
       "token_identity_count": 46,
       "clips_compared": 64,
-      "token_timestamp_max_difference_seconds": 2.08,
+      "token_timestamp_max_difference_seconds": 2.08000004292,
       "timestamp_comparisons_available": 55
     },
     {
@@ -78,7 +78,7 @@
       "transcript_identity_count": 64,
       "token_identity_count": 48,
       "clips_compared": 64,
-      "token_timestamp_max_difference_seconds": 2.88,
+      "token_timestamp_max_difference_seconds": 2.87999987602,
       "timestamp_comparisons_available": 55
     }
   ],
@@ -88,7 +88,7 @@
       "alignment_stage_seconds": 5.315,
       "clips_changed": 0,
       "clips_compared": 64,
-      "max_abs_start_end_difference_seconds": 0.0
+      "max_abs_start_end_difference_seconds": 8.881784197e-16
     },
     {
       "batch_size": 2,

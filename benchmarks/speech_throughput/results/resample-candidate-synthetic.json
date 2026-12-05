@@ -25,7 +25,7 @@
       "clips": 1,
       "median_speedup": 13.274,
       "fraction_bit_identical": 0.0,
-      "max_abs_difference_float32": 1.4551915228366852e-11,
+      "max_abs_difference_float32": 1.45519152284e-11,
       "median_production_seconds_per_audio_second": 0.05832,
       "median_candidate_seconds_per_audio_second": 0.00439
     },
@@ -36,7 +36,7 @@
       "clips": 1,
       "median_speedup": 14.139,
       "fraction_bit_identical": 0.0,
-      "max_abs_difference_float32": 4.656612873077393e-10,
+      "max_abs_difference_float32": 4.65661287308e-10,
       "median_production_seconds_per_audio_second": 0.06009,
       "median_candidate_seconds_per_audio_second": 0.00425
     },
@@ -190,7 +190,7 @@
       "clips": 1,
       "median_speedup": 14.2,
       "fraction_bit_identical": 0.0,
-      "max_abs_difference_float32": 7.450580596923828e-09,
+      "max_abs_difference_float32": 7.45058059692e-09,
       "median_production_seconds_per_audio_second": 0.05963,
       "median_candidate_seconds_per_audio_second": 0.0042
     },
@@ -212,7 +212,7 @@
       "clips": 1,
       "median_speedup": 13.908,
       "fraction_bit_identical": 0.0,
-      "max_abs_difference_float32": 1.4901161193847656e-08,
+      "max_abs_difference_float32": 1.49011611938e-08,
       "median_production_seconds_per_audio_second": 0.0596,
       "median_candidate_seconds_per_audio_second": 0.00429
     },
@@ -223,7 +223,7 @@
       "clips": 1,
       "median_speedup": 13.854,
       "fraction_bit_identical": 0.0,
-      "max_abs_difference_float32": 2.3283064365386963e-10,
+      "max_abs_difference_float32": 2.32830643654e-10,
       "median_production_seconds_per_audio_second": 0.06049,
       "median_candidate_seconds_per_audio_second": 0.00437
     },
@@ -322,7 +322,7 @@
       "clips": 1,
       "median_speedup": 14.171,
       "fraction_bit_identical": 0.0,
-      "max_abs_difference_float32": 7.450580596923828e-09,
+      "max_abs_difference_float32": 7.45058059692e-09,
       "median_production_seconds_per_audio_second": 0.12023,
       "median_candidate_seconds_per_audio_second": 0.00848
     },
@@ -333,7 +333,7 @@
       "clips": 1,
       "median_speedup": 13.828,
       "fraction_bit_identical": 0.0,
-      "max_abs_difference_float32": 7.105427357601002e-15,
+      "max_abs_difference_float32": 7.1054273576e-15,
       "median_production_seconds_per_audio_second": 0.11947,
       "median_candidate_seconds_per_audio_second": 0.00864
     },
@@ -344,7 +344,7 @@
       "clips": 1,
       "median_speedup": 14.338,
       "fraction_bit_identical": 0.0,
-      "max_abs_difference_float32": 1.4901161193847656e-08,
+      "max_abs_difference_float32": 1.49011611938e-08,
       "median_production_seconds_per_audio_second": 0.1205,
       "median_candidate_seconds_per_audio_second": 0.0084
     },
@@ -355,7 +355,7 @@
       "clips": 1,
       "median_speedup": 12.895,
       "fraction_bit_identical": 0.0,
-      "max_abs_difference_float32": 5.820766091346741e-11,
+      "max_abs_difference_float32": 5.82076609135e-11,
       "median_production_seconds_per_audio_second": 0.11928,
       "median_candidate_seconds_per_audio_second": 0.00925
     },

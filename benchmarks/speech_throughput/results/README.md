@@ -21,11 +21,12 @@ the raw-input location should be copied into this directory.
 | `profile-synthetic.json` | `--profile-synthetic <synthetic-profile-summary.json>` and `--overhead-synthetic <synthetic-job-overhead.json>` |
 | `prepare-scaling-real.json` / `resample-candidate-real.json` / `batching-real.json` | `--scaling-real <real-prepare-scaling.json>`, `--resample-real <real-resample-candidate.json>`, and `--batching-real <real-batching.json>` |
 | `prepare-scaling-synthetic.json` / `resample-candidate-synthetic.json` / `batching-synthetic.json` | `--scaling-synthetic <synthetic-prepare-scaling.json>`, `--resample-synthetic <synthetic-resample-candidate.json>`, and `--batching-synthetic <synthetic-batching.json>` |
+| `reference-verification.json` / `.md` | `--reference-verification-synthetic <synthetic-reference-verification.jsonl>`, `--reference-verification-real-sample <real-reference-verification.jsonl>`, and `--reference-verification-real-full <real-full-reference-verification.jsonl>` |
 | `environment.json` | Environment from the first `--full-run-records` input, plus OS metadata |
 | All outputs | `--out <results-directory>` and `--deny-list <local-deny-list>` |
 
 ```powershell
-.venv\Scripts\python.exe benchmarks\speech_throughput\publish.py --raw-real-production <real-production-sweeps.jsonl> --raw-real-candidate <real-candidate-sweeps.jsonl> <real-shared-wide-candidate-sweeps.jsonl> --raw-synthetic <synthetic-sweeps.jsonl> --raw-real-full <real-full-runs.jsonl> --full-run-records <real-sequential-t4.json> <real-processes-6x2.json> <real-shared-12x4-candidate.json> <real-shared-8x2-candidate.json> --profile-real <real-profile-summary.json> --profile-synthetic <synthetic-profile-summary.json> --overhead-real <real-job-overhead.json> --overhead-synthetic <synthetic-job-overhead.json> --scaling-real <real-prepare-scaling.json> --scaling-synthetic <synthetic-prepare-scaling.json> --resample-real <real-resample-candidate.json> --resample-synthetic <synthetic-resample-candidate.json> --batching-real <real-batching.json> --batching-synthetic <synthetic-batching.json> --out <results-directory> --deny-list <local-deny-list>
+.venv\Scripts\python.exe benchmarks\speech_throughput\publish.py --raw-real-production <real-production-sweeps.jsonl> --raw-real-candidate <real-candidate-sweeps.jsonl> <real-shared-wide-candidate-sweeps.jsonl> --raw-synthetic <synthetic-sweeps.jsonl> --raw-real-full <real-full-runs.jsonl> --full-run-records <real-sequential-t4.json> <real-processes-6x2.json> <real-shared-12x4-candidate.json> <real-shared-8x2-candidate.json> --profile-real <real-profile-summary.json> --profile-synthetic <synthetic-profile-summary.json> --overhead-real <real-job-overhead.json> --overhead-synthetic <synthetic-job-overhead.json> --scaling-real <real-prepare-scaling.json> --scaling-synthetic <synthetic-prepare-scaling.json> --resample-real <real-resample-candidate.json> --resample-synthetic <synthetic-resample-candidate.json> --batching-real <real-batching.json> --batching-synthetic <synthetic-batching.json> --reference-verification-synthetic <synthetic-reference-verification.jsonl> --reference-verification-real-sample <real-reference-verification.jsonl> --reference-verification-real-full <real-full-reference-verification.jsonl> --out <results-directory> --deny-list <local-deny-list>
 ```
 
 The real sweeps use a seeded 600-clip sample. Production runs, candidate runs
@@ -41,7 +42,8 @@ family and version, with only the documented machine/package/commit fields.
 ## Files
 
 - `real-sweeps.json` / `.md` and `synthetic-sweeps.json` / `.md`: one aggregate
-  row per preparation/mode/worker/thread configuration.
+  row per preparation/mode/worker/thread configuration, with repeat indices,
+  counts and a summary for repeated configurations.
 - `real-full-runs.json` / `.md`: four full-installation aggregate rows and
   assessment, words and timing identity counts.
 - `profile-real.json` / `profile-synthetic.json`: stage profiles, duration
@@ -53,6 +55,12 @@ family and version, with only the documented machine/package/commit fields.
 summaries without clip-level detail.
 - `environment.json`: CPU model, core counts, RAM size, OS family/version,
   Python and package versions, and repository commit.
+- `reference-verification.json` / `.md`: per-run coverage and mismatch counts
+  for synthetic, real-sample and real-full equivalence checks. These runs compare
+  every clip's harness result with production `analyze_clip` on the same
+  prepared samples. They are equivalence checks, not timing runs: their recorded
+  wall times include the reference pass and must not be used. Verification runs
+  are published separately and are not included in either sweeps table.
 
 Raw outputs and the deny list remain local. Published data are
 single-machine research results, not an adoption decision.

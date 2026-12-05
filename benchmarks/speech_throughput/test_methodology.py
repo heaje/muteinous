@@ -7,6 +7,7 @@ import unittest
 from contextlib import redirect_stdout
 from io import StringIO
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import aggregate
@@ -20,20 +21,375 @@ from batching import _timings_differ
 from check_privacy import files_to_check
 from common import (
     WorkItem,
+    analyze_occurrence,
+    analyze_prepared_occurrence,
     bounded_utilisation,
     cpu_time_delta,
     memory_projection,
     run_digest,
     sampled,
 )
-from publish import round_published
+from prepare_scaling import _total_cpu_seconds
+from publish import (
+    reference_verification_markdown,
+    reference_verification_rows,
+    repeat_summary,
+    round_published,
+    sweep_set,
+)
 from resample_candidate import phase_table_resample
-from sweep import PRESETS, aborted_record, load_configs, select_preparation
+from sweep import (
+    PRESETS,
+    _clip_output_path,
+    aborted_record,
+    load_configs,
+    select_preparation,
+)
 
 from muteinous.core.audio.resample import _resample
+from muteinous.core.speech.analysis import (
+    analyze_clip,
+)
+from muteinous.core.speech.stages import ClipAnalysisError, Recognition
+from muteinous.models.segment import SegmentKey
+from muteinous.models.speech import WordTiming
 
 
 class MethodologyTests(unittest.TestCase):
+    def test_process_pool_cpu_uses_parent_plus_worker_reports_once(self) -> None:
+        reports = [
+            SimpleNamespace(before=(2.0, 1.0), after=(2.5, 1.0)),
+            SimpleNamespace(before=(3.0, 1.0), after=(3.5, 1.0)),
+            SimpleNamespace(before=(4.0, 1.0), after=(4.5, 1.0)),
+        ]
+        worker_deltas = [
+            cpu_time_delta(report.before, report.after) for report in reports
+        ]
+        total = _total_cpu_seconds("processes", 0.25, worker_deltas)
+        self.assertEqual(total, 1.75)
+
+    def test_harness_analysis_section_matches_production_for_controlled_cases(
+        self,
+    ) -> None:
+        class Gate:
+            def __init__(self, result: bool) -> None:
+                self.result = result
+                self.calls = 0
+
+            def has_speech(self, samples: np.ndarray) -> bool:
+                self.calls += 1
+                return self.result
+
+        class Recognizer:
+            max_clip_seconds = 10.0
+
+            def __init__(self, result: Recognition | Exception) -> None:
+                self.result = result
+                self.calls = 0
+
+            def recognize(self, samples: np.ndarray, cancelled: object) -> Recognition:
+                self.calls += 1
+                if isinstance(self.result, Exception):
+                    raise self.result
+                return self.result
+
+        class Aligner:
+            max_clip_seconds = 10.0
+
+            def __init__(self, result: tuple[WordTiming, ...] | Exception) -> None:
+                self.result = result
+                self.calls = 0
+
+            def align(
+                self, samples: np.ndarray, words: tuple[str, ...], cancelled: object
+            ) -> tuple[WordTiming, ...]:
+                self.calls += 1
+                if isinstance(self.result, Exception):
+                    raise self.result
+                return self.result
+
+        word = WordTiming("hello", 0.1, 0.2)
+        cases = (
+            (
+                "silent",
+                np.zeros(160, dtype=np.float32),
+                1.0,
+                True,
+                Recognition("", ()),
+                (),
+            ),
+            (
+                "gate-skipped",
+                np.ones(160, dtype=np.float32),
+                1.0,
+                False,
+                Recognition("", ()),
+                (),
+            ),
+            (
+                "over-limit",
+                np.ones(160, dtype=np.float32),
+                11.0,
+                True,
+                Recognition("", ()),
+                (),
+            ),
+            (
+                "no-words",
+                np.ones(160, dtype=np.float32),
+                1.0,
+                True,
+                Recognition("", ()),
+                (),
+            ),
+            (
+                "transcript-without-words",
+                np.ones(160, dtype=np.float32),
+                1.0,
+                True,
+                Recognition("orphan", ()),
+                (),
+            ),
+            (
+                "aligner-failure",
+                np.ones(160, dtype=np.float32),
+                1.0,
+                True,
+                Recognition("hello", ("hello",)),
+                ClipAnalysisError("align failed"),
+            ),
+            (
+                "aligner-different",
+                np.ones(160, dtype=np.float32),
+                1.0,
+                True,
+                Recognition("hello", ("hello",)),
+                (WordTiming("other", 0.1, 0.2),),
+            ),
+            (
+                "success",
+                np.ones(160, dtype=np.float32),
+                1.0,
+                True,
+                Recognition("hello", ("hello",)),
+                (word,),
+            ),
+        )
+        item = WorkItem(
+            0, "segment", "asset", "fingerprint", "wav", {"rate": 16, "frames": 16}, ""
+        )
+        for name, samples, duration, gate_result, recognition, alignment in cases:
+            with self.subTest(case=name):
+                case_item = WorkItem(
+                    item.index,
+                    item.segment_id,
+                    item.asset_id,
+                    item.fingerprint,
+                    item.format_id,
+                    {"rate": 1, "frames": int(duration)},
+                    item.path,
+                )
+                gate = Gate(gate_result)
+                recognizer = Recognizer(recognition)
+                aligner = Aligner(alignment)
+                pipeline = SimpleNamespace(
+                    gate=gate,
+                    recognizer=recognizer,
+                    aligner=aligner,
+                    max_clip_seconds=10.0,
+                )
+                actual_assessment, actual_result, _ = analyze_prepared_occurrence(
+                    case_item, pipeline, samples
+                )
+                expected_assessment, expected_result = analyze_clip(
+                    SegmentKey("local-corpus", case_item.segment_id),
+                    samples,
+                    duration,
+                    pipeline,
+                    lambda: False,
+                )
+                self.assertEqual(
+                    (
+                        actual_assessment.kind,
+                        actual_assessment.detail,
+                        actual_assessment.bounded_output,
+                    ),
+                    (
+                        expected_assessment.kind,
+                        expected_assessment.detail,
+                        expected_assessment.bounded_output,
+                    ),
+                )
+                self.assertEqual(actual_result, expected_result)
+                self.assertEqual(
+                    None
+                    if actual_result is None
+                    else [
+                        (part.text, part.start, part.end)
+                        for part in actual_result.words
+                    ],
+                    None
+                    if expected_result is None
+                    else [
+                        (part.text, part.start, part.end)
+                        for part in expected_result.words
+                    ],
+                )
+
+    def test_over_limit_occurrence_does_not_open_source(self) -> None:
+        item = WorkItem(
+            0, "segment", "asset", "fingerprint", "wav", {"rate": 1, "frames": 11}, ""
+        )
+        pipeline = SimpleNamespace(max_clip_seconds=10.0)
+        with patch("common.open_stable_source") as open_source:
+            record = analyze_occurrence(item, pipeline, verify_reference=True)
+        open_source.assert_not_called()
+        self.assertEqual(record["assessment_kind"], "not-assessed")
+        self.assertEqual(record["reference_checked"], 1)
+        self.assertEqual(record["reference_mismatches"], 0)
+
+    def test_repeated_sweep_configurations_are_labeled_and_summarized(self) -> None:
+        config = {
+            "prepare": "candidate",
+            "mode": "shared",
+            "workers": 8,
+            "intra_threads": 2,
+        }
+        rows_by_path = {
+            Path("first"): [
+                {
+                    "config_id": "same",
+                    "config": config,
+                    "wall_seconds": 4.0,
+                    "run_digest": "a",
+                }
+            ],
+            Path("second"): [
+                {
+                    "config_id": "same",
+                    "config": config,
+                    "wall_seconds": 5.0,
+                    "run_digest": "b",
+                }
+            ],
+        }
+        with patch("publish.read_jsonl", side_effect=lambda path: rows_by_path[path]):
+            rows = sweep_set(list(rows_by_path))
+        self.assertEqual(
+            [(row["repeat_index"], row["repeat_count"]) for row in rows],
+            [(1, 2), (2, 2)],
+        )
+        summary = repeat_summary(rows)
+        self.assertEqual(len(summary), 1)
+        self.assertEqual(summary[0]["config_id"], "same")
+        self.assertEqual(summary[0]["wall_seconds"], [4.0, 5.0])
+        self.assertAlmostEqual(
+            summary[0]["relative_spread_percent"], 22.222222, places=5
+        )
+
+    def test_repeated_sweep_runs_use_distinct_clip_output_paths(self) -> None:
+        raw = Path("runs.jsonl")
+        clips = Path("run.clips.jsonl")
+        self.assertEqual(_clip_output_path(raw, clips, "abc", 1, 1, False), clips)
+        self.assertEqual(
+            _clip_output_path(raw, clips, "abc", 2, 1, False),
+            Path("run.clips.repeat-2.jsonl"),
+        )
+        self.assertEqual(
+            _clip_output_path(raw, Path("run.clips.repeat-2.jsonl"), "abc", 2, 1, True),
+            Path("run.clips.repeat-2.jsonl"),
+        )
+
+    def test_reference_verification_publication_is_allowlisted_and_separate(
+        self,
+    ) -> None:
+        record = {
+            "config": {
+                "mode": "shared",
+                "workers": 12,
+                "intra_threads": 4,
+                "prepare": "candidate",
+            },
+            "clip_count": 320,
+            "reference_checked": 320,
+            "reference_mismatches": 0,
+            "run_digest": "0123456789abcdef",
+            "status": "completed",
+            "wall_seconds": 99.0,
+            "clips_file": "private/path",
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "verification.jsonl"
+            path.write_text(
+                "".join(json.dumps(record) + "\n" for _ in range(3)),
+                encoding="utf-8",
+            )
+            rows = reference_verification_rows(((path, "synthetic", 320),))
+        self.assertEqual(len(rows), 3)
+        self.assertEqual(
+            rows[0],
+            {
+                "dataset": "synthetic",
+                "mode": "shared",
+                "workers": 12,
+                "intra_threads": 4,
+                "prepare": "candidate",
+                "clip_count": 320,
+                "reference_checked": 320,
+                "reference_mismatches": 0,
+                "run_digest": "0123456789ab",
+                "status": "completed",
+            },
+        )
+        markdown = reference_verification_markdown(rows)
+        self.assertIn("reference_mismatches", markdown)
+        self.assertNotIn("wall_seconds", markdown)
+        self.assertNotIn("private/path", markdown)
+
+    def test_aggregate_speedups_use_production_sequential_t4_for_all_rows(
+        self,
+    ) -> None:
+        rows = aggregate.aggregate(
+            [
+                {
+                    "config_id": "candidate",
+                    "config": {
+                        "prepare": "candidate",
+                        "mode": "sequential",
+                        "workers": 1,
+                        "intra_threads": 4,
+                    },
+                    "wall_seconds": 5.0,
+                    "clips": [],
+                },
+                {
+                    "config_id": "production",
+                    "config": {
+                        "prepare": "production",
+                        "mode": "sequential",
+                        "workers": 1,
+                        "intra_threads": 4,
+                    },
+                    "wall_seconds": 10.0,
+                    "clips": [],
+                },
+            ]
+        )
+        self.assertEqual(rows[0]["speedup_vs_sequential_t4"], 2.0)
+        self.assertEqual(rows[1]["speedup_vs_sequential_t4"], 1.0)
+        self.assertEqual(
+            aggregate.SPEEDUP_BASELINE_HEADER,
+            "# Speedup baseline: production sequential, T=4",
+        )
+
+    def test_identity_differences_survive_publish_rounding(self) -> None:
+        self.assertEqual(
+            round_published({"max_timing_difference_seconds": 1e-9})[
+                "max_timing_difference_seconds"
+            ],
+            1e-9,
+        )
+
     def test_published_measurements_are_rounded_by_unit(self) -> None:
         value = {
             "wall_seconds": 1.23456,

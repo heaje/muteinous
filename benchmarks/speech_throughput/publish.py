@@ -7,6 +7,7 @@ import json
 import platform
 import re
 from pathlib import Path
+from statistics import median
 from typing import Any
 
 from aggregate import compare
@@ -30,6 +31,8 @@ PROFILE_SCALARS = (
     "signature_sha256",
     "harness_wall_seconds",
     "interpretation",
+    "reference_checked",
+    "reference_mismatches",
 )
 SCALING_FIELDS = (
     "clip_count",
@@ -107,6 +110,8 @@ def round_published(value: Any, field: str = "") -> Any:
         return [round_published(child, field) for child in value]
     if not isinstance(value, float):
         return value
+    if "difference" in field:
+        return float(f"{value:.12g}")
     if "seconds_per_audio_second" in field or "per_second_cost" in field:
         return round(value, 5)
     if "speedup" in field:
@@ -146,6 +151,7 @@ def sweep_row(row: dict[str, Any], baseline: float) -> dict[str, Any]:
     wall = row.get("wall_seconds")
     aborted = row.get("aborted", False)
     return {
+        "config_id": row.get("config_id"),
         "prepare": config.get("prepare", "production"),
         "mode": config.get("mode"),
         "workers": config.get("workers"),
@@ -191,6 +197,8 @@ def sweep_row(row: dict[str, Any], baseline: float) -> dict[str, Any]:
                 ),
             ).values()
         ),
+        "reference_checked": row.get("reference_checked", 0),
+        "reference_mismatches": row.get("reference_mismatches", 0),
     }
 
 
@@ -218,7 +226,116 @@ def sweep_set(
         ),
         None,
     )
-    return [sweep_row(row, baseline) for row in records]
+    rows = [sweep_row(row, baseline) for row in records]
+    counts: dict[str, int] = {}
+    for row in rows:
+        config_id = row.get("config_id")
+        if config_id is not None:
+            counts[config_id] = counts.get(config_id, 0) + 1
+    indexes: dict[str, int] = {}
+    for row in rows:
+        config_id = row.get("config_id")
+        row["repeat_count"] = counts.get(config_id, 1)
+        if config_id is not None:
+            indexes[config_id] = indexes.get(config_id, 0) + 1
+            row["repeat_index"] = indexes[config_id]
+        else:
+            row["repeat_index"] = 1
+    return rows
+
+
+def repeat_summary(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    grouped: dict[str, list[dict[str, Any]]] = {}
+    for row in rows:
+        config_id = row.get("config_id")
+        if config_id is not None and row["repeat_count"] > 1:
+            grouped.setdefault(config_id, []).append(row)
+    summary = []
+    for config_id, repeats in grouped.items():
+        walls = [row["wall_seconds"] for row in repeats]
+        measured_walls = [value for value in walls if isinstance(value, int | float)]
+        center = median(measured_walls) if measured_walls else None
+        summary.append(
+            {
+                "config_id": config_id,
+                "prepare": repeats[0]["prepare"],
+                "mode": repeats[0]["mode"],
+                "workers": repeats[0]["workers"],
+                "intra_threads": repeats[0]["intra_threads"],
+                "repeat_count": len(repeats),
+                "wall_seconds": walls,
+                "relative_spread_percent": (
+                    (max(measured_walls) - min(measured_walls)) / center * 100
+                    if center
+                    else None
+                ),
+            }
+        )
+    return summary
+
+
+REFERENCE_VERIFICATION_FIELDS = (
+    "dataset",
+    "mode",
+    "workers",
+    "intra_threads",
+    "prepare",
+    "clip_count",
+    "reference_checked",
+    "reference_mismatches",
+    "run_digest",
+    "status",
+)
+
+
+def reference_verification_rows(
+    inputs: tuple[tuple[Path, str, int], ...],
+) -> list[dict[str, Any]]:
+    """Build an allow-listed summary for reference-equivalence runs."""
+    rows: list[dict[str, Any]] = []
+    for path, dataset, expected_clip_count in inputs:
+        records = read_jsonl(path)
+        if len(records) != (1 if dataset == "real-full" else 3):
+            raise ValueError(f"Unexpected reference-verification run count: {dataset}")
+        for record in records:
+            config = record.get("config", {})
+            if (
+                record.get("clip_count") != expected_clip_count
+                or record.get("reference_checked") != expected_clip_count
+            ):
+                raise ValueError(
+                    f"Reference-verification coverage incomplete: {dataset}"
+                )
+            rows.append(
+                {
+                    "dataset": dataset,
+                    "mode": config.get("mode"),
+                    "workers": config.get("workers"),
+                    "intra_threads": config.get("intra_threads"),
+                    "prepare": config.get("prepare", "production"),
+                    "clip_count": record.get("clip_count"),
+                    "reference_checked": record.get("reference_checked"),
+                    "reference_mismatches": record.get("reference_mismatches"),
+                    "run_digest": record.get("run_digest", "")[:12] or None,
+                    "status": record.get("status", "unknown"),
+                }
+            )
+    return rows
+
+
+def reference_verification_markdown(rows: list[dict[str, Any]]) -> str:
+    columns = REFERENCE_VERIFICATION_FIELDS
+    lines = [
+        "# Reference verification",
+        "",
+        "| " + " | ".join(columns) + " |",
+        "| " + " | ".join("---" for _ in columns) + " |",
+    ]
+    lines.extend(
+        "| " + " | ".join(str(row.get(key, "")) for key in columns) + " |"
+        for row in rows
+    )
+    return "\n".join(lines) + "\n"
 
 
 def profile(value: dict[str, Any], overhead: dict[str, Any]) -> dict[str, Any]:
@@ -463,6 +580,10 @@ def markdown_table(title: str, rows: list[dict[str, Any]]) -> str:
         "assessment_count_total",
         "failures",
         "identity_statement",
+        "repeat_index",
+        "repeat_count",
+        "reference_checked",
+        "reference_mismatches",
     )
     lines = [
         f"# {title}",
@@ -479,6 +600,34 @@ def markdown_table(title: str, rows: list[dict[str, Any]]) -> str:
         + " |"
         for row in rows
     )
+    repeated = repeat_summary(rows)
+    if repeated:
+        lines.extend(
+            [
+                "",
+                "## Repeated configurations",
+                "",
+                "| config_id | prepare | mode | workers | intra_threads | wall_seconds | relative_spread_percent |",
+                "| --- | --- | --- | ---: | ---: | --- | ---: |",
+            ]
+        )
+        lines.extend(
+            "| "
+            + " | ".join(
+                str(row[key])
+                for key in (
+                    "config_id",
+                    "prepare",
+                    "mode",
+                    "workers",
+                    "intra_threads",
+                    "wall_seconds",
+                    "relative_spread_percent",
+                )
+            )
+            + " |"
+            for row in repeated
+        )
     return "\n".join(lines) + "\n"
 
 
@@ -499,15 +648,31 @@ def main() -> None:
     parser.add_argument("--resample-synthetic", type=Path, required=True)
     parser.add_argument("--batching-real", type=Path, required=True)
     parser.add_argument("--batching-synthetic", type=Path, required=True)
+    parser.add_argument("--reference-verification-synthetic", type=Path, required=True)
+    parser.add_argument(
+        "--reference-verification-real-sample", type=Path, required=True
+    )
+    parser.add_argument("--reference-verification-real-full", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--deny-list", type=Path)
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
 
+    verification_rows = reference_verification_rows(
+        (
+            (args.reference_verification_synthetic, "synthetic", 320),
+            (args.reference_verification_real_sample, "real-sample", 600),
+            (args.reference_verification_real_full, "real-full", 14380),
+        )
+    )
     real_rows = sweep_set(args.raw_real_production + args.raw_real_candidate)
     synthetic_rows = sweep_set(args.raw_synthetic)
     for label, rows in (("real", real_rows), ("synthetic", synthetic_rows)):
-        write(args.out / f"{label}-sweeps.json", rows, args.deny_list)
+        write(
+            args.out / f"{label}-sweeps.json",
+            {"measurements": rows, "repeat_summary": repeat_summary(rows)},
+            args.deny_list,
+        )
         text = markdown_table(f"{label.title()} sweeps", rows)
         assert_private(args.out / f"{label}-sweeps.md", text, args.deny_list)
         (args.out / f"{label}-sweeps.md").write_text(text, encoding="utf-8")
@@ -597,6 +762,18 @@ def main() -> None:
             (f"batching-{label}.json", getattr(args, f"batching_{label}"), "batching"),
         ):
             write(args.out / name, experiment(read_json(path), kind), args.deny_list)
+    write(
+        args.out / "reference-verification.json",
+        [select(row, REFERENCE_VERIFICATION_FIELDS) for row in verification_rows],
+        args.deny_list,
+    )
+    verification_md = reference_verification_markdown(verification_rows)
+    assert_private(
+        args.out / "reference-verification.md", verification_md, args.deny_list
+    )
+    (args.out / "reference-verification.md").write_text(
+        verification_md, encoding="utf-8"
+    )
     env = slim_env(full_records[0].get("environment", {}))
     env["os_family"] = platform.system()
     env["os_version"] = platform.release()

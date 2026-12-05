@@ -12,6 +12,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import psutil
 
 from muteinous.core.audio.resample import prepare_analysis_audio
@@ -160,218 +161,121 @@ def run_digest(records: list[dict[str, Any]]) -> str:
     return hashlib.sha256(payload).hexdigest()
 
 
-def analyze_occurrence(
-    item: WorkItem,
-    pipeline: Any,
-    *,
-    verify_reference: bool = False,
-    prepare_audio: Any = prepare_analysis_audio,
-) -> dict[str, Any]:
+def analyze_prepared_occurrence(
+    item: WorkItem, pipeline: Any, samples: Any
+) -> tuple[SpeechAssessment, Any, dict[str, float]]:
+    """Reimplement analyze_clip stage by stage to expose per-stage timings."""
     times = {
         key: 0.0 for key in ("read_verify", "prepare", "recognize", "align", "other")
     }
+    key = SegmentKey("local-corpus", item.segment_id)
     started = time.perf_counter()
-    hasher = SourceHasher()
-    fmt = next(value for value in AUDIO_FORMATS if value.id == item.format_id)
-    try:
-        path = source_path(Path(item.root), Path(item.asset_id))
-        with open_stable_source(path) as (stream, size):
-            reader = fmt.open(
-                stream, size, observe=hasher.update, cancelled=lambda: False
-            )
-            blocks = tuple(reader.blocks())
-            if hasher.bytes_read != size:
-                raise ValueError("Incomplete source fingerprint")
-        try:
-            source_path(Path(item.root), Path(item.asset_id))
-        except OSError:
-            assessment = SpeechAssessment(
-                SpeechAssessmentKind.STALE_SOURCE, "Source path changed"
-            )
-            result = None
-            times["read_verify"] = time.perf_counter() - started
-            return {
-                "index": item.index,
-                "duration": item.duration,
-                "assessment_kind": assessment.kind.value,
-                "detail": assessment.detail,
-                "bounded_output": assessment.bounded_output,
-                "transcript": None,
-                "words": [],
-                "stages": times,
-                "clip_digest": "",
-            }
-        if hasher.fingerprint() != item.fingerprint or asdict(reader.info) != item.pcm:
-            assessment = SpeechAssessment(
-                SpeechAssessmentKind.STALE_SOURCE, "Source evidence changed"
-            )
-            result = None
-            times["read_verify"] = time.perf_counter() - started
-        else:
-            times["read_verify"] = time.perf_counter() - started
-            started = time.perf_counter()
-            samples = prepare_audio(reader.info, blocks)
-            times["prepare"] = time.perf_counter() - started
-            started = time.perf_counter()
-            if item.duration > pipeline.max_clip_seconds:
-                assessment, result = analyze_clip(
-                    SegmentKey("local-corpus", item.segment_id),
-                    samples,
-                    item.duration,
-                    pipeline,
-                    lambda: False,
-                )
-                times["other"] += time.perf_counter() - started
-            elif not samples.any():
-                assessment, result = analyze_clip(
-                    SegmentKey("local-corpus", item.segment_id),
-                    samples,
-                    item.duration,
-                    pipeline,
-                    lambda: False,
-                )
-                times["other"] += time.perf_counter() - started
-            elif not pipeline.gate.has_speech(samples):
-                assessment, result = analyze_clip(
-                    SegmentKey("local-corpus", item.segment_id),
-                    samples,
-                    item.duration,
-                    pipeline,
-                    lambda: False,
-                )
-                times["other"] += time.perf_counter() - started
-            else:
-                times["other"] += time.perf_counter() - started
-                started = time.perf_counter()
-                try:
-                    recognition = pipeline.recognizer.recognize(samples, lambda: False)
-                    times["recognize"] = time.perf_counter() - started
-                    recognition_error = None
-                except ClipAnalysisError as error:
-                    recognition_error = error
-                    recognition = None
-                if recognition_error is not None:
-                    assessment, result = (
-                        SpeechAssessment(
-                            SpeechAssessmentKind.FAILED, str(recognition_error)
-                        ),
-                        None,
-                    )
-                else:
-                    started = time.perf_counter()
-                    bounded, was_bounded = bound_recognition(recognition, item.duration)
-                    times["other"] += time.perf_counter() - started
-                    if not bounded.words:
-                        started = time.perf_counter()
-                        if bounded.transcript:
-                            assessment, result = (
-                                SpeechAssessment(
-                                    SpeechAssessmentKind.FAILED,
-                                    "Recognizer returned transcript without recognized words",
-                                    was_bounded,
-                                ),
-                                None,
-                            )
-                        else:
-                            try:
-                                from muteinous.models.speech import SpeechAnalysisResult
-
-                                result = SpeechAnalysisResult(
-                                    SegmentKey("local-corpus", item.segment_id),
-                                    "",
-                                    (),
-                                    item.duration,
-                                )
-                                assessment = SpeechAssessment(
-                                    SpeechAssessmentKind.NO_SPEECH_RECOGNIZED,
-                                    bounded_output=was_bounded,
-                                )
-                            except ValueError as error:
-                                assessment, result = (
-                                    SpeechAssessment(
-                                        SpeechAssessmentKind.FAILED,
-                                        str(error),
-                                        was_bounded,
-                                    ),
-                                    None,
-                                )
-                        times["other"] += time.perf_counter() - started
-                    else:
-                        started = time.perf_counter()
-                        try:
-                            aligned = pipeline.aligner.align(
-                                samples, bounded.words, lambda: False
-                            )
-                        except ClipAnalysisError as error:
-                            aligned = None
-                            align_error = error
-                        else:
-                            align_error = None
-                        times["align"] = time.perf_counter() - started
-                        started = time.perf_counter()
-                        if align_error is not None:
-                            assessment, result = (
-                                SpeechAssessment(
-                                    SpeechAssessmentKind.FAILED,
-                                    str(align_error),
-                                    was_bounded,
-                                ),
-                                None,
-                            )
-                        elif tuple(word.text for word in aligned) != bounded.words:
-                            assessment, result = (
-                                SpeechAssessment(
-                                    SpeechAssessmentKind.FAILED,
-                                    "Aligner output words differ from recognition",
-                                    was_bounded,
-                                ),
-                                None,
-                            )
-                        else:
-                            try:
-                                from muteinous.models.speech import SpeechAnalysisResult
-
-                                result = SpeechAnalysisResult(
-                                    SegmentKey("local-corpus", item.segment_id),
-                                    bounded.transcript,
-                                    tuple(aligned),
-                                    item.duration,
-                                )
-                                assessment = SpeechAssessment(
-                                    SpeechAssessmentKind.SPEECH_RECOGNIZED,
-                                    bounded_output=was_bounded,
-                                )
-                            except (ValueError, TypeError) as error:
-                                assessment, result = (
-                                    SpeechAssessment(
-                                        SpeechAssessmentKind.FAILED,
-                                        str(error),
-                                        was_bounded,
-                                    ),
-                                    None,
-                                )
-                        times["other"] += time.perf_counter() - started
-                # Keep instrumentation faithful: the measured path delegates identical
-                # primitives in the same order; the reference call is used only to
-                # verify the first encountered clip's semantics, not to time work.
-                if verify_reference:
-                    reference = analyze_clip(
-                        SegmentKey("local-corpus", item.segment_id),
-                        samples,
-                        item.duration,
-                        pipeline,
-                        lambda: False,
-                    )
-                    if reference != (assessment, result):
-                        raise AssertionError(
-                            "Piecewise analysis differs from analyze_clip"
-                        )
-    except Exception as error:
-        assessment = SpeechAssessment(
-            SpeechAssessmentKind.FAILED, f"{type(error).__name__}: {error}"
+    if item.duration > pipeline.max_clip_seconds:
+        times["other"] = time.perf_counter() - started
+        return (
+            SpeechAssessment(
+                SpeechAssessmentKind.NOT_ASSESSED,
+                "Decoded duration exceeds the qualified clip limit",
+            ),
+            None,
+            times,
         )
-        result = None
-        times["read_verify"] = max(times["read_verify"], time.perf_counter() - started)
+    if not samples.any():
+        times["other"] = time.perf_counter() - started
+        return SpeechAssessment(SpeechAssessmentKind.SILENT), None, times
+    if not pipeline.gate.has_speech(samples):
+        times["other"] = time.perf_counter() - started
+        return SpeechAssessment(SpeechAssessmentKind.GATE_SKIPPED), None, times
+    times["other"] += time.perf_counter() - started
+    started = time.perf_counter()
+    try:
+        recognition = pipeline.recognizer.recognize(samples, lambda: False)
+    except ClipAnalysisError as error:
+        times["recognize"] = time.perf_counter() - started
+        return SpeechAssessment(SpeechAssessmentKind.FAILED, str(error)), None, times
+    times["recognize"] = time.perf_counter() - started
+    started = time.perf_counter()
+    bounded, was_bounded = bound_recognition(recognition, item.duration)
+    times["other"] += time.perf_counter() - started
+    if not bounded.words:
+        started = time.perf_counter()
+        if bounded.transcript:
+            assessment, result = (
+                SpeechAssessment(
+                    SpeechAssessmentKind.FAILED,
+                    "Recognizer returned transcript without recognized words",
+                    was_bounded,
+                ),
+                None,
+            )
+        else:
+            try:
+                from muteinous.models.speech import SpeechAnalysisResult
+
+                result = SpeechAnalysisResult(key, "", (), item.duration)
+                assessment = SpeechAssessment(
+                    SpeechAssessmentKind.NO_SPEECH_RECOGNIZED,
+                    bounded_output=was_bounded,
+                )
+            except ValueError as error:
+                assessment, result = (
+                    SpeechAssessment(
+                        SpeechAssessmentKind.FAILED, str(error), was_bounded
+                    ),
+                    None,
+                )
+        times["other"] += time.perf_counter() - started
+        return assessment, result, times
+
+    started = time.perf_counter()
+    try:
+        aligned = pipeline.aligner.align(samples, bounded.words, lambda: False)
+    except ClipAnalysisError as error:
+        times["align"] = time.perf_counter() - started
+        return (
+            SpeechAssessment(SpeechAssessmentKind.FAILED, str(error), was_bounded),
+            None,
+            times,
+        )
+    times["align"] = time.perf_counter() - started
+    started = time.perf_counter()
+    if tuple(word.text for word in aligned) != bounded.words:
+        assessment, result = (
+            SpeechAssessment(
+                SpeechAssessmentKind.FAILED,
+                "Aligner output words differ from recognition",
+                was_bounded,
+            ),
+            None,
+        )
+    else:
+        try:
+            from muteinous.models.speech import SpeechAnalysisResult
+
+            result = SpeechAnalysisResult(
+                key, bounded.transcript, tuple(aligned), item.duration
+            )
+            assessment = SpeechAssessment(
+                SpeechAssessmentKind.SPEECH_RECOGNIZED,
+                bounded_output=was_bounded,
+            )
+        except (ValueError, TypeError) as error:
+            assessment, result = (
+                SpeechAssessment(SpeechAssessmentKind.FAILED, str(error), was_bounded),
+                None,
+            )
+    times["other"] += time.perf_counter() - started
+    return assessment, result, times
+
+
+def _occurrence_record(
+    item: WorkItem,
+    assessment: SpeechAssessment,
+    result: Any,
+    times: dict[str, float],
+    reference_checked: int = 0,
+    reference_mismatches: int = 0,
+) -> dict[str, Any]:
     words = (
         []
         if result is None
@@ -390,9 +294,107 @@ def analyze_occurrence(
         "words": words,
         "stages": times,
         "clip_digest": "",
+        "reference_checked": reference_checked,
+        "reference_mismatches": reference_mismatches,
     }
     record["clip_digest"] = clip_digest(record)
     return record
+
+
+def analyze_occurrence(
+    item: WorkItem,
+    pipeline: Any,
+    *,
+    verify_reference: bool = False,
+    prepare_audio: Any = prepare_analysis_audio,
+) -> dict[str, Any]:
+    times = {
+        key: 0.0 for key in ("read_verify", "prepare", "recognize", "align", "other")
+    }
+    key = SegmentKey("local-corpus", item.segment_id)
+    if item.duration > pipeline.max_clip_seconds:
+        assessment = SpeechAssessment(
+            SpeechAssessmentKind.NOT_ASSESSED,
+            "Decoded duration exceeds the qualified clip limit",
+        )
+        result = None
+        checked = int(verify_reference)
+        mismatches = 0
+        if verify_reference:
+            reference = analyze_clip(
+                key,
+                np.empty(0, dtype=np.float32),
+                item.duration,
+                pipeline,
+                lambda: False,
+            )
+            mismatches = int(reference != (assessment, result))
+        return _occurrence_record(item, assessment, result, times, checked, mismatches)
+
+    started = time.perf_counter()
+    hasher = SourceHasher()
+    fmt = next(value for value in AUDIO_FORMATS if value.id == item.format_id)
+    checked = 0
+    mismatches = 0
+    try:
+        path = source_path(Path(item.root), Path(item.asset_id))
+        with open_stable_source(path) as (stream, size):
+            reader = fmt.open(
+                stream, size, observe=hasher.update, cancelled=lambda: False
+            )
+            blocks = tuple(reader.blocks())
+            if hasher.bytes_read != size:
+                raise ValueError("Incomplete source fingerprint")
+        try:
+            source_path(Path(item.root), Path(item.asset_id))
+        except OSError:
+            path_changed = True
+        else:
+            path_changed = False
+        if path_changed:
+            assessment = SpeechAssessment(
+                SpeechAssessmentKind.STALE_SOURCE, "Source path changed"
+            )
+            result = None
+            times["read_verify"] = time.perf_counter() - started
+        elif (
+            hasher.fingerprint() != item.fingerprint or asdict(reader.info) != item.pcm
+        ):
+            assessment = SpeechAssessment(
+                SpeechAssessmentKind.STALE_SOURCE, "Source evidence changed"
+            )
+            result = None
+            times["read_verify"] = time.perf_counter() - started
+        else:
+            times["read_verify"] = time.perf_counter() - started
+            started = time.perf_counter()
+            samples = prepare_audio(reader.info, blocks)
+            times["prepare"] = time.perf_counter() - started
+            assessment, result, analysis_times = analyze_prepared_occurrence(
+                item, pipeline, samples
+            )
+            for stage, elapsed in analysis_times.items():
+                times[stage] += elapsed
+            checked = int(verify_reference)
+            mismatches = 0
+            if verify_reference:
+                try:
+                    reference = analyze_clip(
+                        key, samples, item.duration, pipeline, lambda: False
+                    )
+                except Exception:
+                    mismatches = 1
+                else:
+                    mismatches = int(reference != (assessment, result))
+    except Exception as error:
+        assessment = SpeechAssessment(
+            SpeechAssessmentKind.FAILED, f"{type(error).__name__}: {error}"
+        )
+        result = None
+        times["read_verify"] = max(times["read_verify"], time.perf_counter() - started)
+        checked = 0
+        mismatches = 0
+    return _occurrence_record(item, assessment, result, times, checked, mismatches)
 
 
 def memory_projection(

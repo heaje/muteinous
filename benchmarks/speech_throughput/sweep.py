@@ -107,6 +107,8 @@ class ClipSink:
         self.stages: Counter[str] = Counter()
         self.assessments: Counter[str] = Counter()
         self.failed_count = 0
+        self.reference_checked = 0
+        self.reference_mismatches = 0
 
     def add(self, row: dict[str, Any]) -> None:
         row["clip_digest"] = clip_digest(row)
@@ -121,6 +123,8 @@ class ClipSink:
             self.count += 1
             self.stages.update(row["stages"])
             self.assessments[row["assessment_kind"]] += 1
+            self.reference_checked += row.get("reference_checked", 0)
+            self.reference_mismatches += row.get("reference_mismatches", 0)
             if self.count % 500 == 0:
                 print(f"completed {self.count} clips", file=sys.stderr, flush=True)
 
@@ -155,6 +159,7 @@ def _process_worker(
     threads: int,
     scratch: str,
     prepare: str,
+    verify_reference_all: bool,
 ) -> None:
     prepare_audio = preparation_function(prepare)
     started = time.perf_counter()
@@ -172,7 +177,12 @@ def _process_worker(
         if index is None:
             break
         busy_started = time.perf_counter()
-        row = analyze_occurrence(items[index], pipeline, prepare_audio=prepare_audio)
+        row = analyze_occurrence(
+            items[index],
+            pipeline,
+            verify_reference=verify_reference_all,
+            prepare_audio=prepare_audio,
+        )
         busy_seconds += time.perf_counter() - busy_started
         result_queue.put(("clip", row))
         stage_sums.update(row["stages"])
@@ -224,6 +234,28 @@ def select_preparation(
     return [{**config, "prepare": config.get("prepare", prepare)} for config in configs]
 
 
+def _clip_output_path(
+    raw: Path,
+    clips_out: Path | None,
+    config_id: str,
+    repeat_index: int,
+    config_count: int,
+    child: bool,
+) -> Path:
+    suffix = f".repeat-{repeat_index}" if repeat_index > 1 else ""
+    if clips_out is None:
+        return raw.with_name(f"{raw.stem}.{config_id}{suffix}.clips.jsonl")
+    if config_count == 1:
+        if child or repeat_index == 1:
+            return clips_out
+        return clips_out.with_name(
+            f"{clips_out.stem}.repeat-{repeat_index}{clips_out.suffix}"
+        )
+    return clips_out.with_name(
+        f"{clips_out.stem}.{config_id}{suffix}{clips_out.suffix}"
+    )
+
+
 def run_configuration(
     args: argparse.Namespace, config: dict[str, Any]
 ) -> dict[str, Any]:
@@ -259,6 +291,7 @@ def run_configuration(
                     config["intra_threads"],
                     str(args.out),
                     config["prepare"],
+                    args.verify_reference_all,
                 ),
             )
             for worker_id in range(workers)
@@ -337,6 +370,7 @@ def run_configuration(
                 row = analyze_occurrence(
                     items[index],
                     pipelines[worker_id],
+                    verify_reference=args.verify_reference_all,
                     prepare_audio=prepare_audio,
                 )
                 row["prepare"] = config["prepare"]
@@ -382,6 +416,8 @@ def run_configuration(
         "config": config,
         "signature_sha256": signature,
         "clip_count": sink.count,
+        "reference_checked": sink.reference_checked,
+        "reference_mismatches": sink.reference_mismatches,
         "audio_seconds": audio,
         "setup_seconds": max(setup_times, default=0.0),
         "worker_setup_seconds": setup_times,
@@ -438,37 +474,38 @@ def main() -> None:
     )
     parser.add_argument("--config")
     parser.add_argument("--_child", action="store_true")
+    parser.add_argument("--verify-reference-all", action="store_true")
     args = parser.parse_args()
     configs = load_configs(args.config, args.preset)
     if not args.config:
         configs = select_preparation(configs, args.prepare)
     args.raw.parent.mkdir(parents=True, exist_ok=True)
-    existing = (
-        {
+    repeat_numbers: Counter[str] = Counter()
+    if args.raw.exists():
+        repeat_numbers.update(
             row.get("config_id")
             for row in (
                 json.loads(line)
                 for line in args.raw.read_text(encoding="utf-8").splitlines()
+                if line.strip()
             )
-        }
-        if args.raw.exists()
-        else set()
-    )
+            if row.get("config_id") is not None
+        )
     for config in configs:
         config["prepare"] = config.get("prepare", "production")
         key = hashlib.sha256(json.dumps(config, sort_keys=True).encode()).hexdigest()[
             :12
         ]
-        if key in existing:
-            continue
-        if args.clips_out is None:
-            clips_path = args.raw.with_name(f"{args.raw.stem}.{key}.clips.jsonl")
-        elif len(configs) == 1:
-            clips_path = args.clips_out
-        else:
-            clips_path = args.clips_out.with_name(
-                f"{args.clips_out.stem}.{key}{args.clips_out.suffix}"
-            )
+        repeat_numbers[key] += 1
+        repeat_index = repeat_numbers[key]
+        clips_path = _clip_output_path(
+            args.raw,
+            args.clips_out,
+            key,
+            repeat_index,
+            len(configs),
+            args._child,
+        )
         try:
             memory_projection(
                 config["workers"],
@@ -507,6 +544,8 @@ def main() -> None:
                 json.dumps(config),
                 "--_child",
             ]
+            if args.verify_reference_all:
+                command.append("--verify-reference-all")
             if args.sample is not None:
                 sample_position = command.index("--seed")
                 command[sample_position:sample_position] = [

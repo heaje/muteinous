@@ -7,10 +7,11 @@ result identity, and exploratory batching.
 
 ## Requirements and privacy
 
-Use the repository's locked `.venv` (Python 3.14 with numpy, onnxruntime,
-sherpa-onnx and psutil) and an existing offline model root. Corpus synthesis
-requires Windows SAPI. Do not install dependencies or download models for this
-experiment. Real-installation runs pass `--root` to any scanned root; never
+Use the repository's locked `.venv` (Python 3.14 with numpy, onnxruntime and
+sherpa-onnx) and an existing offline model root. `psutil` is not a runtime
+dependency; the locked environment provides it only through the dev dependency
+group's `pytest-xdist[psutil]` extra. Corpus synthesis requires Windows SAPI. Do
+not install dependencies or download models for this experiment. Real-installation runs pass `--root` to any scanned root; never
 access or modify an installation. All raw output must live outside both the
 repository and input installation. Raw files may contain paths and transcripts
 and must remain local. Only `aggregate.py` output may be published. Never commit
@@ -22,20 +23,29 @@ From repository root in PowerShell:
 
 ```powershell
 .venv\Scripts\python.exe benchmarks\speech_throughput\corpus.py --out <scratch>\synthetic\corpus
-.venv\Scripts\python.exe benchmarks\speech_throughput\profile.py --root <WAV root> --models-root <models root> --out <scratch>\profile --sample 40 --seed 1 --threads 4
-.venv\Scripts\python.exe benchmarks\speech_throughput\profile.py --root <WAV root> --models-root <models root> --out <scratch>\profile-job --sample 40 --seed 1 --threads 4 --job-crosscheck
-.venv\Scripts\python.exe benchmarks\speech_throughput\prepare_scaling.py --root <WAV root> --out <scratch>\prepare-scaling.json --sample 40 --seed 1
-.venv\Scripts\python.exe benchmarks\speech_throughput\resample_candidate.py --root <WAV root> --models-root <models root> --out <scratch>\resample-candidate.json --sample 40 --seed 1 --threads 4
-.venv\Scripts\python.exe benchmarks\speech_throughput\job_overhead.py --root <WAV root> --models-root <models root> --out <scratch>\job-overhead.json --sample 120 --seed 1 --threads 4
-.venv\Scripts\python.exe benchmarks\speech_throughput\sweep.py --root <WAV root> --models-root <models root> --raw <scratch>\runs.jsonl --out <scratch>\children --preset threads-sweep --sample 40 --seed 1
-.venv\Scripts\python.exe benchmarks\speech_throughput\sweep.py --root <WAV root> --models-root <models root> --raw <scratch>\runs.jsonl --out <scratch>\children --preset concurrency-sweep --sample 40 --seed 1
-.venv\Scripts\python.exe benchmarks\speech_throughput\sweep.py --root <WAV root> --models-root <models root> --raw <scratch>\runs.jsonl --out <scratch>\children --preset shared-sweep --sample 40 --seed 1
-.venv\Scripts\python.exe benchmarks\speech_throughput\sweep.py --root <WAV root> --models-root <models root> --raw <scratch>\shared-wide.jsonl --out <scratch>\children --preset shared-wide --prepare production --sample 40 --seed 1
-.venv\Scripts\python.exe benchmarks\speech_throughput\sweep.py --root <WAV root> --models-root <models root> --raw <scratch>\shared-wide-candidate.jsonl --out <scratch>\children --preset shared-wide --prepare candidate --sample 40 --seed 1
-.venv\Scripts\python.exe benchmarks\speech_throughput\sweep.py --root <WAV root> --models-root <models root> --raw <scratch>\candidate-runs.jsonl --out <scratch>\children --preset candidate-threads-sweep --sample 40 --seed 1
-.venv\Scripts\python.exe benchmarks\speech_throughput\sweep.py --root <WAV root> --models-root <models root> --raw <scratch>\candidate-runs.jsonl --out <scratch>\children --preset candidate-concurrency-sweep --sample 40 --seed 1
-.venv\Scripts\python.exe benchmarks\speech_throughput\sweep.py --root <WAV root> --models-root <models root> --raw <scratch>\one-run.jsonl --out <scratch>\children --config <config.json> --clips-out <scratch>\one-run.clips.jsonl --sample 320
-.venv\Scripts\python.exe benchmarks\speech_throughput\batching.py --root <WAV root> --models-root <models root> --out <scratch>\batching.json --sample 24
+.venv\Scripts\python.exe benchmarks\speech_throughput\profile.py --root <real WAV root> --models-root <models root> --out <scratch>\profile-real --sample 600 --seed 1 --threads 4
+.venv\Scripts\python.exe benchmarks\speech_throughput\profile.py --root <synthetic WAV root> --models-root <models root> --out <scratch>\profile-synthetic --sample 200 --seed 1 --threads 4
+.venv\Scripts\python.exe benchmarks\speech_throughput\profile.py --root <real WAV root> --models-root <models root> --out <scratch>\profile-real-verified --sample 600 --seed 1 --threads 4 --verify-reference-all
+.venv\Scripts\python.exe benchmarks\speech_throughput\prepare_scaling.py --root <real WAV root> --out <scratch>\prepare-scaling-real.json --sample 600 --seed 1
+.venv\Scripts\python.exe benchmarks\speech_throughput\prepare_scaling.py --root <synthetic WAV root> --out <scratch>\prepare-scaling-synthetic.json --sample 200 --seed 1
+.venv\Scripts\python.exe benchmarks\speech_throughput\resample_candidate.py --root <real WAV root> --models-root <models root> --out <scratch>\resample-candidate-real.json --sample 600 --seed 1 --threads 4
+.venv\Scripts\python.exe benchmarks\speech_throughput\resample_candidate.py --root <synthetic WAV root> --models-root <models root> --out <scratch>\resample-candidate-synthetic.json --sample 200 --seed 1 --threads 4
+.venv\Scripts\python.exe benchmarks\speech_throughput\job_overhead.py --root <real WAV root> --models-root <models root> --out <scratch>\job-overhead-real.json --sample 300 --seed 1 --threads 4
+.venv\Scripts\python.exe benchmarks\speech_throughput\job_overhead.py --root <synthetic WAV root> --models-root <models root> --out <scratch>\job-overhead-synthetic.json --sample 120 --seed 1 --threads 4
+.venv\Scripts\python.exe benchmarks\speech_throughput\sweep.py --root <real WAV root> --models-root <models root> --raw <scratch>\real-runs.jsonl --out <scratch>\children --preset threads-sweep --sample 600 --seed 1
+.venv\Scripts\python.exe benchmarks\speech_throughput\sweep.py --root <real WAV root> --models-root <models root> --raw <scratch>\real-runs.jsonl --out <scratch>\children --preset concurrency-sweep --sample 600 --seed 1
+.venv\Scripts\python.exe benchmarks\speech_throughput\sweep.py --root <real WAV root> --models-root <models root> --raw <scratch>\real-runs.jsonl --out <scratch>\children --preset shared-sweep --sample 600 --seed 1
+.venv\Scripts\python.exe benchmarks\speech_throughput\sweep.py --root <real WAV root> --models-root <models root> --raw <scratch>\real-candidate-runs.jsonl --out <scratch>\children --preset candidate-threads-sweep --prepare candidate --sample 600 --seed 1
+.venv\Scripts\python.exe benchmarks\speech_throughput\sweep.py --root <real WAV root> --models-root <models root> --raw <scratch>\real-candidate-runs.jsonl --out <scratch>\children --preset candidate-concurrency-sweep --prepare candidate --sample 600 --seed 1
+.venv\Scripts\python.exe benchmarks\speech_throughput\sweep.py --root <real WAV root> --models-root <models root> --raw <scratch>\shared-wide-candidate.jsonl --out <scratch>\children --preset shared-wide --prepare candidate --sample 600 --seed 1
+.venv\Scripts\python.exe benchmarks\speech_throughput\sweep.py --root <synthetic WAV root> --models-root <models root> --raw <scratch>\synthetic-runs.jsonl --out <scratch>\children --preset threads-sweep --sample 200 --seed 1
+.venv\Scripts\python.exe benchmarks\speech_throughput\sweep.py --root <synthetic WAV root> --models-root <models root> --raw <scratch>\synthetic-runs.jsonl --out <scratch>\children --preset concurrency-sweep --sample 200 --seed 1
+.venv\Scripts\python.exe benchmarks\speech_throughput\sweep.py --root <synthetic WAV root> --models-root <models root> --raw <scratch>\synthetic-runs.jsonl --out <scratch>\children --preset shared-sweep --sample 200 --seed 1
+.venv\Scripts\python.exe benchmarks\speech_throughput\sweep.py --root <synthetic WAV root> --models-root <models root> --raw <scratch>\synthetic-candidate-runs.jsonl --out <scratch>\children --preset candidate-threads-sweep --prepare candidate --sample 200 --seed 1
+.venv\Scripts\python.exe benchmarks\speech_throughput\sweep.py --root <synthetic WAV root> --models-root <models root> --raw <scratch>\synthetic-candidate-runs.jsonl --out <scratch>\children --preset candidate-concurrency-sweep --prepare candidate --sample 200 --seed 1
+.venv\Scripts\python.exe benchmarks\speech_throughput\sweep.py --root <real WAV root> --models-root <models root> --raw <scratch>\full-runs.jsonl --out <scratch>\children --config <full-run-config.json>
+.venv\Scripts\python.exe benchmarks\speech_throughput\sweep.py --root <synthetic WAV root> --models-root <models root> --raw <scratch>\one-run.jsonl --out <scratch>\children --config <config.json> --clips-out <scratch>\one-run.clips.jsonl --sample 320
+.venv\Scripts\python.exe benchmarks\speech_throughput\batching.py --root <WAV root> --models-root <models root> --out <scratch>\batching.json --sample 24 --seed 1
 .venv\Scripts\python.exe benchmarks\speech_throughput\aggregate.py aggregate --raw <scratch>\runs.jsonl --out <publishable>\aggregate.json --check-no-identifiers --deny-list <local deny list>
 .venv\Scripts\python.exe benchmarks\speech_throughput\aggregate.py compare --baseline <baseline run JSON> --other <other run JSON>
 .venv\Scripts\python.exe benchmarks\speech_throughput\aggregate.py compare --baseline <runs.jsonl> --baseline-index <index> --other <runs.jsonl> --other-index <index>
@@ -44,6 +54,17 @@ From repository root in PowerShell:
 .venv\Scripts\python.exe -m ruff check benchmarks/speech_throughput
 .venv\Scripts\python.exe -m ruff format --check benchmarks/speech_throughput
 ```
+
+The retained real sweeps use 600 clips with seed 1. The generated synthetic
+corpus contains 320 clips; retained synthetic sweeps use a 200-clip sample with
+seed 1. `prepare_scaling.py` and `resample_candidate.py` use those same
+real/synthetic sample sizes. Retained job-overhead runs use 300 real clips and
+120 synthetic clips. Full-installation runs omit `--sample` and process all
+14,380 clips. `--verify-reference-all` is optional and defaults off; on
+`profile.py` or `sweep.py`, it compares every clip with production
+`analyze_clip`. The comparison runs after the harness result is captured: it is
+excluded from stage timings, but included in the overall wall time, so verified
+runs are for equivalence checking, not timing.
 
 For one custom configuration, write its JSON to a local file and pass that file
 to `sweep.py --config <config.json>` (inline JSON is also accepted). The
@@ -103,8 +124,9 @@ examples (without `--sample`, so all discovered clips are used):
 
 Pass either file with `--config <config.json> --clips-out <path>`.
 Sweep configs accept `prepare: production` (default) or `prepare: candidate`.
-The candidate is benchmark-only and uses the phase-table resampler prototype;
-the candidate presets vary only preparation-compatible configurations.
+The candidate is benchmark-only and substitutes only the phase-table resampling
+step; decoding, mono mixing and the rest of preparation remain production
+behavior. Candidate presets vary only preparation-compatible configurations.
 
 ## Method and limitations
 
@@ -124,10 +146,16 @@ submits the selected clips through the production scan and speech-job path and
 reports the pipeline-factory and validation timings, remaining job-path time,
 and comparisons with both harness stage sum and full harness wall time.
 
+`analyze_occurrence` reimplements `analyze_clip`'s control flow stage by stage so
+the harness can report separate timings. Equivalence is covered by the
+controlled fake-pipeline unit test and can be checked on every measured clip
+with `--verify-reference-all`.
+
 `prepare_scaling.py` compares sequential preparation, thread pools, and spawned
 process pools. Threads reuse preloaded source blocks; process workers read their
 own selected clips, so process wall time includes startup, I/O, and output
-transfer. Outputs are compared bit-for-bit against sequential preparation.
+transfer. CPU time combines the parent delta with each worker's measured CPU
+delta once. Outputs are compared bit-for-bit against sequential preparation.
 
 `resample_candidate.py` tests a benchmark-only phase-table variant of the
 production Kaiser-windowed sinc resampler. It reports synthetic rate/duration

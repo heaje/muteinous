@@ -12,7 +12,7 @@ from typing import Any
 
 import numpy as np
 import psutil
-from common import WorkItem, sampled, scan_root
+from common import WorkItem, cpu_time_delta, sampled, scan_root
 
 from muteinous.core.audio.resample import prepare_analysis_audio
 from muteinous.infrastructure.sources.fingerprints import open_stable_source
@@ -30,30 +30,32 @@ def _read_blocks(item: WorkItem) -> tuple[Any, tuple[bytes, ...]]:
         return reader.info, tuple(reader.blocks())
 
 
-def _prepare_process(item: WorkItem) -> tuple[int, np.ndarray]:
+def _prepare_process(item: WorkItem) -> tuple[int, np.ndarray, float]:
+    process = psutil.Process()
+    before = process.cpu_times()
     info, blocks = _read_blocks(item)
-    return item.index, prepare_analysis_audio(info, blocks)
+    output = prepare_analysis_audio(info, blocks)
+    after = process.cpu_times()
+    cpu_seconds = cpu_time_delta(
+        (before.user, before.system), (after.user, after.system)
+    )
+    return item.index, output, cpu_seconds
 
 
-def _tree_cpu_seconds() -> float:
-    root = psutil.Process()
-    processes = [root, *root.children(recursive=True)]
-    total = 0.0
-    for process in processes:
-        try:
-            times = process.cpu_times()
-            total += times.user + times.system
-        except psutil.Error:
-            continue
-    return total
+def _total_cpu_seconds(
+    mode: str, parent_cpu_seconds: float, worker_reports: list[float]
+) -> float:
+    """Combine parent CPU with worker reports without recounting child processes."""
+    return parent_cpu_seconds + (sum(worker_reports) if mode == "processes" else 0.0)
 
 
 def _same_outputs(
-    expected: dict[int, np.ndarray], actual: list[tuple[int, np.ndarray]]
+    expected: dict[int, np.ndarray],
+    actual: list[tuple[int, np.ndarray] | tuple[int, np.ndarray, float]],
 ) -> bool:
     return len(expected) == len(actual) and all(
         index in expected and np.array_equal(expected[index], values)
-        for index, values in actual
+        for index, values, *_ in actual
     )
 
 
@@ -64,9 +66,11 @@ def _measure(
     decoded: dict[int, tuple[Any, tuple[bytes, ...]]],
     reference: dict[int, np.ndarray],
 ) -> dict[str, Any]:
-    before_cpu = _tree_cpu_seconds()
+    process = psutil.Process()
+    before_times = process.cpu_times()
+    before_cpu = (before_times.user, before_times.system)
     started = time.perf_counter()
-    worker_cpu_seconds = 0.0
+    worker_reports: list[float] = []
     if name == "sequential":
         outputs = [
             (item.index, prepare_analysis_audio(*decoded[item.index])) for item in items
@@ -87,19 +91,18 @@ def _measure(
             workers,
             mp_context=__import__("multiprocessing").get_context("spawn"),
         ) as pool:
-            outputs = list(pool.map(_prepare_process, items))
-            for process in pool._processes.values():
-                try:
-                    times = psutil.Process(process.pid).cpu_times()
-                    worker_cpu_seconds += times.user + times.system
-                except OSError, psutil.Error, AttributeError:
-                    continue
+            process_outputs = list(pool.map(_prepare_process, items))
+            outputs = [(index, values) for index, values, _ in process_outputs]
+            worker_reports = [cpu_seconds for _, _, cpu_seconds in process_outputs]
+            after_times = process.cpu_times()
             wall = time.perf_counter() - started
-            after_cpu = _tree_cpu_seconds()
     if name != "processes":
+        after_times = process.cpu_times()
         wall = time.perf_counter() - started
-        after_cpu = _tree_cpu_seconds()
-    cpu_seconds = max(0.0, after_cpu - before_cpu) + worker_cpu_seconds
+    parent_cpu_seconds = cpu_time_delta(
+        before_cpu, (after_times.user, after_times.system)
+    )
+    cpu_seconds = _total_cpu_seconds(name, parent_cpu_seconds, worker_reports)
     return {
         "mode": name,
         "workers": workers,

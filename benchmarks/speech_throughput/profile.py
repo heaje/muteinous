@@ -220,6 +220,7 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--threads", type=int, default=4)
     parser.add_argument("--job-crosscheck", action="store_true")
+    parser.add_argument("--verify-reference-all", action="store_true")
     args = parser.parse_args()
     items, _ = scan_root(args.root)
     selected = sampled(items, args.sample, args.seed)
@@ -230,7 +231,9 @@ def main() -> None:
     records = []
     with raw.open("w", encoding="utf-8", newline="\n") as stream:
         for index, item in enumerate(selected):
-            record = analyze_occurrence(item, pipeline, verify_reference=index == 0)
+            record = analyze_occurrence(
+                item, pipeline, verify_reference=args.verify_reference_all
+            )
             record["path"] = item.path
             records.append(record)
             stream.write(json.dumps(record, ensure_ascii=False, allow_nan=False) + "\n")
@@ -310,6 +313,8 @@ def main() -> None:
     summary = {
         "signature_sha256": plan.signature.sha256,
         "clip_count": len(records),
+        "reference_checked": sum(row["reference_checked"] for row in records),
+        "reference_mismatches": sum(row["reference_mismatches"] for row in records),
         "audio_seconds": audio,
         "wall_seconds": wall,
         "stages": stage_summary,

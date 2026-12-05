@@ -10,6 +10,8 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+SPEEDUP_BASELINE_HEADER = "# Speedup baseline: production sequential, T=4"
+
 
 def compare(baseline: dict[str, Any], other: dict[str, Any]) -> dict[str, Any]:
     if (
@@ -137,16 +139,20 @@ def compare_streams(
 
 
 def aggregate(lines: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    baselines = {
-        row.get("config", {}).get("prepare", "production"): row
-        for row in lines
-        if row.get("config", {}).get("mode") == "sequential"
-        and row.get("config", {}).get("intra_threads") == 4
-    }
+    baseline = next(
+        (
+            row
+            for row in lines
+            if row.get("config", {}).get("prepare", "production") == "production"
+            and row.get("config", {}).get("mode") == "sequential"
+            and row.get("config", {}).get("intra_threads") == 4
+            and not row.get("aborted")
+        ),
+        None,
+    )
     output = []
     for row in lines:
         prepare = row.get("config", {}).get("prepare", "production")
-        baseline = baselines.get(prepare)
         identity = None if baseline is None else compare(baseline, row)
         output.append(
             {
@@ -223,7 +229,14 @@ def main() -> None:
         md.append(
             f"| {row['config_id']} | {row['mode']} | {row['workers']} | {row['intra_threads']} | {row['prepare']} | {row['wall_seconds']} | {row['rtf']} | {row['speedup_vs_sequential_t4']} | {row['peak_working_set_bytes']} |"
         )
-    args.out.with_suffix(".md").write_text("\n".join(md) + "\n", encoding="utf-8")
+    header = SPEEDUP_BASELINE_HEADER + "\n\n"
+    md[0] = (
+        "| Config | Mode | Workers | Threads | Prepare | Wall s | RTF | "
+        "Speedup vs production sequential T=4 | Peak bytes |"
+    )
+    args.out.with_suffix(".md").write_text(
+        header + "\n".join(md) + "\n", encoding="utf-8"
+    )
 
 
 def _read_run(path: Path) -> dict[str, Any]:
