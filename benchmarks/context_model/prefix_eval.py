@@ -253,6 +253,16 @@ def _metrics(items, candidate, reference, threshold):
     c = sum(x and not y for x, y in zip(cand_dec, ref_dec))
     n = b + c
     p = min(1.0, 2 * sum(math.comb(n, k) for k in range(min(b, c) + 1)) / (2 ** n)) if n else 1.0
+    flip_items = []
+    for row, candidate_decision, reference_decision in zip(items, cand_dec, ref_dec):
+        if candidate_decision != reference_decision:
+            item_id = row["id"]
+            flip_items.append({
+                "item_id": item_id,
+                "logit_yes_delta": candidate[item_id]["logit_yes"] - reference[item_id]["logit_yes"],
+                "logit_no_delta": candidate[item_id]["logit_no"] - reference[item_id]["logit_no"],
+                "p_censor_delta": candidate[item_id]["p_censor"] - reference[item_id]["p_censor"],
+            })
     def accuracy(scores):
         by_cat = defaultdict(list)
         correct = []
@@ -267,9 +277,38 @@ def _metrics(items, candidate, reference, threshold):
         "count": len(items),
         "deltas": {k: {"max": max(v, default=0.0), "mean": statistics.mean(v) if v else 0.0}
                    for k, v in deltas.items()},
+        "n_nonzero_delta": {
+            k: sum(value != 0.0 for value in values) for k, values in deltas.items()
+        },
+        "n_items_nonzero_delta": sum(
+            any(candidate[row["id"]][key] != reference[row["id"]][key] for key in keys)
+            for row in items
+        ),
         "flips": {"censor_to_keep": b, "keep_to_censor": c, "mcnemar_b": b,
-                  "mcnemar_c": c, "mcnemar_exact_p": p},
+                  "mcnemar_c": c, "mcnemar_exact_p": p, "items": flip_items},
         "accuracy_prefix": accuracy(candidate), "accuracy_reference": accuracy(reference),
+    }
+
+
+def _score_equivalence_rows(runner, rows, encoded, exact_by_id):
+    """Score each row on the prefix path iff its own boundary is exact."""
+    candidate = {}
+    n_prefix_path = 0
+    n_fallback = 0
+    for row in rows:
+        exact = exact_by_id[row["id"]]
+        result = runner.score_ids(encoded[row["id"]], fallback=not exact)
+        candidate[row["id"]] = result
+        if exact:
+            n_prefix_path += 1
+        else:
+            n_fallback += 1
+    if n_fallback and all(exact_by_id[row["id"]] for row in rows):
+        raise RuntimeError("prefix fallback occurred although all boundary checks passed")
+    return candidate, {
+        "n_items": len(rows),
+        "n_prefix_path": n_prefix_path,
+        "n_fallback": n_fallback,
     }
 
 
@@ -279,21 +318,21 @@ def run_equivalence(model, ep, *, iobinding=False, dev_only=False):
     rows = [r for r in corpus if r["id"] not in evalcore.FEW_SHOT]
     encoded = {}
     boundaries = {}
+    prefix = None
     for row in rows:
-        _, ids, prefix, exact = prefix_boundary(adapter, evalcore.build_messages(row, corpus))
+        _, ids, row_prefix, exact = prefix_boundary(adapter, evalcore.build_messages(row, corpus))
         encoded[row["id"]] = ids
-        if not exact:
-            boundaries[row["id"]] = False
-        elif not boundaries:
-            boundaries[row["id"]] = True
-        # Prefix format is invariant across scored item content.
-        if "prefix" not in boundaries:
-            boundaries["prefix"] = prefix
-        elif boundaries["prefix"] != prefix:
-            boundaries[row["id"]] = False
-    prefix = boundaries["prefix"]
+        boundaries[row["id"]] = exact
+        if exact:
+            if prefix is None:
+                prefix = row_prefix
+            elif prefix != row_prefix:
+                raise RuntimeError(f"exact prefix differs between items at {row['id']}")
+    if prefix is None:
+        raise RuntimeError("no exact prefix boundary found")
     runner = PrefixRunner(adapter, prefix, iobinding=iobinding)
     out = {}
+    reference_out = {}
     by_split = {}
     for split in (("dev",) if dev_only else ("dev", "test")):
         prior_test_env = os.environ.get("CONTEXT_EVAL_ALLOW_TEST")
@@ -306,27 +345,32 @@ def run_equivalence(model, ep, *, iobinding=False, dev_only=False):
                    if not j.get("error")}
         else:
             ref = {}
-        candidate = {}
+        candidate, path_counts = _score_equivalence_rows(
+            runner, selected, encoded, boundaries)
         for row in selected:
             messages = evalcore.build_messages(row, corpus)
             if ep == "cpu":
                 full = adapter.score(messages)
                 full["p_censor"] = _p_censor(full)
                 ref[row["id"]] = full
-            result = runner.score_ids(encoded[row["id"]], fallback=not boundaries.get(row["id"], False))
+            result = candidate[row["id"]]
             result["p_censor"] = _p_censor(result)
-            candidate[row["id"]] = result
-        by_split[split] = _metrics(selected, candidate, ref, ARMS[model])
+        by_split[split] = {**path_counts, **_metrics(selected, candidate, ref, ARMS[model])}
         out[split] = {r["id"]: candidate[r["id"]] for r in selected}
+        if ep == "cpu":
+            reference_out[split] = {r["id"]: ref[r["id"]] for r in selected}
         if split == "test":
             if prior_test_env is None:
                 os.environ.pop("CONTEXT_EVAL_ALLOW_TEST", None)
             else:
                 os.environ["CONTEXT_EVAL_ALLOW_TEST"] = prior_test_env
-    dest = ROOT / "runs" / "prefix" / f"{model}-{ep}" / ("iobinding" if iobinding else "host")
+    dest = ROOT / "runs" / "prefix-v2" / f"{model}-{ep}" / ("iobinding" if iobinding else "host")
     dest.mkdir(parents=True, exist_ok=True)
     for split in out:
         (dest / f"{split}.json").write_text(json.dumps(out[split], allow_nan=False), encoding="utf-8")
+        if ep == "cpu":
+            (dest / f"{split}-reference.json").write_text(
+                json.dumps(reference_out[split], allow_nan=False), encoding="utf-8")
     result = {"model": model, "ep": ep, "path": "iobinding" if iobinding else "host",
               "prefix_tokens": len(prefix),
               "prefix_compute_s": runner.compute_s, "by_split": by_split}
@@ -335,6 +379,11 @@ def run_equivalence(model, ep, *, iobinding=False, dev_only=False):
 
 
 def run_determinism(model, ep):
+    import random
+    import numpy as np
+    seed = 20261203
+    random.seed(seed)
+    np.random.seed(seed)
     corpus = evalcore.load_corpus()
     rows = [r for r in corpus if r["split"] == "dev" and r["id"] not in evalcore.FEW_SHOT]
     adapter = evalcore.make_adapter(model, "onnxruntime", ep)
@@ -356,8 +405,8 @@ def run_determinism(model, ep):
         return max((abs(x[i][k] - y[i][k]) for i in x for k in ("logit_yes", "logit_no")), default=0.0)
     result = {"repeat_max_abs_logit_delta": deltas(a, b),
               "reversed_order_max_abs_logit_delta": deltas(a, c),
-              "seed": 20261203}
-    dest = ROOT / "runs" / "prefix" / f"{model}-{ep}"
+              "seed": seed}
+    dest = ROOT / "runs" / "prefix-v2" / f"{model}-{ep}"
     dest.mkdir(parents=True, exist_ok=True)
     (dest / "determinism.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     return result
@@ -466,7 +515,7 @@ def main():
                                   "repeats": run_perf(model, args.ep, args.variant)}, separators=(",", ":")))
             except Exception as exc:
                 text = f"{type(exc).__name__}: {exc}"
-                dest = ROOT / "runs" / "prefix" / f"{model}-{args.ep}"
+                dest = ROOT / "runs" / "prefix-v2" / f"{model}-{args.ep}"
                 dest.mkdir(parents=True, exist_ok=True)
                 (dest / f"error-perf-{args.variant}.txt").write_text(text + "\n", encoding="utf-8")
                 print(f"{model} {args.ep} {args.variant}: {text}")

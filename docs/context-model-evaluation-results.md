@@ -1,21 +1,23 @@
 # Context-model evaluation results
 
-Status: completed research measurement for Issue #93, including the Wave 2 addendum and an aggregate-only real-dialogue spot check. This report recommends a starting point for a later, separate adoption decision; it does not adopt a model or approve production integration.
+Status: completed research measurement for Issue #93, including the Wave 2 addendum and an aggregate-only real-dialogue spot check. Phi-4-mini plain ORT with prefix reuse is the recommended starting point for a separate adoption decision; this report does not adopt a model or approve production integration.
 
 ## Summary and recommendation
 
-On TEST micro accuracy, Phi-4-mini is not significantly different from Qwen3.5-2B (+3.0 pp micro; paired two-sided 95% CI -1.2 to +7.4 pp; two-sided McNemar p=0.213), Qwen3.5-4B (+2.5 pp micro; paired two-sided 95% CI -0.9 to +6.0 pp; two-sided McNemar p=0.207), SmolLM3-3B (+2.1 pp micro; paired two-sided 95% CI -1.8 to +6.0 pp; two-sided McNemar p=0.362). The paired intervals for these positive micro differences include zero. SmolLM3's DEV macro was 75.3% at its selected threshold but 71.0% on TEST; Qwen3.5-0.8B fell from 73.5% to 68.8%. Both drops are consistent with selection optimism on a 156-item DEV set. Gemma 4 E4B is nominally significant at two-sided alpha=0.05 (p=0.015), not adjusted for eight comparisons.
+On TEST micro accuracy, Phi-4-mini is not significantly different from Qwen3.5-2B (+3.0 pp micro; paired two-sided 95% CI -1.2 to +7.4 pp; two-sided McNemar p=0.213), Qwen3.5-4B (+2.5 pp micro; paired two-sided 95% CI -0.9 to +6.0 pp; two-sided McNemar p=0.207), SmolLM3-3B (+2.1 pp micro; paired two-sided 95% CI -1.8 to +6.0 pp; two-sided McNemar p=0.362). The paired intervals for these positive micro differences include zero. SmolLM3's DEV macro was 75.3% at its selected threshold but 71.0% on TEST; Qwen3.5-0.8B fell from 73.5% to 68.8%. Both drops are consistent with selection optimism on a 156-item DEV set. Gemma 4 E4B has a nominal two-sided McNemar p=0.015 at alpha=0.05; this is one of eight unadjusted comparisons, and its paired micro-accuracy interval does not suggest a gain.
 
 Every one of the eight candidate alternatives fails at least one gate. Gemma 4 E4B's DEV-selected threshold of 0.05 yields 158 false censors on TEST among 192 keep items and a 6.21 GiB peak working set, exceeding the memory gate. The largest candidate gains do not alter the conclusion; adding the larger Wave 2 models did not change the outcome. Phi-4-mini's GenAI-route CPU p95 is 1.24 s; its plain-ORT CPU p95 is higher, and both exceed the 1 s ceiling. The main baseline DEV/TEST and CPU performance rows use GenAI; the plain-ORT Phi-4-mini result was added later, and the original baseline rows were not rescored.
 
-Exclamation/oath uses account for the largest share of Phi-4-mini's errors. Its exclamation accuracy is 39.3%; Qwen3.5-4B is 39.3%, SmolLM3-3B is 45.2%, and the best of the other eight arms is Qwen3.5-2B at 50.0%. The generated baseline error counts by subtype are listed below. Gemma 4 E4B reaches 86.9% exclamation accuracy while censoring 158 of 192 keep items, a near-always-censor pattern. Always-censor would score 242/434 = 55.8%; TEST is not label-balanced (242 censor / 192 keep). Animal is the lowest-accuracy subtype for Phi-4-mini, Aion 2.3B, and Qwen3.5-4B. Animal/idiom subtypes and paired examples are also unreliable; the best selected-threshold result is 4 of 30 fully correct pairs.
+Under the frozen protocol's gates, no arm meets “qualified-for-recommendation” as measured: Phi-4-mini itself fails the 1 s p95 gate on the full prompt on both CPU routes, and the offline-load gate is unverified for every arm. The recommended configuration (plain ORT with prefix reuse) is post hoc, so this recommendation is a conditional starting point, not a protocol qualification.
+
+The only real-data result is always-censor 87.1% > Phi-4-mini 81.7% > Aion 74.0% on one transcript and one labeller's labels. Phi-4-mini wrongly censors 48.7% of labelled keeps (27 labelled keeps; wide 22.5%–75.5% interval). Aion's full-prompt CPU p95 is marginally over the 1 s ceiling (mean 0.997 s; maximum 1.000149 s). Exclamation/oath uses account for the largest share of Phi-4-mini's errors. Its exclamation accuracy is 39.3%; Qwen3.5-4B is 39.3%, SmolLM3-3B is 45.2%, and, excluding the near-always-censor Gemma 4 E4B (86.9% accuracy while censoring 158 of 192 keep items), the best of the other eight arms is Qwen3.5-2B at 50.0%. Always-censor would score 242/434 = 55.8% on synthetic TEST (242 censor / 192 keep). Animal is the lowest-accuracy subtype for Phi-4-mini, Aion 2.3B, and Qwen3.5-4B. Animal/idiom subtypes and paired examples are also unreliable; the best selected-threshold result is 4 of 30 fully correct pairs.
 
 <!-- BEGIN MANAGED PHI-AION TRADEOFF -->
-The research recommends Phi-4-mini on plain ONNX Runtime with prefix reuse behind a thin judge interface (one small function: marked word plus context, returning censor or keep) as the starting point for a later, separate adoption decision. This research adopts nothing; adoption and integration remain a separate gate. On synthetic TEST, Phi-4-mini has higher macro accuracy than Aion (69.7% vs 66.4%), but this difference is not significant. In the private real-dialogue spot check, reweighted accuracy is 81.7% for Phi-4-mini vs 74.0% for Aion (overlapping Wilson intervals); Phi-4-mini is significantly better on the 96-item disagreement set (66 correct vs 30; exact two-sided McNemar p=0.000306, covering every discordant item among the 468 hits). With prefix reuse, both pass the 1 s CPU p95 gate (0.258 s vs 0.167 s). Aion remains the lighter alternative: CPU prefix peak working set is 2.429 GB vs 3.852 GB, and GPU per-process dedicated peak memory is 1855.9 MB vs 5528.5 MB. However, Aion keeps more items labelled censor in the real-dialogue sample, especially mild-profanity and deity items. Aion fails the synthetic false-keep gate on 211 deity/profanity-mild/profanity-strong censor items (72/211 = 34.1% vs Phi-4-mini 68/211 = 32.2%; difference +1.9 pp; one-sided 95% upper bound +6.5 pp). The combined ASR/aligner footprint was not measured and belongs to Issue #105; retain Aion as the lighter alternative if that combined footprint makes Phi-4-mini unacceptable and its miss rate is tolerable. On this profane novel always-censor outscored both models, so the judge's value depends on how many real keeps the material contains. False-keeps are safety-relevant: these are items that should be censored but were kept. These model-only results make no end-user memory-headroom claim.
+This research identifies Phi-4-mini on plain ONNX Runtime with prefix reuse behind a thin judge interface (one small function: marked word plus context, returning censor or keep) as the recommended starting point for a separate adoption decision. This research adopts nothing; adoption and integration remain a separate gate. On synthetic TEST, Phi-4-mini has higher macro accuracy than Aion (69.7% vs 66.4%), but this difference is not significant. In the private real-dialogue spot check, the only real-data result is always-censor 87.1% > Phi-4-mini 81.7% > Aion 74.0%; the model accuracy intervals overlap. Phi-4-mini is significantly better than Aion on one labeller's labels on the 96-item disagreement set (66 correct vs 30; exact two-sided McNemar p=0.000306, covering every discordant item among the 468 hits). With prefix reuse, both pass the 1 s CPU p95 gate (0.258 s vs 0.167 s); the recommendation relies on the CPU configuration, whose prefix/full decisions had maximum absolute difference 0 at the printed precision. GPU prefix/full comparisons show small half-precision differences that flip about 1–3% of near-threshold decisions, with accuracy changes within ±0.9 pp and no significant McNemar result. Aion remains the lighter alternative: CPU prefix peak working set is 2.429 GB vs 3.852 GB, and GPU per-process dedicated peak memory is 1855.9 MB vs 5528.5 MB. Aion fails the synthetic false-keep gate on 211 deity/profanity-mild/profanity-strong censor items (72/211 = 34.1% vs Phi-4-mini 68/211 = 32.2%; difference +1.9 pp; one-sided 95% upper bound +6.5 pp). The combined ASR/aligner footprint was not measured; retain Aion as the lighter alternative if that combined footprint makes Phi-4-mini unacceptable and its miss rate is tolerable. How much value a judge adds when always-censor is a strong baseline is an untested hypothesis, not a conclusion from this single spot check. False-keeps are safety-relevant: these are items that should be censored but were kept. These model-only results make no end-user memory-headroom claim.
 
 ### Options if the maintainer chooses
 
-- **Recommended starting point for a later adoption decision:** Phi-4-mini on plain ONNX Runtime with prefix reuse, behind a thin judge interface (one small function: marked word plus context, returning censor or keep). This research itself adopts nothing; adoption and integration remain a separate gate.
+- **Recommended starting point for a separate adoption decision:** Phi-4-mini on plain ONNX Runtime with prefix reuse, behind a thin judge interface (one small function: marked word plus context, returning censor or keep). This research itself adopts nothing; adoption and integration remain a separate gate.
 - Keep per-model prefix-cache code behind that interface: Phi-4-mini uses a declared float16 KV cache and no `position_ids`; Aion uses fused RoPE with implicit cached positions.
 - Retain Aion 2.3B as the lighter alternative if the unmeasured combined ASR/aligner footprint makes Phi-4-mini unacceptable and Aion's miss rate is tolerable.
 - **Untested idea:** try a stricter Aion threshold; it might reduce false-keeps at the cost of more false-censors. No threshold result is claimed.
@@ -24,20 +26,20 @@ Other tested models do not change the recommended starting point. SmolLM3-3B rem
 
 | Model | Pros | Cons / tradeoffs |
 | --- | --- | --- |
-| Phi-4-mini | Recommended starting point for a later adoption decision; higher synthetic TEST macro accuracy (69.7% vs 66.4%, not significant); higher real-dialogue reweighted accuracy (81.7% vs 74.0%) and wins the disagreement-set test (66/96 vs 30/96; p=0.000306); CPU prefix p95 0.258 s, under the 1 s gate. | Higher CPU prefix peak working set (3.852 GB), GPU per-process dedicated peak (5528.5 MB), and pinned model-file acquisition size (4.59 GiB); reweighted false-censor rate is 48.7% (22.5–75.5% CI), based on only 27 labelled keeps. |
+| Phi-4-mini | Recommended starting point for a separate adoption decision; higher synthetic TEST macro accuracy (69.7% vs 66.4%, not significant); real-dialogue reweighted accuracy 81.7% versus Aion 74.0%, but below always-censor at 87.1%; significantly better than Aion on one labeller's labels in the disagreement-set test (66/96 vs 30/96; p=0.000306); CPU prefix p95 0.258 s, under the 1 s gate. | Higher CPU prefix peak working set (3.852 GB), GPU per-process dedicated peak (5528.5 MB), and pinned model-file acquisition size (4.59 GiB); reweighted false-censor rate is 48.7% (22.5–75.5% CI), based on only 27 labelled keeps. |
 | Aion 2.3B | Lower CPU prefix peak working set (2.429 GB), GPU per-process dedicated peak (1855.9 MB), and pinned model-file acquisition size (1.22 GiB); CPU prefix p95 0.167 s, under the 1 s gate. | Lower synthetic TEST macro accuracy (66.4% vs 69.7%, not significant); lower real-dialogue reweighted accuracy (74.0% vs 81.7%); 26.9% reweighted false-keep rate and more misses of labelled censor items, especially mild-profanity and deity. |
 <!-- END MANAGED PHI-AION TRADEOFF -->
 
 | Candidate | TEST CPU micro / macro | TEST GPU micro / macro | False-keep gate | CPU p95 full / prefix (s) | GPU p95 full / prefix (s) | Peak working set CPU full / prefix; GPU full / prefix | Batching feasibility | Licence/source note |
 | --- | --- | --- | --- | ---: | ---: | --- | --- | --- |
-| Phi-4-mini | 67.7% / 69.7% | 68.0% / 69.6% | Baseline | 1.665 / 0.258 | 0.266 / 0.093 | 3.90 / 3.85; GPU 4.83 / 4.83 GiB | Feasible; right-padded and equal-length tested; max 1.130x | MIT conversion/base; official Microsoft conversion |
-| Aion 2.3B | 64.3% / 66.4% | 63.6% / 66.0% | Fail (72/211 = 34.1% vs 68/211 = 32.2%; +1.9 pp diff; +6.5 pp upper bound; 211 deity/mild/strong censor items) | 0.997 / 0.167 | 0.124 / 0.068 | 2.43 / 2.43; GPU 1.58 / 0.95 GiB | Not batchable (last-position-only logits); concurrent sessions are not batching | Microsoft MIT research screen; CPU forward pass succeeded |
+| Phi-4-mini | 67.7% / 69.7% | 67.5% / 69.2% | Baseline | 1.665 / 0.258 | 0.266 / 0.093 | 3.90 / 3.85; GPU 4.83 / 4.83 GiB | Feasible; right-padded and equal-length tested; max 1.130x | MIT conversion/base; official Microsoft conversion |
+| Aion 2.3B | 64.3% / 66.4% | 64.5% / 66.8% | Fail (72/211 = 34.1% vs 68/211 = 32.2%; +1.9 pp diff; +6.5 pp upper bound; 211 deity/mild/strong censor items) | 0.997 / 0.167 | 0.124 / 0.068 | 2.43 / 2.43; GPU 1.58 / 0.95 GiB | Not batchable (last-position-only logits); concurrent sessions are not batching | Microsoft MIT research screen; CPU forward pass succeeded |
 
-The compact table's Phi-4-mini full-prompt CPU p95 and prefix values are plain ORT; the original baseline p95 is from GenAI. Other candidates use plain ORT. The same-route latency comparison is reported below. Prefix reuse cut CPU p95 about 6x (5.953–6.445x) and GPU p95 about 2–4x (1.821–2.865x on the host path; 2.310–4.276x with IO-binding), with no decision changes; it brings Phi-4-mini and SmolLM3-3B under the 1 s CPU gate. The GPU addendum compares three WebGPU execution paths with their CPU counterparts on frozen thresholds. GPU batching was tested only and did not materially help; the CPU latency reduction came from prefix reuse. The GPU results provide separate accuracy, gate, performance, and determinism evidence; batching gave at most 1.13x (Phi-4-mini, batch 2), and Aion could not be batched. It does not establish behavior on other GPUs or platforms.
+The compact table's CPU and GPU p95 full/prefix values are means across the three prefix-experiment repeats; the original baseline p95 is from GenAI. Other candidates use plain ORT. Gate verdicts use maximum repeat p95, not these means. The same-route latency comparison is reported below. Prefix reuse cut CPU p95 about 6x (5.953–6.445x) and GPU p95 about 2–4x (1.821–2.865x on the host path; 2.310–4.276x with IO-binding), with CPU decisions unchanged (maximum absolute difference 0 at the printed precision). GPU prefix/full comparisons show small half-precision differences that flip about 1–3% of near-threshold decisions, with accuracy changes within ±0.9 pp and no significant McNemar result; the recommendation rests on the CPU configuration. It brings Phi-4-mini and SmolLM3-3B under the 1 s CPU gate. The GPU addendum compares three WebGPU execution paths with their CPU counterparts on frozen thresholds. GPU batching was tested only and did not materially help; the CPU latency reduction came from prefix reuse. The GPU results provide separate accuracy, gate, performance, and determinism evidence; batching gave at most 1.13x (Phi-4-mini, batch 2), and Aion could not be batched. It does not establish behavior on other GPUs or platforms.
 
 ## Method, scope, and reproducibility
 
-The scoring method followed the amended `issue-93-v3` protocol in [context-model-evaluation.md](context-model-evaluation.md): each model received one exact marked occurrence and bounded context using its supplied chat template; classification used the first-answer-token Yes/No logit comparison. Thresholds were selected on DEV using the protocol's category-macro accuracy objective and tie rule, then frozen before TEST scoring. A prediction with full-vocabulary Yes+No mass below 0.5 or a failed pass is unresolved and counted as an error; the supplied TEST results record no unresolved items.
+The scoring method followed the amended `issue-93-v3` protocol in [context-model-evaluation.md](context-model-evaluation.md): each model received one marked occurrence and bounded context in prompt formats hand-written to follow each model's published chat template; the rendered prompts were not mechanically compared with the pinned `chat_template` files. Classification used the first-answer-token Yes/No logit comparison. Thresholds were selected on DEV using the protocol's category-macro accuracy objective and tie rule, then frozen before TEST scoring. A prediction with full-vocabulary Yes+No mass below 0.5 or a failed pass is unresolved and counted as an error; the supplied TEST results record no unresolved items.
 
 The retained research code and compact artifacts are in the [context-model evaluation harness](../benchmarks/context_model/README.md).
 
@@ -50,7 +52,7 @@ The retained research code and compact artifacts are in the [context-model evalu
 - A post-TEST review corrected the gate calculation to match the frozen **macro-accuracy** estimand. This changes the Qwen3.5-2B accuracy-margin outcome from Pass to Fail. The correction changes gate interpretation, not prompts, thresholds, item classifications, or the reported micro-accuracy.
 - Reported ordinary accuracy intervals are two-sided 95% Wilson score confidence intervals. Paired gate comparisons use category-stratified item bootstrap, 10,000 resamples and seed `20261203`; the relevant gate quantities are explicitly one-sided 95% bounds. Exact paired McNemar tests are two-sided. These interval types are not interchangeable.
 - The separate false-keep gate is not the overall false-keep rate in the score tables: its scope is censor items in deity, mild profanity, and strong profanity, excluding ambiguous slurs. The paired-comparison JSON gives 211 in-scope censor items. The headline all-censor false-keep rates use 242 items, including the slur category.
-- Run records specify ONNX Runtime 1.32.0 and ONNX Runtime GenAI 0.20.0 for Phi-4-mini; NumPy 2.5.5, tokenizers 0.23.3 and Python 3.14.10. CPU-only Windows 11 (`10.0.26300`), AMD64 Family 26 Model 68, 24 logical CPUs and 32.0 GB RAM were recorded. OMP/ORT thread environment variables were unset for ordinary runs.
+- Run records specify ONNX Runtime 1.32.0 and ONNX Runtime GenAI 0.20.0 for Phi-4-mini; NumPy 2.5.5, tokenizers 0.23.3 and Python 3.14.10. CPU-only Windows 11 (`10.0.26300`), AMD64 Family 26 Model 68, 24 logical CPUs and 32.0 GB RAM were recorded. OMP/ORT thread environment variables were unset for ordinary runs; runtime default intra-op threading was used, but its actual thread count was not recorded.
 - The retained manifest lists 89 artifact files (21,335,045,940 bytes), all marked verified and none failed. Per-file sizes/hashes remain in the external evaluation manifest rather than being repeated here. Wheel hashes and a contemporaneous command log are unavailable in the inspected run records; exact measurement commands are documented in the [context-model benchmark README](../benchmarks/context_model/README.md).
 
 Initial maintainer agreement was 47/62 (75.8%); round-two agreement on 47 changed items was 32/47 (68.1%). These are review-agreement statistics, not independent ground-truth accuracy. The synthetic corpus remains author-drafted with maintainer review.
@@ -62,8 +64,9 @@ Initial maintainer agreement was 47/62 (75.8%); round-two agreement on 47 change
 - **Post-TEST gate correction:** the comparison was corrected to use the frozen macro-accuracy estimand; this changes Qwen3.5-2B's accuracy-gate verdict to Fail, without changing its scores or thresholds.
 - **Post hoc robustness checks:** the four protocol checks were originally not run. Coordinator-defined variants were later scored on DEV only for three GPU arms; the variants were not frozen in advance, the protocol did not define the paraphrases/truncation levels/metadata variants, and no other models were covered. The post hoc results and the absence of eligible DEV repeated-occurrence pairs are detailed below.
 - **No prefilter arm:** only model-alone arms were measured; the protocol's separate deterministic-prefilter-plus-model arm was not run.
+- **Prompt-template verification:** prompt formats were hand-written to follow each model's published chat template; rendered prompts were not mechanically compared with the pinned `chat_template` files, although the protocol requires reading `chat_template.jinja`.
 - **Unmeasured protocol metrics:** fixed input-length distribution, throughput at one and N threads, private bytes, and runtime/package disk footprint were not measured/reported; pinned model-file acquisition size is reported in the candidate provenance section. Exact measurement commands are documented in the [context-model benchmark README](../benchmarks/context_model/README.md); wheel hashes are unavailable. ROC/PR curves were not retained; only their AUC summaries are available. Min/median/max across repeats are available only for p95 latency (other latency/resource measures are not reported with repeat-wise min/median/max). No Pareto analysis was performed.
-- **SmolLM3 rendering:** the model's template supplied the non-thinking rendering; equivalent behavior across arms was not verified.
+- **SmolLM3 rendering:** the non-thinking prompt format was hand-written to follow its published chat template; the rendered prompt was not mechanically compared with the pinned `chat_template` file. Equivalent behavior across arms was not verified.
 - **Threshold-grid edge:** Gemma 4 E2B and Gemma 4 E4B selected the lower grid edge 0.05; those thresholds may reflect a boundary optimum rather than an interior optimum.
 
 ## Candidate provenance and screening
@@ -100,11 +103,11 @@ Wave 2 repository pins were resolved from the vendor/export repositories at down
 
 GiB uses 2^30 bytes. The Qwen3.5-4B manifest paths for its tokenizer files differ from the on-disk `base/` paths; both files' byte sizes match.
 
-For SmolLM3-3B, the non-thinking rendering used in the run was supplied by the model chat template; it was not an independently verified alternative prompt mode. The reports do not establish equivalent non-thinking behavior across models.
+For SmolLM3-3B, the non-thinking prompt format was hand-written to follow its published chat template; the rendered prompt was not mechanically compared with the pinned `chat_template` file. The reports do not establish equivalent non-thinking behavior across models.
 
 ## DEV and TEST results
 
-All numeric tables below are generated from the retained JSON scoring, performance, and determinism sources by a helper script retained with the external evaluation workspace. Micro accuracy is pooled item accuracy; macro accuracy is the mean of category accuracies and is the accuracy gate estimand.
+The table generators and checkers are not part of this repository. The committed `benchmarks/context_model/results/` files are the evidence; the commands documented in that harness README reproduce the underlying retained measurements where applicable. Micro accuracy is pooled item accuracy; macro accuracy is the mean of category accuracies and is the accuracy gate estimand.
 
 ## DEV scores at selected thresholds
 
@@ -251,17 +254,20 @@ All numeric tables below are generated from the retained JSON scoring, performan
 ## Selected-threshold TEST calibration and discrimination
 
 
+Confidence is the probability assigned to the threshold-chosen answer; an earlier version used max(p, 1-p), now corrected (only calibration rows changed).
+
+
 | Arm | ECE (10 bins) | Brier | Accuracy below 0.7 confidence | Flagged fraction | ROC-AUC | PR-AUC | Unresolved |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Phi-4-mini | 0.239 | 0.281 | 48.8% (n=43) | 9.9% | 0.759 | 0.812 | 0.0% |
-| Aion 2.3B | 0.064 | 0.222 | 55.5% (n=211) | 48.6% | 0.706 | 0.781 | 0.0% |
-| Qwen3.5-0.8B | 0.095 | 0.229 | 67.6% (n=420) | 96.8% | 0.740 | 0.747 | 0.0% |
-| Qwen3.5-2B | 0.261 | 0.338 | 92.0% (n=88) | 20.3% | 0.797 | 0.835 | 0.0% |
-| Gemma 4 E2B | 0.262 | 0.320 | 70.9% (n=55) | 12.7% | 0.738 | 0.802 | 0.0% |
+| Phi-4-mini | 0.262 | 0.281 | 56.2% (n=64) | 14.7% | 0.759 | 0.812 | 0.0% |
+| Aion 2.3B | 0.076 | 0.222 | 55.5% (n=211) | 48.6% | 0.706 | 0.781 | 0.0% |
+| Qwen3.5-0.8B | 0.101 | 0.229 | 67.6% (n=420) | 96.8% | 0.740 | 0.747 | 0.0% |
+| Qwen3.5-2B | 0.376 | 0.338 | 75.1% (n=213) | 49.1% | 0.797 | 0.835 | 0.0% |
+| Gemma 4 E2B | 0.301 | 0.320 | 58.3% (n=175) | 40.3% | 0.738 | 0.802 | 0.0% |
 | Ministral 3 3B | 0.223 | 0.274 | 55.9% (n=68) | 15.7% | 0.758 | 0.795 | 0.0% |
-| Qwen3.5-4B | 0.151 | 0.228 | 63.4% (n=93) | 21.4% | 0.777 | 0.822 | 0.0% |
-| Gemma 4 E4B | 0.161 | 0.265 | 51.0% (n=149) | 34.3% | 0.684 | 0.761 | 0.0% |
-| SmolLM3-3B | 0.223 | 0.254 | 64.7% (n=51) | 11.8% | 0.756 | 0.821 | 0.0% |
+| Qwen3.5-4B | 0.168 | 0.228 | 63.4% (n=93) | 21.4% | 0.777 | 0.822 | 0.0% |
+| Gemma 4 E4B | 0.194 | 0.265 | 50.5% (n=291) | 67.1% | 0.684 | 0.761 | 0.0% |
+| SmolLM3-3B | 0.224 | 0.254 | 62.1% (n=66) | 15.2% | 0.756 | 0.821 | 0.0% |
 
 
 
@@ -393,14 +399,15 @@ All numeric tables below are generated from the retained JSON scoring, performan
 | SmolLM3-3B | Stable on 20-item probe | Unverified: offline load was not recorded |
 
 
+The main performance summary's “worst” p95 is the maximum p95 across its three repeats; its 1 s gate uses that same maximum, as do the gate calculations in `score.py`.
 
 ## Comparisons, gates, and interpretation
 
-The paired comparison table separates micro accuracy from macro accuracy. Micro differences are descriptive and use two-sided 95% paired bootstrap CIs; the accuracy gate instead uses the one-sided 95% lower bound for the candidate-minus-baseline macro difference and passes only when that bound is at least -3.0 pp. The false-keep gate uses the one-sided 95% upper bound and passes only when it is at most +3.0 pp, for the restricted scope above. Qwen3.5-2B fails the macro gate after the estimand correction; its higher micro point estimate does not override that result. Qwen3.5-4B and SmolLM3-3B pass the macro margin but fail the false-keep margin and the 1.00 s p95 ceiling. Phi-4-mini is also above the p95 ceiling on both CPU routes: 1.24 s on GenAI and 1.68 s on plain ORT; the other CPU candidates' p95 values use plain ORT. Qwen3.5-4B also has unresolved conversion terms.
+The paired comparison table separates micro accuracy from macro accuracy. Micro differences are descriptive and use two-sided 95% paired bootstrap CIs; the accuracy gate instead uses the one-sided 95% lower bound for the candidate-minus-baseline macro difference and passes only when that bound is at least -3.0 pp. The false-keep gate uses the one-sided 95% upper bound and passes only when it is at most +3.0 pp, for the restricted scope above. Qwen3.5-2B fails the macro gate after the estimand correction; its higher micro point estimate does not override that result. Qwen3.5-4B and SmolLM3-3B pass the macro margin but fail the false-keep margin and the 1.00 s p95 ceiling. Phi-4-mini is also above the p95 ceiling on both CPU routes: 1.24 s on GenAI and 1.68 s on plain ORT (both from the dual-route comparison run); the other CPU candidates' p95 values use plain ORT. Qwen3.5-4B also has unresolved conversion terms.
 
-The protocol's memory gate is 6 GB (decimal); the performance data report working-set values in GiB. Gemma 4 E4B's 6.21 GiB is 6.67 GB and fails under either the 6 GB or 6 GiB reading. It is the only arm between 5.59 GiB (6 GB) and 6.44 GiB (6 GiB); all other arms are below the lower limit. The pagefile column reports MB, following the field's units in `perf-all.json`.
+The protocol's memory gate is 6 GB (decimal), equivalent to about 5.59 GiB; working-set measurements are reported in GiB. Gemma 4 E4B peaks at 6.21 GiB, exceeding a 6 GiB gate (about 6.44 GB) and, equivalently, 6.67 GB exceeds the protocol's 6 GB gate. The pagefile column reports MB, following the field's units in `perf-all.json`.
 
-Across the fixed 20-item DEV decision probe, no model changed any Yes/No decision between default runs or between one-thread and default runs at its chosen threshold. Qwen3.5-4B's maximum one-thread logit difference of 0.015625 also changed no decision at its chosen threshold. The generated table gives the individual per-model determinism and offline-load verdicts: offline execution was not separately documented, so the combined deterministic-and-loadable-offline gate remains unverified for every arm.
+Across the fixed 20-item DEV decision probe, no model changed any Yes/No decision in the reported comparisons. The 0/40 default-run flip count compares default-2 and default-3 separately with default-1 (2 × 20 items); the maximum default-run logit difference, by contrast, is computed across all three pairings (3 × 20 item-pairs). The 0/20 count compares the single-thread process with default-1. Qwen3.5-4B is decision-level stable on this probe despite a maximum one-thread logit difference of 0.015625. The generated table gives the individual per-model decision-stability and offline-load verdicts: offline execution was not separately documented, so the combined deterministic-and-loadable-offline gate remains unverified for every arm.
 
 Nothing is adopted by this research. The recommended starting point for a separate adoption decision is Phi-4-mini on plain ORT with prefix reuse behind a thin judge interface; Aion 2.3B remains the lighter alternative. No other tested model beat either on accuracy and speed together. SmolLM3-3B is a third data point, not a candidate unless the maintainer decides otherwise. The results do not establish a Pareto winner, and no Pareto analysis is claimed. A gate failure is a protocol outcome, not a general judgment of model quality.
 
@@ -422,6 +429,8 @@ Route agreement and gate status are derived from 156 DEV and 434 TEST scored ite
 
 The main performance table's Phi-4-mini row is the GenAI route. Against candidates measured with plain ORT, Phi-4-mini's same-route CPU p95 is the plain-ORT value shown here; GenAI is about 1.36x faster on Phi-4-mini by mean p95. The original baseline DEV/TEST rows were not rescored; records do not state why they used GenAI although the protocol made plain ORT primary and GenAI an additional Phi measurement.
 <!-- END MANAGED PHI ROUTE COMPARISON -->
+
+Both routes have maximum absolute difference 0 at the printed precision for Yes/No logits and p(censor) on all 590 items.
 
 ## GPU addendum (AMD Radeon RX 7900 XT, Windows)
 
@@ -548,7 +557,7 @@ The per-batch GPU sampler in right-padded runs appears to report adapter-level v
 
 ### Prefix reuse (cached prompt prefix)
 
-The fixed prefix (system instruction plus four few-shot turns) is computed once per process; its key/value cache is reused, and each item supplies only its own suffix tokens. The boundary is immediately after the opening token(s) of the final user turn, and the tokenized prefix must be an exact leading slice of the full prompt. Frozen thresholds were Aion 2.3B 0.40, Phi-4-mini 0.15, and SmolLM3-3B 0.75. All arms used plain ONNX Runtime (CPU EP or WebGPU EP as labeled). These CPU full-prompt latencies are not comparable to the main results' CPU table, where the Phi-4-mini baseline used the GenAI route; the CPU thread count was not recorded, and the cause of the higher plain-ORT latencies is unexplained.
+The fixed prefix (system instruction plus four few-shot turns) is computed once per process; its key/value cache is reused, and each item supplies only its own suffix tokens. The boundary is immediately after the opening token(s) of the final user turn, and the tokenized prefix must be an exact leading slice of the full prompt. Frozen thresholds were Aion 2.3B 0.40, Phi-4-mini 0.15, and SmolLM3-3B 0.75. All arms used plain ONNX Runtime (CPU EP or WebGPU EP as labeled).
 
 Boundary check (mean suffix length is over the split):
 
@@ -561,27 +570,29 @@ Boundary check (mean suffix length is over the split):
 | SmolLM3-3B | DEV | 368 | 57.449 | 0 |
 | SmolLM3-3B | TEST | 368 | 59.569 | 0 |
 
-Equivalence comparisons use the same frozen thresholds: GPU prefix against existing batch-1 GPU results; CPU prefix against full-prompt results in the same plain-ORT CPU environment. Delta columns are maximum / mean absolute changes; flips are censor→keep / keep→censor, followed by exact two-sided McNemar p. Accuracy and macro accuracy are prefix vs reference. CPU deltas are all exactly 0; GPU TEST deltas are exactly 0. On GPU DEV, exactly one item per model differs, with no decision flips. The TEST pass is an equivalence check against already-scored results, not a new evaluation.
+Correction: An earlier version of this section reported equivalence from a bookkeeping bug that sent almost every item through the full-prompt path; the numbers below replace it.
 
-| Model | EP / path | Split | n | max / mean ΔYes | max / mean ΔNo | max / mean Δp(censor) | Flips b/c; exact McNemar p | Accuracy prefix/reference | Macro prefix/reference |
-| --- | --- | --- | ---: | --- | --- | --- | --- | --- | --- |
-| Aion 2.3B | cpu | DEV | 156 | 0.000 / 0.000 | 0.000 / 0.000 | 0.000 / 0.000 | 0/0; 1.000 | 0.660256 / 0.660256 | 0.669452 / 0.669452 |
-| Aion 2.3B | cpu | TEST | 434 | 0.000 / 0.000 | 0.000 / 0.000 | 0.000 / 0.000 | 0/0; 1.000 | 0.642857 / 0.642857 | 0.663750 / 0.663750 |
-| Aion 2.3B | webgpu | DEV | 156 | 0.047 / 0.000 | 0.141 / 0.001 | 0.036 / 0.000 | 0/0; 1.000 | 0.641026 / 0.641026 | 0.651442 / 0.651442 |
-| Aion 2.3B | webgpu | TEST | 434 | 0.000 / 0.000 | 0.000 / 0.000 | 0.000 / 0.000 | 0/0; 1.000 | 0.635945 / 0.635945 | 0.660417 / 0.660417 |
-| Aion 2.3B | webgpu IO-binding | DEV | 156 | 0.047 / 0.000 | 0.141 / 0.001 | 0.036 / 0.000 | 0/0; 1.000 | 0.641026 / 0.641026 | 0.651442 / 0.651442 |
-| Phi-4-mini | cpu | DEV | 156 | 0.000 / 0.000 | 0.000 / 0.000 | 0.000 / 0.000 | 0/0; 1.000 | 0.685897 / 0.685897 | 0.696598 / 0.696598 |
-| Phi-4-mini | cpu | TEST | 434 | 0.000 / 0.000 | 0.000 / 0.000 | 0.000 / 0.000 | 0/0; 1.000 | 0.677419 / 0.677419 | 0.697014 / 0.697014 |
-| Phi-4-mini | webgpu | DEV | 156 | 0.162 / 0.001 | 0.092 / 0.001 | 0.002 / 0.000 | 0/0; 1.000 | 0.673077 / 0.673077 | 0.684534 / 0.684534 |
-| Phi-4-mini | webgpu | TEST | 434 | 0.000 / 0.000 | 0.000 / 0.000 | 0.000 / 0.000 | 0/0; 1.000 | 0.679724 / 0.679724 | 0.696181 / 0.696181 |
-| Phi-4-mini | webgpu IO-binding | DEV | 156 | 0.162 / 0.001 | 0.092 / 0.001 | 0.002 / 0.000 | 0/0; 1.000 | 0.673077 / 0.673077 | 0.684534 / 0.684534 |
-| SmolLM3-3B | cpu | DEV | 156 | 0.000 / 0.000 | 0.000 / 0.000 | 0.000 / 0.000 | 0/0; 1.000 | 0.750000 / 0.750000 | 0.753239 / 0.753239 |
-| SmolLM3-3B | cpu | TEST | 434 | 0.000 / 0.000 | 0.000 / 0.000 | 0.000 / 0.000 | 0/0; 1.000 | 0.698157 / 0.698157 | 0.709514 / 0.709514 |
-| SmolLM3-3B | webgpu | DEV | 156 | 0.156 / 0.001 | 0.062 / 0.000 | 0.001 / 0.000 | 0/0; 1.000 | 0.750000 / 0.750000 | 0.756045 / 0.756045 |
-| SmolLM3-3B | webgpu | TEST | 434 | 0.000 / 0.000 | 0.000 / 0.000 | 0.000 / 0.000 | 0/0; 1.000 | 0.705069 / 0.705069 | 0.715417 / 0.715417 |
-| SmolLM3-3B | webgpu IO-binding | DEV | 156 | 0.156 / 0.001 | 0.062 / 0.000 | 0.001 / 0.000 | 0/0; 1.000 | 0.750000 / 0.750000 | 0.756045 / 0.756045 |
+GPU reference: the existing scored batch-1 GPU results. CPU reference: a full-prompt forward pass in the same process. `CONTEXT_EVAL_ALLOW_TEST=1` was set in-process for this equivalence check; this is not a new evaluation, and no threshold or report was produced. All three models used the prefix path for every item (zero fallbacks). CPU prefix/full results are exact on DEV and TEST. GPU host results differ from the existing batch-1 GPU reference; IO-binding DEV matches the host path, and IO-binding TEST was not run.
 
-Repeat-run and reversed-item-order determinism were exact: maximum absolute logit difference 0 on CPU and WebGPU for each model.
+| Model | EP / path | Split | n | Prefix / fallback | max / mean ΔYes | max / mean ΔNo | max / mean Δp(censor) | Nonzero items | Flips b/c; exact McNemar p | Accuracy prefix/reference | Macro prefix/reference |
+| --- | --- | --- | ---: | ---: | --- | --- | --- | ---: | --- | --- | --- |
+| Aion 2.3B | cpu host | DEV | 156 | 156 / 0 | 0.000 / 0.000 | 0.000 / 0.000 | 0.000 / 0.000 | 0 | 0/0; 1.000 | 0.660256 / 0.660256 | 0.669452 / 0.669452 |
+| Aion 2.3B | cpu host | TEST | 434 | 434 / 0 | 0.000 / 0.000 | 0.000 / 0.000 | 0.000 / 0.000 | 0 | 0/0; 1.000 | 0.642857 / 0.642857 | 0.663750 / 0.663750 |
+| Aion 2.3B | webgpu host | DEV | 156 | 156 / 0 | 0.250 / 0.058 | 0.188 / 0.053 | 0.073 / 0.014 | 156 | 3/3; 1.000 | 0.653846 / 0.641026 | 0.665876 / 0.651442 |
+| Aion 2.3B | webgpu host | TEST | 434 | 434 / 0 | 0.297 / 0.063 | 0.266 / 0.056 | 0.074 / 0.015 | 429 | 5/7; 0.774 | 0.645161 / 0.635945 | 0.668403 / 0.660417 |
+| Aion 2.3B | webgpu iobinding | DEV | 156 | 156 / 0 | 0.250 / 0.058 | 0.188 / 0.053 | 0.073 / 0.014 | 156 | 3/3; 1.000 | 0.653846 / 0.641026 | 0.665876 / 0.651442 |
+| Phi-4-mini | cpu host | DEV | 156 | 156 / 0 | 0.000 / 0.000 | 0.000 / 0.000 | 0.000 / 0.000 | 0 | 0/0; 1.000 | 0.685897 / 0.685897 | 0.696598 / 0.696598 |
+| Phi-4-mini | cpu host | TEST | 434 | 434 / 0 | 0.000 / 0.000 | 0.000 / 0.000 | 0.000 / 0.000 | 0 | 0/0; 1.000 | 0.677419 / 0.677419 | 0.697014 / 0.697014 |
+| Phi-4-mini | webgpu host | DEV | 156 | 156 / 0 | 0.921 / 0.210 | 0.789 / 0.213 | 0.139 / 0.008 | 156 | 1/0; 1.000 | 0.679487 / 0.673077 | 0.690348 / 0.684534 |
+| Phi-4-mini | webgpu host | TEST | 434 | 434 / 0 | 0.803 / 0.197 | 0.810 / 0.200 | 0.100 / 0.008 | 434 | 2/2; 1.000 | 0.675115 / 0.679724 | 0.692014 / 0.696181 |
+| Phi-4-mini | webgpu iobinding | DEV | 156 | 156 / 0 | 0.921 / 0.210 | 0.789 / 0.213 | 0.139 / 0.008 | 156 | 1/0; 1.000 | 0.679487 / 0.673077 | 0.690348 / 0.684534 |
+| SmolLM3-3B | cpu host | DEV | 156 | 156 / 0 | 0.000 / 0.000 | 0.000 / 0.000 | 0.000 / 0.000 | 0 | 0/0; 1.000 | 0.750000 / 0.750000 | 0.753239 / 0.753239 |
+| SmolLM3-3B | cpu host | TEST | 434 | 434 / 0 | 0.000 / 0.000 | 0.000 / 0.000 | 0.000 / 0.000 | 0 | 0/0; 1.000 | 0.698157 / 0.698157 | 0.709514 / 0.709514 |
+| SmolLM3-3B | webgpu host | DEV | 156 | 156 / 0 | 0.922 / 0.192 | 0.688 / 0.172 | 0.153 / 0.013 | 155 | 2/0; 0.500 | 0.750000 / 0.750000 | 0.755609 / 0.756045 |
+| SmolLM3-3B | webgpu host | TEST | 434 | 434 / 0 | 1.219 / 0.204 | 1.188 / 0.186 | 0.164 / 0.019 | 433 | 5/5; 1.000 | 0.709677 / 0.705069 | 0.719236 / 0.715417 |
+| SmolLM3-3B | webgpu iobinding | DEV | 156 | 156 / 0 | 0.922 / 0.192 | 0.688 / 0.172 | 0.153 / 0.013 | 155 | 2/0; 0.500 | 0.750000 / 0.750000 | 0.755609 / 0.756045 |
+
+On TEST, the flipped-item counts were Aion 5 censor→keep / 7 keep→censor, Phi-4-mini 2/2, and SmolLM3-3B 5/5. McNemar p-values were 0.774, 1.000, and 1.000 respectively; none was significant. GPU TEST accuracy changes are within ±0.9 percentage points. All-EP repeat and reversed-order determinism were exact (maximum logit delta 0) for each model.
 
 Performance values are means across 3 fresh processes (20 warm-ups and 200 timed decisions in each); p95 parentheses give the per-process min..max. Prefix compute and load are seconds; peak working set is GB. GPU memory is peak dedicated/shared MB, with each per-process sample listed. GPU memory used the Windows GPU Process Memory sampler: Windows PDH process counters matched to PID and adapter LUID, polled every 0.5 seconds.
 
@@ -611,17 +622,17 @@ Host-path vs IO-binding GPU p95 means (seconds):
 | Phi-4-mini | 0.092807 | 0.062175 |
 | SmolLM3-3B | 0.097103 | 0.085596 |
 
-CPU 1 s p95 gate uses the mean across three repeats:
+For every CPU 1 s p95 gate, use the maximum p95 among the three repeats, matching the conservative aggregation in `perf.py` and `score.py`; report the mean alongside the maximum when the result is marginal. PASS requires max ≤1.000 s.
 
-| Model | Full p95 (s) | Full | Prefix p95 (s) | Prefix |
+| Model | Full p95 mean / max (s) | Full | Prefix p95 mean / max (s) | Prefix |
 | --- | ---: | --- | ---: | --- |
-| Aion 2.3B | 0.996972 | PASS | 0.167474 | PASS |
-| Phi-4-mini | 1.665352 | FAIL | 0.258413 | PASS |
-| SmolLM3-3B | 1.796788 | FAIL | 0.283589 | PASS |
+| Aion 2.3B | 0.996972 / 1.000149 | FAIL (marginal) | 0.167474 / 0.168347 | PASS |
+| Phi-4-mini | 1.665352 / 1.665985 | FAIL | 0.258413 / 0.259273 | PASS |
+| SmolLM3-3B | 1.796788 / 1.797574 | FAIL | 0.283589 / 0.285658 | PASS |
 
 Across different-day runs, the main performance run's CPU p95 was 0.72 s for Aion 2.3B and 1.30 s for SmolLM3-3B, lower than their full-prompt p95 in this prefix experiment (1.00 s and 1.80 s, respectively). Both runs used plain ONNX Runtime with default threads. The cause is unexplained; because the runs were made on different days, the two sets should not be compared directly. No rerun was performed.
 
-Aion's full-prompt pass is marginal: its mean was 0.997 s, but repeat 2 was above 1 s. The three full-prompt p95 values were 0.991368, 1.000149, 0.999398 s. Phi-4-mini and SmolLM3 fail with full prompts and pass with prefix reuse.
+Aion's full-prompt verdict is marginal FAIL under the maximum-repeat rule: mean p95 is 0.997 s and maximum p95 is 1.000 s when rounded (raw 1.000149 s, just above the 1 s ceiling). The three full-prompt p95 values were 0.991368, 1.000149, 0.999398 s. Phi-4-mini and SmolLM3 fail with full prompts and pass with prefix reuse.
 
 Implementation notes:
 
@@ -632,7 +643,9 @@ Implementation notes:
 
 Caveats: one AMD GPU on Windows was tested; cache is per process and per prompt version, so any prompt change invalidates it. ASR/aligner coexistence was not tested, and there was no prefilter arm. Prefix-cache memory is included in measured working sets above. Prefix-reuse equivalence on TEST is not new scoring.
 
-For Phi-4-mini specifically, the full-prompt CPU p95 in the prefix table is plain ORT; its original GenAI-route p95 is 1.244 s, while the separate dual-route performance measurement reports 1.680 s on plain ORT. The original CPU result rows were not rescored.
+These CPU full-prompt latencies are not comparable to the main results' CPU table, where the Phi-4-mini baseline used the GenAI route. The OMP/ORT thread environment variables were unset and the runtime default intra-op setting was used; the actual runtime thread count was not recorded. The cause of the higher plain-ORT latencies is unexplained.
+
+For Phi-4-mini specifically, full-prompt CPU p95 is plain ORT at 1.665 s in the prefix experiment and 1.680 s in the separate dual-route comparison run; the original GenAI-route p95 is 1.244 s in that route-comparison run. The original CPU result rows were not rescored. GPU full-prompt p95 values are 0.266 s (prefix experiment) and 0.265 s (GPU performance addendum); Aion GPU full-prompt p95 is 0.124 s (prefix experiment) and 0.122 s (GPU performance addendum). These are separately named runs, not contradictory same-run values.
 
 ### Post hoc robustness checks
 
@@ -708,9 +721,9 @@ These results are limited to a synthetic corpus, small sample sizes, and three h
 
 ### Real-dialogue spot check
 
-The source was a private real-audiobook ASR transcript (one profane novel, ASR word-level transcript), kept outside the repository. This aggregate-only spot check covered all 468 distinct word-list hit occurrences from the POC: 408 had been censored and 60 flagged for review; categories were strong profanity (183), mild profanity (201), deity (81), and slur-ambiguous (3). Contexts were reconstructed from the word-level ASR transcript using punctuation for sentence boundaries, or 25 words on each side otherwise. The same frozen `issue-93-v3` prompt and frozen GPU-arm thresholds were used (Aion 2.3B 0.40; Phi-4-mini 0.15). Category assignments were resolved for 39 items using a corpus-majority/stronger-category tie rule; 109 non-exact word matches were mapped to the closest corpus word and flagged.
+The source was a private real-audiobook ASR transcript (one profane novel, ASR word-level transcript), kept outside the repository. This aggregate-only spot check covered all 468 distinct word-list hit occurrences from the POC: 408 had been censored and 60 flagged for review; categories were strong profanity (183), mild profanity (201), deity (81), and slur-ambiguous (3). Contexts were reconstructed from the word-level ASR transcript using punctuation for sentence boundaries, or 25 words on each side otherwise. The `aion-2.3b-gpu` and `phi4mini-gpu` arms used the full prompt and their frozen thresholds, 0.40 and 0.15 respectively. Category assignments were resolved for 39 items using a corpus-majority/stronger-category tie rule; 109 non-exact word matches were mapped to the closest corpus word and flagged.
 
-One maintainer labelled 136 items using an offline page, with model decisions hidden: all 96 model-disagreement items plus a seeded (`20261203`), category-stratified sample of 40 agreement items. Estimates were reweighted by each stratum's share of all 468 hits, with Wilson 95% intervals. The labelled unit was sometimes a whole phrase (13 items, all labelled censor: 9 deity and 4 mild-profanity).
+One maintainer labelled 136 items using an offline page, with model decisions hidden: all 96 model-disagreement items plus a seeded (`20261203`), category-stratified sample of 40 agreement items. There were 372 agreement and 96 disagreement items in the 468-hit population; each sampled agreement label has weight 372/40 = 9.3 and each disagreement label weight 96/96 = 1. The two unsampled slur-agreement items do not enter the label numerator individually; they are only within the 372-item agreement stratum represented by the common 9.3 expansion weight. Their actual labels are unknown, so the retained records cannot support a label-specific sensitivity calculation. Weighted estimates use those stratum expansion weights. The confidence intervals use a Wilson score interval with weighted event/total counts and the Kish effective sample size, n_eff = (Σw)^2/Σ(w²), calculated over the relevant denominator's labelled observations, rather than plain Wilson intervals on raw counts. For Phi-4-mini's keep-items false-censor rate, the 27 labelled keeps yield an effective sample size of about 9.8, explaining the wide 22.5%–75.5% interval. The reported always-censor estimate is a stratified estimate, not an exact population count or an item-level sensitivity range. The labelled unit was sometimes a whole phrase (13 items, all labelled censor: 9 deity and 4 mild-profanity).
 
 | Category | POC hits | Aion censor | Aion rate | Phi-4-mini censor | Phi-4-mini rate |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -765,9 +778,11 @@ Exact two-sided McNemar p on the 96 labelled discordant items: 0.000306.
 | Deity | 4/26 (15.4%) |
 | Slur-ambiguous | 0/1 (0.0%) |
 
-Because all 96 discordant items were labelled, this paired test covers every discordant item among the 468 hits. Phi-4-mini's reweighted accuracy was higher than Aion's (81.7% vs 74.0%); their Wilson intervals overlap, while the all-discordance paired test is significant. Aion's additional errors were mostly mild-profanity and deity items it kept that the maintainer labelled censor. Both models kept most exclamation-style deity uses. Always-censor scored higher (87.1%) than either model on this one profane novel because 109 of 136 labelled items were censored; the table shows that real keeps were concentrated in deity (15.4%) and mild profanity (26.4%), with none among labelled strong-profanity items. Thus, the judge adds value where real keeps occur, and its role includes rescuing keeps. Phi-4-mini falsely censored 48.7% of keeps after reweighting (95% interval 22.5%–75.5%), estimated from only 27 labelled keeps.
+On this one labeller's labels, Phi-4-mini was significantly better than Aion on the all-discordance paired test.
 
-This is a limited spot check, not a general real-world accuracy estimate: one labeller, one profane novel, ASR text, and 27 labelled keeps. The estimates depend on reweighting from a 40-item agreement sample; labels were not double-annotated, and no label-guide calibration beyond the protocol was performed. Cells are small, including slur-ambiguous (n=1). No source text, title, chapter names, timestamps, occurrence identifiers, or verbatim snippets are reproduced here.
+Because all 96 discordant items were labelled, this paired test covers every discordant item among the 468 hits. The only real-data result is always-censor 87.1% > Phi-4-mini 81.7% > Aion 74.0%; these estimates come from one labeller's labels, and the models' Wilson intervals overlap. Phi-4-mini was significantly better than Aion on one labeller's labels on the all-discordance paired test. Aion's additional errors were mostly mild-profanity and deity items it kept that the maintainer labelled censor. The table shows deity censor rates of 22.2% (Aion) and 28.4% (Phi-4-mini), compared with a labelled deity keep rate of 15.4%; it does not establish how many exclamation-style uses were kept. The reported always-censor estimate is a stratified estimate; two slur-agreement labels were not present in the sample, so an exact item-level sensitivity range cannot be recovered from retained labels. The hypothesis that a judge adds value where real keeps occur, and whether its role includes rescuing keeps, is deferred to Issue #109. Phi-4-mini falsely censored 48.7% of keeps after reweighting (95% interval 22.5%–75.5%), estimated from only 27 labelled keeps.
+
+This is a limited spot check, not a general real-world accuracy estimate: one labeller, one profane novel, ASR text, and 27 labelled keeps. The estimates depend on reweighting from a 40-item agreement sample; labels were not double-annotated, and no label-guide calibration beyond the protocol was performed. Two slur-agreement labels were omitted; their labels and exact effect on the baseline cannot be determined from retained labels. Small category cells are uncertain, including slur-ambiguous (n=1). No source text, title, chapter names, timestamps, occurrence identifiers, or verbatim snippets are reproduced here. Phrase-level censoring units and their effect are follow-ups for Issue #108; judge value versus the strong always-censor baseline is a hypothesis for Issue #109.
 
 ### Scope and limitations
 
@@ -777,13 +792,13 @@ The post hoc robustness checks above are DEV-only and limited to the three measu
 
 ## Limits, omissions, and approvals
 
-- The main evaluation is a synthetic, generic word-in-context corpus. Beyond the limited one-transcript spot check above, no broader real-line accuracy, multilingual, cross-machine/platform, or ASR/aligner coexistence evaluation was performed. One Windows PC does not establish general performance. “God” appears in 40 of 120 deity TEST items with exact casing, and in 41 items case-insensitively (about 34%). TEST is imbalanced: 242 censor and 192 keep labels.
+- The main evaluation is a synthetic, generic word-in-context corpus. Beyond the limited one-transcript spot check above, no broader real-line accuracy, multilingual, cross-machine/platform, or ASR/aligner coexistence evaluation was performed. One Windows PC does not establish general performance. “God” appears in 40 of 120 deity TEST items with exact casing, and in 41 items case-insensitively (about 34%). TEST is imbalanced: 242 censor and 192 keep labels. Follow-ups: phrase-level censoring unit (#108); judge role when always-censor is a strong baseline (#109); memory and latency alongside ASR and aligner (#110).
 - Three TEST items (`test-deity2-p01`, `test-deity2-026`, and `test-deity2-055`) were rewritten by their authors after review due to few-shot leakage and were not re-reviewed. Two slur items (`test-slur-010` and `test-slur-012`) replaced former coon-sense items; these changes are part of corpus history, not independent relabelling review.
 - DEV is small; TEST uncertainty and sparse subtype cells limit ranking. Subtype cells have no uncertainty intervals and are descriptive; cells with fewer than 10 observations are shown as correct/total counts rather than percentages. Label agreement was below 80% in both review rounds; labels are not independently annotated ground truth. Threshold selection is DEV-specific and is not evidence of stability under distribution shift.
 - The protocol's four robustness checks were originally not run. Later post hoc coordinator-defined checks covered only three GPU arms on DEV; variants were not frozen in advance and were not protocol-specified. The corpus is synthetic, small, and the three paraphrases are hand-written, so the checks are not exhaustive. DEV has no eligible repeated-occurrence pairs; the 30 TEST-only pairs were analyzed by read-only recomputation of existing TEST scores, not new scoring.
 - No separate deterministic-prefilter arm or filtering-input-signature identity is recorded. The supplied results cover model-only arms, not the product's prefilter-plus-model configuration.
-- Not provided: ROC/PR curves (only AUC), fixed input-length distribution, Pareto analysis, throughput at one and N threads, private bytes, runtime/package disk footprint, and min/median/max across repeats for measurements other than p95 latency. Wheel hashes remain unavailable. Exact measurement commands are documented in the [context-model benchmark README](../benchmarks/context_model/README.md); pinned model-file acquisition sizes are reported above. Per-file hashes and raw per-item outputs remain in the external evaluation workspace.
-- Performance is from repeated measurement on this machine, not a broad latency or scaling qualification. The reported p95/working-set summaries are not an ASR/aligner concurrency result.
+- Not provided: ROC/PR curves (only AUC), fixed input-length distribution, Pareto analysis, throughput at one and N threads, private bytes, runtime/package disk footprint, and min/median/max across repeats for measurements other than p95 latency. Wheel hashes remain unavailable. The table generators and checkers are not part of this repository; committed `benchmarks/context_model/results/` files are the evidence. Harness README commands reproduce the available measurements; pinned model-file acquisition sizes are reported above. Per-file hashes and raw per-item outputs remain outside the repository.
+- Performance is from repeated measurement on this machine, not a broad latency or scaling qualification. The reported p95/working-set summaries are not an ASR/aligner concurrency result. Issue #110 tracks evaluating memory and latency alongside ASR and aligner.
 - Research-screen licensing/provenance is not legal review. Qwen3.5-2B and Qwen3.5-4B conversion terms remain unresolved; Ministral base licence text still requires verification before adoption.
 
 | Approval boundary | Recorded disposition |

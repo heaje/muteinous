@@ -44,10 +44,12 @@ DEV scoring example:
 python benchmarks/context_model/run.py --model aion-2.3b --split dev --out dev-aion-2.3b
 ```
 
-DEV may be rerun while refining measurements. TEST scoring is gated by
-`CONTEXT_EVAL_ALLOW_TEST=1`; set it only after thresholds have been frozen and
-recorded. Do not tune prompt text, thresholds, adapters, or selection choices
-against TEST. To run a frozen TEST arm:
+DEV may be rerun while refining measurements; rerunning DEV after threshold
+selection can change thresholds, so record which selected threshold file was
+frozen before TEST. `CONTEXT_EVAL_ALLOW_TEST=1` gates inference in `run.py`;
+`score.py` TEST reporting requires a threshold file containing every scored
+model's threshold, but does not require that environment variable. Do not tune
+prompt text, thresholds, adapters, or selection choices against TEST. To run a frozen TEST arm:
 
 ```powershell
 $env:CONTEXT_EVAL_ALLOW_TEST = "1"
@@ -77,7 +79,10 @@ production admission.
 
 Before adding a model, check pinned-source approval and record its immutable
 revision and file hashes. Implement and test the model's chat template without
-adding model-specific instruction text; verify the rendered frozen prompt.
+adding model-specific instruction text; compare rendered prompts with the
+pinned `chat_template.jinja` and retain evidence of that comparison. The
+existing hand-written formats and adapter tests do not mechanically establish
+that comparison.
 Confirm Yes and No each encode to one token and record the token IDs. Inspect
 ONNX graph metadata for all KV-cache inputs, dimensions, dtypes and outputs;
 do not infer shapes from a model's nominal size. Verify `position_ids` shapes

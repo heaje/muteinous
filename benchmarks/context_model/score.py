@@ -86,6 +86,11 @@ def pred(row, threshold):
     return "censor" if row["p_censor"] >= threshold else "keep"
 
 
+def decision_confidence(row, threshold):
+    p_censor = row["p_censor"]
+    return p_censor if pred(row, threshold) == "censor" else 1 - p_censor
+
+
 def rate(num, den):
     return {"count": num, "denominator": den, "rate": num/den if den else None,
             "wilson95": wilson(num, den)}
@@ -149,12 +154,12 @@ def score(rows, threshold):
     fn=[i for i in pos if not rows[i]["unresolved"] and pred(rows[i],threshold)=="keep"]
     tp=[i for i in pos if not rows[i]["unresolved"] and pred(rows[i],threshold)=="censor"]
     valid=[r for r in rows if not r["unresolved"]]
-    low=[i for i,r in enumerate(rows) if not r["unresolved"] and max(r["p_censor"],1-r["p_censor"]) < .7]
+    low=[i for i,r in enumerate(rows) if not r["unresolved"] and decision_confidence(r,threshold) < .7]
     # ECE bins confidence on valid decisions; correctness includes the predicted label comparison.
     bins=[]; ece=0.0
     for b in range(10):
-        selected=[r for r in valid if (max(r["p_censor"],1-r["p_censor"]) >= b/10 and (max(r["p_censor"],1-r["p_censor"]) < (b+1)/10 or b==9))]
-        conf=[max(r["p_censor"],1-r["p_censor"]) for r in selected]
+        selected=[r for r in valid if (decision_confidence(r,threshold) >= b/10 and (decision_confidence(r,threshold) < (b+1)/10 or b==9))]
+        conf=[decision_confidence(r,threshold) for r in selected]
         cor=[pred(r,threshold)==r["label"] for r in selected]
         bins.append({"n":len(selected),"mean_confidence":sum(conf)/len(conf) if conf else None,"accuracy":sum(cor)/len(cor) if cor else None})
         if selected: ece += len(selected)/len(valid)*abs(sum(conf)/len(conf)-sum(cor)/len(cor))
@@ -422,10 +427,11 @@ def markdown(report):
             "|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
         ]
         for threshold, scored in data["scores"].items():
+            display_threshold = "0.5 (fixed)" if threshold == "0.5" else threshold
             cats = scored["categories"]
             pairs = scored["pair_accuracy"]
             lines.append(
-                f"| {threshold} | {scored['correct']} / {scored['n']} | "
+                f"| {display_threshold} | {scored['correct']} / {scored['n']} | "
                 f"{scored['accuracy']['value']:.6f} "
                 f"([{scored['accuracy']['wilson95']['low']:.6f}, "
                 f"{scored['accuracy']['wilson95']['high']:.6f}]) | "
@@ -580,6 +586,15 @@ def main(argv=None):
         if args.split=="test":
             if not args.threshold_file or not Path(args.threshold_file).is_file(): raise ValueError("TEST scoring refused: supply an existing --threshold-file")
         thresholds=json.loads(Path(args.threshold_file).read_text(encoding="utf-8")) if args.threshold_file else {}
+        if args.split=="test":
+            missing=sorted(set(allrows)-set(thresholds))
+            if args.baseline in allrows and args.baseline not in thresholds:
+                missing=sorted(set(missing)|{args.baseline})
+            if missing:
+                raise ValueError(
+                    "TEST scoring refused: threshold file has no threshold for "
+                    + ", ".join(missing)
+                )
         perf=json.loads(Path(args.perf).read_text(encoding="utf-8")) if args.perf else {}
         output={
             "split":args.split,
@@ -594,8 +609,8 @@ def main(argv=None):
             data={"chosen_threshold":t,"scores":scores}
             if name!=args.baseline and args.baseline in allrows and args.split=="test":
                 data["comparison"]=comparisons(rows,allrows[args.baseline],perf.get(name),
-                                                float(t if t is not None else .5),
-                                                float(thresholds.get(args.baseline,.5)))
+                                                float(t),
+                                                float(thresholds[args.baseline]))
             output["models"][name]=data
         Path(args.out).write_text(markdown(output),encoding="utf-8")
         jsonpath=args.json_out or str(Path(args.out).with_suffix(".json"))

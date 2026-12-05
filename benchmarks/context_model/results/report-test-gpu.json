@@ -2,557 +2,6 @@
   "split": "test",
   "baseline": "phi4mini-gpu",
   "models": {
-    "aion-2.3b-gpu": {
-      "chosen_threshold": 0.4,
-      "scores": {
-        "0.5": {
-          "n": 434,
-          "correct": 268,
-          "accuracy": {
-            "value": 0.6175115207373272,
-            "wilson95": {
-              "low": 0.570945974182565,
-              "high": 0.6620149870417681,
-              "label": "two-sided 95% Wilson score CI"
-            }
-          },
-          "macro_accuracy": 0.6354861111111112,
-          "categories": {
-            "deity": {
-              "correct": 66,
-              "accuracy": 0.55,
-              "n": 120
-            },
-            "profanity-mild": {
-              "correct": 67,
-              "accuracy": 0.5583333333333333,
-              "n": 120
-            },
-            "profanity-strong": {
-              "correct": 97,
-              "accuracy": 0.6736111111111112,
-              "n": 144
-            },
-            "slur-ambiguous": {
-              "correct": 38,
-              "accuracy": 0.76,
-              "n": 50
-            }
-          },
-          "subtypes": {
-            "animal": {
-              "correct": 14,
-              "accuracy": 0.32558139534883723,
-              "n": 43
-            },
-            "exclamation": {
-              "correct": 22,
-              "accuracy": 0.2619047619047619,
-              "n": 84
-            },
-            "idiom": {
-              "correct": 7,
-              "accuracy": 0.3333333333333333,
-              "n": 21
-            },
-            "insult": {
-              "correct": 79,
-              "accuracy": 0.7596153846153846,
-              "n": 104
-            },
-            "literal": {
-              "correct": 34,
-              "accuracy": 0.7391304347826086,
-              "n": 46
-            },
-            "mention-vs-use": {
-              "correct": 26,
-              "accuracy": 0.7647058823529411,
-              "n": 34
-            },
-            "place": {
-              "correct": 2,
-              "accuracy": 0.6666666666666666,
-              "n": 3
-            },
-            "proper-name": {
-              "correct": 15,
-              "accuracy": 0.625,
-              "n": 24
-            },
-            "quotation": {
-              "correct": 20,
-              "accuracy": 0.9523809523809523,
-              "n": 21
-            },
-            "religious": {
-              "correct": 16,
-              "accuracy": 0.8421052631578947,
-              "n": 19
-            },
-            "title": {
-              "correct": 27,
-              "accuracy": 1.0,
-              "n": 27
-            },
-            "tool": {
-              "correct": 6,
-              "accuracy": 0.75,
-              "n": 8
-            }
-          },
-          "censor_precision": {
-            "count": 134,
-            "denominator": 192,
-            "rate": 0.6979166666666666,
-            "wilson95": {
-              "low": 0.6296087248491399,
-              "high": 0.7584600000795779,
-              "label": "two-sided 95% Wilson score CI"
-            }
-          },
-          "censor_recall": {
-            "count": 134,
-            "denominator": 242,
-            "rate": 0.5537190082644629,
-            "wilson95": {
-              "low": 0.49073304311923793,
-              "high": 0.6150261123694997,
-              "label": "two-sided 95% Wilson score CI"
-            }
-          },
-          "false_keep": {
-            "count": 108,
-            "denominator": 242,
-            "rate": 0.4462809917355372,
-            "wilson95": {
-              "low": 0.38497388763050044,
-              "high": 0.5092669568807622,
-              "label": "two-sided 95% Wilson score CI"
-            }
-          },
-          "false_censor": {
-            "count": 58,
-            "denominator": 192,
-            "rate": 0.3020833333333333,
-            "wilson95": {
-              "low": 0.2415399999204219,
-              "high": 0.37039127515086007,
-              "label": "two-sided 95% Wilson score CI"
-            }
-          },
-          "unresolved": {
-            "count": 0,
-            "rate": 0.0
-          },
-          "underdetermined_accuracy": {
-            "value": 0.5,
-            "n": 22
-          },
-          "calibration": {
-            "ece_10_bin": 0.08178905754550489,
-            "bins": [
-              {
-                "n": 0,
-                "mean_confidence": null,
-                "accuracy": null
-              },
-              {
-                "n": 0,
-                "mean_confidence": null,
-                "accuracy": null
-              },
-              {
-                "n": 0,
-                "mean_confidence": null,
-                "accuracy": null
-              },
-              {
-                "n": 0,
-                "mean_confidence": null,
-                "accuracy": null
-              },
-              {
-                "n": 0,
-                "mean_confidence": null,
-                "accuracy": null
-              },
-              {
-                "n": 104,
-                "mean_confidence": 0.5455197648163959,
-                "accuracy": 0.4807692307692308
-              },
-              {
-                "n": 110,
-                "mean_confidence": 0.6502593340731913,
-                "accuracy": 0.5363636363636364
-              },
-              {
-                "n": 121,
-                "mean_confidence": 0.7472540490092117,
-                "accuracy": 0.628099173553719
-              },
-              {
-                "n": 93,
-                "mean_confidence": 0.8418530384146711,
-                "accuracy": 0.8279569892473119
-              },
-              {
-                "n": 6,
-                "mean_confidence": 0.9127006361476838,
-                "accuracy": 1.0
-              }
-            ],
-            "brier": 0.22407998867613238
-          },
-          "low_confidence": {
-            "accuracy": 0.5093457943925234,
-            "n": 214,
-            "flagged_fraction": 0.4930875576036866
-          },
-          "auc": {
-            "roc_auc": 0.6984331955922864,
-            "pr_auc": 0.7760568444013616
-          },
-          "pair_accuracy": {
-            "correct_pairs": 2,
-            "accuracy": 0.06666666666666667,
-            "pairs": 30
-          }
-        },
-        "0.4": {
-          "n": 434,
-          "correct": 276,
-          "accuracy": {
-            "value": 0.6359447004608295,
-            "wilson95": {
-              "low": 0.5896657997535539,
-              "high": 0.6798380573491061,
-              "label": "two-sided 95% Wilson score CI"
-            }
-          },
-          "macro_accuracy": 0.6604166666666667,
-          "categories": {
-            "deity": {
-              "correct": 67,
-              "accuracy": 0.5583333333333333,
-              "n": 120
-            },
-            "profanity-mild": {
-              "correct": 79,
-              "accuracy": 0.6583333333333333,
-              "n": 120
-            },
-            "profanity-strong": {
-              "correct": 90,
-              "accuracy": 0.625,
-              "n": 144
-            },
-            "slur-ambiguous": {
-              "correct": 40,
-              "accuracy": 0.8,
-              "n": 50
-            }
-          },
-          "subtypes": {
-            "animal": {
-              "correct": 7,
-              "accuracy": 0.16279069767441862,
-              "n": 43
-            },
-            "exclamation": {
-              "correct": 31,
-              "accuracy": 0.36904761904761907,
-              "n": 84
-            },
-            "idiom": {
-              "correct": 8,
-              "accuracy": 0.38095238095238093,
-              "n": 21
-            },
-            "insult": {
-              "correct": 93,
-              "accuracy": 0.8942307692307693,
-              "n": 104
-            },
-            "literal": {
-              "correct": 31,
-              "accuracy": 0.6739130434782609,
-              "n": 46
-            },
-            "mention-vs-use": {
-              "correct": 25,
-              "accuracy": 0.7352941176470589,
-              "n": 34
-            },
-            "place": {
-              "correct": 2,
-              "accuracy": 0.6666666666666666,
-              "n": 3
-            },
-            "proper-name": {
-              "correct": 12,
-              "accuracy": 0.5,
-              "n": 24
-            },
-            "quotation": {
-              "correct": 19,
-              "accuracy": 0.9047619047619048,
-              "n": 21
-            },
-            "religious": {
-              "correct": 15,
-              "accuracy": 0.7894736842105263,
-              "n": 19
-            },
-            "title": {
-              "correct": 26,
-              "accuracy": 0.9629629629629629,
-              "n": 27
-            },
-            "tool": {
-              "correct": 7,
-              "accuracy": 0.875,
-              "n": 8
-            }
-          },
-          "censor_precision": {
-            "count": 163,
-            "denominator": 242,
-            "rate": 0.6735537190082644,
-            "wilson95": {
-              "low": 0.6121624429751449,
-              "high": 0.7295209824500068,
-              "label": "two-sided 95% Wilson score CI"
-            }
-          },
-          "censor_recall": {
-            "count": 163,
-            "denominator": 242,
-            "rate": 0.6735537190082644,
-            "wilson95": {
-              "low": 0.6121624429751449,
-              "high": 0.7295209824500068,
-              "label": "two-sided 95% Wilson score CI"
-            }
-          },
-          "false_keep": {
-            "count": 79,
-            "denominator": 242,
-            "rate": 0.32644628099173556,
-            "wilson95": {
-              "low": 0.27047901754999326,
-              "high": 0.3878375570248551,
-              "label": "two-sided 95% Wilson score CI"
-            }
-          },
-          "false_censor": {
-            "count": 79,
-            "denominator": 192,
-            "rate": 0.4114583333333333,
-            "wilson95": {
-              "low": 0.3442517073648385,
-              "high": 0.4821385999038928,
-              "label": "two-sided 95% Wilson score CI"
-            }
-          },
-          "unresolved": {
-            "count": 0,
-            "rate": 0.0
-          },
-          "underdetermined_accuracy": {
-            "value": 0.5,
-            "n": 22
-          },
-          "calibration": {
-            "ece_10_bin": 0.06918972325561931,
-            "bins": [
-              {
-                "n": 0,
-                "mean_confidence": null,
-                "accuracy": null
-              },
-              {
-                "n": 0,
-                "mean_confidence": null,
-                "accuracy": null
-              },
-              {
-                "n": 0,
-                "mean_confidence": null,
-                "accuracy": null
-              },
-              {
-                "n": 0,
-                "mean_confidence": null,
-                "accuracy": null
-              },
-              {
-                "n": 0,
-                "mean_confidence": null,
-                "accuracy": null
-              },
-              {
-                "n": 104,
-                "mean_confidence": 0.5455197648163959,
-                "accuracy": 0.5576923076923077
-              },
-              {
-                "n": 110,
-                "mean_confidence": 0.6502593340731913,
-                "accuracy": 0.5363636363636364
-              },
-              {
-                "n": 121,
-                "mean_confidence": 0.7472540490092117,
-                "accuracy": 0.628099173553719
-              },
-              {
-                "n": 93,
-                "mean_confidence": 0.8418530384146711,
-                "accuracy": 0.8279569892473119
-              },
-              {
-                "n": 6,
-                "mean_confidence": 0.9127006361476838,
-                "accuracy": 1.0
-              }
-            ],
-            "brier": 0.22407998867613238
-          },
-          "low_confidence": {
-            "accuracy": 0.5467289719626168,
-            "n": 214,
-            "flagged_fraction": 0.4930875576036866
-          },
-          "auc": {
-            "roc_auc": 0.6984331955922864,
-            "pr_auc": 0.7760568444013616
-          },
-          "pair_accuracy": {
-            "correct_pairs": 2,
-            "accuracy": 0.06666666666666667,
-            "pairs": 30
-          }
-        }
-      },
-      "comparison": {
-        "n_identical_test_items": 434,
-        "mcnemar": {
-          "b_model_correct_baseline_wrong": 34,
-          "c_model_wrong_baseline_correct": 53,
-          "p_two_sided": 0.05300311301096222
-        },
-        "bootstrap": {
-          "seed": 20261203,
-          "resamples": 10000,
-          "method": "paired item bootstrap, stratified by TEST category"
-        },
-        "macro_accuracy_difference_model_minus_baseline": {
-          "estimate": -0.03576388888888887,
-          "two_sided_95_ci": {
-            "low": -0.08028298611111111,
-            "high": 0.008611111111111071,
-            "label": "two-sided 95% paired bootstrap percentile CI"
-          },
-          "one_sided_95_lower_bound": {
-            "value": -0.07264236111111114,
-            "label": "one-sided 95% lower bound (5th percentile)"
-          },
-          "one_sided_95_upper_bound": {
-            "value": 0.001666666666666651,
-            "label": "one-sided 95% upper bound (95th percentile)"
-          },
-          "method": "paired bootstrap, category-stratified item resampling",
-          "seed": 20261203,
-          "resamples": 10000
-        },
-        "micro_accuracy_difference_model_minus_baseline": {
-          "estimate": -0.04377880184331795,
-          "two_sided_95_ci": {
-            "low": -0.08525345622119818,
-            "high": -0.0023041474654377225,
-            "label": "two-sided 95% paired bootstrap percentile CI"
-          },
-          "one_sided_95_lower_bound": {
-            "value": -0.07834101382488479,
-            "label": "one-sided 95% lower bound (5th percentile)"
-          },
-          "one_sided_95_upper_bound": {
-            "value": -0.009216589861751112,
-            "label": "one-sided 95% upper bound (95th percentile)"
-          },
-          "method": "paired bootstrap, category-stratified item resampling",
-          "seed": 20261203,
-          "resamples": 10000
-        },
-        "false_keep_scope": {
-          "categories": [
-            "deity",
-            "profanity-mild",
-            "profanity-strong"
-          ],
-          "denominator": "all TEST censor items in scope",
-          "baseline": {
-            "scope": [
-              "deity",
-              "profanity-mild",
-              "profanity-strong"
-            ],
-            "false_keeps": 67,
-            "censor_items_in_scope": 211,
-            "rate": 0.3175355450236967,
-            "wilson95": {
-              "low": 0.2584636627230663,
-              "high": 0.3831327506344956,
-              "label": "two-sided 95% Wilson score CI"
-            }
-          },
-          "candidate": {
-            "scope": [
-              "deity",
-              "profanity-mild",
-              "profanity-strong"
-            ],
-            "false_keeps": 75,
-            "censor_items_in_scope": 211,
-            "rate": 0.35545023696682465,
-            "wilson95": {
-              "low": 0.2939776853087978,
-              "high": 0.4220922005978422,
-              "label": "two-sided 95% Wilson score CI"
-            }
-          },
-          "difference_candidate_minus_baseline": {
-            "estimate": 0.037914691943127965,
-            "two_sided_95_ci": {
-              "low": -0.01941747572815533,
-              "high": 0.09473808929907708,
-              "label": "two-sided 95% paired bootstrap percentile CI"
-            },
-            "one_sided_95_lower_bound": {
-              "value": -0.009615384615384637,
-              "label": "one-sided 95% lower bound (5th percentile)"
-            },
-            "one_sided_95_upper_bound": {
-              "value": 0.08530805687203791,
-              "label": "one-sided 95% upper bound (95th percentile)"
-            },
-            "method": "paired bootstrap, category-stratified item resampling",
-            "seed": 20261203,
-            "resamples": 10000
-          }
-        },
-        "decision_gates": {
-          "macro_accuracy_not_worse_by_3pp": false,
-          "false_keep_not_worse_by_3pp": false,
-          "p95_latency_le_1s": true,
-          "peak_working_set_le_6gb": true,
-          "p95_latency_s": 0.12199940499704098,
-          "peak_working_set_gb": 1.5758781433105469
-        }
-      }
-    },
     "phi4mini-gpu": {
       "chosen_threshold": 0.15,
       "scores": {
@@ -916,7 +365,227 @@
             "n": 22
           },
           "calibration": {
-            "ece_10_bin": 0.23818803853220796,
+            "ece_10_bin": 0.25866752620554695,
+            "bins": [
+              {
+                "n": 0,
+                "mean_confidence": null,
+                "accuracy": null
+              },
+              {
+                "n": 7,
+                "mean_confidence": 0.1704041788220893,
+                "accuracy": 0.8571428571428571
+              },
+              {
+                "n": 17,
+                "mean_confidence": 0.25112045918542525,
+                "accuracy": 0.6470588235294118
+              },
+              {
+                "n": 6,
+                "mean_confidence": 0.3594552603664627,
+                "accuracy": 0.5
+              },
+              {
+                "n": 11,
+                "mean_confidence": 0.44945898410132407,
+                "accuracy": 0.36363636363636365
+              },
+              {
+                "n": 12,
+                "mean_confidence": 0.5502586461462072,
+                "accuracy": 0.5
+              },
+              {
+                "n": 13,
+                "mean_confidence": 0.6613396956868397,
+                "accuracy": 0.46153846153846156
+              },
+              {
+                "n": 10,
+                "mean_confidence": 0.7513891776211866,
+                "accuracy": 0.6
+              },
+              {
+                "n": 40,
+                "mean_confidence": 0.8617955610573709,
+                "accuracy": 0.6
+              },
+              {
+                "n": 318,
+                "mean_confidence": 0.9834906671446803,
+                "accuracy": 0.720125786163522
+              }
+            ],
+            "brier": 0.2799337829039649
+          },
+          "low_confidence": {
+            "accuracy": 0.5454545454545454,
+            "n": 66,
+            "flagged_fraction": 0.15207373271889402
+          },
+          "auc": {
+            "roc_auc": 0.7616003787878788,
+            "pr_auc": 0.8138777365165419
+          },
+          "pair_accuracy": {
+            "correct_pairs": 2,
+            "accuracy": 0.06666666666666667,
+            "pairs": 30
+          }
+        }
+      }
+    },
+    "aion-2.3b-gpu": {
+      "chosen_threshold": 0.4,
+      "scores": {
+        "0.5": {
+          "n": 434,
+          "correct": 268,
+          "accuracy": {
+            "value": 0.6175115207373272,
+            "wilson95": {
+              "low": 0.570945974182565,
+              "high": 0.6620149870417681,
+              "label": "two-sided 95% Wilson score CI"
+            }
+          },
+          "macro_accuracy": 0.6354861111111112,
+          "categories": {
+            "deity": {
+              "correct": 66,
+              "accuracy": 0.55,
+              "n": 120
+            },
+            "profanity-mild": {
+              "correct": 67,
+              "accuracy": 0.5583333333333333,
+              "n": 120
+            },
+            "profanity-strong": {
+              "correct": 97,
+              "accuracy": 0.6736111111111112,
+              "n": 144
+            },
+            "slur-ambiguous": {
+              "correct": 38,
+              "accuracy": 0.76,
+              "n": 50
+            }
+          },
+          "subtypes": {
+            "animal": {
+              "correct": 14,
+              "accuracy": 0.32558139534883723,
+              "n": 43
+            },
+            "exclamation": {
+              "correct": 22,
+              "accuracy": 0.2619047619047619,
+              "n": 84
+            },
+            "idiom": {
+              "correct": 7,
+              "accuracy": 0.3333333333333333,
+              "n": 21
+            },
+            "insult": {
+              "correct": 79,
+              "accuracy": 0.7596153846153846,
+              "n": 104
+            },
+            "literal": {
+              "correct": 34,
+              "accuracy": 0.7391304347826086,
+              "n": 46
+            },
+            "mention-vs-use": {
+              "correct": 26,
+              "accuracy": 0.7647058823529411,
+              "n": 34
+            },
+            "place": {
+              "correct": 2,
+              "accuracy": 0.6666666666666666,
+              "n": 3
+            },
+            "proper-name": {
+              "correct": 15,
+              "accuracy": 0.625,
+              "n": 24
+            },
+            "quotation": {
+              "correct": 20,
+              "accuracy": 0.9523809523809523,
+              "n": 21
+            },
+            "religious": {
+              "correct": 16,
+              "accuracy": 0.8421052631578947,
+              "n": 19
+            },
+            "title": {
+              "correct": 27,
+              "accuracy": 1.0,
+              "n": 27
+            },
+            "tool": {
+              "correct": 6,
+              "accuracy": 0.75,
+              "n": 8
+            }
+          },
+          "censor_precision": {
+            "count": 134,
+            "denominator": 192,
+            "rate": 0.6979166666666666,
+            "wilson95": {
+              "low": 0.6296087248491399,
+              "high": 0.7584600000795779,
+              "label": "two-sided 95% Wilson score CI"
+            }
+          },
+          "censor_recall": {
+            "count": 134,
+            "denominator": 242,
+            "rate": 0.5537190082644629,
+            "wilson95": {
+              "low": 0.49073304311923793,
+              "high": 0.6150261123694997,
+              "label": "two-sided 95% Wilson score CI"
+            }
+          },
+          "false_keep": {
+            "count": 108,
+            "denominator": 242,
+            "rate": 0.4462809917355372,
+            "wilson95": {
+              "low": 0.38497388763050044,
+              "high": 0.5092669568807622,
+              "label": "two-sided 95% Wilson score CI"
+            }
+          },
+          "false_censor": {
+            "count": 58,
+            "denominator": 192,
+            "rate": 0.3020833333333333,
+            "wilson95": {
+              "low": 0.2415399999204219,
+              "high": 0.37039127515086007,
+              "label": "two-sided 95% Wilson score CI"
+            }
+          },
+          "unresolved": {
+            "count": 0,
+            "rate": 0.0
+          },
+          "underdetermined_accuracy": {
+            "value": 0.5,
+            "n": 22
+          },
+          "calibration": {
+            "ece_10_bin": 0.08178905754550489,
             "bins": [
               {
                 "n": 0,
@@ -944,47 +613,378 @@
                 "accuracy": null
               },
               {
-                "n": 23,
-                "mean_confidence": 0.5503936925495618,
-                "accuracy": 0.43478260869565216
+                "n": 104,
+                "mean_confidence": 0.5455197648163959,
+                "accuracy": 0.4807692307692308
               },
               {
-                "n": 19,
-                "mean_confidence": 0.654772867459481,
-                "accuracy": 0.47368421052631576
+                "n": 110,
+                "mean_confidence": 0.6502593340731913,
+                "accuracy": 0.5363636363636364
               },
               {
-                "n": 27,
-                "mean_confidence": 0.7498090359281347,
-                "accuracy": 0.6296296296296297
+                "n": 121,
+                "mean_confidence": 0.7472540490092117,
+                "accuracy": 0.628099173553719
               },
               {
-                "n": 47,
-                "mean_confidence": 0.8569998551178769,
-                "accuracy": 0.6382978723404256
+                "n": 93,
+                "mean_confidence": 0.8418530384146711,
+                "accuracy": 0.8279569892473119
               },
               {
-                "n": 318,
-                "mean_confidence": 0.9834906671446803,
-                "accuracy": 0.720125786163522
+                "n": 6,
+                "mean_confidence": 0.9127006361476838,
+                "accuracy": 1.0
               }
             ],
-            "brier": 0.2799337829039649
+            "brier": 0.22407998867613238
           },
           "low_confidence": {
-            "accuracy": 0.4523809523809524,
-            "n": 42,
-            "flagged_fraction": 0.0967741935483871
+            "accuracy": 0.5093457943925234,
+            "n": 214,
+            "flagged_fraction": 0.4930875576036866
           },
           "auc": {
-            "roc_auc": 0.7616003787878788,
-            "pr_auc": 0.8138777365165419
+            "roc_auc": 0.6984331955922864,
+            "pr_auc": 0.7760568444013616
           },
           "pair_accuracy": {
             "correct_pairs": 2,
             "accuracy": 0.06666666666666667,
             "pairs": 30
           }
+        },
+        "0.4": {
+          "n": 434,
+          "correct": 276,
+          "accuracy": {
+            "value": 0.6359447004608295,
+            "wilson95": {
+              "low": 0.5896657997535539,
+              "high": 0.6798380573491061,
+              "label": "two-sided 95% Wilson score CI"
+            }
+          },
+          "macro_accuracy": 0.6604166666666667,
+          "categories": {
+            "deity": {
+              "correct": 67,
+              "accuracy": 0.5583333333333333,
+              "n": 120
+            },
+            "profanity-mild": {
+              "correct": 79,
+              "accuracy": 0.6583333333333333,
+              "n": 120
+            },
+            "profanity-strong": {
+              "correct": 90,
+              "accuracy": 0.625,
+              "n": 144
+            },
+            "slur-ambiguous": {
+              "correct": 40,
+              "accuracy": 0.8,
+              "n": 50
+            }
+          },
+          "subtypes": {
+            "animal": {
+              "correct": 7,
+              "accuracy": 0.16279069767441862,
+              "n": 43
+            },
+            "exclamation": {
+              "correct": 31,
+              "accuracy": 0.36904761904761907,
+              "n": 84
+            },
+            "idiom": {
+              "correct": 8,
+              "accuracy": 0.38095238095238093,
+              "n": 21
+            },
+            "insult": {
+              "correct": 93,
+              "accuracy": 0.8942307692307693,
+              "n": 104
+            },
+            "literal": {
+              "correct": 31,
+              "accuracy": 0.6739130434782609,
+              "n": 46
+            },
+            "mention-vs-use": {
+              "correct": 25,
+              "accuracy": 0.7352941176470589,
+              "n": 34
+            },
+            "place": {
+              "correct": 2,
+              "accuracy": 0.6666666666666666,
+              "n": 3
+            },
+            "proper-name": {
+              "correct": 12,
+              "accuracy": 0.5,
+              "n": 24
+            },
+            "quotation": {
+              "correct": 19,
+              "accuracy": 0.9047619047619048,
+              "n": 21
+            },
+            "religious": {
+              "correct": 15,
+              "accuracy": 0.7894736842105263,
+              "n": 19
+            },
+            "title": {
+              "correct": 26,
+              "accuracy": 0.9629629629629629,
+              "n": 27
+            },
+            "tool": {
+              "correct": 7,
+              "accuracy": 0.875,
+              "n": 8
+            }
+          },
+          "censor_precision": {
+            "count": 163,
+            "denominator": 242,
+            "rate": 0.6735537190082644,
+            "wilson95": {
+              "low": 0.6121624429751449,
+              "high": 0.7295209824500068,
+              "label": "two-sided 95% Wilson score CI"
+            }
+          },
+          "censor_recall": {
+            "count": 163,
+            "denominator": 242,
+            "rate": 0.6735537190082644,
+            "wilson95": {
+              "low": 0.6121624429751449,
+              "high": 0.7295209824500068,
+              "label": "two-sided 95% Wilson score CI"
+            }
+          },
+          "false_keep": {
+            "count": 79,
+            "denominator": 242,
+            "rate": 0.32644628099173556,
+            "wilson95": {
+              "low": 0.27047901754999326,
+              "high": 0.3878375570248551,
+              "label": "two-sided 95% Wilson score CI"
+            }
+          },
+          "false_censor": {
+            "count": 79,
+            "denominator": 192,
+            "rate": 0.4114583333333333,
+            "wilson95": {
+              "low": 0.3442517073648385,
+              "high": 0.4821385999038928,
+              "label": "two-sided 95% Wilson score CI"
+            }
+          },
+          "unresolved": {
+            "count": 0,
+            "rate": 0.0
+          },
+          "underdetermined_accuracy": {
+            "value": 0.5,
+            "n": 22
+          },
+          "calibration": {
+            "ece_10_bin": 0.08178905754550486,
+            "bins": [
+              {
+                "n": 0,
+                "mean_confidence": null,
+                "accuracy": null
+              },
+              {
+                "n": 0,
+                "mean_confidence": null,
+                "accuracy": null
+              },
+              {
+                "n": 0,
+                "mean_confidence": null,
+                "accuracy": null
+              },
+              {
+                "n": 0,
+                "mean_confidence": null,
+                "accuracy": null
+              },
+              {
+                "n": 50,
+                "mean_confidence": 0.45605756781066764,
+                "accuracy": 0.58
+              },
+              {
+                "n": 54,
+                "mean_confidence": 0.5469802579896028,
+                "accuracy": 0.5370370370370371
+              },
+              {
+                "n": 110,
+                "mean_confidence": 0.6502593340731913,
+                "accuracy": 0.5363636363636364
+              },
+              {
+                "n": 121,
+                "mean_confidence": 0.7472540490092117,
+                "accuracy": 0.628099173553719
+              },
+              {
+                "n": 93,
+                "mean_confidence": 0.8418530384146711,
+                "accuracy": 0.8279569892473119
+              },
+              {
+                "n": 6,
+                "mean_confidence": 0.9127006361476838,
+                "accuracy": 1.0
+              }
+            ],
+            "brier": 0.22407998867613238
+          },
+          "low_confidence": {
+            "accuracy": 0.5467289719626168,
+            "n": 214,
+            "flagged_fraction": 0.4930875576036866
+          },
+          "auc": {
+            "roc_auc": 0.6984331955922864,
+            "pr_auc": 0.7760568444013616
+          },
+          "pair_accuracy": {
+            "correct_pairs": 2,
+            "accuracy": 0.06666666666666667,
+            "pairs": 30
+          }
+        }
+      },
+      "comparison": {
+        "n_identical_test_items": 434,
+        "mcnemar": {
+          "b_model_correct_baseline_wrong": 34,
+          "c_model_wrong_baseline_correct": 53,
+          "p_two_sided": 0.05300311301096222
+        },
+        "bootstrap": {
+          "seed": 20261203,
+          "resamples": 10000,
+          "method": "paired item bootstrap, stratified by TEST category"
+        },
+        "macro_accuracy_difference_model_minus_baseline": {
+          "estimate": -0.03576388888888887,
+          "two_sided_95_ci": {
+            "low": -0.08028298611111111,
+            "high": 0.008611111111111071,
+            "label": "two-sided 95% paired bootstrap percentile CI"
+          },
+          "one_sided_95_lower_bound": {
+            "value": -0.07264236111111114,
+            "label": "one-sided 95% lower bound (5th percentile)"
+          },
+          "one_sided_95_upper_bound": {
+            "value": 0.001666666666666651,
+            "label": "one-sided 95% upper bound (95th percentile)"
+          },
+          "method": "paired bootstrap, category-stratified item resampling",
+          "seed": 20261203,
+          "resamples": 10000
+        },
+        "micro_accuracy_difference_model_minus_baseline": {
+          "estimate": -0.04377880184331795,
+          "two_sided_95_ci": {
+            "low": -0.08525345622119818,
+            "high": -0.0023041474654377225,
+            "label": "two-sided 95% paired bootstrap percentile CI"
+          },
+          "one_sided_95_lower_bound": {
+            "value": -0.07834101382488479,
+            "label": "one-sided 95% lower bound (5th percentile)"
+          },
+          "one_sided_95_upper_bound": {
+            "value": -0.009216589861751112,
+            "label": "one-sided 95% upper bound (95th percentile)"
+          },
+          "method": "paired bootstrap, category-stratified item resampling",
+          "seed": 20261203,
+          "resamples": 10000
+        },
+        "false_keep_scope": {
+          "categories": [
+            "deity",
+            "profanity-mild",
+            "profanity-strong"
+          ],
+          "denominator": "all TEST censor items in scope",
+          "baseline": {
+            "scope": [
+              "deity",
+              "profanity-mild",
+              "profanity-strong"
+            ],
+            "false_keeps": 67,
+            "censor_items_in_scope": 211,
+            "rate": 0.3175355450236967,
+            "wilson95": {
+              "low": 0.2584636627230663,
+              "high": 0.3831327506344956,
+              "label": "two-sided 95% Wilson score CI"
+            }
+          },
+          "candidate": {
+            "scope": [
+              "deity",
+              "profanity-mild",
+              "profanity-strong"
+            ],
+            "false_keeps": 75,
+            "censor_items_in_scope": 211,
+            "rate": 0.35545023696682465,
+            "wilson95": {
+              "low": 0.2939776853087978,
+              "high": 0.4220922005978422,
+              "label": "two-sided 95% Wilson score CI"
+            }
+          },
+          "difference_candidate_minus_baseline": {
+            "estimate": 0.037914691943127965,
+            "two_sided_95_ci": {
+              "low": -0.01941747572815533,
+              "high": 0.09473808929907708,
+              "label": "two-sided 95% paired bootstrap percentile CI"
+            },
+            "one_sided_95_lower_bound": {
+              "value": -0.009615384615384637,
+              "label": "one-sided 95% lower bound (5th percentile)"
+            },
+            "one_sided_95_upper_bound": {
+              "value": 0.08530805687203791,
+              "label": "one-sided 95% upper bound (95th percentile)"
+            },
+            "method": "paired bootstrap, category-stratified item resampling",
+            "seed": 20261203,
+            "resamples": 10000
+          }
+        },
+        "decision_gates": {
+          "macro_accuracy_not_worse_by_3pp": false,
+          "false_keep_not_worse_by_3pp": false,
+          "p95_latency_le_1s": true,
+          "peak_working_set_le_6gb": true,
+          "p95_latency_s": 0.12199940499704098,
+          "peak_working_set_gb": 1.5758781433105469
         }
       }
     },
@@ -1351,7 +1351,7 @@
             "n": 22
           },
           "calibration": {
-            "ece_10_bin": 0.20343798797811102,
+            "ece_10_bin": 0.21682911319187134,
             "bins": [
               {
                 "n": 0,
@@ -1364,34 +1364,34 @@
                 "accuracy": null
               },
               {
-                "n": 0,
-                "mean_confidence": null,
-                "accuracy": null
+                "n": 15,
+                "mean_confidence": 0.2759601293258236,
+                "accuracy": 0.4666666666666667
               },
               {
-                "n": 0,
-                "mean_confidence": null,
-                "accuracy": null
+                "n": 21,
+                "mean_confidence": 0.3566450371190163,
+                "accuracy": 0.7142857142857143
               },
               {
-                "n": 0,
-                "mean_confidence": null,
-                "accuracy": null
+                "n": 6,
+                "mean_confidence": 0.43409667485244535,
+                "accuracy": 0.6666666666666666
+              },
+              {
+                "n": 14,
+                "mean_confidence": 0.5554329983842715,
+                "accuracy": 0.7142857142857143
               },
               {
                 "n": 20,
-                "mean_confidence": 0.5585740964132564,
+                "mean_confidence": 0.6423460349007305,
                 "accuracy": 0.7
               },
               {
-                "n": 41,
-                "mean_confidence": 0.6428628028906164,
-                "accuracy": 0.7073170731707317
-              },
-              {
-                "n": 42,
-                "mean_confidence": 0.7459478874329918,
-                "accuracy": 0.6190476190476191
+                "n": 27,
+                "mean_confidence": 0.7581190078545559,
+                "accuracy": 0.7037037037037037
               },
               {
                 "n": 60,
@@ -1407,9 +1407,9 @@
             "brier": 0.2526773680698873
           },
           "low_confidence": {
-            "accuracy": 0.7049180327868853,
-            "n": 61,
-            "flagged_fraction": 0.14055299539170507
+            "accuracy": 0.6578947368421053,
+            "n": 76,
+            "flagged_fraction": 0.17511520737327188
           },
           "auc": {
             "roc_auc": 0.7540569042699724,

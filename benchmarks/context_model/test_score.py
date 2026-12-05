@@ -41,6 +41,17 @@ class ScoreTests(unittest.TestCase):
         self.assertAlmostEqual(score.score(bad,.5)["calibration"]["brier"],.26)
         self.assertGreater(score.score(bad,.5)["calibration"]["ece_10_bin"],0)
 
+    def test_calibration_confidence_is_probability_of_threshold_chosen_answer(self):
+        rows=[self.row("a","censor",.3),self.row("b","keep",.1)]
+        result=score.score(rows,.15)
+        self.assertEqual(score.pred(rows[0],.15),"censor")
+        self.assertEqual(score.decision_confidence(rows[0],.15),.3)
+        self.assertEqual(result["calibration"]["bins"][3]["mean_confidence"],.3)
+        self.assertEqual(result["low_confidence"]["n"],1)
+        self.assertEqual(result["accuracy"]["value"],1)
+        self.assertAlmostEqual(result["calibration"]["brier"],.25)
+        self.assertEqual(result["auc"],{"roc_auc":1.0,"pr_auc":1.0})
+
     def test_exact_mcnemar_known_b_c(self):
         self.assertEqual(score.exact_mcnemar(1,3),.625)
         self.assertEqual(score.exact_mcnemar(0,0),1.0)
@@ -94,6 +105,32 @@ class ScoreTests(unittest.TestCase):
             run=subprocess.run([sys.executable,str(Path(score.__file__)),"--results",f"m={results}","--corpus",str(corpus),"--split","test","--out",str(Path(td)/"r.md")],capture_output=True,text=True)
             self.assertEqual(run.returncode,2)
             self.assertIn("TEST scoring refused",run.stderr)
+
+    def test_test_scoring_refuses_missing_model_threshold(self):
+        with tempfile.TemporaryDirectory() as td:
+            corpus=Path(td)/"corpus.jsonl"
+            results=Path(td)/"result.jsonl"
+            threshold=Path(td)/"thresholds.json"
+            corpus.write_text(json.dumps({"id":"item","split":"test","category":"deity","label":"censor","subtype":"literal","difficulty":"easy","underdetermined":False})+"\n",encoding="utf8")
+            results.write_text(json.dumps(self.row("item","censor",.9))+"\n",encoding="utf8")
+            threshold.write_text(json.dumps({}),encoding="utf8")
+            run=subprocess.run([sys.executable,str(Path(score.__file__)),"--results",f"m={results}","--corpus",str(corpus),"--split","test","--threshold-file",str(threshold),"--out",str(Path(td)/"r.md")],capture_output=True,text=True)
+            self.assertEqual(run.returncode,2)
+            self.assertIn("no threshold for m",run.stderr)
+
+    def test_test_scoring_refuses_missing_baseline_threshold(self):
+        with tempfile.TemporaryDirectory() as td:
+            corpus=Path(td)/"corpus.jsonl"
+            candidate=Path(td)/"candidate.jsonl"
+            baseline=Path(td)/"baseline.jsonl"
+            threshold=Path(td)/"thresholds.json"
+            corpus.write_text(json.dumps({"id":"item","split":"test","category":"deity","label":"censor","subtype":"literal","difficulty":"easy","underdetermined":False})+"\n",encoding="utf8")
+            candidate.write_text(json.dumps(self.row("item","censor",.9))+"\n",encoding="utf8")
+            baseline.write_text(json.dumps(self.row("item","censor",.9))+"\n",encoding="utf8")
+            threshold.write_text(json.dumps({"m":.5}),encoding="utf8")
+            run=subprocess.run([sys.executable,str(Path(score.__file__)),"--results",f"m={candidate}","--results",f"phi4mini={baseline}","--corpus",str(corpus),"--split","test","--threshold-file",str(threshold),"--baseline","phi4mini","--out",str(Path(td)/"r.md")],capture_output=True,text=True)
+            self.assertEqual(run.returncode,2)
+            self.assertIn("no threshold for phi4mini",run.stderr)
 
     def test_threshold_file_is_selected_from_dev(self):
         with tempfile.TemporaryDirectory() as td:

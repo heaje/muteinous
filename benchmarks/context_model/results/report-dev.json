@@ -7,78 +7,96 @@
       "scores": {
         "0.5": {
           "n": 156,
+          "correct": 102,
           "accuracy": {
             "value": 0.6538461538461539,
             "wilson95": {
               "low": 0.5763023694129915,
-              "high": 0.7239949249083867
+              "high": 0.7239949249083867,
+              "label": "two-sided 95% Wilson score CI"
             }
           },
           "macro_accuracy": 0.6624826857184516,
           "categories": {
             "deity": {
+              "correct": 26,
               "accuracy": 0.5909090909090909,
               "n": 44
             },
             "profanity-mild": {
+              "correct": 23,
               "accuracy": 0.5348837209302325,
               "n": 43
             },
             "profanity-strong": {
+              "correct": 32,
               "accuracy": 0.8,
               "n": 40
             },
             "slur-ambiguous": {
+              "correct": 21,
               "accuracy": 0.7241379310344828,
               "n": 29
             }
           },
           "subtypes": {
             "animal": {
+              "correct": 4,
               "accuracy": 0.21052631578947367,
               "n": 19
             },
             "exclamation": {
+              "correct": 8,
               "accuracy": 0.22857142857142856,
               "n": 35
             },
             "idiom": {
+              "correct": 3,
               "accuracy": 1.0,
               "n": 3
             },
             "insult": {
+              "correct": 38,
               "accuracy": 0.9047619047619048,
               "n": 42
             },
             "literal": {
+              "correct": 4,
               "accuracy": 1.0,
               "n": 4
             },
             "mention-vs-use": {
+              "correct": 7,
               "accuracy": 1.0,
               "n": 7
             },
             "place": {
+              "correct": 0,
               "accuracy": 0.0,
               "n": 2
             },
             "proper-name": {
+              "correct": 10,
               "accuracy": 1.0,
               "n": 10
             },
             "quotation": {
+              "correct": 13,
               "accuracy": 0.8125,
               "n": 16
             },
             "religious": {
+              "correct": 7,
               "accuracy": 1.0,
               "n": 7
             },
             "title": {
+              "correct": 4,
               "accuracy": 1.0,
               "n": 4
             },
             "tool": {
+              "correct": 4,
               "accuracy": 0.5714285714285714,
               "n": 7
             }
@@ -89,7 +107,8 @@
             "rate": 0.6923076923076923,
             "wilson95": {
               "low": 0.5828795777564898,
-              "high": 0.7836821707919256
+              "high": 0.7836821707919256,
+              "label": "two-sided 95% Wilson score CI"
             }
           },
           "censor_recall": {
@@ -98,7 +117,8 @@
             "rate": 0.6428571428571429,
             "wilson95": {
               "low": 0.5362111603479548,
-              "high": 0.7370079067000043
+              "high": 0.7370079067000043,
+              "label": "two-sided 95% Wilson score CI"
             }
           },
           "false_keep": {
@@ -107,7 +127,8 @@
             "rate": 0.35714285714285715,
             "wilson95": {
               "low": 0.2629920932999957,
-              "high": 0.46378883965204515
+              "high": 0.46378883965204515,
+              "label": "two-sided 95% Wilson score CI"
             }
           },
           "false_censor": {
@@ -116,7 +137,8 @@
             "rate": 0.3333333333333333,
             "wilson95": {
               "low": 0.2353448606571184,
-              "high": 0.4482061192800137
+              "high": 0.4482061192800137,
+              "label": "two-sided 95% Wilson score CI"
             }
           },
           "unresolved": {
@@ -193,84 +215,103 @@
             "pr_auc": 0.772377469078854
           },
           "pair_accuracy": {
+            "correct_pairs": 0,
             "accuracy": null,
             "pairs": 0
           }
         },
         "0.15": {
           "n": 156,
+          "correct": 107,
           "accuracy": {
             "value": 0.6858974358974359,
             "wilson95": {
               "low": 0.6093334753736067,
-              "high": 0.7535257552647253
+              "high": 0.7535257552647253,
+              "label": "two-sided 95% Wilson score CI"
             }
           },
           "macro_accuracy": 0.6965977436757309,
           "categories": {
             "deity": {
+              "correct": 27,
               "accuracy": 0.6136363636363636,
               "n": 44
             },
             "profanity-mild": {
+              "correct": 26,
               "accuracy": 0.6046511627906976,
               "n": 43
             },
             "profanity-strong": {
+              "correct": 31,
               "accuracy": 0.775,
               "n": 40
             },
             "slur-ambiguous": {
+              "correct": 23,
               "accuracy": 0.7931034482758621,
               "n": 29
             }
           },
           "subtypes": {
             "animal": {
+              "correct": 3,
               "accuracy": 0.15789473684210525,
               "n": 19
             },
             "exclamation": {
+              "correct": 13,
               "accuracy": 0.37142857142857144,
               "n": 35
             },
             "idiom": {
+              "correct": 3,
               "accuracy": 1.0,
               "n": 3
             },
             "insult": {
+              "correct": 40,
               "accuracy": 0.9523809523809523,
               "n": 42
             },
             "literal": {
+              "correct": 4,
               "accuracy": 1.0,
               "n": 4
             },
             "mention-vs-use": {
+              "correct": 7,
               "accuracy": 1.0,
               "n": 7
             },
             "place": {
+              "correct": 0,
               "accuracy": 0.0,
               "n": 2
             },
             "proper-name": {
+              "correct": 10,
               "accuracy": 1.0,
               "n": 10
             },
             "quotation": {
+              "correct": 12,
               "accuracy": 0.75,
               "n": 16
             },
             "religious": {
+              "correct": 7,
               "accuracy": 1.0,
               "n": 7
             },
             "title": {
+              "correct": 4,
               "accuracy": 1.0,
               "n": 4
             },
             "tool": {
+              "correct": 4,
               "accuracy": 0.5714285714285714,
               "n": 7
             }
@@ -281,7 +322,8 @@
             "rate": 0.7011494252873564,
             "wilson95": {
               "low": 0.5981255653021095,
-              "high": 0.7871604710512793
+              "high": 0.7871604710512793,
+              "label": "two-sided 95% Wilson score CI"
             }
           },
           "censor_recall": {
@@ -290,7 +332,8 @@
             "rate": 0.7261904761904762,
             "wilson95": {
               "low": 0.6225237946430133,
-              "high": 0.810073061516255
+              "high": 0.810073061516255,
+              "label": "two-sided 95% Wilson score CI"
             }
           },
           "false_keep": {
@@ -299,7 +342,8 @@
             "rate": 0.27380952380952384,
             "wilson95": {
               "low": 0.18992693848374492,
-              "high": 0.3774762053569865
+              "high": 0.3774762053569865,
+              "label": "two-sided 95% Wilson score CI"
             }
           },
           "false_censor": {
@@ -308,7 +352,8 @@
             "rate": 0.3611111111111111,
             "wilson95": {
               "low": 0.25981514475687584,
-              "high": 0.4764773385240676
+              "high": 0.4764773385240676,
+              "label": "two-sided 95% Wilson score CI"
             }
           },
           "unresolved": {
@@ -320,7 +365,7 @@
             "n": 9
           },
           "calibration": {
-            "ece_10_bin": 0.24794336122899163,
+            "ece_10_bin": 0.28111596857499943,
             "bins": [
               {
                 "n": 0,
@@ -328,44 +373,44 @@
                 "accuracy": null
               },
               {
-                "n": 0,
-                "mean_confidence": null,
-                "accuracy": null
+                "n": 2,
+                "mean_confidence": 0.15527614251377567,
+                "accuracy": 1.0
               },
               {
-                "n": 0,
-                "mean_confidence": null,
-                "accuracy": null
+                "n": 1,
+                "mean_confidence": 0.2759551734378386,
+                "accuracy": 1.0
               },
               {
-                "n": 0,
-                "mean_confidence": null,
-                "accuracy": null
-              },
-              {
-                "n": 0,
-                "mean_confidence": null,
-                "accuracy": null
-              },
-              {
-                "n": 6,
-                "mean_confidence": 0.5439092047753915,
-                "accuracy": 0.6666666666666666
-              },
-              {
-                "n": 11,
-                "mean_confidence": 0.6291658244560585,
-                "accuracy": 0.5454545454545454
-              },
-              {
-                "n": 5,
-                "mean_confidence": 0.7566880182224205,
-                "accuracy": 0.4
-              },
-              {
-                "n": 12,
-                "mean_confidence": 0.8580401184989048,
+                "n": 4,
+                "mean_confidence": 0.37777935544173213,
                 "accuracy": 0.75
+              },
+              {
+                "n": 2,
+                "mean_confidence": 0.4562683135056961,
+                "accuracy": 0.5
+              },
+              {
+                "n": 4,
+                "mean_confidence": 0.5439979639159354,
+                "accuracy": 0.75
+              },
+              {
+                "n": 7,
+                "mean_confidence": 0.6331344986833675,
+                "accuracy": 0.42857142857142855
+              },
+              {
+                "n": 4,
+                "mean_confidence": 0.7648488161374852,
+                "accuracy": 0.25
+              },
+              {
+                "n": 10,
+                "mean_confidence": 0.8607033707014409,
+                "accuracy": 0.7
               },
               {
                 "n": 122,
@@ -376,15 +421,16 @@
             "brier": 0.29073859999389146
           },
           "low_confidence": {
-            "accuracy": 0.5882352941176471,
-            "n": 17,
-            "flagged_fraction": 0.10897435897435898
+            "accuracy": 0.65,
+            "n": 20,
+            "flagged_fraction": 0.1282051282051282
           },
           "auc": {
             "roc_auc": 0.7450396825396826,
             "pr_auc": 0.772377469078854
           },
           "pair_accuracy": {
+            "correct_pairs": 0,
             "accuracy": null,
             "pairs": 0
           }
@@ -396,78 +442,96 @@
       "scores": {
         "0.5": {
           "n": 156,
+          "correct": 99,
           "accuracy": {
             "value": 0.6346153846153846,
             "wilson95": {
               "low": 0.5566579676287499,
-              "high": 0.706102164902456
+              "high": 0.706102164902456,
+              "label": "two-sided 95% Wilson score CI"
             }
           },
           "macro_accuracy": 0.6403181271415033,
           "categories": {
             "deity": {
+              "correct": 24,
               "accuracy": 0.5454545454545454,
               "n": 44
             },
             "profanity-mild": {
+              "correct": 28,
               "accuracy": 0.6511627906976745,
               "n": 43
             },
             "profanity-strong": {
+              "correct": 27,
               "accuracy": 0.675,
               "n": 40
             },
             "slur-ambiguous": {
+              "correct": 20,
               "accuracy": 0.6896551724137931,
               "n": 29
             }
           },
           "subtypes": {
             "animal": {
+              "correct": 11,
               "accuracy": 0.5789473684210527,
               "n": 19
             },
             "exclamation": {
+              "correct": 10,
               "accuracy": 0.2857142857142857,
               "n": 35
             },
             "idiom": {
+              "correct": 3,
               "accuracy": 1.0,
               "n": 3
             },
             "insult": {
+              "correct": 30,
               "accuracy": 0.7142857142857143,
               "n": 42
             },
             "literal": {
+              "correct": 4,
               "accuracy": 1.0,
               "n": 4
             },
             "mention-vs-use": {
+              "correct": 6,
               "accuracy": 0.8571428571428571,
               "n": 7
             },
             "place": {
+              "correct": 2,
               "accuracy": 1.0,
               "n": 2
             },
             "proper-name": {
+              "correct": 7,
               "accuracy": 0.7,
               "n": 10
             },
             "quotation": {
+              "correct": 11,
               "accuracy": 0.6875,
               "n": 16
             },
             "religious": {
+              "correct": 7,
               "accuracy": 1.0,
               "n": 7
             },
             "title": {
+              "correct": 4,
               "accuracy": 1.0,
               "n": 4
             },
             "tool": {
+              "correct": 4,
               "accuracy": 0.5714285714285714,
               "n": 7
             }
@@ -478,7 +542,8 @@
             "rate": 0.7076923076923077,
             "wilson95": {
               "low": 0.5880373289917318,
-              "high": 0.8041673844373576
+              "high": 0.8041673844373576,
+              "label": "two-sided 95% Wilson score CI"
             }
           },
           "censor_recall": {
@@ -487,7 +552,8 @@
             "rate": 0.5476190476190477,
             "wilson95": {
               "low": 0.44142846686988807,
-              "high": 0.6496445554794317
+              "high": 0.6496445554794317,
+              "label": "two-sided 95% Wilson score CI"
             }
           },
           "false_keep": {
@@ -496,7 +562,8 @@
             "rate": 0.4523809523809524,
             "wilson95": {
               "low": 0.3503554445205683,
-              "high": 0.5585715331301119
+              "high": 0.5585715331301119,
+              "label": "two-sided 95% Wilson score CI"
             }
           },
           "false_censor": {
@@ -505,7 +572,8 @@
             "rate": 0.2638888888888889,
             "wilson95": {
               "low": 0.17593641596552728,
-              "high": 0.37576080561207664
+              "high": 0.37576080561207664,
+              "label": "two-sided 95% Wilson score CI"
             }
           },
           "unresolved": {
@@ -582,84 +650,103 @@
             "pr_auc": 0.7489858616759171
           },
           "pair_accuracy": {
+            "correct_pairs": 0,
             "accuracy": null,
             "pairs": 0
           }
         },
         "0.4": {
           "n": 156,
+          "correct": 103,
           "accuracy": {
             "value": 0.6602564102564102,
             "wilson95": {
               "low": 0.5828790340640086,
-              "high": 0.7299306475207603
+              "high": 0.7299306475207603,
+              "label": "two-sided 95% Wilson score CI"
             }
           },
           "macro_accuracy": 0.6694516840417001,
           "categories": {
             "deity": {
+              "correct": 22,
               "accuracy": 0.5,
               "n": 44
             },
             "profanity-mild": {
+              "correct": 32,
               "accuracy": 0.7441860465116279,
               "n": 43
             },
             "profanity-strong": {
+              "correct": 27,
               "accuracy": 0.675,
               "n": 40
             },
             "slur-ambiguous": {
+              "correct": 22,
               "accuracy": 0.7586206896551724,
               "n": 29
             }
           },
           "subtypes": {
             "animal": {
+              "correct": 10,
               "accuracy": 0.5263157894736842,
               "n": 19
             },
             "exclamation": {
+              "correct": 14,
               "accuracy": 0.4,
               "n": 35
             },
             "idiom": {
+              "correct": 3,
               "accuracy": 1.0,
               "n": 3
             },
             "insult": {
+              "correct": 36,
               "accuracy": 0.8571428571428571,
               "n": 42
             },
             "literal": {
+              "correct": 3,
               "accuracy": 0.75,
               "n": 4
             },
             "mention-vs-use": {
+              "correct": 6,
               "accuracy": 0.8571428571428571,
               "n": 7
             },
             "place": {
+              "correct": 2,
               "accuracy": 1.0,
               "n": 2
             },
             "proper-name": {
+              "correct": 7,
               "accuracy": 0.7,
               "n": 10
             },
             "quotation": {
+              "correct": 12,
               "accuracy": 0.75,
               "n": 16
             },
             "religious": {
+              "correct": 3,
               "accuracy": 0.42857142857142855,
               "n": 7
             },
             "title": {
+              "correct": 3,
               "accuracy": 0.75,
               "n": 4
             },
             "tool": {
+              "correct": 4,
               "accuracy": 0.5714285714285714,
               "n": 7
             }
@@ -670,7 +757,8 @@
             "rate": 0.6823529411764706,
             "wilson95": {
               "low": 0.5773362018838148,
-              "high": 0.7715994318733441
+              "high": 0.7715994318733441,
+              "label": "two-sided 95% Wilson score CI"
             }
           },
           "censor_recall": {
@@ -679,7 +767,8 @@
             "rate": 0.6904761904761905,
             "wilson95": {
               "low": 0.5851099007733379,
-              "high": 0.7791821886239408
+              "high": 0.7791821886239408,
+              "label": "two-sided 95% Wilson score CI"
             }
           },
           "false_keep": {
@@ -688,7 +777,8 @@
             "rate": 0.30952380952380953,
             "wilson95": {
               "low": 0.22081781137605916,
-              "high": 0.4148900992266621
+              "high": 0.4148900992266621,
+              "label": "two-sided 95% Wilson score CI"
             }
           },
           "false_censor": {
@@ -697,7 +787,8 @@
             "rate": 0.375,
             "wilson95": {
               "low": 0.27219009399354577,
-              "high": 0.4904731409593034
+              "high": 0.4904731409593034,
+              "label": "two-sided 95% Wilson score CI"
             }
           },
           "unresolved": {
@@ -709,7 +800,7 @@
             "n": 9
           },
           "calibration": {
-            "ece_10_bin": 0.09006006754704028,
+            "ece_10_bin": 0.10176105801026596,
             "bins": [
               {
                 "n": 0,
@@ -732,14 +823,14 @@
                 "accuracy": null
               },
               {
-                "n": 0,
-                "mean_confidence": null,
-                "accuracy": null
+                "n": 20,
+                "mean_confidence": 0.4543661371934199,
+                "accuracy": 0.6
               },
               {
-                "n": 38,
-                "mean_confidence": 0.5431354850472051,
-                "accuracy": 0.631578947368421
+                "n": 18,
+                "mean_confidence": 0.5403595097590107,
+                "accuracy": 0.6666666666666666
               },
               {
                 "n": 41,
@@ -774,6 +865,7 @@
             "pr_auc": 0.7489858616759171
           },
           "pair_accuracy": {
+            "correct_pairs": 0,
             "accuracy": null,
             "pairs": 0
           }
@@ -785,78 +877,96 @@
       "scores": {
         "0.5": {
           "n": 156,
+          "correct": 102,
           "accuracy": {
             "value": 0.6538461538461539,
             "wilson95": {
               "low": 0.5763023694129915,
-              "high": 0.7239949249083867
+              "high": 0.7239949249083867,
+              "label": "two-sided 95% Wilson score CI"
             }
           },
           "macro_accuracy": 0.6682469745571189,
           "categories": {
             "deity": {
+              "correct": 23,
               "accuracy": 0.5227272727272727,
               "n": 44
             },
             "profanity-mild": {
+              "correct": 30,
               "accuracy": 0.6976744186046512,
               "n": 43
             },
             "profanity-strong": {
+              "correct": 25,
               "accuracy": 0.625,
               "n": 40
             },
             "slur-ambiguous": {
+              "correct": 24,
               "accuracy": 0.8275862068965517,
               "n": 29
             }
           },
           "subtypes": {
             "animal": {
+              "correct": 14,
               "accuracy": 0.7368421052631579,
               "n": 19
             },
             "exclamation": {
+              "correct": 16,
               "accuracy": 0.45714285714285713,
               "n": 35
             },
             "idiom": {
+              "correct": 3,
               "accuracy": 1.0,
               "n": 3
             },
             "insult": {
+              "correct": 22,
               "accuracy": 0.5238095238095238,
               "n": 42
             },
             "literal": {
+              "correct": 3,
               "accuracy": 0.75,
               "n": 4
             },
             "mention-vs-use": {
+              "correct": 5,
               "accuracy": 0.7142857142857143,
               "n": 7
             },
             "place": {
+              "correct": 1,
               "accuracy": 0.5,
               "n": 2
             },
             "proper-name": {
+              "correct": 10,
               "accuracy": 1.0,
               "n": 10
             },
             "quotation": {
+              "correct": 12,
               "accuracy": 0.75,
               "n": 16
             },
             "religious": {
+              "correct": 7,
               "accuracy": 1.0,
               "n": 7
             },
             "title": {
+              "correct": 4,
               "accuracy": 1.0,
               "n": 4
             },
             "tool": {
+              "correct": 5,
               "accuracy": 0.7142857142857143,
               "n": 7
             }
@@ -867,7 +977,8 @@
             "rate": 0.7586206896551724,
             "wilson95": {
               "low": 0.6346977437031315,
-              "high": 0.8504126027303373
+              "high": 0.8504126027303373,
+              "label": "two-sided 95% Wilson score CI"
             }
           },
           "censor_recall": {
@@ -876,7 +987,8 @@
             "rate": 0.5238095238095238,
             "wilson95": {
               "low": 0.41831918439941584,
-              "high": 0.6272173267752441
+              "high": 0.6272173267752441,
+              "label": "two-sided 95% Wilson score CI"
             }
           },
           "false_keep": {
@@ -885,7 +997,8 @@
             "rate": 0.47619047619047616,
             "wilson95": {
               "low": 0.3727826732247559,
-              "high": 0.5816808156005842
+              "high": 0.5816808156005842,
+              "label": "two-sided 95% Wilson score CI"
             }
           },
           "false_censor": {
@@ -894,7 +1007,8 @@
             "rate": 0.19444444444444445,
             "wilson95": {
               "low": 0.11951371043417634,
-              "high": 0.3003297527838992
+              "high": 0.3003297527838992,
+              "label": "two-sided 95% Wilson score CI"
             }
           },
           "unresolved": {
@@ -971,84 +1085,103 @@
             "pr_auc": 0.7359522131249716
           },
           "pair_accuracy": {
+            "correct_pairs": 0,
             "accuracy": null,
             "pairs": 0
           }
         },
         "0.45": {
           "n": 156,
+          "correct": 113,
           "accuracy": {
             "value": 0.7243589743589743,
             "wilson95": {
               "low": 0.649484863559195,
-              "high": 0.7884486906594814
+              "high": 0.7884486906594814,
+              "label": "two-sided 95% Wilson score CI"
             }
           },
           "macro_accuracy": 0.7354245644091273,
           "categories": {
             "deity": {
+              "correct": 25,
               "accuracy": 0.5681818181818182,
               "n": 44
             },
             "profanity-mild": {
+              "correct": 31,
               "accuracy": 0.7209302325581395,
               "n": 43
             },
             "profanity-strong": {
+              "correct": 33,
               "accuracy": 0.825,
               "n": 40
             },
             "slur-ambiguous": {
+              "correct": 24,
               "accuracy": 0.8275862068965517,
               "n": 29
             }
           },
           "subtypes": {
             "animal": {
+              "correct": 12,
               "accuracy": 0.631578947368421,
               "n": 19
             },
             "exclamation": {
+              "correct": 19,
               "accuracy": 0.5428571428571428,
               "n": 35
             },
             "idiom": {
+              "correct": 3,
               "accuracy": 1.0,
               "n": 3
             },
             "insult": {
+              "correct": 33,
               "accuracy": 0.7857142857142857,
               "n": 42
             },
             "literal": {
+              "correct": 2,
               "accuracy": 0.5,
               "n": 4
             },
             "mention-vs-use": {
+              "correct": 5,
               "accuracy": 0.7142857142857143,
               "n": 7
             },
             "place": {
+              "correct": 0,
               "accuracy": 0.0,
               "n": 2
             },
             "proper-name": {
+              "correct": 10,
               "accuracy": 1.0,
               "n": 10
             },
             "quotation": {
+              "correct": 13,
               "accuracy": 0.8125,
               "n": 16
             },
             "religious": {
+              "correct": 7,
               "accuracy": 1.0,
               "n": 7
             },
             "title": {
+              "correct": 4,
               "accuracy": 1.0,
               "n": 4
             },
             "tool": {
+              "correct": 5,
               "accuracy": 0.7142857142857143,
               "n": 7
             }
@@ -1059,7 +1192,8 @@
             "rate": 0.7662337662337663,
             "wilson95": {
               "low": 0.6604596119506299,
-              "high": 0.8467050161616292
+              "high": 0.8467050161616292,
+              "label": "two-sided 95% Wilson score CI"
             }
           },
           "censor_recall": {
@@ -1068,7 +1202,8 @@
             "rate": 0.7023809523809523,
             "wilson95": {
               "low": 0.5975071368472344,
-              "high": 0.7895532081373742
+              "high": 0.7895532081373742,
+              "label": "two-sided 95% Wilson score CI"
             }
           },
           "false_keep": {
@@ -1077,7 +1212,8 @@
             "rate": 0.2976190476190476,
             "wilson95": {
               "low": 0.21044679186262583,
-              "high": 0.40249286315276545
+              "high": 0.40249286315276545,
+              "label": "two-sided 95% Wilson score CI"
             }
           },
           "false_censor": {
@@ -1086,7 +1222,8 @@
             "rate": 0.25,
             "wilson95": {
               "low": 0.16438921125325756,
-              "high": 0.36093725865244064
+              "high": 0.36093725865244064,
+              "label": "two-sided 95% Wilson score CI"
             }
           },
           "unresolved": {
@@ -1098,7 +1235,7 @@
             "n": 9
           },
           "calibration": {
-            "ece_10_bin": 0.12807032763275175,
+            "ece_10_bin": 0.13362089685876516,
             "bins": [
               {
                 "n": 0,
@@ -1121,14 +1258,14 @@
                 "accuracy": null
               },
               {
-                "n": 0,
-                "mean_confidence": null,
-                "accuracy": null
+                "n": 19,
+                "mean_confidence": 0.477213452651103,
+                "accuracy": 0.7894736842105263
               },
               {
-                "n": 84,
-                "mean_confidence": 0.550022279380846,
-                "accuracy": 0.6904761904761905
+                "n": 65,
+                "mean_confidence": 0.5579834933594157,
+                "accuracy": 0.6615384615384615
               },
               {
                 "n": 65,
@@ -1163,6 +1300,7 @@
             "pr_auc": 0.7359522131249716
           },
           "pair_accuracy": {
+            "correct_pairs": 0,
             "accuracy": null,
             "pairs": 0
           }
@@ -1174,78 +1312,96 @@
       "scores": {
         "0.5": {
           "n": 156,
+          "correct": 86,
           "accuracy": {
             "value": 0.5512820512820513,
             "wilson95": {
               "low": 0.4729342964563181,
-              "high": 0.627164801650808
+              "high": 0.627164801650808,
+              "label": "two-sided 95% Wilson score CI"
             }
           },
           "macro_accuracy": 0.5576433440256616,
           "categories": {
             "deity": {
+              "correct": 22,
               "accuracy": 0.5,
               "n": 44
             },
             "profanity-mild": {
+              "correct": 23,
               "accuracy": 0.5348837209302325,
               "n": 43
             },
             "profanity-strong": {
+              "correct": 23,
               "accuracy": 0.575,
               "n": 40
             },
             "slur-ambiguous": {
+              "correct": 18,
               "accuracy": 0.6206896551724138,
               "n": 29
             }
           },
           "subtypes": {
             "animal": {
+              "correct": 18,
               "accuracy": 0.9473684210526315,
               "n": 19
             },
             "exclamation": {
+              "correct": 3,
               "accuracy": 0.08571428571428572,
               "n": 35
             },
             "idiom": {
+              "correct": 1,
               "accuracy": 0.3333333333333333,
               "n": 3
             },
             "insult": {
+              "correct": 13,
               "accuracy": 0.30952380952380953,
               "n": 42
             },
             "literal": {
+              "correct": 3,
               "accuracy": 0.75,
               "n": 4
             },
             "mention-vs-use": {
+              "correct": 6,
               "accuracy": 0.8571428571428571,
               "n": 7
             },
             "place": {
+              "correct": 2,
               "accuracy": 1.0,
               "n": 2
             },
             "proper-name": {
+              "correct": 10,
               "accuracy": 1.0,
               "n": 10
             },
             "quotation": {
+              "correct": 12,
               "accuracy": 0.75,
               "n": 16
             },
             "religious": {
+              "correct": 7,
               "accuracy": 1.0,
               "n": 7
             },
             "title": {
+              "correct": 4,
               "accuracy": 1.0,
               "n": 4
             },
             "tool": {
+              "correct": 7,
               "accuracy": 1.0,
               "n": 7
             }
@@ -1256,7 +1412,8 @@
             "rate": 0.9375,
             "wilson95": {
               "low": 0.7167073163197013,
-              "high": 0.9888809426916687
+              "high": 0.9888809426916687,
+              "label": "two-sided 95% Wilson score CI"
             }
           },
           "censor_recall": {
@@ -1265,7 +1422,8 @@
             "rate": 0.17857142857142858,
             "wilson95": {
               "low": 0.1113109090339025,
-              "high": 0.2739461901081896
+              "high": 0.2739461901081896,
+              "label": "two-sided 95% Wilson score CI"
             }
           },
           "false_keep": {
@@ -1274,7 +1432,8 @@
             "rate": 0.8214285714285714,
             "wilson95": {
               "low": 0.7260538098918103,
-              "high": 0.8886890909660974
+              "high": 0.8886890909660974,
+              "label": "two-sided 95% Wilson score CI"
             }
           },
           "false_censor": {
@@ -1283,7 +1442,8 @@
             "rate": 0.013888888888888888,
             "wilson95": {
               "low": 0.002455888640432169,
-              "high": 0.07456780284286987
+              "high": 0.07456780284286987,
+              "label": "two-sided 95% Wilson score CI"
             }
           },
           "unresolved": {
@@ -1360,84 +1520,103 @@
             "pr_auc": 0.7789796712938343
           },
           "pair_accuracy": {
+            "correct_pairs": 0,
             "accuracy": null,
             "pairs": 0
           }
         },
         "0.1": {
           "n": 156,
+          "correct": 107,
           "accuracy": {
             "value": 0.6858974358974359,
             "wilson95": {
               "low": 0.6093334753736067,
-              "high": 0.7535257552647253
+              "high": 0.7535257552647253,
+              "label": "two-sided 95% Wilson score CI"
             }
           },
           "macro_accuracy": 0.6865468032368593,
           "categories": {
             "deity": {
+              "correct": 28,
               "accuracy": 0.6363636363636364,
               "n": 44
             },
             "profanity-mild": {
+              "correct": 26,
               "accuracy": 0.6046511627906976,
               "n": 43
             },
             "profanity-strong": {
+              "correct": 34,
               "accuracy": 0.85,
               "n": 40
             },
             "slur-ambiguous": {
+              "correct": 19,
               "accuracy": 0.6551724137931034,
               "n": 29
             }
           },
           "subtypes": {
             "animal": {
+              "correct": 8,
               "accuracy": 0.42105263157894735,
               "n": 19
             },
             "exclamation": {
+              "correct": 17,
               "accuracy": 0.4857142857142857,
               "n": 35
             },
             "idiom": {
+              "correct": 3,
               "accuracy": 1.0,
               "n": 3
             },
             "insult": {
+              "correct": 35,
               "accuracy": 0.8333333333333334,
               "n": 42
             },
             "literal": {
+              "correct": 3,
               "accuracy": 0.75,
               "n": 4
             },
             "mention-vs-use": {
+              "correct": 5,
               "accuracy": 0.7142857142857143,
               "n": 7
             },
             "place": {
+              "correct": 0,
               "accuracy": 0.0,
               "n": 2
             },
             "proper-name": {
+              "correct": 10,
               "accuracy": 1.0,
               "n": 10
             },
             "quotation": {
+              "correct": 12,
               "accuracy": 0.75,
               "n": 16
             },
             "religious": {
+              "correct": 7,
               "accuracy": 1.0,
               "n": 7
             },
             "title": {
+              "correct": 4,
               "accuracy": 1.0,
               "n": 4
             },
             "tool": {
+              "correct": 3,
               "accuracy": 0.42857142857142855,
               "n": 7
             }
@@ -1448,7 +1627,8 @@
             "rate": 0.7058823529411765,
             "wilson95": {
               "low": 0.601813482581798,
-              "high": 0.79214610391822
+              "high": 0.79214610391822,
+              "label": "two-sided 95% Wilson score CI"
             }
           },
           "censor_recall": {
@@ -1457,7 +1637,8 @@
             "rate": 0.7142857142857143,
             "wilson95": {
               "low": 0.6099775866784931,
-              "high": 0.7998510138934454
+              "high": 0.7998510138934454,
+              "label": "two-sided 95% Wilson score CI"
             }
           },
           "false_keep": {
@@ -1466,7 +1647,8 @@
             "rate": 0.2857142857142857,
             "wilson95": {
               "low": 0.20014898610655452,
-              "high": 0.3900224133215068
+              "high": 0.3900224133215068,
+              "label": "two-sided 95% Wilson score CI"
             }
           },
           "false_censor": {
@@ -1475,7 +1657,8 @@
             "rate": 0.3472222222222222,
             "wilson95": {
               "low": 0.2475326163175922,
-              "high": 0.4623891152914456
+              "high": 0.4623891152914456,
+              "label": "two-sided 95% Wilson score CI"
             }
           },
           "unresolved": {
@@ -1487,7 +1670,7 @@
             "n": 9
           },
           "calibration": {
-            "ece_10_bin": 0.21767314183558228,
+            "ece_10_bin": 0.34495295916501023,
             "bins": [
               {
                 "n": 0,
@@ -1495,44 +1678,44 @@
                 "accuracy": null
               },
               {
-                "n": 0,
-                "mean_confidence": null,
-                "accuracy": null
-              },
-              {
-                "n": 0,
-                "mean_confidence": null,
-                "accuracy": null
-              },
-              {
-                "n": 0,
-                "mean_confidence": null,
-                "accuracy": null
-              },
-              {
-                "n": 0,
-                "mean_confidence": null,
-                "accuracy": null
-              },
-              {
-                "n": 17,
-                "mean_confidence": 0.5547513840098809,
-                "accuracy": 0.8235294117647058
-              },
-              {
-                "n": 21,
-                "mean_confidence": 0.6605678960012975,
-                "accuracy": 0.7142857142857143
+                "n": 24,
+                "mean_confidence": 0.1479360352811195,
+                "accuracy": 0.6666666666666666
               },
               {
                 "n": 22,
-                "mean_confidence": 0.7571194087891019,
+                "mean_confidence": 0.24288059121089817,
                 "accuracy": 0.6363636363636364
               },
               {
-                "n": 25,
-                "mean_confidence": 0.8505907057042053,
-                "accuracy": 0.68
+                "n": 14,
+                "mean_confidence": 0.33896628250038857,
+                "accuracy": 0.5714285714285714
+              },
+              {
+                "n": 9,
+                "mean_confidence": 0.44571264488302,
+                "accuracy": 0.7777777777777778
+              },
+              {
+                "n": 8,
+                "mean_confidence": 0.5552734165143944,
+                "accuracy": 0.875
+              },
+              {
+                "n": 7,
+                "mean_confidence": 0.6596362530046695,
+                "accuracy": 1.0
+              },
+              {
+                "n": 0,
+                "mean_confidence": null,
+                "accuracy": null
+              },
+              {
+                "n": 1,
+                "mean_confidence": 0.8152324893520001,
+                "accuracy": 1.0
               },
               {
                 "n": 71,
@@ -1543,15 +1726,16 @@
             "brier": 0.32830475525744995
           },
           "low_confidence": {
-            "accuracy": 0.7631578947368421,
-            "n": 38,
-            "flagged_fraction": 0.24358974358974358
+            "accuracy": 0.7023809523809523,
+            "n": 84,
+            "flagged_fraction": 0.5384615384615384
           },
           "auc": {
             "roc_auc": 0.7439649470899471,
             "pr_auc": 0.7789796712938343
           },
           "pair_accuracy": {
+            "correct_pairs": 0,
             "accuracy": null,
             "pairs": 0
           }
@@ -1563,78 +1747,96 @@
       "scores": {
         "0.5": {
           "n": 156,
+          "correct": 91,
           "accuracy": {
             "value": 0.5833333333333334,
             "wilson95": {
               "low": 0.5048742663697783,
-              "high": 0.6577867680543017
+              "high": 0.6577867680543017,
+              "label": "two-sided 95% Wilson score CI"
             }
           },
           "macro_accuracy": 0.5845880112269447,
           "categories": {
             "deity": {
+              "correct": 22,
               "accuracy": 0.5,
               "n": 44
             },
             "profanity-mild": {
+              "correct": 22,
               "accuracy": 0.5116279069767442,
               "n": 43
             },
             "profanity-strong": {
+              "correct": 31,
               "accuracy": 0.775,
               "n": 40
             },
             "slur-ambiguous": {
+              "correct": 16,
               "accuracy": 0.5517241379310345,
               "n": 29
             }
           },
           "subtypes": {
             "animal": {
+              "correct": 16,
               "accuracy": 0.8421052631578947,
               "n": 19
             },
             "exclamation": {
+              "correct": 5,
               "accuracy": 0.14285714285714285,
               "n": 35
             },
             "idiom": {
+              "correct": 1,
               "accuracy": 0.3333333333333333,
               "n": 3
             },
             "insult": {
+              "correct": 19,
               "accuracy": 0.4523809523809524,
               "n": 42
             },
             "literal": {
+              "correct": 4,
               "accuracy": 1.0,
               "n": 4
             },
             "mention-vs-use": {
+              "correct": 6,
               "accuracy": 0.8571428571428571,
               "n": 7
             },
             "place": {
+              "correct": 2,
               "accuracy": 1.0,
               "n": 2
             },
             "proper-name": {
+              "correct": 10,
               "accuracy": 1.0,
               "n": 10
             },
             "quotation": {
+              "correct": 13,
               "accuracy": 0.8125,
               "n": 16
             },
             "religious": {
+              "correct": 7,
               "accuracy": 1.0,
               "n": 7
             },
             "title": {
+              "correct": 4,
               "accuracy": 1.0,
               "n": 4
             },
             "tool": {
+              "correct": 4,
               "accuracy": 0.5714285714285714,
               "n": 7
             }
@@ -1645,7 +1847,8 @@
             "rate": 0.7567567567567568,
             "wilson95": {
               "low": 0.5988239750929105,
-              "high": 0.8663879656733671
+              "high": 0.8663879656733671,
+              "label": "two-sided 95% Wilson score CI"
             }
           },
           "censor_recall": {
@@ -1654,7 +1857,8 @@
             "rate": 0.3333333333333333,
             "wilson95": {
               "low": 0.24177064973177226,
-              "high": 0.4394737720456087
+              "high": 0.4394737720456087,
+              "label": "two-sided 95% Wilson score CI"
             }
           },
           "false_keep": {
@@ -1663,7 +1867,8 @@
             "rate": 0.6666666666666666,
             "wilson95": {
               "low": 0.5605262279543911,
-              "high": 0.7582293502682277
+              "high": 0.7582293502682277,
+              "label": "two-sided 95% Wilson score CI"
             }
           },
           "false_censor": {
@@ -1672,7 +1877,8 @@
             "rate": 0.125,
             "wilson95": {
               "low": 0.06717708293105555,
-              "high": 0.22081262192749168
+              "high": 0.22081262192749168,
+              "label": "two-sided 95% Wilson score CI"
             }
           },
           "unresolved": {
@@ -1749,84 +1955,103 @@
             "pr_auc": 0.753581765678565
           },
           "pair_accuracy": {
+            "correct_pairs": 0,
             "accuracy": null,
             "pairs": 0
           }
         },
         "0.05": {
           "n": 156,
+          "correct": 101,
           "accuracy": {
             "value": 0.6474358974358975,
             "wilson95": {
               "low": 0.5697400865662764,
-              "high": 0.718044820491711
+              "high": 0.718044820491711,
+              "label": "two-sided 95% Wilson score CI"
             }
           },
           "macro_accuracy": 0.6427671867026318,
           "categories": {
             "deity": {
+              "correct": 25,
               "accuracy": 0.5681818181818182,
               "n": 44
             },
             "profanity-mild": {
+              "correct": 28,
               "accuracy": 0.6511627906976745,
               "n": 43
             },
             "profanity-strong": {
+              "correct": 32,
               "accuracy": 0.8,
               "n": 40
             },
             "slur-ambiguous": {
+              "correct": 16,
               "accuracy": 0.5517241379310345,
               "n": 29
             }
           },
           "subtypes": {
             "animal": {
+              "correct": 5,
               "accuracy": 0.2631578947368421,
               "n": 19
             },
             "exclamation": {
+              "correct": 17,
               "accuracy": 0.4857142857142857,
               "n": 35
             },
             "idiom": {
+              "correct": 3,
               "accuracy": 1.0,
               "n": 3
             },
             "insult": {
+              "correct": 33,
               "accuracy": 0.7857142857142857,
               "n": 42
             },
             "literal": {
+              "correct": 3,
               "accuracy": 0.75,
               "n": 4
             },
             "mention-vs-use": {
+              "correct": 5,
               "accuracy": 0.7142857142857143,
               "n": 7
             },
             "place": {
+              "correct": 0,
               "accuracy": 0.0,
               "n": 2
             },
             "proper-name": {
+              "correct": 9,
               "accuracy": 0.9,
               "n": 10
             },
             "quotation": {
+              "correct": 12,
               "accuracy": 0.75,
               "n": 16
             },
             "religious": {
+              "correct": 7,
               "accuracy": 1.0,
               "n": 7
             },
             "title": {
+              "correct": 4,
               "accuracy": 1.0,
               "n": 4
             },
             "tool": {
+              "correct": 3,
               "accuracy": 0.42857142857142855,
               "n": 7
             }
@@ -1837,7 +2062,8 @@
             "rate": 0.6666666666666666,
             "wilson95": {
               "low": 0.5624216326943015,
-              "high": 0.7568153688556492
+              "high": 0.7568153688556492,
+              "label": "two-sided 95% Wilson score CI"
             }
           },
           "censor_recall": {
@@ -1846,7 +2072,8 @@
             "rate": 0.6904761904761905,
             "wilson95": {
               "low": 0.5851099007733379,
-              "high": 0.7791821886239408
+              "high": 0.7791821886239408,
+              "label": "two-sided 95% Wilson score CI"
             }
           },
           "false_keep": {
@@ -1855,7 +2082,8 @@
             "rate": 0.30952380952380953,
             "wilson95": {
               "low": 0.22081781137605916,
-              "high": 0.4148900992266621
+              "high": 0.4148900992266621,
+              "label": "two-sided 95% Wilson score CI"
             }
           },
           "false_censor": {
@@ -1864,7 +2092,8 @@
             "rate": 0.4027777777777778,
             "wilson95": {
               "low": 0.2972093520095331,
-              "high": 0.5181953862871275
+              "high": 0.5181953862871275,
+              "label": "two-sided 95% Wilson score CI"
             }
           },
           "unresolved": {
@@ -1876,71 +2105,72 @@
             "n": 9
           },
           "calibration": {
-            "ece_10_bin": 0.23623418254093295,
+            "ece_10_bin": 0.3113077148297527,
             "bins": [
               {
-                "n": 0,
-                "mean_confidence": null,
-                "accuracy": null
+                "n": 8,
+                "mean_confidence": 0.07764503909784246,
+                "accuracy": 0.75
               },
               {
-                "n": 0,
-                "mean_confidence": null,
-                "accuracy": null
-              },
-              {
-                "n": 0,
-                "mean_confidence": null,
-                "accuracy": null
-              },
-              {
-                "n": 0,
-                "mean_confidence": null,
-                "accuracy": null
-              },
-              {
-                "n": 0,
-                "mean_confidence": null,
-                "accuracy": null
+                "n": 18,
+                "mean_confidence": 0.1428421096673348,
+                "accuracy": 0.5
               },
               {
                 "n": 12,
-                "mean_confidence": 0.5420131291135365,
+                "mean_confidence": 0.24896451726398616,
+                "accuracy": 0.75
+              },
+              {
+                "n": 7,
+                "mean_confidence": 0.34182171789367216,
+                "accuracy": 0.2857142857142857
+              },
+              {
+                "n": 5,
+                "mean_confidence": 0.43647511113252235,
+                "accuracy": 0.8
+              },
+              {
+                "n": 7,
+                "mean_confidence": 0.5266475864321499,
+                "accuracy": 0.5714285714285714
+              },
+              {
+                "n": 8,
+                "mean_confidence": 0.6554063609855284,
+                "accuracy": 0.375
+              },
+              {
+                "n": 3,
+                "mean_confidence": 0.7629201288674671,
                 "accuracy": 0.6666666666666666
               },
               {
-                "n": 15,
-                "mean_confidence": 0.6566999241752348,
-                "accuracy": 0.3333333333333333
+                "n": 11,
+                "mean_confidence": 0.8504219046422864,
+                "accuracy": 1.0
               },
               {
-                "n": 15,
-                "mean_confidence": 0.7534124119623046,
-                "accuracy": 0.7333333333333333
-              },
-              {
-                "n": 29,
-                "mean_confidence": 0.8546028612776939,
-                "accuracy": 0.6896551724137931
-              },
-              {
-                "n": 85,
-                "mean_confidence": 0.9696649647839031,
-                "accuracy": 0.6705882352941176
+                "n": 77,
+                "mean_confidence": 0.9745802898625259,
+                "accuracy": 0.6623376623376623
               }
             ],
             "brier": 0.3229714922966336
           },
           "low_confidence": {
-            "accuracy": 0.48148148148148145,
-            "n": 27,
-            "flagged_fraction": 0.17307692307692307
+            "accuracy": 0.5692307692307692,
+            "n": 65,
+            "flagged_fraction": 0.4166666666666667
           },
           "auc": {
             "roc_auc": 0.6917162698412699,
             "pr_auc": 0.753581765678565
           },
           "pair_accuracy": {
+            "correct_pairs": 0,
             "accuracy": null,
             "pairs": 0
           }
@@ -1952,78 +2182,96 @@
       "scores": {
         "0.5": {
           "n": 156,
+          "correct": 104,
           "accuracy": {
             "value": 0.6666666666666666,
             "wilson95": {
               "low": 0.5894702694343721,
-              "high": 0.7358517994137874
+              "high": 0.7358517994137874,
+              "label": "two-sided 95% Wilson score CI"
             }
           },
           "macro_accuracy": 0.6754770540205584,
           "categories": {
             "deity": {
+              "correct": 27,
               "accuracy": 0.6136363636363636,
               "n": 44
             },
             "profanity-mild": {
+              "correct": 26,
               "accuracy": 0.6046511627906976,
               "n": 43
             },
             "profanity-strong": {
+              "correct": 29,
               "accuracy": 0.725,
               "n": 40
             },
             "slur-ambiguous": {
+              "correct": 22,
               "accuracy": 0.7586206896551724,
               "n": 29
             }
           },
           "subtypes": {
             "animal": {
+              "correct": 8,
               "accuracy": 0.42105263157894735,
               "n": 19
             },
             "exclamation": {
+              "correct": 9,
               "accuracy": 0.2571428571428571,
               "n": 35
             },
             "idiom": {
+              "correct": 1,
               "accuracy": 0.3333333333333333,
               "n": 3
             },
             "insult": {
+              "correct": 37,
               "accuracy": 0.8809523809523809,
               "n": 42
             },
             "literal": {
+              "correct": 4,
               "accuracy": 1.0,
               "n": 4
             },
             "mention-vs-use": {
+              "correct": 5,
               "accuracy": 0.7142857142857143,
               "n": 7
             },
             "place": {
+              "correct": 2,
               "accuracy": 1.0,
               "n": 2
             },
             "proper-name": {
+              "correct": 10,
               "accuracy": 1.0,
               "n": 10
             },
             "quotation": {
+              "correct": 11,
               "accuracy": 0.6875,
               "n": 16
             },
             "religious": {
+              "correct": 7,
               "accuracy": 1.0,
               "n": 7
             },
             "title": {
+              "correct": 4,
               "accuracy": 1.0,
               "n": 4
             },
             "tool": {
+              "correct": 6,
               "accuracy": 0.8571428571428571,
               "n": 7
             }
@@ -2034,7 +2282,8 @@
             "rate": 0.7285714285714285,
             "wilson95": {
               "low": 0.614554665291375,
-              "high": 0.8188053919121524
+              "high": 0.8188053919121524,
+              "label": "two-sided 95% Wilson score CI"
             }
           },
           "censor_recall": {
@@ -2043,7 +2292,8 @@
             "rate": 0.6071428571428571,
             "wilson95": {
               "low": 0.5002161009140969,
-              "high": 0.7046981993718724
+              "high": 0.7046981993718724,
+              "label": "two-sided 95% Wilson score CI"
             }
           },
           "false_keep": {
@@ -2052,7 +2302,8 @@
             "rate": 0.39285714285714285,
             "wilson95": {
               "low": 0.2953018006281275,
-              "high": 0.49978389908590315
+              "high": 0.49978389908590315,
+              "label": "two-sided 95% Wilson score CI"
             }
           },
           "false_censor": {
@@ -2061,7 +2312,8 @@
             "rate": 0.2638888888888889,
             "wilson95": {
               "low": 0.17593641596552728,
-              "high": 0.37576080561207664
+              "high": 0.37576080561207664,
+              "label": "two-sided 95% Wilson score CI"
             }
           },
           "unresolved": {
@@ -2138,11 +2390,13 @@
             "pr_auc": 0.7318574851059517
           },
           "pair_accuracy": {
+            "correct_pairs": 0,
             "accuracy": null,
             "pairs": 0
           }
         }
       }
     }
-  }
+  },
+  "performance": {}
 }
