@@ -1,0 +1,13 @@
+{
+  "cpu": "AMD64 Family 26 Model 68 Stepping 0, AuthenticAMD",
+  "logical_cores": 24,
+  "physical_cores": 12,
+  "ram_bytes": 33976635392,
+  "python": "3.14.10",
+  "numpy": "2.5.5",
+  "onnxruntime": "1.32.0",
+  "sherpa_onnx": "2.0.3",
+  "repo_head": "f535dde6e62cde989f41435ce1ff73afd758179d",
+  "os_family": "Windows",
+  "os_version": "11"
+}
