@@ -166,7 +166,9 @@ def test_explicit_aligner_is_independent_of_recognizer(
     monkeypatch.setattr(
         pipeline, "wav2vec2_identity", lambda manifest: FakeAligner.identity
     )
-    monkeypatch.setattr(pipeline, "ParakeetRecognizer", lambda *a, **kw: FakeRecognizer())
+    monkeypatch.setattr(
+        pipeline, "ParakeetRecognizer", lambda *a, **kw: FakeRecognizer()
+    )
     monkeypatch.setattr(
         pipeline, "WhisperCppRecognizer", lambda *a, **kw: FakeRecognizer()
     )
