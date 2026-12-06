@@ -143,9 +143,15 @@ def wilson(successes: int, total: int) -> tuple[float, float] | None:
 
 def summarize_rows(sheet: list[dict[str, str]], key: dict[str, Any]) -> dict[str, Any]:
     expected = set(key) - {"_items"}
+    expected_rows = (
+        {(item["item"], label) for item in key["_items"] for label in item["labels"]}
+        if "_items" in key
+        else None
+    )
     seen: set[tuple[str, str]] = set()
     ratings: dict[str, Counter[str]] = {backend: Counter() for backend in BACKENDS}
     per_item: dict[str, dict[str, str]] = {}
+    rated_rows = 0
     for row in sheet:
         item = row["item"]
         label = row["version label"]
@@ -153,21 +159,20 @@ def summarize_rows(sheet: list[dict[str, str]], key: dict[str, Any]) -> dict[str
         if label not in expected:
             raise ValueError(f"Unknown version label {label!r} for {item}")
         identity = (item, label)
+        if expected_rows is not None and identity not in expected_rows:
+            raise ValueError(f"Unknown sheet row for {item} {label}")
         if identity in seen:
             raise ValueError(f"Duplicate sheet row for {item} {label}")
         seen.add(identity)
+        if not rating:
+            continue
         if rating not in RATINGS:
             raise ValueError(f"Unknown rating {rating!r} for {item} {label}")
+        rated_rows += 1
         for backend in key[label]:
             ratings[backend][rating] += 1
             per_item.setdefault(item, {})[backend] = rating
-    expected_rows = (
-        {(item["item"], label) for item in key["_items"] for label in item["labels"]}
-        if "_items" in key
-        else None
-    )
-    if expected_rows is not None and seen != expected_rows:
-        raise ValueError("Missing sheet rows")
+    total_rows = len(expected_rows) if expected_rows is not None else len(seen)
     backend_summaries = {}
     for backend in BACKENDS:
         counts = {rating: ratings[backend].get(rating, 0) for rating in RATINGS}
@@ -205,6 +210,9 @@ def summarize_rows(sheet: list[dict[str, str]], key: dict[str, Any]) -> dict[str
             }
     return {
         "publication": HEADER,
+        "rows_rated": rated_rows,
+        "total_rows": total_rows,
+        "partial": rated_rows < total_rows,
         "backends": backend_summaries,
         "paired_comparisons": comparisons,
     }
@@ -412,7 +420,9 @@ def prepare(args: argparse.Namespace) -> None:
         "still partly audible at start), late, clipped (part of the target "
         "word is still audible), too wide (neighbouring words damaged), "
         "missed (word clearly still there). Save the CSV when complete. "
-        "Each muted span uses a short 5 ms fade in/out.\n",
+        "Each muted span uses a short 5 ms fade in/out. "
+        "You can stop at any time; leave the remaining ratings blank. "
+        "Rate items in order.\n",
         encoding="utf-8",
     )
     print(
@@ -424,12 +434,6 @@ def prepare(args: argparse.Namespace) -> None:
 def summarize(out: Path, sheet_path: Path | None = None) -> None:
     key = json.loads((out / "key.json").read_text(encoding="utf-8"))
     sheet = read_sheet(sheet_path or out / "sheet.csv")
-    expected = {
-        (item["item"], label) for item in key["items"] for label in item["label_names"]
-    }
-    seen = {(row["item"], row["version label"]) for row in sheet}
-    if seen != expected or len(seen) != len(sheet):
-        raise ValueError("Missing or duplicate sheet rows")
     payload_key = {
         label: backends
         for item in key["items"]
@@ -439,9 +443,21 @@ def summarize(out: Path, sheet_path: Path | None = None) -> None:
         {"item": item["item"], "labels": item["label_names"]} for item in key["items"]
     ]
     summary = summarize_rows(sheet, payload_key)
+    if summary["rows_rated"] == 0:
+        print("No ratings yet; fill in ratings to generate a summary.")
+        return
     encoded = json.dumps(summary, indent=2, ensure_ascii=True) + "\n"
     markdown = [
         HEADER,
+        "",
+        (
+            f"Rows rated: {summary['rows_rated']} of {summary['total_rows']}."
+            + (
+                " Partial summary; unrated rows are excluded."
+                if summary["partial"]
+                else ""
+            )
+        ),
         "",
         "| Backend | Items rated | Good | Early | Late | Clipped | Too wide | "
         "Missed | Good rate | Wilson 95% |",

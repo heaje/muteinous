@@ -123,18 +123,63 @@ class ListeningFunctionsTests(unittest.TestCase):
         comparison = result["paired_comparisons"]["wav2vec2_vs_nemo_int8"]
         self.assertEqual(comparison["wav2vec2_better"], 1)
         self.assertEqual(comparison["ties"], 1)
+        self.assertEqual(result["rows_rated"], 5)
+        self.assertEqual(result["total_rows"], 5)
+        self.assertFalse(result["partial"])
         encoded = json.dumps(result)
         self.assertTrue(listen.privacy_check(encoded))
         self.assertNotIn("item-1", encoded)
 
-    def test_summary_rejects_unknown_ratings_and_missing_rows(self) -> None:
-        key = {"A": ["wav2vec2"], "_items": [{"item": "item-1", "labels": ["A"]}]}
+    def test_summary_skips_blank_ratings_and_allows_missing_rows(self) -> None:
+        key = {
+            "A": ["wav2vec2"],
+            "B": ["nemo_int8"],
+            "_items": [{"item": "item-1", "labels": ["A", "B"]}],
+        }
+        result = listen.summarize_rows(
+            [
+                {"item": "item-1", "version label": "A", "rating": "good"},
+                {"item": "item-1", "version label": "B", "rating": ""},
+            ],
+            key,
+        )
+        self.assertEqual(result["rows_rated"], 1)
+        self.assertEqual(result["total_rows"], 2)
+        self.assertTrue(result["partial"])
+        self.assertEqual(
+            result["paired_comparisons"]["wav2vec2_vs_nemo_int8"]["items_compared"],
+            0,
+        )
+
+    def test_summary_rejects_unknown_ratings_duplicate_and_unknown_rows(self) -> None:
+        key = {
+            "A": ["wav2vec2"],
+            "_items": [{"item": "item-1", "labels": ["A"]}],
+        }
         with self.assertRaisesRegex(ValueError, "Unknown rating"):
             listen.summarize_rows(
                 [{"item": "item-1", "version label": "A", "rating": "excellent"}], key
             )
-        with self.assertRaisesRegex(ValueError, "Missing sheet rows"):
-            listen.summarize_rows([], key)
+        with self.assertRaisesRegex(ValueError, "Duplicate sheet row"):
+            listen.summarize_rows(
+                [
+                    {"item": "item-1", "version label": "A", "rating": "good"},
+                    {"item": "item-1", "version label": "A", "rating": ""},
+                ],
+                key,
+            )
+        with self.assertRaisesRegex(ValueError, "Unknown sheet row"):
+            listen.summarize_rows(
+                [{"item": "other", "version label": "A", "rating": "good"}], key
+            )
+
+    def test_summary_zero_ratings_are_partial(self) -> None:
+        result = listen.summarize_rows(
+            [{"item": "item-1", "version label": "A", "rating": ""}],
+            {"A": ["wav2vec2"], "_items": [{"item": "item-1", "labels": ["A"]}]},
+        )
+        self.assertEqual(result["rows_rated"], 0)
+        self.assertTrue(result["partial"])
 
     def test_prepare_refuses_output_inside_repository(self) -> None:
         args = SimpleNamespace(
