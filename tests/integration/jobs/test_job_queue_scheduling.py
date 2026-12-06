@@ -28,11 +28,10 @@ def test_fifo_serial_execution_across_backends(
         assert owner.entered.wait(5)
         second = queue.submit(plan("cpu"), older)
         third = queue.submit(plan("other"), younger)
-        for job in (second, third):
-            eventually(
-                lambda: queue.snapshot(job).detail == "Waiting for active job"
-            )
-            assert queue.snapshot(job).state == JobState.QUEUED
+        eventually(lambda: queue.snapshot(second).detail == "Waiting for active job")
+        eventually(lambda: queue.snapshot(third).detail == "Waiting for active job")
+        assert queue.snapshot(second).state == JobState.QUEUED
+        assert queue.snapshot(third).state == JobState.QUEUED
         assert not older.entered.is_set() and not younger.entered.is_set()
         assert queue.snapshot(first).physical_running
         owner.release.set()
@@ -94,11 +93,7 @@ def test_stale_busy_plan_needs_attention_without_fallback(
             return "Source changed"
         return None
 
-    queue = JobQueue(
-        validate,
-        revalidate_interval=1.0,
-        clock=clock,
-    )
+    queue = JobQueue(validate, revalidate_interval=1.0, clock=clock)
     owner, obsolete, valid = (workers() for _ in range(3))
     try:
         queue.submit(plan("gpu"), owner)

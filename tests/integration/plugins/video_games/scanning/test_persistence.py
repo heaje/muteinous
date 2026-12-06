@@ -29,7 +29,6 @@ from tests.integration.plugins.video_games.scanning.test_speech import (
     _pipeline,
     _queue,
 )
-
 from tests.support.job_queue import ControlledWorker, plan
 
 pytestmark = pytest.mark.portable

@@ -157,9 +157,7 @@ def originals(provider: str, source_id: str, root: Path) -> str | None:
 
 
 @contextmanager
-def make_queue(
-    check: OriginalCheck = originals
-) -> Iterator[JobQueue]:
+def make_queue(check: OriginalCheck = originals) -> Iterator[JobQueue]:
     queue = JobQueue(
         lambda submitted: (
             validate_scan_plan(submitted, check)

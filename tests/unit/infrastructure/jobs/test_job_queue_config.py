@@ -27,4 +27,3 @@ def test_intervals_must_be_finite_and_positive(
     finally:
         if queue is not None:
             queue.close()
-

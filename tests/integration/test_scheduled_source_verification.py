@@ -382,4 +382,3 @@ def test_sequential_worker_reuses_buffer_across_assets(
         assert len(buffers[0]) == 256 * 1024
     finally:
         queue.close()
-

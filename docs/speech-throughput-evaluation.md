@@ -1,6 +1,6 @@
 # Speech-throughput evaluation and proposal — Issue #82
 
-> **Later architecture amendment:** [Serial application job execution](architecture/decisions.md#amendment-2026-12-05-serial-application-job-execution) supersedes cross-job scheduling, weighted reservations and shared cross-job source-I/O slots described below. These are historical/current-base descriptions, not the revised target. In-job speech throughput and preparation evidence remain applicable; implementation/validation pending.
+> **Later architecture amendment:** [Serial application job execution](architecture/decisions.md#amendment-2026-12-05-serial-application-job-execution) supersedes cross-job scheduling, weighted reservations and shared cross-job source-I/O slots described below. The cross-job descriptions in this report are historical research/design evidence, not the revised contract. The serial queue migration is implemented on this branch and awaits validation; the in-job throughput changes and preparation activation remain pending.
 
 **Status: evidence and decision record; nothing here implements the decisions in product code.** This document responds to [Issue #82](https://github.com/heaje/muteinous/issues/82) and contains aggregates only (wall time, RTF, CPU, peak memory, counts, and digests), published under the maintainer's authorization to publish aggregates from local real-installation measurements. No per-clip or identifying data is included. Do not add installation names, audio paths, identifiers, transcripts, or per-clip output.
 

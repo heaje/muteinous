@@ -3,13 +3,13 @@
 This component implements the shared queue foundation from [Issue #21](https://github.com/heaje/muteinous/issues/21).
 The [canonical decisions](../../../../docs/architecture/decisions.md) remain authoritative.
 
-- Construct a queue with named resource capacities and a dispatch-time plan
-  validator. Every job declares at least one distinct resource, and occupies
-  one slot of each until its physical invocation returns. Zero or unknown
-  capacity is unavailable, not ordinary contention. Reducing a positive
-  capacity never revokes occupied slots.
+- Construct one shared queue with a dispatch-time plan validator. The queue
+  runs at most one physical invocation at a time, in submission order among
+  valid jobs. A logically cancelled invocation still blocks dispatch until its
+  physical work stops. Operation-specific limits and provider/backend availability
+  are checked outside the scheduler; it does not allocate resource slots.
 - Submit an immutable resolved `JobPlan` containing provider/backend identity,
-  resource names and JSON-object input containing the appropriate source and
+  JSON-object input containing the appropriate source and
   configuration context. Supply the worker separately. A submission has a new
   stable ID, one execution attempt and no generic retry or expiration.
 - Validation must be quick, read-only, check the original source and resolved
@@ -55,15 +55,19 @@ The [canonical decisions](../../../../docs/architecture/decisions.md) remain aut
 
 ## Implemented adapters and remaining integration
 
-The narrow source verification adapter uses explicit CPU and source-I/O slots
-and caller-owned original-context validation (see [source validity](../../../../docs/source-validity.md)).
-Queue owners use `source_verification_capacities` to apply the approved default
-of two source-I/O slots unless explicitly configured otherwise; shared CPU
-capacity and provider safety still constrain execution. The generic queue
-continues to treat unknown capacities as unavailable and has no domain defaults.
-The explicit [installation scan](../../../../docs/scanning.md#explicit-scheduled-scan-boundary) and [speech analysis](../../../../docs/speech-recognition.md#scheduled-speech-analysis-job) also use this queue. Scan and speech plans have domain validators; speech checks resolved plan/resources and invokes a caller-supplied model-availability callback (the submission default is a no-op). Source verification and scan plans reserve `cpu` and `source-io`; speech plans reserve `cpu` and `speech`, plus `gpu` for GPU plans, not `source-io`. The speech-capacity helper defaults speech/GPU to one each while preserving explicit overrides. Scan enumeration reports without an invented total; scan processing reports bytes and candidate counts, and speech reports occurrence counts with a known denominator. These are adapters, not UI polling or broad qualification. [Result persistence](../../../../docs/scanning.md#explicit-persistence-and-restart-55) is separate from queue/job persistence.
+The narrow source verification adapter checks caller-owned original context
+(see [source validity](../../../../docs/source-validity.md)). The explicit
+[installation scan](../../../../docs/scanning.md#explicit-scheduled-scan-boundary)
+and [speech analysis](../../../../docs/speech-recognition.md#scheduled-speech-analysis-job)
+also use this queue. Each has a domain validator; speech invokes a caller-supplied
+model-availability callback (the submission default is a no-op). All three
+execute serially across jobs. Scan enumeration reports without an invented total;
+scan processing reports bytes and candidate counts, and speech reports occurrence
+counts with a known denominator. These are adapters, not UI polling or broad
+qualification. [Result persistence](../../../../docs/scanning.md#explicit-persistence-and-restart-55)
+is separate from queue/job persistence.
 Other provider adapters, broader configuration/source validation, provider/model
-safety limits and other resource defaults (D90), persistent settings and
+safety limits and operation-level performance defaults (D90), persistent settings and
 alignment-specific budgets,
 retry and stale-result coordination (D77–D86/D102), stall warnings (D94), UI
 polling and user-facing status/actions, and application shutdown policy

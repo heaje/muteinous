@@ -114,7 +114,9 @@ def test_discard_removes_only_terminal_jobs_and_ignores_late_reports() -> None:
         raise RuntimeError("discard test failure")
 
     queue = JobQueue(
-        lambda submitted: "Unavailable backend" if submitted.backend == "missing" else None
+        lambda submitted: (
+            "Unavailable backend" if submitted.backend == "missing" else None
+        )
     )
     try:
         running = queue.submit(plan("cpu", source="running"), running_worker)

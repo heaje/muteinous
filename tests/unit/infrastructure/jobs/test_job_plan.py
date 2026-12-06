@@ -15,9 +15,7 @@ pytestmark = pytest.mark.portable
 def test_plan_is_serializable_and_preserves_resolved_choices() -> None:
     plan = JobPlan("fake", "gpu", '{"source":"v1"}')
     data = json.loads(json.dumps(asdict(plan)))
-    restored = JobPlan(
-        data["provider"], data["backend"], data["input_json"]
-    )
+    restored = JobPlan(data["provider"], data["backend"], data["input_json"])
     assert restored == plan
 
 
