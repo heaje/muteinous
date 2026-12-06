@@ -45,6 +45,21 @@ def percentile(values: list[float], fraction: float) -> float | None:
     return ordered[min(len(ordered) - 1, math.ceil(fraction * len(ordered)) - 1)]
 
 
+def successful_audio_seconds(
+    records: list[dict[str, Any]],
+    *,
+    repeats: int = 1,
+    repeat_field: str | None = None,
+) -> float:
+    """Count audio-time denominators only for successfully aligned rows."""
+    return sum(
+        row["duration"]
+        * (row.get(repeat_field, repeats) if repeat_field is not None else repeats)
+        for row in records
+        if row["status"] == "ok"
+    )
+
+
 def iou(a: tuple[float, float], b: tuple[float, float]) -> float:
     intersection = max(0.0, min(a[1], b[1]) - max(a[0], b[0]))
     union = max(a[1], b[1]) - min(a[0], b[0])
@@ -473,7 +488,20 @@ class Evaluator:
             words = tuple(recognition.transcript.split())
         for name, aligner in self.aligners.items():
             if duration > aligner.max_clip_seconds:
-                raw.append({"backend": name, "status": "over_cap", "words": []})
+                output_words = (
+                    [{"text": word, "start": None, "end": None} for word in words]
+                    if words is not None
+                    else []
+                )
+                raw.append(
+                    {
+                        "backend": name,
+                        "status": "over_cap",
+                        "seconds": 0.0,
+                        "duration": duration,
+                        "words": output_words,
+                    }
+                )
                 continue
             output = ()
             failure = None
@@ -487,6 +515,13 @@ class Evaluator:
                 elapsed = 0.0
                 failure = type(error).__name__
             timings = [asdict(item) for item in output]
+            if words is not None:
+                timings = [
+                    timings[index]
+                    if index < len(timings)
+                    else {"text": word, "start": None, "end": None}
+                    for index, word in enumerate(words)
+                ]
             raw.append(
                 {
                     "backend": name,
@@ -653,7 +688,10 @@ def run_shared_concurrency(
     results = []
     for backend, aligner in evaluator.aligners.items():
         if clips:
-            aligner.align(clips[0][0], clips[0][1], lambda: False)
+            try:
+                aligner.align(clips[0][0], clips[0][1], lambda: False)
+            except Exception:
+                pass
 
         def align_clip(
             item: tuple[np.ndarray, tuple[str, ...]],
@@ -683,7 +721,9 @@ def run_shared_concurrency(
                 "backend": backend,
                 "clips": len(clips),
                 "workers": workers,
-                "outputs_identical": sequential == concurrent,
+                "outputs_identical": sequential_error is None
+                and concurrent_error is None
+                and sequential == concurrent,
                 "sequential_wall_seconds": sequential_wall,
                 "concurrent_wall_seconds": concurrent_wall,
                 "speedup": sequential_wall / concurrent_wall
@@ -826,9 +866,9 @@ def run_parakeet_transcript(
             "failures": failures,
             "failure_types": failure_types,
             "wall_seconds": sum(record["seconds"] for record in records),
-            "audio_seconds": sum(record["duration"] for record in records),
+            "audio_seconds": successful_audio_seconds(records),
             "rtf": sum(record["seconds"] for record in records)
-            / max(1e-12, sum(record["duration"] * 2 for record in records)),
+            / max(1e-12, successful_audio_seconds(records, repeats=2)),
             "timing": timing,
         }
     aggregate = {
@@ -970,6 +1010,8 @@ def run_real_audio(
 ) -> dict[str, Any]:
     """Run a private Parakeet/all-aligner sample and publish aggregates only."""
     paths = sorted(root.glob("*.wav"))
+    if not paths:
+        raise ValueError("Real-audio root contains no WAV clips")
     selected = random.Random(seed).sample(paths, min(sample, len(paths)))
     with (evaluator.mfa_dir / "lexicon.txt").open(
         encoding="utf-8", errors="replace"
@@ -1081,7 +1123,8 @@ def run_real_audio(
         failures = sum(row["status"] == "failed" for row in used_records)
         over_caps = sum(row["over_cap"] for row in used_records)
         wall = sum(row["seconds"] for row in used_records)
-        audio = sum(row["duration"] for row in used_records)
+        audio = successful_audio_seconds(used_records)
+        measured_audio = successful_audio_seconds(used_records, repeats=repeats)
         backend_summary[backend] = {
             "clips": len(used_records),
             "recognized_words": word_count,
@@ -1097,7 +1140,7 @@ def run_real_audio(
             "over_cap": over_caps,
             "wall_seconds": wall,
             "audio_seconds": audio,
-            "rtf": wall / max(1e-12, audio * repeats),
+            "rtf": wall / max(1e-12, measured_audio),
         }
 
     agreements = {}
@@ -1181,6 +1224,7 @@ def run_real_audio(
         }
     aggregate = {
         "schema": 1,
+        "publication": "local-only; do not publish without maintainer approval",
         "providers": [],
         "gpu": "not available/not run",
         "datasets": {dataset: dataset_summary},
@@ -1204,6 +1248,7 @@ def run_real_audio(
     aggregate_path.write_text(payload, encoding="utf-8")
 
     markdown = [
+        "publication: local-only; do not publish without maintainer approval",
         f"Sample: {len(selected)} clips; Parakeet word-producing clips: "
         f"{recognized_clips}; Parakeet failures: {recognizer_failures}.",
         "",
@@ -1613,6 +1658,7 @@ def safe_aggregate(value: dict[str, Any]) -> dict[str, Any]:
         "providers": value.get("providers"),
         "gpu": value.get("gpu"),
         "datasets": value.get("datasets"),
+        "publication": value.get("publication"),
     }
 
 
@@ -1645,6 +1691,10 @@ def main() -> None:
     parser.add_argument("--repeats", type=int, default=2)
     parser.add_argument("--concurrency", type=int, default=4)
     args = parser.parse_args()
+    if args.root is not None and args.synthetic is not None:
+        parser.error(
+            "--root is real-audio mode and cannot be combined with --synthetic"
+        )
     import onnxruntime
 
     if args.memory_worker_backend:
@@ -1863,14 +1913,11 @@ def main() -> None:
                 "failure_types": failure_types,
                 "failure_rate": failures / len(records) if records else None,
                 "wall_seconds": sum(row["seconds"] for row in records),
-                "audio_seconds": sum(row["duration"] for row in records),
+                "audio_seconds": successful_audio_seconds(records),
                 "rtf": sum(row["seconds"] for row in records)
                 / max(
                     1e-12,
-                    sum(
-                        row["duration"] * row.get("measured_repeats", 0)
-                        for row in records
-                    ),
+                    successful_audio_seconds(records, repeat_field="measured_repeats"),
                 ),
                 "timing": timing,
                 "negative_controls": {
@@ -1894,6 +1941,10 @@ def main() -> None:
         else "not available/not run",
         "datasets": dataset_summaries,
     }
+    if args.root is not None:
+        aggregate["publication"] = (
+            "local-only; do not publish without maintainer approval"
+        )
     args.raw.parent.mkdir(parents=True, exist_ok=True)
     args.raw.write_text(
         "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in all_rows),
@@ -1906,11 +1957,16 @@ def main() -> None:
     args.aggregate_out.parent.mkdir(parents=True, exist_ok=True)
     args.aggregate_out.write_text(payload, encoding="utf-8")
     markdown = [
+        *(
+            ["publication: local-only; do not publish without maintainer approval"]
+            if args.root is not None
+            else []
+        ),
         "| Backend | Coverage | Onset bias ms | Onset abs median/p90/p99 ms | "
         "Onset within 50/100/200 ms % | End bias ms | End abs median/p90/p99 ms | "
         "End within 50/100/200 ms % | Invented coverage | Negative controls "
-        "(clips/words/timed) | Failures by type | Wall s | RTF |",
-        "|---|---:|---:|---|---|---:|---|---|---:|---|---|---:|---:|",
+        "(clips/words/timed) | Failures | Failures by type | Wall s | RTF |",
+        "|---|---:|---:|---|---|---:|---|---|---:|---:|---|---:|---:|",
     ]
     invented_markdown = [
         "| Backend | Invented coverage | Onset abs median/p90/p99 ms | "
@@ -1949,6 +2005,7 @@ def main() -> None:
                 f"{result['negative_controls']['clips']}/"
                 f"{result['negative_controls']['returned_words']}/"
                 f"{result['negative_controls']['timed_words']} | "
+                f"{result['failures']} | "
                 f"{json.dumps(result['failure_types'], sort_keys=True)} | "
                 f"{result['wall_seconds']:.3f} | "
                 f"{result['rtf']:.5f} |"

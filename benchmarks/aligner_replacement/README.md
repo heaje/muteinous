@@ -25,7 +25,9 @@ available research artifacts. It never downloads models. CPU provider evidence
 comes from ONNX Runtime; unsupported GPU execution is reported as not available.
 For a local WAV root use `--root <root> --sample 150 --seed 1`. No real-audio
 accuracy claim is made. The standard WAV decoder and
-`prepare_analysis_audio` implement production audio preparation.
+`prepare_analysis_audio` implement production audio preparation. Do not combine
+`--root` and `--synthetic`; real-audio aggregates are marked local-only and
+require maintainer approval before publication.
 
 Run tests with:
 

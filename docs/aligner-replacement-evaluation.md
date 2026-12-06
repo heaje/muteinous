@@ -14,8 +14,10 @@ The existing internal [Aligner protocol](../src/muteinous/core/speech/stages.py)
 allows alternate backends; recognizer selection remains independent. The
 research adapters are not production registrations or user-facing model
 choices. The baseline artifact's manifest precision-label discrepancy is
-unchanged. No application code, model manifest, dependency or production
-catalog is changed by this report.
+unchanged. The PR adds research-only adapter modules, an explicit-backend
+composition seam in `pipeline.py` whose default is the unchanged wav2vec2
+backend, a harness and this report. It changes no production default, model
+manifest, dependency, plan format or signature.
 
 ## 2. Summary and recommendation
 
@@ -23,8 +25,10 @@ For a separate adoption proposal, the lead candidate is BranchKit's NeMo
 Conformer-CTC small INT8 conversion at revision
 `4b77ce39fd7da7f1c6ea3418f97c20a4306b2145`; retain FP32 as a fallback.
 Evidence supports exact synthetic word coverage including invented names,
-onset accuracy comparable to baseline, roughly 5.6x faster alignment, about
-one-quarter of baseline RSS, a roughly 14x smaller model file, and use of the
+onset accuracy comparable to baseline, about 6x faster alignment for INT8
+(RTF 0.0046 vs 0.0275; FP32 about 5.6x), about one-quarter of baseline peak
+working set for INT8 (158.2 vs 621.3 MiB; FP32 about 30%), a roughly 14x
+smaller model file, and use of the
 already locked ONNX Runtime. FP32 and INT8 results were closely aligned.
 Attribution duties appear concrete: identify NVIDIA's original model, state
 that the conversion/quantization modified it, and carry the CC BY 4.0 license
@@ -51,7 +55,9 @@ The baseline remains in production pending a separate decision. Its converted
 artifact has an unresolved license/conversion-provenance gap (#105). A local
 re-export of the Apache-2.0 original could address the conversion gap, but
 producing and hosting that artifact require a maintainer decision; hosting a
-converted model is not authorized now.
+converted model is not authorized now. The recorded [2026-12-05 U1
+decision](speech-runtime-provenance-evidence.md#unresolved-items-and-restrictions)
+allows no hosted or self-converted model for now.
 
 ## 3. Candidates and provenance
 
@@ -66,18 +72,20 @@ and its [U4 finding](speech-runtime-provenance-evidence.md#unresolved-items-and-
 | NeMo FP32 `branchkit/nemo-ctc-en-conformer-small-onnx`, `model.onnx`, revision `4b77ce39fd7da7f1c6ea3418f97c20a4306b2145` | 60,136,330 B; `1088fc73ce8bd7dc39ccd72e36693bb574c47959fb5b60c930596f9daa255fbb` | BranchKit and NVIDIA source declare CC BY 4.0. NVIDIA source: `nvidia/stt_en_conformer_ctc_small` revision `e5b9941cc1b0b8a08c29b31a111c674f3040a80f`; `.nemo` SHA-256 `f9af79844c7160b3668f373cd62dbf28b69df0e2e441c3b5e0f20159dd8c7088`. | Files verified against HF LFS metadata/card. BranchKit documents NeMo 2.1.0 `EncDecCTCModelBPE.export()`, metadata additions and no retraining. Carry NVIDIA attribution, modification statement and license. Legal review, including training-data licensing, remains open. |
 | NeMo INT8, same revision, `model.int8.onnx` | 27,419,471 B; `06828c7bc831e3d1be3a9c4aedcfd82d947e70e536dd2b01eb4e06712b462b86` | Same CC BY 4.0 source and notice obligations as FP32. README says dynamic ONNX Runtime quantization of MatMul weights to QUInt8; weights were not retrained. | Download/hash verified; measurements below closely match FP32. Same legal gates apply. |
 | NeMo supporting files, same revision | `tokens.txt`: 11,611 B, `1adce7866285e6a4aac6208b120d5b8e4302b7cae5f2ae541c343097773fd988`; `bpe.model`: 260,411 B, `d9b04033136c5d0413047fe94d2f0ab6cb088d292014bb076ee1700bdac545a9`; `bpe.vocab`: 26,947 B, `13d12e8b0fce5ad809774f53ddefb949b0b367b7217ec2e9875d32570030a095`; `README.md`: 2,730 B, `4b851fabc3430be1953de18dd82615deeb68a43d1f86ca61241b60e548612c8d` | As above. | Download/hash verified. NVIDIA `.nemo` tokenizer.model is byte-identical to `bpe.model`. Its config documents 80-band, 16 kHz log-mel input and unigram 1024-piece SentencePiece. Training data listed by NVIDIA includes LibriSpeech, Fisher, Switchboard-1, WSJ, NSC, VCTK, VoxPopuli, Europarl-ASR, MLS and Common Voice 7; data licensing is not assessed. |
-| MFA `english-mfa-v3.1.0.tar.bz2`, sherpa-onnx release asset 830329595 | 47,559,669 B; `945eb4c4a7e620c10ec26d85976b8c9a4221c5d739e01260893acecc0fa81f1f` | Upstream MFA acoustic model and English dictionary declare CC BY 4.0 and have repository LICENSE files. sherpa-onnx code is Apache-2.0; MFA code is MIT and is not used. | Archive and contents verified by download. Archive has no license file or per-file attribution, despite README CC BY 4.0. Packaging script also uses separately hosted `lexicon-en-us.txt` (6,305,773 B, SHA-256 `8b67ae549a465eee78f92ecb74644ad90c3c58ce65f19c68baf85878a10ef73a`); its provenance/license is unestablished. Bundled `en.wav` (184,608 B; SHA-256 `148b936b43ce7c546a866e64da059f0458aee2d65e617f16e9d94f06e8d99ed6`) origin/license is unestablished and it is not needed by the adapter. Archive/word-list/test-audio rights and complete notice compliance need review. |
+| MFA `english-mfa-v3.1.0.tar.bz2`, sherpa-onnx release asset 830329595 | 47,559,669 B; `945eb4c4a7e620c10ec26d85976b8c9a4221c5d739e01260893acecc0fa81f1f` | Upstream MFA acoustic model and English dictionary declare CC BY 4.0 and have repository LICENSE files. sherpa-onnx code is Apache-2.0; MFA code is MIT and is not used. | Archive and contents verified by download. Archive has no license file or per-file attribution, despite README CC BY 4.0. Packaging script also uses separately hosted `lexicon-en-us.txt` (6,305,773 B, SHA-256 `8b67ae549a465eee78f92ecb74644ad90c3c58ce65f19c68baf85878a10ef73a`); its provenance/license is unestablished. Bundled `en.wav` (184,608 B; SHA-256 `148b936b43ce7c546a866e64da059f0458aee2d65e617f16e9d94f06e8d99ed6`) origin/license is unestablished and it is not needed by the adapter. Native path loads the `sherpa-onnx-core` ONNX Runtime build, development-use-only pending notices under [#105 U5](speech-runtime-provenance-evidence.md#unresolved-items-and-restrictions). Archive/word-list/test-audio rights and complete notice compliance need review. |
 | MFA archive contents | `final.alimdl` 50,106,787 B, `1780c629972e968a2fc4a7808c0076945df62865a0acb6ad09a02feed8d74edf`; `lda.mat` 14,575 B, `096f0a38207a5b58d9f5f36fa64440d26f1de7da9598acfdd7685809f08a9ffc`; `lexicon.txt` 1,104,823 B, `eb38afd9a6fceceb8164463ac7c2d3713ef63eb24e19c9e340b440877ead072a`; `meta.json` 4,294 B, `84cba5f36f0c9dd2d84e4bce4df41f07d3fa3957bd980094f31a433786a28451`; `phones.txt` 650 B, `e3b177d34ccb13730032fb008c48e056b27a2cefadb4af01a9562a74b2433da9`; `README.md` 2,545 B, `6c9559727f3277c05333f21e7b021838d158a19b295e77d2e7a8e5b4450e88ff`; `tree` 468,787 B, `71d2741b42fe55707ca41d908d6157bc94c6171623b156f71274b13ecb6dade7` | MFA CC BY 4.0 applies to upstream acoustic/dictionary components as declared; does not settle all repackaged content. | The v2.0.3 packaging script builds the lexicon from MFA dictionary pronunciations restricted/unioned with keys from the separately hosted word list; pronunciations come from the MFA dictionary. |
 
 For NeMo, ONNX I/O was verified with ONNX Runtime: `audio_signal` float32
 `[B,80,T]` mel input (preprocessing is not in the graph), `length` int64, and
 `logprobs` `[B,T',1025]`, blank ID 1024. The
 [NeMo adapter](../src/muteinous/infrastructure/inference/nemo_ctc.py) uses
-project-owned feature extraction and unigram tokenization; the latter matched
-SentencePiece 0.2.3 on 42,390 words with zero mismatches. SentencePiece was
-used only in a throwaway environment, not added as a project dependency. A
-review found and corrected a mis-scaled filterbank. Both precisions greedily
-decoded a 3.8-second speech clip correctly.
+project-owned feature extraction and unigram tokenization. **Local observations,
+not reproducible from this PR's harness:** during adapter development,
+throwaway scripts compared the tokenizer with SentencePiece 0.2.3 on 42,390
+words with zero mismatches, and checked greedy decoding on a 3.8-second speech
+clip, which both precisions decoded correctly. SentencePiece was used only in a
+throwaway environment, not added as a project dependency. A review found and
+corrected a mis-scaled filterbank.
 
 The MFA adapter uses the locked sherpa-onnx 2.0.3 `ForcedAligner` API and no
 extra runtime; its native API has no provider/thread controls and is CPU-only.
@@ -141,11 +149,11 @@ alignment ends at the last emitted frame, as with the baseline mechanism.
 
 **B. Parakeet word lists.** Parakeet recognized 1,118/1,278 words exactly
 (accuracy 0.8748, WER 0.1401, substitutions/deletions/insertions 160/0/19).
-On exactly matched words, every backend's alignment metrics were within about
-1-2 ms or percentage points of Table A: baseline onset absolute error
-20/69/110 and end bias -56 ms; MFA matched-word coverage 0.970, onset
-19/27/36, end 9/20/40; NeMo FP32 onset 23/55/149, end bias -108.5 and end
-absolute error 108.5/241/344; INT8 end bias -110 ms. Whisper/whisper.cpp was
+On exactly matched words, Parakeet-word-list metrics closely track Table A.
+Largest observed differences include NeMo onset p99 at 149 vs 140 ms and NeMo
+end bias at -108.5/-110 vs -104 ms (FP32/INT8). Other values: baseline onset
+absolute error 20/69/110 and end bias -56 ms; MFA matched-word coverage 0.970,
+onset 19/27/36, end 9/20/40. Whisper/whisper.cpp was
 not measured; engine independence follows the Aligner contract, not a Whisper
 measurement.
 
@@ -159,12 +167,16 @@ for fresh subprocesses over 180 clips:
 | NeMo FP32 | 78.5 / 157.7 / 189.6 | 60.1 MB |
 | NeMo INT8 | 52.0 / 131.1 / 158.2 | 27.4 MB |
 
-NeMo adapter peak RSS at 10/30/60/120-second synthetic clips was 166.8/219.7/
+**Local observation, not reproducible from this PR's harness:** NeMo adapter
+peak RSS at 10/30/60/120-second synthetic clips was 166.8/219.7/
 384.9/1297.1 MiB FP32 and 158.9/209.5/371.2/1287.6 MiB INT8. This full-
 attention growth motivates the 30-second research cap; baseline and MFA have
 120-second research caps, not qualified duration claims. NeMo was about 5.6x
-faster than baseline (RTF 0.0049 vs 0.0275), MFA about 5.9x. A full-run repeat
+faster than baseline for FP32 (RTF 0.0049 vs 0.0275), INT8 about 6x (0.0046);
+MFA about 5.9x. A full-run repeat
 had identical timings for all four backends; wall-time variation was under 6%.
+The duration-series values came from throwaway scripts during adapter
+development, not committed harness commands.
 
 **D. Shared-instance equivalence.** One four-thread instance versus sequential,
 40 clips: baseline timings identical (1.94x speedup); NeMo FP32 identical
@@ -222,15 +234,19 @@ human-reference timing exists (see [#104](https://github.com/heaje/muteinous/iss
   settings. MFA alone could remove the separate ONNX Runtime wheel for the
   aligner, but it is a **hypothesis** that #97/#110's plain-ORT context judge
   will keep ONNX Runtime in the application; if so, MFA would not remove the
-  two-runtime situation in practice. The sherpa and ONNX Runtime Windows
+  two-runtime situation in practice. MFA's native path loads the
+  `sherpa-onnx-core` ONNX Runtime build, development-use-only pending notices
+  under [#105 U5](speech-runtime-provenance-evidence.md#unresolved-items-and-restrictions).
+  The sherpa and ONNX Runtime Windows
   builds' provenance/notices and co-process loader behavior have separate
   unresolved gates in [#105 evidence](speech-runtime-provenance-evidence.md#the-two-onnx-runtime-builds).
 - **#82 shared-instance design:** The observed baseline and NeMo equivalence
   supports further testing of a serial shared queue with bounded
   operation-local parallelism; it is not a concurrency guarantee. MFA's
   order-dependent results make it unsafe to assume a shared instance is
-  equivalent. NeMo's measured per-clip memory is lower than baseline and MFA
-  in this workload.
+  equivalent. NeMo INT8 has the lowest per-run memory; NeMo FP32 and MFA are
+  similar in steady RSS (157.7 vs 151.0 MiB), and all are well below the
+  baseline.
 - **D46 and precision label:** Any replacement changes aligner identity and
   therefore the stored-results signature under [D46](architecture/decisions.md).
   Coordinate that signature change with correcting the existing manifest's
