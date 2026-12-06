@@ -84,6 +84,25 @@ runtime exposes the required features; do not silently acquire/adopt another
 runtime. Exact pinned file sizes/digests and notice obligations must still be
 verified, not inferred from rounded card sizes or a mutable main page.
 
+The exact v2.0.3 [Python package exports](https://github.com/k2-fsa/sherpa-onnx/blob/v2.0.3/sherpa-onnx/python/sherpa_onnx/__init__.py)
+include a [SentencePieceTokenizer](https://github.com/k2-fsa/sherpa-onnx/blob/v2.0.3/sherpa-onnx/python/csrc/sentence-piece-tokenizer.cc)
+that consumes vocabulary and token-score JSON, not the binary NeMo tokenizer.
+This is a possible way to avoid adding a dependency, but equivalence to
+NeMo's tokenizer must be established with actual artifact/reference evidence.
+The Python [features binding](https://github.com/k2-fsa/sherpa-onnx/blob/v2.0.3/sherpa-onnx/python/csrc/features.cc)
+exposes feature configuration, not a frame-extraction API. The
+[offline NeMo model implementation](https://github.com/k2-fsa/sherpa-onnx/blob/v2.0.3/sherpa-onnx/csrc/offline-nemo-enc-dec-ctc-model.cc)
+passes transposed feature tensors and lengths into ONNX and uses model
+metadata for normalization/subsampling. The
+[Python stream binding](https://github.com/k2-fsa/sherpa-onnx/blob/v2.0.3/sherpa-onnx/python/csrc/offline-stream.cc)
+returns recognition results rather than the full frame emissions needed for
+forced alignment. Thus ordinary recognition timestamps cannot substitute
+for forced alignment of Parakeet/Whisper's supplied words. Before implementing
+the NeMo adapter, inspect the exact ONNX graph, tokenizer and reference
+feature path; compare project-owned preprocessing against the source
+implementation or qualify a separately authorized research dependency.
+Do not introduce speculative feature extraction or an unapproved runtime.
+
 ### Additional read-only candidates
 
 - [Qwen3-ForcedAligner-0.6B](https://huggingface.co/Qwen/Qwen3-ForcedAligner-0.6B-hf)

@@ -35,7 +35,7 @@ def mfa_identity(manifest: ModelManifest) -> Identity:
 
 
 def _new_aligner(directory: Path) -> Any:
-    import sherpa_onnx  # type: ignore[import-untyped]
+    import sherpa_onnx
 
     config = sherpa_onnx.ForcedAlignerConfig()
     config.model_dir = str(directory)
