@@ -6,28 +6,88 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 import numpy as np
 from evaluate import (
+    Evaluator,
     _recognized_words_in_lexicon,
     backend_views,
     call_order_difference_summary,
     compare_repeat_rows,
     hallucination_control_audio,
     iou,
+    main,
     metrics,
     normalize_word,
     ordinal_word_matches,
     parse_memory_report,
     percentile,
     privacy_check,
+    run_real_audio,
+    run_shared_concurrency,
     safe_aggregate,
+    successful_audio_seconds,
     timing_difference_summary,
 )
 from synth_corpus import concatenate_truth
 
+from muteinous.models.speech import WordTiming
+
 
 class MetricsTests(unittest.TestCase):
+    def test_ground_truth_failure_rows_preserve_word_pairing(self) -> None:
+        class FakeAligner:
+            max_clip_seconds = 10
+
+            def __init__(self) -> None:
+                self.calls = 0
+
+            def align(
+                self, samples: np.ndarray, words: tuple[str, ...], cancelled: object
+            ):
+                self.calls += 1
+                if samples[0] == 1:
+                    raise RuntimeError("expected fake failure")
+                return (WordTiming(words[0], 0.1, 0.2),)
+
+        aligner = FakeAligner()
+        evaluator = Evaluator.__new__(Evaluator)
+        evaluator.aligners = {"fake": aligner}
+        with patch(
+            "evaluate.load_wav",
+            side_effect=[
+                (np.array([1], dtype=np.float32), 1.0),
+                (np.array([2], dtype=np.float32), 1.0),
+            ],
+        ):
+            failed, _ = evaluator.clip(
+                Path("ordinal-1.wav"),
+                "speech",
+                ("first", "second"),
+                [{"text": "first"}, {"text": "second"}],
+                1,
+            )
+            succeeded, _ = evaluator.clip(
+                Path("ordinal-2.wav"),
+                "speech",
+                ("third",),
+                [{"text": "third"}],
+                1,
+            )
+        self.assertEqual(len(failed[0]["words"]), 2)
+        self.assertEqual(
+            failed[0]["words"][1],
+            {
+                "text": "second",
+                "start": None,
+                "end": None,
+            },
+        )
+        self.assertEqual(succeeded[0]["words"][0]["text"], "third")
+        self.assertEqual(succeeded[0]["words"][0]["start"], 0.1)
+
     def test_parakeet_words_match_after_case_punctuation_normalization(self) -> None:
         self.assertEqual(normalize_word("HELLO, world!"), "helloworld")
         result = ordinal_word_matches(
@@ -131,6 +191,87 @@ class MetricsTests(unittest.TestCase):
         result = call_order_difference_summary(baseline, candidate, [2, 1])
         self.assertEqual(result["differing_clip_ordinals"], [1])
         self.assertEqual(result["differing_candidate_call_ordinals"], [2])
+
+    def test_shared_comparison_is_not_identical_when_both_calls_raise(self) -> None:
+        class FailingAligner:
+            def align(
+                self, samples: np.ndarray, words: tuple[str, ...], cancelled: object
+            ):
+                raise RuntimeError("expected fake failure")
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "clip.wav").write_bytes(b"")
+            (root / "truth.jsonl").write_text(
+                json.dumps(
+                    {
+                        "clip_file": "clip.wav",
+                        "words": [{"text": "one"}],
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            output = root / "aggregate.json"
+            evaluator = SimpleNamespace(aligners={"fake": FailingAligner()})
+            with patch(
+                "evaluate.load_wav",
+                return_value=(np.array([0.0], dtype=np.float32), 1.0),
+            ):
+                report = run_shared_concurrency(evaluator, root, output, 2)
+        self.assertFalse(report["backends"][0]["outputs_identical"])
+        self.assertEqual(report["backends"][0]["sequential_error"], "RuntimeError")
+        self.assertEqual(report["backends"][0]["concurrent_error"], "RuntimeError")
+
+    def test_empty_real_audio_root_is_rejected_and_publication_marker_is_allowlisted(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaisesRegex(ValueError, "no WAV clips"):
+                run_real_audio(
+                    SimpleNamespace(),
+                    Path(directory),
+                    1,
+                    1,
+                    1,
+                    Path(directory) / "raw.jsonl",
+                    Path(directory) / "aggregate.json",
+                )
+        marker = "local-only; do not publish without maintainer approval"
+        self.assertEqual(safe_aggregate({"publication": marker})["publication"], marker)
+
+    def test_audio_time_denominators_exclude_failed_rows(self) -> None:
+        rows = [
+            {"status": "failed", "duration": 100.0, "measured_repeats": 2},
+            {"status": "ok", "duration": 3.0, "measured_repeats": 2},
+        ]
+        self.assertEqual(successful_audio_seconds(rows), 3.0)
+        self.assertEqual(
+            successful_audio_seconds(rows, repeat_field="measured_repeats"), 6.0
+        )
+
+    def test_root_and_synthetic_modes_cannot_be_combined(self) -> None:
+        arguments = [
+            "evaluate.py",
+            "--root",
+            "real",
+            "--synthetic",
+            "synthetic",
+            "--models-root",
+            "models",
+            "--mfa-dir",
+            "mfa",
+            "--nemo-dir",
+            "nemo",
+            "--raw",
+            "raw.jsonl",
+            "--aggregate-out",
+            "aggregate.json",
+        ]
+        with patch("sys.argv", arguments):
+            with self.assertRaises(SystemExit) as raised:
+                main()
+        self.assertEqual(raised.exception.code, 2)
 
     def test_percentile_onset_error_and_iou(self) -> None:
         self.assertEqual(percentile([4, 1, 3, 2], 0.5), 2)

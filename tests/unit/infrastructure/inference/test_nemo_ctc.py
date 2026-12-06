@@ -97,6 +97,51 @@ def test_feature_shape_length_and_per_feature_normalization() -> None:
     assert np.all(deviations <= 1.0 + 2e-4)
 
 
+def test_sine_tone_has_expected_frame_count_and_energy_near_its_slaney_band() -> None:
+    sample_count = 16000
+    frequency = 1000.0
+    samples = np.sin(
+        2 * math.pi * frequency * np.arange(sample_count, dtype=np.float32) / 16000
+    ).astype(np.float32)
+    samples[: sample_count // 4] = 0.0
+    samples[3 * sample_count // 4 :] = 0.0
+    features, frame_count = nemo_ctc.extract_features(samples)
+    assert frame_count == sample_count // 160 + 1
+    assert features.shape == (1, 80, frame_count)
+
+    def hz_to_mel(hz: float) -> float:
+        if hz < 1000.0:
+            return hz / (1000.0 / 15.0)
+        return 15.0 + math.log(hz / 1000.0) / (math.log(6.4) / 27.0)
+
+    def mel_to_hz(mel: float) -> float:
+        if mel < 15.0:
+            return mel * 1000.0 / 15.0
+        return 1000.0 * math.exp((mel - 15.0) * (math.log(6.4) / 27.0))
+
+    edges = [mel_to_hz(float(mel)) for mel in np.linspace(0.0, hz_to_mel(8000.0), 82)]
+    expected_band = min(
+        range(80),
+        key=lambda band: abs(edges[band + 1] - frequency),
+    )
+    center = sample_count // 2
+    frame = samples[center - 200 : center + 200] * np.hanning(400)
+    spectrum = np.square(np.abs(np.fft.rfft(frame, n=512)))
+    fft_frequencies = np.linspace(0.0, 8000.0, 257)
+    band_energy = []
+    for band in range(80):
+        low, center_hz, high = edges[band : band + 3]
+        weights = np.maximum(
+            0.0,
+            np.minimum(
+                (fft_frequencies - low) / (center_hz - low),
+                (high - fft_frequencies) / (high - center_hz),
+            ),
+        )
+        band_energy.append(float(np.sum(weights * spectrum)))
+    assert band_energy[expected_band] >= 0.9 * max(band_energy)
+
+
 def test_slaney_filterbank_matches_independent_reference() -> None:
     def hz_to_mel(hz: float) -> float:
         if hz < 1000.0:
@@ -165,7 +210,11 @@ def test_fake_ctc_alignment_times_ordered_words_and_leaves_unnormalizable_untime
     result = aligner.align(
         np.zeros(3200, dtype=np.float32), ("a", "123abc"), lambda: False
     )
-    assert result == (WordTiming("a", 0.08, 0.12, 1.0), WordTiming("123abc"))
+    assert result[0].text == "a"
+    assert (result[0].start, result[0].end, result[0].alignment_score) == pytest.approx(
+        (0.08, 0.12, 1.0)
+    )
+    assert result[1] == WordTiming("123abc")
 
 
 def test_missing_or_ambiguous_model_files_are_rejected(tmp_path: Path) -> None:
@@ -284,8 +333,10 @@ def test_alignment_withholds_words_when_spoken_edge_symbols_are_stripped(
             np.zeros(3200, dtype=np.float32), (word,), lambda: False
         ) == (WordTiming(word),)
 
-    assert aligner.align(np.zeros(3200, dtype=np.float32), ("a",), lambda: False) == (
-        WordTiming("a", 0.08, 0.12, 1.0),
+    result = aligner.align(np.zeros(3200, dtype=np.float32), ("a",), lambda: False)
+    assert result[0].text == "a"
+    assert (result[0].start, result[0].end, result[0].alignment_score) == pytest.approx(
+        (0.08, 0.12, 1.0)
     )
 
 
