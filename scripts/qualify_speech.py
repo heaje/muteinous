@@ -47,6 +47,11 @@ from muteinous.infrastructure.inference.pipeline import (
     plan_speech_analysis,
 )
 from muteinous.infrastructure.jobs.queue import JobQueue, JobState
+from muteinous.infrastructure.persistence.performance_settings import (
+    PerformanceSettings,
+    recommend_settings,
+)
+from muteinous.infrastructure.platform.hardware import detect_hardware
 from muteinous.infrastructure.sources.scheduled import validate_source_plan
 from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespace
 from muteinous.models.speech import SpeechAnalysisResult, WordTiming
@@ -569,6 +574,9 @@ def _run(args: argparse.Namespace) -> int:
             root=installation,
             check_original=original,
             plan=plan,
+            performance=PerformanceSettings(
+                recommend_settings(detect_hardware()), threads_override=args.threads
+            ),
             pipeline_factory=lambda _plan: pipeline,
             models_available=lambda _plan: None,
         )

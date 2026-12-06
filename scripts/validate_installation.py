@@ -38,6 +38,11 @@ from muteinous.infrastructure.inference.pipeline import (
     plan_speech_analysis,
 )
 from muteinous.infrastructure.jobs.queue import JobPlan, JobQueue, JobState
+from muteinous.infrastructure.persistence.performance_settings import (
+    PerformanceSettings,
+    recommend_settings,
+)
+from muteinous.infrastructure.platform.hardware import detect_hardware
 from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespace
 from muteinous.plugins.video_games.discovery.service import (
     discover_installations,
@@ -347,6 +352,10 @@ def _run(args: argparse.Namespace) -> int:
                 root=root,
                 check_original=original,
                 plan=plan,
+                performance=PerformanceSettings(
+                    recommend_settings(detect_hardware()),
+                    threads_override=args.threads,
+                ),
                 pipeline_factory=lambda _plan: pipeline,
                 models_available=lambda _p: None,
             )

@@ -2,13 +2,17 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
-from threading import Event
+from threading import Barrier, Event, Lock
 
 import pytest
 
 from muteinous.core.audio.pcm import PCMFormat
 from muteinous.core.scan import ScanResult
-from muteinous.core.speech.analysis import SpeechAssessmentKind, SpeechPipeline
+from muteinous.core.speech.analysis import (
+    SpeechAssessment,
+    SpeechAssessmentKind,
+    SpeechPipeline,
+)
 from muteinous.core.speech.results import SpeechScanResult, speech_coverage
 from muteinous.core.speech.stages import (
     AnalysisCancelled,
@@ -21,10 +25,14 @@ from muteinous.core.speech.stages import (
 from muteinous.infrastructure.inference.pipeline import SpeechPlan
 from muteinous.infrastructure.inference.wav2vec2 import PlacementError
 from muteinous.infrastructure.jobs.queue import JobQueue, JobState
+from muteinous.infrastructure.persistence.performance_settings import (
+    PerformanceSettings,
+    RecommendedSettings,
+)
 from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespace
 from muteinous.models.segment import SegmentKey
 from muteinous.models.source import SourceAssetId
-from muteinous.models.speech import WordTiming
+from muteinous.models.speech import SpeechAnalysisResult, WordTiming
 from muteinous.plugins.video_games.formats.audio.ast import AST_FORMAT
 from muteinous.plugins.video_games.formats.audio.base import AudioFormat
 from muteinous.plugins.video_games.formats.audio.wav import WAV_FORMAT
@@ -46,6 +54,7 @@ from tests.integration.plugins.video_games.scanning.test_scan import (
 )
 
 pytestmark = pytest.mark.portable
+PERFORMANCE = PerformanceSettings(RecommendedSettings(1, 2, 1))
 
 
 class FakeRecognizer:
@@ -134,6 +143,8 @@ def _setup(
     models_available: Callable[[SpeechPlan], str | None] = lambda _plan: None,
     after_scan: Callable[[ScanResult], None] | None = None,
     formats: tuple[AudioFormat, ...] = (AST_FORMAT, FAKE_FORMAT),
+    performance: PerformanceSettings = PERFORMANCE,
+    on_factory: Callable[[SpeechPlan], None] | None = None,
 ) -> Iterator[
     tuple[JobQueue, ScanResult, str, SpeechPipeline, ProvisionalNamespace, SpeechPlan]
 ]:
@@ -153,6 +164,12 @@ def _setup(
             after_scan(scan)
         pipe = _pipeline(recognizer, aligner)
         plan = SpeechPlan("parakeet", None, (), None, pipe.signature)
+
+        def factory(pinned: SpeechPlan) -> SpeechPipeline:
+            if on_factory is not None:
+                on_factory(pinned)
+            return pipe
+
         speech_job = submit_speech_analysis(
             queue,
             namespace=namespace,
@@ -160,7 +177,9 @@ def _setup(
             root=root,
             check_original=originals,
             plan=plan,
-            pipeline_factory=lambda _plan: pipe,
+            performance=performance,
+            logical_cpu_count=8,
+            pipeline_factory=factory,
             formats=formats,
             models_available=models_available,
         )
@@ -279,6 +298,244 @@ def test_aligner_clip_failure_does_not_fail_speech_job(tmp_path: Path) -> None:
         assert assessments[1].kind == SpeechAssessmentKind.SPEECH_RECOGNIZED
 
 
+@pytest.mark.parametrize("workers", [1, 2, 4])
+def test_workers_are_bounded_and_apply_outcomes_in_occurrence_order(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, workers: int
+) -> None:
+    for index in range(4):
+        write_ast(tmp_path / f"clip-{index}.ast", left=40 + index)
+    performance = PerformanceSettings(
+        RecommendedSettings(1, 1, 1),
+        worker_override=workers,
+        threads_override=1,
+    )
+    observed: list[SpeechPlan] = []
+    active = maximum_active = 0
+    invocation_count = 0
+    active_lock = Lock()
+    gate = Barrier(workers)
+    started: set[str] = set()
+    started_lock = Lock()
+    all_started = Event()
+    reached_worker_limit = Event()
+    order: list[str] = []
+
+    def controlled_analysis(
+        key: SegmentKey,
+        _samples: Samples,
+        _duration: float,
+        _pipeline: SpeechPipeline,
+        _cancelled: Cancelled,
+    ) -> tuple[SpeechAssessment, SpeechAnalysisResult | None]:
+        nonlocal active, maximum_active, invocation_count
+        with active_lock:
+            active += 1
+            invocation_count += 1
+            invocation = invocation_count
+            maximum_active = max(maximum_active, active)
+            if active == workers:
+                reached_worker_limit.set()
+        try:
+            if invocation <= workers:
+                gate.wait(timeout=5)
+            with started_lock:
+                started.add(key.segment_id)
+                if len(started) == 4:
+                    all_started.set()
+            if workers > 1 and key.segment_id.endswith("clip-0.ast"):
+                assert all_started.wait(5)
+            with started_lock:
+                order.append(key.segment_id)
+            return SpeechAssessment(
+                SpeechAssessmentKind.NOT_ASSESSED, key.segment_id
+            ), None
+        finally:
+            with active_lock:
+                active -= 1
+
+    monkeypatch.setattr(
+        "muteinous.plugins.video_games.scanning.speech.analyze_clip",
+        controlled_analysis,
+    )
+    with _setup(
+        tmp_path,
+        performance=performance,
+        on_factory=observed.append,
+    ) as (queue, scan, job, pipe, *_):
+        assert queue.drain(10)
+        snapshot = queue.snapshot(job)
+        assert snapshot.state == JobState.COMPLETED
+        assert reached_worker_limit.is_set()
+        assert isinstance(snapshot.result, SpeechScanResult)
+        result = snapshot.result
+        expected_order = [segment.id for segment in scan.segments]
+        assert list(result.assessments) == expected_order
+        assert [
+            result.assessments[key].detail for key in expected_order
+        ] == expected_order
+        assert maximum_active == workers
+        assert observed[0].workers == workers
+        assert observed[0].threads == 1
+        if workers > 1:
+            assert snapshot.progress.stage is not None
+            assert "exceeds the RAM-derived default cap" in snapshot.progress.stage
+        assert snapshot.progress.overall_count is not None
+        assert snapshot.progress.overall_count.completed == len(expected_order)
+        assert snapshot.progress.overall_count.reliable
+        assert result.signature == pipe.signature
+        assert replace(observed[0], workers=1, threads=2).signature == result.signature
+        if workers > 1:
+            assert order[-1].endswith("clip-0.ast")
+
+
+def test_cancellation_joins_all_in_flight_workers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    write_ast(tmp_path / "first.ast")
+    write_ast(tmp_path / "second.ast", left=52)
+    performance = PerformanceSettings(
+        RecommendedSettings(2, 1, 2),
+        worker_override=2,
+        threads_override=1,
+    )
+    both_started = Barrier(2)
+    workers_entered = Event()
+    release = Event()
+    all_left = Event()
+    active = 0
+    active_lock = Lock()
+
+    def blocked_analysis(
+        _key: SegmentKey,
+        _samples: Samples,
+        _duration: float,
+        _pipeline: SpeechPipeline,
+        cancelled: Cancelled,
+    ) -> tuple[SpeechAssessment, SpeechAnalysisResult | None]:
+        nonlocal active
+        with active_lock:
+            active += 1
+            if active == 2:
+                workers_entered.set()
+        both_started.wait(timeout=5)
+        try:
+            assert release.wait(5)
+            if cancelled():
+                raise AnalysisCancelled("cancelled")
+            raise AssertionError("cancelled callbacks should stop analysis")
+        finally:
+            with active_lock:
+                active -= 1
+                if active == 0:
+                    all_left.set()
+
+    monkeypatch.setattr(
+        "muteinous.plugins.video_games.scanning.speech.analyze_clip",
+        blocked_analysis,
+    )
+    with _setup(tmp_path, performance=performance) as (queue, _scan, job, *_):
+        try:
+            assert workers_entered.wait(5)
+            assert queue.cancel(job)
+        finally:
+            release.set()
+        assert queue.drain(5)
+        snapshot = queue.snapshot(job)
+        assert snapshot.state == JobState.CANCELLED
+        assert snapshot.result is None
+        assert not snapshot.physical_running
+        assert all_left.is_set()
+        assert active == 0
+
+
+def test_worker_failure_stops_and_joins_others_and_surfaces_original(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    write_ast(tmp_path / "first.ast")
+    write_ast(tmp_path / "second.ast", left=52)
+    performance = PerformanceSettings(
+        RecommendedSettings(2, 1, 2),
+        worker_override=2,
+        threads_override=1,
+    )
+    both_started = Barrier(2)
+    workers_entered = Event()
+    second_blocked = Event()
+    release_second = Event()
+    error_raised = Event()
+    second_left = Event()
+    active = 0
+    active_lock = Lock()
+
+    def failing_analysis(
+        key: SegmentKey,
+        _samples: Samples,
+        _duration: float,
+        _pipeline: SpeechPipeline,
+        cancelled: Cancelled,
+    ) -> tuple[SpeechAssessment, SpeechAnalysisResult | None]:
+        nonlocal active
+        with active_lock:
+            active += 1
+            if active == 2:
+                workers_entered.set()
+        both_started.wait(timeout=5)
+        try:
+            if key.segment_id.endswith("first.ast"):
+                error_raised.set()
+                raise PlacementError("provider placement failure")
+            second_blocked.set()
+            assert release_second.wait(5)
+            assert cancelled()
+            raise AnalysisCancelled("stopped after peer failure")
+        finally:
+            with active_lock:
+                active -= 1
+                if active == 0:
+                    second_left.set()
+
+    monkeypatch.setattr(
+        "muteinous.plugins.video_games.scanning.speech.analyze_clip",
+        failing_analysis,
+    )
+    with _setup(tmp_path, performance=performance) as (queue, _scan, job, *_):
+        try:
+            assert workers_entered.wait(5)
+            assert error_raised.wait(5)
+            assert second_blocked.wait(5)
+        finally:
+            release_second.set()
+        assert queue.drain(5)
+        snapshot = queue.snapshot(job)
+        assert snapshot.state == JobState.FAILED
+        assert snapshot.result is None
+        assert "PlacementError" in (snapshot.detail or "")
+        assert second_left.is_set()
+        assert active == 0
+
+
+def test_unusable_thread_override_needs_attention_without_factory_call(
+    tmp_path: Path,
+) -> None:
+    write_ast(tmp_path / "voice.ast")
+    performance = PerformanceSettings(RecommendedSettings(1, 2, 1), threads_override=9)
+    factory_calls: list[SpeechPlan] = []
+    with _setup(
+        tmp_path,
+        performance=performance,
+        on_factory=factory_calls.append,
+    ) as (queue, _scan, job, *_):
+        assert queue.drain(5)
+        snapshot = queue.snapshot(job)
+        assert snapshot.state == JobState.NEEDS_ATTENTION
+        assert "9 threads per worker" in (snapshot.detail or "")
+        assert factory_calls == []
+        assert (
+            validate_speech_plan(snapshot.plan, originals, lambda _plan: None)
+            == snapshot.detail
+        )
+
+
 def test_cancellation_mid_clip_publishes_no_result(tmp_path: Path) -> None:
     write_ast(tmp_path / "voice.ast")
     entered, release = Event(), Event()
@@ -374,6 +631,7 @@ def test_over_limit_is_skipped_before_source_open(tmp_path: Path) -> None:
             root=tmp_path,
             check_original=originals,
             plan=plan,
+            performance=PERFORMANCE,
             pipeline_factory=lambda _plan: pipe,
             formats=(AST_FORMAT,),
         )

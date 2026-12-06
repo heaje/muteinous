@@ -10,6 +10,10 @@ from muteinous.core.speech.analysis import SpeechAssessmentKind
 from muteinous.core.speech.results import SpeechScanResult
 from muteinous.infrastructure.inference.pipeline import SpeechPlan
 from muteinous.infrastructure.jobs.queue import JobQueue, JobState
+from muteinous.infrastructure.persistence.performance_settings import (
+    PerformanceSettings,
+    RecommendedSettings,
+)
 from muteinous.infrastructure.sources.fingerprints import UnstableSourceError
 from muteinous.infrastructure.sources.paths import source_path
 from muteinous.infrastructure.storage._filesystem import StorageError
@@ -59,7 +63,12 @@ def _speech(
 ) -> SpeechScanResult:
     pipeline = _pipeline(recognizer)
     plan = SpeechPlan("parakeet", None, (), None, pipeline.signature)
-    job = installation.start_speech(scan, plan, lambda _plan: pipeline)
+    job = installation.start_speech(
+        scan,
+        plan,
+        lambda _plan: pipeline,
+        performance=PerformanceSettings(RecommendedSettings(1, 2, 1)),
+    )
     assert installation.queue.drain(5)
     installation.publish_speech(job)
     result = installation.queue.snapshot(job).result

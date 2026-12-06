@@ -42,6 +42,12 @@ def test_settings_round_trip_and_first_detection_not_repeated(
     assert clear_overrides(tmp_path).worker_override is None
 
 
+def test_setting_one_override_preserves_the_other(tmp_path: Path) -> None:
+    set_overrides(tmp_path, workers=4, threads_per_worker=3)
+    assert set_overrides(tmp_path, workers=6).threads_override == 3
+    assert set_overrides(tmp_path, threads_per_worker=5).worker_override == 6
+
+
 def test_reassessment_changes_recommendations_but_preserves_overrides(
     tmp_path: Path,
 ) -> None:

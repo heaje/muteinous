@@ -35,6 +35,10 @@ class SpeechPlan:
     models: tuple[tuple[str, str], ...]
     whisper_tool_sha256: str | None
     signature: AnalysisSignature
+    workers: int = 1
+    threads: int | None = None
+    unusable_reason: str | None = None
+    resolution_notes: tuple[str, ...] = ()
 
     def to_json_value(self) -> dict[str, object]:
         return {
@@ -45,6 +49,10 @@ class SpeechPlan:
                 for name, revision in self.models
             ],
             "whisper_tool_sha256": self.whisper_tool_sha256,
+            "workers": self.workers,
+            "threads": self.threads,
+            "unusable_reason": self.unusable_reason,
+            "resolution_notes": list(self.resolution_notes),
             "signature": {
                 "sha256": self.signature.sha256,
                 "canonical_json": self.signature.canonical_json,
@@ -127,6 +135,7 @@ def build_speech_pipeline(
     threads: int,
     backend_factory: Callable[..., tuple[object, object]] | None = None,
 ) -> SpeechPipeline:
+    threads = plan.threads if plan.threads is not None else threads
     manifests = {
         manifest.model_id: manifest
         for manifest in (

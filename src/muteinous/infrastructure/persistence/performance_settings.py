@@ -207,7 +207,11 @@ def set_overrides(
     root: Path, *, workers: int | None = None, threads_per_worker: int | None = None
 ) -> PerformanceSettings:
     current = load_or_detect(root)
-    result = PerformanceSettings(current.recommended, workers, threads_per_worker)
+    result = PerformanceSettings(
+        current.recommended,
+        current.worker_override if workers is None else workers,
+        current.threads_override if threads_per_worker is None else threads_per_worker,
+    )
     _validate(result)
     _write(Path(root) / SETTINGS_FILENAME, result)
     return result

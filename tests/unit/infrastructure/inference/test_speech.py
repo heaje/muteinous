@@ -81,6 +81,10 @@ class FakeSession:
         self.logits = logits
         self.providers = providers or ["CPUExecutionProvider"]
         self.calls: list[int] = []
+        self.fallback_disabled = False
+
+    def disable_fallback(self) -> None:
+        self.fallback_disabled = True
 
     def get_providers(self) -> list[str]:
         return self.providers
@@ -108,6 +112,7 @@ def test_wav2vec2_inference_error_is_clip_scoped(tmp_path: Path) -> None:
         threads=1,
         session_factory=lambda *_a, **_k: session,
     )
+    assert session.fallback_disabled
     with pytest.raises(ClipAnalysisError):
         aligner.align(np.zeros(400, dtype=np.float32), ("h",), lambda: False)
 
@@ -310,6 +315,9 @@ def test_long_clip_emissions_stitch_without_boundary_frame_loss(tmp_path: Path) 
     class IndexedSession:
         def __init__(self) -> None:
             self.window_starts: list[int] = []
+
+        def disable_fallback(self) -> None:
+            pass
 
         def get_providers(self) -> list[str]:
             return ["CPUExecutionProvider"]
