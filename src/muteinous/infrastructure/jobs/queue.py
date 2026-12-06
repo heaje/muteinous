@@ -4,8 +4,7 @@ from __future__ import annotations
 
 import json
 import time
-from collections import Counter
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from threading import Condition, Event, Thread
@@ -38,19 +37,11 @@ class JobPlan:
 
     provider: str
     backend: str
-    resources: tuple[str, ...]
     input_json: str
 
     def __post_init__(self) -> None:
         if not self.provider or not self.backend:
             raise ValueError("Provider and backend must be resolved")
-        if (
-            not isinstance(self.resources, tuple)
-            or not self.resources
-            or not all(self.resources)
-            or len(set(self.resources)) != len(self.resources)
-        ):
-            raise ValueError("Declare distinct, nonempty resource names")
         if not isinstance(
             json.loads(self.input_json, parse_constant=_reject_constant), dict
         ):
@@ -133,31 +124,27 @@ class _Record:
 
 
 class JobQueue:
-    """One dispatcher, one physical invocation per job, named slots per invocation.
+    """One dispatcher, at most one physical job invocation at a time.
 
     The validator returns None for a usable plan, otherwise a reason. It must be
-    quick, read-only and independent of ordinary preference changes or busy slots.
-    It runs outside the scheduler lock, including for resource-blocked plans.
+    quick, read-only and independent of ordinary preference changes.
+    It runs outside the scheduler lock, including for plans waiting behind the active job.
     Workers must return only once their physical provider work has actually stopped.
     Callers own result publication and must not commit effects from cancelled jobs.
     """
 
     def __init__(
         self,
-        capacities: Mapping[str, int],
         validate: PlanValidator,
         *,
         progress_interval: float = 0.25,
         revalidate_interval: float = 1.0,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
-        for name, capacity in capacities.items():
-            self._check_capacity(name, capacity)
         if not 0 < progress_interval < float("inf"):
             raise ValueError("Progress interval must be finite and positive")
         if not 0 < revalidate_interval < float("inf"):
             raise ValueError("Revalidation interval must be finite and positive")
-        self._capacities = dict(capacities)
         self._validate = validate
         self._progress_interval = progress_interval
         self._revalidate_interval = revalidate_interval
@@ -165,21 +152,15 @@ class JobQueue:
         self._condition = Condition()
         self._records: dict[str, _Record] = {}
         self._pending: dict[str, Worker] = {}
-        self._active: set[str] = set()
-        self._used: Counter[str] = Counter()
+        self._active: str | None = None
         self._threads: set[Thread] = set()
         self._generation = 0
-        self._capacity_revision = 0
+        self._execution_revision = 0
         self._closed = False
         self._dispatcher = Thread(
             target=self._schedule, name="muteinous-jobs", daemon=False
         )
         self._dispatcher.start()
-
-    @staticmethod
-    def _check_capacity(name: str, capacity: int) -> None:
-        if not name or type(capacity) is not int or capacity < 0:
-            raise ValueError("Resource capacities must be nonnegative integers")
 
     def _wake(self) -> None:
         self._generation += 1
@@ -203,16 +184,6 @@ class JobQueue:
             self._pending[job_id] = worker
             self._wake()
             return job_id
-
-    def set_capacity(self, name: str, capacity: int) -> None:
-        """Zero means unavailable; reductions never revoke occupied slots."""
-        self._check_capacity(name, capacity)
-        with self._condition:
-            if self._closed:
-                raise RuntimeError("Job queue is closed")
-            self._capacities[name] = capacity
-            self._capacity_revision += 1
-            self._wake()
 
     def snapshot(self, job_id: str) -> JobSnapshot:
         """Return the latest state, regardless of presentation throttling."""
@@ -303,7 +274,7 @@ class JobQueue:
                 if self._closed:
                     return
                 generation = self._generation
-                capacity_revision = self._capacity_revision
+                execution_revision = self._execution_revision
                 plans = [
                     (job_id, self._records[job_id].snapshot.plan)
                     for job_id in self._pending
@@ -315,15 +286,12 @@ class JobQueue:
                 with self._condition:
                     if self._closed:
                         return
-                    if self._capacity_revision != capacity_revision:
+                    if self._execution_revision != execution_revision:
                         break
                     if job_id not in self._pending:
                         continue
                     record = self._records[job_id]
-                    eligible = all(
-                        self._capacities.get(resource, 0) > self._used[resource]
-                        for resource in plan.resources
-                    )
+                    eligible = self._active is None
                     last_validated_at = record.last_validated_at
                     should_validate = (
                         eligible
@@ -335,15 +303,15 @@ class JobQueue:
                         self._dispatch(job_id, None)
                         self._condition.notify_all()
                         continue
-                # Never hold the lock across external validation. If capacity
-                # changed, restart at the oldest pending job before dispatching
-                # a younger one: a previously blocked job may now be eligible.
+                # Never hold the lock across external validation. If a job
+                # stopped meanwhile, restart at the oldest pending job so it
+                # is revalidated before any younger job can start.
                 reason = self._validate_plan(plan)
                 validated_at = self._clock()
                 with self._condition:
                     if self._closed:
                         return
-                    if self._capacity_revision != capacity_revision:
+                    if self._execution_revision != execution_revision:
                         break
                     if job_id in self._pending:
                         self._records[job_id].last_validated_at = validated_at
@@ -375,28 +343,19 @@ class JobQueue:
     def _dispatch(self, job_id: str, reason: str | None) -> None:
         record = self._records[job_id]
         old = record.snapshot
-        resources = old.plan.resources
-        unavailable = [name for name in resources if not self._capacities.get(name, 0)]
-        if reason is not None or unavailable:
+        if reason is not None:
             self._pending.pop(job_id)
-            detail = reason
-            if detail is None:
-                detail = f"Unavailable: {', '.join(unavailable)}"
             self._store(
-                record, replace(old, state=JobState.NEEDS_ATTENTION, detail=detail)
+                record, replace(old, state=JobState.NEEDS_ATTENTION, detail=reason)
             )
             return
-        busy = [
-            name for name in resources if self._used[name] >= self._capacities[name]
-        ]
-        if busy:
-            detail = f"Waiting for: {', '.join(busy)}"
+        if self._active is not None:
+            detail = "Waiting for active job"
             if old.detail != detail:
                 self._store(record, replace(old, detail=detail))
             return
         worker = self._pending.pop(job_id)
-        self._used.update(resources)
-        self._active.add(job_id)
+        self._active = job_id
         self._store(
             record,
             replace(old, state=JobState.RUNNING, physical_running=True, detail=None),
@@ -436,9 +395,8 @@ class JobQueue:
     ) -> None:
         record = self._records[job_id]
         old = record.snapshot
-        self._used.subtract(old.plan.resources)
-        self._active.remove(job_id)
-        self._capacity_revision += 1
+        self._active = None
+        self._execution_revision += 1
         if old.state == JobState.CANCELLED:
             self._store(record, replace(old, physical_running=False))
         else:
@@ -458,7 +416,7 @@ class JobQueue:
         """Wait for pending and physical work; a wait timeout never cancels a job."""
         with self._condition:
             return self._condition.wait_for(
-                lambda: not self._pending and not self._active, timeout
+                lambda: not self._pending and self._active is None, timeout
             )
 
     def close(self) -> None:
@@ -469,8 +427,10 @@ class JobQueue:
         """
         with self._condition:
             self._closed = True
-            for job_id in (*self._pending, *self._active):
+            for job_id in tuple(self._pending):
                 self.cancel(job_id)
+            if self._active is not None:
+                self.cancel(self._active)
             self._wake()
         self._dispatcher.join()
         for thread in self._threads:

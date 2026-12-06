@@ -1,6 +1,6 @@
 # Source fingerprint benchmark — historical #17 and #52
 
-**Historical note:** the original #17 experiment preceded the approved selection of BLAKE3. Production now uses locked BLAKE3 1.0.11, one internal thread and a 256 KiB buffer. #52 extends the harness to measure that implementation; the approved interim source-I/O default is two workers, configurable and constrained by shared CPU capacity. See [Issue
+**Historical note:** the original #17 experiment preceded the approved selection of BLAKE3. Production now uses locked BLAKE3 1.0.11, one internal thread and a 256 KiB buffer. #52 extends the harness to measure that implementation. The approved interim source-I/O default of two workers, configurable and constrained by shared CPU capacity, is historical and superseded by the [serial job amendment](../../docs/architecture/decisions.md#amendment-2026-12-05-serial-application-job-execution): current policy is one shared serial queue with one physically executing job at a time, sequential per-job source processing, and no configurable concurrent source-hashing workers or shared CPU capacity. See [Issue
 #17](https://github.com/heaje/muteinous/issues/17), [source-validity amendment
 and D10–D15/D20](../../docs/architecture/decisions.md#amendment-2026-11-25-source-validity).
 
@@ -432,6 +432,8 @@ remain outstanding. Prior Windows warm and WSL2 data are historical; no
 universal hardware-based worker recommendation is required.
 
 ### Approved interim concurrency policy
+
+**Historical and superseded:** the two-worker, shared-capacity default below was superseded by the [serial job amendment](../../docs/architecture/decisions.md#amendment-2026-12-05-serial-application-job-execution). Current policy is one shared serial queue with sequential per-job source processing; it does not use configurable concurrent source-hashing workers or shared CPU capacity. The text below records the earlier approval as history.
 
 The historical Windows run-05 (24 logical CPUs, warm pre-read, isolated
 hash implementation rather than the new production function) found median

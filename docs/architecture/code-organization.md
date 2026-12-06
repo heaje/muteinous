@@ -30,7 +30,7 @@ src/muteinous/
   infrastructure/
     sources/                 # verified-original source access and shared path checks
       paths.py               # ordinary source path validation and scan cancellation
-    jobs/                    # bounded in-process work, progress/resources
+    jobs/                    # serial in-process jobs, cancellation/progress
     storage/                 # result bundles, staging, integrity, optional cache
       scan_persistence.py    # durable scan data and provisional namespace allocation
     installation/            # SHARED game-facing writes, ownership, recovery

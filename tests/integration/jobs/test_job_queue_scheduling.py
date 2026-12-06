@@ -18,108 +18,67 @@ from tests.support.job_queue import (
 pytestmark = pytest.mark.portable
 
 
-def test_fifo_eligibility_and_atomic_multi_resource_acquisition(
+def test_fifo_serial_execution_across_backends(
     workers: Callable[..., ControlledWorker],
 ) -> None:
-    queue = JobQueue({"gpu": 1, "cpu": 1}, lambda _: None)
-    owner, older, younger, independent = (workers() for _ in range(4))
+    queue = JobQueue(lambda _: None)
+    owner, older, younger = (workers() for _ in range(3))
     try:
-        a = queue.submit(plan("gpu"), owner)
+        first = queue.submit(plan("gpu"), owner)
         assert owner.entered.wait(5)
-        b = queue.submit(plan("gpu", "cpu"), older)
-        c = queue.submit(plan("gpu"), younger)
-        d = queue.submit(plan("cpu"), independent)
-        assert independent.entered.wait(5)
-        assert queue.snapshot(b).state == queue.snapshot(c).state == JobState.QUEUED
-        assert "gpu" in (queue.snapshot(b).detail or "")
-        assert queue.snapshot(a).physical_running and queue.snapshot(d).physical_running
-        independent.release.set()
-        eventually(lambda: queue.snapshot(d).state == JobState.COMPLETED)
+        second = queue.submit(plan("cpu"), older)
+        third = queue.submit(plan("other"), younger)
+        eventually(lambda: queue.snapshot(second).detail == "Waiting for active job")
+        eventually(lambda: queue.snapshot(third).detail == "Waiting for active job")
+        assert queue.snapshot(second).state == JobState.QUEUED
+        assert queue.snapshot(third).state == JobState.QUEUED
+        assert not older.entered.is_set() and not younger.entered.is_set()
+        assert queue.snapshot(first).physical_running
         owner.release.set()
         assert older.entered.wait(5)
-        assert queue.snapshot(c).state == JobState.QUEUED
+        assert not queue.snapshot(first).physical_running
+        assert queue.snapshot(third).state == JobState.QUEUED
+        assert not younger.entered.is_set()
         older.release.set()
         assert younger.entered.wait(5)
+        assert not queue.snapshot(second).physical_running
         younger.release.set()
         assert queue.drain(5)
-        assert all(queue.snapshot(i).state == JobState.COMPLETED for i in (a, b, c, d))
-        assert [w.calls for w in (owner, older, younger, independent)] == [1] * 4
-    finally:
-        for worker in (owner, older, younger, independent):
-            worker.release.set()
-        queue.close()
-
-
-def test_busy_later_resource_does_not_reserve_free_gpu(
-    workers: Callable[..., ControlledWorker],
-) -> None:
-    queue = JobQueue({"cpu": 1, "gpu": 1}, lambda _: None)
-    cpu_owner, waiting, gpu_only = (workers() for _ in range(3))
-    try:
-        queue.submit(plan("cpu", source="cpu-owner"), cpu_owner)
-        assert cpu_owner.entered.wait(5)
-
-        waiting_id = queue.submit(plan("gpu", "cpu", source="both"), waiting)
-        eventually(
-            lambda: (
-                queue.snapshot(waiting_id).state == JobState.QUEUED
-                and "cpu" in (queue.snapshot(waiting_id).detail or "")
-            )
+        assert all(
+            queue.snapshot(job).state == JobState.COMPLETED
+            for job in (first, second, third)
         )
-
-        gpu_id = queue.submit(plan("gpu", source="gpu-only"), gpu_only)
-        assert gpu_only.entered.wait(5)
-        assert queue.snapshot(gpu_id).state == JobState.RUNNING
-        assert not waiting.entered.is_set()
-        assert waiting.calls == 0
-
-        gpu_only.release.set()
-        eventually(lambda: queue.snapshot(gpu_id).state == JobState.COMPLETED)
-        assert not waiting.entered.is_set()
-
-        cpu_owner.release.set()
-        assert waiting.entered.wait(5)
-        assert waiting.calls == 1
-        waiting.release.set()
-        assert queue.drain(5)
-        assert waiting.calls == gpu_only.calls == 1
+        assert [w.calls for w in (owner, older, younger)] == [1, 1, 1]
     finally:
-        for worker in (cpu_owner, waiting, gpu_only):
+        for worker in (owner, older, younger):
             worker.release.set()
         queue.close()
 
 
-def test_failure_releases_capacity_without_retry_and_capacity_changes_apply(
+def test_failure_releases_queue_without_retry(
     workers: Callable[..., ControlledWorker],
 ) -> None:
-    queue = JobQueue({"cpu": 2}, lambda _: None)
-    first, second, third = workers(fail=True), workers(), workers()
+    queue = JobQueue(lambda _: None)
+    first, second = workers(fail=True), workers()
     try:
         a = queue.submit(plan("cpu"), first)
-        b = queue.submit(plan("cpu"), second)
-        assert first.entered.wait(5) and second.entered.wait(5)
-        running_a = queue.snapshot(a)
-        running_b = queue.snapshot(b)
-        queue.set_capacity("cpu", 1)
-        c = queue.submit(plan("cpu"), third)
+        assert first.entered.wait(5)
+        running = queue.snapshot(a)
+        b = queue.submit(plan("gpu"), second)
+        eventually(lambda: queue.snapshot(b).detail == "Waiting for active job")
         first.release.set()
-        eventually(lambda: queue.snapshot(a).state == JobState.FAILED)
-        assert "controlled failure" in (queue.snapshot(a).detail or "")
-        failed = queue.poll(a, running_a.revision)
+        assert second.entered.wait(5)
+        failed = queue.poll(a, running.revision)
         assert failed is not None and failed.state == JobState.FAILED
-        assert queue.snapshot(c).state == JobState.QUEUED
-        assert first.calls == 1
+        assert "controlled failure" in (failed.detail or "")
+        assert not failed.physical_running
         second.release.set()
-        assert third.entered.wait(5)
-        third.release.set()
         assert queue.drain(5)
-        assert queue.snapshot(b).state == queue.snapshot(c).state == JobState.COMPLETED
-        completed = queue.poll(b, running_b.revision)
-        assert completed is not None and completed.state == JobState.COMPLETED
-        assert first.calls == 1
+        assert queue.snapshot(b).state == JobState.COMPLETED
+        assert first.calls == second.calls == 1
     finally:
-        for worker in (first, second, third):
-            worker.release.set()
+        first.release.set()
+        second.release.set()
         queue.close()
 
 
@@ -134,12 +93,7 @@ def test_stale_busy_plan_needs_attention_without_fallback(
             return "Source changed"
         return None
 
-    queue = JobQueue(
-        {"gpu": 1, "other": 1},
-        validate,
-        revalidate_interval=1.0,
-        clock=clock,
-    )
+    queue = JobQueue(validate, revalidate_interval=1.0, clock=clock)
     owner, obsolete, valid = (workers() for _ in range(3))
     try:
         queue.submit(plan("gpu"), owner)
@@ -147,13 +101,13 @@ def test_stale_busy_plan_needs_attention_without_fallback(
         old = queue.submit(plan("gpu", source="old"), obsolete)
         fixed_plan = plan("gpu", source="fixed")
         good = queue.submit(fixed_plan, valid)
-        eventually(lambda: "gpu" in (queue.snapshot(old).detail or ""))
+        eventually(lambda: queue.snapshot(old).detail == "Waiting for active job")
         stale.set()
         clock.now += 1.1
-        queue.set_capacity("other", 1)
+        queue.submit(plan("other"), lambda submitted, context: None)
         eventually(lambda: queue.snapshot(old).state == JobState.NEEDS_ATTENTION)
         assert "Source changed" in (queue.snapshot(old).detail or "")
-        eventually(lambda: "gpu" in (queue.snapshot(good).detail or ""))
+        eventually(lambda: queue.snapshot(good).detail == "Waiting for active job")
         assert queue.snapshot(good).plan == fixed_plan
         assert queue.snapshot(good).state == JobState.QUEUED
         owner.release.set()
@@ -180,13 +134,15 @@ def test_busy_plan_becomes_stale_on_timer_without_other_wakes(
             return "Source changed"
         return None
 
-    queue = JobQueue({"cpu": 1}, validate, revalidate_interval=0.05)
+    queue = JobQueue(validate, revalidate_interval=0.05)
     owner, waiting = workers(), workers()
     try:
         queue.submit(plan("cpu", source="owner"), owner)
         assert owner.entered.wait(5)
         waiting_id = queue.submit(plan("cpu", source="waiting"), waiting)
-        eventually(lambda: "cpu" in (queue.snapshot(waiting_id).detail or ""))
+        eventually(
+            lambda: queue.snapshot(waiting_id).detail == "Waiting for active job"
+        )
         assert queue.snapshot(waiting_id).state == JobState.QUEUED
 
         stale.set()
@@ -215,13 +171,15 @@ def test_eligible_plan_is_validated_immediately_before_dispatch(
         return None
 
     # The long interval means only dispatch-time validation can notice the change.
-    queue = JobQueue({"cpu": 1}, validate, revalidate_interval=3600)
+    queue = JobQueue(validate, revalidate_interval=3600)
     owner, waiting = workers(), workers()
     try:
         queue.submit(plan("cpu", source="owner"), owner)
         assert owner.entered.wait(5)
         waiting_id = queue.submit(plan("cpu", source="waiting"), waiting)
-        eventually(lambda: "cpu" in (queue.snapshot(waiting_id).detail or ""))
+        eventually(
+            lambda: queue.snapshot(waiting_id).detail == "Waiting for active job"
+        )
         assert queue.snapshot(waiting_id).state == JobState.QUEUED
 
         stale.set()
@@ -241,22 +199,24 @@ def test_busy_wait_does_not_expire_after_large_clock_advance(
     workers: Callable[..., ControlledWorker],
 ) -> None:
     clock = FakeClock()
-    queue = JobQueue({"provider": 1, "other": 1}, lambda _: None, clock=clock)
+    queue = JobQueue(lambda _: None, clock=clock)
     owner, waiting = workers(), workers()
     try:
         owner_id = queue.submit(plan("provider", source="owner"), owner)
         assert owner.entered.wait(5)
         waiting_id = queue.submit(plan("provider", source="waiting"), waiting)
-        eventually(lambda: "provider" in (queue.snapshot(waiting_id).detail or ""))
+        eventually(
+            lambda: queue.snapshot(waiting_id).detail == "Waiting for active job"
+        )
 
         clock.now += 365 * 24 * 60 * 60
-        # A younger independent job confirms the scheduler has scanned the waiter.
+        # A new submission wakes the dispatcher without bypassing the waiter.
         canary = queue.submit(plan("other"), lambda submitted, context: None)
-        eventually(lambda: queue.snapshot(canary).state == JobState.COMPLETED)
+        eventually(lambda: queue.snapshot(canary).detail == "Waiting for active job")
         assert queue.snapshot(owner_id).state == JobState.RUNNING
         waiting_snapshot = queue.snapshot(waiting_id)
         assert waiting_snapshot.state == JobState.QUEUED
-        assert "provider" in (waiting_snapshot.detail or "")
+        assert waiting_snapshot.detail == "Waiting for active job"
 
         owner.release.set()
         assert waiting.entered.wait(5)
@@ -271,101 +231,7 @@ def test_busy_wait_does_not_expire_after_large_clock_advance(
         queue.close()
 
 
-def test_capacity_increase_wakes_waiting_job_without_clock_advance(
-    workers: Callable[..., ControlledWorker],
-) -> None:
-    clock = FakeClock()
-    queue = JobQueue(
-        {"cpu": 1},
-        lambda _: None,
-        revalidate_interval=3600,
-        clock=clock,
-    )
-    owner, waiting = workers(), workers()
-    try:
-        queue.submit(plan("cpu", source="owner"), owner)
-        assert owner.entered.wait(5)
-        waiting_id = queue.submit(plan("cpu", source="waiting"), waiting)
-        eventually(lambda: "cpu" in (queue.snapshot(waiting_id).detail or ""))
-
-        queue.set_capacity("cpu", 2)
-        assert waiting.entered.wait(5)
-        assert clock.now == 0
-        assert queue.snapshot(waiting_id).state == JobState.RUNNING
-
-        owner.release.set()
-        waiting.release.set()
-        assert queue.drain(5)
-        assert waiting.calls == 1
-    finally:
-        owner.release.set()
-        waiting.release.set()
-        queue.close()
-
-
-def test_multi_resource_reservation_blocks_both_resources_until_release(
-    workers: Callable[..., ControlledWorker],
-) -> None:
-    queue = JobQueue({"gpu": 1, "cpu": 1}, lambda _: None)
-    multi, cpu, gpu = workers(), workers(), workers()
-    try:
-        multi_id = queue.submit(plan("gpu", "cpu"), multi)
-        assert multi.entered.wait(5)
-        cpu_id = queue.submit(plan("cpu"), cpu)
-        gpu_id = queue.submit(plan("gpu"), gpu)
-        eventually(lambda: "cpu" in (queue.snapshot(cpu_id).detail or ""))
-        eventually(lambda: "gpu" in (queue.snapshot(gpu_id).detail or ""))
-        assert queue.snapshot(cpu_id).state == JobState.QUEUED
-        assert queue.snapshot(gpu_id).state == JobState.QUEUED
-        assert not cpu.entered.is_set() and not gpu.entered.is_set()
-
-        multi.release.set()
-        assert cpu.entered.wait(5) and gpu.entered.wait(5)
-        cpu.release.set()
-        gpu.release.set()
-        assert queue.drain(5)
-        assert all(
-            queue.snapshot(job).state == JobState.COMPLETED
-            for job in (multi_id, cpu_id, gpu_id)
-        )
-        assert multi.calls == cpu.calls == gpu.calls == 1
-    finally:
-        for worker in (multi, cpu, gpu):
-            worker.release.set()
-        queue.close()
-
-
-def test_zero_capacity_makes_queued_job_needs_attention_without_revival(
-    workers: Callable[..., ControlledWorker],
-) -> None:
-    queue = JobQueue({"cpu": 1}, lambda _: None)
-    owner, waiting = workers(), workers()
-    try:
-        queue.submit(plan("cpu", source="owner"), owner)
-        assert owner.entered.wait(5)
-        waiting_id = queue.submit(plan("cpu", source="waiting"), waiting)
-        eventually(lambda: "cpu" in (queue.snapshot(waiting_id).detail or ""))
-
-        queue.set_capacity("cpu", 0)
-        eventually(lambda: queue.snapshot(waiting_id).state == JobState.NEEDS_ATTENTION)
-        unavailable = queue.snapshot(waiting_id)
-        assert "cpu" in (unavailable.detail or "")
-        assert waiting.calls == 0
-
-        queue.set_capacity("cpu", 1)
-        assert queue.snapshot(waiting_id).state == JobState.NEEDS_ATTENTION
-        assert waiting.calls == 0
-        owner.release.set()
-        assert queue.drain(5)
-        assert queue.snapshot(waiting_id).state == JobState.NEEDS_ATTENTION
-        assert waiting.calls == 0
-    finally:
-        owner.release.set()
-        waiting.release.set()
-        queue.close()
-
-
-def test_capacity_release_during_validation_restarts_fifo(
+def test_physical_release_during_validation_restarts_fifo(
     workers: Callable[..., ControlledWorker],
 ) -> None:
     checking, release_check = Event(), Event()
@@ -376,13 +242,13 @@ def test_capacity_release_during_validation_restarts_fifo(
             assert release_check.wait(10)
         return None
 
-    queue = JobQueue({"cpu": 1}, validate)
+    queue = JobQueue(validate)
     owner, older, younger = (workers() for _ in range(3))
     try:
         a = queue.submit(plan("cpu"), owner)
         assert owner.entered.wait(5)
         b = queue.submit(plan("cpu"), older)
-        eventually(lambda: "cpu" in (queue.snapshot(b).detail or ""))
+        eventually(lambda: queue.snapshot(b).detail == "Waiting for active job")
         c = queue.submit(plan("cpu", source="younger"), younger)
         assert checking.wait(5)
         owner.release.set()
@@ -404,26 +270,29 @@ def test_capacity_release_during_validation_restarts_fifo(
 def test_preference_changes_apply_only_to_new_submissions(
     workers: Callable[..., ControlledWorker],
 ) -> None:
-    queue = JobQueue({"gpu": 1, "cpu": 1}, lambda _: None)
+    queue = JobQueue(lambda _: None)
     owner, old_worker, new_worker = (workers() for _ in range(3))
     try:
         queue.submit(plan("gpu"), owner)
         assert owner.entered.wait(5)
         preference = "gpu"
-        old_plan = JobPlan("fake", preference, (preference,), '{"config":"old"}')
+        old_plan = JobPlan("fake", preference, '{"config":"old"}')
         old = queue.submit(old_plan, old_worker)
-        eventually(lambda: "gpu" in (queue.snapshot(old).detail or ""))
+        eventually(lambda: queue.snapshot(old).detail == "Waiting for active job")
         preference = "cpu"
-        new_plan = JobPlan("fake", preference, (preference,), '{"config":"new"}')
+        new_plan = JobPlan("fake", preference, '{"config":"new"}')
         new = queue.submit(new_plan, new_worker)
-        assert new_worker.entered.wait(5)
+        eventually(lambda: queue.snapshot(new).detail == "Waiting for active job")
         assert queue.snapshot(old).plan == old_plan
         assert queue.snapshot(old).state == JobState.QUEUED
         assert queue.snapshot(new).plan == new_plan
-        new_worker.release.set()
+        assert not new_worker.entered.is_set()
         owner.release.set()
         assert old_worker.entered.wait(5)
+        assert not new_worker.entered.is_set()
         old_worker.release.set()
+        assert new_worker.entered.wait(5)
+        new_worker.release.set()
         assert queue.drain(5)
         assert queue.snapshot(old).result == old_plan.input_json
         assert queue.snapshot(new).result == new_plan.input_json
