@@ -42,27 +42,30 @@ before release.
 
 ## Blind listening exercise
 
-The local listening tool compares word cuts from the `wav2vec2` baseline,
-`nemo_int8`, and MFA. It scans the supplied WAV root read-only, selects clips
-with at least three Parakeet words and duration no greater than 25 seconds,
-then creates seeded word-cut items outside the repository:
+The local listening tool compares `wav2vec2`, raw `nemo_int8`, and the
+research-only `nemo_int8_endfix` trial. It scans a seeded pool of up to 600
+transcribed clips read-only, preferring profanity targets while requiring
+timing from both aligners. Ordinary target words need at least four letters
+and a wav2vec2 span of 250 ms; the listed profanity targets are exempt from the
+length/stopword filter and require at least 150 ms. It creates blind items
+outside the repository:
 
 ```powershell
-.venv\Scripts\python.exe benchmarks\aligner_replacement\listen.py prepare --root <WAV root> --sample 40 --seed 1 --words-per-clip 2 --out <outside-repo>\listening --models-root <models> --mfa-dir <mfa> --nemo-dir <nemo>
+.venv\Scripts\python.exe benchmarks\aligner_replacement\listen.py prepare --root <WAV root> --sample 30 --seed 1 --words-per-clip 1 --out <outside-repo>\listening --models-root <models> --nemo-dir <nemo>
 .venv\Scripts\python.exe benchmarks\aligner_replacement\listen.py summarize --out <outside-repo>\listening
 ```
 
-Each item includes the original and the available blind versions. The short
-5 ms fades at the start and end of each muted span reduce clicks. The listening
-sheet identifies the target word and nearby context; listen to the original
-first, then rate each version as `good`, `early`, `late`, `clipped`, `too wide`,
-or `missed`. Save the filled CSV before running `summarize`. MFA-unavailable
-timings are identified on the sheet. `key.json` maps blind labels to backend
-names and is not part of the listening sheet; keep it private until ratings
-are complete. The aggregate-only summary is marked local-only and must not be
-published without maintainer approval. No human-reference timing is inferred
-from these ratings; a human-reference check is required before any adoption.
-Keep audio, transcripts, key, and all listening outputs outside the repository.
+Each blind version has both a beep WAV and a silence WAV, with 5 ms edge fades;
+audio outside the cut span is unchanged. The sheet captures whether any of the
+word remains (`none`, `start`, `end`, `most`) and whether other words were cut
+(`none`, `before`, `after`, `both`). A line can be marked skipped by selecting
+`skip` for every version. `key.json` maps blind labels to backend names and
+must remain private. The `nemo_int8_endfix` trial changes only the end:
+`min(raw end + 0.104 s, next timed raw NeMo start or clip end)`, never shortening
+the raw end. The 104 ms correction is the median end-bias magnitude on synthetic
+ground truth; it is an experiment, not an adopted policy. Summaries are marked
+local-only. Keep audio, transcripts, key, and all listening outputs outside
+the repository; no human-reference timing or adoption claim is implied.
 
 ## Additional local measurements
 

@@ -9,6 +9,7 @@ import math
 import random
 import shutil
 import sys
+import unicodedata
 import wave
 from collections import Counter
 from pathlib import Path
@@ -21,7 +22,6 @@ from muteinous.infrastructure.inference.manifest import (
     PARAKEET_TDT_0_6B_V2_INT8,
     WAV2VEC2_BASE_960H_ONNX,
 )
-from muteinous.infrastructure.inference.mfa import MfaAligner
 from muteinous.infrastructure.inference.models import ModelStore
 from muteinous.infrastructure.inference.nemo_ctc import NemoCtcAligner
 from muteinous.infrastructure.inference.parakeet import ParakeetRecognizer
@@ -29,47 +29,154 @@ from muteinous.infrastructure.inference.wav2vec2 import Wav2Vec2Aligner
 from muteinous.infrastructure.sources.fingerprints import open_stable_source
 from muteinous.plugins.video_games.formats.audio.supported import AUDIO_FORMATS
 
-BACKENDS = ("wav2vec2", "nemo_int8", "mfa")
-RATINGS = ("good", "early", "late", "clipped", "too wide", "missed")
-ORDER = {
-    "good": 0,
-    "early": 1,
-    "late": 1,
-    "clipped": 2,
-    "too wide": 2,
-    "missed": 3,
+BACKENDS = ("wav2vec2", "nemo_int8", "nemo_int8_endfix")
+LEFTOVER = ("none", "start", "end", "most", "skip")
+DAMAGE = ("none", "before", "after", "both")
+PROFANITY = {
+    "damn",
+    "damned",
+    "dammit",
+    "hell",
+    "crap",
+    "bastard",
+    "ass",
+    "shit",
+    "fuck",
+    "fucking",
+    "bitch",
+    "bloody",
+    "piss",
+    "pissed",
 }
+STOPWORDS = {
+    "a",
+    "an",
+    "the",
+    "and",
+    "or",
+    "but",
+    "if",
+    "then",
+    "so",
+    "because",
+    "as",
+    "at",
+    "by",
+    "for",
+    "from",
+    "in",
+    "into",
+    "of",
+    "on",
+    "onto",
+    "to",
+    "up",
+    "with",
+    "without",
+    "is",
+    "am",
+    "are",
+    "was",
+    "were",
+    "be",
+    "been",
+    "being",
+    "do",
+    "does",
+    "did",
+    "have",
+    "has",
+    "had",
+    "i",
+    "me",
+    "my",
+    "we",
+    "us",
+    "our",
+    "you",
+    "your",
+    "he",
+    "she",
+    "it",
+    "they",
+    "them",
+    "this",
+    "that",
+    "these",
+    "those",
+    "what",
+    "which",
+    "who",
+    "when",
+    "where",
+    "why",
+    "how",
+    "not",
+    "no",
+    "yes",
+    "can",
+    "could",
+    "would",
+    "should",
+    "will",
+    "shall",
+    "may",
+    "might",
+    "must",
+}
+END_BIAS_SECONDS = 0.104
 HEADER = "local-only; do not publish without maintainer approval"
+TIMING_ERRORS = (KeyError, TypeError, ValueError)
 
 
-def select_clips(
-    rows: list[dict[str, Any]], count: int, seed: int
-) -> list[dict[str, Any]]:
-    """Seeded sample among recognized clips satisfying the listening limits."""
-    eligible = [row for row in rows if len(row["words"]) >= 3 and row["duration"] <= 25]
-    return random.Random(seed).sample(eligible, min(count, len(eligible)))
+def normalized_letters(word: str) -> str:
+    return "".join(
+        char.casefold()
+        for char in unicodedata.normalize("NFKC", word)
+        if unicodedata.category(char).startswith("L")
+    )
 
 
-def choose_targets(
-    words: list[str],
-    outputs: dict[str, list[dict[str, Any]]],
-    count: int,
-    seed: int,
-) -> list[int]:
-    eligible = [
-        i
-        for i in range(len(words))
-        if all(
-            i < len(outputs[name]) and timed(outputs[name][i])
+def eligible_targets(
+    words: list[str], outputs: dict[str, list[dict[str, Any]]]
+) -> tuple[list[int], list[int]]:
+    """Return ordinary and profanity targets meeting both timing/span limits."""
+    ordinary: list[int] = []
+    profanity: list[int] = []
+    for index, word in enumerate(words):
+        normalized = normalized_letters(word)
+        is_profanity = normalized in PROFANITY
+        if not normalized or not all(
+            index < len(outputs.get(name, ())) and timed(outputs[name][index])
             for name in ("wav2vec2", "nemo_int8")
-        )
-    ]
-    selected = random.Random(seed).sample(eligible, min(count, len(eligible)))
-    return sorted(selected)
+        ):
+            continue
+        start = float(outputs["wav2vec2"][index]["start"])
+        end = float(outputs["wav2vec2"][index]["end"])
+        minimum = 0.15 if is_profanity else 0.25
+        if end - start < minimum:
+            continue
+        if is_profanity:
+            profanity.append(index)
+        elif len(normalized) >= 4 and normalized not in STOPWORDS:
+            ordinary.append(index)
+    return ordinary, profanity
+
+
+def choose_target(
+    words: list[str], outputs: dict[str, list[dict[str, Any]]], seed: int
+) -> int | None:
+    ordinary, profanity = eligible_targets(words, outputs)
+    choices = profanity or ordinary
+    return random.Random(seed).choice(choices) if choices else None
 
 
 def timed(row: dict[str, Any]) -> bool:
-    return row.get("start") is not None and row.get("end") is not None
+    try:
+        start, end = float(row["start"]), float(row["end"])
+        return math.isfinite(start) and math.isfinite(end) and 0 <= start < end
+    except TIMING_ERRORS:
+        return False
 
 
 def mute_pcm(
@@ -94,6 +201,84 @@ def mute_pcm(
             fade=ramp,
         )
     )
+
+
+def beep_pcm(
+    info: Any,
+    pcm: bytes,
+    span: tuple[float, float],
+    *,
+    fade_seconds: float = 0.005,
+) -> bytes:
+    """Replace one span with a clip-RMS-matched 1 kHz tone and short fades."""
+    import numpy as np
+
+    representation = info.representation
+    width = info.width
+    if representation == "u8":
+        values = (np.frombuffer(pcm, dtype=np.uint8).astype(np.float64) - 128) / 128
+    elif representation == "s24":
+        raw = np.frombuffer(pcm, dtype=np.uint8).reshape(-1, 3).astype(np.int32)
+        integers = raw[:, 0] | (raw[:, 1] << 8) | (raw[:, 2] << 16)
+        integers = (integers ^ 0x800000) - 0x800000
+        values = integers.astype(np.float64) / (1 << 23)
+    elif representation in {"s16", "s32"}:
+        bits = int(representation[1:])
+        values = np.frombuffer(pcm, dtype=f"<i{width}").astype(np.float64) / (
+            1 << (bits - 1)
+        )
+    elif representation in {"f32", "f64"}:
+        float_dtype = "<f4" if representation == "f32" else "<f8"
+        values = np.frombuffer(pcm, dtype=float_dtype).astype(np.float64)
+    else:
+        raise ValueError(f"Unsupported PCM representation: {representation}")
+    if not len(values) or not np.isfinite(values).all():
+        raise ValueError("Audio samples must be nonempty and finite")
+    rms = float(np.sqrt(np.mean(np.square(values))))
+    peak = min(0.999, rms * math.sqrt(2))
+    first = max(0, math.floor(span[0] * info.rate))
+    last = min(info.frames, math.ceil(span[1] * info.rate))
+    if first >= last:
+        raise ValueError("invalid beep span")
+    frames = np.arange(first, last, dtype=np.float64)
+    tone = peak * np.sin(2 * math.pi * 1000 * frames / info.rate)
+    fade_frames = min(math.floor(fade_seconds * info.rate), (last - first) // 2)
+    if fade_frames:
+        positions = np.arange(last - first)
+        envelope = np.minimum(
+            1.0,
+            np.minimum(
+                (positions + 1) / fade_frames,
+                (last - first - positions) / fade_frames,
+            ),
+        )
+        tone *= envelope
+    tone = np.repeat(tone[:, None], info.channels, axis=1).reshape(-1)
+    if representation == "u8":
+        encoded = np.clip(np.rint(tone * 128 + 128), 0, 255).astype(np.uint8).tobytes()
+    elif representation in {"s16", "s24", "s32"}:
+        bits = int(representation[1:])
+        quantized = np.clip(
+            np.rint(tone * (1 << (bits - 1))),
+            -(1 << (bits - 1)),
+            (1 << (bits - 1)) - 1,
+        ).astype(np.int64)
+        if representation == "s24":
+            unsigned = quantized & 0xFFFFFF
+            octets = np.empty((len(unsigned), 3), dtype=np.uint8)
+            octets[:, 0] = unsigned & 0xFF
+            octets[:, 1] = (unsigned >> 8) & 0xFF
+            octets[:, 2] = (unsigned >> 16) & 0xFF
+            encoded = octets.tobytes()
+        else:
+            encoded = quantized.astype(f"<i{width}").tobytes()
+    else:
+        encoded = tone.astype("<f4" if representation == "f32" else "<f8").tobytes()
+    result = bytearray(pcm)
+    start_byte = first * info.frame_bytes
+    end_byte = last * info.frame_bytes
+    result[start_byte:end_byte] = encoded
+    return bytes(result)
 
 
 def blind_versions(
@@ -142,21 +327,24 @@ def wilson(successes: int, total: int) -> tuple[float, float] | None:
 
 
 def summarize_rows(sheet: list[dict[str, str]], key: dict[str, Any]) -> dict[str, Any]:
-    expected = set(key) - {"_items"}
+    expected_labels = set(key) - {"_items"}
     expected_rows = (
         {(item["item"], label) for item in key["_items"] for label in item["labels"]}
         if "_items" in key
         else None
     )
     seen: set[tuple[str, str]] = set()
-    ratings: dict[str, Counter[str]] = {backend: Counter() for backend in BACKENDS}
-    per_item: dict[str, dict[str, str]] = {}
-    rated_rows = 0
+    skip_rows: set[tuple[str, str]] = set()
+    half_rated_rows = rated_rows = 0
+    per_backend: dict[str, list[tuple[str, str, str]]] = {
+        backend: [] for backend in BACKENDS
+    }
+    per_item: dict[str, dict[str, tuple[str, str]]] = {}
     for row in sheet:
-        item = row["item"]
-        label = row["version label"]
-        rating = row["rating"].strip()
-        if label not in expected:
+        item, label = row["item"], row["version label"]
+        leftover = row.get("leftover", "").strip().casefold()
+        damage = row.get("damage", "").strip().casefold()
+        if label not in expected_labels:
             raise ValueError(f"Unknown version label {label!r} for {item}")
         identity = (item, label)
         if expected_rows is not None and identity not in expected_rows:
@@ -164,38 +352,77 @@ def summarize_rows(sheet: list[dict[str, str]], key: dict[str, Any]) -> dict[str
         if identity in seen:
             raise ValueError(f"Duplicate sheet row for {item} {label}")
         seen.add(identity)
-        if not rating:
+        if leftover and leftover not in LEFTOVER:
+            raise ValueError(f"Unknown leftover value {leftover!r} for {item} {label}")
+        if damage and damage not in DAMAGE:
+            raise ValueError(f"Unknown damage value {damage!r} for {item} {label}")
+        if leftover == "skip":
+            if damage:
+                raise ValueError(
+                    f"Skipped row must have blank damage for {item} {label}"
+                )
+            skip_rows.add(identity)
             continue
-        if rating not in RATINGS:
-            raise ValueError(f"Unknown rating {rating!r} for {item} {label}")
+        if bool(leftover) != bool(damage):
+            half_rated_rows += 1
+            continue
+        if not leftover:
+            continue
         rated_rows += 1
         for backend in key[label]:
-            ratings[backend][rating] += 1
-            per_item.setdefault(item, {})[backend] = rating
-    total_rows = len(expected_rows) if expected_rows is not None else len(seen)
+            per_backend[backend].append((leftover, damage, item))
+            per_item.setdefault(item, {})[backend] = (leftover, damage)
+
+    if expected_rows is not None:
+        for item in {item for item, _ in skip_rows}:
+            item_rows = {pair for pair in expected_rows if pair[0] == item}
+            if not item_rows.issubset(skip_rows):
+                raise ValueError(f"Skip must be selected for every version of {item}")
+        total_rows = len(expected_rows)
+        skipped_items = len({item for item, _ in skip_rows})
+    else:
+        total_rows = len(seen)
+        skipped_items = 0
+    skipped_rows = len(skip_rows)
+    severity_left = {"none": 0, "start": 1, "end": 1, "most": 2}
+    severity_damage = {"none": 0, "before": 1, "after": 1, "both": 2}
     backend_summaries = {}
     for backend in BACKENDS:
-        counts = {rating: ratings[backend].get(rating, 0) for rating in RATINGS}
-        total = sum(counts.values())
+        entries = per_backend[backend]
+        leftovers = Counter(leftover for leftover, _damage, _item in entries)
+        damages = Counter(damage for _leftover, damage, _item in entries)
+        total = len(entries)
+        clean = sum(
+            leftover == "none" and damage == "none"
+            for leftover, damage, _item in entries
+        )
+        removed = leftovers["none"]
         backend_summaries[backend] = {
-            "items_rated": total,
-            "ratings": counts,
-            "percentages": {
-                rating: (100 * count / total if total else None)
-                for rating, count in counts.items()
-            },
-            "good_rate": counts["good"] / total if total else None,
-            "good_rate_wilson_95": wilson(counts["good"], total),
+            "rows_rated": total,
+            "clean_count": clean,
+            "clean_rate": clean / total if total else None,
+            "clean_rate_wilson_95": wilson(clean, total),
+            "word_fully_removed_count": removed,
+            "word_fully_removed_rate": removed / total if total else None,
+            "leftover_counts": {value: leftovers[value] for value in LEFTOVER[:-1]},
+            "damage_counts": {value: damages[value] for value in DAMAGE},
         }
     comparisons = {}
-    for i, left in enumerate(BACKENDS):
-        for right in BACKENDS[i + 1 :]:
+    for index, left in enumerate(BACKENDS):
+        for right in BACKENDS[index + 1 :]:
             compared = left_better = right_better = ties = 0
             for item_ratings in per_item.values():
                 if left not in item_ratings or right not in item_ratings:
                     continue
                 compared += 1
-                a, b = ORDER[item_ratings[left]], ORDER[item_ratings[right]]
+                a = (
+                    severity_left[item_ratings[left][0]],
+                    severity_damage[item_ratings[left][1]],
+                )
+                b = (
+                    severity_left[item_ratings[right][0]],
+                    severity_damage[item_ratings[right][1]],
+                )
                 if a < b:
                     left_better += 1
                 elif b < a:
@@ -212,7 +439,9 @@ def summarize_rows(sheet: list[dict[str, str]], key: dict[str, Any]) -> dict[str
         "publication": HEADER,
         "rows_rated": rated_rows,
         "total_rows": total_rows,
-        "partial": rated_rows < total_rows,
+        "half_rated_rows": half_rated_rows,
+        "skipped_items": skipped_items,
+        "partial": rated_rows + skipped_rows < total_rows,
         "backends": backend_summaries,
         "paired_comparisons": comparisons,
     }
@@ -229,7 +458,15 @@ def read_sheet(path: Path) -> list[dict[str, str]]:
         stream.seek(0)
         reader = csv.DictReader(stream, delimiter=delimiter)
         fields = [field.strip() for field in (reader.fieldnames or [])]
-        required = ("item", "version label", "rating")
+        required = (
+            "item",
+            "target_word",
+            "context_words",
+            "version label",
+            "leftover",
+            "damage",
+            "note",
+        )
         missing = [field for field in required if field not in fields]
         if missing:
             raise ValueError(
@@ -241,7 +478,9 @@ def read_sheet(path: Path) -> list[dict[str, str]]:
         return [
             {
                 **row,
-                "rating": (row.get("rating") or "").strip().casefold(),
+                "leftover": (row.get("leftover") or "").strip().casefold(),
+                "damage": (row.get("damage") or "").strip().casefold(),
+                "note": (row.get("note") or "").strip(),
             }
             for row in reader
         ]
@@ -275,6 +514,40 @@ def _write_pcm(path: Path, pcm: bytes, info: Any) -> None:
         target.writeframes(pcm)
 
 
+def corrected_nemo_rows(
+    rows: list[dict[str, Any]], duration: float
+) -> list[dict[str, Any]]:
+    """Apply the listening-only 104 ms end extension, capped at the next word."""
+    corrected = [dict(row) for row in rows]
+    for index, row in enumerate(rows):
+        if not timed(row):
+            continue
+        raw_end = float(row["end"])
+        next_start = next(
+            (
+                float(candidate["start"])
+                for candidate in rows[index + 1 :]
+                if timed(candidate)
+            ),
+            duration,
+        )
+        corrected[index]["end"] = max(
+            raw_end, min(raw_end + END_BIAS_SECONDS, next_start, duration)
+        )
+    return corrected
+
+
+def transcript_candidate(words: tuple[str, ...]) -> bool:
+    return any(
+        (normalized_letters(word) in PROFANITY)
+        or (
+            len(normalized_letters(word)) >= 4
+            and normalized_letters(word) not in STOPWORDS
+        )
+        for word in words
+    )
+
+
 def prepare(args: argparse.Namespace) -> None:
     root, out = args.root.resolve(), args.out.resolve()
     repo = Path(__file__).resolve().parents[2]
@@ -285,90 +558,132 @@ def prepare(args: argparse.Namespace) -> None:
     paths = sorted(root.rglob("*.wav"))
     if not paths:
         raise ValueError("WAV root contains no WAV clips")
+    random.Random(args.seed).shuffle(paths)
     store = ModelStore(args.models_root)
-    views = backend_views(args.nemo_dir, args.mfa_dir)
+    views = backend_views(args.nemo_dir, args.nemo_dir)
     aligners = {
         "wav2vec2": Wav2Vec2Aligner(
             store.resolve_active(WAV2VEC2_BASE_960H_ONNX), threads=4
         ),
         "nemo_int8": NemoCtcAligner(views["nemo-int8"], threads=4),
-        "mfa": MfaAligner(views["mfa"]),
     }
     recognizer = ParakeetRecognizer(
         store.resolve_active(PARAKEET_TDT_0_6B_V2_INT8), threads=4
     )
-    eligible = []
+    ordinary_clips: list[dict[str, Any]] = []
+    profanity_clips: list[dict[str, Any]] = []
+    transcribed = 0
     for path in paths:
-        samples, duration = load_wav(path)
-        if duration > 25:
-            continue
+        if transcribed >= 600:
+            break
         try:
+            samples, duration = load_wav(path)
+            if duration > 30:
+                continue
             words = tuple(
                 recognizer.recognize(samples, lambda: False).transcript.split()
             )
         except Exception:
             continue
-        if len(words) >= 3:
-            eligible.append({"path": path, "duration": duration, "words": words})
-    selected = select_clips(eligible, args.sample, args.seed)
-    if not selected:
-        raise ValueError("No eligible clips with at least three Parakeet words")
-    for clip in selected:
-        clip["samples"], clip["duration"] = load_wav(clip["path"])
-        clip["info"], clip["pcm"] = _read_pcm(clip["path"])
-        clip["original_duration"] = clip["info"].frames / clip["info"].rate
-    out.mkdir(parents=True)
-    (out / "items").mkdir()
-    key: dict[str, Any] = {"schema": 1, "items": []}
-    sheet_rows = []
-    rng = random.Random(args.seed)
-    no_mfa = version_count = 0
-    for ordinal, clip in enumerate(selected, 1):
-        outputs = {}
-        for backend, aligner in aligners.items():
+        transcribed += 1
+        if not words or not transcript_candidate(words):
+            continue
+        outputs: dict[str, list[dict[str, Any]]] = {}
+        for name, aligner in aligners.items():
             try:
-                timings = aligner.align(clip["samples"], clip["words"], lambda: False)
-                outputs[backend] = [
+                timings = aligner.align(samples, words, lambda: False)
+                outputs[name] = [
                     {"text": word.text, "start": word.start, "end": word.end}
                     for word in timings
                 ]
             except Exception:
-                outputs[backend] = []
-        indices = choose_targets(
-            list(clip["words"]),
-            outputs,
-            args.words_per_clip,
-            args.seed + ordinal,
-        )
-        for index in indices:
-            item_id = f"item-{len(key['items']) + 1:04d}"
-            spans = {}
-            for backend in BACKENDS:
-                if index >= len(outputs[backend]) or not timed(outputs[backend][index]):
-                    continue
-                start = max(0.0, float(outputs[backend][index]["start"]))
-                end = min(
-                    clip["original_duration"],
-                    float(outputs[backend][index]["end"]),
+                outputs[name] = []
+        ordinary, profanity = eligible_targets(list(words), outputs)
+        rng = random.Random(args.seed + transcribed)
+        targets = []
+        if profanity:
+            targets.extend(
+                rng.sample(profanity, min(args.words_per_clip, len(profanity)))
+            )
+        if len(targets) < args.words_per_clip and ordinary:
+            remaining = [index for index in ordinary if index not in targets]
+            targets.extend(
+                rng.sample(
+                    remaining, min(args.words_per_clip - len(targets), len(remaining))
                 )
+            )
+        if not targets:
+            continue
+        clip = {
+            "path": path,
+            "duration": duration,
+            "words": words,
+            "outputs": outputs,
+            "targets": targets,
+            "profanity": bool(profanity and targets[0] in profanity),
+        }
+        (profanity_clips if clip["profanity"] else ordinary_clips).append(clip)
+        if len(ordinary_clips) >= args.sample and len(profanity_clips) >= args.sample:
+            break
+
+    selected = profanity_clips[: args.sample]
+    selected.extend(ordinary_clips[: max(0, args.sample - len(selected))])
+    if len(selected) < args.sample:
+        raise ValueError(
+            f"Only {len(selected)} eligible clips found in {transcribed} transcribed clips"
+        )
+    out.mkdir(parents=True)
+    (out / "items").mkdir()
+    key: dict[str, Any] = {"schema": 2, "items": []}
+    sheet_rows = []
+    label_rng = random.Random(args.seed)
+    version_count = profanity_count = 0
+    for clip in selected:
+        info, pcm = _read_pcm(clip["path"])
+        duration = info.frames / info.rate
+        nemo_rows = clip["outputs"]["nemo_int8"]
+        spans_by_target = {}
+        for index in clip["targets"]:
+            spans: dict[str, tuple[float, float]] = {}
+            for backend in ("wav2vec2", "nemo_int8"):
+                rows = clip["outputs"][backend]
+                if index >= len(rows) or not timed(rows[index]):
+                    continue
+                row = rows[index]
+                start = max(0.0, float(row["start"]))
+                end = min(duration, float(row["end"]))
                 if start < end:
                     spans[backend] = (start, end)
-            versions, item_key = blind_versions(spans, rng.randrange(2**32))
+            corrected_rows = corrected_nemo_rows(nemo_rows, duration)
+            if index < len(corrected_rows) and timed(corrected_rows[index]):
+                row = corrected_rows[index]
+                start = max(0.0, float(row["start"]))
+                end = min(duration, float(row["end"]))
+                if start < end:
+                    spans["nemo_int8_endfix"] = (start, end)
+            if len(spans) >= 2:
+                spans_by_target[index] = spans
+        for index in clip["targets"]:
+            spans = spans_by_target.get(index)
+            if not spans:
+                continue
+            item_id = f"item-{len(key['items']) + 1:04d}"
+            versions, item_key = blind_versions(spans, label_rng.randrange(2**32))
             folder = out / "items" / item_id
             folder.mkdir()
             shutil.copyfile(clip["path"], folder / "original.wav")
             for label, span in versions.items():
+                _write_pcm(folder / f"{label}.wav", beep_pcm(info, pcm, span), info)
                 _write_pcm(
-                    folder / f"{label}.wav",
-                    mute_pcm(clip["info"], clip["pcm"], [span]),
-                    clip["info"],
+                    folder / f"{label}-silent.wav",
+                    mute_pcm(info, pcm, [span]),
+                    info,
                 )
             item_labels = list(versions)
             version_count += len(item_labels)
-            if "mfa" not in spans:
-                no_mfa += 1
-            preceding = clip["words"][max(0, index - 2) : index]
-            following = clip["words"][index + 1 : index + 3]
+            profanity_count += normalized_letters(clip["words"][index]) in PROFANITY
+            preceding = clip["words"][max(0, index - 3) : index]
+            following = clip["words"][index + 1 : index + 4]
             context = " ".join((*preceding, "[TARGET]", *following))
             for label in item_labels:
                 sheet_rows.append(
@@ -377,10 +692,8 @@ def prepare(args: argparse.Namespace) -> None:
                         "target_word": clip["words"][index],
                         "context_words": context,
                         "version label": label,
-                        "MFA timing": (
-                            "available" if "mfa" in spans else "MFA: no timing"
-                        ),
-                        "rating": "",
+                        "leftover": "",
+                        "damage": "",
                         "note": "",
                     }
                 )
@@ -403,8 +716,8 @@ def prepare(args: argparse.Namespace) -> None:
                 "target_word",
                 "context_words",
                 "version label",
-                "MFA timing",
-                "rating",
+                "leftover",
+                "damage",
                 "note",
             ),
         )
@@ -412,22 +725,19 @@ def prepare(args: argparse.Namespace) -> None:
         writer.writerows(sheet_rows)
     (out / "key.json").write_text(json.dumps(key, indent=2) + "\n", encoding="utf-8")
     (out / "README.txt").write_text(
-        "Listen to original first, then each labelled version. "
-        "Fill the rating column with one of: "
-        + ", ".join(repr(value) for value in RATINGS)
-        + ". Ratings: good (the word is gone and nothing else is cut), "
-        "early (cut starts too soon: part of the previous sound is gone/word "
-        "still partly audible at start), late, clipped (part of the target "
-        "word is still audible), too wide (neighbouring words damaged), "
-        "missed (word clearly still there). Save the CSV when complete. "
-        "Each muted span uses a short 5 ms fade in/out. "
-        "You can stop at any time; leave the remaining ratings blank. "
-        "Rate items in order.\n",
+        "Listen to the original and each labelled version. "
+        "The beep marks what was removed; use Beep or Silence playback. "
+        "Record leftover as none/start/end/most and damage as none/before/after/both. "
+        "Use skip on every version of a line when it cannot be judged. "
+        "The trial nemo_int8_endfix extends the raw NeMo end by at most 0.104 s, "
+        "capped at the next timed NeMo word or clip end. The 0.104 s value is the "
+        "median end-bias magnitude on synthetic ground truth; it is a research "
+        "trial, not an adopted policy. Keep key.json private.\n",
         encoding="utf-8",
     )
     print(
         f"items={len(key['items'])} versions={version_count} "
-        f"items_without_mfa_timing={no_mfa}"
+        f"profanity_items={profanity_count} transcribed_clips={transcribed}"
     )
 
 
@@ -443,42 +753,49 @@ def summarize(out: Path, sheet_path: Path | None = None) -> None:
         {"item": item["item"], "labels": item["label_names"]} for item in key["items"]
     ]
     summary = summarize_rows(sheet, payload_key)
-    if summary["rows_rated"] == 0:
-        print("No ratings yet; fill in ratings to generate a summary.")
+    if (
+        summary["rows_rated"] == 0
+        and summary["half_rated_rows"] == 0
+        and summary["skipped_items"] == 0
+    ):
+        print("No complete ratings yet; fill both rating fields to generate a summary.")
         return
     encoded = json.dumps(summary, indent=2, ensure_ascii=True) + "\n"
     markdown = [
         HEADER,
         "",
-        (
-            f"Rows rated: {summary['rows_rated']} of {summary['total_rows']}."
-            + (
-                " Partial summary; unrated rows are excluded."
-                if summary["partial"]
-                else ""
-            )
+        f"Rows rated: {summary['rows_rated']} of {summary['total_rows']}; "
+        f"half-rated rows: {summary['half_rated_rows']}; "
+        f"skipped items: {summary['skipped_items']}."
+        + (
+            " Partial summary; unrated rows are excluded." if summary["partial"] else ""
         ),
         "",
-        "| Backend | Items rated | Good | Early | Late | Clipped | Too wide | "
-        "Missed | Good rate | Wilson 95% |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---|",
+        "| Backend | Rows rated | Clean | Clean rate | Wilson 95% | Fully removed | "
+        "Leftover none/start/end/most | Damage none/before/after/both |",
+        "|---|---:|---:|---:|---|---:|---|---|",
     ]
     for backend, result in summary["backends"].items():
-        counts = result["ratings"]
-        percentages = result["percentages"]
-        interval = result["good_rate_wilson_95"]
+        interval = result["clean_rate_wilson_95"]
         ci = "n/a" if interval is None else f"{interval[0]:.3f}-{interval[1]:.3f}"
-        detail = " | ".join(
-            (
-                f"{counts[value]} ({percentages[value]:.1f}%)"
-                if percentages[value] is not None
-                else f"{counts[value]} (n/a)"
-            )
-            for value in RATINGS
+        clean_rate = (
+            "n/a" if result["clean_rate"] is None else f"{result['clean_rate']:.3f}"
+        )
+        fully_removed = (
+            "n/a"
+            if result["word_fully_removed_rate"] is None
+            else f"{result['word_fully_removed_rate']:.3f}"
+        )
+        leftover_counts = "/".join(
+            str(result["leftover_counts"][value]) for value in LEFTOVER[:-1]
+        )
+        damage_counts = "/".join(
+            str(result["damage_counts"][value]) for value in DAMAGE
         )
         markdown.append(
-            f"| {backend} | {result['items_rated']} | {detail} | "
-            f"{result['good_rate']} | {ci} |"
+            f"| {backend} | {result['rows_rated']} | {result['clean_count']} | "
+            f"{clean_rate} | {ci} | {fully_removed} | {leftover_counts} | "
+            f"{damage_counts} |"
         )
     markdown += [
         "",
@@ -501,12 +818,11 @@ def main() -> None:
     commands = parser.add_subparsers(dest="command", required=True)
     prep = commands.add_parser("prepare")
     prep.add_argument("--root", type=Path, required=True)
-    prep.add_argument("--sample", type=int, default=40)
+    prep.add_argument("--sample", type=int, default=30)
     prep.add_argument("--seed", type=int, default=1)
-    prep.add_argument("--words-per-clip", type=int, default=2)
+    prep.add_argument("--words-per-clip", type=int, default=1)
     prep.add_argument("--out", type=Path, required=True)
     prep.add_argument("--models-root", type=Path, required=True)
-    prep.add_argument("--mfa-dir", type=Path, required=True)
     prep.add_argument("--nemo-dir", type=Path, required=True)
     summary = commands.add_parser("summarize")
     summary.add_argument("--out", type=Path, required=True)
