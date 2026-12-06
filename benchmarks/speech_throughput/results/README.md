@@ -87,6 +87,29 @@ list, not a comprehensive privacy scanner. Windows `typeperf` counter names
 are locale-dependent; the cold-cache reader expects English names and fails
 closed on non-English Windows.
 
+## Controlled concurrent-call test
+
+Run and publish an authorized local sample using only placeholders in this
+document. Raw output stays local; the publisher copies allow-listed aggregates
+only.
+
+```powershell
+.venv\Scripts\python.exe benchmarks\speech_throughput\concurrency_test.py --root <authorized WAV root> --models-root <models root> --out <scratch>\concurrency-raw.json --seed 1 --repeats 5
+.venv\Scripts\python.exe benchmarks\speech_throughput\publish_concurrency.py --raw <scratch>\concurrency-raw.json --out benchmarks\speech_throughput\results --deny-list <local deny list>
+```
+
+[`concurrent-call-test.json`](concurrent-call-test.json) and
+[`concurrent-call-test.md`](concurrent-call-test.md) contain scenario parameters,
+aggregate mismatch/exception counts, exit codes and wall times. The publisher
+does not retain clip identifiers or transcripts. Passing is evidence, not proof
+of thread safety; one failure is conclusive. Recognizer-only and aligner-only
+sharing are not localized because the production factory exposes only a
+combined pipeline construction. The retained controlled run covers 300 clips,
+five repetitions and 75 scenarios; all 75 passed with zero mismatches and
+exceptions, all child exits zero, and no hangs/timeouts. See the
+[evaluation's gate result](../../../docs/speech-throughput-evaluation.md#concurrent-call-gate-result)
+for its scenario matrix, environment, conditions and limitations.
+
 ## Resampler rounding diagnosis
 
 `resample-diagnosis.json` retains deterministic aggregate rounding errors

@@ -52,6 +52,9 @@ From repository root in PowerShell:
 .venv\Scripts\python.exe benchmarks\speech_throughput\aggregate.py compare --baseline <baseline run JSON> --other <other run JSON>
 .venv\Scripts\python.exe benchmarks\speech_throughput\aggregate.py compare --baseline <runs.jsonl> --baseline-index <index> --other <runs.jsonl> --other-index <index>
 .venv\Scripts\python.exe benchmarks\speech_throughput\publish.py --raw-real-production <runs.jsonl> --raw-real-candidate <runs.jsonl> --raw-synthetic <runs.jsonl> --raw-real-full <runs.jsonl> --full-run-records <baseline.json> <processes.json> <shared-a.json> <shared-b.json> --profile-real <summary.json> --profile-synthetic <summary.json> --overhead-real <overhead.json> --overhead-synthetic <overhead.json> --scaling-real <scaling.json> --scaling-synthetic <scaling.json> --resample-real <resample.json> --resample-synthetic <resample.json> --batching-real <batching.json> --batching-synthetic <batching.json> --out benchmarks/speech_throughput/results --deny-list <local deny list>
+.venv\Scripts\python.exe benchmarks\speech_throughput\concurrency_test.py --root <authorized WAV root> --models-root <models root> --out <scratch>\concurrency-raw.json --seed 1 --repeats 5
+.venv\Scripts\python.exe benchmarks\speech_throughput\publish_concurrency.py --raw <scratch>\concurrency-raw.json --out benchmarks\speech_throughput\results --deny-list <local deny list>
+.venv\Scripts\python.exe benchmarks\speech_throughput\concurrency_test.py --self-check
 .venv\Scripts\python.exe -m unittest discover -s benchmarks/speech_throughput
 .venv\Scripts\python.exe -m ruff check benchmarks/speech_throughput
 .venv\Scripts\python.exe -m ruff format --check benchmarks/speech_throughput
@@ -212,6 +215,32 @@ handled inside `analyze_clip`; other exceptions from `analyze_clip` (for example
 a `ValueError` raised by the wav2vec2 aligner) are not caught by the job and can
 fail it. Therefore, harness `failed` counts cannot detect that production
 exception-handling gap.
+
+## Controlled concurrent calls
+
+`concurrency_test.py` first computes a sequential reference for every selected
+clip, then starts each adversarial scenario in a fresh subprocess with all
+workers released by a barrier. A timeout or native child crash is retained as a
+failed scenario. Scenarios repeat with seeded work orders and compare canonical
+per-clip outputs; only counts and approved environment fields are published.
+`--self-check` exercises both a perturbed result and an intentionally unsafe
+fake shared buffer. The production pipeline factory constructs recognizer and
+aligner together, so this harness cannot isolate sharing of one stage without
+changing the production factory. A passing result is evidence, not proof of
+thread safety; a single failure is conclusive.
+
+The retained authorized run is available as aggregate-only
+[`concurrent-call-test.json`](results/concurrent-call-test.json) and
+[compact Markdown](results/concurrent-call-test.md); its procedure and
+interpretation are documented in the [results README](results/README.md#controlled-concurrent-call-test)
+and [evaluation gate result](../../docs/speech-throughput-evaluation.md#concurrent-call-gate-result).
+
+For a local authorized sample, retain raw data outside the repository:
+
+```powershell
+.venv\Scripts\python.exe benchmarks\speech_throughput\concurrency_test.py --root <authorized WAV root> --models-root <models root> --out <scratch>\concurrency-raw.json --seed 1 --repeats 5
+.venv\Scripts\python.exe benchmarks\speech_throughput\publish_concurrency.py --raw <scratch>\concurrency-raw.json --out benchmarks\speech_throughput\results --deny-list <local deny list>
+```
 
 `prepare_scaling.py` compares sequential preparation, thread pools, and spawned
 process pools. Threads reuse preloaded source blocks; process workers read their
