@@ -30,6 +30,10 @@ onset accuracy comparable to baseline, about 6x faster alignment for INT8
 working set for INT8 (158.2 vs 621.3 MiB; FP32 about 30%), a roughly 14x
 smaller model file, and use of the
 already locked ONNX Runtime. FP32 and INT8 results were closely aligned.
+On 150 locally processed real English voice clips, NeMo FP32 and INT8 timed
+all 842 recognized words with no failed clips; their median onset difference
+from baseline was 20 ms and median end difference was 60 ms. These are
+backend-agreement figures, not accuracy measurements.
 Attribution duties appear concrete: identify NVIDIA's original model, state
 that the conversion/quantization modified it, and carry the CC BY 4.0 license
 link/text as required after legal review.
@@ -129,6 +133,9 @@ predicted minus truth.
 Hardware/runtime: AMD Ryzen 9 9900X, 12C/24T, 31.6 GB RAM, Windows 11, CPU
 only; ONNX Runtime 1.32.0 providers `[Azure, CPU]`, sherpa-onnx 2.0.3,
 threads 4. The adapters explicitly used CPU. GPU execution was not available.
+Each aligner receives one warm-up pass followed by two measured passes.
+RTF is per-pass wall time divided by audio duration (equivalently, total
+measured wall time divided by audio duration times two); warm-up is excluded.
 Tables below report aggregates only; no clip-level results are included.
 
 ## 5. Results
@@ -136,7 +143,7 @@ Tables below report aggregates only; no clip-level results are included.
 **A. Synthetic known transcript** (coverage = words with timing; absolute
 errors in ms, median/p90/p99; thresholds are percent within stated error):
 
-| Backend | Coverage | Onset bias; abs error; within 50/100/200 ms | End bias; abs error; within 50/100/200 ms | Invented-name coverage | RTF; wall |
+| Backend | Coverage | Onset bias; abs error; within 50/100/200 ms | End bias; abs error; within 50/100/200 ms | Invented-name coverage | RTF; wall (2 measured passes) |
 | --- | --- | --- | --- | --- | --- |
 | wav2vec2 baseline | 1.000 | +18.5; 20/68/110; 78.2/98.0/100% | -55; 55/110/130; 43.7/84.7/100% | 1.0 (median onset/end error 29/38.5) | 0.0275; 42.9 s |
 | MFA | 0.879 (1123/1278) | -19; 19/28/36; 100/100/100% within 50/100/200 ms | -8; 9/20/39; 100% within 50 ms | 0.0 (118 invented words untimed) | 0.0047; 7.3 s |
@@ -197,13 +204,72 @@ comparable across models nor calibrated. MFA timed 0/210 and raised
 suppress timings on non-speech themselves; that responsibility belongs to
 recognition and gating stages.
 
-A local real-audio stage was run. Per-clip data stays local, and aggregate
-figures are withheld pending maintainer approval to publish them, as required
-by Issue #116. Qualitatively it did not contradict synthetic findings. No
-human-reference timing exists (see [#104](https://github.com/heaje/muteinous/issues/104)).
-Parakeet-list, memory, hallucination-control and shared-concurrency figures
-come from local runs whose raw outputs are not committed; aggregate JSON is
-kept locally.
+### F. Local real audio (aggregates published with maintainer approval, 2026-12-06)
+
+The audio comprised a locally installed commercial game's English voice lines
+(read-only) and its sound-effect clips: 150 voice clips (seed 1), 333.7 seconds
+total, and 60 sound-effect clips (seed 1). The voice clips used production
+audio preparation. Parakeet returned words for all 150 voice clips: 842
+recognized words and no recognizer failures. Runs used four threads on CPU.
+Per-clip data and raw outputs stay local. There is no human-reference timing,
+so these results make no accuracy claim; they report coverage, failures,
+speed, and agreement between backends only.
+
+**Table F1. Voice-clip timing, coverage, failures, and speed**
+
+| Backend | Recognized/timed words | Timed fraction | Failed clips | Over-cap | Wall (2 measured passes, s) | RTF |
+| --- | --- | --- | --- | --- | --- | --- |
+| wav2vec2 baseline | 842/842 | 1.000 | 0 | 0 | 19.16 | 0.0287 |
+| MFA | 842/700 | 0.831 | 20 (13.3%) | 0 | 3.62 | 0.0054 |
+| NeMo FP32 | 842/842 | 1.000 | 0 | 0 | 3.71 | 0.0056 |
+| NeMo INT8 | 842/842 | 1.000 | 0 | 0 | 3.48 | 0.0052 |
+
+MFA left 142 words untimed: 28 were classified out-of-lexicon on clips that
+aligned, and 114 occurred on the 20 clips that raised `ClipAnalysisError`.
+The cause of those whole-clip native failures was not diagnosed.
+
+**Table F2. Pairwise timing agreement on matched timed words**
+
+Differences are absolute milliseconds. Span IoU is median intersection over
+union. Each pair is ordered as median/p90.
+
+| Backend pair | Timed word pairs | Onset difference (ms) | End difference (ms) | Median span IoU |
+| --- | --- | --- | --- | --- |
+| MFA vs wav2vec2 | 700 | 50/140 | 40/160 | 0.61 |
+| NeMo FP32 vs wav2vec2 | 842 | 20/80 | 60/220 | 0.33 |
+| NeMo INT8 vs wav2vec2 | 842 | 20/80 | 60/220 | 0.33 |
+| NeMo FP32 vs MFA | 700 | 60/150 | 110/330 | 0.22 |
+| NeMo INT8 vs MFA | 700 | 60/150 | 110/330 | 0.22 |
+
+NeMo INT8 and FP32 were identical to the shown precision. Agreement is not
+accuracy: NeMo onset agrees closely with the baseline (median 20 ms, matching
+its synthetic onset behavior), while ends differ more (median 60 ms; the
+models use different CTC end-of-spike conventions). MFA spans differ most
+from both, consistent with its full-word spans. This real-audio stage did not
+reveal a NeMo-candidate failure mode missed by the synthetic corpus, but it
+cannot establish accuracy.
+
+**Table F3. Non-speech sound-effect control**
+
+Parakeet returned words for 22 of 60 sound-effect clips (36.7%; 25 words).
+This is a recognizer hallucination rate, not an aligner property.
+
+| Backend | Timed words | Failed clips |
+| --- | --- | --- |
+| wav2vec2 baseline | 25/25 | 0 |
+| NeMo FP32 | 25/25 | 0 |
+| NeMo INT8 | 25/25 | 0 |
+| MFA | 14/25 (0.56) | 5 of 22 |
+
+The five MFA failures raised `ClipAnalysisError`. In real English voice clips,
+MFA left 16.9% of recognized words untimed and failed 13.3% of clips. This
+reinforces the synthetic invented-name finding, partly through out-of-lexicon
+words and partly through undiagnosed whole-clip native failures. Aggregates
+were approved for publication by the maintainer on 2026-12-06. No transcripts
+or per-clip results are published.
+
+Parakeet-list, memory, non-speech and shared-concurrency evidence also includes
+local runs whose raw outputs are not committed; aggregate JSON remains local.
 
 ## 6. Findings against Issue #116 questions
 
@@ -226,8 +292,12 @@ kept locally.
   cross-platform guarantees.
 - **Invented names:** Both NeMo variants and baseline timed all synthetic
   invented names. MFA withheld all such timings because its lexicon maps
-  unknown words to a generic phone. Local real-audio coverage figures are
-  withheld.
+  unknown words to a generic phone. In the approved local real-audio
+  aggregates, MFA timed 700/842 recognized words (0.831), leaving 142 untimed
+  (28 out-of-lexicon on aligned clips and 114 on 20 failed clips); its
+  `ClipAnalysisError` rate was 20/150 (13.3%). The whole-clip failure cause
+  was not diagnosed. NeMo FP32 and INT8 each timed 842/842 words with no
+  failures. These figures are not accuracy evidence.
 - **Parakeet and Whisper / ASR-D01:** Parakeet-provided ordered words were
   measured (section 5). Whisper was not. Since alignment takes the supplied
   ordered word list independently of the recognizer, Whisper compatibility is
@@ -272,8 +342,10 @@ human-reference qualification under #104 require work before adoption.
 
 Maintainer decisions needed next:
 
-1. Approve or decline publication of real-audio aggregate figures.
-2. Decide whether to request a separate NeMo INT8 adoption proposal.
+1. Real-audio aggregate publication is approved; the aggregates are published
+   in section 5F.
+2. Prepare a separate NeMo INT8 adoption proposal; this does not approve
+   adoption.
 3. If proceeding, decide the D46 signature and baseline precision-label
    changes; approve required notices and resolve independent legal review;
    decide long-clip and end-time policies; and require GPU/other-OS,
@@ -290,12 +362,13 @@ For example, the documented PowerShell commands use
 and
 `.venv\Scripts\python.exe benchmarks\aligner_replacement\evaluate.py --synthetic <research dir>\synthetic --models-root <models> --mfa-dir <mfa> --nemo-dir <nemo> --raw <research dir>\raw.jsonl --aggregate-out <research dir>\aggregate.json`.
 The README describes Parakeet transcript, memory, shared-instance and
-non-speech modes. Real audio remains local and its aggregates must not be
-published without maintainer approval.
+non-speech modes. Real audio remains local; publish only
+maintainer-approved aggregates, and keep per-clip data local.
 
 ## 9. Checkpoint
 
 Base: `4d247dbc64e67be7e67d123160f6c40ddc539eb7`.
 Branch: `research/116-interchangeable-aligners`.
-PR: [#117](https://github.com/heaje/muteinous/pull/117). Refer to the PR for
-the exact head revision and CI evidence.
+PR: [#117](https://github.com/heaje/muteinous/pull/117). The real-audio
+aggregates are published with maintainer approval; this documentation update
+moves the PR head. Refer to the PR for the exact head revision and CI evidence.
