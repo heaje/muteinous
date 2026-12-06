@@ -27,6 +27,84 @@ exercise the composition with both recognizer choices, pinned identity,
 unchanged resource policy, and missing or mismatched activation. These are
 contract tests, not actual inference measurements.
 
+## Candidate interface and metadata review
+
+### sherpa-onnx English MFA v3.1.0
+
+The locked sherpa-onnx 2.0.3 [Python example](https://github.com/k2-fsa/sherpa-onnx/blob/v2.0.3/python-api-examples/forced-alignment-english.py)
+and [binding source](https://github.com/k2-fsa/sherpa-onnx/blob/v2.0.3/sherpa-onnx/python/csrc/forced-aligner.cc)
+expose a model-directory/lexicon configuration, fresh stream per clip, and
+phone/word intervals. Word-tier empty labels denote silence. The upstream
+[implementation](https://github.com/k2-fsa/sherpa-onnx/blob/v2.0.3/sherpa-onnx/csrc/forced-aligner-impl.cc)
+maps unknown pronunciations to a generic phone; it returns no tiers when all
+words are unknown. Its word labels alone therefore cannot establish reliable
+word timings.
+
+The experimental [MFA adapter](../src/muteinous/infrastructure/inference/mfa.py)
+uses the existing Aligner contract, checks that returned nonempty word labels
+match its input, preserves original recognition text and withholds times when
+the model's unknown phone overlaps a word. Empty results preserve untimed
+words; invalid output is a per-clip failure. It uses only the already pinned
+runtime API; no candidate manifest or production registration. Controlled
+[fakes](../tests/unit/infrastructure/inference/test_mfa.py) cover this policy,
+not native alignment or concurrent-call safety. The 120-second cap is a
+research ceiling, not evidence that the candidate handles clips of that
+length. Actual normalization, timing, dictionary coverage and phone-tier
+behavior require real qualification.
+
+The [release asset](https://github.com/k2-fsa/sherpa-onnx/releases/tag/fa-models)
+`english-mfa-v3.1.0.tar.bz2` (asset ID 830329595, 47,559,669 bytes) has
+publisher-reported SHA-256
+`945eb4c4a7e620c10ec26d85976b8c9a4221c5d739e01260893acecc0fa81f1f`.
+The original [acoustic model](https://mfa-models.readthedocs.io/en/latest/acoustic/English/English%20MFA%20acoustic%20model%20v3_1_0.html)
+and [dictionary](https://mfa-models.readthedocs.io/en/latest/dictionary/English/English%20MFA%20dictionary%20v3_1_0.html)
+declare CC-BY-4.0. The pinned
+[packaging script](https://github.com/k2-fsa/sherpa-onnx/blob/v2.0.3/scripts/mfa/en/v3.1.0/english-mfa/run.sh)
+also consumes a separately hosted English word list and bundles a test WAV;
+it retains an attribution README but does not copy a license file.
+Repackaged lexicon/word-list and test audio terms, exact archive contents and
+notice compliance remain unresolved. Do not treat the whole archive as
+cleared or acquire it until the approved research acquisition conditions are
+met. GitHub asset metadata is not a hash of locally inspected bytes.
+
+### NeMo CTC small (FP32 and INT8)
+
+[BranchKit conversion commit](https://huggingface.co/branchkit/nemo-ctc-en-conformer-small-onnx/commit/4b77ce39fd7da7f1c6ea3418f97c20a4306b2145)
+and [model card](https://huggingface.co/branchkit/nemo-ctc-en-conformer-small-onnx)
+declare CC-BY-4.0, identify the
+[NVIDIA original revision](https://huggingface.co/nvidia/stt_en_conformer_ctc_small/tree/e5b9941cc1b0b8a08c29b31a111c674f3040a80f),
+describe conversion and dynamic MatMul quantization and report hashes. The
+original publisher's pinned tree also declares CC-BY-4.0. The model card
+reports fourfold subsampling and a 1024-piece SentencePiece vocabulary;
+ordinary sherpa-onnx recognition is not itself forced alignment. A CTC
+candidate needs verified input features, tokenization, blank identity,
+emissions and frame-to-time mapping. The locked dependencies do not include
+a separately installed SentencePiece library. Verify whether the existing
+runtime exposes the required features; do not silently acquire/adopt another
+runtime. Exact pinned file sizes/digests and notice obligations must still be
+verified, not inferred from rounded card sizes or a mutable main page.
+
+### Additional read-only candidates
+
+- [Qwen3-ForcedAligner-0.6B](https://huggingface.co/Qwen/Qwen3-ForcedAligner-0.6B-hf)
+  is published by Qwen under Apache-2.0 and predicts timestamps for supplied
+  text. It is substantially larger than the shortlisted NeMo model and would
+  require qualification of a different inference/tokenization path. No
+  acquisition authorized.
+- [Zyphra FuseAlign](https://huggingface.co/Zyphra/fusealign) declares Apache-2.0
+  and publishes a word-presence probability as well as boundaries, useful
+  for inaccurate ASR transcripts. The card describes 1.34 GB PyTorch and
+  0.51 GB quantized GGUF artifacts, including additional components; runtime
+  and combined licensing/footprint require separate review. No acquisition
+  authorized.
+- [Meta MMS-300M](https://huggingface.co/facebook/mms-300m) declares CC-BY-NC-4.0;
+  exclude it and derivatives retaining that restriction.
+- [Parseh's converted English aligner](https://huggingface.co/parseh/aligner-en)
+  declares Apache-2.0 and includes a provenance record, but derives from a
+  third-party XLSR model; not an original-publisher candidate. Its reported
+  roughly 2.9 GB peak RSS on a 30-second generated clip is not a directly
+  comparable benchmark. Read-only lead only; no acquisition authorized.
+
 ## Remaining comparison and gates
 
 - Verify candidate artifact revisions, hashes, license and required notices
@@ -63,7 +141,8 @@ contract tests, not actual inference measurements.
 
 Base: `4d247dbc64e67be7e67d123160f6c40ddc539eb7`.
 Branch: `research/116-interchangeable-aligners`.
-This change prepares the composition seam only. Candidate adapters, binary
-acquisition, empirical comparison, independent review and local locked
+This change prepares the composition seam and first unadmitted MFA adapter.
+NeMo adapters, binary acquisition, empirical comparison, independent review
+and local locked
 `task check` remain outstanding. See the draft PR for the exact pushed revision
 and CI evidence.
