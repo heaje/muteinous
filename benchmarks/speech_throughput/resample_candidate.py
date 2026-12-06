@@ -15,7 +15,7 @@ from aggregate import compare
 from common import analyze_occurrence, build_pipeline, run_digest, sampled, scan_root
 
 from muteinous.core.audio.pcm import checked_blocks
-from muteinous.core.audio.resample import _decode, _resample
+from muteinous.core.audio.resample import _decode
 from muteinous.infrastructure.sources.fingerprints import open_stable_source
 from muteinous.infrastructure.sources.paths import source_path
 from muteinous.plugins.video_games.formats.audio.supported import AUDIO_FORMATS
@@ -52,6 +52,39 @@ def phase_table_resample(samples: np.ndarray, source_rate: int) -> np.ndarray:
         source = centers[:, None] + offsets
         phases = indices % up
         weights = phase_weights[phases].copy()
+        valid = (source >= 0) & (source < len(samples))
+        values = samples[np.clip(source, 0, max(0, len(samples) - 1))]
+        weights *= valid
+        totals = weights.sum(axis=1)
+        output[first : first + len(indices)] = (weights * values).sum(
+            axis=1
+        ) / np.where(np.abs(totals) > 1e-12, totals, 1)
+    return output.astype(np.float32)
+
+
+def per_output_resample(samples: np.ndarray, source_rate: int) -> np.ndarray:
+    """Retain the former production implementation as the benchmark baseline."""
+    target = 16000
+    if source_rate == target:
+        return samples.astype(np.float32)
+    from math import gcd
+
+    divisor = gcd(source_rate, target)
+    up, down = target // divisor, source_rate // divisor
+    output_count = int(np.ceil(len(samples) * up / down))
+    radius = 12 * max(up, down) // up
+    output = np.empty(output_count, dtype=np.float64)
+    cutoff = min(1.0, target / source_rate)
+    for first in range(0, output_count, 16384):
+        indices = np.arange(first, min(first + 16384, output_count))
+        positions = indices * down / up
+        centers = np.floor(positions).astype(np.int64)
+        offsets = np.arange(-radius, radius + 1)
+        source = centers[:, None] + offsets
+        distance = positions[:, None] - source
+        window_arg = np.clip(distance / (radius + 1), -1, 1)
+        window = np.i0(8.6 * np.sqrt(1 - window_arg**2)) / np.i0(8.6)
+        weights = cutoff * np.sinc(cutoff * distance) * window
         valid = (source >= 0) & (source < len(samples))
         values = samples[np.clip(source, 0, max(0, len(samples) - 1))]
         weights *= valid
@@ -106,7 +139,7 @@ def _timed_pair(samples: np.ndarray, rate: int) -> dict[str, Any]:
     candidate = None
     for _ in range(3):
         start = time.perf_counter()
-        production = _resample(samples, rate)
+        production = per_output_resample(samples, rate)
         production_times.append(time.perf_counter() - start)
         start = time.perf_counter()
         candidate = phase_table_resample(samples, rate)
@@ -198,7 +231,7 @@ def main() -> None:
         "candidate": "phase_table_resample",
         "formula": "Kaiser-windowed sinc weights computed with production expressions at one representative output per phase, then gathered and applied by output phase.",
         "rounding_note": "Production computes positions and weights independently at every output index. The candidate reuses weights from a representative index for each phase; mathematically equivalent phases can differ in float64 rounding before the final float32 cast.",
-        "signature_consequence": "PREPARATION_IDENTITY (numpy-kaiser-polyphase version 1) participates in the analysis signature. A bit-identical candidate can retain the current preparation version; any output-changing candidate requires a new preparation version.",
+        "signature_consequence": "Activating phase-table resampling changes PREPARATION_IDENTITY from numpy-kaiser-polyphase version 1 to version 2, invalidating stored speech-analysis results while preserving scan evidence.",
         "signature_sha256": plan.signature.sha256,
         "synthetic_rates": list(rates),
         "synthetic_durations_seconds": list(durations),

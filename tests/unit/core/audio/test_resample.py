@@ -2,7 +2,60 @@ import numpy as np
 import pytest
 
 from muteinous.core.audio.pcm import BLOCK_FRAMES, PCMFormat, Representation
-from muteinous.core.audio.resample import prepare_analysis_audio
+from muteinous.core.audio.resample import _resample, prepare_analysis_audio
+
+
+def _former_resample(samples: np.ndarray, source_rate: int) -> np.ndarray:
+    target = 16000
+    if source_rate == target:
+        return samples.astype(np.float32)
+    from math import gcd
+
+    divisor = gcd(source_rate, target)
+    up, down = target // divisor, source_rate // divisor
+    output_count = int(np.ceil(len(samples) * up / down))
+    radius = 12 * max(up, down) // up
+    output = np.empty(output_count, dtype=np.float64)
+    cutoff = min(1.0, target / source_rate)
+    for first in range(0, output_count, 16384):
+        indices = np.arange(first, min(first + 16384, output_count))
+        positions = indices * down / up
+        centers = np.floor(positions).astype(np.int64)
+        offsets = np.arange(-radius, radius + 1)
+        source = centers[:, None] + offsets
+        distance = positions[:, None] - source
+        window_arg = np.clip(distance / (radius + 1), -1, 1)
+        window = np.i0(8.6 * np.sqrt(1 - window_arg**2)) / np.i0(8.6)
+        weights = cutoff * np.sinc(cutoff * distance) * window
+        valid = (source >= 0) & (source < len(samples))
+        values = samples[np.clip(source, 0, max(0, len(samples) - 1))]
+        weights *= valid
+        totals = weights.sum(axis=1)
+        output[first : first + len(indices)] = (weights * values).sum(
+            axis=1
+        ) / np.where(np.abs(totals) > 1e-12, totals, 1)
+    return output.astype(np.float32)
+
+
+@pytest.mark.parametrize("rate", [48000, 44100, 24000, 22050, 16000])
+def test_phase_table_matches_former_resampler(rate: int) -> None:
+    rng = np.random.default_rng(82)
+    radius = (
+        12
+        * max(16000 // np.gcd(rate, 16000), rate // np.gcd(rate, 16000))
+        // (16000 // np.gcd(rate, 16000))
+    )
+    for samples in (
+        rng.normal(0, 0.1, 512),
+        rng.normal(0, 0.1, max(0, radius - 1)),
+        np.empty(0, dtype=np.float64),
+    ):
+        expected = _former_resample(samples, rate)
+        actual = _resample(samples, rate)
+        difference = float(np.abs(expected - actual).max(initial=0))
+        assert difference <= 2e-8
+        if rate in {48000, 24000, 16000}:
+            assert np.array_equal(actual, expected)
 
 
 @pytest.mark.portable
