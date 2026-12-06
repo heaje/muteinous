@@ -114,8 +114,10 @@ def round_published(value: Any, field: str = "") -> Any:
         return float(f"{value:.12g}")
     if "seconds_per_audio_second" in field or "per_second_cost" in field:
         return round(value, 5)
-    if "speedup" in field:
+    if "speedup" in field or "cold_to_warm_wall_ratio" in field:
         return round(value, 3)
+    if field.endswith("mb_per_second"):
+        return round(value, 1)
     if field.endswith(".rtf") or field == "rtf" or "throughput" in field:
         return float(f"{value:.4g}")
     if "utilisation" in field or "fraction" in field or field.endswith(".share"):
@@ -159,8 +161,11 @@ def sweep_row(row: dict[str, Any], baseline: float) -> dict[str, Any]:
         if not row.get("purge_after_scan"):
             cold_window_valid = False
             cold_window_note = "audio re-warmed by the pre-window scan"
+        elif not isinstance(purge, dict) or purge.get("success") is not True:
+            cold_window_valid = False
+            cold_window_note = "post-scan purge was not recorded as successful"
         elif selected_audio_bytes is not None and standby_bytes is not None:
-            # Allow 2 GiB for models/libraries plus half the selected audio size.
+            # This is a plausibility bound only, not proof that audio was cold.
             cold_window_valid = standby_bytes < 0.5 * selected_audio_bytes + 2 * 1024**3
         else:
             cold_window_valid = False

@@ -24,7 +24,7 @@ GIB = 1024**3
 
 
 def standby_cache_bytes() -> int:
-    """Read localized-independent English counter names using typeperf CSV."""
+    """Read English typeperf counter names; names are locale-dependent, so non-English systems fail closed."""
     if os.name != "nt":
         raise OSError("Windows performance counters are available only on Windows")
     command = ["typeperf", *STANDBY_COUNTERS, "-sc", "1"]

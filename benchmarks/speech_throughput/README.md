@@ -142,8 +142,9 @@ is the production analysis signature. SAPI synthesis writes 48 kHz mono PCM,
 with resampled 22.05 kHz and 24-bit examples. Warm-up is excluded from measured
 wall time. Page-cache state is uncontrolled; warm-up does not control it.
 Results are one-machine observations, not a policy recommendation. Each worker
-warms its first three selected clips before the measured-start barrier; those
-up to three clips per worker may therefore be warm when the window starts.
+warms the same first three selected clips before the measured-start barrier; at
+most three distinct clips are therefore pre-warmed in total, not three per
+worker.
 
 ## Cold-cache procedure
 
@@ -166,13 +167,21 @@ provide evidence of cache state and effectiveness. The production scan reads
 and fingerprints every file before selection; purging only before launching
 the sweep lets that scan warm the audio again. `--purge-after-scan` purges
 after scan and selection, before pipeline construction and worker warm-up.
-The run is published as a valid cold window only when its cold label and
-successful post-scan purge are present and
-`standby_cache_bytes_at_start < 0.5 * selected_audio_bytes + 2 GiB`
-(the allowance accounts for models and libraries). The first three selected
-clips per worker are warmed before the measured window. Unprivileged runs
-cannot purge; they may still use `status` and `probe`. Raw probe output contains
-only aggregate counts and timings.
+The run is published as a valid cold window only when its cold label,
+`--purge-after-scan`, recorded successful purge evidence, and start-of-window
+standby counter are present, and the plausibility bound
+`standby_cache_bytes_at_start < 0.5 * selected_audio_bytes + 2 GiB` passes. This
+bound is only a plausibility check, not evidence that the selected audio was
+cold. For the 600-clip run, 1.01 GiB standby at start is consistent with models
+and libraries only (the pinned recognizer and aligner model files total about
+0.97 GiB; see [model artifacts](../../docs/speech-recognition.md#pinned-model-artifacts-and-provenance));
+construction (purge after scan and before the measured window, aborting on purge
+failure) and recorded purge evidence support validity. For the full run, the
+bound is informative only roughly: its threshold is about 4.11 GiB versus 4.22
+GiB selected audio. Workers all analyze the same first three selected clips
+before the measured window, so at most three distinct clips are pre-warmed in
+total. Unprivileged runs cannot purge; they may still use `status` and `probe`.
+Raw probe output contains only aggregate counts and timings.
 
 `sweep.py` records `standby_cache_bytes_at_start` after its measured-start
 barrier; counter failures are retained as null. `--cache-state-label` is an

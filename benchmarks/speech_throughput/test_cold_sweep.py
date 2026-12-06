@@ -116,6 +116,28 @@ class ColdSweepTests(unittest.TestCase):
         self.assertIsNone(legacy["purge_after_scan"])
         self.assertIsNone(legacy["purge_evidence"])
 
+    def test_cold_plausibility_bound_requires_successful_post_scan_purge(self) -> None:
+        row = {
+            "cache_state_label": "cold",
+            "purge_after_scan": True,
+            "purge_evidence": {"success": True},
+            "selected_audio_bytes": 1024**3,
+            "standby_cache_bytes_at_start": 1024**3,
+        }
+        self.assertTrue(publish.sweep_row(row, 0)["cold_window_valid"])
+        for success in (False, None):
+            with self.subTest(success=success):
+                invalid = {
+                    **row,
+                    "purge_evidence": {"success": success},
+                }
+                result = publish.sweep_row(invalid, 0)
+                self.assertFalse(result["cold_window_valid"])
+                self.assertEqual(
+                    result["cold_window_note"],
+                    "post-scan purge was not recorded as successful",
+                )
+
     def test_flag_off_does_not_purge(self) -> None:
         args = argparse.Namespace(
             root=Path("unused"),

@@ -40,6 +40,40 @@ def identity_counts(baseline: dict[str, Any], run: dict[str, Any]) -> dict[str, 
     }
 
 
+def validate_warm_full_candidate(
+    record: dict[str, Any], aggregate: dict[str, Any]
+) -> None:
+    expected_config = {
+        "mode": "shared",
+        "workers": 12,
+        "intra_threads": 4,
+        "prepare": "candidate",
+    }
+    config = record.get("config", {})
+    if any(config.get(key) != value for key, value in expected_config.items()):
+        raise ValueError(
+            "Warm full record index 2 is not the expected candidate shared 12x4 run"
+        )
+    if (
+        aggregate.get("clip_count") != record.get("clip_count")
+        or round(aggregate.get("wall_seconds", 0), 3)
+        != round(record.get("wall_seconds", 0), 3)
+        or record.get("clip_count") != 14380
+    ):
+        raise ValueError(
+            "Warm full aggregate index 2 does not match the expected full candidate run"
+        )
+
+
+def validate_run_validity(run: dict[str, Any], expected: bool) -> None:
+    actual = sweep_row(run, None)["cold_window_valid"]
+    if actual is not expected:
+        raise ValueError(
+            f"Unexpected cold-window validity for {run.get('config_id')}: "
+            f"expected {expected}, got {actual}"
+        )
+
+
 def run_row(
     run: dict[str, Any],
     records_path: Path,
@@ -248,9 +282,15 @@ def publish(args: argparse.Namespace) -> None:
     warm_full_aggregates = json.loads(
         args.warm_full_results.read_text(encoding="utf-8")
     )
-    warm_full_wall = warm_full_aggregates[2]["wall_seconds"]
+    warm_full_aggregate = warm_full_aggregates[2]
+    validate_warm_full_candidate(warm_full_candidate, warm_full_aggregate)
+    warm_full_wall = warm_full_aggregate["wall_seconds"]
     warm_full_busy = warm_full_candidate["stage_busy_seconds"]
     warm_full_read_verify_busy = warm_full_busy["read_verify"]
+
+    for labelled_runs, expected in ((valid, True), (superseded, False)):
+        for run in labelled_runs:
+            validate_run_validity(run, expected)
 
     runs = [
         run_row(

@@ -3,10 +3,69 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from publish_cold import identity_counts, probe_summary, run_row
+from publish import round_published
+from publish_cold import (
+    identity_counts,
+    probe_summary,
+    run_row,
+    validate_run_validity,
+    validate_warm_full_candidate,
+)
 
 
 class ColdPublisherTests(unittest.TestCase):
+    def test_publisher_rounds_probe_rates_and_cold_warm_ratio(self):
+        result = round_published(
+            {
+                "first_mb_per_second": 870.1706,
+                "second_mb_per_second": 1140.7747,
+                "cold_to_warm_wall_ratio": 0.984978,
+                "wall_seconds": 1.23456,
+            }
+        )
+        self.assertEqual(result["first_mb_per_second"], 870.2)
+        self.assertEqual(result["second_mb_per_second"], 1140.8)
+        self.assertEqual(result["cold_to_warm_wall_ratio"], 0.985)
+        self.assertEqual(result["wall_seconds"], 1.235)
+
+    def test_publish_checks_expected_cold_validity_by_input_label(self):
+        valid = {
+            "cache_state_label": "cold",
+            "purge_after_scan": True,
+            "purge_evidence": {"success": True},
+            "selected_audio_bytes": 1024**3,
+            "standby_cache_bytes_at_start": 1024**3,
+        }
+        superseded = {**valid, "purge_after_scan": False}
+        validate_run_validity(valid, True)
+        validate_run_validity(superseded, False)
+        with self.assertRaises(ValueError):
+            validate_run_validity(valid, False)
+        with self.assertRaises(ValueError):
+            validate_run_validity(superseded, True)
+
+    def test_warm_full_candidate_indices_are_checked(self):
+        record = {
+            "config": {
+                "mode": "shared",
+                "workers": 12,
+                "intra_threads": 4,
+                "prepare": "candidate",
+            },
+            "clip_count": 14380,
+            "wall_seconds": 623.352,
+        }
+        aggregate = {"clip_count": 14380, "wall_seconds": 623.352}
+        validate_warm_full_candidate(record, aggregate)
+        validate_warm_full_candidate({**record, "wall_seconds": 623.3517}, aggregate)
+        with self.assertRaises(ValueError):
+            validate_warm_full_candidate(
+                {**record, "config": {**record["config"], "workers": 8}},
+                aggregate,
+            )
+        with self.assertRaises(ValueError):
+            validate_warm_full_candidate(record, {**aggregate, "wall_seconds": 1})
+
     def test_run_row_reuses_sweep_validity_and_streamed_identity(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

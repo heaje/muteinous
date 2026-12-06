@@ -1,9 +1,29 @@
-"""Check harness-owned files without displaying any matched content."""
+"""Narrow privacy backstop for harness-owned files; not a comprehensive scanner."""
 
 from __future__ import annotations
 
 import argparse
+import re
 from pathlib import Path
+
+DRIVE_PATH = re.compile(rb"(?<![A-Za-z0-9+.-])[A-Za-z]:(?:/|\\\\)")
+
+
+def match_counts(content: bytes, denied: list[bytes]) -> tuple[int, int]:
+    forbidden = (
+        ("C:" + chr(92) + "Users").encode(),
+        ("App" + "Data").encode(),
+        ("core" + "y").encode(),
+    )
+    deny_hits = sum(content.count(term) for term in denied)
+    forbidden_hits = sum(content.count(term) for term in forbidden)
+    drive_matches = list(DRIVE_PATH.finditer(content))
+    windows_user_paths = list(re.finditer(re.escape(forbidden[0]), content))
+    forbidden_hits += sum(
+        not any(path.start() == user_path.start() for user_path in windows_user_paths)
+        for path in drive_matches
+    )
+    return deny_hits, forbidden_hits
 
 
 def files_to_check(root: Path) -> list[Path]:
@@ -24,18 +44,12 @@ def main() -> None:
         for value in args.deny_list.read_text(encoding="utf-8").splitlines()
         if value
     ]
-    forbidden = (
-        ("C:" + chr(92) + "Users").encode(),
-        ("App" + "Data").encode(),
-        ("core" + "y").encode(),
-    )
     failures: list[tuple[str, int, int]] = []
     deny_matches = forbidden_matches = 0
     files = files_to_check(args.root)
     for path in files:
         content = path.read_bytes()
-        deny_hits = sum(content.count(term) for term in denied)
-        forbidden_hits = sum(content.count(term) for term in forbidden)
+        deny_hits, forbidden_hits = match_counts(content, denied)
         deny_matches += deny_hits
         forbidden_matches += forbidden_hits
         if deny_hits or forbidden_hits:

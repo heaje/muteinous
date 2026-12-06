@@ -82,6 +82,11 @@ stream is used only for identity, never timing.
   busy times, and aggregate cold-read probes. Raw clip output and local paths
   are not retained.
 
+The privacy checker is a narrow backstop for its explicit patterns and deny
+list, not a comprehensive privacy scanner. Windows `typeperf` counter names
+are locale-dependent; the cold-cache reader expects English names and fails
+closed on non-English Windows.
+
 ## Resampler rounding diagnosis
 
 `resample-diagnosis.json` retains deterministic aggregate rounding errors

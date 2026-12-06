@@ -40,7 +40,7 @@
         "digest_equal": true
       },
       "warm_reference_wall_seconds": 293.139,
-      "cold_to_warm_wall_ratio": 0.9849780653547046
+      "cold_to_warm_wall_ratio": 0.985
     },
     {
       "label": "cold-candidate-shared-full",
@@ -82,7 +82,7 @@
         "digest_equal": true
       },
       "warm_reference_wall_seconds": 623.352,
-      "cold_to_warm_wall_ratio": 0.9808242381511519,
+      "cold_to_warm_wall_ratio": 0.981,
       "identity_vs_warm_production_baseline": {
         "clip_count_compared": 14380,
         "identical_assessment_count": 14380,
@@ -127,7 +127,7 @@
         "digest_equal": true
       },
       "warm_reference_wall_seconds": 293.139,
-      "cold_to_warm_wall_ratio": 1.0928340967936179
+      "cold_to_warm_wall_ratio": 1.093
     },
     {
       "label": "superseded-cold-candidate-shared-full",
@@ -165,7 +165,7 @@
         "digest_equal": true
       },
       "warm_reference_wall_seconds": 623.352,
-      "cold_to_warm_wall_ratio": 1.0335628298296542,
+      "cold_to_warm_wall_ratio": 1.034,
       "identity_vs_warm_production_baseline": {
         "clip_count_compared": 14380,
         "identical_assessment_count": 14380,
@@ -180,15 +180,15 @@
       {
         "files": 100,
         "bytes": 30417162,
-        "first_mb_per_second": 870.1706163639267,
-        "second_mb_per_second": 1140.7747640343732,
+        "first_mb_per_second": 870.2,
+        "second_mb_per_second": 1140.8,
         "first_to_second_seconds_ratio": 1.311
       },
       {
         "files": 100,
         "bytes": 29010425,
-        "first_mb_per_second": 854.7536690985368,
-        "second_mb_per_second": 1099.325294375779,
+        "first_mb_per_second": 854.8,
+        "second_mb_per_second": 1099.3,
         "first_to_second_seconds_ratio": 1.286
       }
     ],
