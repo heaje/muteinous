@@ -87,6 +87,18 @@ def test_invalid_settings_are_refused_without_modification(
     assert path.read_bytes() == payload
 
 
+@pytest.mark.parametrize("schema_version", ["true", "1.0"])
+def test_non_integer_schema_versions_are_refused_without_modification(
+    tmp_path: Path, schema_version: str
+) -> None:
+    payload = f'{{"schema_version":{schema_version}}}'.encode()
+    path = tmp_path / "performance-settings.json"
+    path.write_bytes(payload)
+    with pytest.raises(PerformanceSettingsError, match="schema version"):
+        load_or_detect(tmp_path)
+    assert path.read_bytes() == payload
+
+
 def test_invalid_overrides_are_refused(tmp_path: Path) -> None:
     with pytest.raises(PerformanceSettingsError):
         set_overrides(tmp_path, workers=True)

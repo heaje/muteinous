@@ -126,7 +126,12 @@ def _decode(path: Path) -> PerformanceSettings:
         raise PerformanceSettingsError(
             f"Cannot read performance settings: {exc}"
         ) from exc
-    if not isinstance(raw, dict) or raw.get("schema_version") != SCHEMA_VERSION:
+    schema_version = raw.get("schema_version") if isinstance(raw, dict) else None
+    if (
+        isinstance(schema_version, bool)
+        or not isinstance(schema_version, int)
+        or schema_version != SCHEMA_VERSION
+    ):
         raise PerformanceSettingsError(
             "Performance settings have an invalid or unknown schema version."
         )
