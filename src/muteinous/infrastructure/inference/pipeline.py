@@ -18,14 +18,37 @@ from .manifest import (
     PARAKEET_TDT_0_6B_V2_INT8,
     WAV2VEC2_BASE_960H_ONNX,
     WHISPER_LARGE_V3_TURBO_Q5_0,
+    ModelManifest,
 )
-from .models import ModelStore, SetupBlocker
+from .models import ModelStore, ResolvedModel, SetupBlocker
 from .parakeet import ParakeetRecognizer
 from .wav2vec2 import Wav2Vec2Aligner
 from .whisper_cpp import ValidatedWhisperTool, WhisperCppRecognizer
 
 CPU_ENGINE = "parakeet"
 GPU_ENGINE = "whisper.cpp-vulkan"
+
+
+@dataclass(frozen=True, slots=True)
+class AlignerBackend:
+    """Explicit composition of an aligner's model, identity and constructor.
+
+    Research callers can supply a backend with a separate model store.
+    Normal application callers use the existing default; this is not a
+    user-facing model selector or an admission of additional models.
+    """
+
+    manifest: ModelManifest
+    identity: Callable[[ModelManifest], Identity]
+    build: Callable[[ResolvedModel, int], Aligner]
+
+
+def _default_aligner_backend() -> AlignerBackend:
+    return AlignerBackend(
+        WAV2VEC2_BASE_960H_ONNX,
+        wav2vec2_identity,
+        lambda resolved, threads: Wav2Vec2Aligner(resolved, threads=threads),
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,9 +84,9 @@ class SpeechPlan:
 
 
 def _identities(
-    engine: str, tool: ValidatedWhisperTool | None
+    engine: str, tool: ValidatedWhisperTool | None, backend: AlignerBackend
 ) -> tuple[Identity, Identity]:
-    aligner = wav2vec2_identity(WAV2VEC2_BASE_960H_ONNX)
+    aligner = backend.identity(backend.manifest)
     recognizer = (
         parakeet_identity(PARAKEET_TDT_0_6B_V2_INT8)
         if engine == CPU_ENGINE
@@ -77,7 +100,9 @@ def plan_speech_analysis(
     store: ModelStore,
     *,
     whisper_tool: ValidatedWhisperTool | None,
+    aligner_backend: AlignerBackend | None = None,
 ) -> SpeechPlan:
+    backend = aligner_backend or _default_aligner_backend()
     devices = (
         tuple(str(index) for index in range(whisper_tool.device_count))
         if whisper_tool is not None and whisper_tool.device_count
@@ -92,15 +117,15 @@ def plan_speech_analysis(
         gpu_engine=GPU_ENGINE,
     )
     manifests = (
-        (PARAKEET_TDT_0_6B_V2_INT8, WAV2VEC2_BASE_960H_ONNX)
+        (PARAKEET_TDT_0_6B_V2_INT8, backend.manifest)
         if chosen.engine == CPU_ENGINE
-        else (WHISPER_LARGE_V3_TURBO_Q5_0, WAV2VEC2_BASE_960H_ONNX)
+        else (WHISPER_LARGE_V3_TURBO_Q5_0, backend.manifest)
     )
     for manifest in manifests:
         reason = store.check_active(manifest)
         if reason is not None:
             raise SetupBlocker(reason)
-    recognizer_id, aligner_id = _identities(chosen.engine, whisper_tool)
+    recognizer_id, aligner_id = _identities(chosen.engine, whisper_tool, backend)
 
     # Signature construction uses the same pinned identities as the backends,
     # without resolving model files or constructing inference sessions.
@@ -134,13 +159,17 @@ def build_speech_pipeline(
     scratch_dir: Path,
     threads: int,
     backend_factory: Callable[..., tuple[object, object]] | None = None,
+    aligner_backend: AlignerBackend | None = None,
 ) -> SpeechPipeline:
     threads = plan.threads if plan.threads is not None else threads
+    backend = aligner_backend or _default_aligner_backend()
+    if (backend.manifest.model_id, backend.manifest.revision) not in plan.models:
+        raise SetupBlocker("Selected aligner differs from the pinned plan")
     manifests = {
         manifest.model_id: manifest
         for manifest in (
             PARAKEET_TDT_0_6B_V2_INT8,
-            WAV2VEC2_BASE_960H_ONNX,
+            backend.manifest,
             WHISPER_LARGE_V3_TURBO_Q5_0,
         )
     }
@@ -153,9 +182,7 @@ def build_speech_pipeline(
             plan, models, whisper_tool, scratch_dir, threads
         )
     else:
-        aligner = Wav2Vec2Aligner(
-            models[WAV2VEC2_BASE_960H_ONNX.model_id], threads=threads
-        )
+        aligner = backend.build(models[backend.manifest.model_id], threads)
         if plan.engine == CPU_ENGINE:
             recognizer = ParakeetRecognizer(
                 models[PARAKEET_TDT_0_6B_V2_INT8.model_id], threads=threads
