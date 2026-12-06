@@ -20,6 +20,7 @@ from muteinous.models.speech import WordTiming
 
 from .manifest import ModelManifest
 from .models import ResolvedModel
+from .symbol_policy import is_spoken_symbol
 
 
 def mfa_identity(manifest: ModelManifest) -> Identity:
@@ -47,17 +48,14 @@ def _tokens(word: str) -> tuple[tuple[str, ...], bool]:
     # Pass whitespace-separated words with punctuation at their edges removed.
     # Preserve internal punctuation, and verify the provider's labels before
     # assigning any returned timing to the original recognition words.
-    def spoken_symbol(char: str) -> bool:
-        return unicodedata.category(char).startswith("S") or char in "#%&@*"
-
     tokens = []
     lost_symbol = False
     for token in word.lower().split():
         while token and unicodedata.category(token[0]).startswith(("P", "S")):
-            lost_symbol |= spoken_symbol(token[0])
+            lost_symbol |= is_spoken_symbol(token[0])
             token = token[1:]
         while token and unicodedata.category(token[-1]).startswith(("P", "S")):
-            lost_symbol |= spoken_symbol(token[-1])
+            lost_symbol |= is_spoken_symbol(token[-1])
             token = token[:-1]
         if token:
             tokens.append(token)

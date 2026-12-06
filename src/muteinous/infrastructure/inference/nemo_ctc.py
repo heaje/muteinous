@@ -20,10 +20,12 @@ from muteinous.models.speech import WordTiming
 
 from .manifest import ModelManifest
 from .models import ResolvedModel
+from .symbol_policy import is_spoken_symbol
 from .wav2vec2 import PlacementError, forced_align, normalize_word
 
-FEATURE_POLICY = "nemo-mel-per-feature-v1"
+FEATURE_POLICY = "nemo-mel-per-feature-v2"
 TOKENIZER_POLICY = "sp-unigram-nfkc-dummy-prefix-v1"
+TIMING_POLICY = "ctc-40ms-left-edge-lost-symbols-160-samples-v1"
 MIN_ALIGNMENT_SAMPLES = 160
 
 
@@ -40,6 +42,7 @@ def nemo_ctc_identity(
         "precision": precision,
         "feature_policy": FEATURE_POLICY,
         "tokenizer_policy": TOKENIZER_POLICY,
+        "timing_policy": TIMING_POLICY,
     }
 
 
@@ -51,14 +54,14 @@ def _mel_filterbank() -> np.ndarray:
     log_step = math.log(6.4) / 27.0
 
     def hz_to_mel(hz: np.ndarray) -> np.ndarray:
-        linear = hz * (mel_break / (min_log_hz / 6.4))
+        linear = hz * mel_break / min_log_hz
         logarithmic = (
             mel_break + np.log(np.maximum(hz, min_log_hz) / min_log_hz) / log_step
         )
         return np.where(hz < min_log_hz, linear, logarithmic)
 
     def mel_to_hz(mel: np.ndarray) -> np.ndarray:
-        linear = mel * (min_log_hz / 6.4) / mel_break
+        linear = mel * min_log_hz / mel_break
         logarithmic = min_log_hz * np.exp(log_step * (mel - mel_break))
         return np.where(mel < mel_break, linear, logarithmic)
 
@@ -129,6 +132,19 @@ def _read_tokenizer(
             raise ValueError("invalid SentencePiece vocabulary row")
         scores[piece] = float(raw_score)
     return ids, scores
+
+
+def _stripped_spoken_symbol(word: str) -> bool:
+    text = unicodedata.normalize("NFKC", word)
+    while text and unicodedata.category(text[0]).startswith(("P", "S")):
+        if is_spoken_symbol(text[0]):
+            return True
+        text = text[1:]
+    while text and unicodedata.category(text[-1]).startswith(("P", "S")):
+        if is_spoken_symbol(text[-1]):
+            return True
+        text = text[:-1]
+    return False
 
 
 def _unigram_tokens(
@@ -228,6 +244,8 @@ class NemoCtcAligner:
             emissions = np.asarray(result[0])[0]
             if emissions.ndim != 2 or emissions.shape[1] != self.blank_id + 1:
                 raise ValueError("unexpected CTC emissions shape")
+            if not np.isfinite(emissions).all():
+                raise ValueError("CTC emissions contain non-finite values")
         except Exception as error:
             raise ClipAnalysisError(
                 "NeMo CTC inference failed for this clip"
@@ -238,7 +256,7 @@ class NemoCtcAligner:
         sequences: list[tuple[int, ...] | None] = []
         for word in words:
             normalized = normalize_word(word)
-            if normalized is None:
+            if normalized is None or _stripped_spoken_symbol(word):
                 sequences.append(None)
                 continue
             sequences.append(_unigram_tokens(normalized, self.ids, self.scores))

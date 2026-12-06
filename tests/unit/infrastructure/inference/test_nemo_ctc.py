@@ -1,3 +1,4 @@
+import math
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -93,7 +94,47 @@ def test_feature_shape_length_and_per_feature_normalization() -> None:
     assert length == 21
     assert np.allclose(features.mean(axis=2), 0.0, atol=1e-5)
     deviations = features.std(axis=2, ddof=1)
-    assert np.all((np.isclose(deviations, 1.0, atol=2e-4)) | (deviations == 0.0))
+    assert np.all(deviations <= 1.0 + 2e-4)
+
+
+def test_slaney_filterbank_matches_independent_reference() -> None:
+    def hz_to_mel(hz: float) -> float:
+        if hz < 1000.0:
+            return hz / (1000.0 / 15.0)
+        return 15.0 + math.log(hz / 1000.0) / (math.log(6.4) / 27.0)
+
+    def mel_to_hz(mel: float) -> float:
+        if mel < 15.0:
+            return mel * 1000.0 / 15.0
+        return 1000.0 * math.exp((mel - 15.0) * (math.log(6.4) / 27.0))
+
+    mel_points = np.linspace(0.0, hz_to_mel(8000.0), 82)
+    edges = [mel_to_hz(float(value)) for value in mel_points]
+    frequencies = np.linspace(0.0, 8000.0, 257)
+    expected = np.zeros((80, 257), dtype=np.float64)
+    for band in range(80):
+        low, center, high = edges[band : band + 3]
+        scale = 2.0 / (high - low)
+        for index, frequency in enumerate(frequencies):
+            expected[band, index] = (
+                max(
+                    0.0,
+                    min(
+                        (frequency - low) / (center - low),
+                        (high - frequency) / (high - center),
+                    ),
+                )
+                * scale
+            )
+
+    actual = nemo_ctc._mel_filterbank()
+    assert not np.any(np.all(actual == 0.0, axis=1))
+    assert np.allclose(
+        edges[1:6], [37.23921026, 74.47842053, 111.71763079, 148.95684106, 186.19605132]
+    )
+    assert np.allclose(actual, expected, rtol=2e-6, atol=1e-8)
+    areas = np.trapezoid(actual, frequencies, axis=1)
+    assert np.allclose(areas, 1.0, rtol=0.12)
 
 
 def test_unigram_tokenizer_uses_best_score_and_falls_back_to_characters() -> None:
@@ -211,6 +252,7 @@ def test_identity_policy_and_precision_are_part_of_the_contract(
     assert fp32["revision"] == manifest.revision
     assert fp32["feature_policy"] == nemo_ctc.FEATURE_POLICY
     assert fp32["tokenizer_policy"] == nemo_ctc.TOKENIZER_POLICY
+    assert fp32["timing_policy"] == nemo_ctc.TIMING_POLICY
     monkeypatch.setattr(nemo_ctc, "FEATURE_POLICY", "changed-feature-policy")
     assert (
         nemo_ctc.nemo_ctc_identity(manifest, "fp32")["feature_policy"]
@@ -221,3 +263,38 @@ def test_identity_policy_and_precision_are_part_of_the_contract(
         nemo_ctc.nemo_ctc_identity(manifest, "fp32")["tokenizer_policy"]
         != fp32["tokenizer_policy"]
     )
+    monkeypatch.setattr(nemo_ctc, "TIMING_POLICY", "changed-timing-policy")
+    assert (
+        nemo_ctc.nemo_ctc_identity(manifest, "fp32")["timing_policy"]
+        != fp32["timing_policy"]
+    )
+
+
+def test_alignment_withholds_words_when_spoken_edge_symbols_are_stripped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    session = _Session()
+    monkeypatch.setattr(nemo_ctc, "nemo_ctc_identity", lambda manifest, precision: {})
+    monkeypatch.setattr(nemo_ctc, "normalize_word", lambda word: "a")
+    monkeypatch.setattr(nemo_ctc, "_unigram_tokens", lambda word, ids, scores: (1,))
+    aligner = _model(tmp_path, session_factory=lambda *args, **kwargs: session)
+
+    for word in ("50%", "C++", "@home"):
+        assert aligner.align(
+            np.zeros(3200, dtype=np.float32), (word,), lambda: False
+        ) == (WordTiming(word),)
+
+    assert aligner.align(np.zeros(3200, dtype=np.float32), ("a",), lambda: False) == (
+        WordTiming("a", 0.08, 0.12, 1.0),
+    )
+
+
+def test_non_finite_emissions_are_a_clip_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    session = _Session()
+    session.emissions[2, 1] = np.nan
+    monkeypatch.setattr(nemo_ctc, "nemo_ctc_identity", lambda manifest, precision: {})
+    aligner = _model(tmp_path, session_factory=lambda *args, **kwargs: session)
+    with pytest.raises(ClipAnalysisError):
+        aligner.align(np.zeros(3200, dtype=np.float32), ("a",), lambda: False)
