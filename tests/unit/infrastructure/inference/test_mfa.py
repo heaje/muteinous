@@ -140,15 +140,13 @@ def test_mfa_cancellation_after_native_call(
 
     provider = CancellingProvider(SimpleNamespace(tiers=[]))
     aligner = _aligner(tmp_path, monkeypatch, provider)
-    result: tuple[WordTiming, ...] | None = None
     with pytest.raises(AnalysisCancelled):
-        result = aligner.align(
+        aligner.align(
             np.zeros(16000, dtype=np.float32),
             ("hello",),
             lambda: provider.computed,
         )
     assert provider.computed
-    assert result is None
 
 
 @pytest.mark.parametrize("failure", ["create_stream", "accept_waveform", "compute"])
