@@ -132,4 +132,6 @@ def test_mfa_cancellation_after_native_call(
     aligner = _aligner(tmp_path, monkeypatch, provider)
     checks = iter((False, True))
     with pytest.raises(AnalysisCancelled):
-        aligner.align(np.zeros(16000, dtype=np.float32), ("hello",), lambda: next(checks))
+        aligner.align(
+            np.zeros(16000, dtype=np.float32), ("hello",), lambda: next(checks)
+        )
