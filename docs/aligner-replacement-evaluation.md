@@ -10,6 +10,14 @@ adoption and each of those decisions. Merge and Issue closure are
 maintainer-owned. See [Issue #116](https://github.com/heaje/muteinous/issues/116)
 and the [licensing policy](licensing.md).
 
+Downloads of the research artifacts (candidate model files, the NVIDIA
+original used for provenance, and the MFA archive) were performed under the
+maintainer's research authorization 116-D01 A
+([comment](https://github.com/heaje/muteinous/issues/116#issuecomment-7451006829)),
+for research only and outside the repository; no production adoption was
+authorized. ASR-D05 and D183 make clear that these research downloads do not
+authorize production adoption.
+
 The existing internal [Aligner protocol](../src/muteinous/core/speech/stages.py)
 allows alternate backends; recognizer selection remains independent. The
 research adapters are not production registrations or user-facing model
@@ -65,8 +73,9 @@ allows no hosted or self-converted model for now.
 
 ## 3. Candidates and provenance
 
-Sizes and SHA-256 values below are verified by download unless marked
-otherwise. "Declared" licenses are evidence, not legal clearance. The
+Sizes and SHA-256 values below distinguish locally verified downloaded bytes
+from upstream-reported values. "Declared" licenses are evidence, not legal
+clearance. The
 baseline ONNX hash and FP32 finding are documented in [#105 evidence](speech-runtime-provenance-evidence.md#pinned-identity-manifest-versus-recomputed).
 [#105 F1 establishes this exact file is FP32](speech-runtime-provenance-evidence.md#static-onnx-parse-of-the-pinned-modelonnx),
 and U4 records the manifest label discrepancy.
@@ -74,10 +83,10 @@ and U4 records the manifest label discrepancy.
 | Candidate/artifact and revision | Size; SHA-256 | License and notices | Evidence status and remaining obligations |
 | --- | --- | --- | --- |
 | Baseline `onnx-community/wav2vec2-base-960h-ONNX` ONNX `model.onnx`, `729c1a6730fb549c20a1c73a3d3f96f11020225e` | 377,911,891 B; `00b7cc69516c1ab63c429e63a2b543e4d42bb77441ec5b98ee935de175b00de1` | Converted repository has no license declaration/file. README says automatically converted from `facebook/wav2vec2-base-960h` using the conversion Space. Source card at `22aad52d435eb6dbaf354bdad9b0da84ce7d6156` declares Apache-2.0; source tree has safetensors/PyTorch, no official ONNX. | Bytes/hash verified; conversion provenance and converted-weight rights unresolved. #105 F1 establishes this exact file is FP32; U4 records the manifest label discrepancy (`int8`). Do not infer that source-model Apache metadata clears converted weights. |
-| NeMo FP32 `branchkit/nemo-ctc-en-conformer-small-onnx`, `model.onnx`, revision `4b77ce39fd7da7f1c6ea3418f97c20a4306b2145` | 60,136,330 B; `1088fc73ce8bd7dc39ccd72e36693bb574c47959fb5b60c930596f9daa255fbb` | BranchKit and NVIDIA source declare CC BY 4.0. NVIDIA source: `nvidia/stt_en_conformer_ctc_small` revision `e5b9941cc1b0b8a08c29b31a111c674f3040a80f`; `.nemo` SHA-256 `f9af79844c7160b3668f373cd62dbf28b69df0e2e441c3b5e0f20159dd8c7088`. | Files verified against HF LFS metadata/card. BranchKit documents NeMo 2.1.0 `EncDecCTCModelBPE.export()`, metadata additions and no retraining. Carry NVIDIA attribution, modification statement and license. Legal review, including training-data licensing, remains open. |
+| NeMo FP32 `branchkit/nemo-ctc-en-conformer-small-onnx`, `model.onnx`, revision `4b77ce39fd7da7f1c6ea3418f97c20a4306b2145` | 60,136,330 B; `1088fc73ce8bd7dc39ccd72e36693bb574c47959fb5b60c930596f9daa255fbb` | BranchKit and NVIDIA source declare CC BY 4.0. NVIDIA source: `nvidia/stt_en_conformer_ctc_small` revision `e5b9941cc1b0b8a08c29b31a111c674f3040a80f`; `.nemo` SHA-256 `f9af79844c7160b3668f373cd62dbf28b69df0e2e441c3b5e0f20159dd8c7088`. | Locally computed hashes of downloaded bytes match upstream-reported values; no independent second source (see ASR-D05). BranchKit documents NeMo 2.1.0 `EncDecCTCModelBPE.export()`, metadata additions and no retraining. Carry NVIDIA attribution, modification statement and license. Legal review, including training-data licensing, remains open. |
 | NeMo INT8, same revision, `model.int8.onnx` | 27,419,471 B; `06828c7bc831e3d1be3a9c4aedcfd82d947e70e536dd2b01eb4e06712b462b86` | Same CC BY 4.0 source and notice obligations as FP32. README says dynamic ONNX Runtime quantization of MatMul weights to QUInt8; weights were not retrained. | Download/hash verified; measurements below closely match FP32. Same legal gates apply. |
 | NeMo supporting files, same revision | `tokens.txt`: 11,611 B, `1adce7866285e6a4aac6208b120d5b8e4302b7cae5f2ae541c343097773fd988`; `bpe.model`: 260,411 B, `d9b04033136c5d0413047fe94d2f0ab6cb088d292014bb076ee1700bdac545a9`; `bpe.vocab`: 26,947 B, `13d12e8b0fce5ad809774f53ddefb949b0b367b7217ec2e9875d32570030a095`; `README.md`: 2,730 B, `4b851fabc3430be1953de18dd82615deeb68a43d1f86ca61241b60e548612c8d` | As above. | Download/hash verified. NVIDIA `.nemo` tokenizer.model is byte-identical to `bpe.model`. Its config documents 80-band, 16 kHz log-mel input and unigram 1024-piece SentencePiece. Training data listed by NVIDIA includes LibriSpeech, Fisher, Switchboard-1, WSJ, NSC, VCTK, VoxPopuli, Europarl-ASR, MLS and Common Voice 7; data licensing is not assessed. |
-| MFA `english-mfa-v3.1.0.tar.bz2`, sherpa-onnx release asset 830329595 | 47,559,669 B; `945eb4c4a7e620c10ec26d85976b8c9a4221c5d739e01260893acecc0fa81f1f` | Upstream MFA acoustic model and English dictionary declare CC BY 4.0 and have repository LICENSE files. sherpa-onnx code is Apache-2.0; MFA code is MIT and is not used. | Archive and contents verified by download. Archive has no license file or per-file attribution, despite README CC BY 4.0. Packaging script also uses separately hosted `lexicon-en-us.txt` (6,305,773 B, SHA-256 `8b67ae549a465eee78f92ecb74644ad90c3c58ce65f19c68baf85878a10ef73a`); its provenance/license is unestablished. Bundled `en.wav` (184,608 B; SHA-256 `148b936b43ce7c546a866e64da059f0458aee2d65e617f16e9d94f06e8d99ed6`) origin/license is unestablished and it is not needed by the adapter. The sherpa-onnx native code imports `onnxruntime.dll` by name; the sherpa-onnx-core wheel supplies a build with that name, but which DLL the loader binds in-process was not tested ([#105 U8](speech-runtime-provenance-evidence.md#unresolved-items-and-restrictions)). The U5 restriction applies to that sherpa-onnx-core build. Archive/word-list/test-audio rights and complete notice compliance need review. |
+| MFA `english-mfa-v3.1.0.tar.bz2`, sherpa-onnx release asset 830329595 | 47,559,669 B; `945eb4c4a7e620c10ec26d85976b8c9a4221c5d739e01260893acecc0fa81f1f` | Upstream MFA acoustic model and English dictionary declare CC BY 4.0 and have repository LICENSE files. sherpa-onnx code is Apache-2.0; MFA code is MIT and is not used. | Archive and contents verified by download. Archive has no license file or per-file attribution, despite README CC BY 4.0. Packaging script also uses separately hosted `lexicon-en-us.txt` (6,305,773 B; upstream release-reported SHA-256 `8b67ae549a465eee78f92ecb74644ad90c3c58ce65f19c68baf85878a10ef73a`; not downloaded); its provenance/license is unestablished. Bundled `en.wav` (184,608 B; SHA-256 `148b936b43ce7c546a866e64da059f0458aee2d65e617f16e9d94f06e8d99ed6`) origin/license is unestablished and it is not needed by the adapter. The sherpa-onnx native code imports `onnxruntime.dll` by name; the sherpa-onnx-core wheel supplies a build with that name, but which DLL the loader binds in-process was not tested ([#105 U8](speech-runtime-provenance-evidence.md#unresolved-items-and-restrictions)). The U5 restriction applies to that sherpa-onnx-core build. Archive/word-list/test-audio rights and complete notice compliance need review. |
 | MFA archive contents | `final.alimdl` 50,106,787 B, `1780c629972e968a2fc4a7808c0076945df62865a0acb6ad09a02feed8d74edf`; `lda.mat` 14,575 B, `096f0a38207a5b58d9f5f36fa64440d26f1de7da9598acfdd7685809f08a9ffc`; `lexicon.txt` 1,104,823 B, `eb38afd9a6fceceb8164463ac7c2d3713ef63eb24e19c9e340b440877ead072a`; `meta.json` 4,294 B, `84cba5f36f0c9dd2d84e4bce4df41f07d3fa3957bd980094f31a433786a28451`; `phones.txt` 650 B, `e3b177d34ccb13730032fb008c48e056b27a2cefadb4af01a9562a74b2433da9`; `README.md` 2,545 B, `6c9559727f3277c05333f21e7b021838d158a19b295e77d2e7a8e5b4450e88ff`; `tree` 468,787 B, `71d2741b42fe55707ca41d908d6157bc94c6171623b156f71274b13ecb6dade7` | MFA CC BY 4.0 applies to upstream acoustic/dictionary components as declared; does not settle all repackaged content. | The v2.0.3 packaging script builds the lexicon from MFA dictionary pronunciations restricted/unioned with keys from the separately hosted word list; pronunciations come from the MFA dictionary. |
 
 For NeMo, ONNX I/O was verified with ONNX Runtime: `audio_signal` float32
@@ -91,6 +100,9 @@ words with zero mismatches, and checked greedy decoding on a 3.8-second speech
 clip, which both precisions decoded correctly. SentencePiece was used only in a
 throwaway environment, not added as a project dependency. A review found and
 corrected a mis-scaled filterbank.
+The adapter currently clamps CTC end times to clip duration with
+`min(end * frame_seconds, len(samples) / 16000)`; this boundary repair needs
+the explicit policy disposition described in the adoption proposal.
 
 The MFA adapter uses the locked sherpa-onnx 2.0.3 `ForcedAligner` API and no
 extra runtime; its native API has no provider/thread controls and is CPU-only.
@@ -217,7 +229,7 @@ speed, and agreement between backends only.
 
 **Table F1. Voice-clip timing, coverage, failures, and speed**
 
-| Backend | Recognized/timed words | Timed fraction | Failed clips | Over-cap | Wall (2 measured passes, s) | RTF |
+| Backend | Recognized/timed words | Timed fraction | Failed clips | Over-cap (NeMo cap 30 s; baseline/MFA cap 120 s) | Wall (2 measured passes, s) | RTF |
 | --- | --- | --- | --- | --- | --- | --- |
 | wav2vec2 baseline | 842/842 | 1.000 | 0 | 0 | 19.16 | 0.0287 |
 | MFA | 842/700 | 0.831 | 20 (13.3%) | 0 | 3.62 | 0.0054 |
@@ -242,17 +254,19 @@ union. Each pair is ordered as median/p90.
 | NeMo INT8 vs MFA | 700 | 60/150 | 110/330 | 0.22 |
 
 NeMo INT8 and FP32 were identical to the shown precision. Agreement is not
-accuracy: NeMo onset agrees closely with the baseline (median 20 ms, matching
-its synthetic onset behavior), while ends differ more (median 60 ms; the
-models use different CTC end-of-spike conventions). MFA spans differ most
-from both, consistent with its full-word spans. This real-audio stage did not
+accuracy: NeMo onset agrees closely with the baseline (median 20 ms), while
+ends differ more (median 60 ms; the models use different CTC end-of-spike
+conventions). MFA spans agree more with the baseline (median IoU 0.61) than
+NeMo's do (0.33); MFA-vs-NeMo agreement is lowest (0.22). The full-word spans
+may explain this pattern, but that remains a hypothesis. This real-audio stage did not
 reveal a NeMo-candidate failure mode missed by the synthetic corpus, but it
 cannot establish accuracy.
 
 **Table F3. Non-speech sound-effect control**
 
-Parakeet returned words for 22 of 60 sound-effect clips (36.7%; 25 words).
-This is a recognizer hallucination rate, not an aligner property.
+Parakeet returned words for 22 of 60 presumed non-speech sound-effect clips
+(36.7%; 25 words). This is recognizer output on presumed non-speech (not
+human-verified), not an aligner property.
 
 | Backend | Timed words | Failed clips |
 | --- | --- | --- |
@@ -262,11 +276,11 @@ This is a recognizer hallucination rate, not an aligner property.
 | MFA | 14/25 (0.56) | 5 of 22 |
 
 The five MFA failures raised `ClipAnalysisError`. In real English voice clips,
-MFA left 16.9% of recognized words untimed and failed 13.3% of clips. This
-reinforces the synthetic invented-name finding, partly through out-of-lexicon
-words and partly through undiagnosed whole-clip native failures. Aggregates
-were approved for publication by the maintainer on 2026-12-06. No transcripts
-or per-clip results are published.
+MFA left 16.9% of recognized words untimed and failed 13.3% of clips. MFA's
+real-audio gaps are consistent with out-of-lexicon words; the 20 whole-clip
+native failures are undiagnosed, and their link to invented names is not
+established. Aggregates were approved for publication by the maintainer on
+2026-12-06. No transcripts or per-clip results are published.
 
 Parakeet-list, memory, non-speech and shared-concurrency evidence also includes
 local runs whose raw outputs are not committed; aggregate JSON remains local.
@@ -305,10 +319,11 @@ local runs whose raw outputs are not committed; aggregate JSON remains local.
 - **Runtime and #97/#110:** Baseline and NeMo use the project's locked ONNX
   Runtime CPU wheel; NeMo therefore does not add a runtime. MFA uses the
   sherpa-onnx bundled runtime and its native API exposes no provider/thread
-  settings. MFA alone could remove the separate ONNX Runtime wheel for the
-  aligner, but it is a **hypothesis** that #97/#110's plain-ORT context judge
-  will keep ONNX Runtime in the application; if so, MFA would not remove the
-  two-runtime situation in practice. The sherpa-onnx native code imports
+  settings. The separate #93 context-model research recommends plain ORT; #97
+  and #110 are dependent implementation/combined-footprint work. Thus MFA alone
+  could remove the separate ONNX Runtime wheel for the aligner, but would not
+  remove ONNX Runtime from the application if the #93 plain-ORT recommendation
+  is adopted. The sherpa-onnx native code imports
   `onnxruntime.dll` by name; the sherpa-onnx-core wheel supplies a build with
   that name, but which DLL the loader binds in-process was not tested
   ([#105 U8](speech-runtime-provenance-evidence.md#unresolved-items-and-restrictions)).
@@ -325,8 +340,10 @@ local runs whose raw outputs are not committed; aggregate JSON remains local.
   baseline.
 - **D46 and precision label:** Any replacement changes aligner identity and
   therefore the stored-results signature under [D46](architecture/decisions.md).
-  Coordinate that signature change with correcting the existing manifest's
-  `int8` label for the FP32 baseline file, based on [U4](speech-runtime-provenance-evidence.md#unresolved-items-and-restrictions).
+   Decide whether to correct the existing manifest's `int8` label for the FP32
+   baseline file, based on [U4](speech-runtime-provenance-evidence.md#unresolved-items-and-restrictions);
+   provenance records this as a maintainer decision deferred to the aligner
+   change.
   Both are for a separately approved adoption step; this research changes
   neither.
 
