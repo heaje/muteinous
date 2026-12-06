@@ -20,11 +20,9 @@ from muteinous.infrastructure.inference.models import ModelStore
 from muteinous.infrastructure.inference.pipeline import (
     build_speech_pipeline,
     plan_speech_analysis,
-    speech_capacities,
 )
 from muteinous.infrastructure.jobs.queue import JobQueue, JobState
 from muteinous.infrastructure.sources.fingerprints import open_stable_source
-from muteinous.infrastructure.sources.scheduled import source_verification_capacities
 from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespace
 from muteinous.plugins.video_games.formats.audio.supported import AUDIO_FORMATS
 from muteinous.plugins.video_games.scanning.job import submit_scan
@@ -99,10 +97,7 @@ def job_crosscheck(
     def original(_provider: str, _source: str, path: Path) -> str | None:
         return None if path.is_dir() else "source root unavailable"
 
-    scan_queue = JobQueue(
-        source_verification_capacities(speech_capacities({"cpu": 1})),
-        lambda _job: None,
-    )
+    scan_queue = JobQueue(lambda _job: None)
     try:
         scan_id = submit_scan(
             scan_queue,
@@ -149,7 +144,7 @@ def job_crosscheck(
         validation_seconds += time.perf_counter() - started
         return result
 
-    queue = JobQueue(speech_capacities({"cpu": args.threads}), validator)
+    queue = JobQueue(validator)
     factory_seconds = 0.0
 
     def pipeline_factory(selected_plan: Any) -> Any:
