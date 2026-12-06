@@ -303,10 +303,19 @@ local runs whose raw outputs are not committed; aggregate JSON remains local.
   words, but does not assess all transcript errors. No human-reference
   real-audio timing is available. Silence/vocal-effort controls show only MFA
   refuses the forced non-speech word list; this is not a complete speech-gate
-  qualification. CPU evidence is limited to this Windows machine; no GPU
-  provider was available, so CPU/GPU agreement and GPU placement are
-  unverified. Memory and speed are the measurements in section 5, not
-  cross-platform guarantees.
+  qualification. NeMo INT8 aligner CPU RTF was about 0.005 per pass with four
+  threads (0.0052 on the real voice clips, 0.0046 on synthetic corpora), versus
+  0.0275 for the baseline on synthetic corpora; this is about 6x faster for
+   those measured workloads. No full-scan aligner timing was measured. The
+   #82 full-run figure is 38,105.991 audio seconds (about 10.6 hours), not
+   8.4 hours, so no 8.4-hour scan-time estimate is stated here. The
+   maintainer's 2026-12-06 reading is that the aligner's device-placement gate
+  is satisfied by verified CPU-only placement on all vendors, making
+  CPU/GPU agreement not applicable to the aligner, not waived. The production
+  construction check must reject non-CPU placement with `PlacementError` on
+  AMD, Intel, and NVIDIA machines. The GPU recognizer path remains required;
+  its vendor qualification stays with #78. Memory and speed are measurements
+  in section 5, not cross-platform guarantees.
 - **Invented names:** Both NeMo variants and baseline timed all synthetic
   invented names. MFA withheld all such timings because its lexicon maps
   unknown words to a generic phone. In the approved local real-audio
@@ -342,32 +351,39 @@ local runs whose raw outputs are not committed; aggregate JSON remains local.
   similar in steady RSS (157.7 vs 151.0 MiB), and all are well below the
   baseline.
 - **D46 and precision label:** Any replacement changes aligner identity and
-  therefore the stored-results signature under [D46](architecture/decisions.md).
-   Decide whether to correct the existing manifest's `int8` label for the FP32
-   baseline file, based on [U4](speech-runtime-provenance-evidence.md#unresolved-items-and-restrictions);
-   provenance records this as a maintainer decision deferred to the aligner
-   change.
-  Both are for a separately approved adoption step; this research changes
-  neither.
+   therefore the stored-results signature under [D46](architecture/decisions.md).
+   The maintainer decided to correct the existing manifest's `int8` label for
+   the FP32 baseline file together with the replacement signature change,
+   coordinating with #82 `PREPARATION_IDENTITY` so saved results are
+   invalidated once. Both changes remain for a separately approved adoption
+   step; this research changes neither.
 
 ## 7. Limitations and open gates
 
-No human-reference timing; Whisper path not measured; GPU unavailable; no
-non-English qualification; long-clip behavior not qualified beyond research
-caps; concurrency tested only on the stated local workload; other platforms
-and hardware untested. MFA history dependence is unexplained. Legal review,
+No human-reference timing; Whisper path not measured; GPU recognizer vendor
+qualification is not complete; no non-English qualification; long-clip
+behavior not qualified beyond research caps; concurrency tested only on the
+stated local workload; other platforms and hardware untested. The CPU-only
+aligner placement gate is satisfied by the maintainer's 2026-12-06 reading,
+not a waiver; the production construction check must reject non-CPU placement
+with `PlacementError` on AMD, Intel, and NVIDIA machines. No full-scan aligner
+timing was measured. MFA history dependence is unexplained. Legal review,
 training-data rights/attribution and required notices remain open. NeMo end
-time policy, long-clip handling, CPU/GPU and other-OS qualification, and
+time policy, long-clip handling, production placement-test coverage,
+recognizer vendor qualification under #78, other-OS qualification, and
 human-reference qualification under #104 require work before adoption.
 
 Maintainer decisions recorded on 2026-12-06 are detailed in the
 [adoption proposal](aligner-adoption-proposal.md#decisions-recorded): the plan
 is accepted, INT8 is the default with FP32 fallback, long audio uses qualified
 overlapping windows or remains unaligned, a versioned end-time correction and
-human-reference validation are required before switching, CPU/GPU and Whisper
-gates are not waived, the baseline precision label is corrected with the
-signature change, local baseline re-export is not authorized, and scope is
-English-only. MFA is not pursued.
+human-reference validation are required before switching, the aligner is
+CPU-only with CPU/GPU agreement not applicable under the maintainer's reading
+(not a waiver), GPU recognizer support is required across AMD, Intel, and
+NVIDIA with vendor qualification under #78, the Whisper gate remains required,
+the baseline precision label is corrected with the signature change, local
+baseline re-export is not authorized, and scope is English-only. MFA is not
+pursued.
 
 Maintainer decisions needed next:
 
@@ -377,9 +393,12 @@ Maintainer decisions needed next:
    legal review; approve any product acquisition/distribution of artifacts.
 3. Give the explicit go-ahead to begin implementation and a separate go-ahead
    for acquisition of `whisper.cpp` and its 574 MB model.
-4. CPU/GPU agreement and the Whisper-path gate remain unwaived and must be
-   tested or explicitly waived before adoption. Human-reference validation is
-   required; only local data and aggregate summaries are permitted.
+4. Complete the Whisper-path check (GPU recognizer followed by CPU aligner);
+   its tool/model acquisition go-ahead remains separate. Complete GPU
+   recognizer vendor qualification under #78. Production aligner placement
+   refusal on non-CPU placement must be tested on AMD, Intel, and NVIDIA
+   machines. Human-reference validation is required; only local data and
+   aggregate summaries are permitted.
 
 ## 8. Reproduction
 

@@ -30,10 +30,9 @@ The maintainer recorded these decisions on 2026-12-06:
    validate by ear on real game audio with a blind listening tool being built
    in `benchmarks/aligner_replacement`. The tool and audio are local-only; only
    aggregate summaries may be recorded.
-6. CPU/GPU agreement and the Whisper-path gate are not waived. Adoption remains
-   blocked until they can be tested or the maintainer records a waiver. The
-   Whisper path also requires the `whisper.cpp` tool and its 574 MB model; a
-   separate go-ahead is required for that download.
+6. The Whisper-path gate is not waived; its qualification is required and
+   needs the `whisper.cpp` tool and its 574 MB model. A separate go-ahead is
+   required for that download.
 7. Correct the baseline manifest precision label together with the replacement
    signature change, so saved results are invalidated once. Follow D46 and
    coordinate with [#82](https://github.com/heaje/muteinous/issues/82)'s
@@ -43,13 +42,27 @@ The maintainer recorded these decisions on 2026-12-06:
 9. The model and every evaluated candidate are English-only. Multilingual
    alignment is out of scope and requires separate model qualification; this
    makes no claim about specific other models.
+10. The application must support AMD, Intel, and NVIDIA GPUs for the GPU
+    recognizer path using Vulkan via `whisper.cpp`. The aligner is CPU-only on
+    all vendors, verified at construction by the existing placement check
+    raising `PlacementError`; it needs no GPU provider or second ONNX Runtime
+    package. The maintainer reads the Nov 27 aligner device-placement gate as
+    satisfied by verified CPU-only placement on all vendors, so aligner
+    CPU/GPU agreement is not applicable. This is a reading, not a waiver.
+    Production placement refusal remains an acceptance check, the Whisper-path
+    check remains required, and recognizer vendor qualification stays with #78.
+    A GPU/DirectML aligner route is not pursued. The claim that ONNX Runtime
+    lacks a vendor-neutral GPU provider comparable to Vulkan, and that
+    DirectML would use a different package, is a hypothesis, not measured.
 
 Still open: whether to accept the adapter's end-time clamp to clip length as a
 documented boundary rule or replace it with D68-strict rejection; notice
 carriage (installer/UI attribution) and independent legal review; approval of
 artifact acquisition/distribution for the product; the separate explicit
-implementation go-ahead; and the Whisper-tool/model acquisition go-ahead. MFA
-is not pursued.
+implementation go-ahead; the Whisper-path qualification; and the Whisper-tool/
+model acquisition go-ahead. GPU waiver question is resolved by the maintainer's
+reading above, not by a waiver. Recognizer-side vendor qualification remains
+with [#78](https://github.com/heaje/muteinous/issues/78). MFA is not pursued.
 
 ## Proposal
 
@@ -81,10 +94,10 @@ research cap.
 | Work | Scope and acceptance checks |
 | --- | --- |
 | **W1. Artifact and store** | Add a pinned manifest entry for the exact separately approved artifact set: `model.int8.onnx`, `tokens.txt`, and `bpe.vocab`; `bpe.model` is optional if the selected implementation needs it. Use the evaluated revision and independently verified expected hashes. Define the application model-store layout and stage/verify/publish behavior consistent with [D144-D145](architecture/decisions.md#d144--require-approved-verified-on-demand-speech-model-downloads-with-offline-reuse). Include complete required license and notice files plus attribution text. Test artifact inventory, revision, hashes, loading, missing/corrupt-file refusal, and offline reuse. Product acquisition/distribution and notice/legal approvals remain open; no downloads or product hosting before their separate approvals. |
-| **W2. Production aligner** | Promote the research module to a production aligner with production naming and no research-only docstrings. Preserve tokenizer and feature-extraction policy versions in aligner identity. Build overlapping long-audio windows with boundary reconciliation and test/qualify them before switching; otherwise leave long clips unaligned. Add and test a versioned end-time correction calibrated on human-reference validation and synthetic truth, with no fabricated intervals under [D68](architecture/decisions.md#d68--validate-word-timings-and-speech-results-without-imposing-perfect-alignment) and [ASR-D01](architecture/decisions.md#approved-issue-54-implementation-decisions-2026-11-29). The clamp (`min(end, clip duration)`) disposition remains open: accept it as a documented boundary rule or use D68-strict rejection. Test ordered words, repeated tokens, unaligned words, errors, supported durations, and all consumers including [#108](https://github.com/heaje/muteinous/issues/108). |
+| **W2. Production aligner** | Promote the research module to a production aligner with production naming and no research-only docstrings. Preserve tokenizer and feature-extraction policy versions in aligner identity. Keep it CPU-only on all vendors; retain a construction-time placement check that raises `PlacementError` for non-CPU placement, and verify this behavior on AMD, Intel, and NVIDIA machines. Build overlapping long-audio windows with boundary reconciliation and test/qualify them before switching; otherwise leave long clips unaligned. Add and test a versioned end-time correction calibrated on human-reference validation and synthetic truth, with no fabricated intervals under [D68](architecture/decisions.md#d68--validate-word-timings-and-speech-results-without-imposing-perfect-alignment) and [ASR-D01](architecture/decisions.md#approved-issue-54-implementation-decisions-2026-11-29). The clamp (`min(end, clip duration)`) disposition remains open: accept it as a documented boundary rule or use D68-strict rejection. Test ordered words, repeated tokens, unaligned words, errors, supported durations, and all consumers including [#108](https://github.com/heaje/muteinous/issues/108). |
 | **W3. Identity, signature, migration** | Under [D46](architecture/decisions.md#d46--track-relevant-speech-analysis-inputs-for-cached-result-validity), bind the aligner identity, model/revision, precision and material tokenizer/feature/end-time policy to the speech-analysis signature. Correct the baseline manifest precision label together with the replacement signature change; coordinate with [#82](https://github.com/heaje/muteinous/issues/82)'s `PREPARATION_IDENTITY` activation so stored speech results are invalidated once. Preserve historical results as historical, do not treat them as valid for the new signature, and require explicit user-requested reanalysis under [D145](architecture/decisions.md#d145--require-explicit-approval-for-speech-model-updates-and-user-initiated-reassessment). Test one-time invalidation, unchanged scan validity, and no automatic reanalysis or installation. |
 | **W4. Licensing and notices** | Update the licensing inventory and actual distribution notices; obtain independent legal review of conversion provenance, training-data licensing, and the required CC-BY attribution/modification statement. Notice carriage (installer/UI attribution) and independent legal review remain open. Complete artifact-specific notices and review before admission or redistribution. |
-| **W5. Qualification gates** | Before changing the default, pass every admission gate in the [Nov 27 supporting-models amendment](architecture/decisions.md#amendment-2026-11-27-supporting-models-and-replaceability): synthetic corpora with per-clip scoring; word-list recall on real audio (kept local and never committed); silence and vocal-effort behavior; device-placement verification with CPU/GPU agreement; memory; and speed. Human-reference timing on real game audio is required before switching; the maintainer will validate by ear using the blind listening tool being built in `benchmarks/aligner_replacement`, local-only, recording only aggregate summaries. Run Parakeet and Whisper paths, qualify concurrency under #82's serial shared-queue/bounded-parallelism design, and test other supported OSes. CPU/GPU agreement and the Whisper gate are not waived: adoption stays blocked until tested or the maintainer records a waiver. Whisper-path testing also requires `whisper.cpp` and its 574 MB model, whose download needs a separate go-ahead. |
+| **W5. Qualification gates** | Before changing the default, pass every admission gate in the [Nov 27 supporting-models amendment](architecture/decisions.md#amendment-2026-11-27-supporting-models-and-replaceability): synthetic corpora with per-clip scoring; word-list recall on real audio (kept local and never committed); silence and vocal-effort behavior; device-placement verification; memory; and speed. For the aligner, the maintainer reads device-placement verification as verified CPU-only placement on every vendor, making CPU/GPU agreement not applicable, not waived. The production placement test must confirm construction refuses non-CPU placement with `PlacementError` on AMD, Intel, and NVIDIA machines. The GPU recognizer path must support all three vendors; vendor qualification remains with [#78](https://github.com/heaje/muteinous/issues/78). Human-reference timing on real game audio is required before switching; the maintainer will validate by ear using the blind listening tool being built in `benchmarks/aligner_replacement`, local-only, recording only aggregate summaries. The Whisper-path check remains required: it runs the GPU recognizer and then the CPU aligner. Qualify concurrency under #82's serial shared-queue/bounded-parallelism design, and test other supported OSes. Whisper-path testing also requires `whisper.cpp` and its 574 MB model, whose download needs a separate go-ahead. |
 | **W6. Rollout and rollback** | Keep the baseline selectable internally until qualification passes. Define a reversible default switch, diagnostics, and recovery path. A local re-export of the original wav2vec2 is not authorized (#105 U1 stance); do not create or host one. Remove the baseline model and close its [#105](https://github.com/heaje/muteinous/issues/105) obligations only after separate approval and legal review. Test rollback without silently reinterpreting cached timings; baseline removal has its own approved scope. |
 
 ## Decisions and remaining questions
@@ -96,10 +109,10 @@ research cap.
 | Long audio | Overlapping windows and boundary reconciliation, built and qualified before switching; if not qualified, leave long clips unaligned. No audiobook support is authorized; speech segmentation is a separate pipeline design and the audiobook PoC remains on hold. |
 | End-time policy | Versioned, tested correction before switching, calibrated with human-reference validation and synthetic truth; no fabricated intervals. Include policy in D46 aligner identity and check #108 consumers. Whether the current clamp is accepted as a documented boundary rule or replaced by D68-strict rejection remains open. |
 | Human-reference validation | Required before switching; maintainer validation by ear on real game audio using the local-only blind listening tool; only aggregate summaries may be recorded. |
-| CPU/GPU agreement and Whisper-path gates | Not waived; adoption blocked until tested or explicitly waived. Whisper testing requires `whisper.cpp` and a 574 MB model; its download needs separate go-ahead. |
 | Baseline precision label | Correct with the replacement signature change, coordinate with #82 `PREPARATION_IDENTITY`, and invalidate saved results once. |
 | Local re-export of baseline | Not authorized; #105 U1 stance remains. |
 | Language scope | English-only model and evaluated candidates; multilingual alignment is out of scope and needs separate model qualification. |
+| GPU product and aligner placement | Application GPU recognizer support is required for AMD, Intel, and NVIDIA via Vulkan/`whisper.cpp`; recognizer qualification remains with #78. The aligner is CPU-only; the existing construction check raises `PlacementError` for non-CPU placement. The maintainer reads the aligner device-placement gate as satisfied by this verified CPU-only placement on all vendors; CPU/GPU agreement is not applicable, not waived. W2/W5 require testing production placement refusal on each vendor. GPU/DirectML for the aligner is not pursued; the provider/package statement is a hypothesis, not measured. |
 | Notice carriage and legal review | Open: installer/UI attribution and independent legal review. |
 | Artifact acquisition/distribution | Product acquisition/distribution approval remains open. |
 | MFA | Not pursued. |
@@ -121,7 +134,9 @@ research cap.
 
 - The real-audio measurements compare backends without reference timings; none establishes accuracy or downstream censorship quality.
 - End-time policy, long-clip handling and tokenizer/feature policy maintenance can alter stored results and consumer behavior.
-- CPU results do not establish GPU placement/agreement or other-platform behavior.
+- CPU aligner evidence does not establish GPU recognizer behavior; vendor
+  qualification remains with #78. Production CPU-only placement refusal must
+  be verified on AMD, Intel, and NVIDIA machines.
 - CC-BY-4.0 on the converted artifact does not resolve training-data licensing, complete attribution carriage, or legal suitability.
 - Keeping the baseline selectable carries its existing #105 obligations until its separate resolution.
 
@@ -142,10 +157,15 @@ time under the [decision-coverage update rules](architecture/decision-coverage.m
 - [x] Require overlapping long-audio windows with boundary reconciliation, qualified before switching; otherwise leave long clips unaligned.
 - [x] Require a versioned, tested end-time correction before switching, calibrated with human-reference validation and synthetic truth and bound into D46 identity; do not fabricate intervals.
 - [x] Require human-reference validation before switching, by-ear on real game audio using the local-only blind listening tool; record only aggregate summaries.
-- [x] Do not waive CPU/GPU agreement or the Whisper-path gate.
+- [x] Require aligner construction to reject non-CPU placement with `PlacementError` on AMD, Intel, and NVIDIA machines; the maintainer reads the aligner device-placement gate as satisfied by verified CPU-only placement, so CPU/GPU agreement is not applicable, not waived.
+- [x] Require GPU recognizer support for AMD, Intel, and NVIDIA; vendor qualification remains with #78.
+- [x] Keep the Whisper-path check required: GPU recognizer followed by CPU aligner.
 - [x] Correct the baseline manifest precision label with the replacement signature change, coordinated with #82 `PREPARATION_IDENTITY`, to invalidate results once.
 - [x] Do not locally re-export the original wav2vec2; retain #105 U1.
 - [x] Limit the model and evaluated candidates to English; multilingual alignment is out of scope and needs separate qualification.
+- [x] Require the GPU recognizer path to support AMD, Intel, and NVIDIA via Vulkan/`whisper.cpp`; retain recognizer vendor qualification with #78.
+- [x] Treat the aligner's verified CPU-only placement as satisfying its device-placement gate by the maintainer's reading, not a waiver; require production construction to reject non-CPU placement with `PlacementError` on every vendor.
+- [x] Do not pursue a GPU/DirectML aligner route; the ONNX Runtime provider/package rationale is a hypothesis, not measured.
 - [x] Do not pursue MFA.
 - [ ] Decide whether the adapter's end-time clamp is an accepted documented boundary rule or must be replaced by D68-strict rejection.
 - [ ] Decide notice carriage (installer/UI attribution) and complete independent legal review.
