@@ -59,9 +59,9 @@ For each occurrence the worker opens and reads a stable source, recomputes its f
 
 The bounded D77–D86 retry contract is not applicable yet: no matching/filtering stage determines that an unaligned word requires censorship, and there is no matching or filtering behavior here.
 
-## Throughput evaluation and proposal
+## Throughput evaluation and approved decisions
 
-The coordinator remains sequential within each speech job, and the shared queue runs one speech job at a time. Issue #82 throughput measurements and a non-adopted design proposal are recorded in the [speech-throughput evaluation](speech-throughput-evaluation.md). No concurrency optimization, default, or resource-policy change is implemented or approved.
+Current behavior: the coordinator remains sequential within each speech job, and the shared queue runs one speech job at a time; speech plans reserve `cpu` and `speech` (plus `gpu` for GPU plans), one slot each. Issue #82 throughput measurements are recorded in the [speech-throughput evaluation](speech-throughput-evaluation.md). The resulting design decisions are recorded and approved through the [decision-log amendment](architecture/decisions.md#amendment-2026-12-05-speech-analysis-throughput-resource-declaration-and-preparation-identity): a shared recognizer and aligner with bounded in-job workers, weighted `cpu` reservation, a shared `source-io` limiter, a faster resampler with a new preparation identity version, and persisted worker and thread limits. None of this is implemented, and no concurrency optimization, default or resource-policy change is in effect.
 
 ## Scope and non-goals
 
