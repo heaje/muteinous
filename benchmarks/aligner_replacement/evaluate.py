@@ -1695,6 +1695,8 @@ def main() -> None:
         parser.error(
             "--root is real-audio mode and cannot be combined with --synthetic"
         )
+    if args.sample < 1:
+        parser.error("--sample must be at least 1")
     import onnxruntime
 
     if args.memory_worker_backend:
