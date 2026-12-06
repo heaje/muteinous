@@ -208,13 +208,13 @@ clip.
 
 The `analyze_occurrence` harness wraps the full occurrence body—source read and
 verification, preparation, and analysis—in a try block; its `except Exception`
-records a `failed` assessment. The production speech job instead catches
-`ValueError` and `UnsupportedFormat`, `MalformedFormat`, `UnstableSourceError`,
-or `OSError` around source reading and preparation. `ClipAnalysisError` is
-handled inside `analyze_clip`; other exceptions from `analyze_clip` (for example,
-a `ValueError` raised by the wav2vec2 aligner) are not caught by the job and can
-fail it. Therefore, harness `failed` counts cannot detect that production
-exception-handling gap.
+records a `failed` assessment. The production speech job catches `ValueError`
+and `UnsupportedFormat`, `MalformedFormat`, `UnstableSourceError`, or `OSError`
+around source reading and preparation. `ClipAnalysisError` is handled inside
+`analyze_clip`. The wav2vec2 frame-stride error was fixed in PR #114: the aligner
+now raises `ClipAnalysisError`, allowing the per-clip failed result to be
+recorded. The harness's `failed` counts could not detect the original production
+gap, and that condition was not reached in any retained run.
 
 ## Controlled concurrent calls
 
