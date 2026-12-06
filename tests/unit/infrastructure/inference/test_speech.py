@@ -113,6 +113,61 @@ def test_wav2vec2_inference_error_is_clip_scoped(tmp_path: Path) -> None:
 
 
 @pytest.mark.portable
+def test_wav2vec2_frame_stride_mismatch_fails_only_that_clip(tmp_path: Path) -> None:
+    from muteinous.core.speech.analysis import (
+        SpeechAssessmentKind,
+        SpeechPipeline,
+        analyze_clip,
+    )
+    from muteinous.core.speech.stages import Identity, Recognition
+    from muteinous.models.segment import SegmentKey
+
+    class Recognizer:
+        identity: Identity = {"recognizer": "test"}
+        max_clip_seconds = 2.0
+
+        def recognize(self, samples: object, cancelled: object) -> Recognition:
+            return Recognition("h", ("h",))
+
+    class Gate:
+        identity: Identity = {"gate": "test"}
+
+        def has_speech(self, samples: object) -> bool:
+            return True
+
+    vocab = {"<pad>": 0, "h": 1}
+    # One second of audio expects 49 frames; 40 is off by more than one.
+    bad = Wav2Vec2Aligner(
+        _resolved(tmp_path, vocab),
+        threads=1,
+        session_factory=lambda *_a, **_k: FakeSession(np.zeros((40, 2))),
+    )
+    good = Wav2Vec2Aligner(
+        _resolved(tmp_path, vocab),
+        threads=1,
+        session_factory=lambda *_a, **_k: FakeSession(np.zeros((49, 2))),
+    )
+    samples = np.ones(16000, dtype=np.float32)
+    with pytest.raises(ClipAnalysisError):
+        bad.align(samples, ("h",), lambda: False)
+
+    outcomes = []
+    for aligner in (bad, good):
+        pipeline = SpeechPipeline.create(Recognizer(), aligner, Gate())
+        outcomes.append(
+            analyze_clip(
+                SegmentKey("content", "ast:x"), samples, 1.0, pipeline, lambda: False
+            )
+        )
+    (failed, no_result), (completed, result) = outcomes
+    assert failed.kind == SpeechAssessmentKind.FAILED
+    assert failed.detail and "frame stride" in failed.detail
+    assert no_result is None
+    assert completed.kind == SpeechAssessmentKind.SPEECH_RECOGNIZED
+    assert result is not None
+
+
+@pytest.mark.portable
 def test_wav2vec2_too_short_input_leaves_words_unaligned(tmp_path: Path) -> None:
     session = FakeSession(np.zeros((1, 2)))
     aligner = Wav2Vec2Aligner(
