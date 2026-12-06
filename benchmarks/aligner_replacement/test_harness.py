@@ -88,6 +88,45 @@ class MetricsTests(unittest.TestCase):
         self.assertEqual(succeeded[0]["words"][0]["text"], "third")
         self.assertEqual(succeeded[0]["words"][0]["start"], 0.1)
 
+    def test_ground_truth_over_cap_rows_preserve_later_clip_pairing(self) -> None:
+        class FakeAligner:
+            max_clip_seconds = 0.5
+
+            def align(
+                self, samples: np.ndarray, words: tuple[str, ...], cancelled: object
+            ):
+                return (WordTiming(words[0], 0.1, 0.2),)
+
+        evaluator = Evaluator.__new__(Evaluator)
+        evaluator.aligners = {"fake": FakeAligner()}
+        with patch(
+            "evaluate.load_wav",
+            side_effect=[
+                (np.array([1], dtype=np.float32), 1.0),
+                (np.array([2], dtype=np.float32), 0.25),
+            ],
+        ):
+            over_cap, _ = evaluator.clip(
+                Path("ordinal-1.wav"),
+                "speech",
+                ("first", "second"),
+                [{"text": "first"}, {"text": "second"}],
+                1,
+            )
+            following, _ = evaluator.clip(
+                Path("ordinal-2.wav"),
+                "speech",
+                ("third",),
+                [{"text": "third"}],
+                1,
+            )
+        self.assertEqual(over_cap[0]["status"], "over_cap")
+        self.assertEqual(len(over_cap[0]["words"]), 2)
+        self.assertEqual(over_cap[0]["words"][1]["text"], "second")
+        self.assertIsNone(over_cap[0]["words"][1]["start"])
+        self.assertEqual(following[0]["words"][0]["text"], "third")
+        self.assertEqual(following[0]["words"][0]["start"], 0.1)
+
     def test_parakeet_words_match_after_case_punctuation_normalization(self) -> None:
         self.assertEqual(normalize_word("HELLO, world!"), "helloworld")
         result = ordinal_word_matches(
@@ -267,6 +306,29 @@ class MetricsTests(unittest.TestCase):
             "raw.jsonl",
             "--aggregate-out",
             "aggregate.json",
+        ]
+        with patch("sys.argv", arguments):
+            with self.assertRaises(SystemExit) as raised:
+                main()
+        self.assertEqual(raised.exception.code, 2)
+
+    def test_sample_must_be_positive(self) -> None:
+        arguments = [
+            "evaluate.py",
+            "--root",
+            "real",
+            "--models-root",
+            "models",
+            "--mfa-dir",
+            "mfa",
+            "--nemo-dir",
+            "nemo",
+            "--raw",
+            "raw.jsonl",
+            "--aggregate-out",
+            "aggregate.json",
+            "--sample",
+            "0",
         ]
         with patch("sys.argv", arguments):
             with self.assertRaises(SystemExit) as raised:

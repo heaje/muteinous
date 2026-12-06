@@ -124,22 +124,12 @@ def test_sine_tone_has_expected_frame_count_and_energy_near_its_slaney_band() ->
         range(80),
         key=lambda band: abs(edges[band + 1] - frequency),
     )
-    center = sample_count // 2
-    frame = samples[center - 200 : center + 200] * np.hanning(400)
-    spectrum = np.square(np.abs(np.fft.rfft(frame, n=512)))
-    fft_frequencies = np.linspace(0.0, 8000.0, 257)
-    band_energy = []
-    for band in range(80):
-        low, center_hz, high = edges[band : band + 3]
-        weights = np.maximum(
-            0.0,
-            np.minimum(
-                (fft_frequencies - low) / (center_hz - low),
-                (high - fft_frequencies) / (high - center_hz),
-            ),
-        )
-        band_energy.append(float(np.sum(weights * spectrum)))
-    assert band_energy[expected_band] >= 0.9 * max(band_energy)
+    tone_center_frame = frame_count // 2
+    central_tone_features = features[
+        0, :, tone_center_frame - 10 : tone_center_frame + 10
+    ]
+    observed_band = int(np.argmax(central_tone_features.mean(axis=1)))
+    assert abs(observed_band - expected_band) <= 1
 
 
 def test_slaney_filterbank_matches_independent_reference() -> None:

@@ -63,16 +63,17 @@ allows no hosted or self-converted model for now.
 
 Sizes and SHA-256 values below are verified by download unless marked
 otherwise. "Declared" licenses are evidence, not legal clearance. The
-baseline ONNX hash and FP32 finding are documented in [#105 evidence](speech-runtime-provenance-evidence.md#pinned-identity-manifest-versus-recomputed)
-and its [U4 finding](speech-runtime-provenance-evidence.md#unresolved-items-and-restrictions).
+baseline ONNX hash and FP32 finding are documented in [#105 evidence](speech-runtime-provenance-evidence.md#pinned-identity-manifest-versus-recomputed).
+[#105 F1 establishes this exact file is FP32](speech-runtime-provenance-evidence.md#static-onnx-parse-of-the-pinned-modelonnx),
+and U4 records the manifest label discrepancy.
 
 | Candidate/artifact and revision | Size; SHA-256 | License and notices | Evidence status and remaining obligations |
 | --- | --- | --- | --- |
-| Baseline `onnx-community/wav2vec2-base-960h-ONNX` ONNX `model.onnx`, `729c1a6730fb549c20a1c73a3d3f96f11020225e` | 377,911,891 B; `00b7cc69516c1ab63c429e63a2b543e4d42bb77441ec5b98ee935de175b00de1` | Converted repository has no license declaration/file. README says automatically converted from `facebook/wav2vec2-base-960h` using the conversion Space. Source card at `22aad52d435eb6dbaf354bdad9b0da84ce7d6156` declares Apache-2.0; source tree has safetensors/PyTorch, no official ONNX. | Bytes/hash verified; conversion provenance and converted-weight rights unresolved. Manifest says `int8`, but #105 U4 establishes this exact file is FP32. Do not infer that source-model Apache metadata clears converted weights. |
+| Baseline `onnx-community/wav2vec2-base-960h-ONNX` ONNX `model.onnx`, `729c1a6730fb549c20a1c73a3d3f96f11020225e` | 377,911,891 B; `00b7cc69516c1ab63c429e63a2b543e4d42bb77441ec5b98ee935de175b00de1` | Converted repository has no license declaration/file. README says automatically converted from `facebook/wav2vec2-base-960h` using the conversion Space. Source card at `22aad52d435eb6dbaf354bdad9b0da84ce7d6156` declares Apache-2.0; source tree has safetensors/PyTorch, no official ONNX. | Bytes/hash verified; conversion provenance and converted-weight rights unresolved. #105 F1 establishes this exact file is FP32; U4 records the manifest label discrepancy (`int8`). Do not infer that source-model Apache metadata clears converted weights. |
 | NeMo FP32 `branchkit/nemo-ctc-en-conformer-small-onnx`, `model.onnx`, revision `4b77ce39fd7da7f1c6ea3418f97c20a4306b2145` | 60,136,330 B; `1088fc73ce8bd7dc39ccd72e36693bb574c47959fb5b60c930596f9daa255fbb` | BranchKit and NVIDIA source declare CC BY 4.0. NVIDIA source: `nvidia/stt_en_conformer_ctc_small` revision `e5b9941cc1b0b8a08c29b31a111c674f3040a80f`; `.nemo` SHA-256 `f9af79844c7160b3668f373cd62dbf28b69df0e2e441c3b5e0f20159dd8c7088`. | Files verified against HF LFS metadata/card. BranchKit documents NeMo 2.1.0 `EncDecCTCModelBPE.export()`, metadata additions and no retraining. Carry NVIDIA attribution, modification statement and license. Legal review, including training-data licensing, remains open. |
 | NeMo INT8, same revision, `model.int8.onnx` | 27,419,471 B; `06828c7bc831e3d1be3a9c4aedcfd82d947e70e536dd2b01eb4e06712b462b86` | Same CC BY 4.0 source and notice obligations as FP32. README says dynamic ONNX Runtime quantization of MatMul weights to QUInt8; weights were not retrained. | Download/hash verified; measurements below closely match FP32. Same legal gates apply. |
 | NeMo supporting files, same revision | `tokens.txt`: 11,611 B, `1adce7866285e6a4aac6208b120d5b8e4302b7cae5f2ae541c343097773fd988`; `bpe.model`: 260,411 B, `d9b04033136c5d0413047fe94d2f0ab6cb088d292014bb076ee1700bdac545a9`; `bpe.vocab`: 26,947 B, `13d12e8b0fce5ad809774f53ddefb949b0b367b7217ec2e9875d32570030a095`; `README.md`: 2,730 B, `4b851fabc3430be1953de18dd82615deeb68a43d1f86ca61241b60e548612c8d` | As above. | Download/hash verified. NVIDIA `.nemo` tokenizer.model is byte-identical to `bpe.model`. Its config documents 80-band, 16 kHz log-mel input and unigram 1024-piece SentencePiece. Training data listed by NVIDIA includes LibriSpeech, Fisher, Switchboard-1, WSJ, NSC, VCTK, VoxPopuli, Europarl-ASR, MLS and Common Voice 7; data licensing is not assessed. |
-| MFA `english-mfa-v3.1.0.tar.bz2`, sherpa-onnx release asset 830329595 | 47,559,669 B; `945eb4c4a7e620c10ec26d85976b8c9a4221c5d739e01260893acecc0fa81f1f` | Upstream MFA acoustic model and English dictionary declare CC BY 4.0 and have repository LICENSE files. sherpa-onnx code is Apache-2.0; MFA code is MIT and is not used. | Archive and contents verified by download. Archive has no license file or per-file attribution, despite README CC BY 4.0. Packaging script also uses separately hosted `lexicon-en-us.txt` (6,305,773 B, SHA-256 `8b67ae549a465eee78f92ecb74644ad90c3c58ce65f19c68baf85878a10ef73a`); its provenance/license is unestablished. Bundled `en.wav` (184,608 B; SHA-256 `148b936b43ce7c546a866e64da059f0458aee2d65e617f16e9d94f06e8d99ed6`) origin/license is unestablished and it is not needed by the adapter. Native path loads the `sherpa-onnx-core` ONNX Runtime build, development-use-only pending notices under [#105 U5](speech-runtime-provenance-evidence.md#unresolved-items-and-restrictions). Archive/word-list/test-audio rights and complete notice compliance need review. |
+| MFA `english-mfa-v3.1.0.tar.bz2`, sherpa-onnx release asset 830329595 | 47,559,669 B; `945eb4c4a7e620c10ec26d85976b8c9a4221c5d739e01260893acecc0fa81f1f` | Upstream MFA acoustic model and English dictionary declare CC BY 4.0 and have repository LICENSE files. sherpa-onnx code is Apache-2.0; MFA code is MIT and is not used. | Archive and contents verified by download. Archive has no license file or per-file attribution, despite README CC BY 4.0. Packaging script also uses separately hosted `lexicon-en-us.txt` (6,305,773 B, SHA-256 `8b67ae549a465eee78f92ecb74644ad90c3c58ce65f19c68baf85878a10ef73a`); its provenance/license is unestablished. Bundled `en.wav` (184,608 B; SHA-256 `148b936b43ce7c546a866e64da059f0458aee2d65e617f16e9d94f06e8d99ed6`) origin/license is unestablished and it is not needed by the adapter. The sherpa-onnx native code imports `onnxruntime.dll` by name; the sherpa-onnx-core wheel supplies a build with that name, but which DLL the loader binds in-process was not tested ([#105 U8](speech-runtime-provenance-evidence.md#unresolved-items-and-restrictions)). The U5 restriction applies to that sherpa-onnx-core build. Archive/word-list/test-audio rights and complete notice compliance need review. |
 | MFA archive contents | `final.alimdl` 50,106,787 B, `1780c629972e968a2fc4a7808c0076945df62865a0acb6ad09a02feed8d74edf`; `lda.mat` 14,575 B, `096f0a38207a5b58d9f5f36fa64440d26f1de7da9598acfdd7685809f08a9ffc`; `lexicon.txt` 1,104,823 B, `eb38afd9a6fceceb8164463ac7c2d3713ef63eb24e19c9e340b440877ead072a`; `meta.json` 4,294 B, `84cba5f36f0c9dd2d84e4bce4df41f07d3fa3957bd980094f31a433786a28451`; `phones.txt` 650 B, `e3b177d34ccb13730032fb008c48e056b27a2cefadb4af01a9562a74b2433da9`; `README.md` 2,545 B, `6c9559727f3277c05333f21e7b021838d158a19b295e77d2e7a8e5b4450e88ff`; `tree` 468,787 B, `71d2741b42fe55707ca41d908d6157bc94c6171623b156f71274b13ecb6dade7` | MFA CC BY 4.0 applies to upstream acoustic/dictionary components as declared; does not settle all repackaged content. | The v2.0.3 packaging script builds the lexicon from MFA dictionary pronunciations restricted/unioned with keys from the separately hosted word list; pronunciations come from the MFA dictionary. |
 
 For NeMo, ONNX I/O was verified with ONNX Runtime: `audio_signal` float32
@@ -150,8 +151,8 @@ alignment ends at the last emitted frame, as with the baseline mechanism.
 **B. Parakeet word lists.** Parakeet recognized 1,118/1,278 words exactly
 (accuracy 0.8748, WER 0.1401, substitutions/deletions/insertions 160/0/19).
 On exactly matched words, Parakeet-word-list metrics closely track Table A.
-Largest observed differences include NeMo onset p99 at 149 vs 140 ms and NeMo
-end bias at -108.5/-110 vs -104 ms (FP32/INT8). Other values: baseline onset
+Largest observed differences include NeMo FP32/INT8 onset p99 at 149/149 vs
+140 ms and NeMo end bias at -108.5/-110 vs -104 ms (FP32/INT8). Other values: baseline onset
 absolute error 20/69/110 and end bias -56 ms; MFA matched-word coverage 0.970,
 onset 19/27/36, end 9/20/40. Whisper/whisper.cpp was
 not measured; engine independence follows the Aligner contract, not a Whisper
@@ -200,6 +201,9 @@ A local real-audio stage was run. Per-clip data stays local, and aggregate
 figures are withheld pending maintainer approval to publish them, as required
 by Issue #116. Qualitatively it did not contradict synthetic findings. No
 human-reference timing exists (see [#104](https://github.com/heaje/muteinous/issues/104)).
+Parakeet-list, memory, hallucination-control and shared-concurrency figures
+come from local runs whose raw outputs are not committed; aggregate JSON is
+kept locally.
 
 ## 6. Findings against Issue #116 questions
 
@@ -234,9 +238,11 @@ human-reference timing exists (see [#104](https://github.com/heaje/muteinous/iss
   settings. MFA alone could remove the separate ONNX Runtime wheel for the
   aligner, but it is a **hypothesis** that #97/#110's plain-ORT context judge
   will keep ONNX Runtime in the application; if so, MFA would not remove the
-  two-runtime situation in practice. MFA's native path loads the
-  `sherpa-onnx-core` ONNX Runtime build, development-use-only pending notices
-  under [#105 U5](speech-runtime-provenance-evidence.md#unresolved-items-and-restrictions).
+  two-runtime situation in practice. The sherpa-onnx native code imports
+  `onnxruntime.dll` by name; the sherpa-onnx-core wheel supplies a build with
+  that name, but which DLL the loader binds in-process was not tested
+  ([#105 U8](speech-runtime-provenance-evidence.md#unresolved-items-and-restrictions)).
+  The U5 restriction applies to that sherpa-onnx-core build.
   The sherpa and ONNX Runtime Windows
   builds' provenance/notices and co-process loader behavior have separate
   unresolved gates in [#105 evidence](speech-runtime-provenance-evidence.md#the-two-onnx-runtime-builds).
