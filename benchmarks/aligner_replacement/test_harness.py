@@ -11,6 +11,7 @@ import numpy as np
 from evaluate import (
     _recognized_words_in_lexicon,
     backend_views,
+    call_order_difference_summary,
     compare_repeat_rows,
     hallucination_control_audio,
     iou,
@@ -117,6 +118,19 @@ class MetricsTests(unittest.TestCase):
         self.assertAlmostEqual(result["absolute_onset_difference"]["median_ms"], 10.0)
         self.assertAlmostEqual(result["absolute_end_difference"]["median_ms"], 20.0)
         self.assertNotIn("private", json.dumps(result))
+
+    def test_call_order_summary_maps_clip_ordinals_to_call_positions(self) -> None:
+        baseline = [
+            [{"start": 0.0, "end": 0.2}],
+            [{"start": 0.0, "end": 0.2}],
+        ]
+        candidate = [
+            [{"start": 0.01, "end": 0.2}],
+            [{"start": 0.0, "end": 0.2}],
+        ]
+        result = call_order_difference_summary(baseline, candidate, [2, 1])
+        self.assertEqual(result["differing_clip_ordinals"], [1])
+        self.assertEqual(result["differing_candidate_call_ordinals"], [2])
 
     def test_percentile_onset_error_and_iou(self) -> None:
         self.assertEqual(percentile([4, 1, 3, 2], 0.5), 2)
