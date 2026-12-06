@@ -40,6 +40,30 @@ JSON and Markdown file. Its allow-list and privacy check are deliberately
 narrow backstops, not comprehensive scanners. Inspect published aggregates
 before release.
 
+## Blind listening exercise
+
+The local listening tool compares word cuts from the `wav2vec2` baseline,
+`nemo_int8`, and MFA. It scans the supplied WAV root read-only, selects clips
+with at least three Parakeet words and duration no greater than 25 seconds,
+then creates seeded word-cut items outside the repository:
+
+```powershell
+.venv\Scripts\python.exe benchmarks\aligner_replacement\listen.py prepare --root <WAV root> --sample 40 --seed 1 --words-per-clip 2 --out <outside-repo>\listening --models-root <models> --mfa-dir <mfa> --nemo-dir <nemo>
+.venv\Scripts\python.exe benchmarks\aligner_replacement\listen.py summarize --out <outside-repo>\listening
+```
+
+Each item includes the original and the available blind versions. The short
+5 ms fades at the start and end of each muted span reduce clicks. The listening
+sheet identifies the target word and nearby context; listen to the original
+first, then rate each version as `good`, `early`, `late`, `clipped`, `too wide`,
+or `missed`. Save the filled CSV before running `summarize`. MFA-unavailable
+timings are identified on the sheet. `key.json` maps blind labels to backend
+names and is not part of the listening sheet; keep it private until ratings
+are complete. The aggregate-only summary is marked local-only and must not be
+published without maintainer approval. No human-reference timing is inferred
+from these ratings; a human-reference check is required before any adoption.
+Keep audio, transcripts, key, and all listening outputs outside the repository.
+
 ## Additional local measurements
 
 The evaluator also supports `--parakeet-transcript` to score recognizer words,

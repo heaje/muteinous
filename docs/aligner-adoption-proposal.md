@@ -1,19 +1,64 @@
-# Draft proposal: NeMo INT8 aligner adoption
+# NeMo INT8 aligner adoption plan
 
 ## Status
 
-Draft for maintainer decision; explicit approval is required before any
-implementation or adoption work. Nothing in this proposal changes code, the
-model manifest, dependency set, or analysis signature. Research evidence is in
-the [aligner replacement evaluation](aligner-replacement-evaluation.md).
+Accepted as the plan on 2026-12-06. This acceptance is not an implementation
+go-ahead: no implementation work starts until a separate explicit go-ahead.
+The qualification and open approval gates below must be met before switching.
+Nothing in this proposal changes code, the model manifest, dependency set, or
+analysis signature. Research evidence is in the
+[aligner replacement evaluation](aligner-replacement-evaluation.md).
+
+## Decisions recorded
+
+The maintainer recorded these decisions on 2026-12-06:
+
+1. Accept this proposal as the plan, but do not start implementation until a
+   separate explicit go-ahead.
+2. Use INT8 as the default candidate and document FP32 as the fallback.
+3. For long audio, use overlapping windows with boundary reconciliation. Build
+   and test windowing before the application switches. If windowing cannot be
+   qualified, leave long clips unaligned rather than guessing. The maintainer
+   expects hours-long audiobooks and movie audio tracks later; segmenting those
+   into speech segments is a separate pipeline design. The audiobook PoC
+   remains on hold, and this decision authorizes no audiobook support.
+4. Add a versioned, tested end-time correction before switching. It must
+   satisfy D68 and ASR-D01: do not fabricate intervals. Calibrate it using
+   human-reference validation and synthetic truth; include it in aligner
+   identity under D46 and check consumers including [#108](https://github.com/heaje/muteinous/issues/108).
+5. Require human-reference validation before switching. The maintainer will
+   validate by ear on real game audio with a blind listening tool being built
+   in `benchmarks/aligner_replacement`. The tool and audio are local-only; only
+   aggregate summaries may be recorded.
+6. CPU/GPU agreement and the Whisper-path gate are not waived. Adoption remains
+   blocked until they can be tested or the maintainer records a waiver. The
+   Whisper path also requires the `whisper.cpp` tool and its 574 MB model; a
+   separate go-ahead is required for that download.
+7. Correct the baseline manifest precision label together with the replacement
+   signature change, so saved results are invalidated once. Follow D46 and
+   coordinate with [#82](https://github.com/heaje/muteinous/issues/82)'s
+   `PREPARATION_IDENTITY`.
+8. A local re-export of the original wav2vec2 is not authorized; retain the
+   #105 U1 stance.
+9. The model and every evaluated candidate are English-only. Multilingual
+   alignment is out of scope and requires separate model qualification; this
+   makes no claim about specific other models.
+
+Still open: whether to accept the adapter's end-time clamp to clip length as a
+documented boundary rule or replace it with D68-strict rejection; notice
+carriage (installer/UI attribution) and independent legal review; approval of
+artifact acquisition/distribution for the product; the separate explicit
+implementation go-ahead; and the Whisper-tool/model acquisition go-ahead. MFA
+is not pursued.
 
 ## Proposal
 
-If approved, replace the production aligner default with BranchKit's NeMo
+When separately authorized and qualified, replace the production aligner
+default with BranchKit's NeMo
 Conformer-CTC small INT8 conversion, revision
 `4b77ce39fd7da7f1c6ea3418f97c20a4306b2145`, declared CC-BY-4.0 (not legal
-clearance). Keep the FP32 conversion as the documented fallback. This is a proposal, not approval to
-download, host, distribute, or activate either artifact.
+clearance). Keep the FP32 conversion as the documented fallback. This plan is
+not approval to download, host, distribute, or activate either artifact.
 
 The evidence favors INT8 as the candidate: it timed every word in the
 synthetic corpora, including invented names; onset error was comparable to the
@@ -31,28 +76,33 @@ differ under the models' CTC conventions. The evaluation also documents MFA's
 real/synthetic coverage problems and the candidate's present 30-second
 research cap.
 
-## Work packages if approved
+## Work packages after explicit go-ahead
 
 | Work | Scope and acceptance checks |
 | --- | --- |
-| **W1. Artifact and store** | Add a pinned manifest entry for the exact approved artifact set: `model.int8.onnx`, `tokens.txt`, and `bpe.vocab`; `bpe.model` is optional if the selected implementation needs it. Use the evaluated revision and independently verified expected hashes. Define the application model-store layout and stage/verify/publish behavior consistent with [D144-D145](architecture/decisions.md#d144--require-approved-verified-on-demand-speech-model-downloads-with-offline-reuse). Include the complete required license and notice files plus attribution text. Acceptance: artifact inventory, revision, hashes, loading, missing/corrupt-file refusal, and offline reuse are tested; the bundle's notices and attribution are reviewed against the exact packaged set. No downloads or product hosting before explicit approval of that separate scope. |
-| **W2. Production aligner** | Promote the research module to a production aligner with production naming and no research-only docstrings. Preserve tokenizer and feature-extraction policy versions in aligner identity. Resolve the long-clip policy: window clips over 30 seconds with overlap and validated boundary reconciliation, or refuse/fallback under a documented policy; no choice is made here. Resolve end-time policy: preserve the raw CTC end convention, subject to D68, or use documented calibration/extension. Reconcile the current adapter end-time clamp (`min(end, clip duration)`) with [D68](architecture/decisions.md#d68--validate-word-timings-and-speech-results-without-imposing-perfect-alignment) and [ASR-D01](architecture/decisions.md#approved-issue-54-implementation-decisions-2026-11-29): reject or leave unaligned out-of-bounds timings rather than silently clamp, or have the maintainer explicitly accept a documented boundary-quantization rule. Test ordered words, repeated tokens, unaligned words, errors, supported durations, and all consumers including [#108](https://github.com/heaje/muteinous/issues/108). |
-| **W3. Identity, signature, migration** | Under [D46](architecture/decisions.md#d46--track-relevant-speech-analysis-inputs-for-cached-result-validity), bind the aligner identity, model/revision, precision and material tokenizer/feature/end-time policy to the speech-analysis signature. Decide whether to correct the baseline manifest precision label (provenance evidence records this as a maintainer decision deferred to the aligner change). Coordinate with [#82](https://github.com/heaje/muteinous/issues/82)'s approved `PREPARATION_IDENTITY` activation so stored speech results are invalidated once, not repeatedly. Specify migration/regeneration behavior: preserve historical results as historical, do not treat them as valid for the new signature, and require explicit user-requested reanalysis under [D145](architecture/decisions.md#d145--require-explicit-approval-for-speech-model-updates-and-user-initiated-reassessment). Acceptance: signature and migration tests prove one-time invalidation, unchanged scan validity, and no automatic reanalysis or installation. |
-| **W4. Licensing and notices** | Update the licensing inventory and actual distribution notices; obtain independent legal review of conversion provenance, training-data licensing, and the required CC-BY attribution/modification statement. Decide how attribution is carried in installers and UI before distribution. Acceptance: legal review and artifact-specific notices are complete before admission or redistribution. |
-| **W5. Qualification gates** | Before changing the default, pass every admission gate in the [Nov 27 supporting-models amendment](architecture/decisions.md#amendment-2026-11-27-supporting-models-and-replaceability): synthetic corpora with per-clip scoring; word-list recall on real audio (kept local and never committed); silence and vocal-effort behavior; device-placement verification with CPU/GPU agreement; memory; and speed. Also complete human-reference timing on an approved sample under [#104](https://github.com/heaje/muteinous/issues/104), run both Parakeet and Whisper paths, qualify concurrency under #82's serial shared-queue/bounded-parallelism design, and test other supported OSes. Record failures, coverage, speed and resource use with documented methods. The GPU and Whisper paths cannot run in the current locked runtime/environment, so adoption remains blocked until a provider/environment exists or the maintainer records an explicit waiver. |
-| **W6. Rollout and rollback** | Keep the baseline selectable internally until qualification passes. Define a reversible default switch, diagnostics, and recovery path. Remove the baseline model and close its [#105](https://github.com/heaje/muteinous/issues/105) obligations only after separate approval and legal review. Acceptance: rollback is tested and does not silently reinterpret cached timings; baseline removal has its own approved scope. |
+| **W1. Artifact and store** | Add a pinned manifest entry for the exact separately approved artifact set: `model.int8.onnx`, `tokens.txt`, and `bpe.vocab`; `bpe.model` is optional if the selected implementation needs it. Use the evaluated revision and independently verified expected hashes. Define the application model-store layout and stage/verify/publish behavior consistent with [D144-D145](architecture/decisions.md#d144--require-approved-verified-on-demand-speech-model-downloads-with-offline-reuse). Include complete required license and notice files plus attribution text. Test artifact inventory, revision, hashes, loading, missing/corrupt-file refusal, and offline reuse. Product acquisition/distribution and notice/legal approvals remain open; no downloads or product hosting before their separate approvals. |
+| **W2. Production aligner** | Promote the research module to a production aligner with production naming and no research-only docstrings. Preserve tokenizer and feature-extraction policy versions in aligner identity. Build overlapping long-audio windows with boundary reconciliation and test/qualify them before switching; otherwise leave long clips unaligned. Add and test a versioned end-time correction calibrated on human-reference validation and synthetic truth, with no fabricated intervals under [D68](architecture/decisions.md#d68--validate-word-timings-and-speech-results-without-imposing-perfect-alignment) and [ASR-D01](architecture/decisions.md#approved-issue-54-implementation-decisions-2026-11-29). The clamp (`min(end, clip duration)`) disposition remains open: accept it as a documented boundary rule or use D68-strict rejection. Test ordered words, repeated tokens, unaligned words, errors, supported durations, and all consumers including [#108](https://github.com/heaje/muteinous/issues/108). |
+| **W3. Identity, signature, migration** | Under [D46](architecture/decisions.md#d46--track-relevant-speech-analysis-inputs-for-cached-result-validity), bind the aligner identity, model/revision, precision and material tokenizer/feature/end-time policy to the speech-analysis signature. Correct the baseline manifest precision label together with the replacement signature change; coordinate with [#82](https://github.com/heaje/muteinous/issues/82)'s `PREPARATION_IDENTITY` activation so stored speech results are invalidated once. Preserve historical results as historical, do not treat them as valid for the new signature, and require explicit user-requested reanalysis under [D145](architecture/decisions.md#d145--require-explicit-approval-for-speech-model-updates-and-user-initiated-reassessment). Test one-time invalidation, unchanged scan validity, and no automatic reanalysis or installation. |
+| **W4. Licensing and notices** | Update the licensing inventory and actual distribution notices; obtain independent legal review of conversion provenance, training-data licensing, and the required CC-BY attribution/modification statement. Notice carriage (installer/UI attribution) and independent legal review remain open. Complete artifact-specific notices and review before admission or redistribution. |
+| **W5. Qualification gates** | Before changing the default, pass every admission gate in the [Nov 27 supporting-models amendment](architecture/decisions.md#amendment-2026-11-27-supporting-models-and-replaceability): synthetic corpora with per-clip scoring; word-list recall on real audio (kept local and never committed); silence and vocal-effort behavior; device-placement verification with CPU/GPU agreement; memory; and speed. Human-reference timing on real game audio is required before switching; the maintainer will validate by ear using the blind listening tool being built in `benchmarks/aligner_replacement`, local-only, recording only aggregate summaries. Run Parakeet and Whisper paths, qualify concurrency under #82's serial shared-queue/bounded-parallelism design, and test other supported OSes. CPU/GPU agreement and the Whisper gate are not waived: adoption stays blocked until tested or the maintainer records a waiver. Whisper-path testing also requires `whisper.cpp` and its 574 MB model, whose download needs a separate go-ahead. |
+| **W6. Rollout and rollback** | Keep the baseline selectable internally until qualification passes. Define a reversible default switch, diagnostics, and recovery path. A local re-export of the original wav2vec2 is not authorized (#105 U1 stance); do not create or host one. Remove the baseline model and close its [#105](https://github.com/heaje/muteinous/issues/105) obligations only after separate approval and legal review. Test rollback without silently reinterpreting cached timings; baseline removal has its own approved scope. |
 
-## Decisions for the maintainer
+## Decisions and remaining questions
 
-| Decision | Recommendation |
+| Decision | Recorded disposition |
 | --- | --- |
-| Long clips over 30 seconds | Prefer windowing with overlap and explicit validation/reconciliation; if boundary behavior cannot be qualified, refuse rather than silently truncating. |
-| End-time policy | Initially preserve the raw CTC end convention, subject to D68, and document it. Decide whether measured consumer needs justify a separately versioned calibration/extension before adoption; separately resolve the current end-time clamp under W2. |
-| INT8 or FP32 default | Prefer INT8 for footprint and speed; retain FP32 as documented fallback pending independent qualification. |
-| Retain baseline as fallback | Retain it internally until candidate qualification and rollback pass; removal requires separate approval. |
-| Block adoption on human-reference timing | Yes. Agreement and synthetic results do not establish real timing accuracy. |
-| Waive or defer CPU/GPU agreement and Whisper-path gates | Do not waive. GPU/Whisper paths cannot run in the current locked runtime/environment; adoption stays blocked until a provider/environment exists or the maintainer records a waiver. |
-| Notice carriage | Require full CC-BY attribution and modification notice in redistributed notices and an appropriate user-facing location; obtain legal review of installer/UI placement. |
+| Plan and implementation | Plan accepted 2026-12-06; implementation remains blocked pending a separate explicit go-ahead. |
+| Default and fallback | INT8 default; FP32 documented fallback. |
+| Long audio | Overlapping windows and boundary reconciliation, built and qualified before switching; if not qualified, leave long clips unaligned. No audiobook support is authorized; speech segmentation is a separate pipeline design and the audiobook PoC remains on hold. |
+| End-time policy | Versioned, tested correction before switching, calibrated with human-reference validation and synthetic truth; no fabricated intervals. Include policy in D46 aligner identity and check #108 consumers. Whether the current clamp is accepted as a documented boundary rule or replaced by D68-strict rejection remains open. |
+| Human-reference validation | Required before switching; maintainer validation by ear on real game audio using the local-only blind listening tool; only aggregate summaries may be recorded. |
+| CPU/GPU agreement and Whisper-path gates | Not waived; adoption blocked until tested or explicitly waived. Whisper testing requires `whisper.cpp` and a 574 MB model; its download needs separate go-ahead. |
+| Baseline precision label | Correct with the replacement signature change, coordinate with #82 `PREPARATION_IDENTITY`, and invalidate saved results once. |
+| Local re-export of baseline | Not authorized; #105 U1 stance remains. |
+| Language scope | English-only model and evaluated candidates; multilingual alignment is out of scope and needs separate model qualification. |
+| Notice carriage and legal review | Open: installer/UI attribution and independent legal review. |
+| Artifact acquisition/distribution | Product acquisition/distribution approval remains open. |
+| MFA | Not pursued. |
 
 ## Dependencies and coordination
 
@@ -77,7 +127,7 @@ research cap.
 
 ## Not authorized by this proposal
 
-This draft authorizes no product downloads, model hosting or redistribution,
+This plan authorizes no product downloads, model hosting or redistribution,
 upstream contact, manifest/dependency/signature change, code implementation,
 activation, merge, or baseline removal. Each requires explicit approval at the
 appropriate scope. The decision-log amendment, including any new dated
@@ -87,9 +137,19 @@ time under the [decision-coverage update rules](architecture/decision-coverage.m
 
 ## Approval checklist
 
-- [ ] Approve or reject the proposed INT8 default and FP32 fallback.
-- [ ] Decide long-clip and end-time policies.
-- [ ] Decide whether to correct the baseline manifest precision label alongside the aligner change.
-- [ ] Decide whether baseline fallback remains and whether human-reference timing is a blocking gate.
-- [ ] Approve separate artifact acquisition/distribution and notice-carriage scope.
-- [ ] Approve W1-W6 implementation and qualification work only after the above decisions are recorded.
+- [x] Accept this proposal as the plan on 2026-12-06; implementation still needs a separate explicit go-ahead.
+- [x] Set INT8 as default and FP32 as documented fallback.
+- [x] Require overlapping long-audio windows with boundary reconciliation, qualified before switching; otherwise leave long clips unaligned.
+- [x] Require a versioned, tested end-time correction before switching, calibrated with human-reference validation and synthetic truth and bound into D46 identity; do not fabricate intervals.
+- [x] Require human-reference validation before switching, by-ear on real game audio using the local-only blind listening tool; record only aggregate summaries.
+- [x] Do not waive CPU/GPU agreement or the Whisper-path gate.
+- [x] Correct the baseline manifest precision label with the replacement signature change, coordinated with #82 `PREPARATION_IDENTITY`, to invalidate results once.
+- [x] Do not locally re-export the original wav2vec2; retain #105 U1.
+- [x] Limit the model and evaluated candidates to English; multilingual alignment is out of scope and needs separate qualification.
+- [x] Do not pursue MFA.
+- [ ] Decide whether the adapter's end-time clamp is an accepted documented boundary rule or must be replaced by D68-strict rejection.
+- [ ] Decide notice carriage (installer/UI attribution) and complete independent legal review.
+- [ ] Approve product acquisition/distribution of artifacts.
+- [ ] Give explicit go-ahead to begin implementation.
+- [ ] Give separate go-ahead to acquire the Whisper tool and 574 MB model.
+- [ ] Approve any baseline removal separately; retain all remaining qualification gates and rollback requirements.

@@ -29,9 +29,12 @@ manifest, dependency, plan format or signature.
 
 ## 2. Summary and recommendation
 
-For a separate adoption proposal, the lead candidate is BranchKit's NeMo
-Conformer-CTC small INT8 conversion at revision
-`4b77ce39fd7da7f1c6ea3418f97c20a4306b2145`; retain FP32 as a fallback.
+The maintainer accepted the separate adoption proposal as the plan on
+2026-12-06, but no implementation work starts until a separate explicit
+go-ahead. The planned default is BranchKit's NeMo Conformer-CTC small INT8
+conversion at revision `4b77ce39fd7da7f1c6ea3418f97c20a4306b2145`, with FP32 as
+the documented fallback. Adoption and artifact acquisition/distribution are
+not authorized by acceptance of the plan.
 Evidence supports exact synthetic word coverage including invented names,
 onset accuracy comparable to baseline, about 6x faster alignment for INT8
 (RTF 0.0046 vs 0.0275; FP32 about 5.6x), about one-quarter of baseline peak
@@ -357,16 +360,26 @@ training-data rights/attribution and required notices remain open. NeMo end
 time policy, long-clip handling, CPU/GPU and other-OS qualification, and
 human-reference qualification under #104 require work before adoption.
 
+Maintainer decisions recorded on 2026-12-06 are detailed in the
+[adoption proposal](aligner-adoption-proposal.md#decisions-recorded): the plan
+is accepted, INT8 is the default with FP32 fallback, long audio uses qualified
+overlapping windows or remains unaligned, a versioned end-time correction and
+human-reference validation are required before switching, CPU/GPU and Whisper
+gates are not waived, the baseline precision label is corrected with the
+signature change, local baseline re-export is not authorized, and scope is
+English-only. MFA is not pursued.
+
 Maintainer decisions needed next:
 
-1. Real-audio aggregate publication is approved; the aggregates are published
-   in section 5F.
-2. Prepare a separate NeMo INT8 adoption proposal; this does not approve
-   adoption.
-3. If proceeding, decide the D46 signature and baseline precision-label
-   changes; approve required notices and resolve independent legal review;
-   decide long-clip and end-time policies; and require GPU/other-OS,
-   Whisper-path and human-reference qualification.
+1. Decide whether to accept the adapter's end-time clamp as a documented
+   boundary rule or replace it with D68-strict rejection.
+2. Decide notice carriage (installer/UI attribution) and complete independent
+   legal review; approve any product acquisition/distribution of artifacts.
+3. Give the explicit go-ahead to begin implementation and a separate go-ahead
+   for acquisition of `whisper.cpp` and its 574 MB model.
+4. CPU/GPU agreement and the Whisper-path gate remain unwaived and must be
+   tested or explicitly waived before adoption. Human-reference validation is
+   required; only local data and aggregate summaries are permitted.
 
 ## 8. Reproduction
 
