@@ -83,9 +83,14 @@ class MfaAligner:
         metadata = json.loads(
             (resolved.directory / "meta.json").read_text(encoding="utf-8")
         )
-        unknown = metadata.get("oov_phone", "spn")
+        unknown = metadata.get("oov_phone")
         if not isinstance(unknown, str) or not unknown:
             raise ValueError("MFA metadata has an invalid unknown phone")
+        phone_mapping = metadata.get("phone_mapping")
+        if phone_mapping is not None and (
+            not isinstance(phone_mapping, dict) or unknown not in phone_mapping
+        ):
+            raise ValueError("MFA unknown phone is absent from its phone mapping")
         self._unknown_phone = unknown
         self._aligner = aligner_factory(resolved.directory)
         self.identity = mfa_identity(resolved.manifest)

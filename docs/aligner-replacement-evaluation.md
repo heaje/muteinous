@@ -106,6 +106,26 @@ feature path; compare project-owned preprocessing against the source
 implementation or qualify a separately authorized research dependency.
 Do not introduce speculative feature extraction or an unapproved runtime.
 
+The experimental
+[NeMo CTC adapter](../src/muteinous/infrastructure/inference/nemo_ctc.py)
+uses NumPy-only preprocessing and unigram Viterbi tokenization, with separate
+feature/tokenizer policy versions in its weight-free identity. Its feature
+implementation was checked against the conversion card's NeMo 2.1.0 reference
+and the pinned ONNX oracle. NeMo's
+[v2.1.0 filterbank source](https://github.com/NVIDIA/NeMo/blob/v2.1.0/nemo/collections/asr/parts/preprocessing/features.py)
+uses a non-periodic Hann window, centered STFT, Slaney mel filters, log-power
+features and unbiased per-feature standard deviation; the frame timestamp
+assumption remains an uncalibrated 40 ms left edge.
+
+On the local CPU, measured peak RSS was 166.8/158.9 MiB at 10 seconds,
+219.7/209.5 MiB at 30 seconds, 384.9/371.2 MiB at 60 seconds, and
+1297.1/1287.6 MiB at 120 seconds (FP32/INT8). The research cap is therefore
+30 seconds; these are local measurements, not a portable resource guarantee.
+On the 3.845-second MFA JFK clip, greedy decoding from both variants was
+`ask not what your country can do for you ask what you can do for your country`.
+This oracle and the synthetic RSS measurements do not establish human-reference
+timing accuracy, concurrency safety, or redistribution clearance.
+
 ### Additional read-only candidates
 
 - [Qwen3-ForcedAligner-0.6B](https://huggingface.co/Qwen/Qwen3-ForcedAligner-0.6B-hf)

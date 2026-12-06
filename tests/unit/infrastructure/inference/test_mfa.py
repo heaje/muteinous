@@ -47,9 +47,12 @@ def _result(
 
 
 def _aligner(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, provider: FakeProvider
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    provider: FakeProvider,
+    metadata: str = '{"oov_phone": "spn", "phone_mapping": {"spn": 2}}',
 ) -> mfa.MfaAligner:
-    (tmp_path / "meta.json").write_text('{"oov_phone": "spn"}', encoding="utf-8")
+    (tmp_path / "meta.json").write_text(metadata, encoding="utf-8")
     manifest = ModelManifest(
         "fake-mfa",
         "aligner",
@@ -128,13 +131,64 @@ def test_mfa_rejects_invalid_provider_word_intervals(
 def test_mfa_cancellation_after_native_call(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    provider = FakeProvider(SimpleNamespace(tiers=[]))
+    class CancellingProvider(FakeProvider):
+        def compute(self, stream: SimpleNamespace, text: str) -> SimpleNamespace:
+            self.computed = True
+            return super().compute(stream, text)
+
+        computed = False
+
+    provider = CancellingProvider(SimpleNamespace(tiers=[]))
     aligner = _aligner(tmp_path, monkeypatch, provider)
-    checks = iter((False, True))
+    result: tuple[WordTiming, ...] | None = None
     with pytest.raises(AnalysisCancelled):
-        aligner.align(
-            np.zeros(16000, dtype=np.float32), ("hello",), lambda: next(checks)
+        result = aligner.align(
+            np.zeros(16000, dtype=np.float32),
+            ("hello",),
+            lambda: provider.computed,
         )
+    assert provider.computed
+    assert result is None
+
+
+@pytest.mark.parametrize("failure", ["create_stream", "accept_waveform", "compute"])
+def test_mfa_native_failures_are_clip_analysis_errors(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failure: str
+) -> None:
+    class FailingProvider(FakeProvider):
+        def create_stream(self) -> SimpleNamespace:
+            if failure == "create_stream":
+                raise RuntimeError("native failure")
+            return super().create_stream()
+
+        def accept_waveform(self, rate: int, samples: Samples) -> None:
+            if failure == "accept_waveform":
+                raise RuntimeError("native failure")
+            super().accept_waveform(rate, samples)
+
+        def compute(self, stream: SimpleNamespace, text: str) -> SimpleNamespace:
+            if failure == "compute":
+                raise RuntimeError("native failure")
+            return super().compute(stream, text)
+
+    aligner = _aligner(tmp_path, monkeypatch, FailingProvider(SimpleNamespace()))
+    with pytest.raises(ClipAnalysisError):
+        aligner.align(np.zeros(16000, dtype=np.float32), ("hello",), lambda: False)
+
+
+@pytest.mark.parametrize(
+    "metadata",
+    [
+        "{}",
+        '{"oov_phone": ""}',
+        '{"oov_phone": "spn", "phone_mapping": {"sil": 1}}',
+    ],
+)
+def test_mfa_requires_a_configured_unknown_phone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, metadata: str
+) -> None:
+    with pytest.raises(ValueError):
+        _aligner(tmp_path, monkeypatch, FakeProvider(SimpleNamespace()), metadata)
 
 
 def test_mfa_does_not_time_word_with_stripped_spoken_symbols(
