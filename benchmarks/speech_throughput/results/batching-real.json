@@ -1,0 +1,115 @@
+{
+  "exploratory_only": true,
+  "recognition": [
+    {
+      "grouping": 0,
+      "batch_size": 1,
+      "recognition_stage_seconds": 6.551,
+      "transcript_identity_count": 64,
+      "token_identity_count": 64,
+      "clips_compared": 64,
+      "token_timestamp_max_difference_seconds": 0.0,
+      "timestamp_comparisons_available": 55
+    },
+    {
+      "grouping": 0,
+      "batch_size": 2,
+      "recognition_stage_seconds": 7.789,
+      "transcript_identity_count": 64,
+      "token_identity_count": 45,
+      "clips_compared": 64,
+      "token_timestamp_max_difference_seconds": 2.08000004292,
+      "timestamp_comparisons_available": 55
+    },
+    {
+      "grouping": 0,
+      "batch_size": 4,
+      "recognition_stage_seconds": 9.008,
+      "transcript_identity_count": 64,
+      "token_identity_count": 47,
+      "clips_compared": 64,
+      "token_timestamp_max_difference_seconds": 2.08000004292,
+      "timestamp_comparisons_available": 55
+    },
+    {
+      "grouping": 0,
+      "batch_size": 8,
+      "recognition_stage_seconds": 10.334,
+      "transcript_identity_count": 64,
+      "token_identity_count": 47,
+      "clips_compared": 64,
+      "token_timestamp_max_difference_seconds": 1.03999993205,
+      "timestamp_comparisons_available": 55
+    },
+    {
+      "grouping": 1,
+      "batch_size": 1,
+      "recognition_stage_seconds": 6.543,
+      "transcript_identity_count": 64,
+      "token_identity_count": 64,
+      "clips_compared": 64,
+      "token_timestamp_max_difference_seconds": 0.0,
+      "timestamp_comparisons_available": 55
+    },
+    {
+      "grouping": 1,
+      "batch_size": 2,
+      "recognition_stage_seconds": 6.212,
+      "transcript_identity_count": 64,
+      "token_identity_count": 50,
+      "clips_compared": 64,
+      "token_timestamp_max_difference_seconds": 0.960000038147,
+      "timestamp_comparisons_available": 54
+    },
+    {
+      "grouping": 1,
+      "batch_size": 4,
+      "recognition_stage_seconds": 6.187,
+      "transcript_identity_count": 64,
+      "token_identity_count": 46,
+      "clips_compared": 64,
+      "token_timestamp_max_difference_seconds": 2.08000004292,
+      "timestamp_comparisons_available": 55
+    },
+    {
+      "grouping": 1,
+      "batch_size": 8,
+      "recognition_stage_seconds": 6.48,
+      "transcript_identity_count": 64,
+      "token_identity_count": 48,
+      "clips_compared": 64,
+      "token_timestamp_max_difference_seconds": 2.87999987602,
+      "timestamp_comparisons_available": 55
+    }
+  ],
+  "alignment_zero_padding": [
+    {
+      "batch_size": 1,
+      "alignment_stage_seconds": 5.315,
+      "clips_changed": 0,
+      "clips_compared": 64,
+      "max_abs_start_end_difference_seconds": 8.881784197e-16
+    },
+    {
+      "batch_size": 2,
+      "alignment_stage_seconds": 8.616,
+      "clips_changed": 29,
+      "clips_compared": 64,
+      "max_abs_start_end_difference_seconds": 0.9
+    },
+    {
+      "batch_size": 4,
+      "alignment_stage_seconds": 8.243,
+      "clips_changed": 40,
+      "clips_compared": 64,
+      "max_abs_start_end_difference_seconds": 0.9
+    },
+    {
+      "batch_size": 8,
+      "alignment_stage_seconds": 9.68,
+      "clips_changed": 47,
+      "clips_compared": 64,
+      "max_abs_start_end_difference_seconds": 0.9
+    }
+  ]
+}

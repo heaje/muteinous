@@ -1,0 +1,272 @@
+{
+  "clip_count": 320,
+  "audio_seconds": 1090.779,
+  "wall_seconds": 195.335,
+  "signature_sha256": "17ea2b05ab60836f2de61c40b943b0f1c3532b97b98aae4fc9897868025d4f23",
+  "stages": {
+    "read_verify": {
+      "total_seconds": 0.405,
+      "share": 0.002,
+      "mean_seconds": 0.001,
+      "p50_seconds": 0.001,
+      "p95_seconds": 0.002,
+      "rtf": 0.0003713
+    },
+    "prepare": {
+      "total_seconds": 125.554,
+      "share": 0.643,
+      "mean_seconds": 0.392,
+      "p50_seconds": 0.335,
+      "p95_seconds": 0.697,
+      "rtf": 0.1151
+    },
+    "recognize": {
+      "total_seconds": 38.852,
+      "share": 0.199,
+      "mean_seconds": 0.121,
+      "p50_seconds": 0.112,
+      "p95_seconds": 0.209,
+      "rtf": 0.03562
+    },
+    "align": {
+      "total_seconds": 30.434,
+      "share": 0.156,
+      "mean_seconds": 0.095,
+      "p50_seconds": 0.085,
+      "p95_seconds": 0.17,
+      "rtf": 0.0279
+    },
+    "other": {
+      "total_seconds": 0.024,
+      "share": 0.0,
+      "mean_seconds": 0.0,
+      "p50_seconds": 0.0,
+      "p95_seconds": 0.0,
+      "rtf": 2.226e-05
+    }
+  },
+  "duration_buckets": {
+    "under_1s": {
+      "clip_count": 5,
+      "fixed_overhead_seconds": 0.004,
+      "per_second_cost_seconds": {
+        "prepare": 0.0956,
+        "recognize": 0.11337,
+        "align": 0.0519
+      }
+    },
+    "1_to_3s": {
+      "clip_count": 217,
+      "fixed_overhead_seconds": 0.272,
+      "per_second_cost_seconds": {
+        "prepare": 0.11522,
+        "recognize": 0.03518,
+        "align": 0.02656
+      }
+    },
+    "3_to_10s": {
+      "clip_count": 93,
+      "fixed_overhead_seconds": 0.138,
+      "per_second_cost_seconds": {
+        "prepare": 0.11461,
+        "recognize": 0.03629,
+        "align": 0.02907
+      }
+    },
+    "over_10s": {
+      "clip_count": 5,
+      "fixed_overhead_seconds": 0.014,
+      "per_second_cost_seconds": {
+        "prepare": 0.11741,
+        "recognize": 0.03408,
+        "align": 0.03129
+      }
+    }
+  },
+  "linear_fits": {
+    "recognize": {
+      "fixed_seconds": 0.001,
+      "seconds_per_audio_second": 0.03525
+    },
+    "align": {
+      "fixed_seconds": -0.016,
+      "seconds_per_audio_second": 0.03267
+    }
+  },
+  "prepare_breakdown_by_rate": [
+    {
+      "source_rate": "48000",
+      "duration_bucket": "1_to_3s",
+      "clips": 207,
+      "decode_convert_float_seconds": 0.07,
+      "mono_mix_seconds": 0.031,
+      "resample_seconds": 64.301
+    },
+    {
+      "source_rate": "22050",
+      "duration_bucket": "under_1s",
+      "clips": 1,
+      "decode_convert_float_seconds": 0.0,
+      "mono_mix_seconds": 0.0,
+      "resample_seconds": 0.005
+    },
+    {
+      "source_rate": "48000",
+      "duration_bucket": "under_1s",
+      "clips": 4,
+      "decode_convert_float_seconds": 0.0,
+      "mono_mix_seconds": 0.0,
+      "resample_seconds": 0.083
+    },
+    {
+      "source_rate": "48000",
+      "duration_bucket": "3_to_10s",
+      "clips": 88,
+      "decode_convert_float_seconds": 0.058,
+      "mono_mix_seconds": 0.021,
+      "resample_seconds": 48.266
+    },
+    {
+      "source_rate": "22050",
+      "duration_bucket": "3_to_10s",
+      "clips": 5,
+      "decode_convert_float_seconds": 0.001,
+      "mono_mix_seconds": 0.001,
+      "resample_seconds": 1.11
+    },
+    {
+      "source_rate": "22050",
+      "duration_bucket": "1_to_3s",
+      "clips": 10,
+      "decode_convert_float_seconds": 0.002,
+      "mono_mix_seconds": 0.001,
+      "resample_seconds": 1.506
+    },
+    {
+      "source_rate": "48000",
+      "duration_bucket": "over_10s",
+      "clips": 5,
+      "decode_convert_float_seconds": 0.009,
+      "mono_mix_seconds": 0.003,
+      "resample_seconds": 8.542
+    }
+  ],
+  "job_crosscheck": {
+    "job_wall_seconds": 197.184,
+    "pipeline_factory_seconds": 1.856,
+    "validation_seconds": 0.0,
+    "harness_stage_sum_seconds_including_read_verify": 195.269,
+    "job_wall_minus_factory_minus_harness_stages_seconds": 0.059,
+    "job_wall_minus_factory_minus_harness_stages_per_clip_seconds": 0.0,
+    "job_wall_minus_factory_seconds": 195.328,
+    "harness_wall_seconds_including_read_verify": 195.335,
+    "adjusted_job_vs_harness_wall_seconds": -0.007,
+    "adjusted_job_vs_harness_wall_per_clip_seconds": -0.0,
+    "adjusted_job_to_harness_wall_ratio": 0.9999648961934351,
+    "clip_count": 320
+  },
+  "job_overhead_attribution": {
+    "clip_count": 120,
+    "audio_seconds": 422.914,
+    "harness_wall_seconds": 83.956,
+    "harness_stage_sums_seconds": {
+      "read_verify": 0.159,
+      "prepare": 56.823,
+      "recognize": 15.186,
+      "align": 11.763,
+      "other": 0.01
+    },
+    "normal_job": {
+      "job_wall_seconds": 85.988,
+      "pipeline_factory_seconds": 2.027,
+      "validation_seconds": 0.0,
+      "progress_report_seconds": 0.003,
+      "progress_report_calls": 120,
+      "gc_pause_seconds": 0.0,
+      "harness_stage_sum_seconds": 83.941,
+      "job_minus_factory_minus_harness_stages_seconds": 0.02
+    },
+    "profiled_job": {
+      "job_wall_seconds": 86.21,
+      "pipeline_factory_seconds": 2.011,
+      "validation_seconds": 0.0,
+      "progress_report_seconds": 0.005,
+      "progress_report_calls": 120,
+      "gc_pause_seconds": 0.0,
+      "harness_stage_sum_seconds": 83.941,
+      "job_minus_factory_minus_harness_stages_seconds": 0.258
+    },
+    "per_clip_attribution": [
+      {
+        "cause": "harness read_verify stage",
+        "total_seconds": 0.159,
+        "seconds_per_clip": 0.001
+      },
+      {
+        "cause": "harness prepare stage",
+        "total_seconds": 56.823,
+        "seconds_per_clip": 0.474
+      },
+      {
+        "cause": "harness recognize stage",
+        "total_seconds": 15.186,
+        "seconds_per_clip": 0.127
+      },
+      {
+        "cause": "harness align stage",
+        "total_seconds": 11.763,
+        "seconds_per_clip": 0.098
+      },
+      {
+        "cause": "harness other stage",
+        "total_seconds": 0.01,
+        "seconds_per_clip": 0.0
+      },
+      {
+        "cause": "source hashing and observe callbacks",
+        "calls": 5330,
+        "total_seconds": 0.002,
+        "seconds_per_clip": 0.0
+      },
+      {
+        "cause": "source path and file checks",
+        "calls": 720,
+        "total_seconds": 0.004,
+        "seconds_per_clip": 0.0
+      },
+      {
+        "cause": "analyze_clip",
+        "calls": 120,
+        "total_seconds": 0.007,
+        "seconds_per_clip": 0.0
+      },
+      {
+        "cause": "job progress calls",
+        "calls": 360,
+        "total_seconds": 0.001,
+        "seconds_per_clip": 0.0
+      },
+      {
+        "cause": "garbage collection pauses",
+        "total_seconds": 0.0,
+        "seconds_per_clip": 0.0
+      },
+      {
+        "cause": "main-thread queue drain wait",
+        "total_seconds": 85.988,
+        "seconds_per_clip": 0.717
+      }
+    ]
+  },
+  "environment": {
+    "cpu": "AMD64 Family 26 Model 68 Stepping 0, AuthenticAMD",
+    "logical_cores": 24,
+    "physical_cores": 12,
+    "ram_bytes": 33976635392,
+    "python": "3.14.10",
+    "numpy": "2.5.5",
+    "onnxruntime": "1.32.0",
+    "sherpa_onnx": "2.0.3",
+    "repo_head": "f535dde6e62cde989f41435ce1ff73afd758179d"
+  }
+}

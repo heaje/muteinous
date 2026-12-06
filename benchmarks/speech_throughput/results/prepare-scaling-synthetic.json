@@ -1,0 +1,97 @@
+{
+  "clip_count": 40,
+  "audio_seconds": 136.264,
+  "outputs_bit_identical": true,
+  "measurements": [
+    {
+      "mode": "sequential",
+      "workers": 1,
+      "wall_seconds": 17.327,
+      "speedup_vs_sequential": 1.0,
+      "cpu_seconds": 17.25,
+      "cpu_utilisation_of_machine": 0.041,
+      "outputs_bit_identical_to_sequential": true,
+      "clips": 40
+    },
+    {
+      "mode": "threads",
+      "workers": 1,
+      "wall_seconds": 17.342,
+      "speedup_vs_sequential": 0.999,
+      "cpu_seconds": 17.312,
+      "cpu_utilisation_of_machine": 0.042,
+      "outputs_bit_identical_to_sequential": true,
+      "clips": 40
+    },
+    {
+      "mode": "threads",
+      "workers": 2,
+      "wall_seconds": 11.255,
+      "speedup_vs_sequential": 1.539,
+      "cpu_seconds": 21.281,
+      "cpu_utilisation_of_machine": 0.079,
+      "outputs_bit_identical_to_sequential": true,
+      "clips": 40
+    },
+    {
+      "mode": "threads",
+      "workers": 4,
+      "wall_seconds": 9.166,
+      "speedup_vs_sequential": 1.89,
+      "cpu_seconds": 32.875,
+      "cpu_utilisation_of_machine": 0.149,
+      "outputs_bit_identical_to_sequential": true,
+      "clips": 40
+    },
+    {
+      "mode": "threads",
+      "workers": 8,
+      "wall_seconds": 8.585,
+      "speedup_vs_sequential": 2.018,
+      "cpu_seconds": 55.234,
+      "cpu_utilisation_of_machine": 0.268,
+      "outputs_bit_identical_to_sequential": true,
+      "clips": 40
+    },
+    {
+      "mode": "threads",
+      "workers": 16,
+      "wall_seconds": 8.97,
+      "speedup_vs_sequential": 1.932,
+      "cpu_seconds": 77.344,
+      "cpu_utilisation_of_machine": 0.359,
+      "outputs_bit_identical_to_sequential": true,
+      "clips": 40
+    },
+    {
+      "mode": "processes",
+      "workers": 2,
+      "wall_seconds": 10.903,
+      "speedup_vs_sequential": 1.589,
+      "cpu_seconds": 21.141,
+      "cpu_utilisation_of_machine": 0.081,
+      "outputs_bit_identical_to_sequential": true,
+      "clips": 40
+    },
+    {
+      "mode": "processes",
+      "workers": 4,
+      "wall_seconds": 8.869,
+      "speedup_vs_sequential": 1.954,
+      "cpu_seconds": 33.297,
+      "cpu_utilisation_of_machine": 0.156,
+      "outputs_bit_identical_to_sequential": true,
+      "clips": 40
+    },
+    {
+      "mode": "processes",
+      "workers": 8,
+      "wall_seconds": 8.627,
+      "speedup_vs_sequential": 2.008,
+      "cpu_seconds": 62.375,
+      "cpu_utilisation_of_machine": 0.301,
+      "outputs_bit_identical_to_sequential": true,
+      "clips": 40
+    }
+  ]
+}
