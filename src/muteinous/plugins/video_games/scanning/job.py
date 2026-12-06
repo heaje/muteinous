@@ -23,7 +23,7 @@ from muteinous.infrastructure.sources.fingerprints import (
     open_stable_source,
 )
 from muteinous.infrastructure.sources.paths import ScanCancelled, source_path
-from muteinous.infrastructure.sources.scheduled import SOURCE_RESOURCES, OriginalCheck
+from muteinous.infrastructure.sources.scheduled import OriginalCheck
 from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespace
 from muteinous.models.segment import Segment
 from muteinous.models.source import SourceAssetId, SourceFingerprint
@@ -40,7 +40,7 @@ SCAN_BACKEND = "installation-scan"
 
 def validate_scan_plan(plan: JobPlan, check_original: OriginalCheck) -> str | None:
     """Route scan plans from the shared queue's lightweight validator."""
-    if plan.backend != SCAN_BACKEND or plan.resources != SOURCE_RESOURCES:
+    if plan.backend != SCAN_BACKEND:
         return "Scan execution context is unavailable"
     data = json.loads(plan.input_json)
     source_id = data.get("source_id")
@@ -92,7 +92,6 @@ def submit_scan(
     plan = JobPlan(
         namespace.provider,
         SCAN_BACKEND,
-        SOURCE_RESOURCES,
         json.dumps(
             {
                 "source_id": namespace.source_id,

@@ -95,7 +95,6 @@ def test_plan_and_build_are_pinned_without_weights(
     plan_a = pipeline.plan_speech_analysis(Automatic(), store, whisper_tool=None)
     plan_b = pipeline.plan_speech_analysis(Automatic(), store, whisper_tool=None)
     assert plan_a.engine == "parakeet"
-    assert plan_a.resources == ("cpu", "speech")
     assert plan_a.signature == plan_b.signature
 
     pipeline.build_speech_pipeline(
@@ -123,7 +122,7 @@ def test_plan_and_build_are_pinned_without_weights(
         )
 
 
-def test_plan_refusals_and_capacity_defaults(
+def test_plan_refusals(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     recognizer = _manifest("fake-asr", "recognizer-cpu", "cpu")
@@ -133,12 +132,6 @@ def test_plan_refusals_and_capacity_defaults(
     store = _store(tmp_path, (recognizer, aligner))
     with pytest.raises(DeviceUnavailable):
         pipeline.plan_speech_analysis(GPU("0"), store, whisper_tool=None)
-    assert pipeline.speech_capacities({}) == {"speech": 1, "gpu": 1}
-    assert pipeline.speech_capacities({"speech": 3, "gpu": 0}) == {
-        "speech": 3,
-        "gpu": 0,
-    }
-
     missing = ModelStore(tmp_path / "empty")
     with pytest.raises(SetupBlocker):
         pipeline.plan_speech_analysis(Automatic(), missing, whisper_tool=None)

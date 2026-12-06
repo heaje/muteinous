@@ -45,13 +45,9 @@ from muteinous.infrastructure.inference.pipeline import (
     CPU_ENGINE,
     build_speech_pipeline,
     plan_speech_analysis,
-    speech_capacities,
 )
 from muteinous.infrastructure.jobs.queue import JobQueue, JobState
-from muteinous.infrastructure.sources.scheduled import (
-    source_verification_capacities,
-    validate_source_plan,
-)
+from muteinous.infrastructure.sources.scheduled import validate_source_plan
 from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespace
 from muteinous.models.speech import SpeechAnalysisResult, WordTiming
 from muteinous.plugins.video_games.scanning.job import (
@@ -554,10 +550,7 @@ def _run(args: argparse.Namespace) -> int:
             return validate_speech_plan(job_plan, original, lambda _plan: None)
         return validate_source_plan(job_plan, original)
 
-    capacities = source_verification_capacities(
-        speech_capacities({"cpu": 1, "source-io": 1})
-    )
-    queue = JobQueue(capacities, validate)
+    queue = JobQueue(validate)
     try:
         namespace = ProvisionalNamespace("video-games", "qualification-installation")
         scan_id = submit_scan(

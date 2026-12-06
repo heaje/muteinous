@@ -21,7 +21,6 @@ from muteinous.core.speech.stages import (
 from muteinous.infrastructure.inference.pipeline import SpeechPlan
 from muteinous.infrastructure.inference.wav2vec2 import PlacementError
 from muteinous.infrastructure.jobs.queue import JobQueue, JobState
-from muteinous.infrastructure.sources.scheduled import source_verification_capacities
 from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespace
 from muteinous.models.segment import SegmentKey
 from muteinous.models.source import SourceAssetId
@@ -114,7 +113,6 @@ def _queue(
     models_available: Callable[[SpeechPlan], str | None] = lambda _plan: None,
 ) -> Iterator[JobQueue]:
     queue = JobQueue(
-        source_verification_capacities({"cpu": 1, "speech": 1}),
         lambda plan: (
             validate_speech_plan(plan, originals, models_available)
             if plan.backend == SPEECH_BACKEND
@@ -154,7 +152,7 @@ def _setup(
         if after_scan is not None:
             after_scan(scan)
         pipe = _pipeline(recognizer, aligner)
-        plan = SpeechPlan("parakeet", None, (), None, pipe.signature, ("cpu", "speech"))
+        plan = SpeechPlan("parakeet", None, (), None, pipe.signature)
         speech_job = submit_speech_analysis(
             queue,
             namespace=namespace,
@@ -367,7 +365,7 @@ def test_over_limit_is_skipped_before_source_open(tmp_path: Path) -> None:
     # duration guard occurs before opening.
     (tmp_path / "long.ast").unlink()
     pipe = _pipeline(recognizer)
-    plan = SpeechPlan("parakeet", None, (), None, pipe.signature, ("cpu", "speech"))
+    plan = SpeechPlan("parakeet", None, (), None, pipe.signature)
     with _queue() as queue:
         job = submit_speech_analysis(
             queue,
