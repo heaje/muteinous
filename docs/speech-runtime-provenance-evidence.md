@@ -2,7 +2,7 @@
 
 Evidence record for [#105](https://github.com/heaje/muteinous/issues/105), collected 2026-12-05 against main `f535dde` (Windows x64, CPython 3.14 wheel set locked in [uv.lock](../uv.lock)). It supplements the [licensing inventory](licensing-inventory.md) and the [metadata-only checkpoint](https://github.com/heaje/muteinous/blob/b4b44a3cefff63ee6a9bd060b19d277d8190d7a7/.agents/handoffs/issue-105.md).
 
-**This is evidence, not legal clearance.** No clearance, waiver or admission is claimed. Affected production admission and distribution stay blocked until the unresolved items below are resolved by the maintainer under [D167–D171](architecture/decisions.md#d167--license-muteinous-under-apache-20) and the [licensing policy](licensing.md#release-time-verification). Nothing here changes the manifest, lock, decision ledger or [coordination register](../.agents/current-state.md).
+**This is evidence, not legal clearance.** No clearance, waiver or admission is claimed. Affected production admission and distribution stay blocked until the unresolved items below are resolved by the maintainer under [D167–D171](architecture/decisions.md#d167--license-muteinous-under-apache-20) and the [licensing policy](licensing.md#release-time-verification). This record does not change the manifest, lock or decision log; the [coordination register](../.agents/current-state.md) and [decision-coverage](architecture/decision-coverage.md) rows only point to it.
 
 ## Method and limits
 
