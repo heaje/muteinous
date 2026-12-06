@@ -43,8 +43,11 @@ word timings.
 The experimental [MFA adapter](../src/muteinous/infrastructure/inference/mfa.py)
 uses the existing Aligner contract, checks that returned nonempty word labels
 match its input, preserves original recognition text and withholds times when
-the model's unknown phone overlaps a word. Empty results preserve untimed
-words; invalid output is a per-clip failure. It uses only the already pinned
+the model's unknown phone overlaps a word or potentially spoken symbols
+were stripped (for example, C++). Remaining normalized tokens may still
+assist alignment of neighboring words; the accuracy of those neighboring
+timings requires qualification. Empty results preserve untimed words;
+invalid output is a per-clip failure. It uses only the already pinned
 runtime API; no candidate manifest or production registration. Controlled
 [fakes](../tests/unit/infrastructure/inference/test_mfa.py) cover this policy,
 not native alignment or concurrent-call safety. The 120-second cap is a

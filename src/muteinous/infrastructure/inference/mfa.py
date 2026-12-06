@@ -30,7 +30,7 @@ def mfa_identity(manifest: ModelManifest) -> Identity:
         "version": sherpa_onnx.__version__,
         "model": manifest.model_id,
         "revision": manifest.revision,
-        "timing_policy": "word-tier-no-unknown-phone-v1",
+        "timing_policy": "word-tier-no-unknown-phone-v2",
     }
 
 
@@ -43,19 +43,25 @@ def _new_aligner(directory: Path) -> Any:
     return sherpa_onnx.ForcedAligner(config)
 
 
-def _tokens(word: str) -> tuple[str, ...]:
+def _tokens(word: str) -> tuple[tuple[str, ...], bool]:
     # Pass whitespace-separated words with punctuation at their edges removed.
     # Preserve internal punctuation, and verify the provider's labels before
     # assigning any returned timing to the original recognition words.
+    def spoken_symbol(char: str) -> bool:
+        return unicodedata.category(char).startswith("S") or char in "#%&@*"
+
     tokens = []
+    lost_symbol = False
     for token in word.lower().split():
         while token and unicodedata.category(token[0]).startswith(("P", "S")):
+            lost_symbol |= spoken_symbol(token[0])
             token = token[1:]
         while token and unicodedata.category(token[-1]).startswith(("P", "S")):
+            lost_symbol |= spoken_symbol(token[-1])
             token = token[:-1]
         if token:
             tokens.append(token)
-    return tuple(tokens)
+    return tuple(tokens), lost_symbol
 
 
 class MfaAligner:
@@ -89,8 +95,8 @@ class MfaAligner:
     ) -> tuple[WordTiming, ...]:
         if cancelled():
             raise AnalysisCancelled("alignment cancelled")
-        groups = tuple(_tokens(word) for word in words)
-        labels = tuple(token for group in groups for token in group)
+        normalized = tuple(_tokens(word) for word in words)
+        labels = tuple(token for group, _ in normalized for token in group)
         if not labels or not len(samples):
             return tuple(WordTiming(word) for word in words)
         try:
@@ -104,7 +110,7 @@ class MfaAligner:
 
         try:
             return self._timings(
-                result, words, groups, labels, len(samples) / ANALYSIS_RATE
+                result, words, normalized, labels, len(samples) / ANALYSIS_RATE
             )
         except (AttributeError, TypeError, ValueError) as error:
             raise ClipAnalysisError("MFA returned invalid word timing") from error
@@ -113,7 +119,7 @@ class MfaAligner:
         self,
         result: Any,
         words: tuple[str, ...],
-        groups: tuple[tuple[str, ...], ...],
+        normalized: tuple[tuple[tuple[str, ...], bool], ...],
         labels: tuple[str, ...],
         duration: float,
     ) -> tuple[WordTiming, ...]:
@@ -145,10 +151,12 @@ class MfaAligner:
 
         output = []
         offset = 0
-        for word, group in zip(words, groups, strict=True):
+        for word, (group, lost_symbol) in zip(words, normalized, strict=True):
             pieces = timings[offset : offset + len(group)]
             offset += len(group)
-            if not pieces:
+            # A stripped symbol may have been spoken (e.g. C++ as "C plus
+            # plus"). A timing for the remaining token cannot cover that word.
+            if not pieces or lost_symbol:
                 output.append(WordTiming(word))
                 continue
             start, end = pieces[0][0], pieces[-1][1]

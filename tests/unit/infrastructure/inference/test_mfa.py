@@ -135,3 +135,18 @@ def test_mfa_cancellation_after_native_call(
         aligner.align(
             np.zeros(16000, dtype=np.float32), ("hello",), lambda: next(checks)
         )
+
+
+def test_mfa_does_not_time_word_with_stripped_spoken_symbols(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    provider = FakeProvider(
+        _result(
+            [_interval("c", 0.1, 0.2), _interval("hello", 0.5, 0.7)],
+            [_interval("s", 0.1, 0.2), _interval("h", 0.5, 0.7)],
+        )
+    )
+    aligner = _aligner(tmp_path, monkeypatch, provider)
+    assert aligner.align(
+        np.zeros(16000, dtype=np.float32), ("C++", "Hello!"), lambda: False
+    ) == (WordTiming("C++"), WordTiming("Hello!", 0.5, 0.7))
