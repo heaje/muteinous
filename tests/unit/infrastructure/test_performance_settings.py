@@ -1,0 +1,110 @@
+"""Speech performance defaults, settings persistence, and resolution contracts."""
+
+import json
+from pathlib import Path
+
+import pytest
+
+from muteinous.infrastructure.persistence.performance_settings import (
+    GIB,
+    PerformanceSettings,
+    PerformanceSettingsError,
+    RecommendedSettings,
+    clear_overrides,
+    load_or_detect,
+    reassess,
+    recommend_settings,
+    resolve_workers,
+    set_overrides,
+)
+from muteinous.infrastructure.platform.hardware import HardwareInfo, detect_hardware
+
+
+def test_recommended_defaults_and_missing_hardware_reasons() -> None:
+    assert recommend_settings(HardwareInfo(24, 16 * GIB)).ram_worker_cap == 5
+    assert recommend_settings(HardwareInfo(24, 32 * GIB)).ram_worker_cap == 11
+    recommendation = recommend_settings(HardwareInfo(None, None))
+    assert recommendation.workers == recommendation.ram_worker_cap == 1
+    assert recommendation.reason is not None
+    assert "RAM" in recommendation.reason and "CPU" in recommendation.reason
+
+
+def test_settings_round_trip_and_first_detection_not_repeated(
+    tmp_path: Path,
+) -> None:
+    expected = load_or_detect(tmp_path, HardwareInfo(12, 16 * GIB))
+    path = tmp_path / "performance-settings.json"
+    original = path.read_bytes()
+    assert load_or_detect(tmp_path, HardwareInfo(3, 2 * GIB)) == expected
+    assert path.read_bytes() == original
+    changed = set_overrides(tmp_path, workers=8, threads_per_worker=3)
+    assert load_or_detect(tmp_path) == changed
+    assert clear_overrides(tmp_path).worker_override is None
+
+
+def test_reassessment_changes_recommendations_but_preserves_overrides(
+    tmp_path: Path,
+) -> None:
+    set_overrides(tmp_path, workers=20, threads_per_worker=4)
+    updated = reassess(tmp_path, HardwareInfo(24, 32 * GIB))
+    assert updated.recommended.ram_worker_cap == 11
+    assert updated.worker_override == 20
+    assert updated.threads_override == 4
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        b"{broken",
+        b'{"schema_version":99}',
+        json.dumps(
+            {
+                "schema_version": 1,
+                "recommended": {
+                    "workers": True,
+                    "threads_per_worker": 2,
+                    "ram_worker_cap": 1,
+                    "reason": None,
+                },
+                "overrides": {"workers": None, "threads_per_worker": None},
+            }
+        ).encode(),
+    ],
+)
+def test_invalid_settings_are_refused_without_modification(
+    tmp_path: Path, payload: bytes
+) -> None:
+    path = tmp_path / "performance-settings.json"
+    path.write_bytes(payload)
+    with pytest.raises(PerformanceSettingsError, match="settings|schema|positive"):
+        load_or_detect(tmp_path, HardwareInfo(2, GIB))
+    assert path.read_bytes() == payload
+
+
+def test_invalid_overrides_are_refused(tmp_path: Path) -> None:
+    with pytest.raises(PerformanceSettingsError):
+        set_overrides(tmp_path, workers=True)
+    with pytest.raises(PerformanceSettingsError):
+        set_overrides(tmp_path, threads_per_worker=0)
+
+
+def test_resolution_honors_override_clip_limit_and_rejects_excess_threads() -> None:
+    settings = PerformanceSettings(RecommendedSettings(4, 2, 5), worker_override=8)
+    resolved = resolve_workers(settings, 3, 12)
+    assert resolved.usable and resolved.workers == 3
+    assert len(resolved.notes) == 2
+    unusable = resolve_workers(
+        PerformanceSettings(RecommendedSettings(1, 2, 5), threads_override=8), 4, 4
+    )
+    assert not unusable.usable
+    assert unusable.reason is not None
+
+
+@pytest.mark.portable
+def test_real_hardware_detection_returns_positive_values() -> None:
+    detected = detect_hardware()
+    assert detected.logical_cpu_count is not None and detected.logical_cpu_count > 0
+    assert (
+        detected.physical_memory_bytes is not None
+        and detected.physical_memory_bytes > 0
+    )
