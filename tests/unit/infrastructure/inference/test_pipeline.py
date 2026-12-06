@@ -122,9 +122,7 @@ def test_plan_and_build_are_pinned_without_weights(
         )
 
 
-def test_plan_refusals(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_plan_refusals(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     recognizer = _manifest("fake-asr", "recognizer-cpu", "cpu")
     aligner = _manifest("fake-align", "aligner", "cpu")
     monkeypatch.setattr(pipeline, "PARAKEET_TDT_0_6B_V2_INT8", recognizer)

@@ -170,12 +170,16 @@ def test_cancellation_blocks_next_job_until_physical_stop(
         running = submit(queue, tmp_path, {asset: path}, previous, dependencies)
         assert entered.wait(5)
         waiting = submit(queue, tmp_path, {asset: path}, previous, dependencies)
-        eventually(lambda: "Waiting for active job" in (queue.snapshot(waiting).detail or ""))
+        eventually(
+            lambda: "Waiting for active job" in (queue.snapshot(waiting).detail or "")
+        )
         assert queue.cancel(waiting)
         assert queue.cancel(running)
         assert queue.snapshot(running).physical_running
         next_job = submit(queue, tmp_path, {asset: path}, previous, dependencies)
-        eventually(lambda: "Waiting for active job" in (queue.snapshot(next_job).detail or ""))
+        eventually(
+            lambda: "Waiting for active job" in (queue.snapshot(next_job).detail or "")
+        )
         assert queue.snapshot(next_job).state == JobState.QUEUED
         release.set()
         assert queue.drain(5)

@@ -116,7 +116,9 @@ def test_poll_returns_material_queue_details_without_waiting_for_progress_interv
         assert queue.poll(waiting_id, queued.revision) is None
 
         release_initial_validation.set()
-        eventually(lambda: queue.snapshot(waiting_id).detail == "Waiting for active job")
+        eventually(
+            lambda: queue.snapshot(waiting_id).detail == "Waiting for active job"
+        )
         waiting_detail = queue.snapshot(waiting_id)
         waiting_update = queue.poll(waiting_id, queued.revision)
         assert waiting_update is not None

@@ -140,7 +140,9 @@ def test_busy_plan_becomes_stale_on_timer_without_other_wakes(
         queue.submit(plan("cpu", source="owner"), owner)
         assert owner.entered.wait(5)
         waiting_id = queue.submit(plan("cpu", source="waiting"), waiting)
-        eventually(lambda: queue.snapshot(waiting_id).detail == "Waiting for active job")
+        eventually(
+            lambda: queue.snapshot(waiting_id).detail == "Waiting for active job"
+        )
         assert queue.snapshot(waiting_id).state == JobState.QUEUED
 
         stale.set()
@@ -175,7 +177,9 @@ def test_eligible_plan_is_validated_immediately_before_dispatch(
         queue.submit(plan("cpu", source="owner"), owner)
         assert owner.entered.wait(5)
         waiting_id = queue.submit(plan("cpu", source="waiting"), waiting)
-        eventually(lambda: queue.snapshot(waiting_id).detail == "Waiting for active job")
+        eventually(
+            lambda: queue.snapshot(waiting_id).detail == "Waiting for active job"
+        )
         assert queue.snapshot(waiting_id).state == JobState.QUEUED
 
         stale.set()
@@ -201,7 +205,9 @@ def test_busy_wait_does_not_expire_after_large_clock_advance(
         owner_id = queue.submit(plan("provider", source="owner"), owner)
         assert owner.entered.wait(5)
         waiting_id = queue.submit(plan("provider", source="waiting"), waiting)
-        eventually(lambda: queue.snapshot(waiting_id).detail == "Waiting for active job")
+        eventually(
+            lambda: queue.snapshot(waiting_id).detail == "Waiting for active job"
+        )
 
         clock.now += 365 * 24 * 60 * 60
         # A new submission wakes the dispatcher without bypassing the waiter.
