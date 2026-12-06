@@ -210,6 +210,35 @@ def summarize_rows(sheet: list[dict[str, str]], key: dict[str, Any]) -> dict[str
     }
 
 
+def read_sheet(path: Path) -> list[dict[str, str]]:
+    """Read comma- or semicolon-delimited rating sheets, including Excel BOMs."""
+    with path.open(newline="", encoding="utf-8-sig") as stream:
+        header = stream.readline()
+        try:
+            delimiter = csv.Sniffer().sniff(header, delimiters=",;").delimiter
+        except csv.Error:
+            delimiter = ","
+        stream.seek(0)
+        reader = csv.DictReader(stream, delimiter=delimiter)
+        fields = [field.strip() for field in (reader.fieldnames or [])]
+        required = ("item", "version label", "rating")
+        missing = [field for field in required if field not in fields]
+        if missing:
+            raise ValueError(
+                "Sheet is missing required column(s): " + ", ".join(missing)
+            )
+        if len(fields) != len(set(fields)):
+            raise ValueError("Sheet contains duplicate column names")
+        reader.fieldnames = fields
+        return [
+            {
+                **row,
+                "rating": (row.get("rating") or "").strip().casefold(),
+            }
+            for row in reader
+        ]
+
+
 def _read_pcm(path: Path) -> tuple[Any, bytes]:
     fmt = next(
         (
@@ -392,10 +421,9 @@ def prepare(args: argparse.Namespace) -> None:
     )
 
 
-def summarize(out: Path) -> None:
+def summarize(out: Path, sheet_path: Path | None = None) -> None:
     key = json.loads((out / "key.json").read_text(encoding="utf-8"))
-    with (out / "sheet.csv").open(newline="", encoding="utf-8") as stream:
-        sheet = list(csv.DictReader(stream))
+    sheet = read_sheet(sheet_path or out / "sheet.csv")
     expected = {
         (item["item"], label) for item in key["items"] for label in item["label_names"]
     }
@@ -466,13 +494,14 @@ def main() -> None:
     prep.add_argument("--nemo-dir", type=Path, required=True)
     summary = commands.add_parser("summarize")
     summary.add_argument("--out", type=Path, required=True)
+    summary.add_argument("--sheet", type=Path)
     args = parser.parse_args()
     if args.command == "prepare":
         if args.sample < 1 or args.words_per_clip < 1:
             parser.error("--sample and --words-per-clip must be positive")
         prepare(args)
     else:
-        summarize(args.out)
+        summarize(args.out, args.sheet)
 
 
 if __name__ == "__main__":

@@ -15,6 +15,40 @@ from muteinous.core.audio.pcm import PCMFormat
 
 
 class ListeningFunctionsTests(unittest.TestCase):
+    def test_sheet_reader_accepts_utf8_bom_and_semicolon_delimiters(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            bom_sheet = root / "bom.csv"
+            bom_sheet.write_text(
+                "\ufeffitem,version label,rating\nitem-1,A,good\n",
+                encoding="utf-8",
+            )
+            semicolon_sheet = root / "semicolon.csv"
+            semicolon_sheet.write_text(
+                "item;version label;rating\nitem-1;A;late\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(listen.read_sheet(bom_sheet)[0]["item"], "item-1")
+            self.assertEqual(
+                listen.read_sheet(semicolon_sheet)[0]["version label"], "A"
+            )
+
+    def test_sheet_reader_normalizes_rating_case_and_whitespace(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "ratings.csv"
+            path.write_text(
+                "item,version label,rating\nitem-1,A,  GOOD  \n",
+                encoding="utf-8",
+            )
+            self.assertEqual(listen.read_sheet(path)[0]["rating"], "good")
+
+    def test_sheet_reader_names_missing_required_column(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "missing.csv"
+            path.write_text("item,rating\nitem-1,good\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "version label"):
+                listen.read_sheet(path)
+
     def test_clip_selection_is_seeded_and_obeys_contract(self) -> None:
         rows = [
             {"id": index, "words": ("one", "two", "three"), "duration": 10.0}
