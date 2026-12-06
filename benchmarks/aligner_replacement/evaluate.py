@@ -1318,6 +1318,20 @@ def timing_difference_summary(
     }
 
 
+def call_order_difference_summary(
+    baseline: list[list[dict[str, Any]]],
+    candidate: list[list[dict[str, Any]]],
+    candidate_call_order: list[int],
+) -> dict[str, Any]:
+    """Attach candidate call positions to changed original clip ordinals."""
+    result = timing_difference_summary(baseline, candidate)
+    result["differing_candidate_call_ordinals"] = [
+        candidate_call_order[clip_ordinal - 1]
+        for clip_ordinal in result["differing_clip_ordinals"]
+    ]
+    return result
+
+
 def diagnose_mfa_concurrency(
     root: Path, evaluator: Evaluator, output: Path
 ) -> dict[str, Any]:
@@ -1428,6 +1442,170 @@ def diagnose_mfa_concurrency(
     return report
 
 
+def diagnose_mfa_history(
+    root: Path, evaluator: Evaluator, output: Path
+) -> dict[str, Any]:
+    """Compare per-clip fresh, ordered/reversed shared, and repeated-call output."""
+    truth_map = {
+        row["clip_file"]: row["words"]
+        for row in map(
+            json.loads, (root / "truth.jsonl").read_text(encoding="utf-8").splitlines()
+        )
+    }
+    paths = sorted(root.glob("*.wav"))[:40]
+    clips = []
+    for path in paths:
+        samples, _ = load_wav(path)
+        clips.append((samples, tuple(word["text"] for word in truth_map[path.name])))
+
+    def align(
+        aligner: MfaAligner, clip: tuple[np.ndarray, tuple[str, ...]]
+    ) -> list[dict[str, Any]]:
+        return [asdict(word) for word in aligner.align(clip[0], clip[1], lambda: False)]
+
+    # A: every clip gets an independently constructed wrapper/native aligner.
+    fresh_outputs = []
+    for clip in clips:
+        fresh_outputs.append(align(MfaAligner(evaluator.mfa_view), clip))
+
+    # B: the same instance handles two consecutive passes in original order.
+    ordered_aligner = MfaAligner(evaluator.mfa_view)
+    first_pass = [align(ordered_aligner, clip) for clip in clips]
+    second_pass = [align(ordered_aligner, clip) for clip in clips]
+
+    # C: one instance processes the clips in reverse order; restore original
+    # clip ordinals before comparing it to A.
+    reversed_aligner = MfaAligner(evaluator.mfa_view)
+    reversed_outputs = [align(reversed_aligner, clip) for clip in reversed(clips)][::-1]
+
+    def compare(
+        baseline: list[list[dict[str, Any]]],
+        candidate: list[list[dict[str, Any]]],
+        candidate_call_order: list[int],
+    ) -> dict[str, Any]:
+        return call_order_difference_summary(baseline, candidate, candidate_call_order)
+
+    original_order = list(range(1, len(clips) + 1))
+    reversed_call_order = list(range(len(clips), 0, -1))
+    comparisons = {
+        "B_pass1_vs_A_fresh": compare(fresh_outputs, first_pass, original_order),
+        "B_pass2_vs_A_fresh": compare(fresh_outputs, second_pass, original_order),
+        "C_reversed_vs_A_fresh": compare(
+            fresh_outputs, reversed_outputs, reversed_call_order
+        ),
+        "B_pass2_vs_B_pass1": compare(first_pass, second_pass, original_order),
+        "C_reversed_vs_B_pass1": compare(
+            first_pass, reversed_outputs, reversed_call_order
+        ),
+        "C_reversed_vs_B_pass2": compare(
+            second_pass, reversed_outputs, reversed_call_order
+        ),
+    }
+
+    # D: use the previously observed differing clip ordinal 7, if present;
+    # otherwise use the first clip. Compare every later call to its first call.
+    repeated_clip_ordinal = 7 if len(clips) >= 7 else 1
+    repeated_aligner = MfaAligner(evaluator.mfa_view)
+    repeated_clip = clips[repeated_clip_ordinal - 1]
+    repeated_outputs = [align(repeated_aligner, repeated_clip) for _ in range(10)]
+    repeat_comparisons = []
+    differing_repeat_words: set[int] = set()
+    for call_ordinal, later in enumerate(repeated_outputs[1:], start=2):
+        summary = timing_difference_summary([repeated_outputs[0]], [later])
+        word_ordinals = [
+            position[1] for position in summary["differing_clip_word_ordinals"]
+        ]
+        differing_repeat_words.update(word_ordinals)
+        repeat_comparisons.append(
+            {
+                "first_call_vs_call": call_ordinal,
+                "identical": summary["identical"],
+                "differing_word_count": summary["differing_word_count"],
+                "differing_word_ordinals": word_ordinals,
+                "absolute_onset_difference": summary["absolute_onset_difference"],
+                "absolute_end_difference": summary["absolute_end_difference"],
+            }
+        )
+    report = {
+        "clips": len(clips),
+        "design": {
+            "A": "fresh MFA instance per clip",
+            "B": "one MFA instance, original order, two passes",
+            "C": "one MFA instance, reversed order",
+            "D": "one MFA instance, clip ordinal "
+            f"{repeated_clip_ordinal} repeated 10 times",
+        },
+        "comparisons": comparisons,
+        "D_repeated_clip": {
+            "clip_ordinal": repeated_clip_ordinal,
+            "calls": 10,
+            "first_call_vs_later_calls": repeat_comparisons,
+            "later_call_ordinals_with_differences": [
+                row["first_call_vs_call"]
+                for row in repeat_comparisons
+                if not row["identical"]
+            ],
+            "unique_differing_word_ordinals": sorted(differing_repeat_words),
+        },
+    }
+    report_json = json.dumps(report, indent=2, ensure_ascii=True) + "\n"
+    markdown = [
+        "| Comparison | Identical? | Differing clips | Differing words | "
+        "Candidate call ordinals | Onset abs diff median/p90/max ms | "
+        "End abs diff median/p90/max ms |",
+        "|---|---|---:|---:|---|---|---|",
+    ]
+
+    def fmt(values: dict[str, float | None]) -> str:
+        return "/".join(
+            "-" if values[key] is None else f"{values[key]:.6f}"
+            for key in ("median_ms", "p90_ms", "max_ms")
+        )
+
+    for name, result in comparisons.items():
+        markdown.append(
+            f"| {name} | {result['identical']} | "
+            f"{result['differing_clip_count']} | {result['differing_word_count']} | "
+            f"{result['differing_candidate_call_ordinals']} | "
+            f"{fmt(result['absolute_onset_difference'])} | "
+            f"{fmt(result['absolute_end_difference'])} |"
+        )
+    markdown.extend(["", "Differing original clip and word ordinals:"])
+    for name, result in comparisons.items():
+        markdown.append(
+            f"- {name}: clips {result['differing_clip_ordinals']}; "
+            f"clip/word positions {result['differing_clip_word_ordinals']}"
+        )
+    markdown.extend(
+        [
+            "",
+            f"D: clip ordinal {repeated_clip_ordinal}, calls 1-10; "
+            f"calls differing from call 1: "
+            f"{report['D_repeated_clip']['later_call_ordinals_with_differences']}; "
+            f"unique differing word ordinals: "
+            f"{report['D_repeated_clip']['unique_differing_word_ordinals']}.",
+            "",
+            "| D comparison | Identical? | Differing words | Word ordinals | "
+            "Onset abs diff median/p90/max ms | End abs diff median/p90/max ms |",
+            "|---|---|---|---|---|---|",
+        ]
+    )
+    for result in repeat_comparisons:
+        markdown.append(
+            f"| call 1 vs {result['first_call_vs_call']} | {result['identical']} | "
+            f"{result['differing_word_count']} | {result['differing_word_ordinals']} | "
+            f"{fmt(result['absolute_onset_difference'])} | "
+            f"{fmt(result['absolute_end_difference'])} |"
+        )
+    report_markdown = "\n".join(markdown) + "\n"
+    if not privacy_check(report_json) or not privacy_check(report_markdown):
+        raise SystemExit("MFA history aggregate contains a path")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(report_json, encoding="utf-8")
+    output.with_suffix(".md").write_text(report_markdown, encoding="utf-8")
+    return report
+
+
 def safe_aggregate(value: dict[str, Any]) -> dict[str, Any]:
     """Allow-list aggregate fields; never copy raw identifiers or paths."""
     return {
@@ -1452,6 +1630,7 @@ def main() -> None:
     parser.add_argument("--repeat-baseline", type=Path)
     parser.add_argument("--non-speech-control", action="store_true")
     parser.add_argument("--diagnose-mfa-concurrency", action="store_true")
+    parser.add_argument("--diagnose-mfa-history", action="store_true")
     parser.add_argument("--memory-worker-backend")
     parser.add_argument("--memory-report", type=Path)
     parser.add_argument("--root", type=Path)
@@ -1527,6 +1706,16 @@ def main() -> None:
         print(
             json.dumps(
                 diagnose_mfa_concurrency(args.synthetic, evaluator, args.aggregate_out),
+                indent=2,
+            )
+        )
+        return
+    if args.diagnose_mfa_history:
+        if args.synthetic is None:
+            parser.error("--diagnose-mfa-history requires --synthetic")
+        print(
+            json.dumps(
+                diagnose_mfa_history(args.synthetic, evaluator, args.aggregate_out),
                 indent=2,
             )
         )

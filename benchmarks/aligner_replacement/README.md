@@ -56,4 +56,6 @@ word-producing clip rate. `--diagnose-mfa-concurrency --synthetic <corpus>`
 compares sequential, per-worker independent, and locked shared MFA instances
 over the first 40 sorted clips. These modes retain clip identities/transcripts
 only in `--raw`; aggregate JSON/Markdown contains ordinal positions only where
-needed to describe timing differences.
+needed to describe timing differences. `--diagnose-mfa-history --synthetic
+<corpus>` compares fresh-per-clip, two shared passes, reversed-order shared,
+and ten repeated calls on one previously varying clip.
