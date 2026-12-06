@@ -1,5 +1,7 @@
 # Outstanding verification register
 
+> **#82 coordination:** the maintainer approved [serial application job execution](../docs/architecture/decisions.md#amendment-2026-12-05-serial-application-job-execution); supersedes weighted cross-job allocation. Queue and consumer migration pending; RAM-cap calculation and resampler activation coordination remain open. Preserve #105/#116 restrictions.
+
 M1 (#16–22) and M2 (#50–55, #79) implementation accepted; qualification and release readiness remain incomplete. M3.0 [#91](https://github.com/heaje/muteinous/issues/91) / [PR #106](https://github.com/heaje/muteinous/pull/106) is the documentation checkpoint; verify live acceptance and exact-head CI/review in GitHub.
 
 This is an index of current cross-task obligations, not a progress log. See the [decision log](../docs/architecture/decisions.md), [coverage ledger](../docs/architecture/decision-coverage.md), and the [pinned pre-consolidation register](https://github.com/heaje/muteinous/blob/ad312a045fa74b551c2124dd827d11b494a1812f/.agents/current-state.md#deferred-verification) for historical evidence, exact revisions, commands, and limitations. An unchecked obligation is not a pass or waiver.

@@ -1,5 +1,7 @@
 # Local speech recognition — Issue #54
 
+> **Later architecture amendment:** [Serial application job execution](architecture/decisions.md#amendment-2026-12-05-serial-application-job-execution) supersedes cross-job scheduling, weighted reservations and shared cross-job source-I/O slots described below. These are historical/current-base descriptions, not the revised target. In-job speech throughput and preparation evidence remain applicable; implementation/validation pending.
+
 This guide records the implemented boundary for Issue #54. The approved architecture and its qualifications remain in the [decision log](architecture/decisions.md#approved-issue-54-implementation-decisions-2026-11-29); this guide describes current code, not production admission or broad platform qualification.
 
 ## Engines and gate
