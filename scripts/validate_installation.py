@@ -36,13 +36,8 @@ from muteinous.infrastructure.inference.pipeline import (
     CPU_ENGINE,
     build_speech_pipeline,
     plan_speech_analysis,
-    speech_capacities,
 )
 from muteinous.infrastructure.jobs.queue import JobPlan, JobQueue, JobState
-from muteinous.infrastructure.sources.scheduled import (
-    SOURCE_RESOURCES,
-    source_verification_capacities,
-)
 from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespace
 from muteinous.plugins.video_games.discovery.service import (
     discover_installations,
@@ -217,10 +212,7 @@ def _run(args: argparse.Namespace) -> int:
             return original(plan.provider, data["source_id"], Path(data["root"]))
         return "Unknown validation backend"
 
-    capacities = source_verification_capacities(
-        speech_capacities({"cpu": 1, "source-io": 1})
-    )
-    queue = JobQueue(capacities, validate)
+    queue = JobQueue(validate)
     summary: dict[str, Any] = {
         "environment": {
             "python": platform.python_version(),
@@ -256,7 +248,6 @@ def _run(args: argparse.Namespace) -> int:
         enum_plan = JobPlan(
             "video-games",
             "validation-enumeration",
-            SOURCE_RESOURCES,
             json.dumps({"root": str(root), "source_id": "local-validation"}),
         )
         enum_started = time.perf_counter()

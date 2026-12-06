@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Mapping, cast
+from typing import Callable, cast
 
 from muteinous.core.audio.resample import PREPARATION_IDENTITY
 from muteinous.core.speech.analysis import SpeechPipeline
@@ -35,7 +35,6 @@ class SpeechPlan:
     models: tuple[tuple[str, str], ...]
     whisper_tool_sha256: str | None
     signature: AnalysisSignature
-    resources: tuple[str, ...]
 
     def to_json_value(self) -> dict[str, object]:
         return {
@@ -50,7 +49,6 @@ class SpeechPlan:
                 "sha256": self.signature.sha256,
                 "canonical_json": self.signature.canonical_json,
             },
-            "resources": list(self.resources),
         }
 
 
@@ -109,9 +107,6 @@ def plan_speech_analysis(
         limits=LIMITS_IDENTITY,
         audio_preparation=PREPARATION_IDENTITY,
     )
-    resources = (
-        ("cpu", "speech") if chosen.engine == CPU_ENGINE else ("cpu", "speech", "gpu")
-    )
     return SpeechPlan(
         chosen.engine,
         chosen.device_id,
@@ -120,16 +115,7 @@ def plan_speech_analysis(
         if chosen.engine != CPU_ENGINE and whisper_tool
         else None,
         signature,
-        resources,
     )
-
-
-def speech_capacities(capacities: Mapping[str, int]) -> dict[str, int]:
-    return {
-        "speech": 1,
-        **({"gpu": 1} if "gpu" not in capacities else {}),
-        **capacities,
-    }
 
 
 def build_speech_pipeline(

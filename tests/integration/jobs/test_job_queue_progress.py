@@ -36,7 +36,7 @@ def test_progress_coalescing_and_terminal_snapshot() -> None:
         assert release.wait(10)
         return submitted.input_json
 
-    queue = JobQueue({"cpu": 1}, lambda _: None, progress_interval=1, clock=lambda: now)
+    queue = JobQueue(lambda _: None, progress_interval=1, clock=lambda: now)
     try:
         job = queue.submit(plan("cpu"), worker)
         assert entered.wait(5)
@@ -100,7 +100,6 @@ def test_poll_returns_material_queue_details_without_waiting_for_progress_interv
         return None
 
     queue = JobQueue(
-        {"cpu": 1},
         validate,
         progress_interval=3600,
         revalidate_interval=3600,
@@ -117,11 +116,13 @@ def test_poll_returns_material_queue_details_without_waiting_for_progress_interv
         assert queue.poll(waiting_id, queued.revision) is None
 
         release_initial_validation.set()
-        eventually(lambda: "cpu" in (queue.snapshot(waiting_id).detail or ""))
+        eventually(
+            lambda: queue.snapshot(waiting_id).detail == "Waiting for active job"
+        )
         waiting_detail = queue.snapshot(waiting_id)
         waiting_update = queue.poll(waiting_id, queued.revision)
         assert waiting_update is not None
-        assert "cpu" in (waiting_update.detail or "")
+        assert waiting_update.detail == "Waiting for active job"
 
         stale.set()
         owner.release.set()

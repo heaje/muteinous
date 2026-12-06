@@ -10,11 +10,10 @@ from threading import Event
 from muteinous.infrastructure.jobs.queue import JobContext, JobPlan
 
 
-def plan(*resources: str, source: str = "v1") -> JobPlan:
+def plan(backend: str, *, source: str = "v1") -> JobPlan:
     return JobPlan(
         "fake",
-        "fixed",
-        resources,
+        backend,
         json.dumps({"source": source}, separators=(",", ":")),
     )
 

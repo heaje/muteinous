@@ -29,6 +29,7 @@ from tests.integration.plugins.video_games.scanning.test_speech import (
     _pipeline,
     _queue,
 )
+from tests.support.job_queue import ControlledWorker, plan
 
 pytestmark = pytest.mark.portable
 
@@ -57,7 +58,7 @@ def _speech(
     installation: InstallationPersistence, scan: ScanResult, recognizer: FakeRecognizer
 ) -> SpeechScanResult:
     pipeline = _pipeline(recognizer)
-    plan = SpeechPlan("parakeet", None, (), None, pipeline.signature, ("cpu", "speech"))
+    plan = SpeechPlan("parakeet", None, (), None, pipeline.signature)
     job = installation.start_speech(scan, plan, lambda _plan: pipeline)
     assert installation.queue.drain(5)
     installation.publish_speech(job)
@@ -189,10 +190,16 @@ def test_cancelled_scan_cannot_replace_previous_commit(tmp_path: Path) -> None:
         old = _scan(installation)
         selected = installation.persistence.scan_selection()
 
-    with make_queue(cpu=0) as queue:
-        restarted = _installation(queue, root, storage)
-        job = restarted.start_scan()
-        assert queue.cancel(job)
+    with make_queue() as queue:
+        blocker = ControlledWorker()
+        queue.submit(plan("other"), blocker)
+        try:
+            assert blocker.entered.wait(5)
+            restarted = _installation(queue, root, storage)
+            job = restarted.start_scan()
+            assert queue.cancel(job)
+        finally:
+            blocker.release.set()
         assert queue.drain(5)
         with pytest.raises(StorageError):
             restarted.publish_scan(job)

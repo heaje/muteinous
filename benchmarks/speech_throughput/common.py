@@ -30,7 +30,6 @@ from muteinous.infrastructure.inference.pipeline import (
     SpeechPlan,
     build_speech_pipeline,
     plan_speech_analysis,
-    speech_capacities,
 )
 from muteinous.infrastructure.jobs.queue import JobQueue, JobState
 from muteinous.infrastructure.sources.fingerprints import (
@@ -38,9 +37,6 @@ from muteinous.infrastructure.sources.fingerprints import (
     open_stable_source,
 )
 from muteinous.infrastructure.sources.paths import source_path
-from muteinous.infrastructure.sources.scheduled import (
-    source_verification_capacities,
-)
 from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespace
 from muteinous.models.segment import SegmentKey
 from muteinous.plugins.video_games.formats.audio.supported import AUDIO_FORMATS
@@ -76,9 +72,7 @@ def scan_root(root: Path) -> tuple[list[WorkItem], float]:
 
         return validate_scan_plan(plan, original)
 
-    queue = JobQueue(
-        source_verification_capacities(speech_capacities({"cpu": 1})), validate
-    )
+    queue = JobQueue(validate)
     try:
         job_id = submit_scan(
             queue,

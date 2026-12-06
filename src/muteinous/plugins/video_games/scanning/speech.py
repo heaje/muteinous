@@ -92,10 +92,7 @@ def validate_speech_plan(
             AnalysisSignature(
                 signature_data["canonical_json"], signature_data["sha256"]
             ),
-            tuple(plan_data["resources"]),
         )
-        if tuple(plan.resources) != speech_plan.resources:
-            return "Speech analysis resources do not match its plan"
         for occurrence in occurrences:
             if (
                 not isinstance(occurrence, dict)
@@ -152,7 +149,6 @@ def submit_speech_analysis(
     job_plan = JobPlan(
         namespace.provider,
         SPEECH_BACKEND,
-        plan.resources,
         json.dumps(
             {
                 "source_id": namespace.source_id,

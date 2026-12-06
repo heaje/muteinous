@@ -18,7 +18,6 @@ from muteinous.infrastructure.sources.fingerprints import (
 from muteinous.infrastructure.sources.scheduled import (
     OriginalCheck,
     SourceVerification,
-    source_verification_capacities,
     submit_source_verification,
     validate_source_plan,
 )
@@ -34,19 +33,8 @@ def known_original(provider: str, source_id: str, root: Path) -> str | None:
     return "Original source is unknown or replaced"
 
 
-def make_queue(
-    check: OriginalCheck = known_original,
-    *,
-    cpu: int = 1,
-    source_io: int | None = None,
-) -> JobQueue:
-    capacities = {"cpu": cpu}
-    if source_io is not None:
-        capacities["source-io"] = source_io
-    return JobQueue(
-        source_verification_capacities(capacities),
-        lambda plan: validate_source_plan(plan, check),
-    )
+def make_queue(check: OriginalCheck = known_original) -> JobQueue:
+    return JobQueue(lambda plan: validate_source_plan(plan, check))
 
 
 def submit(
@@ -150,7 +138,7 @@ def test_original_refusal_before_hashing(
         queue.close()
 
 
-def test_cancellation_holds_both_resources_until_physical_stop(
+def test_cancellation_blocks_next_job_until_physical_stop(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     asset = SourceAssetId("asset")
@@ -177,19 +165,21 @@ def test_cancellation_holds_both_resources_until_physical_stop(
         return original(path, buffer=buffer, cancelled=cancelled, report_bytes=report)
 
     monkeypatch.setattr(scheduled, "fingerprint_file", blocked)
-    queue = make_queue(source_io=1)
+    queue = make_queue()
     try:
         running = submit(queue, tmp_path, {asset: path}, previous, dependencies)
         assert entered.wait(5)
         waiting = submit(queue, tmp_path, {asset: path}, previous, dependencies)
-        eventually(lambda: "Waiting for:" in (queue.snapshot(waiting).detail or ""))
-        detail = queue.snapshot(waiting).detail or ""
-        assert "cpu" in detail and "source-io" in detail
+        eventually(
+            lambda: "Waiting for active job" in (queue.snapshot(waiting).detail or "")
+        )
         assert queue.cancel(waiting)
         assert queue.cancel(running)
         assert queue.snapshot(running).physical_running
         next_job = submit(queue, tmp_path, {asset: path}, previous, dependencies)
-        eventually(lambda: "Waiting for:" in (queue.snapshot(next_job).detail or ""))
+        eventually(
+            lambda: "Waiting for active job" in (queue.snapshot(next_job).detail or "")
+        )
         assert queue.snapshot(next_job).state == JobState.QUEUED
         release.set()
         assert queue.drain(5)
@@ -315,25 +305,16 @@ def test_unavailable_context_after_hash_rejects_results(
         queue.close()
 
 
-@pytest.mark.parametrize(
-    ("cpu", "source_io", "expected"),
-    [(4, None, 2), (4, 1, 1), (4, 3, 3), (1, None, 1)],
-)
-def test_source_concurrency_default_and_overrides(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    cpu: int,
-    source_io: int | None,
-    expected: int,
+def test_source_verification_jobs_execute_serially(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    assets = [SourceAssetId(str(index)) for index in range(4)]
+    assets = [SourceAssetId(str(index)) for index in range(2)]
     paths = {asset: tmp_path / asset for asset in assets}
     for path in paths.values():
         path.write_bytes(b"original")
     previous = fingerprint_assets(paths)
     entered = {path: Event() for path in paths.values()}
     release = Event()
-    buffers: dict[Path, bytearray] = {}
 
     def blocked(
         path: Path,
@@ -342,8 +323,6 @@ def test_source_concurrency_default_and_overrides(
         cancelled: Callable[[], bool] | None = None,
         report_bytes: Callable[[int], None] | None = None,
     ) -> SourceFingerprint:
-        assert buffer is not None
-        buffers[path] = buffer
         entered[path].set()
         assert release.wait(5)
         return fingerprint_file(
@@ -351,23 +330,18 @@ def test_source_concurrency_default_and_overrides(
         )
 
     monkeypatch.setattr(scheduled, "fingerprint_file", blocked)
-    queue = make_queue(cpu=cpu, source_io=source_io)
+    queue = make_queue()
     try:
         jobs = [
             submit(queue, tmp_path, {asset: paths[asset]}, previous, {})
             for asset in assets
         ]
-        for asset in assets[:expected]:
-            assert entered[paths[asset]].wait(5)
-        assert (
-            len({id(buffers[paths[asset]]) for asset in assets[:expected]}) == expected
-        )
-        for job, asset in zip(jobs[expected:], assets[expected:], strict=True):
-            eventually(lambda: "Waiting for:" in (queue.snapshot(job).detail or ""))
-            assert queue.snapshot(job).state == JobState.QUEUED
-            assert not entered[paths[asset]].is_set()
+        assert entered[paths[assets[0]]].wait(5)
+        eventually(lambda: queue.snapshot(jobs[1]).detail == "Waiting for active job")
+        assert not entered[paths[assets[1]]].is_set()
         release.set()
         assert queue.drain(5)
+        assert entered[paths[assets[1]]].is_set()
         assert all(queue.snapshot(job).state == JobState.COMPLETED for job in jobs)
     finally:
         release.set()
@@ -412,13 +386,3 @@ def test_sequential_worker_reuses_buffer_across_assets(
         assert len(buffers[0]) == 256 * 1024
     finally:
         queue.close()
-
-
-def test_source_default_does_not_override_unavailable_or_invent_cpu() -> None:
-    assert source_verification_capacities({}) == {"source-io": 2}
-    configured = {"cpu": 0, "source-io": 0, "gpu": 1}
-    assert source_verification_capacities(configured) == configured
-    assert source_verification_capacities({"cpu": 1}) == {
-        "cpu": 1,
-        "source-io": 2,
-    }
