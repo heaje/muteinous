@@ -227,7 +227,10 @@ def _run(args: argparse.Namespace) -> int:
             "python": platform.python_version(),
             "platform": platform.platform(),
             "cpu_count": os.cpu_count(),
-            "threads": args.threads,
+            "performance_overrides": {
+                "threads": args.threads,
+                "workers": args.workers,
+            },
             "label": args.label,
         },
         "local_only_files": {
