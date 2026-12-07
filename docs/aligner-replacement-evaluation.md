@@ -1,5 +1,7 @@
 # Aligner replacement research - Issue #116
 
+> **Later decision (2026-12-07):** This is the retained #116 research evidence. The completed maintainer interview supersedes conflicting plan/status statements; see the [current adoption plan](aligner-adoption-proposal.md) and [canonical amendment](architecture/decisions.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120). Research/verification first, no implementation or admission; #104 required, strict boundary policy and retirement on successful adoption approved as design. No new evidence is claimed here.
+
 ## 1. Status and scope
 
 Research only: no candidate is admitted or adopted, and the existing wav2vec2
