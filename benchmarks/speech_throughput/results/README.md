@@ -31,17 +31,22 @@ the raw-input location should be copied into this directory.
 
 The real sweeps use a seeded 600-clip sample. Production runs, candidate runs
 and the later shared-wide candidate sweep are supplied together, with
-superseded shared-memory refusals omitted. `candidate` uses a comparison copy
-of the phase-table algorithm used by the product's version-2 preparation; it is
-not the former per-output resampler. Sweep identity counts compare execution
-configurations with the sequential baseline, not the former and current
-resampling algorithms. Synthetic sweeps use a seeded 200-clip sample from
-SAPI-generated audio. The four full-installation results cover 14,380 clips;
-their identity counts use the same sequential-baseline comparison. Profile,
-prepare-scaling, resampler and batching output reflects the same local samples
-as their raw experiments.
+superseded shared-memory refusals omitted. Synthetic sweeps use a seeded
+200-clip sample from SAPI-generated audio. The four full-installation results
+cover 14,380 clips; identity counts are computed by streaming comparisons
+against the sequential baseline. Profile, prepare-scaling, resampler and
+batching output reflects the same local samples as their raw experiments.
 `environment.json` is derived from the captured run environment plus the OS
 family and version, with only the documented machine/package/commit fields.
+
+The retained production/candidate sweep files predate adoption: `production`
+used the former per-output version-1 resampler, while `candidate` used the
+phase-table algorithm. Candidate identity counts compare against the sequential
+baseline using production preparation, so these retained comparisons did
+compare the old and new resamplers. Rerunning the harness now uses phase-table
+preparation identity version 2 for `production`; `candidate` uses a comparison
+copy of that algorithm, so new production/candidate comparisons use the same
+algorithm.
 
 ## Files
 
