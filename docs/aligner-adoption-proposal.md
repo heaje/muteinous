@@ -26,6 +26,14 @@ The maintainer recorded these decisions on 2026-12-06:
    satisfy D68 and ASR-D01: do not fabricate intervals. Calibrate it using
    human-reference validation and synthetic truth; include it in aligner
    identity under D46 and check consumers including [#108](https://github.com/heaje/muteinous/issues/108).
+
+   Note: the 2026-12-06 listening check calls into question whether an end-only
+   correction is worthwhile and suggests before/after margins under
+   [D34](architecture/decisions.md#d34--user-configurable-beforeafter-censorship-safety-margins)
+   may matter more. This does not change decision 4. Revisit it after the
+   approved marking exercise; the marking can inform the still-open D34
+   default margins, with [D35](architecture/decisions.md#d35--limit-audio-censorship-safety-margins-to-segment-boundaries)
+   applied at segment boundaries.
 5. Require human-reference validation before switching. The maintainer will
    validate by ear on real game audio with a blind listening tool being built
    in `benchmarks/aligner_replacement`. The tool and audio are local-only; only
@@ -62,7 +70,10 @@ artifact acquisition/distribution for the product; the separate explicit
 implementation go-ahead; the Whisper-path qualification; and the Whisper-tool/
 model acquisition go-ahead. GPU waiver question is resolved by the maintainer's
 reading above, not by a waiver. Recognizer-side vendor qualification remains
-with [#78](https://github.com/heaje/muteinous/issues/78). MFA is not pursued.
+with [#78](https://github.com/heaje/muteinous/issues/78). Revisit whether the
+end-only correction is worthwhile after the approved marking exercise; the
+D34 default margins remain open and can be informed by its per-aligner results.
+MFA is not pursued.
 
 ## Proposal
 
@@ -173,3 +184,4 @@ time under the [decision-coverage update rules](architecture/decision-coverage.m
 - [ ] Give explicit go-ahead to begin implementation.
 - [ ] Give separate go-ahead to acquire the Whisper tool and 574 MB model.
 - [ ] Approve any baseline removal separately; retain all remaining qualification gates and rollback requirements.
+- [ ] Revisit the value of end-only correction after marking the same 30 target words; use results to inform the still-open D34 default margins.

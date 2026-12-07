@@ -8,6 +8,7 @@ import json
 import math
 import random
 import shutil
+import statistics
 import sys
 import unicodedata
 import wave
@@ -813,6 +814,323 @@ def summarize(out: Path, sheet_path: Path | None = None) -> None:
     print(encoded, end="")
 
 
+MARK_MARGIN_GRID_MS = (0, 50, 100, 150, 200, 250, 300)
+MARK_TOLERANCE_SECONDS = 0.010
+
+
+def _nearest_rank(values: list[float], fraction: float) -> float | None:
+    if not values:
+        return None
+    ordered = sorted(values)
+    rank = max(1, math.ceil(fraction * len(ordered)))
+    return ordered[rank - 1]
+
+
+def _mark_stats(values: list[float]) -> dict[str, float | None]:
+    return {
+        "median": round(statistics.median(values), 6) if values else None,
+        "p90": round(_nearest_rank(values, 0.90), 6) if values else None,
+        "max": round(max(values), 6) if values else None,
+    }
+
+
+def summarize_mark_data(
+    key: dict[str, Any],
+    marks: dict[str, Any],
+    durations: dict[str, float],
+) -> dict[str, Any]:
+    """Aggregate human marks against private key spans without exposing item data."""
+    items = key.get("items")
+    if not isinstance(items, list):
+        raise ValueError("key.json must contain an items list")
+    item_by_id = {
+        item.get("item"): item
+        for item in items
+        if isinstance(item, dict) and isinstance(item.get("item"), str)
+    }
+    if len(item_by_id) != len(items):
+        raise ValueError("key.json contains invalid or duplicate item ids")
+    if not isinstance(marks, dict):
+        raise ValueError("marks.json must be an object keyed by item id")
+    unknown = set(marks) - set(item_by_id)
+    if unknown:
+        raise ValueError("marks.json contains an unknown item id")
+
+    marked: list[tuple[str, float, float, dict[str, Any]]] = []
+    skipped = 0
+    for item_id, entry in marks.items():
+        if not isinstance(entry, dict):
+            raise ValueError(f"Invalid mark for {item_id}")
+        if entry.get("skip") is True:
+            if set(entry) != {"skip"}:
+                raise ValueError(
+                    f"Skipped mark contains unexpected fields for {item_id}"
+                )
+            skipped += 1
+            continue
+        start, end = entry.get("start"), entry.get("end")
+        if (
+            isinstance(start, bool)
+            or isinstance(end, bool)
+            or not isinstance(start, (int, float))
+            or not isinstance(end, (int, float))
+        ):
+            raise ValueError(f"Invalid mark times for {item_id}")
+        start, end = float(start), float(end)
+        duration = durations.get(item_id)
+        if (
+            duration is None
+            or not math.isfinite(duration)
+            or not math.isfinite(start)
+            or not math.isfinite(end)
+            or not 0 <= start < end <= duration
+        ):
+            raise ValueError(f"Mark is outside clip bounds for {item_id}")
+        marked.append((item_id, start, end, item_by_id[item_id]))
+
+    backend_rows: dict[str, list[dict[str, float]]] = {name: [] for name in BACKENDS}
+    for item_id, human_start, human_end, item in marked:
+        spans = item.get("spans")
+        if not isinstance(spans, dict):
+            raise ValueError(f"Invalid backend spans for {item_id}")
+        duration = durations[item_id]
+        for backend in BACKENDS:
+            if backend not in spans:
+                continue
+            span = spans[backend]
+            if (
+                not isinstance(span, list)
+                or len(span) != 2
+                or any(
+                    isinstance(value, bool) or not isinstance(value, (int, float))
+                    for value in span
+                )
+            ):
+                raise ValueError(f"Invalid {backend} span for {item_id}")
+            aligner_start, aligner_end = map(float, span)
+            if (
+                not math.isfinite(aligner_start)
+                or not math.isfinite(aligner_end)
+                or not 0 <= aligner_start < aligner_end <= duration
+            ):
+                raise ValueError(f"{backend} span is outside clip bounds for {item_id}")
+            backend_rows[backend].append(
+                {
+                    "human_start": human_start,
+                    "human_end": human_end,
+                    "aligner_start": aligner_start,
+                    "aligner_end": aligner_end,
+                    "duration": duration,
+                    "needed_before_ms": max(0.0, aligner_start - human_start) * 1000,
+                    "needed_after_ms": max(0.0, human_end - aligner_end) * 1000,
+                    "signed_start_difference_ms": (aligner_start - human_start) * 1000,
+                    "signed_end_difference_ms": (aligner_end - human_end) * 1000,
+                }
+            )
+
+    backend_summaries: dict[str, Any] = {}
+    for backend, rows in backend_rows.items():
+        before_values = [row["needed_before_ms"] for row in rows]
+        after_values = [row["needed_after_ms"] for row in rows]
+        start_differences = [row["signed_start_difference_ms"] for row in rows]
+        end_differences = [row["signed_end_difference_ms"] for row in rows]
+        grid: list[dict[str, Any]] = []
+        for before_ms in MARK_MARGIN_GRID_MS:
+            for after_ms in MARK_MARGIN_GRID_MS:
+                fully_covered = 0
+                for row in rows:
+                    expanded_start = max(0.0, row["aligner_start"] - before_ms / 1000)
+                    expanded_end = min(
+                        row["duration"], row["aligner_end"] + after_ms / 1000
+                    )
+                    if (
+                        expanded_start <= row["human_start"] + MARK_TOLERANCE_SECONDS
+                        and expanded_end >= row["human_end"] - MARK_TOLERANCE_SECONDS
+                    ):
+                        fully_covered += 1
+                share = fully_covered / len(rows) if rows else None
+                grid.append(
+                    {
+                        "before_ms": before_ms,
+                        "after_ms": after_ms,
+                        "fully_covered_count": fully_covered,
+                        "share": share,
+                    }
+                )
+
+        thresholds: dict[str, Any] = {}
+        for threshold in (0.90, 0.95):
+            qualifying = [
+                point
+                for point in grid
+                if point["share"] is not None and point["share"] >= threshold
+            ]
+            if not qualifying:
+                thresholds[f"{int(threshold * 100)}_percent"] = "none in grid"
+                continue
+            chosen = min(
+                qualifying,
+                key=lambda point: (
+                    point["before_ms"] + point["after_ms"],
+                    point["before_ms"],
+                    point["after_ms"],
+                ),
+            )
+            before_seconds = chosen["before_ms"] / 1000
+            after_seconds = chosen["after_ms"] / 1000
+            extras = []
+            for row in rows:
+                expanded_start = max(0.0, row["aligner_start"] - before_seconds)
+                expanded_end = min(row["duration"], row["aligner_end"] + after_seconds)
+                expanded_length = max(0.0, expanded_end - expanded_start)
+                overlap = max(
+                    0.0,
+                    min(expanded_end, row["human_end"])
+                    - max(expanded_start, row["human_start"]),
+                )
+                extras.append(max(0.0, expanded_length - overlap) * 1000)
+            thresholds[f"{int(threshold * 100)}_percent"] = {
+                "before_ms": chosen["before_ms"],
+                "after_ms": chosen["after_ms"],
+                "fully_covered_count": chosen["fully_covered_count"],
+                "share": chosen["share"],
+                "median_extra_audio_removed_outside_human_span_ms": (
+                    round(statistics.median(extras), 6) if extras else None
+                ),
+            }
+
+        backend_summaries[backend] = {
+            "lines": len(rows),
+            "needed_before_ms": _mark_stats(before_values),
+            "needed_after_ms": _mark_stats(after_values),
+            "signed_start_difference_ms_median": (
+                round(statistics.median(start_differences), 6)
+                if start_differences
+                else None
+            ),
+            "signed_end_difference_ms_median": (
+                round(statistics.median(end_differences), 6)
+                if end_differences
+                else None
+            ),
+            "coverage_grid": grid,
+            "minimum_margin_pairs": thresholds,
+        }
+
+    marked_count = len(marked)
+    total_items = len(items)
+    return {
+        "publication": HEADER,
+        "marked_lines": marked_count,
+        "skipped_lines": skipped,
+        "total_lines": total_items,
+        "partial": marked_count + skipped < total_items,
+        "fully_covered_tolerance_ms": MARK_TOLERANCE_SECONDS * 1000,
+        "signed_difference_convention": "aligner boundary minus human boundary",
+        "percentile_method": "nearest rank",
+        "margin_grid_ms": list(MARK_MARGIN_GRID_MS),
+        "backends": backend_summaries,
+    }
+
+
+def summarize_marks(out: Path, marks_path: Path | None = None) -> None:
+    key = json.loads((out / "key.json").read_text(encoding="utf-8"))
+    source = marks_path or out / "marks.json"
+    marks = json.loads(source.read_text(encoding="utf-8")) if source.exists() else {}
+    durations: dict[str, float] = {}
+    for item in key.get("items", []):
+        item_id = item.get("item")
+        if not isinstance(item_id, str):
+            raise ValueError("key.json contains an invalid item id")
+        wav_path = out / "items" / item_id / "original.wav"
+        with wave.open(str(wav_path), "rb") as audio:
+            if audio.getframerate() <= 0:
+                raise ValueError(f"Invalid clip sample rate for {item_id}")
+            durations[item_id] = audio.getnframes() / audio.getframerate()
+    summary = summarize_mark_data(key, marks, durations)
+    encoded = json.dumps(summary, indent=2, ensure_ascii=True) + "\n"
+    markdown = [
+        HEADER,
+        "",
+        (
+            f"Marked lines: {summary['marked_lines']} of {summary['total_lines']}; "
+            f"skipped: {summary['skipped_lines']}."
+            + (" Partial summary." if summary["partial"] else "")
+        ),
+        (
+            "Fully covered allows a 10 ms boundary tolerance; signed differences "
+            "are aligner minus human. Percentiles use nearest rank."
+        ),
+        "",
+    ]
+    for backend, result in summary["backends"].items():
+        markdown.extend(
+            [
+                f"## {backend} ({result['lines']} marked lines)",
+                "",
+                "| Measure | Median ms | P90 ms | Max ms |",
+                "|---|---:|---:|---:|",
+                "| Needed before | "
+                f"{result['needed_before_ms']['median']} | "
+                f"{result['needed_before_ms']['p90']} | "
+                f"{result['needed_before_ms']['max']} |",
+                "| Needed after | "
+                f"{result['needed_after_ms']['median']} | "
+                f"{result['needed_after_ms']['p90']} | "
+                f"{result['needed_after_ms']['max']} |",
+                "",
+                "Signed median start difference: "
+                f"{result['signed_start_difference_ms_median']} ms; "
+                "end difference: "
+                f"{result['signed_end_difference_ms_median']} ms.",
+                "",
+                "| Before ms | After ms | Fully covered | Share |",
+                "|---:|---:|---:|---:|",
+            ]
+        )
+        for point in result["coverage_grid"]:
+            share = "n/a" if point["share"] is None else f"{point['share']:.3f}"
+            markdown.append(
+                f"| {point['before_ms']} | {point['after_ms']} | "
+                f"{point['fully_covered_count']} | {share} |"
+            )
+        markdown.extend(
+            [
+                "",
+                "| Target coverage | Minimum pair (before, after) ms | "
+                "Words covered | Median extra outside human span ms |",
+                "|---|---:|---:|---:|",
+            ]
+        )
+        for target, choice in result["minimum_margin_pairs"].items():
+            if choice == "none in grid":
+                markdown.append(f"| {target} | none in grid | — | — |")
+            else:
+                markdown.append(
+                    f"| {target} | ({choice['before_ms']}, {choice['after_ms']}) | "
+                    f"{choice['fully_covered_count']} ({choice['share']:.3f}) | "
+                    f"{choice['median_extra_audio_removed_outside_human_span_ms']} |"
+                )
+        markdown.append("")
+    if summary["marked_lines"] == 0:
+        markdown.insert(
+            3,
+            "No human-marked lines yet; mark or skip lines before interpreting coverage.",
+        )
+    markdown_text = "\n".join(markdown)
+    if not privacy_check(encoded) or not privacy_check(markdown_text):
+        raise ValueError("Summary contains a path")
+    (out / "summary-marks.json").write_text(encoded, encoding="utf-8")
+    (out / "summary-marks.md").write_text(markdown_text, encoding="utf-8")
+    if summary["marked_lines"] == 0:
+        print(
+            "No marked lines yet; summary-marks.json and summary-marks.md "
+            "contain zero-mark aggregates."
+        )
+    else:
+        print(encoded, end="")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest="command", required=True)
@@ -827,13 +1145,18 @@ def main() -> None:
     summary = commands.add_parser("summarize")
     summary.add_argument("--out", type=Path, required=True)
     summary.add_argument("--sheet", type=Path)
+    marks_summary = commands.add_parser("summarize-marks")
+    marks_summary.add_argument("--out", type=Path, required=True)
+    marks_summary.add_argument("--marks", type=Path)
     args = parser.parse_args()
     if args.command == "prepare":
         if args.sample < 1 or args.words_per_clip < 1:
             parser.error("--sample and --words-per-clip must be positive")
         prepare(args)
-    else:
+    elif args.command == "summarize":
         summarize(args.out, args.sheet)
+    else:
+        summarize_marks(args.out, args.marks)
 
 
 if __name__ == "__main__":

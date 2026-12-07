@@ -278,6 +278,99 @@ class ListeningFunctionsTests(unittest.TestCase):
             self.assertIn("Leftover none/start/end/both/most", markdown)
             self.assertIn("| 0/1/0/1/0 |", markdown)
 
+    def test_human_mark_summary_metrics_grid_and_clip_bounds(self) -> None:
+        key = {
+            "items": [
+                {
+                    "item": "item-1",
+                    "spans": {
+                        "wav2vec2": [0.15, 0.25],
+                        "nemo_int8": [0.05, 0.35],
+                        "nemo_int8_endfix": [0.12, 0.29],
+                    },
+                },
+                {
+                    "item": "item-2",
+                    "spans": {
+                        "wav2vec2": [0.0, 0.15],
+                        "nemo_int8": [0.0, 0.2],
+                        "nemo_int8_endfix": [0.0, 0.15],
+                    },
+                },
+                {
+                    "item": "item-3",
+                    "spans": {
+                        "wav2vec2": [0.0, 0.1],
+                        "nemo_int8": [0.0, 0.1],
+                        "nemo_int8_endfix": [0.0, 0.1],
+                    },
+                },
+            ]
+        }
+        marks = {
+            "item-1": {"start": 0.1, "end": 0.3},
+            "item-2": {"start": 0.0, "end": 0.2},
+            "item-3": {"skip": True},
+        }
+        result = listen.summarize_mark_data(
+            key,
+            marks,
+            {"item-1": 0.4, "item-2": 0.2, "item-3": 0.3},
+        )
+        self.assertEqual(result["marked_lines"], 2)
+        self.assertEqual(result["skipped_lines"], 1)
+        self.assertFalse(result["partial"])
+        wav = result["backends"]["wav2vec2"]
+        self.assertEqual(
+            wav["needed_before_ms"], {"median": 25.0, "p90": 50.0, "max": 50.0}
+        )
+        self.assertEqual(
+            wav["needed_after_ms"], {"median": 50.0, "p90": 50.0, "max": 50.0}
+        )
+        self.assertEqual(wav["signed_start_difference_ms_median"], 25.0)
+        self.assertEqual(wav["signed_end_difference_ms_median"], -50.0)
+        pair = next(
+            point
+            for point in wav["coverage_grid"]
+            if point["before_ms"] == 50 and point["after_ms"] == 50
+        )
+        self.assertEqual(pair["fully_covered_count"], 2)
+        self.assertEqual(pair["share"], 1.0)
+        recommended = wav["minimum_margin_pairs"]["90_percent"]
+        self.assertEqual((recommended["before_ms"], recommended["after_ms"]), (50, 50))
+        self.assertEqual(
+            recommended["median_extra_audio_removed_outside_human_span_ms"], 0
+        )
+
+    def test_human_mark_summary_zero_and_no_sufficient_grid_pair(self) -> None:
+        key = {
+            "items": [
+                {
+                    "item": "far",
+                    "spans": {backend: [0.5, 0.6] for backend in listen.BACKENDS},
+                }
+            ]
+        }
+        empty = listen.summarize_mark_data(key, {}, {"far": 1.0})
+        self.assertEqual(empty["marked_lines"], 0)
+        self.assertIsNone(empty["backends"]["wav2vec2"]["needed_before_ms"]["median"])
+        marked = listen.summarize_mark_data(
+            key, {"far": {"start": 0.0, "end": 0.1}}, {"far": 1.0}
+        )
+        self.assertEqual(
+            marked["backends"]["wav2vec2"]["minimum_margin_pairs"]["90_percent"],
+            "none in grid",
+        )
+
+    def test_human_mark_summary_rejects_invalid_and_unknown_marks(self) -> None:
+        key = {"items": [{"item": "item-1", "spans": {}}]}
+        with self.assertRaisesRegex(ValueError, "unknown item"):
+            listen.summarize_mark_data(key, {"other": {"skip": True}}, {"item-1": 1.0})
+        with self.assertRaisesRegex(ValueError, "clip bounds"):
+            listen.summarize_mark_data(
+                key, {"item-1": {"start": 0.2, "end": 1.1}}, {"item-1": 1.0}
+            )
+
     def test_half_rated_rows_are_unrated_and_missing_rows_are_allowed(self) -> None:
         key = {
             "A": ["wav2vec2"],

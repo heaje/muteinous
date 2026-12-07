@@ -65,7 +65,30 @@ must remain private. The `nemo_int8_endfix` trial changes only the end:
 the raw end. The 104 ms correction is the median end-bias magnitude on synthetic
 ground truth; it is an experiment, not an adopted policy. Summaries are marked
 local-only. Keep audio, transcripts, key, and all listening outputs outside
-the repository; no human-reference timing or adoption claim is implied.
+the repository; ratings alone are not human-reference timing.
+
+### Human boundary marks
+
+After listening ratings are complete, the separately authorized throwaway
+`mark.html` page lets a reviewer mark the target's actual audible start and end.
+It serves only the original WAV and target/context fields; aligner spans are not
+sent to the page, so marks begin empty. Start it from the listening directory:
+
+```powershell
+.venv\Scripts\python.exe serve_marks.py
+.venv\Scripts\python.exe benchmarks\aligner_replacement\listen.py summarize-marks --out <outside-repo>\listening
+```
+
+The page saves `marks.json`; skipped and unmarked lines allow partial summaries.
+`summarize-marks` compares each available backend span with human marks and
+writes aggregate-only `summary-marks.json` and `summary-marks.md`. It reports
+needed before/after margins, signed boundary differences, and coverage for all
+0–300 ms margin pairs. Full coverage allows a 10 ms tolerance because hand marks
+are not sample-exact. Expanded spans are clipped to the WAV duration per D35.
+Recommended 90% and 95% pairs minimize total margin, breaking ties by smaller
+before then after margins; extra audio is the expanded span outside the marked
+human interval. These local research measurements do not adopt any margin or
+aligner policy.
 
 ## Additional local measurements
 

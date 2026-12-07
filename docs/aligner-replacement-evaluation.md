@@ -45,6 +45,9 @@ On 150 locally processed real English voice clips, NeMo FP32 and INT8 timed
 all 842 recognized words with no failed clips; their median onset difference
 from baseline was 20 ms and median end difference was 60 ms. These are
 backend-agreement figures, not accuracy measurements.
+The maintainer's blind listening check of 30 lines found no clear winner when
+bare word spans were muted; it used no D34 margins and is not the hand-timed
+reference required before switching (section 5G).
 Attribution duties appear concrete: identify NVIDIA's original model, state
 that the conversion/quantization modified it, and carry the CC BY 4.0 license
 link/text as required after legal review.
@@ -288,6 +291,63 @@ established. Aggregates were approved for publication by the maintainer on
 Parakeet-list, memory, non-speech and shared-concurrency evidence also includes
 local runs whose raw outputs are not committed; aggregate JSON remains local.
 
+### G. Maintainer listening check (2026-12-06)
+
+One listener, the maintainer, made a blind, per-line comparison of 30 voice
+lines from the same local real audio, with one target word per line. Targets
+were words of at least four letters, except that profanity was preferred and
+exempt from the length rule; only two profanity targets were available.
+Selection required the baseline to mark at least 250 ms, which slightly
+favored the baseline.
+Each aligner's exact span was replaced by a beep or silence. No
+[D34](architecture/decisions.md#d34--user-configurable-beforeafter-censorship-safety-margins)
+safety margins were used. The three versions were current wav2vec2, raw NeMo INT8,
+and a research-only NeMo INT8 trial with a 104 ms end extension capped at the
+next word's start; the trial is not in source code.
+
+**Table G1. Listening-check totals**
+
+| Total measure | wav2vec2 | NeMo INT8 raw | NeMo INT8 end-extended |
+| --- | ---: | ---: | ---: |
+| Median muted length (ms) | 410 | 260 | 332 |
+| Target word completely gone | 0 | 0 | 1 |
+| Part left at start only | 4 | 3 | 4 |
+| Part left at end only | 1 | 3 | 2 |
+| Parts left at both ends | 17 | 18 | 13 |
+| Most of the word left | 8 | 6 | 10 |
+| Cut into a neighboring word | 1 | 1 | 1 |
+
+The neighboring-word count is a separate flag and can overlap the word-left
+categories. The word-left categories total 30 for each version.
+
+| Paired comparison (better / worse / same) | Totals |
+| --- | --- |
+| NeMo INT8 raw vs wav2vec2 | 9 / 8 / 13 |
+| NeMo INT8 end-extended vs wav2vec2 | 7 / 6 / 17 |
+| NeMo INT8 end-extended vs NeMo INT8 raw | 7 / 8 / 15 |
+
+For each pair, the counts are how often the first version was judged better,
+worse, or the same as the second.
+
+Interpretation is limited. Muting the aligner's bare span left audible parts
+of the target word for all three versions, including the current aligner. This
+did not test the product behavior as designed: [D34](architecture/decisions.md#d34--user-configurable-beforeafter-censorship-safety-margins)
+adds configurable before/after margins, and none were applied. Omitting margins
+was a flaw in the test design. [D35](architecture/decisions.md#d35--limit-audio-censorship-safety-margins-to-segment-boundaries)
+limits margins at segment boundaries. Neighbor-word damage was rare at these
+widths, but margins will increase it by an unmeasured amount. No aligner was clearly better, and
+the end-only trial extension did not help. The answers were coarse and did not
+measure how much of each word remained; the NeMo raw span was much shorter but
+was rated similarly, so the tie is not evidence of equal performance. This is
+not the hand-timed reference required before switching.
+
+The maintainer approved recording these totals on 2026-12-06. No individual
+line data is recorded. The next approved step is to mark each target word's
+real start and end for the same 30 lines, then calculate required margins per
+aligner. This exercise can inform the still-open D34 default margins and how
+they apply under D35 segment-boundary limits; it does not itself decide the
+defaults.
+
 ## 6. Findings against Issue #116 questions
 
 - **Artifact and license:** Exact files/hashes, declared licenses and gaps are
@@ -360,7 +420,11 @@ local runs whose raw outputs are not committed; aggregate JSON remains local.
 
 ## 7. Limitations and open gates
 
-No human-reference timing; Whisper path not measured; GPU recognizer vendor
+No hand-timed human-reference timing; the listening check is a coarse blind
+comparison, not that reference, and omitted D34 margins. The next approved
+step is to mark each target word's start and end on the same 30 lines and use
+those times to calculate required margins per aligner. Neighbor-word damage
+after adding margins is unmeasured. Whisper path not measured; GPU recognizer vendor
 qualification is not complete; no non-English qualification; long-clip
 behavior not qualified beyond research caps; concurrency tested only on the
 stated local workload; other platforms and hardware untested. The CPU-only
