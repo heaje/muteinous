@@ -27,6 +27,7 @@ src/muteinous/
       scanning/
         inventory.py         # safe installation walk and candidate detection
         job.py               # single installation scan across supported formats and plan validation
+        speech.py            # scheduled speech analysis and bounded in-job workers
   infrastructure/
     sources/                 # verified-original source access and shared path checks
       paths.py               # ordinary source path validation and scan cancellation
@@ -36,7 +37,9 @@ src/muteinous/
     installation/            # SHARED game-facing writes, ownership, recovery
     inference/               # real model/backends/devices
     persistence/             # user settings and result persistence
+      performance_settings.py # persisted speech worker/thread recommendations and overrides
     platform/                # platform-specific implementations only as needed
+      hardware.py            # standard-library hardware detection
   ui/desktop/                # initial desktop presentation
   cli/                       # OPTIONAL minimal developer/diagnostic interface
 
@@ -71,7 +74,7 @@ Follow [D168–D171](decisions.md#approved-external-tool-architecture-2026-11-28
 
 ## Video-game plugin growth
 
-Use `formats/` grouped by what a format holds: `audio/` decodes to PCM and may later rebuild; `text/` covers source-backed D30 subtitles, dialogue scripts and string tables; and `containers/` only locates and extracts inner assets for audio/text readers. `text/` and `containers/` are documented responsibilities, not yet-created packages. Split `scanning/` into `inventory` (safe installation walk and candidate detection) and `job` (scheduled scan and plan validation). Format-neutral ordinary-path checks and scan cancellation live in `infrastructure/sources/paths.py`; `ProvisionalNamespace` and its durable allocation live in `infrastructure/storage/scan_persistence.py`. The helper moves were accepted on main in [#86](https://github.com/heaje/muteinous/issues/86) / [PR #89](https://github.com/heaje/muteinous/pull/89); the retained audiobook PoC exception and eventual adoption cleanup (#74) are not part of that closure. This refines the [D160](decisions.md#d160--organize-the-python-implementation-around-models-core-plugins-infrastructure-and-presentation) layout in line with the [maintainer-approved D160/D16 layout amendment](decisions.md#amendment-2026-11-29-video-game-plugin-format-and-scanning-layout). Multiple formats are evidenced on real installed games, so the “start flat” guidance is superseded for these packages. Create subpackages only when their first module arrives. “Native” remains an adjective for game-defined formats; adapters remain internal implementation pieces, **not** independent content plugins or second SDKs.
+Use `formats/` grouped by what a format holds: `audio/` decodes to PCM and may later rebuild; `text/` covers source-backed D30 subtitles, dialogue scripts and string tables; and `containers/` only locates and extracts inner assets for audio/text readers. `text/` and `containers/` are documented responsibilities, not yet-created packages. `scanning/` contains `inventory` (safe installation walk and candidate detection), `job` (scheduled scan and plan validation), and `speech` (scheduled speech analysis and bounded in-job workers). Format-neutral ordinary-path checks and scan cancellation live in `infrastructure/sources/paths.py`; `ProvisionalNamespace` and its durable allocation live in `infrastructure/storage/scan_persistence.py`. Persisted speech performance settings live in `infrastructure/persistence/performance_settings.py`, using standard-library detection in `infrastructure/platform/hardware.py`. The helper moves were accepted on main in [#86](https://github.com/heaje/muteinous/issues/86) / [PR #89](https://github.com/heaje/muteinous/pull/89); the retained audiobook PoC exception and eventual adoption cleanup (#74) are not part of that closure. This refines the [D160](decisions.md#d160--organize-the-python-implementation-around-models-core-plugins-infrastructure-and-presentation) layout in line with the [maintainer-approved D160/D16 layout amendment](decisions.md#amendment-2026-11-29-video-game-plugin-format-and-scanning-layout). Multiple formats are evidenced on real installed games, so the “start flat” guidance is superseded for these packages. Create subpackages only when their first module arrives. “Native” remains an adjective for game-defined formats; adapters remain internal implementation pieces, **not** independent content plugins or second SDKs.
 
 Audio readers share a small internal format contract, while the scheduled scan job stays format-neutral.
 
