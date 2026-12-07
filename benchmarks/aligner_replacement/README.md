@@ -90,6 +90,45 @@ before then after margins; extra audio is the expanded span outside the marked
 human interval. These local research measurements do not adopt any margin or
 aligner policy.
 
+### Offline boundary-refinement scoring
+
+`refine.py` reruns Parakeet and both word aligners on each original WAV using
+the production WAV decoder and `prepare_analysis_audio`. It locates each
+recognized target occurrence by matching its normalized target word and the
+stored backend spans, checks both boundaries against `key.json` within 1 ms,
+and reports mismatches only as aggregate counts. It reads final human marks
+from `marks.final.json` by default; no HTTP server is involved.
+
+```powershell
+.venv\Scripts\python.exe benchmarks\aligner_replacement\refine.py --out <outside-repo>\listening --models-root <models> --nemo-dir <nemo>
+```
+
+Only `refine-summary.json` and `refine-summary.md` are written in the listening
+directory. Both have the local-only header and pass the existing privacy check;
+they contain aggregates, not target words, item identifiers, transcripts,
+spans, or paths. The fixed rules are R0 raw timing, R1 end at the next timed
+word's start (or clip end), R2 previous timed word end to R1 end, R3 extension
+to the first quiet point in both directions, falling back to the 100 ms
+neighbour limit (or clip edge) when no quiet frame is found, and R4 quiet
+trimming inward from R2 limits without crossing the raw span. Quiet frames use 10 ms RMS at
+5 ms hops; each clip threshold is the greater of 10% of median raw-span RMS
+and twice the clip-wide fifth-percentile RMS. Frames are represented at their
+center times. R1 is the alternative NeMo next-word-first-token end convention;
+the same boundary is already scored, so it is not duplicated.
+
+All R0–R4 results include the fixed asymmetric margin grid, full-coverage
+counts with 10 ms hand-mark tolerance, boundary shortfalls, split extra audio,
+cheapest 90%/95% margin pairs, and achievable coverage at fixed median-extra
+budgets. Extra audio outside a human span is not equivalent to neighbouring
+word damage. These are exploratory results from one listener and 30 targets;
+the rule set was specified after reviewing the initial mark summary, so it is
+not a preregistered or held-out comparison.
+
+The output also reports each rule's base and selected-margin coverage count
+and median extra audio split between targets that are the last recognized word
+of their line and mid-line targets. R3 fallback limits are used when the
+energy scan finds no quiet frame or exhausts available frames.
+
 ## Additional local measurements
 
 The evaluator also supports `--parakeet-transcript` to score recognizer words,
