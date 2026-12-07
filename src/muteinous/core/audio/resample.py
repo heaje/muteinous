@@ -51,7 +51,7 @@ def _resample(samples: NDArray[np.float64], source_rate: int) -> NDArray[np.floa
     output = np.empty(output_count, dtype=np.float64)
     cutoff = min(1.0, target / source_rate)
     offsets = np.arange(-radius, radius + 1)
-    phase_indices = np.arange(up, dtype=np.int64)
+    phase_indices = np.arange(min(up, output_count), dtype=np.int64)
     phase_positions = phase_indices * down / up
     phase_centers = np.floor(phase_positions).astype(np.int64)
     phase_sources = phase_centers[:, None] + offsets

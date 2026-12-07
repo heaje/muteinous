@@ -1,3 +1,5 @@
+import tracemalloc
+
 import numpy as np
 import pytest
 
@@ -56,6 +58,21 @@ def test_phase_table_matches_former_resampler(rate: int) -> None:
         assert difference <= 2e-8
         if rate in {48000, 24000, 16000}:
             assert np.array_equal(actual, expected)
+
+
+def test_unusual_rate_tiny_clip_bounds_phase_table_allocation() -> None:
+    samples = np.linspace(-0.5, 0.5, 10, dtype=np.float64)
+    expected = _former_resample(samples, 100003)
+
+    tracemalloc.start()
+    try:
+        actual = _resample(samples, 100003)
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+
+    np.testing.assert_array_equal(actual, expected)
+    assert peak < 5_000_000
 
 
 @pytest.mark.portable
