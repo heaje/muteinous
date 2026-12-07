@@ -84,12 +84,27 @@ def resolve_workers(
             f"Worker override {settings.worker_override} exceeds the RAM-derived default cap "
             f"of {settings.recommended.ram_worker_cap}."
         )
+    reasons: list[str] = []
+    if (
+        settings.worker_override is not None
+        and logical_cpu_count is not None
+        and settings.worker_override > logical_cpu_count
+    ):
+        reasons.append(
+            f"Worker override {settings.worker_override} exceeds the detected logical CPU "
+            f"count of {logical_cpu_count}."
+        )
     if logical_cpu_count is not None and threads > logical_cpu_count:
+        reasons.append(
+            f"{threads} threads per worker exceeds the detected logical CPU count of "
+            f"{logical_cpu_count}."
+        )
+    if reasons:
         return ResolvedWorkers(
             workers,
             threads,
             False,
-            f"{threads} threads per worker exceeds the detected logical CPU count of {logical_cpu_count}.",
+            " ".join(reasons),
             tuple(notes),
         )
     return ResolvedWorkers(workers, threads, True, notes=tuple(notes))

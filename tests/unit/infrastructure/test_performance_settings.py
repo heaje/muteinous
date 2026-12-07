@@ -118,6 +118,54 @@ def test_resolution_honors_override_clip_limit_and_rejects_excess_threads() -> N
     assert unusable.reason is not None
 
 
+def test_worker_override_above_logical_cpus_is_unusable_even_with_fewer_clips() -> None:
+    resolved = resolve_workers(
+        PerformanceSettings(RecommendedSettings(1, 2, 5), worker_override=5),
+        2,
+        4,
+    )
+
+    assert not resolved.usable
+    assert resolved.workers == 2
+    assert resolved.reason is not None
+    assert "worker override 5" in resolved.reason.lower()
+    assert "logical cpu count of 4" in resolved.reason.lower()
+
+
+def test_worker_override_cpu_check_does_not_apply_without_detection() -> None:
+    resolved = resolve_workers(
+        PerformanceSettings(RecommendedSettings(1, 2, 5), worker_override=8),
+        4,
+        None,
+    )
+
+    assert resolved.usable
+    assert resolved.workers == 4
+
+
+def test_worker_override_equal_to_logical_cpus_is_usable() -> None:
+    resolved = resolve_workers(
+        PerformanceSettings(RecommendedSettings(1, 2, 5), worker_override=4),
+        4,
+        4,
+    )
+
+    assert resolved.usable
+    assert resolved.workers == 4
+
+
+def test_worker_override_above_ram_cap_within_logical_cpus_is_usable() -> None:
+    resolved = resolve_workers(
+        PerformanceSettings(RecommendedSettings(1, 2, 2), worker_override=4),
+        4,
+        4,
+    )
+
+    assert resolved.usable
+    assert resolved.workers == 4
+    assert any("exceeds the RAM-derived default cap" in note for note in resolved.notes)
+
+
 @pytest.mark.portable
 def test_real_hardware_detection_returns_positive_values() -> None:
     detected = detect_hardware()
