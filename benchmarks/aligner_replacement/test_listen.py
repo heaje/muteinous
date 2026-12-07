@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import contextlib
+import csv
+import io
 import json
 import tempfile
 import unittest
@@ -185,6 +188,95 @@ class ListeningFunctionsTests(unittest.TestCase):
         self.assertEqual(result["rows_rated"], 5)
         self.assertFalse(result["partial"])
         self.assertTrue(listen.privacy_check(json.dumps(result)))
+
+    def test_both_leftover_counts_and_comparison_severity(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            key = {
+                "schema": 2,
+                "items": [
+                    {
+                        "item": "item-1",
+                        "labels": {"A": ["wav2vec2"], "B": ["nemo_int8"]},
+                        "label_names": ["A", "B"],
+                    },
+                    {
+                        "item": "item-2",
+                        "labels": {"A": ["wav2vec2"], "B": ["nemo_int8"]},
+                        "label_names": ["A", "B"],
+                    },
+                ],
+            }
+            (root / "key.json").write_text(json.dumps(key), encoding="utf-8")
+            with (root / "sheet.csv").open("w", newline="", encoding="utf-8") as stream:
+                writer = csv.DictWriter(
+                    stream,
+                    fieldnames=(
+                        "item",
+                        "target_word",
+                        "context_words",
+                        "version label",
+                        "leftover",
+                        "damage",
+                        "note",
+                    ),
+                )
+                writer.writeheader()
+                writer.writerows(
+                    [
+                        {
+                            "item": "item-1",
+                            "target_word": "target",
+                            "context_words": "[TARGET]",
+                            "version label": "A",
+                            "leftover": "start",
+                            "damage": "none",
+                            "note": "",
+                        },
+                        {
+                            "item": "item-1",
+                            "target_word": "target",
+                            "context_words": "[TARGET]",
+                            "version label": "B",
+                            "leftover": "end",
+                            "damage": "none",
+                            "note": "",
+                        },
+                        {
+                            "item": "item-2",
+                            "target_word": "target",
+                            "context_words": "[TARGET]",
+                            "version label": "A",
+                            "leftover": "both",
+                            "damage": "none",
+                            "note": "",
+                        },
+                        {
+                            "item": "item-2",
+                            "target_word": "target",
+                            "context_words": "[TARGET]",
+                            "version label": "B",
+                            "leftover": "most",
+                            "damage": "none",
+                            "note": "",
+                        },
+                    ]
+                )
+            with contextlib.redirect_stdout(io.StringIO()):
+                listen.summarize(root)
+            summary = json.loads((root / "summary.json").read_text(encoding="utf-8"))
+            self.assertEqual(
+                summary["backends"]["wav2vec2"]["leftover_counts"]["both"], 1
+            )
+            self.assertEqual(
+                summary["backends"]["nemo_int8"]["leftover_counts"]["both"], 0
+            )
+            paired = summary["paired_comparisons"]["wav2vec2_vs_nemo_int8"]
+            self.assertEqual(paired["ties"], 1)
+            self.assertEqual(paired["wav2vec2_better"], 1)
+            markdown = (root / "summary.md").read_text(encoding="utf-8")
+            self.assertIn("Leftover none/start/end/both/most", markdown)
+            self.assertIn("| 0/1/0/1/0 |", markdown)
 
     def test_half_rated_rows_are_unrated_and_missing_rows_are_allowed(self) -> None:
         key = {

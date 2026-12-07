@@ -57,7 +57,7 @@ outside the repository:
 
 Each blind version has both a beep WAV and a silence WAV, with 5 ms edge fades;
 audio outside the cut span is unchanged. The sheet captures whether any of the
-word remains (`none`, `start`, `end`, `most`) and whether other words were cut
+word remains (`none`, `start`, `end`, `both`, `most`) and whether other words were cut
 (`none`, `before`, `after`, `both`). A line can be marked skipped by selecting
 `skip` for every version. `key.json` maps blind labels to backend names and
 must remain private. The `nemo_int8_endfix` trial changes only the end:

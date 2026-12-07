@@ -30,7 +30,7 @@ from muteinous.infrastructure.sources.fingerprints import open_stable_source
 from muteinous.plugins.video_games.formats.audio.supported import AUDIO_FORMATS
 
 BACKENDS = ("wav2vec2", "nemo_int8", "nemo_int8_endfix")
-LEFTOVER = ("none", "start", "end", "most", "skip")
+LEFTOVER = ("none", "start", "end", "both", "most", "skip")
 DAMAGE = ("none", "before", "after", "both")
 PROFANITY = {
     "damn",
@@ -384,7 +384,7 @@ def summarize_rows(sheet: list[dict[str, str]], key: dict[str, Any]) -> dict[str
         total_rows = len(seen)
         skipped_items = 0
     skipped_rows = len(skip_rows)
-    severity_left = {"none": 0, "start": 1, "end": 1, "most": 2}
+    severity_left = {"none": 0, "start": 1, "end": 1, "both": 2, "most": 3}
     severity_damage = {"none": 0, "before": 1, "after": 1, "both": 2}
     backend_summaries = {}
     for backend in BACKENDS:
@@ -772,7 +772,7 @@ def summarize(out: Path, sheet_path: Path | None = None) -> None:
         ),
         "",
         "| Backend | Rows rated | Clean | Clean rate | Wilson 95% | Fully removed | "
-        "Leftover none/start/end/most | Damage none/before/after/both |",
+        "Leftover none/start/end/both/most | Damage none/before/after/both |",
         "|---|---:|---:|---:|---|---:|---|---|",
     ]
     for backend, result in summary["backends"].items():
