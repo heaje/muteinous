@@ -8,8 +8,10 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable, Sequence
-from dataclasses import asdict
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
+from dataclasses import asdict, replace
 from pathlib import Path
+from threading import Event
 from typing import Any, cast
 
 from muteinous.core.audio.pcm import PCMFormat
@@ -23,7 +25,8 @@ from muteinous.core.speech.analysis import (
 )
 from muteinous.core.speech.results import SpeechScanResult
 from muteinous.core.speech.signature import AnalysisSignature
-from muteinous.infrastructure.inference.pipeline import SpeechPlan
+from muteinous.core.speech.stages import AnalysisCancelled
+from muteinous.infrastructure.inference.pipeline import CPU_ENGINE, SpeechPlan
 from muteinous.infrastructure.jobs.queue import (
     JobContext,
     JobPlan,
@@ -31,6 +34,11 @@ from muteinous.infrastructure.jobs.queue import (
     Progress,
     WorkCount,
 )
+from muteinous.infrastructure.persistence.performance_settings import (
+    PerformanceSettings,
+    resolve_workers,
+)
+from muteinous.infrastructure.platform.hardware import detect_hardware
 from muteinous.infrastructure.sources.fingerprints import (
     SourceHasher,
     UnstableSourceError,
@@ -42,10 +50,12 @@ from muteinous.infrastructure.sources.validity import compare_source_evidence
 from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespace
 from muteinous.models.segment import SegmentKey
 from muteinous.models.source import SourceAssetId, SourceFingerprint
+from muteinous.models.speech import SpeechAnalysisResult
 from muteinous.plugins.video_games.formats.audio.base import AudioFormat
 from muteinous.plugins.video_games.formats.audio.supported import AUDIO_FORMATS
 from muteinous.plugins.video_games.formats.errors import (
     MalformedFormat,
+    ReadCancelled,
     UnsupportedFormat,
 )
 
@@ -92,7 +102,13 @@ def validate_speech_plan(
             AnalysisSignature(
                 signature_data["canonical_json"], signature_data["sha256"]
             ),
+            plan_data.get("workers", 1),
+            plan_data.get("threads"),
+            plan_data.get("unusable_reason"),
+            tuple(plan_data.get("resolution_notes", ())),
         )
+        if speech_plan.unusable_reason is not None:
+            return speech_plan.unusable_reason
         for occurrence in occurrences:
             if (
                 not isinstance(occurrence, dict)
@@ -120,6 +136,8 @@ def submit_speech_analysis(
     root: Path,
     check_original: OriginalCheck,
     plan: SpeechPlan,
+    performance: PerformanceSettings,
+    logical_cpu_count: int | None = None,
     pipeline_factory: Callable[[SpeechPlan], SpeechPipeline],
     formats: Sequence[AudioFormat] = AUDIO_FORMATS,
     models_available: Callable[[SpeechPlan], str | None] = lambda _plan: None,
@@ -146,6 +164,20 @@ def submit_speech_analysis(
                     "pcm": _pcm_value(metadata.pcm),
                 }
             )
+    if plan.engine == CPU_ENGINE:
+        detected_cpu_count = (
+            detect_hardware().logical_cpu_count
+            if logical_cpu_count is None
+            else logical_cpu_count
+        )
+        resolution = resolve_workers(performance, len(occurrences), detected_cpu_count)
+        plan = replace(
+            plan,
+            workers=resolution.workers,
+            threads=resolution.threads_per_worker,
+            unusable_reason=None if resolution.usable else resolution.reason,
+            resolution_notes=resolution.notes,
+        )
     job_plan = JobPlan(
         namespace.provider,
         SPEECH_BACKEND,
@@ -200,35 +232,53 @@ def submit_speech_analysis(
                     scan.fingerprints,
                 )
                 reusable = dict(validity.retained)
-        analyses = {}
+        analyses: dict[str, SpeechAnalysisResult] = {}
         assessments: dict[str, SpeechAssessment] = {}
         verified: dict[SourceAssetId, SourceFingerprint] = {}
         total = len(occurrences)
-        for index, occurrence in enumerate(occurrences):
-            if context.cancelled:
-                raise ScanCancelled("Speech analysis cancelled")
+        stop_workers = Event()
+
+        def cancelled() -> bool:
+            return context.cancelled or stop_workers.is_set()
+
+        stage = "Analyzing speech"
+        if plan.resolution_notes:
+            stage += ": " + " ".join(plan.resolution_notes)
+        context.report(
+            Progress(
+                stage=stage,
+                overall_count=WorkCount(0, total, reliable=True),
+            ),
+            meaningful=True,
+        )
+
+        def process(
+            occurrence: dict[str, object],
+        ) -> tuple[
+            str,
+            SpeechAssessment,
+            SpeechAnalysisResult | None,
+            tuple[SourceAssetId, SourceFingerprint] | None,
+        ]:
             segment_id = str(occurrence["segment_id"])
-            context.report(
-                Progress(
-                    stage="Analyzing speech",
-                    activity=segment_id,
-                    overall_count=WorkCount(index, total, reliable=True),
-                ),
-                meaningful=True,
-            )
             pcm_data = occurrence["pcm"]
             pcm = PCMFormat(**cast(dict[str, Any], pcm_data))
             duration = pcm.frames / pcm.rate
             if duration > pipeline.max_clip_seconds:
-                assessments[segment_id] = SpeechAssessment(
-                    SpeechAssessmentKind.NOT_ASSESSED,
-                    "Decoded duration exceeds the qualified clip limit",
+                return (
+                    segment_id,
+                    SpeechAssessment(
+                        SpeechAssessmentKind.NOT_ASSESSED,
+                        "Decoded duration exceeds the qualified clip limit",
+                    ),
+                    None,
+                    None,
                 )
-                continue
             asset = SourceAssetId(str(occurrence["asset_id"]))
             expected = SourceFingerprint(str(occurrence["fingerprint"]))
             fmt = formats_by_id[str(occurrence["format_id"])]
             hasher = SourceHasher()
+            fingerprint: tuple[SourceAssetId, SourceFingerprint] | None = None
             try:
                 path = source_path(root, Path(str(asset)))
                 with open_stable_source(path) as (stream, size):
@@ -236,7 +286,7 @@ def submit_speech_analysis(
                         stream,
                         size,
                         observe=hasher.update,
-                        cancelled=lambda: context.cancelled,
+                        cancelled=cancelled,
                     )
                     blocks = tuple(reader.blocks())
                     if hasher.bytes_read != size:
@@ -244,50 +294,153 @@ def submit_speech_analysis(
                 try:
                     source_path(root, Path(str(asset)))
                 except OSError:
-                    assessments[segment_id] = SpeechAssessment(
-                        SpeechAssessmentKind.STALE_SOURCE, "Source path changed"
+                    return (
+                        segment_id,
+                        SpeechAssessment(
+                            SpeechAssessmentKind.STALE_SOURCE, "Source path changed"
+                        ),
+                        None,
+                        None,
                     )
-                    continue
                 verified_fingerprint = hasher.fingerprint()
                 if verified_fingerprint != expected or reader.info != pcm:
-                    assessments[segment_id] = SpeechAssessment(
-                        SpeechAssessmentKind.STALE_SOURCE, "Source evidence changed"
+                    return (
+                        segment_id,
+                        SpeechAssessment(
+                            SpeechAssessmentKind.STALE_SOURCE, "Source evidence changed"
+                        ),
+                        None,
+                        None,
                     )
-                    continue
-                verified[asset] = verified_fingerprint
+                fingerprint = (asset, verified_fingerprint)
                 if old_speech is not None and segment_id in reusable:
-                    assessments[segment_id] = reusable[segment_id]
-                    if segment_id in old_speech.analyses:
-                        analyses[segment_id] = old_speech.analyses[segment_id]
-                    continue
+                    return (
+                        segment_id,
+                        reusable[segment_id],
+                        old_speech.analyses.get(segment_id),
+                        fingerprint,
+                    )
                 samples = prepare_analysis_audio(reader.info, blocks)
             except ValueError as error:
-                assessments[segment_id] = SpeechAssessment(
-                    SpeechAssessmentKind.FAILED, f"{type(error).__name__}: {error}"
+                return (
+                    segment_id,
+                    SpeechAssessment(
+                        SpeechAssessmentKind.FAILED, f"{type(error).__name__}: {error}"
+                    ),
+                    None,
+                    fingerprint,
                 )
-                continue
+            except ReadCancelled as error:
+                if cancelled():
+                    raise ScanCancelled("Speech analysis cancelled") from error
+                raise
             except (
                 UnsupportedFormat,
                 MalformedFormat,
                 UnstableSourceError,
                 OSError,
             ) as error:
-                assessments[segment_id] = SpeechAssessment(
-                    SpeechAssessmentKind.FAILED, f"{type(error).__name__}: {error}"
+                return (
+                    segment_id,
+                    SpeechAssessment(
+                        SpeechAssessmentKind.FAILED, f"{type(error).__name__}: {error}"
+                    ),
+                    None,
+                    None,
                 )
-                continue
+            if cancelled():
+                raise ScanCancelled("Speech analysis cancelled")
             assessment, result = analyze_clip(
                 SegmentKey(scan.content_id, segment_id),
                 samples,
                 reader.info.frames / reader.info.rate,
                 pipeline,
-                lambda: context.cancelled,
+                cancelled,
             )
-            assessments[segment_id] = assessment
-            if result is not None:
-                analyses[segment_id] = result
+            return segment_id, assessment, result, fingerprint
+
+        executor = ThreadPoolExecutor(max_workers=plan.workers)
+        pending: dict[
+            Future[
+                tuple[
+                    str,
+                    SpeechAssessment,
+                    SpeechAnalysisResult | None,
+                    tuple[SourceAssetId, SourceFingerprint] | None,
+                ]
+            ],
+            int,
+        ] = {}
+        outcomes: list[
+            tuple[
+                str,
+                SpeechAssessment,
+                SpeechAnalysisResult | None,
+                tuple[SourceAssetId, SourceFingerprint] | None,
+            ]
+            | None
+        ] = [None] * total
+        next_submit = 0
+        completed = 0
+        failure: BaseException | None = None
+        worker_cancelled = False
+        try:
+            while next_submit < min(plan.workers, total) and not context.cancelled:
+                future = executor.submit(process, occurrences[next_submit])
+                pending[future] = next_submit
+                next_submit += 1
+            while pending:
+                done, _ = wait(pending, return_when=FIRST_COMPLETED)
+                for future in done:
+                    index = pending.pop(future)
+                    try:
+                        outcome = future.result()
+                    except (AnalysisCancelled, ScanCancelled, ReadCancelled) as error:
+                        if context.cancelled or stop_workers.is_set():
+                            worker_cancelled = True
+                        elif failure is None:
+                            failure = error
+                            stop_workers.set()
+                    except BaseException as error:
+                        if failure is None:
+                            failure = error
+                            stop_workers.set()
+                    else:
+                        outcomes[index] = outcome
+                        completed += 1
+                        context.report(
+                            Progress(
+                                stage=stage,
+                                activity=outcome[0],
+                                overall_count=WorkCount(
+                                    completed, total, reliable=True
+                                ),
+                            ),
+                            meaningful=True,
+                        )
+                if failure is None and not worker_cancelled and not context.cancelled:
+                    while next_submit < total and len(pending) < plan.workers:
+                        future = executor.submit(process, occurrences[next_submit])
+                        pending[future] = next_submit
+                        next_submit += 1
+        finally:
+            stop_workers.set()
+            executor.shutdown(wait=True, cancel_futures=False)
         if context.cancelled:
             raise ScanCancelled("Speech analysis cancelled")
+        if failure is not None:
+            raise failure
+        if worker_cancelled:
+            raise ScanCancelled("Speech analysis cancelled")
+        for indexed_outcome in outcomes:
+            if indexed_outcome is None:
+                raise RuntimeError("Speech worker omitted an occurrence outcome")
+            segment_id, assessment, analysis, fingerprint = indexed_outcome
+            assessments[segment_id] = assessment
+            if analysis is not None:
+                analyses[segment_id] = analysis
+            if fingerprint is not None:
+                verified[fingerprint[0]] = fingerprint[1]
         reason = validate_speech_plan(submitted, check_original, models_available)
         if reason is not None:
             raise ValueError(reason)

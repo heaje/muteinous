@@ -39,6 +39,15 @@ batching output reflects the same local samples as their raw experiments.
 `environment.json` is derived from the captured run environment plus the OS
 family and version, with only the documented machine/package/commit fields.
 
+The retained production/candidate sweep files predate adoption: `production`
+used the former per-output version-1 resampler, while `candidate` used the
+phase-table algorithm. Candidate identity counts compare against the sequential
+baseline using production preparation, so these retained comparisons did
+compare the old and new resamplers. Rerunning the harness now uses phase-table
+preparation identity version 2 for `production`; `candidate` uses a comparison
+copy of that algorithm, so new production/candidate comparisons use the same
+algorithm.
+
 ## Files
 
 - `real-sweeps.json` / `.md` and `synthetic-sweeps.json` / `.md`: one aggregate

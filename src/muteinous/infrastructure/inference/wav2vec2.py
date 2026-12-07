@@ -187,6 +187,7 @@ class Wav2Vec2Aligner:
         self.session = factory(
             str(model_path), sess_options=options, providers=["CPUExecutionProvider"]
         )
+        self.session.disable_fallback()
         if self.session.get_providers() != ["CPUExecutionProvider"]:
             raise PlacementError("wav2vec2 session is not CPU-only")
         vocab = json.loads(vocab_path.read_text(encoding="utf-8"))

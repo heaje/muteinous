@@ -11,6 +11,9 @@ from muteinous.core.speech.analysis import SpeechPipeline
 from muteinous.core.speech.signature import AnalysisSignature
 from muteinous.infrastructure.inference.pipeline import SpeechPlan
 from muteinous.infrastructure.jobs.queue import JobQueue
+from muteinous.infrastructure.persistence.performance_settings import (
+    PerformanceSettings,
+)
 from muteinous.infrastructure.sources.scheduled import OriginalCheck
 from muteinous.infrastructure.storage.bundles import ResultStore, SelectionState
 from muteinous.infrastructure.storage.scan_persistence import (
@@ -114,6 +117,7 @@ class InstallationPersistence:
         plan: SpeechPlan,
         pipeline_factory: Callable[[SpeechPlan], SpeechPipeline],
         *,
+        performance: PerformanceSettings,
         models_available: Callable[[SpeechPlan], str | None] = lambda _plan: None,
         reuse: bool = True,
     ) -> str:
@@ -130,6 +134,7 @@ class InstallationPersistence:
             root=self.root,
             check_original=self.check_original,
             plan=plan,
+            performance=performance,
             pipeline_factory=pipeline_factory,
             formats=self.formats,
             models_available=models_available,

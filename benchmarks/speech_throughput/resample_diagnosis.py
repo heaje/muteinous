@@ -9,9 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from resample_candidate import phase_table_resample
-
-from muteinous.core.audio.resample import _resample
+from resample_candidate import per_output_resample, phase_table_resample
 
 RATES = (48000, 24000, 16000, 44100, 22050)
 OUTPUT_INDICES = (101, 5001, 100001, 400001)
@@ -90,7 +88,8 @@ def noise_comparison(rate: int, duration: float, seed: int = 82) -> dict[str, An
         .normal(0, 0.1, round(rate * duration))
         .astype(np.float64)
     )
-    production = _resample(samples, rate)
+    # Legacy "production" output keys refer to the former version-1 baseline.
+    production = per_output_resample(samples, rate)
     candidate = phase_table_resample(samples, rate)
     difference = np.abs(production - candidate)
     hybrid = candidate if is_power_of_two(ratio(rate)[0]) else production

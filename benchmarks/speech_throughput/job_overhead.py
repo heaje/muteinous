@@ -28,6 +28,10 @@ from muteinous.infrastructure.inference.pipeline import (
     plan_speech_analysis,
 )
 from muteinous.infrastructure.jobs.queue import JobContext, JobQueue, JobState
+from muteinous.infrastructure.persistence.performance_settings import (
+    PerformanceSettings,
+    RecommendedSettings,
+)
 from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespace
 from muteinous.plugins.video_games.formats.audio.supported import AUDIO_FORMATS
 from muteinous.plugins.video_games.scanning.job import submit_scan
@@ -203,6 +207,9 @@ def run_job(
             root=root,
             check_original=original,
             plan=plan,
+            performance=PerformanceSettings(
+                RecommendedSettings(1, args.threads, 1), worker_override=1
+            ),
             pipeline_factory=factory,
         )
         drained = queue.drain(3600)

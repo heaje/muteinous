@@ -47,6 +47,12 @@ from muteinous.infrastructure.inference.pipeline import (
     plan_speech_analysis,
 )
 from muteinous.infrastructure.jobs.queue import JobQueue, JobState
+from muteinous.infrastructure.persistence.performance_settings import (
+    PerformanceSettings,
+    recommend_settings,
+    resolve_workers,
+)
+from muteinous.infrastructure.platform.hardware import detect_hardware
 from muteinous.infrastructure.sources.scheduled import validate_source_plan
 from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespace
 from muteinous.models.speech import SpeechAnalysisResult, WordTiming
@@ -512,6 +518,13 @@ def _run(args: argparse.Namespace) -> int:
     plan = plan_speech_analysis(Automatic(), store, whisper_tool=None)
     if plan.engine != CPU_ENGINE:
         raise RuntimeError(f"Plan resolved to unexpected engine: {plan.engine}")
+    hardware = detect_hardware()
+    performance = PerformanceSettings(
+        recommend_settings(hardware),
+        worker_override=1,
+        threads_override=args.threads,
+    )
+    resolved = resolve_workers(performance, len(clips), hardware.logical_cpu_count)
     installation = args.work / "installation"
     installation.mkdir(exist_ok=True)
     for clip in clips:
@@ -521,7 +534,11 @@ def _run(args: argparse.Namespace) -> int:
             int(clip["native_rate"]),
         )
     pipeline = build_speech_pipeline(
-        plan, store, whisper_tool=None, scratch_dir=args.work, threads=args.threads
+        plan,
+        store,
+        whisper_tool=None,
+        scratch_dir=args.work,
+        threads=resolved.threads_per_worker,
     )
     import onnxruntime as ort  # type: ignore[import-untyped]
     import sherpa_onnx  # type: ignore[import-untyped]
@@ -531,6 +548,8 @@ def _run(args: argparse.Namespace) -> int:
     evidence: dict[str, Any] = {
         "models": model_records,
         "plan_engine": plan.engine,
+        "workers": resolved.workers,
+        "threads": resolved.threads_per_worker,
         "onnxruntime_version": ort.__version__,
         "onnxruntime_available_providers": providers,
         "aligner_session_providers": aligner_providers,
@@ -569,6 +588,8 @@ def _run(args: argparse.Namespace) -> int:
             root=installation,
             check_original=original,
             plan=plan,
+            performance=performance,
+            logical_cpu_count=hardware.logical_cpu_count,
             pipeline_factory=lambda _plan: pipeline,
             models_available=lambda _plan: None,
         )

@@ -38,6 +38,12 @@ from muteinous.infrastructure.inference.pipeline import (
     plan_speech_analysis,
 )
 from muteinous.infrastructure.jobs.queue import JobPlan, JobQueue, JobState
+from muteinous.infrastructure.persistence.performance_settings import (
+    PerformanceSettings,
+    recommend_settings,
+    resolve_workers,
+)
+from muteinous.infrastructure.platform.hardware import detect_hardware
 from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespace
 from muteinous.plugins.video_games.discovery.service import (
     discover_installations,
@@ -61,11 +67,14 @@ def _arguments() -> argparse.Namespace:
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--models-root", type=Path)
     parser.add_argument("--scan-only", action="store_true")
-    parser.add_argument("--threads", type=int, default=4)
+    parser.add_argument("--threads", type=int)
+    parser.add_argument("--workers", type=int)
     parser.add_argument("--label", default="")
     args = parser.parse_args()
-    if args.threads <= 0:
+    if args.threads is not None and args.threads <= 0:
         parser.error("--threads must be positive")
+    if args.workers is not None and args.workers <= 0:
+        parser.error("--workers must be positive")
     if not args.scan_only and args.models_root is None:
         parser.error("--models-root is required unless --scan-only")
     return args
@@ -218,7 +227,10 @@ def _run(args: argparse.Namespace) -> int:
             "python": platform.python_version(),
             "platform": platform.platform(),
             "cpu_count": os.cpu_count(),
-            "threads": args.threads,
+            "performance_overrides": {
+                "threads": args.threads,
+                "workers": args.workers,
+            },
             "label": args.label,
         },
         "local_only_files": {
@@ -334,9 +346,25 @@ def _run(args: argparse.Namespace) -> int:
                 raise RuntimeError(
                     f"Automatic planning resolved to unexpected engine: {plan.engine}"
                 )
+            hardware = detect_hardware()
+            performance = PerformanceSettings(
+                recommend_settings(hardware),
+                worker_override=args.workers,
+                threads_override=args.threads,
+            )
+            occurrence_count = sum(
+                len(scan.dependencies[segment.id]) for segment in scan.segments
+            )
+            resolved = resolve_workers(
+                performance, occurrence_count, hardware.logical_cpu_count
+            )
             model_started = time.perf_counter()
             pipeline = build_speech_pipeline(
-                plan, store, whisper_tool=None, scratch_dir=out, threads=args.threads
+                plan,
+                store,
+                whisper_tool=None,
+                scratch_dir=out,
+                threads=resolved.threads_per_worker,
             )
             model_wall = time.perf_counter() - model_started
             speech_started = time.perf_counter()
@@ -347,6 +375,8 @@ def _run(args: argparse.Namespace) -> int:
                 root=root,
                 check_original=original,
                 plan=plan,
+                performance=performance,
+                logical_cpu_count=hardware.logical_cpu_count,
                 pipeline_factory=lambda _plan: pipeline,
                 models_available=lambda _p: None,
             )
@@ -388,6 +418,8 @@ def _run(args: argparse.Namespace) -> int:
             summary["speech"] = {
                 "model_load_wall_seconds": model_wall,
                 "wall_seconds": speech_wall,
+                "workers": resolved.workers,
+                "threads": resolved.threads_per_worker,
                 "process_peak_working_set_bytes": _memory_peak_bytes(),
                 "memory_note": "Process-lifetime peak working set at the end of this phase (includes earlier phases); run with --scan-only in a separate process for a scan-only peak.",
                 "coverage": coverage,
