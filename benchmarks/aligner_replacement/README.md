@@ -67,9 +67,9 @@ ground truth; it is an experiment, not an adopted policy. Summaries are marked
 local-only. Keep audio, transcripts, key, and all listening outputs outside
 the repository; ratings alone are not human-reference timing.
 
-For `listen.py`, profanity targets require 150 ms. Its `mid-line` selection
-means any target that is not the final recognized word; it does not exclude
-the first word.
+`listen.py` accepts any eligible target (profanity targets require 150 ms); it
+does not apply a mid-line position filter. In `refine.py`, "mid-line" means any
+target that is not the final recognized word.
 
 ### Human boundary marks
 
@@ -86,9 +86,10 @@ page, so marks begin empty.
 The page saves `marks.json`; skipped and unmarked lines allow partial summaries.
 `summarize-marks` compares each available backend span with human marks and
 writes aggregate-only `summary-marks.json` and `summary-marks.md`. It reports
-needed before/after margins, signed boundary differences, and coverage for all
-0–300 ms margin pairs. Full coverage allows a 10 ms tolerance because hand marks
-are not sample-exact. Expanded spans are clipped to the WAV duration per D35.
+needed before/after margins, signed boundary differences, and coverage on a
+50 ms-step grid of 0–300 ms before/after pairs. Full coverage allows a 10 ms
+tolerance because hand marks are not sample-exact. Expanded spans are clipped
+to the WAV duration per D35.
 Recommended 90% and 95% pairs minimize total margin, breaking ties by smaller
 before then after margins; extra audio is the expanded span outside the marked
 human interval. These local research measurements do not adopt any margin or

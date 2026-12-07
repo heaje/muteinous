@@ -22,10 +22,10 @@ The existing internal [Aligner protocol](../src/muteinous/core/speech/stages.py)
 allows alternate backends; recognizer selection remains independent. The
 research adapters are not production registrations or user-facing model
 choices. The baseline artifact's manifest precision-label discrepancy is
-unchanged. The PR adds research-only adapter modules, an explicit-backend
-composition seam in `pipeline.py` whose default is the unchanged wav2vec2
-backend, a harness and this report. It changes no production default, model
-manifest, dependency, plan format or signature.
+unchanged. This change (PR #117) adds research-only adapter modules, an
+explicit-backend composition seam in `pipeline.py` whose default is the
+unchanged wav2vec2 backend, a harness and this report. It changes no production
+default, model manifest, dependency, plan format or signature.
 
 ## 2. Summary and recommendation
 
@@ -84,9 +84,9 @@ only a design idea and was not evaluated.
 
 The baseline remains in production pending a separate decision. Its converted
 artifact has an unresolved license/conversion-provenance gap (#105). A local
-re-export of the Apache-2.0 original could address the conversion gap, but
-producing and hosting that artifact require a maintainer decision; hosting a
-converted model is not authorized now. The recorded [2026-12-05 U1
+re-export of the Apache-2.0 original could address the conversion gap, but the
+maintainer decided on 2026-12-06 that it is not authorized; hosting a converted
+model is not authorized. The recorded [2026-12-05 U1
 decision](speech-runtime-provenance-evidence.md#unresolved-items-and-restrictions)
 allows no hosted or self-converted model for now.
 
@@ -147,8 +147,8 @@ Exclude torchaudio MMS_FA weights (Meta MMS CC BY-NC-4.0), aeneas (AGPL-3.0)
 and Meta MMS-300M (CC BY-NC-4.0); Parseh's model is a third-party XLSR
 derivative. None surveyed surpassed the shortlist on clear licensing, ONNX
 availability and size. A local re-export from the Apache-2.0 facebook original
-could resolve the baseline conversion-provenance gap, subject to a separate
-maintainer decision; hosting is not authorized.
+could resolve the baseline conversion-provenance gap, but the maintainer
+decided on 2026-12-06 that it is not authorized; hosting is not authorized.
 
 ## 4. Method
 
@@ -316,7 +316,7 @@ Each aligner's exact span was replaced by a beep or silence. No
 [D34](architecture/decisions.md#d34--user-configurable-beforeafter-censorship-safety-margins)
 safety margins were used. The three versions were current wav2vec2, raw NeMo INT8,
 and a research-only NeMo INT8 trial with a 104 ms end extension capped at the
-next word's start; the trial is not in source code.
+next word's start; the trial is not in production source.
 
 **Correction (2026-12-07):** These figures replace the first recorded version,
 which was wrong because the summary used one label-to-aligner map even though
@@ -441,8 +441,9 @@ were produced.
 The maintainer approved recording these aggregate results. One listener (the
 maintainer) rated 30 voice lines in the same game audio, not heard in the
 earlier rounds. Each line had one target, and the two aligners were presented
-blind. For newly selected lines 4-30, targets were mid-line (not the final
-word), selected from longer content words; two targets were profanity. The
+blind. For newly selected lines 4-30, targets were mid-line (neither the first
+nor the final recognized word), selected from longer content words; two
+targets were profanity. The
 three retained lines were not re-checked against the selection rules. They
 came from a generation with defective target selection, corrected before
 rating continued. Those targets were valid words; one was 10 ms below the span
@@ -451,10 +452,10 @@ threshold.
 The rule started 150 ms before the aligner's word start and ran to the next
 timed word's start, but never ended before the target's own timed end. There
 was no maximum run-on length.
-No rating used the legacy "side not recorded" value: every damage answer had a
-side, and the final sheet has only no, before, or both. There were 60
-aligner-line results (30 per aligner) but 58 distinct versions: on two lines,
-both aligners produced identical cuts, shown once.
+No rating used the legacy "side not recorded" value. Damage answers were no,
+before, or both; the word-after counts therefore come from "both" answers.
+There were 60 aligner-line results (30 per aligner) but 58 distinct versions;
+on two lines both aligners produced identical cuts, shown once.
 
 | Outcome | wav2vec2 | NeMo INT8 |
 | --- | ---: | ---: |
@@ -586,7 +587,8 @@ under #104 remains open for the maintainer. Other adoption gates remain.
 Maintainer decisions recorded on 2026-12-06 and 2026-12-07 are detailed in the
 [adoption proposal](aligner-adoption-proposal.md#decisions-recorded): the plan
 is accepted, INT8 is the default with FP32 fallback, long audio uses qualified
-overlapping windows or remains unaligned, a versioned end-time correction and
+overlapping windows or remains unaligned, a versioned end-time correction
+(under review, see the adoption proposal) and
 human-reference validation are required before switching, the aligner is
 CPU-only with CPU/GPU agreement not applicable under the maintainer's reading
 (not a waiver), GPU recognizer support is required across AMD, Intel, and
