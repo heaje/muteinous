@@ -95,6 +95,14 @@ def per_output_resample(samples: np.ndarray, source_rate: int) -> np.ndarray:
     return output.astype(np.float32)
 
 
+def _decode_mono(info: Any, blocks: Any) -> np.ndarray:
+    decoded = [
+        _decode(block, info.representation) for block in checked_blocks(info, blocks)
+    ]
+    interleaved = np.concatenate(decoded) if decoded else np.empty(0, np.float64)
+    return interleaved.reshape(-1, info.channels).mean(axis=1)
+
+
 def _mono_blocks(item: Any) -> tuple[Any, tuple[bytes, ...], np.ndarray]:
     fmt = next(value for value in AUDIO_FORMATS if value.id == item.format_id)
     with open_stable_source(source_path(Path(item.root), Path(item.asset_id))) as (
@@ -103,23 +111,21 @@ def _mono_blocks(item: Any) -> tuple[Any, tuple[bytes, ...], np.ndarray]:
     ):
         reader = fmt.open(source, size)
         blocks = tuple(reader.blocks())
-    decoded = [
-        _decode(block, reader.info.representation)
-        for block in checked_blocks(reader.info, blocks)
-    ]
-    interleaved = np.concatenate(decoded) if decoded else np.empty(0, np.float64)
-    mono = interleaved.reshape(-1, reader.info.channels).mean(axis=1)
-    return reader.info, blocks, mono
+    return reader.info, blocks, _decode_mono(reader.info, blocks)
+
+
+def _prepare_with_resampler(info: Any, blocks: Any, resampler: Any) -> np.ndarray:
+    return resampler(_decode_mono(info, blocks), info.rate)
 
 
 def prepare_candidate(info: Any, blocks: Any) -> np.ndarray:
     """Prepare audio with production decoding/mixing and the phase-table resampler."""
-    decoded = [
-        _decode(block, info.representation) for block in checked_blocks(info, blocks)
-    ]
-    interleaved = np.concatenate(decoded) if decoded else np.empty(0, dtype=np.float64)
-    mono = interleaved.reshape(-1, info.channels).mean(axis=1)
-    return phase_table_resample(mono, info.rate)
+    return _prepare_with_resampler(info, blocks, phase_table_resample)
+
+
+def prepare_baseline(info: Any, blocks: Any) -> np.ndarray:
+    """Prepare audio with the retained former per-output resampler."""
+    return _prepare_with_resampler(info, blocks, per_output_resample)
 
 
 def _duration_bucket(duration: float) -> str:
@@ -160,7 +166,10 @@ def _timed_pair(samples: np.ndarray, rate: int) -> dict[str, Any]:
 
 
 def _downstream(items: list[Any], pipeline: Any) -> dict[str, Any]:
-    baseline = [analyze_occurrence(item, pipeline) for item in items]
+    baseline = [
+        analyze_occurrence(item, pipeline, prepare_audio=prepare_baseline)
+        for item in items
+    ]
     candidate = [
         analyze_occurrence(item, pipeline, prepare_audio=prepare_candidate)
         for item in items

@@ -256,7 +256,8 @@ retained former version-1 implementation. Harness runs use that comparison copy
 through `prepare_candidate`; product preparation uses its own phase-table
 implementation at version 2. The script reports synthetic rate/duration and
 sampled-corpus timing/identity summaries, then compares downstream assessment,
-words, and timings using the same recognition/alignment stage calls. Retained
+words, and timings using the per-output baseline versus the phase-table copy
+with the same recognition/alignment stage calls. Retained
 result files predate adoption of the phase-table algorithm; their
 `production`/`candidate` labels describe those historical runs.
 

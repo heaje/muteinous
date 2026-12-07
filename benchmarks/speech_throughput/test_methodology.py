@@ -45,7 +45,12 @@ from publish import (
     sweep_row,
     sweep_set,
 )
-from resample_candidate import phase_table_resample
+from resample_candidate import (
+    _downstream,
+    phase_table_resample,
+    prepare_baseline,
+    prepare_candidate,
+)
 from resample_diagnosis import diagnose, distance_errors, is_power_of_two
 from sweep import (
     PRESETS,
@@ -751,6 +756,29 @@ class MethodologyTests(unittest.TestCase):
         self.assertEqual(actual.dtype, expected.dtype)
         self.assertEqual(actual.shape, expected.shape)
         self.assertLessEqual(float(abs(expected - actual).max(initial=0)), 1e-6)
+
+    def test_resample_downstream_uses_per_output_baseline(self) -> None:
+        record = {
+            "index": 0,
+            "assessment_kind": "silent",
+            "detail": None,
+            "bounded_output": False,
+            "transcript": None,
+            "words": [],
+        }
+        with (
+            patch("resample_candidate.analyze_occurrence", return_value=record) as analyze,
+            patch(
+                "resample_candidate.compare",
+                return_value={"digest_equal": True},
+            ) as compare,
+        ):
+            result = _downstream([object()], object())
+
+        self.assertIs(analyze.call_args_list[0].kwargs["prepare_audio"], prepare_baseline)
+        self.assertIs(analyze.call_args_list[1].kwargs["prepare_audio"], prepare_candidate)
+        compare.assert_called_once()
+        self.assertEqual(result, {"digest_equal": True})
 
     def test_public_aggregate_identifier_screen(self) -> None:
         self.assertTrue(no_identifiers('{"wall_seconds":1}', None))
