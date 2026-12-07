@@ -4,10 +4,17 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import random
+import socket
 import tempfile
+import threading
 import unittest
 from pathlib import Path
+from unittest.mock import patch
+from urllib.error import HTTPError
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
 
 import confirm
 import listen
@@ -17,6 +24,54 @@ from muteinous.core.audio.pcm import PCMFormat
 
 
 class ConfirmationTests(unittest.TestCase):
+    def test_repair_refuses_rated_replacement_and_preserves_sheet_and_key(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            key = {
+                "items": [
+                    {
+                        "item": f"item-{index:04d}",
+                        "labels": {"A": ["wav2vec2"], "B": ["nemo_int8"]},
+                    }
+                    for index in range(1, 4)
+                ]
+            }
+            key_path = root / "key.json"
+            key_path.write_text(json.dumps(key), encoding="utf-8")
+            sheet_path = root / "sheet.csv"
+            sheet_path.write_text(
+                "item,target_word,context_words,version label,leftover,damage\n"
+                + "".join(
+                    f"item-{item:04d},word,[TARGET],{label},"
+                    f"{'yes' if item == 4 else ''},\n"
+                    for item in range(1, 5)
+                    for label in ("A", "B")
+                ),
+                encoding="utf-8",
+            )
+            original_key = key_path.read_bytes()
+            original_sheet = sheet_path.read_bytes()
+
+            with self.assertRaisesRegex(ValueError, "existing ratings"):
+                confirm._preserve_repair(root)
+
+            self.assertEqual(key_path.read_bytes(), original_key)
+            self.assertEqual(sheet_path.read_bytes(), original_sheet)
+            self.assertFalse((root / "key.pre-repair.json").exists())
+            self.assertFalse((root / "sheet.pre-repair.csv").exists())
+
+            sheet_path.write_text(
+                original_sheet.decode().replace(",yes,", ",,"),
+                encoding="utf-8",
+            )
+            retained_key, retained_rows = confirm._preserve_repair(root)
+            self.assertEqual(len(retained_key), 3)
+            self.assertEqual(len(retained_rows), 6)
+            self.assertEqual((root / "key.pre-repair.json").read_bytes(), original_key)
+            self.assertEqual(
+                (root / "sheet.pre-repair.csv").read_bytes(), sheet_path.read_bytes()
+            )
+
     def test_cut_span_uses_margin_next_word_and_target_end(self) -> None:
         rows = [
             {"start": 0.2, "end": 0.6},
@@ -364,6 +419,33 @@ class ConfirmationTests(unittest.TestCase):
             summary["paired_comparisons"]["wav2vec2_vs_nemo_int8"]["neither"], 2
         )
 
+    def test_summary_counts_sheet_rows_for_merged_labels_and_defaults_groups(
+        self,
+    ) -> None:
+        key = {
+            "items": [
+                {
+                    "item": "item-0001",
+                    "labels": {"A": ["wav2vec2", "nemo_int8"]},
+                }
+            ]
+        }
+        rows = [
+            {
+                "item": "item-0001",
+                "version label": "A",
+                "leftover": "no",
+                "damage": "no",
+            }
+        ]
+
+        summary = confirm.summarize_confirmation(rows, key)
+
+        self.assertEqual(summary["rated_rows"], 1)
+        self.assertEqual(summary["backends"]["wav2vec2"]["rated"], 1)
+        self.assertEqual(summary["backends"]["nemo_int8"]["rated"], 1)
+        self.assertIn("all", summary["subgroups"])
+
     def test_summary_uses_retained_alignment_metrics_sidecar(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -430,6 +512,125 @@ class ConfirmationTests(unittest.TestCase):
         self.assertIn("event.key===' '", page)
         self.assertIn("preservesPitch=true", page)
         self.assertNotIn("its start", page)
+
+    def test_http_routes_validate_host_origin_and_rating_input(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "items" / "item-0001").mkdir(parents=True)
+            (root / "items" / "item-0001" / "A.wav").write_bytes(b"wav")
+            (root / "key.json").write_text(
+                json.dumps(
+                    {
+                        "items": [
+                            {
+                                "item": "item-0001",
+                                "labels": {"A": ["wav2vec2", "nemo_int8"]},
+                                "label_names": ["A"],
+                            }
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            (root / "sheet.csv").write_text(
+                "item,target_word,context_words,version label,leftover,damage\n"
+                "item-0001,word,[TARGET],A,,\n",
+                encoding="utf-8",
+            )
+            server = confirm.make_server(root, "127.0.0.1", 0)
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            base = f"http://127.0.0.1:{server.server_port}"
+
+            def request(path: str, *, body: bytes | None = None, headers=None):
+                method = "POST" if body is not None else "GET"
+                return Request(
+                    base + path,
+                    data=body,
+                    headers=headers or {},
+                    method=method,
+                )
+
+            def status(path: str, *, body: bytes | None = None, headers=None) -> int:
+                try:
+                    with urlopen(request(path, body=body, headers=headers)) as response:
+                        return response.status
+                except HTTPError as error:
+                    code = error.code
+                    error.close()
+                    return code
+
+            def raw_post_status(content_length: str | None) -> int:
+                with socket.create_connection(
+                    ("127.0.0.1", server.server_port)
+                ) as client:
+                    header = (
+                        f"POST /rate HTTP/1.0\r\n"
+                        f"Host: 127.0.0.1:{server.server_port}\r\n"
+                    )
+                    if content_length is not None:
+                        header += f"Content-Length: {content_length}\r\n"
+                    client.sendall((header + "\r\n").encode("ascii"))
+                    client.shutdown(socket.SHUT_WR)
+                    chunks = []
+                    while chunk := client.recv(128):
+                        chunks.append(chunk)
+                    response = b"".join(chunks).decode("ascii")
+                    return int(response.split()[1])
+
+            try:
+                self.assertEqual(status("/"), 200)
+                self.assertEqual(status("/key.json"), 404)
+                self.assertEqual(status("/sheet.csv"), 404)
+                self.assertEqual(status("/audio/../../key.json"), 404)
+                self.assertEqual(status("/", headers={"Host": "evil.example"}), 403)
+                valid_rating = urlencode(
+                    {
+                        "item": "item-0001",
+                        "label": "A",
+                        "leftover": "no",
+                        "damage": "no",
+                    }
+                ).encode()
+                self.assertEqual(
+                    status(
+                        "/rate",
+                        body=valid_rating,
+                        headers={"Origin": "http://evil.example"},
+                    ),
+                    403,
+                )
+                with patch("confirm.os.replace", wraps=os.replace) as replace:
+                    self.assertEqual(status("/rate", body=valid_rating), 200)
+                    replace.assert_called_once()
+                saved = confirm.read_confirm_sheet(root / "sheet.csv")
+                self.assertEqual(saved[0]["leftover"], "no")
+                self.assertEqual(saved[0]["damage"], "no")
+                invalid_rating = urlencode(
+                    {
+                        "item": "item-0001",
+                        "label": "A",
+                        "leftover": "invalid",
+                        "damage": "no",
+                    }
+                ).encode()
+                self.assertEqual(status("/rate", body=invalid_rating), 400)
+                oversized = b"x" * 4097
+                self.assertEqual(status("/rate", body=oversized), 400)
+                self.assertEqual(raw_post_status(None), 400)
+                self.assertEqual(raw_post_status("nope"), 400)
+                self.assertEqual(
+                    status(
+                        "/rate",
+                        body=valid_rating,
+                        headers={"Host": "localhost:1"},
+                    ),
+                    403,
+                )
+            finally:
+                server.shutdown()
+                server.server_close()
+                thread.join(timeout=2)
 
 
 if __name__ == "__main__":

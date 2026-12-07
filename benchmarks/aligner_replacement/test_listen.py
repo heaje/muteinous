@@ -101,6 +101,31 @@ class ListeningFunctionsTests(unittest.TestCase):
         self.assertGreater(np.sqrt(np.mean(tone[1000:-1000].astype(float) ** 2)), 1000)
         self.assertLess(abs(int(tone[0])), abs(int(tone[4])))
 
+    def test_24_bit_mute_and_beep_preserve_samples_outside_span(self) -> None:
+        info = PCMFormat(rate=8000, channels=1, representation="s24", frames=800)
+        samples = (np.arange(800, dtype=np.int32) * 1000 - 400_000).astype(np.int32)
+        encoded = samples & 0xFFFFFF
+        pcm = (
+            np.column_stack(
+                (
+                    encoded & 0xFF,
+                    (encoded >> 8) & 0xFF,
+                    (encoded >> 16) & 0xFF,
+                )
+            )
+            .astype(np.uint8)
+            .tobytes()
+        )
+        span = (0.02, 0.07)
+        first, last = 160, 560
+
+        for edited in (
+            listen.mute_pcm(info, pcm, [span]),
+            listen.beep_pcm(info, pcm, span),
+        ):
+            self.assertEqual(edited[: first * 3], pcm[: first * 3])
+            self.assertEqual(edited[last * 3 :], pcm[last * 3 :])
+
     def test_endfix_caps_at_next_timed_word_and_never_shortens_raw_end(self) -> None:
         rows = [
             {"start": 0.1, "end": 0.5},
@@ -188,6 +213,48 @@ class ListeningFunctionsTests(unittest.TestCase):
         self.assertEqual(result["rows_rated"], 5)
         self.assertFalse(result["partial"])
         self.assertTrue(listen.privacy_check(json.dumps(result)))
+
+    def test_summary_resolves_permuted_labels_per_item(self) -> None:
+        key = {
+            "_items": [
+                {
+                    "item": "item-1",
+                    "labels": {"A": ["wav2vec2"], "B": ["nemo_int8"]},
+                },
+                {
+                    "item": "item-2",
+                    "labels": {"A": ["nemo_int8"], "B": ["wav2vec2"]},
+                },
+            ]
+        }
+        sheet = [
+            {
+                "item": item,
+                "version label": label,
+                "leftover": leftover,
+                "damage": "none",
+            }
+            for item, label, leftover in (
+                ("item-1", "A", "none"),
+                ("item-1", "B", "start"),
+                ("item-2", "A", "none"),
+                ("item-2", "B", "start"),
+            )
+        ]
+
+        summary = listen.summarize_rows(sheet, key)
+
+        for backend in ("wav2vec2", "nemo_int8"):
+            self.assertEqual(summary["backends"][backend]["rows_rated"], 2)
+            self.assertEqual(summary["backends"][backend]["leftover_counts"]["none"], 1)
+            self.assertEqual(
+                summary["backends"][backend]["leftover_counts"]["start"], 1
+            )
+        pair = summary["paired_comparisons"]["wav2vec2_vs_nemo_int8"]
+        self.assertEqual(pair["items_compared"], 2)
+        self.assertEqual(pair["wav2vec2_better"], 1)
+        self.assertEqual(pair["nemo_int8_better"], 1)
+        self.assertEqual(pair["ties"], 0)
 
     def test_both_leftover_counts_and_comparison_severity(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

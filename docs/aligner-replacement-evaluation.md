@@ -35,38 +35,41 @@ go-ahead. The planned default is BranchKit's NeMo Conformer-CTC small INT8
 conversion at revision `4b77ce39fd7da7f1c6ea3418f97c20a4306b2145`, with FP32 as
 the documented fallback. Adoption and artifact acquisition/distribution are
 not authorized by acceptance of the plan.
-NeMo INT8 remains a candidate for its clearer license, speed, and size:
-synthetic tests timed every word including invented names, and INT8 was about
-6x faster than the baseline (RTF 0.0046 vs 0.0275), with about one-quarter of
-the baseline peak working set (158.2 vs 621.3 MiB) and a roughly 14x smaller
-model file. FP32 was also about 5.6x faster and used about 30% of the baseline
-peak working set. Both use the already locked ONNX Runtime.
+Research under #116 is complete. NeMo INT8 remains a candidate for its more
+documented license chain, speed, and size: synthetic tests timed every word,
+and INT8 was about 6x faster than the baseline (RTF 0.0046 vs 0.0275), with
+about one-quarter of the baseline peak working set (158.2 vs 621.3 MiB) and a
+roughly 14x smaller model file. FP32 was also about 5.6x faster and used about
+30% of the baseline peak working set. Both use the already locked ONNX Runtime.
 On 150 locally processed real English voice clips, NeMo FP32 and INT8 timed
 all 842 recognized words with no failed clips; their median onset difference
 from baseline was 20 ms and median end difference was 60 ms. These are
 backend-agreement figures, not accuracy measurements.
-The maintainer's blind listening check of 30 lines found no clear winner when
-bare word spans were muted; it used no D34 margins and is not the hand-timed
-reference required before switching (section 5G).
+The initial blind listening check found the current aligner clearly better
+than raw NeMo, while a 104 ms end extension helped NeMo but did not close the
+gap (section 5G). A later blind check on unheard lines found poor clean-cut
+results for both aligners under a rule with a 150 ms head start (section 5I);
+neither result establishes equal timing accuracy.
 Attribution duties appear concrete: identify NVIDIA's original model, state
 that the conversion/quantization modified it, and carry the CC BY 4.0 license
 link/text as required after legal review.
 
-This remains a candidate, not an adoption recommendation. The hand-marked
-sample in section 5H found NeMo INT8 raw ends much earlier than the baseline's
-on these acted voice lines; this difference was larger than in the synthetic
-isolated-word results. One possible explanation is that acted lines hold words
-longer, but that is a hypothesis. Raw aligner spans from either model are
-unsuitable for muting on their own. With one tested rule that cuts from 150 ms
-before the aligned start to the next word's start, both covered 29 of 30
-targets and removed similar extra audio. This does not show that the models
-are equal: the rule was chosen after seeing these marks. Confirmation listening
-on unheard lines is approved and pending. The current research cap is 30
-seconds because of full-attention memory growth. Project-owned feature
-extraction and tokenizer code need maintenance. Whisper-path results, GPU
-recognizer evidence, training-data licensing assessment, and independent legal
-review are still unavailable. Like the baseline, CTC alignment alone assigns
-timings to supplied words on non-speech.
+The hand-marked sample in section 5H found NeMo INT8 raw ends much earlier than
+the baseline's on these acted voice lines; this difference was larger than in
+the synthetic isolated-word results. One possible explanation is that acted
+lines hold words longer, but that is a hypothesis. Raw aligner spans from
+either model are unsuitable for muting on their own. On unheard lines, the
+150 ms head start clipped the preceding word almost every time, while only
+three of 30 cuts per aligner removed the target cleanly. The results support
+ending at the next word start under this test, but not the chosen head start.
+Choosing a better head start is muting-feature follow-up outside #116. The
+similar outcomes do not establish equal timing accuracy; the rule was chosen
+from earlier data, and the listener, source, and sample are limited. The
+current research cap is 30 seconds because of full-attention memory growth.
+Project-owned feature extraction and tokenizer code need maintenance.
+Whisper-path results, GPU recognizer evidence, training-data licensing
+assessment, and independent legal review are still unavailable. Like the
+baseline, CTC alignment alone assigns timings to supplied words on non-speech.
 
 Do not select MFA as the primary replacement: it misses invented names,
 exhibits unexplained call-history-dependent timing, is not equivalent on
@@ -303,51 +306,58 @@ One listener, the maintainer, made a blind, per-line comparison of 30 voice
 lines from the same local real audio, with one target word per line. Targets
 were words of at least four letters, except that profanity was preferred and
 exempt from the length rule; only two profanity targets were available.
-Selection required the baseline to mark at least 250 ms, which slightly
-favored the baseline.
+Selection required at least 250 ms of baseline span, except profanity targets
+needed only 150 ms. These thresholds slightly favored the baseline.
 Each aligner's exact span was replaced by a beep or silence. No
 [D34](architecture/decisions.md#d34--user-configurable-beforeafter-censorship-safety-margins)
 safety margins were used. The three versions were current wav2vec2, raw NeMo INT8,
 and a research-only NeMo INT8 trial with a 104 ms end extension capped at the
 next word's start; the trial is not in source code.
 
-**Table G1. Listening-check totals**
+**Correction (2026-12-07):** These figures replace the first recorded version,
+which was wrong because the summary used one label-to-aligner map even though
+labels were shuffled separately for each line. The saved answers were
+recomputed. Sections 5H and 5I were independently recomputed and reviewed;
+their figures are unchanged.
+
+**Table G1. Corrected listening-check totals**
 
 | Total measure | wav2vec2 | NeMo INT8 raw | NeMo INT8 end-extended |
 | --- | ---: | ---: | ---: |
 | Median muted length (ms) | 410 | 260 | 332 |
-| Target word completely gone | 0 | 0 | 1 |
-| Part left at start only | 4 | 3 | 4 |
-| Part left at end only | 1 | 3 | 2 |
-| Parts left at both ends | 17 | 18 | 13 |
-| Most of the word left | 8 | 6 | 10 |
-| Cut into a neighboring word | 1 | 1 | 1 |
+| Target word completely gone | 1 | 0 | 0 |
+| Part left at start only | 3 | 1 | 7 |
+| Part left at end only | 3 | 1 | 2 |
+| Parts left at both ends | 23 | 15 | 10 |
+| Most of the word left | 0 | 13 | 11 |
+| Cut into a neighboring word (all after) | 1 | 1 | 1 |
 
 The neighboring-word count is a separate flag and can overlap the word-left
 categories. The word-left categories total 30 for each version.
 
 | Paired comparison (better / worse / same) | Totals |
 | --- | --- |
-| NeMo INT8 raw vs wav2vec2 | 9 / 8 / 13 |
-| NeMo INT8 end-extended vs wav2vec2 | 7 / 6 / 17 |
-| NeMo INT8 end-extended vs NeMo INT8 raw | 7 / 8 / 15 |
+| NeMo INT8 raw vs wav2vec2 | 1 / 17 / 12 |
+| NeMo INT8 end-extended vs wav2vec2 | 5 / 14 / 11 |
+| NeMo INT8 end-extended vs NeMo INT8 raw | 8 / 0 / 22 |
 
 For each pair, the counts are how often the first version was judged better,
 worse, or the same as the second.
 
-Interpretation is limited. Muting the aligner's bare span left audible parts
-of the target word for all three versions, including the current aligner. This
-did not test the product behavior as designed: [D34](architecture/decisions.md#d34--user-configurable-beforeafter-censorship-safety-margins)
-adds configurable before/after margins, and none were applied. Omitting margins
-was a flaw in the test design. [D35](architecture/decisions.md#d35--limit-audio-censorship-safety-margins-to-segment-boundaries)
-limits margins at segment boundaries. Neighbor-word damage was rare at these
-widths, but margins will increase it by an unmeasured amount. No aligner was clearly better, and
-the end-only trial extension did not help. The answers were coarse and did not
-measure how much of each word remained; the NeMo raw span was much shorter but
-was rated similarly, so the tie is not evidence of equal performance. This
-comparison alone was not the hand-marked reference required before switching;
-section 5H adds marks for these targets, with confirmation on unheard lines
-still pending.
+Interpretation is limited. With bare spans and no margins, all three versions
+usually left part of the target audible. The current aligner was clearly better
+than raw NeMo: NeMo left most of the word on 13 lines, while the current
+aligner did so on none. The end extension helped NeMo (better on eight lines
+and worse on none compared with raw NeMo), but did not close the gap with the
+current aligner. This agrees with the hand marks in section 5H. No
+[D34](architecture/decisions.md#d34--user-configurable-beforeafter-censorship-safety-margins)
+safety margins were used, so this does not test the product behavior as
+designed. [D35](architecture/decisions.md#d35--limit-audio-censorship-safety-margins-to-segment-boundaries)
+limits margins at segment boundaries. Neighbor-word damage was rare with bare
+spans; damage after applying margins remains unmeasured. The comparison is
+limited and is not the hand-marked reference required before switching;
+section 5H adds marks for these targets, and section 5I records confirmation
+listening on unheard lines.
 
 The maintainer approved recording these totals on 2026-12-06. No individual
 line data is recorded. This check led to the hand-marking exercise in section
@@ -359,16 +369,18 @@ under D35 segment-boundary limits; it does not decide the defaults.
 The maintainer hand-marked the start and end of each of the same 30 target
 words while hearing a beep. Marked length had a 637 ms median (321 ms minimum,
 1321 ms maximum). Nineteen targets were the last word in their line and 11
-were mid-line. As in section 5G, selection required the baseline span to be at
-least 250 ms, which slightly favored the baseline. One listener and 30 targets
+were mid-line (not the final word). As in section 5G, selection required at
+least 250 ms of baseline span, except profanity targets needed only 150 ms.
+These thresholds slightly favored the baseline. One listener and 30 targets
 are limited evidence.
 
 **Table H1. Raw aligner boundaries compared with the hand marks**
 
-Values are median / p90 milliseconds. "Starts late" and "ends early" are
-errors relative to the hand marks.
+Values are median / p90 milliseconds. Start margin is the amount needed before
+the aligner start to reach the hand-marked start, clipped at zero. End-early
+error is relative to the hand-marked end.
 
-| Aligner | Starts late (ms) | Ends early (ms) | Whole word covered without margins |
+| Aligner | Start margin needed (ms) | Ends early (ms) | Whole word covered without margins |
 | --- | ---: | ---: | ---: |
 | wav2vec2 | 55 / 103 | 138 / 264 | 0/30 |
 | NeMo INT8 raw | 80 / 120 | 299 / 519 | 0/30 |
@@ -401,11 +413,12 @@ damage to a neighboring word.
 | Quiet-point energy extension, 150 ms before / 300 ms after | wav2vec2 | 30 | 262 / 655 |
 | Quiet-point energy extension, 150 ms before / 300 ms after | NeMo INT8 | 27 | 254 / 631 |
 
-For the next-word rule with 150 ms before, both aligners covered 18/19 last
-words and 11/11 mid-line words. This rule gave similar results for both
-aligners on this sample. It suggests the cutting rule may matter more than the
-aligner choice here, but the rules were chosen after viewing these same 30
-marks, not on held-out lines. This is not independent confirmation.
+For the next-word rule with 150 ms before, both aligners covered 18/19 final
+words and 11/11 mid-line words (not final words). This rule gave similar
+results for both aligners on this sample. It suggests the cutting rule may
+matter more than the aligner choice here, but the rules were chosen after
+viewing these same 30 marks, not on held-out lines. This is not independent
+confirmation.
 
 Long pauses could make a next-word rule mute a large amount of audio, including
 in longer movie or audiobook material, unless a maximum length is set. That
@@ -413,8 +426,49 @@ maximum and the rule itself need a separate maintainer design decision. The
 quiet-point rule had a bug in its first version, fixed before these totals
 were produced.
 
-Confirmation listening on unheard lines is approved and pending. These totals
-do not replace that check or establish behavior on other lines.
+### I. Confirmation listening on unheard lines (2026-12-07)
+
+The maintainer approved recording these aggregate results. One listener (the
+maintainer) rated 30 voice lines in the same game audio, not heard in the
+earlier rounds. Each line had one target, and the two aligners were presented
+blind. For newly selected lines 4-30, targets were mid-line (not the final
+word), selected from longer content words; two targets were profanity. The
+three retained lines were not re-checked against the selection rules. They
+came from a generation with defective target selection, corrected before
+rating continued. Those targets were valid words; one was 10 ms below the span
+threshold.
+
+The rule started 150 ms before the aligner's word start and ran to the next
+timed word's start, but never ended before the target's own timed end. There
+was no maximum run-on length.
+
+| Outcome | wav2vec2 | NeMo INT8 |
+| --- | ---: | ---: |
+| Target completely gone | 29/30 | 28/30 |
+| Word before damaged | 27/30 | 26/30 |
+| Word after damaged | 2/30 | 2/30 |
+| Clean: target gone and neither neighbor damaged | 3/30 | 3/30 |
+| Median muted length | 700 ms | 670 ms |
+| Median beyond own timed span | 250 ms | 290 ms |
+
+The target was completely gone on 29 of the 30 wav2vec2 lines and 28 of the
+30 NeMo INT8 lines.
+
+For three clean results out of 30, the Wilson 95% interval is about
+3.5%-25.6% for each aligner. In the paired comparison, both were clean on one
+line, only wav2vec2 was clean on two, only NeMo was clean on two, and neither
+was clean on 25. Across the 58 distinct versions rated, the target was gone
+in 55 and the preceding word was damaged in 51.
+
+The next-word ending held up on these unheard lines, but the 150 ms head start
+was too large and clipped the preceding word almost every time. The marks in
+section 5H show that aligner starts are late by varying amounts. A fixed head
+start therefore trades leftover target audio against clipping the previous
+word. Finding a quiet gap before the word is one possible alternative, but is
+untested. The aligners were even under this rule; NeMo's documented license
+chain, speed, and size remain advantages, but these results do not establish
+equal timing accuracy. The listener, one source, 30 lines, and a rule chosen
+from earlier data limit the result.
 
 ## 6. Findings against Issue #116 questions
 
@@ -431,8 +485,9 @@ do not replace that check or establish behavior on other lines.
   reason is unknown; acted lines holding words longer is a hypothesis. MFA is
   precise on covered words but misses invented names. Parakeet transcript
   scoring suggests alignment metrics persist on exactly matched recognized
-  words, but does not assess all transcript errors. The 30 hand-marked targets
-  are not held out: confirmation on unheard lines is approved and pending.
+  words, but does not assess all transcript errors. Section 5I records the
+  confirmation listening totals; the test remains limited to one listener,
+  one source, and 30 lines, and its rule was chosen from earlier data.
   Silence/vocal-effort controls show only MFA
   refuses the forced non-speech word list; this is not a complete speech-gate
   qualification. NeMo INT8 aligner CPU RTF was about 0.005 per pass with four
@@ -492,11 +547,13 @@ do not replace that check or establish behavior on other lines.
 
 ## 7. Limitations and open gates
 
-Hand-marked boundaries are available for 30 selected targets, but the one-
-listener sample is small and the cutting rules were chosen on those same
-targets. Confirmation listening on unheard lines is approved and pending.
-The earlier blind comparison omitted D34 margins. Neighbor-word damage after
-adding margins is unmeasured. Whisper path not measured; GPU recognizer vendor
+Hand-marked boundaries and confirmation listening are available for 30
+selected targets each, but both checks used one listener and the cutting rule
+was selected using earlier data. The confirmation test found damage to the
+preceding word on 51 of 58 rated versions with a 150 ms head start. Its
+no-maximum run-on result does not qualify long pauses. The earlier blind
+comparison omitted D34 margins. Neighbor-word damage after other margins is
+unmeasured. Whisper path not measured; GPU recognizer vendor
 qualification is not complete; no non-English qualification; long-clip
 behavior not qualified beyond research caps; concurrency tested only on the
 stated local workload; other platforms and hardware untested. The CPU-only
@@ -507,9 +564,10 @@ timing was measured. MFA history dependence is unexplained. Legal review,
 training-data rights/attribution and required notices remain open. NeMo end
 time policy, long-clip handling, production placement-test coverage,
 recognizer vendor qualification under #78, other-OS qualification, and
-human-reference qualification under #104 require work before adoption.
+whether the hand marks and listening satisfy human-reference qualification
+under #104 remains open for the maintainer. Other adoption gates remain.
 
-Maintainer decisions recorded on 2026-12-06 are detailed in the
+Maintainer decisions recorded on 2026-12-06 and 2026-12-07 are detailed in the
 [adoption proposal](aligner-adoption-proposal.md#decisions-recorded): the plan
 is accepted, INT8 is the default with FP32 fallback, long audio uses qualified
 overlapping windows or remains unaligned, a versioned end-time correction and
@@ -518,8 +576,9 @@ CPU-only with CPU/GPU agreement not applicable under the maintainer's reading
 (not a waiver), GPU recognizer support is required across AMD, Intel, and
 NVIDIA with vendor qualification under #78, the Whisper gate remains required,
 the baseline precision label is corrected with the signature change, local
-baseline re-export is not authorized, and scope is English-only. MFA is not
-pursued.
+baseline re-export is not authorized, and scope is English-only. Research is
+complete for #116, and the muting-rule head start is follow-up outside that
+scope. MFA is not pursued.
 
 Maintainer decisions needed next:
 
@@ -529,12 +588,16 @@ Maintainer decisions needed next:
    legal review; approve any product acquisition/distribution of artifacts.
 3. Give the explicit go-ahead to begin implementation and a separate go-ahead
    for acquisition of `whisper.cpp` and its 574 MB model.
-4. Complete the Whisper-path check (GPU recognizer followed by CPU aligner);
-   its tool/model acquisition go-ahead remains separate. Complete GPU
-   recognizer vendor qualification under #78. Production aligner placement
-   refusal on non-CPU placement must be tested on AMD, Intel, and NVIDIA
-   machines. Human-reference validation is required; only local data and
-   aggregate summaries are permitted.
+4. Decide whether the hand marks and listening satisfy the required
+   human-reference validation. Complete the Whisper-path check (GPU recognizer
+   followed by CPU aligner); its tool/model acquisition go-ahead remains
+   separate. Complete GPU recognizer vendor qualification under #78. Production
+   aligner placement refusal on non-CPU placement must be tested on AMD, Intel,
+   and NVIDIA machines. Only local data and aggregate summaries are permitted.
+5. As a follow-up outside #116, decide the head-start value under D34, whether
+   to test a quiet-gap start, whether to cap run-on length, and whether ending
+   at the next word start becomes a muting design decision. Maintainer approval
+   and a decision-log entry are required for that design decision.
 
 ## 8. Reproduction
 

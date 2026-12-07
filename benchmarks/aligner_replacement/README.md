@@ -67,6 +67,10 @@ ground truth; it is an experiment, not an adopted policy. Summaries are marked
 local-only. Keep audio, transcripts, key, and all listening outputs outside
 the repository; ratings alone are not human-reference timing.
 
+For `listen.py`, profanity targets require 150 ms. Its `mid-line` selection
+means any target that is not the final recognized word; it does not exclude
+the first word.
+
 ### Human boundary marks
 
 After listening ratings are complete, the separately authorized throwaway
@@ -160,6 +164,10 @@ and excess duration beyond the aligned word span. The private key maps blind
 labels to aligners. Keep WAVs, transcripts, key, sheet and summaries outside
 the repository. Do not publish real-audio aggregates without maintainer
 approval.
+
+Confirmation candidate WAV paths are sorted before the seeded shuffle. The
+already generated confirmation set predates this ordering fix, so its selected
+set does not reflect the sorted-input seed order.
 
 When repairing a live confirmation set, retained items 1–3 are preserved
 without applying the new-line eligibility gate. Item 1 is the documented

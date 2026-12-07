@@ -745,7 +745,7 @@ def render_markdown(summary: dict[str, Any]) -> str:
                 )
         lines.append(
             f"| {aligner} | {rule['covered_count']}/{rule['n']} "
-            f"({_fmt(rule['coverage'] * 100)}%) | {choice_text[0]} | "
+            f"({_fmt(rule['coverage'] * 100 if rule['coverage'] is not None else None)}%) | {choice_text[0]} | "
             f"{choice_text[1]} | " + " | ".join(budget_text) + " |"
         )
     lines.extend(

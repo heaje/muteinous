@@ -10,12 +10,14 @@ analysis signature. Research evidence is in the
 [aligner replacement evaluation](aligner-replacement-evaluation.md).
 New hand-marked boundary and cutting-rule totals changed the boundary
 assessment (evaluation section 5H). NeMo INT8 remains a candidate, but its raw
-word ends are not suitable for muting on their own. Confirmation listening on
-unheard lines is approved and pending.
+word ends are not suitable for muting on their own. The confirmation listening
+totals are recorded in section 5I. Research for #116 is complete and does not
+authorize adoption.
 
 ## Decisions recorded
 
-The maintainer recorded these decisions on 2026-12-06:
+The maintainer recorded decisions 1-10 on 2026-12-06 and decisions 11-12 on
+2026-12-07:
 
 1. Accept this proposal as the plan, but do not start implementation until a
    separate explicit go-ahead.
@@ -31,22 +33,26 @@ The maintainer recorded these decisions on 2026-12-06:
    human-reference validation and synthetic truth; include it in aligner
    identity under D46 and check consumers including [#108](https://github.com/heaje/muteinous/issues/108).
 
-   Note: the 2026-12-06 listening check calls into question whether an end-only
-   correction is worthwhile and suggests before/after margins under
-   [D34](architecture/decisions.md#d34--user-configurable-beforeafter-censorship-safety-margins)
-   may matter more. Decision 4 remains recorded, but is under review; the
-   listening evidence does not change D68 or ASR-D01. One alternative for
-   maintainer review is a censor-edit rule that starts 150 ms before the
-   aligner's word start and ends at the next word's start. It changes edit
-   spans, not stored word timings, and relates to D34/D35. It needs a separate
-   maintainer design decision, including a maximum length. The approved
-   marking and confirmation exercises can inform this review and the still-open
-   D34 default margins; D35 limits expansion at segment boundaries.
+    Note: section 5G shows that the 104 ms end extension helped raw NeMo but
+    did not close its gap with the current aligner. This shows an end-only
+    correction helped but was insufficient on its own; before/after margins under
+    [D34](architecture/decisions.md#d34--user-configurable-beforeafter-censorship-safety-margins)
+    may matter more. Decision 4 remains recorded and under review, to be
+    settled with the muting follow-up; the listening evidence does not change
+    D68 or ASR-D01. One possible censor-edit rule starts before the aligner's
+    word start and ends at the next word's start. It changes edit spans, not
+    stored word timings, and relates to D34/D35. The confirmation test found
+    that a 150 ms head start clipped the preceding word almost every time.
+    Choosing the head start, considering an untested quiet-gap start, and
+    setting any maximum run-on length belong to muting follow-up, not #116.
+    Running to the next word start as a design decision needs separate
+    maintainer approval and a decision-log entry.
 5. Require human-reference validation before switching. The maintainer will
    validate by ear on real game audio with a blind listening tool being built
    in `benchmarks/aligner_replacement`. The tool and audio are local-only; only
-   aggregate summaries may be recorded. Confirmation listening on unheard
-   lines is approved and pending.
+    aggregate summaries may be recorded. The 2026-12-07 confirmation totals
+    are recorded in evaluation section 5I. Whether these results meet the
+    required human-reference validation is an open maintainer decision.
 6. The Whisper-path gate is not waived; its qualification is required and
    needs the `whisper.cpp` tool and its 574 MB model. A separate go-ahead is
    required for that download.
@@ -69,8 +75,14 @@ The maintainer recorded these decisions on 2026-12-06:
     Production placement refusal remains an acceptance check, the Whisper-path
     check remains required, and recognizer vendor qualification stays with #78.
     A GPU/DirectML aligner route is not pursued. The claim that ONNX Runtime
-    lacks a vendor-neutral GPU provider comparable to Vulkan, and that
-    DirectML would use a different package, is a hypothesis, not measured.
+     lacks a vendor-neutral GPU provider comparable to Vulkan, and that
+     DirectML would use a different package, is a hypothesis, not measured.
+
+11. Finish the #116 aligner research here. Tune the head start later as part of
+    the muting feature, outside #116.
+12. Record the 2026-12-07 confirmation listening totals in evaluation section
+    5I. This records evidence; it does not approve adoption or establish equal
+    timing accuracy.
 
 Still open: whether to accept the adapter's end-time clamp to clip length as a
 documented boundary rule or replace it with D68-strict rejection; notice
@@ -79,11 +91,13 @@ artifact acquisition/distribution for the product; the separate explicit
 implementation go-ahead; the Whisper-path qualification; and the Whisper-tool/
 model acquisition go-ahead. GPU waiver question is resolved by the maintainer's
 reading above, not by a waiver. Recognizer-side vendor qualification remains
-with [#78](https://github.com/heaje/muteinous/issues/78). Decision 4 is under
-review: decide whether to retain the end-only correction or consider the
-separate censor-edit rule, including its maximum length, after confirmation on
-unheard lines. The D34 default margins remain open and can be informed by the
-marking results. MFA is not pursued.
+with [#78](https://github.com/heaje/muteinous/issues/78). Decision 4 remains
+under review and is to be settled with the muting follow-up. The D34 default
+margins remain open. Whether the hand marks and confirmation listening meet
+the required human-reference validation is for the maintainer to decide.
+Whisper-path qualification, legal review and notices, implementation
+go-ahead, product artifact approval, and the end-time clamp disposition remain
+open. MFA is not pursued.
 
 ## Proposal
 
@@ -105,12 +119,15 @@ On the approved real-audio aggregates, it timed all 842 recognized voice words
 without failed clips and had 20 ms median onset and 60 ms median end difference
 from baseline. FP32 and INT8 agreed to shown precision
 ([section 5F](aligner-replacement-evaluation.md#f-local-real-audio-aggregates-published-with-maintainer-approval-2026-12-06)).
-Backend agreement is not accuracy. The evaluation now includes hand-marked
-boundaries for 30 selected words, but confirmation on unheard lines is pending.
-The raw aligner spans are unsuitable for muting on their own; section 5H
-compares one candidate censor-edit rule. The evaluation also documents MFA's
-real/synthetic coverage problems and the candidate's present 30-second
-research cap.
+Backend agreement is not accuracy. Section 5G found that the current aligner
+was clearly better than raw NeMo under bare spans; the end extension helped
+NeMo but did not close the gap. The evaluation also includes hand-marked
+boundaries and confirmation listening on 30 selected lines. Raw aligner spans
+are unsuitable for muting on their own; section 5I reports that the tested
+150 ms head start clipped the preceding word almost every time. The aligners
+were even under that different rule, which does not establish equal timing
+accuracy. The evaluation also documents MFA's real/synthetic coverage problems
+and the candidate's present 30-second research cap.
 
 ## Work packages after explicit go-ahead
 
@@ -131,7 +148,7 @@ research cap.
 | Default and fallback | INT8 default; FP32 documented fallback. |
 | Long audio | Overlapping windows and boundary reconciliation, built and qualified before switching; if not qualified, leave long clips unaligned. No audiobook support is authorized; speech segmentation is a separate pipeline design and the audiobook PoC remains on hold. |
 | End-time policy | Recorded requirement: versioned, tested correction before switching, calibrated with human-reference validation and synthetic truth; no fabricated intervals. Include policy in D46 aligner identity and check #108 consumers. This requirement is under review after section 5H; the current clamp disposition and whether to use a separate censor-edit rule remain open. Any edit rule must not change stored word timings or D68/ASR-D01, and requires a maximum-length decision. |
-| Human-reference validation | Required before switching; maintainer validation by ear on real game audio using the local-only blind listening tool; only aggregate summaries may be recorded. |
+| Human-reference validation | Required before switching; the 30 hand marks and confirmation totals are recorded. The maintainer must decide whether they satisfy this gate; only aggregate summaries may be recorded. |
 | Baseline precision label | Correct with the replacement signature change, coordinate with #82 `PREPARATION_IDENTITY`, and invalidate saved results once. |
 | Local re-export of baseline | Not authorized; #105 U1 stance remains. |
 | Language scope | English-only model and evaluated candidates; multilingual alignment is out of scope and needs separate model qualification. |
@@ -162,6 +179,16 @@ research cap.
   be verified on AMD, Intel, and NVIDIA machines.
 - CC-BY-4.0 on the converted artifact does not resolve training-data licensing, complete attribution carriage, or legal suitability.
 - Keeping the baseline selectable carries its existing #105 obligations until its separate resolution.
+
+## Muting-rule follow-up (outside #116)
+
+The #116 research is complete. These questions belong to later muting-feature
+work and do not reopen the aligner research:
+
+- Tune the head-start value under [D34](architecture/decisions.md#d34--user-configurable-beforeafter-censorship-safety-margins); the tested 150 ms value clipped the preceding word almost every time.
+- Consider a start at a quiet gap before the word. This alternative is untested.
+- Set a maximum run-on length for long pauses, including in movie or audiobook audio.
+- Decide whether running to the next word start becomes a muting design decision. This needs maintainer approval and a decision-log entry. It changes edit spans, not stored word timings or D68/ASR-D01; [D35](architecture/decisions.md#d35--limit-audio-censorship-safety-margins-to-segment-boundaries) still constrains edits at segment boundaries.
 
 ## Not authorized by this proposal
 
@@ -196,6 +223,7 @@ time under the [decision-coverage update rules](architecture/decision-coverage.m
 - [ ] Give explicit go-ahead to begin implementation.
 - [ ] Give separate go-ahead to acquire the Whisper tool and 574 MB model.
 - [ ] Approve any baseline removal separately; retain all remaining qualification gates and rollback requirements.
-- [ ] Review the value of end-only correction and D34 default margins using the completed section 5H marks.
-- [ ] Decide after confirmation on unheard lines whether to retain the end-only correction or design a separate censor-edit rule, including its maximum length; this must not change stored word timings or D68/ASR-D01.
-- [ ] Complete the approved confirmation listening on unheard lines before switching.
+- [x] Record confirmation listening on unheard lines as aggregate totals in evaluation section 5I.
+- [ ] Decide whether the hand marks and confirmation listening satisfy human-reference validation.
+- [ ] Settle decision 4 with the muting-rule follow-up; any separate edit-rule design requires maintainer approval and a decision-log entry.
+- [ ] Complete the muting-rule follow-up outside #116, including D34 head-start tuning, an assessment of quiet-gap starts, and a maximum run-on length.

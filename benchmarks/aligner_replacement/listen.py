@@ -328,7 +328,15 @@ def wilson(successes: int, total: int) -> tuple[float, float] | None:
 
 
 def summarize_rows(sheet: list[dict[str, str]], key: dict[str, Any]) -> dict[str, Any]:
-    expected_labels = set(key) - {"_items"}
+    item_labels = {
+        (item["item"], label): item["labels"][label]
+        for item in key.get("_items", [])
+        if isinstance(item.get("labels"), dict)
+        for label in item["labels"]
+    }
+    expected_labels = (
+        {label for _, label in item_labels} if item_labels else set(key) - {"_items"}
+    )
     expected_rows = (
         {(item["item"], label) for item in key["_items"] for label in item["labels"]}
         if "_items" in key
@@ -345,7 +353,9 @@ def summarize_rows(sheet: list[dict[str, str]], key: dict[str, Any]) -> dict[str
         item, label = row["item"], row["version label"]
         leftover = row.get("leftover", "").strip().casefold()
         damage = row.get("damage", "").strip().casefold()
-        if label not in expected_labels:
+        if (item_labels and (item, label) not in item_labels) or (
+            not item_labels and label not in expected_labels
+        ):
             raise ValueError(f"Unknown version label {label!r} for {item}")
         identity = (item, label)
         if expected_rows is not None and identity not in expected_rows:
@@ -370,7 +380,8 @@ def summarize_rows(sheet: list[dict[str, str]], key: dict[str, Any]) -> dict[str
         if not leftover:
             continue
         rated_rows += 1
-        for backend in key[label]:
+        backends = item_labels[(item, label)] if item_labels else key[label]
+        for backend in backends:
             per_backend[backend].append((leftover, damage, item))
             per_item.setdefault(item, {})[backend] = (leftover, damage)
 
@@ -746,12 +757,12 @@ def summarize(out: Path, sheet_path: Path | None = None) -> None:
     key = json.loads((out / "key.json").read_text(encoding="utf-8"))
     sheet = read_sheet(sheet_path or out / "sheet.csv")
     payload_key = {
-        label: backends
+        (item["item"], label): backends
         for item in key["items"]
         for label, backends in item["labels"].items()
     }
     payload_key["_items"] = [
-        {"item": item["item"], "labels": item["label_names"]} for item in key["items"]
+        {"item": item["item"], "labels": item["labels"]} for item in key["items"]
     ]
     summary = summarize_rows(sheet, payload_key)
     if (

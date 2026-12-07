@@ -9,6 +9,63 @@ import refine
 
 
 class RefinementRuleTests(unittest.TestCase):
+    def test_score_rows_margin_grid_cheapest_pair_and_word_split(self) -> None:
+        rows = [
+            {
+                "rules": {"wav2vec2": {rule: (0.2, 0.3) for rule in refine.RULES}},
+                "human": (0.1, 0.4),
+                "duration": 1.0,
+                "last_word_target": True,
+            },
+            {
+                "rules": {"wav2vec2": {rule: (0.2, 0.3) for rule in refine.RULES}},
+                "human": (0.1, 0.4),
+                "duration": 1.0,
+                "last_word_target": False,
+            },
+        ]
+
+        result = refine.score_rows(rows)
+        scored = result["rules"]["wav2vec2"]["R0"]
+
+        self.assertEqual(
+            len(scored["margin_grid"]),
+            len(refine.BEFORE_GRID_MS) * len(refine.AFTER_GRID_MS),
+        )
+        pair = scored["cheapest_coverage_pairs"]["90"]
+        self.assertEqual((pair["before_ms"], pair["after_ms"]), (100, 100))
+        self.assertEqual(pair["covered_count"], 2)
+        split = result["last_word_split"]["wav2vec2"]["R0"]["0/0"]
+        self.assertEqual(split["last_word"]["n"], 1)
+        self.assertEqual(split["mid_line"]["n"], 1)
+        self.assertEqual(split["last_word"]["covered_count"], 0)
+        self.assertEqual(split["mid_line"]["covered_count"], 0)
+
+    def test_render_markdown_handles_empty_coverage(self) -> None:
+        summary = {
+            "target_occurrences_found": 0,
+            "items": 0,
+            "target_occurrences_unmatched": 0,
+            "target_occurrences_untimed": 0,
+            "key_span_reproduction": {
+                aligner: {"mismatched_target_spans_over_1ms": 0}
+                for aligner in refine.ALIGNERS
+            },
+            "human_word_length_ms": {
+                "median": None,
+                "p90": None,
+                "min": None,
+                "max": None,
+                "bins": {},
+            },
+            "last_word_targets": 0,
+            "scoring": refine.score_rows([]),
+        }
+
+        markdown = refine.render_markdown(summary)
+
+        self.assertIn("(—%)", markdown)
+
     def test_r0_r1_and_r2_use_raw_timed_neighbours(self) -> None:
         spans = [(0.0, 0.10), (0.12, 0.20), None, (0.24, 0.32)]
         rms = np.zeros(78)

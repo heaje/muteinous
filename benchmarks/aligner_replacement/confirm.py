@@ -6,15 +6,17 @@ import argparse
 import csv
 import hashlib
 import json
+import os
 import random
 import shutil
 import statistics
+import tempfile
 import threading
 from collections import Counter
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 import listen
 from evaluate import backend_views, load_wav, privacy_check
@@ -142,7 +144,7 @@ def summarize_confirmation(
     by_id = {row["item"]: row for row in items}
     expected = {(item["item"], label) for item in items for label in item["labels"]}
     seen: set[tuple[str, str]] = set()
-    complete_rows = 0
+    complete_rows = rated_rows = 0
     rated: dict[str, list[tuple[str, str, str, dict[str, Any]]]] = {
         backend: [] for backend in BACKENDS
     }
@@ -171,6 +173,7 @@ def summarize_confirmation(
         complete_rows += 1
         item = by_id[item_id]
         paired.setdefault(item_id, {})
+        rated_rows += 1
         for backend in item["labels"][label]:
             rated[backend].append((leftover, damage, item_id, item))
             paired[item_id][backend] = (
@@ -238,7 +241,11 @@ def summarize_confirmation(
     for group in groups:
         subgroup[group] = {
             backend: metrics(
-                [entry for entry in rated[backend] if group in entry[3]["groups"]],
+                [
+                    entry
+                    for entry in rated[backend]
+                    if group in entry[3].get("groups", ["all"])
+                ],
                 backend,
             )
             for backend in BACKENDS
@@ -273,7 +280,7 @@ def summarize_confirmation(
     return {
         "publication": HEADER,
         "items": len(items),
-        "rated_rows": sum(value["rated"] for value in backend_metrics.values()),
+        "rated_rows": rated_rows,
         "skipped_items": complete_skips,
         "partial": complete_rows < len(expected),
         "backends": backend_metrics,
@@ -484,6 +491,36 @@ def verify_dataset(out: Path, require_complete: bool = True) -> None:
     print(json.dumps(report, indent=2))
 
 
+def _preserve_repair(out: Path) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
+    key_path, sheet_path = out / "key.json", out / "sheet.csv"
+    existing_key = json.loads(key_path.read_text(encoding="utf-8"))
+    existing_sheet = read_confirm_sheet(sheet_path)
+    retained_ids = {"item-0001", "item-0002", "item-0003"}
+    rated_replacements = [
+        row
+        for row in existing_sheet
+        if row["item"] not in retained_ids
+        and (row.get("leftover", "").strip() or row.get("damage", "").strip())
+    ]
+    if rated_replacements:
+        raise ValueError(
+            "Refusing to replace items with existing ratings outside items 1–3"
+        )
+    retained_key = existing_key["items"][:3]
+    retained_rows = [row for row in existing_sheet if row["item"] in retained_ids]
+    if len(retained_key) != 3 or len(retained_rows) < 6:
+        raise ValueError("Existing first three items are incomplete")
+    backups = (
+        (sheet_path, out / "sheet.pre-repair.csv"),
+        (key_path, out / "key.pre-repair.json"),
+    )
+    if any(backup.exists() for _, backup in backups):
+        raise ValueError("A pre-repair backup already exists")
+    for source, backup in backups:
+        shutil.copy2(source, backup)
+    return retained_key, retained_rows
+
+
 def prepare(args: argparse.Namespace) -> None:
     from muteinous.infrastructure.inference.manifest import (
         PARAKEET_TDT_0_6B_V2_INT8,
@@ -502,17 +539,7 @@ def prepare(args: argparse.Namespace) -> None:
     retained_key: list[dict[str, Any]] = []
     retained_rows: list[dict[str, str]] = []
     if repair:
-        key_path, sheet_path = out / "key.json", out / "sheet.csv"
-        existing_key = json.loads(key_path.read_text(encoding="utf-8"))
-        existing_sheet = read_confirm_sheet(sheet_path)
-        retained_key = existing_key["items"][:3]
-        retained_rows = [
-            row
-            for row in existing_sheet
-            if row["item"] in {"item-0001", "item-0002", "item-0003"}
-        ]
-        if len(retained_key) != 3 or len(retained_rows) < 6:
-            raise ValueError("Existing first three items are incomplete")
+        retained_key, retained_rows = _preserve_repair(out)
     seen_hashes = excluded_hashes(args.exclude)
     seen_hashes.update(
         hashlib.sha256(
@@ -521,7 +548,7 @@ def prepare(args: argparse.Namespace) -> None:
         for index in range(1, 31)
         if (out / "items" / f"item-{index:04d}" / "original.wav").is_file()
     )
-    paths = list(root.rglob("*.wav"))
+    paths = sorted(root.rglob("*.wav"))
     random.Random(args.seed).shuffle(paths)
     store = ModelStore(args.models_root)
     views = backend_views(args.nemo_dir, args.nemo_dir)
@@ -743,12 +770,34 @@ def _write_version(
     listen._write_pcm(destination, edited, info)
 
 
-def serve(out: Path, host: str, port: int) -> None:
+def make_server(out: Path, host: str, port: int) -> ThreadingHTTPServer:
     out = out.resolve()
-    if host not in {"127.0.0.1", "localhost", "::1"}:
+    if host not in {"127.0.0.1", "localhost"}:
         raise ValueError("The listening server must bind to loopback")
 
     class Handler(BaseHTTPRequestHandler):
+        def _host_allowed(self) -> bool:
+            expected = {
+                f"127.0.0.1:{self.server.server_port}",
+                f"localhost:{self.server.server_port}",
+            }
+            return self.headers.get("Host", "").casefold() in expected
+
+        def _origin_allowed(self) -> bool:
+            origin = self.headers.get("Origin")
+            if origin is None:
+                return True
+            parsed = urlparse(origin)
+            return (
+                parsed.scheme == "http"
+                and parsed.path == ""
+                and parsed.params == ""
+                and parsed.query == ""
+                and parsed.fragment == ""
+                and parsed.netloc.casefold() == self.headers.get("Host", "").casefold()
+                and self._host_allowed()
+            )
+
         def _send(
             self,
             status: int,
@@ -762,7 +811,10 @@ def serve(out: Path, host: str, port: int) -> None:
             self.wfile.write(body)
 
         def do_GET(self) -> None:
-            path = urlparse(self.path).path
+            if not self._host_allowed():
+                self._send(403, b"forbidden")
+                return
+            path = unquote(urlparse(self.path).path)
             if path == "/":
                 self._send(200, _page().encode())
             elif path == "/data":
@@ -789,7 +841,10 @@ def serve(out: Path, host: str, port: int) -> None:
                 self._send(200, json.dumps(public).encode(), "application/json")
             elif path.startswith("/audio/"):
                 parts = path.split("/")
-                item, filename = parts[-2], parts[-1]
+                if len(parts) != 4:
+                    self._send(404, b"not found")
+                    return
+                item, filename = parts[2], parts[3]
                 if item not in {
                     f"item-{i:04d}" for i in range(1, 31)
                 } or filename not in {
@@ -809,12 +864,22 @@ def serve(out: Path, host: str, port: int) -> None:
                 self._send(404, b"not found")
 
         def do_POST(self) -> None:
+            if not self._host_allowed() or not self._origin_allowed():
+                self._send(403, b"forbidden")
+                return
             if urlparse(self.path).path != "/rate":
                 self._send(404, b"not found")
                 return
-            values = parse_qs(
-                self.rfile.read(int(self.headers.get("Content-Length", "0"))).decode()
-            )
+            length_text = self.headers.get("Content-Length")
+            if (
+                length_text is None
+                or not length_text.isascii()
+                or not length_text.isdigit()
+                or int(length_text) > 4096
+            ):
+                self._send(400, b"invalid content length")
+                return
+            values = parse_qs(self.rfile.read(int(length_text)).decode())
             item, label = values.get("item", [""])[0], values.get("label", [""])[0]
             leftover, damage = (
                 values.get("leftover", [""])[0],
@@ -842,16 +907,30 @@ def serve(out: Path, host: str, port: int) -> None:
                     self._send(404, b"unknown rating row")
                     return
                 match["leftover"], match["damage"] = leftover, damage
-                with path.open("w", newline="", encoding="utf-8") as stream:
-                    writer = csv.DictWriter(stream, fieldnames=FIELDS)
-                    writer.writeheader()
-                    writer.writerows(rows)
+                descriptor, temporary = tempfile.mkstemp(
+                    prefix=f".{path.name}.", suffix=".tmp", dir=out
+                )
+                try:
+                    with os.fdopen(
+                        descriptor, "w", newline="", encoding="utf-8"
+                    ) as stream:
+                        writer = csv.DictWriter(stream, fieldnames=FIELDS)
+                        writer.writeheader()
+                        writer.writerows(rows)
+                    os.replace(temporary, path)
+                finally:
+                    if os.path.exists(temporary):
+                        os.unlink(temporary)
             self._send(200, b'{"saved":true}', "application/json")
 
         def log_message(self, _format: str, *_args: Any) -> None:
             return
 
-    ThreadingHTTPServer((host, port), Handler).serve_forever()
+    return ThreadingHTTPServer((host, port), Handler)
+
+
+def serve(out: Path, host: str, port: int) -> None:
+    make_server(out, host, port).serve_forever()
 
 
 def _page() -> str:
