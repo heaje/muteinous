@@ -129,6 +129,48 @@ and median extra audio split between targets that are the last recognized word
 of their line and mid-line targets. R3 fallback limits are used when the
 energy scan finds no quiet frame or exhausts available frames.
 
+### Independent confirmation listening test
+
+`confirm.py` prepares a new blinded, local-only paired comparison between
+wav2vec2 and NeMo INT8 using Parakeet transcripts and the production WAV
+decoder/audio preparation. It selects 30 eligible lines (seed 11), excludes
+original WAVs whose content hashes occur in each supplied prior listening
+directory, limits clips to 25 seconds, prefers profanity targets, and requires
+at least 24 mid-line targets. The cut rule for each aligner is exactly
+`start = max(0, target word start - 0.150 seconds)` and `end = next timed word
+start or clip duration`, with the end raised to at least the target word end.
+There is no additional margin or cap. Equal spans are represented by one
+blinded version and recorded as a merged backend group in the private key.
+
+```powershell
+.venv\Scripts\python.exe benchmarks\aligner_replacement\confirm.py prepare --root <read-only-WAV-root> --exclude <prior-listening> --exclude <prior-listening-v2> --out <outside-repo>\listening-confirm --seed 11 --models-root <models> --nemo-dir <nemo>
+.venv\Scripts\python.exe benchmarks\aligner_replacement\confirm.py serve --out <outside-repo>\listening-confirm --host 127.0.0.1 --port 8765
+.venv\Scripts\python.exe benchmarks\aligner_replacement\confirm.py summarize-confirm --out <outside-repo>\listening-confirm [--sheet <file>]
+```
+
+The loopback-only review presents versions in A/B order with Original/A/B
+playback, Beep/Silence and Slow toggles, keyboard playback shortcuts, navigation,
+and resumable ratings in `sheet.csv`. Rate leftover audio as `no/yes`; rate
+other-word damage as `no/before/after/both`. Historical `damage=yes` ratings are
+accepted as damaged with unspecified side. Clean records `no/no`; skip records
+`leftover=skip` for every version of a line. Summary output is aggregate-only,
+privacy-checked, and includes damage-side counts, Wilson 95% clean-rate
+intervals, paired clean outcome counts, and per-aligner median muted duration
+and excess duration beyond the aligned word span. The private key maps blind
+labels to aligners. Keep WAVs, transcripts, key, sheet and summaries outside
+the repository. Do not publish real-audio aggregates without maintainer
+approval.
+
+When repairing a live confirmation set, retained items 1–3 are preserved
+without applying the new-line eligibility gate. Item 1 is the documented
+profanity exception: its raw wav2vec2 span is 0.14 s, 10 ms below the 0.15 s
+selection heuristic. Items 2–3 may be checked for information only. Their
+raw spans for summary timing are kept in a separate private
+`retained-raw-spans.json` sidecar, and their raw alignment rows in
+`retained-raw-timings.json` so the preserved cut formulas can be verified;
+neither is added to the retained key entries. Newly selected items continue
+to require the full profanity/ordinary duration thresholds.
+
 ## Additional local measurements
 
 The evaluator also supports `--parakeet-transcript` to score recognizer words,
