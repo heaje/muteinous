@@ -69,9 +69,9 @@ Current behavior: CPU speech jobs use bounded in-job clip workers over one share
 
 ### Real-installation throughput (2026-12-07; installation A)
 
-One run of `scripts/validate_installation.py` on a 24-logical-CPU machine analyzed 14,380 clips (about 10.6 h of audio). The earlier sequential run (#79, 4 threads and 1 worker) took 6,327 s (RTF 0.166; peak working set 2.25 GiB). At this branch's defaults of 8 workers × 2 threads, speech took 655 s (RTF 0.017; peak working set 2.77 GiB), about 9.7× faster.
+One run of `scripts/validate_installation.py` on a 24-logical-CPU machine analyzed 14,380 clips (about 10.6 h of audio; 38,106 s total decoded audio duration). The earlier sequential run (#79, 4 threads and 1 worker) took 6,327 s (RTF 0.166; peak working set 2.25 GiB). At the implementation's default settings (8 workers × 2 threads on this machine), speech took 655 s (RTF 0.017; peak working set 2.77 GiB), about 9.7× faster. RTF is speech-job wall time divided by total decoded audio duration.
 
-For all 14,380 clips, assessment kind, transcript, word count and unaligned-word count matched. Totals were unchanged: 12,599 speech, 1,779 no speech, 2 silent; 67,329 words (12 unaligned); no failures. Word timings were not compared. This is one run per configuration on one machine; CPU utilization was not recorded, and other hardware was not measured.
+For all 14,380 clips, assessment kind, transcript, word count and unaligned-word count matched the earlier sequential run (#79). Totals were unchanged: 12,599 speech, 1,779 no speech, 2 silent; 67,329 words (12 unaligned); no failures. Word timings were not compared. This is one run per configuration on one machine; CPU utilization was not recorded, and other hardware was not measured.
 
 See [#55 persistence and restart](scanning.md#explicit-persistence-and-restart-55) for the subsequent separate speech-bundle and verified-reuse integration. This work does not add edits or Apply, manual confirmations (D162), multilingual recognition, or a Silero gate. English is the implemented language. Inferred speech transcripts remain distinct from text present in source content. No speech result authorizes native edits or writes.
 

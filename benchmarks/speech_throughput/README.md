@@ -133,9 +133,11 @@ examples (without `--sample`, so all discovered clips are used):
 
 Pass either file with `--config <config.json> --clips-out <path>`.
 Sweep configs accept `prepare: production` (default) or `prepare: candidate`.
-The candidate is benchmark-only and substitutes only the phase-table resampling
-step; decoding, mono mixing and the rest of preparation remain production
-behavior. Candidate presets vary only preparation-compatible configurations.
+`production` uses the product preparation path, including the phase-table
+resampler with preparation identity version 2. `candidate` runs a comparison
+copy of that same phase-table algorithm; decoding, mono mixing and the rest of
+preparation remain the production behavior. Candidate presets vary only
+preparation-compatible configurations.
 
 ## Method and limitations
 
@@ -248,13 +250,15 @@ own selected clips, so process wall time includes startup, I/O, and output
 transfer. CPU time combines the parent delta with each worker's measured CPU
 delta once. Outputs are compared bit-for-bit against sequential preparation.
 
-`resample_candidate.py` tests a benchmark-only phase-table variant of the
-production Kaiser-windowed sinc resampler. It reports synthetic rate/duration
-and sampled-corpus timing/identity summaries, then compares downstream
-assessment, words, and timings using the same recognition/alignment stage calls.
-The candidate does not change product code. Any non-bit-identical preparation
-output requires a new `PREPARATION_IDENTITY` version and therefore a new
-analysis signature. These experiments do not imply adoption.
+`resample_candidate.py` compares the product phase-table resampler with a
+retained per-output implementation of the former version-1 baseline. Its
+`phase_table_resample` and `prepare_candidate` functions provide a comparison
+copy of the algorithm now used by the `production` preparation path at version
+2. It reports synthetic rate/duration and sampled-corpus timing/identity
+summaries, then compares downstream assessment, words, and timings using the
+same recognition/alignment stage calls. The retained result files were
+produced before the candidate algorithm was adopted as the product path; their
+`production`/`candidate` labels describe those historical runs.
 
 `job_overhead.py` runs a normal and cProfile-instrumented production speech job
 against a harness pass. It reports per-clip stage, progress, source-operation,
