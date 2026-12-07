@@ -8,6 +8,10 @@ The qualification and open approval gates below must be met before switching.
 Nothing in this proposal changes code, the model manifest, dependency set, or
 analysis signature. Research evidence is in the
 [aligner replacement evaluation](aligner-replacement-evaluation.md).
+New hand-marked boundary and cutting-rule totals changed the boundary
+assessment (evaluation section 5H). NeMo INT8 remains a candidate, but its raw
+word ends are not suitable for muting on their own. Confirmation listening on
+unheard lines is approved and pending.
 
 ## Decisions recorded
 
@@ -30,14 +34,19 @@ The maintainer recorded these decisions on 2026-12-06:
    Note: the 2026-12-06 listening check calls into question whether an end-only
    correction is worthwhile and suggests before/after margins under
    [D34](architecture/decisions.md#d34--user-configurable-beforeafter-censorship-safety-margins)
-   may matter more. This does not change decision 4. Revisit it after the
-   approved marking exercise; the marking can inform the still-open D34
-   default margins, with [D35](architecture/decisions.md#d35--limit-audio-censorship-safety-margins-to-segment-boundaries)
-   applied at segment boundaries.
+   may matter more. Decision 4 remains recorded, but is under review; the
+   listening evidence does not change D68 or ASR-D01. One alternative for
+   maintainer review is a censor-edit rule that starts 150 ms before the
+   aligner's word start and ends at the next word's start. It changes edit
+   spans, not stored word timings, and relates to D34/D35. It needs a separate
+   maintainer design decision, including a maximum length. The approved
+   marking and confirmation exercises can inform this review and the still-open
+   D34 default margins; D35 limits expansion at segment boundaries.
 5. Require human-reference validation before switching. The maintainer will
    validate by ear on real game audio with a blind listening tool being built
    in `benchmarks/aligner_replacement`. The tool and audio are local-only; only
-   aggregate summaries may be recorded.
+   aggregate summaries may be recorded. Confirmation listening on unheard
+   lines is approved and pending.
 6. The Whisper-path gate is not waived; its qualification is required and
    needs the `whisper.cpp` tool and its 574 MB model. A separate go-ahead is
    required for that download.
@@ -70,10 +79,11 @@ artifact acquisition/distribution for the product; the separate explicit
 implementation go-ahead; the Whisper-path qualification; and the Whisper-tool/
 model acquisition go-ahead. GPU waiver question is resolved by the maintainer's
 reading above, not by a waiver. Recognizer-side vendor qualification remains
-with [#78](https://github.com/heaje/muteinous/issues/78). Revisit whether the
-end-only correction is worthwhile after the approved marking exercise; the
-D34 default margins remain open and can be informed by its per-aligner results.
-MFA is not pursued.
+with [#78](https://github.com/heaje/muteinous/issues/78). Decision 4 is under
+review: decide whether to retain the end-only correction or consider the
+separate censor-edit rule, including its maximum length, after confirmation on
+unheard lines. The D34 default margins remain open and can be informed by the
+marking results. MFA is not pursued.
 
 ## Proposal
 
@@ -95,8 +105,10 @@ On the approved real-audio aggregates, it timed all 842 recognized voice words
 without failed clips and had 20 ms median onset and 60 ms median end difference
 from baseline. FP32 and INT8 agreed to shown precision
 ([section 5F](aligner-replacement-evaluation.md#f-local-real-audio-aggregates-published-with-maintainer-approval-2026-12-06)).
-Backend agreement is not accuracy: no human-reference timing exists, and ends
-differ under the models' CTC conventions. The evaluation also documents MFA's
+Backend agreement is not accuracy. The evaluation now includes hand-marked
+boundaries for 30 selected words, but confirmation on unheard lines is pending.
+The raw aligner spans are unsuitable for muting on their own; section 5H
+compares one candidate censor-edit rule. The evaluation also documents MFA's
 real/synthetic coverage problems and the candidate's present 30-second
 research cap.
 
@@ -105,7 +117,7 @@ research cap.
 | Work | Scope and acceptance checks |
 | --- | --- |
 | **W1. Artifact and store** | Add a pinned manifest entry for the exact separately approved artifact set: `model.int8.onnx`, `tokens.txt`, and `bpe.vocab`; `bpe.model` is optional if the selected implementation needs it. Use the evaluated revision and independently verified expected hashes. Define the application model-store layout and stage/verify/publish behavior consistent with [D144-D145](architecture/decisions.md#d144--require-approved-verified-on-demand-speech-model-downloads-with-offline-reuse). Include complete required license and notice files plus attribution text. Test artifact inventory, revision, hashes, loading, missing/corrupt-file refusal, and offline reuse. Product acquisition/distribution and notice/legal approvals remain open; no downloads or product hosting before their separate approvals. |
-| **W2. Production aligner** | Promote the research module to a production aligner with production naming and no research-only docstrings. Preserve tokenizer and feature-extraction policy versions in aligner identity. Keep it CPU-only on all vendors; retain a construction-time placement check that raises `PlacementError` for non-CPU placement, and verify this behavior on AMD, Intel, and NVIDIA machines. Build overlapping long-audio windows with boundary reconciliation and test/qualify them before switching; otherwise leave long clips unaligned. Add and test a versioned end-time correction calibrated on human-reference validation and synthetic truth, with no fabricated intervals under [D68](architecture/decisions.md#d68--validate-word-timings-and-speech-results-without-imposing-perfect-alignment) and [ASR-D01](architecture/decisions.md#approved-issue-54-implementation-decisions-2026-11-29). The clamp (`min(end, clip duration)`) disposition remains open: accept it as a documented boundary rule or use D68-strict rejection. Test ordered words, repeated tokens, unaligned words, errors, supported durations, and all consumers including [#108](https://github.com/heaje/muteinous/issues/108). |
+| **W2. Production aligner** | Promote the research module to a production aligner with production naming and no research-only docstrings. Preserve tokenizer and feature-extraction policy versions in aligner identity. Keep it CPU-only on all vendors; retain a construction-time placement check that raises `PlacementError` for non-CPU placement, and verify this behavior on AMD, Intel, and NVIDIA machines. Build overlapping long-audio windows with boundary reconciliation and test/qualify them before switching; otherwise leave long clips unaligned. Decision 4's versioned end-time correction remains recorded but is under review. Any alternative censor-edit rule changes edit spans only, not stored word timings or D68/ASR-D01, and requires a separate maintainer design decision including a maximum length. The clamp (`min(end, clip duration)`) disposition remains open: accept it as a documented boundary rule or use D68-strict rejection. Test ordered words, repeated tokens, unaligned words, errors, supported durations, and all consumers including [#108](https://github.com/heaje/muteinous/issues/108). |
 | **W3. Identity, signature, migration** | Under [D46](architecture/decisions.md#d46--track-relevant-speech-analysis-inputs-for-cached-result-validity), bind the aligner identity, model/revision, precision and material tokenizer/feature/end-time policy to the speech-analysis signature. Correct the baseline manifest precision label together with the replacement signature change; coordinate with [#82](https://github.com/heaje/muteinous/issues/82)'s `PREPARATION_IDENTITY` activation so stored speech results are invalidated once. Preserve historical results as historical, do not treat them as valid for the new signature, and require explicit user-requested reanalysis under [D145](architecture/decisions.md#d145--require-explicit-approval-for-speech-model-updates-and-user-initiated-reassessment). Test one-time invalidation, unchanged scan validity, and no automatic reanalysis or installation. |
 | **W4. Licensing and notices** | Update the licensing inventory and actual distribution notices; obtain independent legal review of conversion provenance, training-data licensing, and the required CC-BY attribution/modification statement. Notice carriage (installer/UI attribution) and independent legal review remain open. Complete artifact-specific notices and review before admission or redistribution. |
 | **W5. Qualification gates** | Before changing the default, pass every admission gate in the [Nov 27 supporting-models amendment](architecture/decisions.md#amendment-2026-11-27-supporting-models-and-replaceability): synthetic corpora with per-clip scoring; word-list recall on real audio (kept local and never committed); silence and vocal-effort behavior; device-placement verification; memory; and speed. For the aligner, the maintainer reads device-placement verification as verified CPU-only placement on every vendor, making CPU/GPU agreement not applicable, not waived. The production placement test must confirm construction refuses non-CPU placement with `PlacementError` on AMD, Intel, and NVIDIA machines. The GPU recognizer path must support all three vendors; vendor qualification remains with [#78](https://github.com/heaje/muteinous/issues/78). Human-reference timing on real game audio is required before switching; the maintainer will validate by ear using the blind listening tool being built in `benchmarks/aligner_replacement`, local-only, recording only aggregate summaries. The Whisper-path check remains required: it runs the GPU recognizer and then the CPU aligner. Qualify concurrency under #82's serial shared-queue/bounded-parallelism design, and test other supported OSes. Whisper-path testing also requires `whisper.cpp` and its 574 MB model, whose download needs a separate go-ahead. |
@@ -118,7 +130,7 @@ research cap.
 | Plan and implementation | Plan accepted 2026-12-06; implementation remains blocked pending a separate explicit go-ahead. |
 | Default and fallback | INT8 default; FP32 documented fallback. |
 | Long audio | Overlapping windows and boundary reconciliation, built and qualified before switching; if not qualified, leave long clips unaligned. No audiobook support is authorized; speech segmentation is a separate pipeline design and the audiobook PoC remains on hold. |
-| End-time policy | Versioned, tested correction before switching, calibrated with human-reference validation and synthetic truth; no fabricated intervals. Include policy in D46 aligner identity and check #108 consumers. Whether the current clamp is accepted as a documented boundary rule or replaced by D68-strict rejection remains open. |
+| End-time policy | Recorded requirement: versioned, tested correction before switching, calibrated with human-reference validation and synthetic truth; no fabricated intervals. Include policy in D46 aligner identity and check #108 consumers. This requirement is under review after section 5H; the current clamp disposition and whether to use a separate censor-edit rule remain open. Any edit rule must not change stored word timings or D68/ASR-D01, and requires a maximum-length decision. |
 | Human-reference validation | Required before switching; maintainer validation by ear on real game audio using the local-only blind listening tool; only aggregate summaries may be recorded. |
 | Baseline precision label | Correct with the replacement signature change, coordinate with #82 `PREPARATION_IDENTITY`, and invalidate saved results once. |
 | Local re-export of baseline | Not authorized; #105 U1 stance remains. |
@@ -184,4 +196,6 @@ time under the [decision-coverage update rules](architecture/decision-coverage.m
 - [ ] Give explicit go-ahead to begin implementation.
 - [ ] Give separate go-ahead to acquire the Whisper tool and 574 MB model.
 - [ ] Approve any baseline removal separately; retain all remaining qualification gates and rollback requirements.
-- [ ] Revisit the value of end-only correction after marking the same 30 target words; use results to inform the still-open D34 default margins.
+- [ ] Review the value of end-only correction and D34 default margins using the completed section 5H marks.
+- [ ] Decide after confirmation on unheard lines whether to retain the end-only correction or design a separate censor-edit rule, including its maximum length; this must not change stored word timings or D68/ASR-D01.
+- [ ] Complete the approved confirmation listening on unheard lines before switching.

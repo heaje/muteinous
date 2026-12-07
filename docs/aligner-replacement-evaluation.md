@@ -35,12 +35,12 @@ go-ahead. The planned default is BranchKit's NeMo Conformer-CTC small INT8
 conversion at revision `4b77ce39fd7da7f1c6ea3418f97c20a4306b2145`, with FP32 as
 the documented fallback. Adoption and artifact acquisition/distribution are
 not authorized by acceptance of the plan.
-Evidence supports exact synthetic word coverage including invented names,
-onset accuracy comparable to baseline, about 6x faster alignment for INT8
-(RTF 0.0046 vs 0.0275; FP32 about 5.6x), about one-quarter of baseline peak
-working set for INT8 (158.2 vs 621.3 MiB; FP32 about 30%), a roughly 14x
-smaller model file, and use of the
-already locked ONNX Runtime. FP32 and INT8 results were closely aligned.
+NeMo INT8 remains a candidate for its clearer license, speed, and size:
+synthetic tests timed every word including invented names, and INT8 was about
+6x faster than the baseline (RTF 0.0046 vs 0.0275), with about one-quarter of
+the baseline peak working set (158.2 vs 621.3 MiB) and a roughly 14x smaller
+model file. FP32 was also about 5.6x faster and used about 30% of the baseline
+peak working set. Both use the already locked ONNX Runtime.
 On 150 locally processed real English voice clips, NeMo FP32 and INT8 timed
 all 842 recognized words with no failed clips; their median onset difference
 from baseline was 20 ms and median end difference was 60 ms. These are
@@ -52,15 +52,21 @@ Attribution duties appear concrete: identify NVIDIA's original model, state
 that the conversion/quantization modified it, and carry the CC BY 4.0 license
 link/text as required after legal review.
 
-This is not an adoption recommendation without qualifications. NeMo's end
-times are systematically early (about -104 ms median bias versus baseline's
--55 ms); policy or calibration is needed for consumers that depend on word
-ends, including phrase-level censoring under [#108](https://github.com/heaje/muteinous/issues/108).
-Its current research cap is 30 seconds because of full-attention memory growth.
-Project-owned feature extraction and tokenizer code need maintenance. No human
-reference timing, GPU evidence, Whisper-path run, training-data licensing
-assessment or independent legal review is available. Like baseline, CTC
-alignment alone assigns timings to supplied words on non-speech.
+This remains a candidate, not an adoption recommendation. The hand-marked
+sample in section 5H found NeMo INT8 raw ends much earlier than the baseline's
+on these acted voice lines; this difference was larger than in the synthetic
+isolated-word results. One possible explanation is that acted lines hold words
+longer, but that is a hypothesis. Raw aligner spans from either model are
+unsuitable for muting on their own. With one tested rule that cuts from 150 ms
+before the aligned start to the next word's start, both covered 29 of 30
+targets and removed similar extra audio. This does not show that the models
+are equal: the rule was chosen after seeing these marks. Confirmation listening
+on unheard lines is approved and pending. The current research cap is 30
+seconds because of full-attention memory growth. Project-owned feature
+extraction and tokenizer code need maintenance. Whisper-path results, GPU
+recognizer evidence, training-data licensing assessment, and independent legal
+review are still unavailable. Like the baseline, CTC alignment alone assigns
+timings to supplied words on non-speech.
 
 Do not select MFA as the primary replacement: it misses invented names,
 exhibits unexplained call-history-dependent timing, is not equivalent on
@@ -229,9 +235,9 @@ The audio comprised a locally installed commercial game's English voice lines
 total, and 60 sound-effect clips (seed 1). The voice clips used production
 audio preparation. Parakeet returned words for all 150 voice clips: 842
 recognized words and no recognizer failures. Runs used four threads on CPU.
-Per-clip data and raw outputs stay local. There is no human-reference timing,
-so these results make no accuracy claim; they report coverage, failures,
-speed, and agreement between backends only.
+Per-clip data and raw outputs stay local. This section's aggregate runs had no
+human-reference timing, so they make no accuracy claim; they report coverage,
+failures, speed, and agreement between backends only.
 
 **Table F1. Voice-clip timing, coverage, failures, and speed**
 
@@ -338,15 +344,77 @@ limits margins at segment boundaries. Neighbor-word damage was rare at these
 widths, but margins will increase it by an unmeasured amount. No aligner was clearly better, and
 the end-only trial extension did not help. The answers were coarse and did not
 measure how much of each word remained; the NeMo raw span was much shorter but
-was rated similarly, so the tie is not evidence of equal performance. This is
-not the hand-timed reference required before switching.
+was rated similarly, so the tie is not evidence of equal performance. This
+comparison alone was not the hand-marked reference required before switching;
+section 5H adds marks for these targets, with confirmation on unheard lines
+still pending.
 
 The maintainer approved recording these totals on 2026-12-06. No individual
-line data is recorded. The next approved step is to mark each target word's
-real start and end for the same 30 lines, then calculate required margins per
-aligner. This exercise can inform the still-open D34 default margins and how
-they apply under D35 segment-boundary limits; it does not itself decide the
-defaults.
+line data is recorded. This check led to the hand-marking exercise in section
+5H, which can inform the still-open D34 default margins and how they apply
+under D35 segment-boundary limits; it does not decide the defaults.
+
+### H. Hand-marked boundaries and cutting rules (2026-12-06)
+
+The maintainer hand-marked the start and end of each of the same 30 target
+words while hearing a beep. Marked length had a 637 ms median (321 ms minimum,
+1321 ms maximum). Nineteen targets were the last word in their line and 11
+were mid-line. As in section 5G, selection required the baseline span to be at
+least 250 ms, which slightly favored the baseline. One listener and 30 targets
+are limited evidence.
+
+**Table H1. Raw aligner boundaries compared with the hand marks**
+
+Values are median / p90 milliseconds. "Starts late" and "ends early" are
+errors relative to the hand marks.
+
+| Aligner | Starts late (ms) | Ends early (ms) | Whole word covered without margins |
+| --- | ---: | ---: | ---: |
+| wav2vec2 | 55 / 103 | 138 / 264 | 0/30 |
+| NeMo INT8 raw | 80 / 120 | 299 / 519 | 0/30 |
+| NeMo INT8 end-extended trial | Not measured | 195 / not reported | 1/30 |
+
+The end-extended trial added 104 ms and stopped at the next word's start. It
+was research-only. The much earlier raw NeMo ends on these acted voice lines
+were not seen to the same degree in the synthetic isolated-word corpus
+(NeMo's synthetic median end bias was -104 ms versus -55 ms for the baseline).
+That difference may mean acted lines hold words longer; this is a hypothesis,
+not a finding about all speech.
+
+Rules were scored offline against these same hand marks. Coverage means the
+marked word was covered within 10 ms. "Extra audio" is audio removed outside
+the marked target; values are median / p90 milliseconds. It does not measure
+damage to a neighboring word.
+
+**Table H2. Cutting-rule totals**
+
+| Cutting rule | Aligner | Covered / 30 | Extra audio (median / p90 ms) |
+| --- | --- | ---: | ---: |
+| Own times, 150 ms before / 300 ms after | wav2vec2 | 27 | 121 / 337 |
+| Own times, 150 ms before / 300 ms after | NeMo INT8 | 15 | 109 / 277 |
+| End at next word start (or clip end), 100 ms before | wav2vec2 | 27 | 82 / 300 |
+| End at next word start (or clip end), 100 ms before | NeMo INT8 | 25 | 84 / 280 |
+| End at next word start (or clip end), 150 ms before | wav2vec2 | 29 | 121 / 310 |
+| End at next word start (or clip end), 150 ms before | NeMo INT8 | 29 | 133 / 310 |
+| From previous word end to next word start, 50 ms before | wav2vec2 | 30 | 121 / 356 |
+| From previous word end to next word start, 50 ms before | NeMo INT8 | 30 | 180 / 378 |
+| Quiet-point energy extension, 150 ms before / 300 ms after | wav2vec2 | 30 | 262 / 655 |
+| Quiet-point energy extension, 150 ms before / 300 ms after | NeMo INT8 | 27 | 254 / 631 |
+
+For the next-word rule with 150 ms before, both aligners covered 18/19 last
+words and 11/11 mid-line words. This rule gave similar results for both
+aligners on this sample. It suggests the cutting rule may matter more than the
+aligner choice here, but the rules were chosen after viewing these same 30
+marks, not on held-out lines. This is not independent confirmation.
+
+Long pauses could make a next-word rule mute a large amount of audio, including
+in longer movie or audiobook material, unless a maximum length is set. That
+maximum and the rule itself need a separate maintainer design decision. The
+quiet-point rule had a bug in its first version, fixed before these totals
+were produced.
+
+Confirmation listening on unheard lines is approved and pending. These totals
+do not replace that check or establish behavior on other lines.
 
 ## 6. Findings against Issue #116 questions
 
@@ -357,11 +425,15 @@ defaults.
   evidence nor a declared license is legal clearance; independent legal review
   remains required.
 - **Admission checks:** Synthetic known-transcript scoring favors NeMo coverage
-  and speed over baseline, while baseline has less early end bias. MFA is
+  and speed over baseline, while the baseline has less early end bias in that
+  isolated-word test. Hand-marked acted lines in section 5H show a larger
+  NeMo-to-baseline difference in early ends (299 ms vs 138 ms median). The
+  reason is unknown; acted lines holding words longer is a hypothesis. MFA is
   precise on covered words but misses invented names. Parakeet transcript
   scoring suggests alignment metrics persist on exactly matched recognized
-  words, but does not assess all transcript errors. No human-reference
-  real-audio timing is available. Silence/vocal-effort controls show only MFA
+  words, but does not assess all transcript errors. The 30 hand-marked targets
+  are not held out: confirmation on unheard lines is approved and pending.
+  Silence/vocal-effort controls show only MFA
   refuses the forced non-speech word list; this is not a complete speech-gate
   qualification. NeMo INT8 aligner CPU RTF was about 0.005 per pass with four
   threads (0.0052 on the real voice clips, 0.0046 on synthetic corpora), versus
@@ -420,11 +492,11 @@ defaults.
 
 ## 7. Limitations and open gates
 
-No hand-timed human-reference timing; the listening check is a coarse blind
-comparison, not that reference, and omitted D34 margins. The next approved
-step is to mark each target word's start and end on the same 30 lines and use
-those times to calculate required margins per aligner. Neighbor-word damage
-after adding margins is unmeasured. Whisper path not measured; GPU recognizer vendor
+Hand-marked boundaries are available for 30 selected targets, but the one-
+listener sample is small and the cutting rules were chosen on those same
+targets. Confirmation listening on unheard lines is approved and pending.
+The earlier blind comparison omitted D34 margins. Neighbor-word damage after
+adding margins is unmeasured. Whisper path not measured; GPU recognizer vendor
 qualification is not complete; no non-English qualification; long-clip
 behavior not qualified beyond research caps; concurrency tested only on the
 stated local workload; other platforms and hardware untested. The CPU-only
