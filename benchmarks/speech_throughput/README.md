@@ -250,14 +250,14 @@ own selected clips, so process wall time includes startup, I/O, and output
 transfer. CPU time combines the parent delta with each worker's measured CPU
 delta once. Outputs are compared bit-for-bit against sequential preparation.
 
-`resample_candidate.py` compares the product phase-table resampler with a
-retained per-output implementation of the former version-1 baseline. Its
-`phase_table_resample` and `prepare_candidate` functions provide a comparison
-copy of the algorithm now used by the `production` preparation path at version
-2. It reports synthetic rate/duration and sampled-corpus timing/identity
-summaries, then compares downstream assessment, words, and timings using the
-same recognition/alignment stage calls. The retained result files were
-produced before the candidate algorithm was adopted as the product path; their
+`resample_candidate.py` compares its local `phase_table_resample` implementation,
+a copy of the product's phase-table algorithm, with `per_output_resample`, the
+retained former version-1 implementation. Harness runs use that comparison copy
+through `prepare_candidate`; product preparation uses its own phase-table
+implementation at version 2. The script reports synthetic rate/duration and
+sampled-corpus timing/identity summaries, then compares downstream assessment,
+words, and timings using the same recognition/alignment stage calls. Retained
+result files predate adoption of the phase-table algorithm; their
 `production`/`candidate` labels describe those historical runs.
 
 `job_overhead.py` runs a normal and cProfile-instrumented production speech job
