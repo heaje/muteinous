@@ -1,3 +1,4 @@
+import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import replace
@@ -15,11 +16,13 @@ from muteinous.core.speech.analysis import (
 )
 from muteinous.core.speech.results import SpeechScanResult, speech_coverage
 from muteinous.core.speech.stages import (
+    Aligner,
     AnalysisCancelled,
     Cancelled,
     ClipAnalysisError,
     Identity,
     Recognition,
+    Recognizer,
     Samples,
 )
 from muteinous.infrastructure.inference.pipeline import SpeechPlan
@@ -109,8 +112,82 @@ class Gate:
         return True
 
 
+class OrderedCompletion:
+    def __init__(
+        self,
+        slow_samples: bytes | None = None,
+        failure_samples: bytes | None = None,
+    ) -> None:
+        self.finished: list[str] = []
+        self.finished_samples: list[bytes] = []
+        self.lock = Lock()
+        self.others_finished = Event()
+        self.slow_name: str | None = None
+        self.slow_samples = slow_samples
+        self.failure_samples = failure_samples
+        self.recognition_count = 0
+
+    @staticmethod
+    def clip_name(samples: Samples) -> str:
+        return str(float(samples[0]))
+
+    def complete(self, name: str, samples: Samples) -> None:
+        with self.lock:
+            self.finished.append(name)
+            self.finished_samples.append(samples.tobytes())
+            non_slow = sum(item != self.slow_samples for item in self.finished_samples)
+            if non_slow == 3:
+                self.others_finished.set()
+
+
+class OrderedFakeRecognizer:
+    identity: Identity = {"recognizer": "ordered-fake"}
+    max_clip_seconds = 1.0
+
+    def __init__(self, completion: OrderedCompletion, block_slow: bool) -> None:
+        self.completion = completion
+        self.block_slow = block_slow
+
+    def recognize(self, samples: Samples, _cancelled: Cancelled) -> Recognition:
+        name = self.completion.clip_name(samples)
+        sample_bytes = samples.tobytes()
+        with self.completion.lock:
+            if self.completion.failure_samples is None:
+                self.completion.recognition_count += 1
+                if self.completion.recognition_count == 2:
+                    self.completion.failure_samples = sample_bytes
+            if self.completion.slow_samples is None:
+                self.completion.slow_name = name
+                self.completion.slow_samples = sample_bytes
+            is_slow = sample_bytes == self.completion.slow_samples
+            if is_slow:
+                self.completion.slow_name = name
+            is_failure = sample_bytes == self.completion.failure_samples
+        if is_slow and self.block_slow:
+            assert self.completion.others_finished.wait(5)
+        if is_failure:
+            self.completion.complete(name, samples)
+            raise ClipAnalysisError("isolated clip failure")
+        return Recognition("hello", ("hello",))
+
+
+class OrderedFakeAligner:
+    identity: Identity = {"aligner": "ordered-fake"}
+    max_clip_seconds = 1.0
+
+    def __init__(self, completion: OrderedCompletion) -> None:
+        self.completion = completion
+
+    def align(
+        self, samples: Samples, words: tuple[str, ...], _cancelled: Cancelled
+    ) -> tuple[WordTiming, ...]:
+        duration = len(samples) / 16000
+        self.completion.complete(self.completion.clip_name(samples), samples)
+        return tuple(WordTiming(word, 0.0, duration) for word in words)
+
+
 def _pipeline(
-    recognizer: FakeRecognizer | None = None, aligner: FakeAligner | None = None
+    recognizer: Recognizer | None = None, aligner: Aligner | None = None
 ) -> SpeechPipeline:
     return SpeechPipeline.create(
         recognizer or FakeRecognizer(), aligner or FakeAligner(), Gate()
@@ -298,6 +375,45 @@ def test_aligner_clip_failure_does_not_fail_speech_job(tmp_path: Path) -> None:
         assert assessments[1].kind == SpeechAssessmentKind.SPEECH_RECOGNIZED
 
 
+def test_preparation_value_error_keeps_verified_source_fingerprint(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    write_ast(tmp_path / "voice.ast")
+    monkeypatch.setattr(
+        "muteinous.plugins.video_games.scanning.speech.prepare_analysis_audio",
+        lambda _info, _blocks: (_ for _ in ()).throw(ValueError("invalid samples")),
+    )
+    with _setup(tmp_path) as (queue, scan, job, *_):
+        assert queue.drain(5)
+        result = queue.snapshot(job).result
+        assert isinstance(result, SpeechScanResult)
+        segment_id = scan.segments[0].id
+        asset = next(iter(scan.dependencies[segment_id]))
+        assert result.assessments[segment_id].kind == SpeechAssessmentKind.FAILED
+        assert result.source_fingerprints[asset] == scan.fingerprints[asset]
+
+
+def test_unexpected_analysis_cancelled_is_a_provider_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    write_ast(tmp_path / "voice.ast")
+
+    def unexpectedly_cancelled(*_args: object) -> object:
+        raise AnalysisCancelled("provider stopped unexpectedly")
+
+    monkeypatch.setattr(
+        "muteinous.plugins.video_games.scanning.speech.analyze_clip",
+        unexpectedly_cancelled,
+    )
+    with _setup(tmp_path) as (queue, _scan, job, *_):
+        assert queue.drain(5)
+        snapshot = queue.snapshot(job)
+        assert snapshot.state == JobState.FAILED
+        assert "AnalysisCancelled: provider stopped unexpectedly" in (
+            snapshot.detail or ""
+        )
+
+
 @pytest.mark.parametrize("workers", [1, 2, 4])
 def test_workers_are_bounded_and_apply_outcomes_in_occurrence_order(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, workers: int
@@ -314,9 +430,8 @@ def test_workers_are_bounded_and_apply_outcomes_in_occurrence_order(
     invocation_count = 0
     active_lock = Lock()
     gate = Barrier(workers)
-    started: set[str] = set()
-    started_lock = Lock()
-    all_started = Event()
+    other_clips_finished = Event()
+    finished_others = 0
     reached_worker_limit = Event()
     order: list[str] = []
 
@@ -327,7 +442,7 @@ def test_workers_are_bounded_and_apply_outcomes_in_occurrence_order(
         _pipeline: SpeechPipeline,
         _cancelled: Cancelled,
     ) -> tuple[SpeechAssessment, SpeechAnalysisResult | None]:
-        nonlocal active, maximum_active, invocation_count
+        nonlocal active, maximum_active, invocation_count, finished_others
         with active_lock:
             active += 1
             invocation_count += 1
@@ -338,14 +453,14 @@ def test_workers_are_bounded_and_apply_outcomes_in_occurrence_order(
         try:
             if invocation <= workers:
                 gate.wait(timeout=5)
-            with started_lock:
-                started.add(key.segment_id)
-                if len(started) == 4:
-                    all_started.set()
             if workers > 1 and key.segment_id.endswith("clip-0.ast"):
-                assert all_started.wait(5)
-            with started_lock:
+                assert other_clips_finished.wait(5)
+            with active_lock:
                 order.append(key.segment_id)
+                if not key.segment_id.endswith("clip-0.ast"):
+                    finished_others += 1
+                    if finished_others == 3:
+                        other_clips_finished.set()
             return SpeechAssessment(
                 SpeechAssessmentKind.NOT_ASSESSED, key.segment_id
             ), None
@@ -374,6 +489,7 @@ def test_workers_are_bounded_and_apply_outcomes_in_occurrence_order(
             result.assessments[key].detail for key in expected_order
         ] == expected_order
         assert maximum_active == workers
+        assert maximum_active <= workers
         assert observed[0].workers == workers
         assert observed[0].threads == 1
         if workers > 1:
@@ -383,9 +499,129 @@ def test_workers_are_bounded_and_apply_outcomes_in_occurrence_order(
         assert snapshot.progress.overall_count.completed == len(expected_order)
         assert snapshot.progress.overall_count.reliable
         assert result.signature == pipe.signature
-        assert replace(observed[0], workers=1, threads=2).signature == result.signature
         if workers > 1:
             assert order[-1].endswith("clip-0.ast")
+
+
+def test_real_clip_analysis_is_equivalent_across_worker_counts(
+    tmp_path: Path,
+) -> None:
+    write_ast(tmp_path / "clip-0.ast", left=-123)
+    write_ast(tmp_path / "clip-1.ast", left=30000)
+    write_ast(tmp_path / "clip-2.ast", left=10000)
+    write_ast(tmp_path / "clip-3.ast", left=20000)
+    results: list[SpeechScanResult] = []
+    pinned_plans: list[SpeechPlan] = []
+    completion_orders: list[list[str]] = []
+    slow_names: list[str | None] = []
+    slow_samples: bytes | None = None
+    failure_samples: bytes | None = None
+    namespace = ProvisionalNamespace("video-games", "known-originals")
+    with _queue() as queue:
+        scan_job = submit_scan(
+            queue,
+            namespace=namespace,
+            root=tmp_path,
+            check_original=originals,
+        )
+        assert queue.drain(5)
+        scan = queue.snapshot(scan_job).result
+        assert isinstance(scan, ScanResult)
+        for workers, threads in ((1, 1), (4, 2)):
+            completion = OrderedCompletion(slow_samples, failure_samples)
+            performance = PerformanceSettings(
+                RecommendedSettings(1, 2, 1),
+                worker_override=workers,
+                threads_override=threads,
+            )
+            pipe = _pipeline(
+                OrderedFakeRecognizer(completion, block_slow=workers == 4),
+                OrderedFakeAligner(completion),
+            )
+            plan = SpeechPlan("parakeet", None, (), None, pipe.signature)
+
+            def factory(pinned: SpeechPlan) -> SpeechPipeline:
+                pinned_plans.append(pinned)
+                return pipe
+
+            job = submit_speech_analysis(
+                queue,
+                namespace=namespace,
+                scan=scan,
+                root=tmp_path,
+                check_original=originals,
+                plan=plan,
+                performance=performance,
+                logical_cpu_count=8,
+                pipeline_factory=factory,
+            )
+            assert queue.drain(10)
+            snapshot = queue.snapshot(job)
+            assert snapshot.state == JobState.COMPLETED, snapshot.detail
+            assert isinstance(snapshot.result, SpeechScanResult)
+            results.append(snapshot.result)
+            completion_orders.append(completion.finished)
+            slow_names.append(completion.slow_name)
+            slow_samples = completion.slow_samples
+            failure_samples = completion.failure_samples
+
+    assert results[0] == results[1]
+    assert (
+        sum(
+            item.kind == SpeechAssessmentKind.FAILED
+            for item in results[0].assessments.values()
+        )
+        == 1
+    )
+    assert pinned_plans[0].workers == 1
+    assert pinned_plans[1].workers == 4
+    assert pinned_plans[0].threads == 1
+    assert pinned_plans[1].threads == 2
+    assert pinned_plans[0].signature == pinned_plans[1].signature
+    assert completion_orders[0] != completion_orders[1]
+    assert slow_names[1] is not None
+    assert completion_orders[1][-1] == slow_names[1]
+    assert completion_orders[1][-1] == completion_orders[0][0]
+
+
+def test_initial_progress_publishes_worker_resolution_before_completion(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    write_ast(tmp_path / "voice.ast")
+    performance = PerformanceSettings(
+        RecommendedSettings(1, 2, 1),
+        worker_override=2,
+        threads_override=1,
+    )
+    entered, release = Event(), Event()
+
+    def blocked_analysis(
+        key: SegmentKey,
+        _samples: Samples,
+        _duration: float,
+        _pipeline: SpeechPipeline,
+        _cancelled: Cancelled,
+    ) -> tuple[SpeechAssessment, SpeechAnalysisResult | None]:
+        entered.set()
+        assert release.wait(5)
+        return SpeechAssessment(SpeechAssessmentKind.NOT_ASSESSED, key.segment_id), None
+
+    monkeypatch.setattr(
+        "muteinous.plugins.video_games.scanning.speech.analyze_clip",
+        blocked_analysis,
+    )
+    with _setup(tmp_path, performance=performance) as (queue, _scan, job, *_):
+        try:
+            assert entered.wait(5)
+            progress = queue.snapshot(job).progress
+            assert progress.stage is not None
+            assert "Worker count reduced from 2 to 1" in progress.stage
+            assert progress.overall_count is not None
+            assert progress.overall_count.completed == 0
+            assert progress.overall_count.total == 1
+        finally:
+            release.set()
+        assert queue.drain(5)
 
 
 def test_cancellation_joins_all_in_flight_workers(
@@ -486,6 +722,9 @@ def test_worker_failure_stops_and_joins_others_and_surfaces_original(
                 raise PlacementError("provider placement failure")
             second_blocked.set()
             assert release_second.wait(5)
+            deadline = time.monotonic() + 5
+            while not cancelled() and time.monotonic() < deadline:
+                Event().wait(0.01)
             assert cancelled()
             raise AnalysisCancelled("stopped after peer failure")
         finally:

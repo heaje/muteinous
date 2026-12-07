@@ -55,6 +55,7 @@ from muteinous.plugins.video_games.formats.audio.base import AudioFormat
 from muteinous.plugins.video_games.formats.audio.supported import AUDIO_FORMATS
 from muteinous.plugins.video_games.formats.errors import (
     MalformedFormat,
+    ReadCancelled,
     UnsupportedFormat,
 )
 
@@ -243,6 +244,13 @@ def submit_speech_analysis(
         stage = "Analyzing speech"
         if plan.resolution_notes:
             stage += ": " + " ".join(plan.resolution_notes)
+        context.report(
+            Progress(
+                stage=stage,
+                overall_count=WorkCount(0, total, reliable=True),
+            ),
+            meaningful=True,
+        )
 
         def process(
             occurrence: dict[str, object],
@@ -270,6 +278,7 @@ def submit_speech_analysis(
             expected = SourceFingerprint(str(occurrence["fingerprint"]))
             fmt = formats_by_id[str(occurrence["format_id"])]
             hasher = SourceHasher()
+            fingerprint: tuple[SourceAssetId, SourceFingerprint] | None = None
             try:
                 path = source_path(root, Path(str(asset)))
                 with open_stable_source(path) as (stream, size):
@@ -319,8 +328,12 @@ def submit_speech_analysis(
                         SpeechAssessmentKind.FAILED, f"{type(error).__name__}: {error}"
                     ),
                     None,
-                    None,
+                    fingerprint,
                 )
+            except ReadCancelled as error:
+                if cancelled():
+                    raise ScanCancelled("Speech analysis cancelled") from error
+                raise
             except (
                 UnsupportedFormat,
                 MalformedFormat,
@@ -382,9 +395,12 @@ def submit_speech_analysis(
                     index = pending.pop(future)
                     try:
                         outcome = future.result()
-                    except AnalysisCancelled, ScanCancelled:
-                        worker_cancelled = True
-                        stop_workers.set()
+                    except (AnalysisCancelled, ScanCancelled, ReadCancelled) as error:
+                        if context.cancelled or stop_workers.is_set():
+                            worker_cancelled = True
+                        elif failure is None:
+                            failure = error
+                            stop_workers.set()
                     except BaseException as error:
                         if failure is None:
                             failure = error
@@ -408,6 +424,7 @@ def submit_speech_analysis(
                         pending[future] = next_submit
                         next_submit += 1
         finally:
+            stop_workers.set()
             executor.shutdown(wait=True, cancel_futures=False)
         if context.cancelled:
             raise ScanCancelled("Speech analysis cancelled")
