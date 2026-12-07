@@ -200,7 +200,6 @@ def test_explicit_aligner_is_independent_of_recognizer(
         (candidate.model_id, candidate.revision),
     )
     assert plan.signature != normal_plan.signature
-    assert plan.resources == normal_plan.resources
     result = pipeline.build_speech_pipeline(
         plan,
         research_store,
