@@ -239,7 +239,7 @@ def main() -> None:
     result = {
         "candidate": "phase_table_resample",
         "formula": "Kaiser-windowed sinc weights computed with production expressions at one representative output per phase, then gathered and applied by output phase.",
-        "rounding_note": "Production computes positions and weights independently at every output index. The candidate reuses weights from a representative index for each phase; mathematically equivalent phases can differ in float64 rounding before the final float32 cast.",
+        "rounding_note": "The former per-output baseline computes positions and weights independently at every output index. The candidate reuses weights from a representative index for each phase; mathematically equivalent phases can differ in float64 rounding before the final float32 cast. The production_* keys refer to that former version-1 baseline.",
         "signature_consequence": "Activating phase-table resampling changes PREPARATION_IDENTITY from numpy-kaiser-polyphase version 1 to version 2, invalidating stored speech-analysis results while preserving scan evidence.",
         "signature_sha256": plan.signature.sha256,
         "synthetic_rates": list(rates),

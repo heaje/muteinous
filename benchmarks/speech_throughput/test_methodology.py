@@ -51,7 +51,12 @@ from resample_candidate import (
     prepare_baseline,
     prepare_candidate,
 )
-from resample_diagnosis import diagnose, distance_errors, is_power_of_two
+from resample_diagnosis import (
+    diagnose,
+    distance_errors,
+    is_power_of_two,
+    noise_comparison,
+)
 from sweep import (
     PRESETS,
     _clip_output_path,
@@ -149,6 +154,9 @@ class MethodologyTests(unittest.TestCase):
         result = diagnose((48000,), (0.01,))
         self.assertEqual(result["hybrid_bit_identical_cases"], 1)
         self.assertEqual(result["hybrid_case_count"], 1)
+        comparison = noise_comparison(44100, 25.0)
+        self.assertGreater(comparison["fraction_samples_differ_float32"], 0)
+        self.assertGreater(comparison["max_abs_difference_float32"], 0)
 
     def test_process_pool_cpu_uses_parent_plus_worker_reports_once(self) -> None:
         reports = [
@@ -767,7 +775,9 @@ class MethodologyTests(unittest.TestCase):
             "words": [],
         }
         with (
-            patch("resample_candidate.analyze_occurrence", return_value=record) as analyze,
+            patch(
+                "resample_candidate.analyze_occurrence", return_value=record
+            ) as analyze,
             patch(
                 "resample_candidate.compare",
                 return_value={"digest_equal": True},
@@ -775,8 +785,12 @@ class MethodologyTests(unittest.TestCase):
         ):
             result = _downstream([object()], object())
 
-        self.assertIs(analyze.call_args_list[0].kwargs["prepare_audio"], prepare_baseline)
-        self.assertIs(analyze.call_args_list[1].kwargs["prepare_audio"], prepare_candidate)
+        self.assertIs(
+            analyze.call_args_list[0].kwargs["prepare_audio"], prepare_baseline
+        )
+        self.assertIs(
+            analyze.call_args_list[1].kwargs["prepare_audio"], prepare_candidate
+        )
         compare.assert_called_once()
         self.assertEqual(result, {"digest_equal": True})
 
