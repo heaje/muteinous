@@ -631,8 +631,8 @@ maintainer-approved aggregates, and keep per-clip data local.
 
 ## 9. Checkpoint
 
-Base: `4d247dbc64e67be7e67d123160f6c40ddc539eb7`.
-Branch: `research/116-interchangeable-aligners`.
-PR: [#117](https://github.com/heaje/muteinous/pull/117). The real-audio
-aggregates are published with maintainer approval; this documentation update
-moves the PR head. Refer to the PR for the exact head revision and CI evidence.
+Research was done against base
+`4d247dbc64e67be7e67d123160f6c40ddc539eb7`. Before merge, the branch was
+rebased onto [`aa5b70d` (#118)](https://github.com/heaje/muteinous/pull/118) on
+2026-12-07; measurements were not rerun after the rebase. See [PR
+#117](https://github.com/heaje/muteinous/pull/117).
