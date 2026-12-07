@@ -37,10 +37,12 @@ the documented fallback. Adoption and artifact acquisition/distribution are
 not authorized by acceptance of the plan.
 Research under #116 is complete. NeMo INT8 remains a candidate for its more
 documented license chain, speed, and size: synthetic tests timed every word,
-and INT8 was about 6x faster than the baseline (RTF 0.0046 vs 0.0275), with
-about one-quarter of the baseline peak working set (158.2 vs 621.3 MiB) and a
-roughly 14x smaller model file. FP32 was also about 5.6x faster and used about
-30% of the baseline peak working set. Both use the already locked ONNX Runtime.
+and INT8 was about 6x faster on the synthetic corpus (baseline vs NeMo RTF
+0.0275 vs 0.0046) and about 5.5x faster on real voice clips (0.0287 vs 0.0052).
+It used about one-quarter of the baseline peak working set (158.2 vs 621.3 MiB)
+and had a roughly 14x smaller model file. FP32 was about 5.6x faster and used
+about 30% of the baseline peak working set. Both use the already locked ONNX
+Runtime.
 On 150 locally processed real English voice clips, NeMo FP32 and INT8 timed
 all 842 recognized words with no failed clips; their median onset difference
 from baseline was 20 ms and median end difference was 60 ms. These are
@@ -60,8 +62,10 @@ the synthetic isolated-word results. One possible explanation is that acted
 lines hold words longer, but that is a hypothesis. Raw aligner spans from
 either model are unsuitable for muting on their own. On unheard lines, the
 150 ms head start clipped the preceding word almost every time, while only
-three of 30 cuts per aligner removed the target cleanly. The results support
-ending at the next word start under this test, but not the chosen head start.
+three of 30 cuts per aligner removed the target cleanly. The results are
+consistent with ending at the next word start for removing the target; it also
+removed a median 250-290 ms beyond the aligner's own span, and adopting it
+needs separate design approval.
 Choosing a better head start is muting-feature follow-up outside #116. The
 similar outcomes do not establish equal timing accuracy; the rule was chosen
 from earlier data, and the listener, source, and sample are limited. The
@@ -317,23 +321,24 @@ next word's start; the trial is not in source code.
 **Correction (2026-12-07):** These figures replace the first recorded version,
 which was wrong because the summary used one label-to-aligner map even though
 labels were shuffled separately for each line. The saved answers were
-recomputed. Sections 5H and 5I were independently recomputed and reviewed;
-their figures are unchanged.
+recomputed. The figures in sections 5H and 5I are unchanged.
 
 **Table G1. Corrected listening-check totals**
 
 | Total measure | wav2vec2 | NeMo INT8 raw | NeMo INT8 end-extended |
 | --- | ---: | ---: | ---: |
-| Median muted length (ms) | 410 | 260 | 332 |
+| Median muted length (ms; one-off script on saved per-line spans) | 410 | 260 | 332 |
 | Target word completely gone | 1 | 0 | 0 |
 | Part left at start only | 3 | 1 | 7 |
 | Part left at end only | 3 | 1 | 2 |
 | Parts left at both ends | 23 | 15 | 10 |
 | Most of the word left | 0 | 13 | 11 |
-| Cut into a neighboring word (all after) | 1 | 1 | 1 |
+| Neighbouring word damaged (any side; all were the word after) | 1 | 1 | 1 |
 
 The neighboring-word count is a separate flag and can overlap the word-left
 categories. The word-left categories total 30 for each version.
+The median muted lengths were computed by a one-off script from saved per-line
+spans, not by the committed summary command.
 
 | Paired comparison (better / worse / same) | Totals |
 | --- | --- |
@@ -372,7 +377,8 @@ words while hearing a beep. Marked length had a 637 ms median (321 ms minimum,
 were mid-line (not the final word). As in section 5G, selection required at
 least 250 ms of baseline span, except profanity targets needed only 150 ms.
 These thresholds slightly favored the baseline. One listener and 30 targets
-are limited evidence.
+are limited evidence. The hand marks were collected with a throwaway local
+page that is not committed.
 
 **Table H1. Raw aligner boundaries compared with the hand marks**
 
@@ -387,16 +393,20 @@ error is relative to the hand-marked end.
 | NeMo INT8 end-extended trial | Not measured | 195 / not reported | 1/30 |
 
 The end-extended trial added 104 ms and stopped at the next word's start. It
-was research-only. The much earlier raw NeMo ends on these acted voice lines
+was research-only. The p90 raw-span values in Table H1 come from local run
+outputs. The much earlier raw NeMo ends on these acted voice lines
 were not seen to the same degree in the synthetic isolated-word corpus
 (NeMo's synthetic median end bias was -104 ms versus -55 ms for the baseline).
 That difference may mean acted lines hold words longer; this is a hypothesis,
 not a finding about all speech.
 
-Rules were scored offline against these same hand marks. Coverage means the
-marked word was covered within 10 ms. "Extra audio" is audio removed outside
-the marked target; values are median / p90 milliseconds. It does not measure
-damage to a neighboring word.
+Rules in Table H2 were scored by
+[`refine.py`](../benchmarks/aligner_replacement/refine.py) against these same
+hand marks. Coverage means the marked word was covered within 10 ms. "Extra
+audio" is audio removed outside the marked target; values are median / p90
+milliseconds. It does not measure damage to a neighboring word. The medians
+and margins in Table H1 were calculated with `summarize-marks` in
+[`listen.py`](../benchmarks/aligner_replacement/listen.py).
 
 **Table H2. Cutting-rule totals**
 
@@ -441,6 +451,10 @@ threshold.
 The rule started 150 ms before the aligner's word start and ran to the next
 timed word's start, but never ended before the target's own timed end. There
 was no maximum run-on length.
+No rating used the legacy "side not recorded" value: every damage answer had a
+side, and the final sheet has only no, before, or both. There were 60
+aligner-line results (30 per aligner) but 58 distinct versions: on two lines,
+both aligners produced identical cuts, shown once.
 
 | Outcome | wav2vec2 | NeMo INT8 |
 | --- | ---: | ---: |
@@ -460,8 +474,10 @@ line, only wav2vec2 was clean on two, only NeMo was clean on two, and neither
 was clean on 25. Across the 58 distinct versions rated, the target was gone
 in 55 and the preceding word was damaged in 51.
 
-The next-word ending held up on these unheard lines, but the 150 ms head start
-was too large and clipped the preceding word almost every time. The marks in
+The results are consistent with ending at the next word start for removing the
+target; it also removed a median 250-290 ms beyond the aligner's own span, and
+adopting it needs separate design approval. The 150 ms head start was too large
+and clipped the preceding word almost every time. The marks in
 section 5H show that aligner starts are late by varying amounts. A fixed head
 start therefore trades leftover target audio against clipping the previous
 word. Finding a quiet gap before the word is one possible alternative, but is
@@ -490,13 +506,13 @@ from earlier data limit the result.
   one source, and 30 lines, and its rule was chosen from earlier data.
   Silence/vocal-effort controls show only MFA
   refuses the forced non-speech word list; this is not a complete speech-gate
-  qualification. NeMo INT8 aligner CPU RTF was about 0.005 per pass with four
-  threads (0.0052 on the real voice clips, 0.0046 on synthetic corpora), versus
-  0.0275 for the baseline on synthetic corpora; this is about 6x faster for
-   those measured workloads. No full-scan aligner timing was measured. The
-   #82 full-run figure is 38,105.991 audio seconds (about 10.6 hours), not
-   8.4 hours, so no 8.4-hour scan-time estimate is stated here. The
-   maintainer's 2026-12-06 reading is that the aligner's device-placement gate
+  qualification. NeMo INT8 aligner CPU RTF was about 0.0046 on the synthetic
+  corpus versus 0.0275 for the baseline (about 6x faster), and 0.0052 on real
+  voice clips versus 0.0287 for the baseline (about 5.5x faster), with four
+  threads. No full-scan aligner timing was measured. The #82 full-run figure is
+  38,105.991 audio seconds (about 10.6 hours), not 8.4 hours, so no 8.4-hour
+  scan-time estimate is stated here. The maintainer's 2026-12-06 reading is
+  that the aligner's device-placement gate
   is satisfied by verified CPU-only placement on all vendors, making
   CPU/GPU agreement not applicable to the aligner, not waived. The production
   construction check must reject non-CPU placement with `PlacementError` on

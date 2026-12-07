@@ -73,13 +73,13 @@ the first word.
 
 ### Human boundary marks
 
-After listening ratings are complete, the separately authorized throwaway
-`mark.html` page lets a reviewer mark the target's actual audible start and end.
-It serves only the original WAV and target/context fields; aligner spans are not
-sent to the page, so marks begin empty. Start it from the listening directory:
+After listening ratings are complete, a separately authorized throwaway
+`mark.html` page was used for marking the target's actual audible start and end.
+The page was served by a throwaway script that is not committed. It serves only
+the original WAV and target/context fields; aligner spans are not sent to the
+page, so marks begin empty.
 
 ```powershell
-.venv\Scripts\python.exe serve_marks.py
 .venv\Scripts\python.exe benchmarks\aligner_replacement\listen.py summarize-marks --out <outside-repo>\listening
 ```
 
@@ -140,7 +140,8 @@ wav2vec2 and NeMo INT8 using Parakeet transcripts and the production WAV
 decoder/audio preparation. It selects 30 eligible lines (seed 11), excludes
 original WAVs whose content hashes occur in each supplied prior listening
 directory, limits clips to 25 seconds, prefers profanity targets, and requires
-at least 24 mid-line targets. The cut rule for each aligner is exactly
+every newly selected line to be mid-line: its target is neither the first nor
+the final recognized word. The cut rule for each aligner is exactly
 `start = max(0, target word start - 0.150 seconds)` and `end = next timed word
 start or clip duration`, with the end raised to at least the target word end.
 There is no additional margin or cap. Equal spans are represented by one

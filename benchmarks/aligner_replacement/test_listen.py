@@ -269,7 +269,7 @@ class ListeningFunctionsTests(unittest.TestCase):
                     },
                     {
                         "item": "item-2",
-                        "labels": {"A": ["wav2vec2"], "B": ["nemo_int8"]},
+                        "labels": {"A": ["nemo_int8"], "B": ["wav2vec2"]},
                         "label_names": ["A", "B"],
                     },
                 ],
@@ -333,17 +333,20 @@ class ListeningFunctionsTests(unittest.TestCase):
                 listen.summarize(root)
             summary = json.loads((root / "summary.json").read_text(encoding="utf-8"))
             self.assertEqual(
-                summary["backends"]["wav2vec2"]["leftover_counts"]["both"], 1
+                summary["backends"]["wav2vec2"]["leftover_counts"]["both"], 0
             )
             self.assertEqual(
-                summary["backends"]["nemo_int8"]["leftover_counts"]["both"], 0
+                summary["backends"]["nemo_int8"]["leftover_counts"]["both"], 1
             )
+            self.assertEqual(summary["backends"]["wav2vec2"]["rows_rated"], 2)
+            self.assertEqual(summary["backends"]["nemo_int8"]["rows_rated"], 2)
             paired = summary["paired_comparisons"]["wav2vec2_vs_nemo_int8"]
             self.assertEqual(paired["ties"], 1)
-            self.assertEqual(paired["wav2vec2_better"], 1)
+            self.assertEqual(paired["wav2vec2_better"], 0)
+            self.assertEqual(paired["nemo_int8_better"], 1)
             markdown = (root / "summary.md").read_text(encoding="utf-8")
             self.assertIn("Leftover none/start/end/both/most", markdown)
-            self.assertIn("| 0/1/0/1/0 |", markdown)
+            self.assertIn("| 0/1/0/0/1 |", markdown)
 
     def test_human_mark_summary_metrics_grid_and_clip_bounds(self) -> None:
         key = {

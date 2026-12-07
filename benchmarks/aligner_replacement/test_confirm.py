@@ -39,11 +39,17 @@ class ConfirmationTests(unittest.TestCase):
             key_path = root / "key.json"
             key_path.write_text(json.dumps(key), encoding="utf-8")
             sheet_path = root / "sheet.csv"
+            item_ratings = {
+                1: ("no", "no"),
+                2: ("yes", "before"),
+                3: ("no", "after"),
+                4: ("yes", "no"),
+            }
             sheet_path.write_text(
                 "item,target_word,context_words,version label,leftover,damage\n"
                 + "".join(
                     f"item-{item:04d},word,[TARGET],{label},"
-                    f"{'yes' if item == 4 else ''},\n"
+                    f"{item_ratings[item][0]},{item_ratings[item][1]}\n"
                     for item in range(1, 5)
                     for label in ("A", "B")
                 ),
@@ -61,12 +67,33 @@ class ConfirmationTests(unittest.TestCase):
             self.assertFalse((root / "sheet.pre-repair.csv").exists())
 
             sheet_path.write_text(
-                original_sheet.decode().replace(",yes,", ",,"),
+                "\n".join(
+                    line.replace(",yes,no", ",,")
+                    if line.startswith("item-0004,")
+                    else line
+                    for line in original_sheet.decode().splitlines()
+                )
+                + "\n",
                 encoding="utf-8",
             )
             retained_key, retained_rows = confirm._preserve_repair(root)
             self.assertEqual(len(retained_key), 3)
             self.assertEqual(len(retained_rows), 6)
+            self.assertEqual(
+                [
+                    (row["item"], row["version label"], row["leftover"], row["damage"])
+                    for row in retained_rows
+                ],
+                [
+                    (f"item-{item:04d}", label, leftover, damage)
+                    for item, leftover, damage in (
+                        (1, "no", "no"),
+                        (2, "yes", "before"),
+                        (3, "no", "after"),
+                    )
+                    for label in ("A", "B")
+                ],
+            )
             self.assertEqual((root / "key.pre-repair.json").read_bytes(), original_key)
             self.assertEqual(
                 (root / "sheet.pre-repair.csv").read_bytes(), sheet_path.read_bytes()
@@ -615,8 +642,6 @@ class ConfirmationTests(unittest.TestCase):
                     }
                 ).encode()
                 self.assertEqual(status("/rate", body=invalid_rating), 400)
-                oversized = b"x" * 4097
-                self.assertEqual(status("/rate", body=oversized), 400)
                 self.assertEqual(raw_post_status(None), 400)
                 self.assertEqual(raw_post_status("nope"), 400)
                 self.assertEqual(
@@ -626,6 +651,21 @@ class ConfirmationTests(unittest.TestCase):
                         headers={"Host": "localhost:1"},
                     ),
                     403,
+                )
+                different_rating = urlencode(
+                    {
+                        "item": "item-0001",
+                        "label": "A",
+                        "leftover": "yes",
+                        "damage": "before",
+                    }
+                ).encode()
+                self.assertEqual(status("/rate", body=different_rating), 200)
+                sheet_before_oversized = (root / "sheet.csv").read_bytes()
+                oversized = valid_rating + b"&pad=" + b"x" * 4096
+                self.assertEqual(status("/rate", body=oversized), 400)
+                self.assertEqual(
+                    (root / "sheet.csv").read_bytes(), sheet_before_oversized
                 )
             finally:
                 server.shutdown()

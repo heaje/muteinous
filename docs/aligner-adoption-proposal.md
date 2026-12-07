@@ -34,8 +34,9 @@ The maintainer recorded decisions 1-10 on 2026-12-06 and decisions 11-12 on
    identity under D46 and check consumers including [#108](https://github.com/heaje/muteinous/issues/108).
 
     Note: section 5G shows that the 104 ms end extension helped raw NeMo but
-    did not close its gap with the current aligner. This shows an end-only
-    correction helped but was insufficient on its own; before/after margins under
+    did not close its gap with the current aligner. This suggests an end-only
+    correction helped but was insufficient on its own, based on one listener
+    and 30 lines; before/after margins under
     [D34](architecture/decisions.md#d34--user-configurable-beforeafter-censorship-safety-margins)
     may matter more. Decision 4 remains recorded and under review, to be
     settled with the muting follow-up; the listening evidence does not change
@@ -111,8 +112,10 @@ not approval to download, host, distribute, or activate either artifact.
 The evidence favors INT8 as the candidate: it timed every word in the
 synthetic corpora, including invented names; onset error was comparable to the
 baseline on an isolated-word synthetic corpus (not natural-speech timing
-evidence under ASR-D02); it was about six times faster with roughly
-one-quarter the baseline peak working set and a much smaller model file
+evidence under ASR-D02); it was about 6x faster on the synthetic corpus
+(baseline vs NeMo RTF 0.0275 vs 0.0046) and 5.5x faster on real voice clips
+(0.0287 vs 0.0052), with roughly one-quarter the baseline peak working set and
+a much smaller model file
 ([evaluation sections 2 and 5](aligner-replacement-evaluation.md#2-summary-and-recommendation),
 [candidate provenance](aligner-replacement-evaluation.md#3-candidates-and-provenance)).
 On the approved real-audio aggregates, it timed all 842 recognized voice words
