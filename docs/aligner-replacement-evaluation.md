@@ -549,18 +549,25 @@ from earlier data limit the result.
   unresolved gates in [#105 evidence](speech-runtime-provenance-evidence.md#the-two-onnx-runtime-builds).
 - **#82 shared-instance design:** The observed baseline and NeMo equivalence
   supports further testing of a serial shared queue with bounded
-  operation-local parallelism; it is not a concurrency guarantee. MFA's
-  order-dependent results make it unsafe to assume a shared instance is
+  operation-local parallelism; it is not a concurrency guarantee. Bounded
+  in-job workers were implemented in PR #119 for the current wav2vec2 aligner.
+  A replacement aligner's shared-instance behavior and memory per worker,
+  including the worker cap's memory assumptions, still need qualification.
+  MFA's order-dependent results make it unsafe to assume a shared instance is
   equivalent. NeMo INT8 has the lowest per-run memory; NeMo FP32 and MFA are
   similar in steady RSS (157.7 vs 151.0 MiB), and all are well below the
   baseline.
 - **D46 and precision label:** Any replacement changes aligner identity and
    therefore the stored-results signature under [D46](architecture/decisions.md).
-   The maintainer decided to correct the existing manifest's `int8` label for
-   the FP32 baseline file together with the replacement signature change,
-   coordinating with #82 `PREPARATION_IDENTITY` so saved results are
-   invalidated once. Both changes remain for a separately approved adoption
-   step; this research changes neither.
+   The maintainer's recorded 2026-12-06 decision was to correct the existing
+   manifest's `int8` label for the FP32 baseline file together with the
+   replacement signature change, so those two changes cause one invalidation.
+   Its coordination with #82 `PREPARATION_IDENTITY` was superseded by the
+   [later amendment](architecture/decisions.md#amendment-2026-12-06-speech-analysis-worker-cap-performance-settings-and-resampler-activation):
+   preparation version 2 shipped in PR #119, and the maintainer accepts that a
+   replacement invalidates results again. Both replacement-related changes
+   remain for a separately approved adoption step; this research changes
+   neither.
 
 ## 7. Limitations and open gates
 
@@ -593,8 +600,12 @@ human-reference validation are required before switching, the aligner is
 CPU-only with CPU/GPU agreement not applicable under the maintainer's reading
 (not a waiver), GPU recognizer support is required across AMD, Intel, and
 NVIDIA with vendor qualification under #78, the Whisper gate remains required,
-the baseline precision label is corrected with the signature change, local
-baseline re-export is not authorized, and scope is English-only. Research is
+the baseline precision label is corrected with the signature change, causing
+one invalidation from those two changes; the earlier coordination with
+`PREPARATION_IDENTITY` was superseded by the later amendment after preparation
+version 2 shipped in PR #119, and the maintainer accepts a further invalidation
+when a replacement is adopted. Local baseline re-export is not authorized, and
+scope is English-only. Research is
 complete for #116, and the muting-rule head start is follow-up outside that
 scope. MFA is not pursued.
 
@@ -634,7 +645,11 @@ maintainer-approved aggregates, and keep per-clip data local.
 ## 9. Checkpoint
 
 Research was done against base
-`4d247dbc64e67be7e67d123160f6c40ddc539eb7`. Before merge, the branch was
-rebased onto [`aa5b70d` (#118)](https://github.com/heaje/muteinous/pull/118) on
-2026-12-07; measurements were not rerun after the rebase. See [PR
-#117](https://github.com/heaje/muteinous/pull/117).
+`4d247dbc64e67be7e67d123160f6c40ddc539eb7`. On 2026-12-07, the branch was
+rebased onto main at `f12aeae`, including [#118](https://github.com/heaje/muteinous/pull/118)
+and [#119](https://github.com/heaje/muteinous/pull/119). Measurements were not
+rerun after the rebase; they used audio preparation version 1, which PR #119
+replaced with version 2. As the [2026-12-06 amendment](architecture/decisions.md#amendment-2026-12-06-speech-analysis-worker-cap-performance-settings-and-resampler-activation)
+records, tested outputs were bit-identical at 48, 24 and 16 kHz (16 kHz
+evidence is synthetic noise only); at 44.1 and 22.05 kHz the maximum observed
+float32 difference was 1.49e-8. See [PR #117](https://github.com/heaje/muteinous/pull/117).
