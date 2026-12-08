@@ -57,6 +57,7 @@ def _arguments() -> argparse.Namespace:
     parser.add_argument("--subset-size", type=int, default=0)
     parser.add_argument("--seed", type=int, default=125)
     parser.add_argument("--sample-gpu", action="store_true")
+    parser.add_argument("--word-timings", action="store_true")
     parser.add_argument("--timeout", type=float, default=1800)
     args = parser.parse_args()
     if args.timeout <= 0:
@@ -108,6 +109,8 @@ def _run(args: argparse.Namespace) -> int:
     ]
     if args.candidate_models is not None:
         child.extend(["--candidate-models", str(args.candidate_models)])
+    if args.word_timings:
+        child.append("--word-timings")
     process = subprocess.Popen(
         child,
         stdout=subprocess.PIPE,

@@ -14,6 +14,28 @@ from microbatch import MicroBatchRecognizer
 
 
 class SpeechJobCleanupTests(unittest.TestCase):
+    def test_word_timing_capture_writes_only_word_intervals_and_segment_ids(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as output:
+            path = Path(output) / "word-timings.jsonl"
+            result = SimpleNamespace(
+                analyses={
+                    "segment": SimpleNamespace(
+                        words=(SimpleNamespace(text="word", start=0.2, end=0.5),)
+                    )
+                }
+            )
+
+            speech_job._write_word_timings(path, result)
+
+            import json
+
+            self.assertEqual(
+                json.loads(path.read_text(encoding="utf-8")),
+                {"segment_id": "segment", "text": "word", "start": 0.2, "end": 0.5},
+            )
+
     def test_failure_before_speech_wait_stops_sampler_and_joins_queue(self) -> None:
         recognizer = MicroBatchRecognizer(
             object(), max_batch_size=1, max_wait_seconds=0

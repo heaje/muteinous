@@ -48,5 +48,9 @@ baseline/candidate, samples system CPU, and can sample GPU counters with
 single inference thread and is joined before return. The default timeout is
 1800 seconds.
 
+Pass `--word-timings` to additionally write one local `word-timings.jsonl`
+record per analyzed word, containing its segment identifier and word interval.
+Keep this artifact outside the repository; it contains transcript text.
+
 `RESULTS.md` records the aggregate findings from the completed December 8,
 2026 experiments and their limitations.

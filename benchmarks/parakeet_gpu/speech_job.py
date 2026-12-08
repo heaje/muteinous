@@ -22,6 +22,25 @@ from research_aligner import nemo_int8_backend
 from stage_metrics import StageMetrics, instrument_model
 
 
+def _write_word_timings(path: Path, result: Any) -> None:
+    with path.open("w", encoding="utf-8") as output:
+        for segment_id, analysis in sorted(result.analyses.items()):
+            for word in analysis.words:
+                output.write(
+                    json.dumps(
+                        {
+                            "segment_id": segment_id,
+                            "text": word.text,
+                            "start": word.start,
+                            "end": word.end,
+                        },
+                        ensure_ascii=False,
+                        allow_nan=False,
+                    )
+                    + "\n"
+                )
+
+
 class _TimedStage:
     def __init__(self, stage: Any, metrics: StageMetrics, name: str) -> None:
         self._stage = stage
@@ -60,6 +79,7 @@ def _arguments() -> argparse.Namespace:
     parser.add_argument("--subset-size", type=int, default=0)
     parser.add_argument("--seed", type=int, default=125)
     parser.add_argument("--ready-file", type=Path)
+    parser.add_argument("--word-timings", action="store_true")
     args = parser.parse_args()
     if args.role == "candidate" and args.candidate_models is None:
         parser.error("--candidate-models is required for candidate runs")
@@ -286,7 +306,10 @@ def _install_hooks(args: argparse.Namespace, validation: Any) -> dict[str, Any]:
 
     def wait_job(queue: Any, job_id: str, operation: str) -> Any:
         try:
-            return old_wait(queue, job_id, operation)
+            result = old_wait(queue, job_id, operation)
+            if operation == "Speech analysis" and args.word_timings:
+                _write_word_timings(args.out / "word-timings.jsonl", result)
+            return result
         finally:
             if operation == "Speech analysis":
                 state["job_wall_seconds"] = (
