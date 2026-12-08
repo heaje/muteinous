@@ -62,6 +62,8 @@ class MicroBatchRecognizer:
         self._batches = 0
         self._clips = 0
         self._max_observed_batch = 0
+        self._thread_seconds = 0.0
+        self._busy_seconds = 0.0
         self._thread = threading.Thread(
             target=self._run, name="parakeet-inference", daemon=False
         )
@@ -77,12 +79,21 @@ class MicroBatchRecognizer:
         )
 
     @property
-    def stats(self) -> dict[str, int]:
+    def stats(self) -> dict[str, float | int]:
         with self._stats_lock:
+            idle_seconds = max(0.0, self._thread_seconds - self._busy_seconds)
             return {
                 "batches": self._batches,
                 "clips": self._clips,
                 "max_observed_batch": self._max_observed_batch,
+                "thread_seconds": self._thread_seconds,
+                "busy_seconds": self._busy_seconds,
+                "idle_seconds": idle_seconds,
+                "busy_fraction": (
+                    self._busy_seconds / self._thread_seconds
+                    if self._thread_seconds
+                    else 0.0
+                ),
             }
 
     @property
@@ -111,9 +122,12 @@ class MicroBatchRecognizer:
         self._thread.join()
 
     def _run(self) -> None:
+        thread_started = time.perf_counter()
         while True:
             first = self._requests.get()
             if first is _STOP:
+                with self._stats_lock:
+                    self._thread_seconds = time.perf_counter() - thread_started
                 return
             assert isinstance(first, _Request)
             batch = [first]
@@ -142,6 +156,7 @@ class MicroBatchRecognizer:
                     active.append(request)
             if not active:
                 continue
+            inference_started = time.perf_counter()
             try:
                 output = self._model.recognize(
                     [item.samples for item in active], sample_rate=16_000
@@ -163,9 +178,11 @@ class MicroBatchRecognizer:
                             ClipAnalysisError("Parakeet batch recognition failed")
                         )
             finally:
+                inference_seconds = time.perf_counter() - inference_started
                 with self._stats_lock:
                     self._batches += 1
                     self._clips += len(active)
                     self._max_observed_batch = max(
                         self._max_observed_batch, len(active)
                     )
+                    self._busy_seconds += inference_seconds

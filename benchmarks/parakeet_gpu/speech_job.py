@@ -18,6 +18,27 @@ from typing import Any
 import psutil
 from candidate_runtime import load_candidate
 from microbatch import MicroBatchRecognizer
+from stage_metrics import StageMetrics, instrument_model
+
+
+class _TimedStage:
+    def __init__(self, stage: Any, metrics: StageMetrics, name: str) -> None:
+        self._stage = stage
+        self._metrics = metrics
+        self._name = name
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._stage, name)
+
+    def recognize(self, samples: Any, cancelled: Any) -> Any:
+        return self._metrics.measure(
+            self._name, self._stage.recognize, samples, cancelled
+        )
+
+    def align(self, samples: Any, words: Any, cancelled: Any) -> Any:
+        return self._metrics.measure(
+            self._name, self._stage.align, samples, words, cancelled
+        )
 
 
 def _arguments() -> argparse.Namespace:
@@ -110,6 +131,7 @@ def _install_hooks(args: argparse.Namespace, validation: Any) -> dict[str, Any]:
     from muteinous.infrastructure.inference.pipeline import (
         _default_aligner_backend,
     )
+    from muteinous.plugins.video_games.scanning import speech as speech_scanner
 
     old_plan = validation.plan_speech_analysis
     old_build = validation.build_speech_pipeline
@@ -124,7 +146,16 @@ def _install_hooks(args: argparse.Namespace, validation: Any) -> dict[str, Any]:
         "cpu_sampler": None,
         "cpu_stop": threading.Event(),
         "cpu_peak_working_set_bytes": None,
+        "stage_metrics": StageMetrics(),
     }
+    original_prepare = speech_scanner.prepare_analysis_audio
+
+    def timed_prepare(*positional: Any, **keywords: Any) -> Any:
+        return state["stage_metrics"].measure(
+            "audio_preparation", original_prepare, *positional, **keywords
+        )
+
+    speech_scanner.prepare_analysis_audio = timed_prepare
 
     def plan(*positional: Any, **keywords: Any) -> Any:
         planned = old_plan(*positional, **keywords)
@@ -155,12 +186,21 @@ def _install_hooks(args: argparse.Namespace, validation: Any) -> dict[str, Any]:
         threads: int,
     ) -> SpeechPipeline:
         if args.role != "candidate":
-            return old_build(
+            pipeline = old_build(
                 speech_plan,
                 store,
                 whisper_tool=whisper_tool,
                 scratch_dir=scratch_dir,
                 threads=threads,
+            )
+            return replace(
+                pipeline,
+                recognizer=_TimedStage(
+                    pipeline.recognizer, state["stage_metrics"], "recognition_wait"
+                ),
+                aligner=_TimedStage(
+                    pipeline.aligner, state["stage_metrics"], "alignment"
+                ),
             )
 
         aligner_backend = _default_aligner_backend()
@@ -177,6 +217,7 @@ def _install_hooks(args: argparse.Namespace, validation: Any) -> dict[str, Any]:
                 decoder_threads=args.decoder_threads,
             )
             state["runtime"] = runtime
+            instrument_model(model, state["stage_metrics"])
             recognizer = MicroBatchRecognizer(
                 model,
                 max_batch_size=args.batch_size,
@@ -202,7 +243,13 @@ def _install_hooks(args: argparse.Namespace, validation: Any) -> dict[str, Any]:
             aligner_backend=aligner_backend,
         )
         state["model_load_wall_seconds"] = time.perf_counter() - started
-        return pipeline
+        return replace(
+            pipeline,
+            recognizer=_TimedStage(
+                pipeline.recognizer, state["stage_metrics"], "recognition_wait"
+            ),
+            aligner=_TimedStage(pipeline.aligner, state["stage_metrics"], "alignment"),
+        )
 
     def submit(*positional: Any, **keywords: Any) -> str:
         scan = keywords.get("scan")
@@ -251,8 +298,8 @@ def _install_hooks(args: argparse.Namespace, validation: Any) -> dict[str, Any]:
                 )
                 recognizer = state.get("recognizer")
                 if recognizer is not None:
-                    state["queue_stats"] = recognizer.stats
                     recognizer.close()
+                    state["queue_stats"] = recognizer.stats
 
     validation.plan_speech_analysis = plan
     validation.build_speech_pipeline = build
@@ -319,6 +366,7 @@ def _run(args: argparse.Namespace) -> int:
             "model_load_wall_seconds": state.get("model_load_wall_seconds"),
             "runtime": state.get("runtime"),
             "queue_stats": state.get("queue_stats"),
+            "stage_timing": state["stage_metrics"].summary,
         }
         summary_path.write_text(
             json.dumps(summary, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
@@ -347,8 +395,8 @@ def _run(args: argparse.Namespace) -> int:
             sampler.join()
         recognizer = state.get("recognizer")
         if recognizer is not None:
-            state["queue_stats"] = recognizer.stats
             recognizer.close()
+            state["queue_stats"] = recognizer.stats
 
 
 if __name__ == "__main__":

@@ -77,6 +77,26 @@ class QueueTests(unittest.TestCase):
         finally:
             recognizer.close()
 
+    def test_reports_inference_thread_busy_and_idle_time(self) -> None:
+        class Model:
+            def recognize(self, samples, sample_rate):
+                return ["recognized"] * len(samples)
+
+        recognizer = MicroBatchRecognizer(Model(), max_batch_size=1, max_wait_seconds=0)
+        try:
+            recognizer.recognize(np.ones(8, dtype=np.float32), lambda: False)
+        finally:
+            recognizer.close()
+
+        stats = recognizer.stats
+        self.assertEqual(stats["clips"], 1)
+        self.assertEqual(stats["batches"], 1)
+        self.assertGreaterEqual(stats["busy_seconds"], 0)
+        self.assertGreaterEqual(stats["idle_seconds"], 0)
+        self.assertGreaterEqual(stats["thread_seconds"], stats["busy_seconds"])
+        self.assertGreaterEqual(stats["busy_fraction"], 0)
+        self.assertLessEqual(stats["busy_fraction"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()
