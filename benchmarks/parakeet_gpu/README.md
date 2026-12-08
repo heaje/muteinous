@@ -44,7 +44,10 @@ For repeatable padded input shapes, add `--batch-length-buckets-seconds 2,4,8,16
 The final bucket extends in 30-second steps; requests are grouped by bucket,
 each clip is padded to its bucket width, and its original sample count is passed
 to the recognizer. `--batch-length-bucket-ms` remains available for fixed-width
-buckets.
+buckets. `--batch-max-padded-seconds` optionally limits a batch's total padded
+audio duration (batch count multiplied by bucket width). A clip whose own
+padded duration exceeds the cap is still recognized alone. When omitted, the
+existing batch-size-only limit applies.
 
 For a baseline, use `--role baseline` and omit `--candidate-models`. The
 runner supports `--research-aligner nemo-int8` as an explicit opt-in experiment;

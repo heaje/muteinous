@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import queue
 import threading
 import time
@@ -45,6 +46,7 @@ class MicroBatchRecognizer:
         max_wait_seconds: float = 0.005,
         length_bucket_samples: int | None = None,
         length_bucket_boundaries_samples: tuple[int, ...] | None = None,
+        batch_max_padded_seconds: float | None = None,
         ready_file: str | None = None,
         identity: dict[str, Any] | None = None,
         max_clip_seconds: float = 120.0,
@@ -53,6 +55,10 @@ class MicroBatchRecognizer:
             raise ValueError("max_batch_size must be positive")
         if max_wait_seconds < 0:
             raise ValueError("max_wait_seconds must not be negative")
+        if batch_max_padded_seconds is not None and (
+            not math.isfinite(batch_max_padded_seconds) or batch_max_padded_seconds <= 0
+        ):
+            raise ValueError("batch_max_padded_seconds must be positive and finite")
         if length_bucket_samples is not None and length_bucket_samples < 1:
             raise ValueError("length_bucket_samples must be positive")
         if (
@@ -73,6 +79,11 @@ class MicroBatchRecognizer:
         self._max_wait_seconds = max_wait_seconds
         self._length_bucket_samples = length_bucket_samples
         self._length_bucket_boundaries_samples = length_bucket_boundaries_samples
+        self._batch_max_padded_samples = (
+            None
+            if batch_max_padded_seconds is None
+            else batch_max_padded_seconds * 16_000
+        )
         self._ready_file = ready_file
         self.max_clip_seconds = max_clip_seconds
         self._requests: queue.Queue[_Request | object] = queue.Queue()
@@ -88,15 +99,16 @@ class MicroBatchRecognizer:
             target=self._run, name="parakeet-inference", daemon=False
         )
         self._thread.start()
-        self.identity = (
-            identity
-            if identity is not None
-            else {
+        if identity is None:
+            self.identity = {
                 "engine": "onnx-asr-webgpu-microbatch-research",
                 "max_batch_size": max_batch_size,
                 "max_wait_seconds": max_wait_seconds,
             }
-        )
+            if batch_max_padded_seconds is not None:
+                self.identity["batch_max_padded_seconds"] = batch_max_padded_seconds
+        else:
+            self.identity = identity
 
     @property
     def stats(self) -> dict[str, float | int]:
@@ -159,8 +171,10 @@ class MicroBatchRecognizer:
             deferred_count = len(deferred)
             for _ in range(deferred_count):
                 request = deferred.popleft()
-                if len(batch) < self._max_batch_size and self._same_bucket(
-                    request.samples, first.samples
+                if (
+                    len(batch) < self._max_batch_size
+                    and self._same_bucket(request.samples, first.samples)
+                    and self._within_padded_seconds(batch, request)
                 ):
                     batch.append(request)
                 else:
@@ -178,7 +192,9 @@ class MicroBatchRecognizer:
                         self._requests.put(_STOP)
                     break
                 assert isinstance(request, _Request)
-                if self._same_bucket(request.samples, first.samples):
+                if self._same_bucket(
+                    request.samples, first.samples
+                ) and self._within_padded_seconds(batch, request):
                     batch.append(request)
                 else:
                     deferred.append(request)
@@ -249,3 +265,14 @@ class MicroBatchRecognizer:
             and self._length_bucket_boundaries_samples is None
         )
         return buckets_disabled or self._bucket(left) == self._bucket(right)
+
+    def _within_padded_seconds(self, batch: list[_Request], request: _Request) -> bool:
+        if self._batch_max_padded_samples is None:
+            return True
+        padded_samples = (
+            self._bucket(request.samples)
+            if self._length_bucket_samples is not None
+            or self._length_bucket_boundaries_samples is not None
+            else max(len(item.samples) for item in (*batch, request))
+        )
+        return (len(batch) + 1) * padded_samples <= self._batch_max_padded_samples

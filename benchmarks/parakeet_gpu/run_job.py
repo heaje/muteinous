@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import subprocess
 import sys
 import threading
@@ -55,6 +56,7 @@ def _arguments() -> argparse.Namespace:
     parser.add_argument("--batch-size", type=int, default=1)
     parser.add_argument("--batch-length-bucket-ms", type=int)
     parser.add_argument("--batch-length-buckets-seconds")
+    parser.add_argument("--batch-max-padded-seconds", type=float)
     parser.add_argument("--max-wait-ms", type=float, default=5)
     parser.add_argument("--subset-size", type=int, default=0)
     parser.add_argument("--seed", type=int, default=125)
@@ -64,6 +66,11 @@ def _arguments() -> argparse.Namespace:
     args = parser.parse_args()
     if args.timeout <= 0:
         parser.error("--timeout must be positive")
+    if args.batch_max_padded_seconds is not None and (
+        not math.isfinite(args.batch_max_padded_seconds)
+        or args.batch_max_padded_seconds <= 0
+    ):
+        parser.error("--batch-max-padded-seconds must be positive and finite")
     return args
 
 
@@ -118,6 +125,13 @@ def _run(args: argparse.Namespace) -> int:
             [
                 "--batch-length-buckets-seconds",
                 args.batch_length_buckets_seconds,
+            ]
+        )
+    if args.batch_max_padded_seconds is not None:
+        child.extend(
+            [
+                "--batch-max-padded-seconds",
+                str(args.batch_max_padded_seconds),
             ]
         )
     if args.candidate_models is not None:
@@ -209,6 +223,7 @@ def _run(args: argparse.Namespace) -> int:
                 "aligner_threads": report["aligner_threads"],
                 "decoder_threads": report["decoder_threads"],
                 "batch_size": report["batch_size"],
+                "batch_max_padded_seconds": report["batch_max_padded_seconds"],
                 "subset_size": report["subset_size"],
                 "speech_job_wall_seconds": report["speech_job_wall_seconds"],
                 "speech_job_process_cpu_seconds": report[

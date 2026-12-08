@@ -78,6 +78,7 @@ def _arguments() -> argparse.Namespace:
     parser.add_argument("--batch-size", type=int, default=1)
     parser.add_argument("--batch-length-bucket-ms", type=int)
     parser.add_argument("--batch-length-buckets-seconds")
+    parser.add_argument("--batch-max-padded-seconds", type=float)
     parser.add_argument("--max-wait-ms", type=float, default=5)
     parser.add_argument("--subset-size", type=int, default=0)
     parser.add_argument("--seed", type=int, default=125)
@@ -93,6 +94,11 @@ def _arguments() -> argparse.Namespace:
         parser.error("batch size cannot exceed speech worker count")
     if args.batch_length_bucket_ms is not None and args.batch_length_bucket_ms < 1:
         parser.error("--batch-length-bucket-ms must be positive")
+    if args.batch_max_padded_seconds is not None and (
+        not math.isfinite(args.batch_max_padded_seconds)
+        or args.batch_max_padded_seconds <= 0
+    ):
+        parser.error("--batch-max-padded-seconds must be positive and finite")
     if args.batch_length_buckets_seconds is not None:
         try:
             boundaries = tuple(
@@ -160,7 +166,7 @@ def _subset_scan(scan: Any, count: int, seed: int) -> tuple[Any, tuple[str, ...]
 
 
 def _candidate_identity(args: argparse.Namespace) -> dict[str, object]:
-    return {
+    identity: dict[str, object] = {
         "engine": "onnx-asr-webgpu-microbatch-research",
         "version": importlib.metadata.version("onnx-asr"),
         "model": "nemo-parakeet-tdt-0.6b-v2",
@@ -173,6 +179,9 @@ def _candidate_identity(args: argparse.Namespace) -> dict[str, object]:
         "batch_length_bucket_ms": args.batch_length_bucket_ms,
         "batch_length_buckets_seconds": args.length_bucket_boundaries_seconds,
     }
+    if args.batch_max_padded_seconds is not None:
+        identity["batch_max_padded_seconds"] = args.batch_max_padded_seconds
+    return identity
 
 
 def _install_hooks(args: argparse.Namespace, validation: Any) -> dict[str, Any]:
@@ -304,6 +313,7 @@ def _install_hooks(args: argparse.Namespace, validation: Any) -> dict[str, Any]:
                 max_wait_seconds=args.max_wait_ms / 1000,
                 length_bucket_samples=bucket_samples,
                 length_bucket_boundaries_samples=bucket_boundaries,
+                batch_max_padded_seconds=args.batch_max_padded_seconds,
                 ready_file=None if args.ready_file is None else str(args.ready_file),
                 identity=state["candidate_identity"],
                 max_clip_seconds=120.0,
@@ -449,6 +459,9 @@ def _run(args: argparse.Namespace) -> int:
                 args.length_bucket_boundaries_seconds
                 if args.role == "candidate"
                 else None
+            ),
+            "batch_max_padded_seconds": (
+                args.batch_max_padded_seconds if args.role == "candidate" else None
             ),
             "subset_size": len(selected_ids) if selected_ids else None,
             "seed": args.seed if selected_ids else None,
