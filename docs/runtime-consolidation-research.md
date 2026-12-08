@@ -166,7 +166,7 @@ Watch it. Revisit if upstream publishes Vulkan and macOS builds with structured 
 
 **Shortlist:** S0, S1 and S2. S3 is on watch.
 
-Governance consequences: S1 changes the recognizer identity. S2 also replaces the approved GPU engine, and S3 changes the CPU model and runtime, so both need an amendment to the 2026-11-27 engine selection (and S2 to ASR-D04). All three invalidate affected stored results (D46). S1 leaves #105 items that do not come from sherpa-onnx open, including U6, U9 (`flatbuffers`), U10, U12 and U14.
+Governance consequences: The 2026-11-27 engine selection names Parakeet v2 through sherpa-onnx and Whisper through whisper.cpp, so S1, S2 and S3 each need an amendment to it (S1 and S2 also to ASR-D04). All three change a recognizer identity and invalidate affected stored results (D46). S1 leaves #105 items that do not come from sherpa-onnx open, including U6, U9 (`flatbuffers`), U10, U12 and U14.
 
 ## 6. Recommendation
 
@@ -202,7 +202,7 @@ Acquisitions:
 | `vocab.txt` | 9,384 | git blob `f0742785f6073e80b911964c455b05f3609bf23b` |
 | `config.json` | 97 | git blob `02a773005666393de591dfd55230b778da1653d8` |
 
-The export is a new third-party model outside the three model sets approved for development (ASR-D05), so it needs this approval and a provenance review. The other packages are the versions and hashes already in `uv.lock`. Baseline and candidate run in separate processes. The baseline is the existing pipeline, which already loads both sherpa-onnx and ONNX Runtime, under #105's development-use-only restriction; E1 inspects no loader behaviour.
+The export is a new third-party model outside the three model sets approved for development (ASR-D05), so it needs this approval and a provenance review. The other packages are the versions and hashes already in `uv.lock`. Baseline and candidate run in separate processes. The baseline is the existing pipeline, which already loads both sherpa-onnx and ONNX Runtime, under #105's development-use-only restriction; E1 inspects no loader behaviour and records no module or DLL paths for sherpa-onnx or ONNX Runtime.
 
 | Metric | Proposed acceptance |
 | --- | --- |
@@ -234,10 +234,10 @@ The repository declares no licence, so this is research use only if the maintain
 
 | Gate | Proposed acceptance |
 | --- | --- |
-| Placement | no MatMul, MatMulNBits, convolution or attention node on the CPU; every CPU node listed; the allowed list frozen after a first placement run and before quality measurement |
+| Placement | only shape, index, cast, comparison, elementwise and reduction nodes on the CPU, each listed; no MatMul, MatMulNBits, convolution, attention or normalization node on the CPU |
 | Explicit device | an unavailable or invalid device raises; no silent CPU run |
 | CPU against GPU | transcripts reported; no more than 0.5 points WER apart |
-| Quality against E0 whisper.cpp | WER at most 0.5 points higher; listed-word recall not lower; deletions reported separately |
+| Quality against E0 whisper.cpp | on each of synthetic v2, synthetic v3 and the local game voice set: WER at most 0.5 points higher and listed-word recall not lower; deletions reported separately |
 | Speed | per-clip latency at most 1.2 × whisper.cpp with the model loaded |
 | Soak | at least 5,000 clips in one worker with no device loss, crash or steady memory growth |
 | Concurrency | the intended session and thread shape is exercised; same output as sequential |
@@ -279,7 +279,7 @@ flowchart TD
 ### 125-D03: authorize E2
 
 - **Options:** (A) authorize after E0; (B) authorize now in parallel with E0, with speed gates judged when E0 lands; (C) not yet.
-- **Trade-offs:** B finds placement and operator blockers sooner. It uses a model repository with no declared licence in either case.
+- **Trade-offs:** B finds placement and operator blockers sooner. It uses a model repository with no declared licence in either case. The existing DirectML result for this export already misses the quality gate on synthetic v2 (section 4.3), so E2 may well end in a no-go.
 - **Recommendation:** B.
 
 ### 125-D04: whisper.cpp executable acquisition (input to #78)
@@ -291,7 +291,7 @@ flowchart TD
 ### 125-D05: GPU preference if section 3 is confirmed
 
 - **Options, after E0:** (A) keep Automatic preferring Whisper on GPU and reduce the overhead (multi-file or long-lived process); (B) have Automatic use the CPU engine for English content, which amends the 2026-11-27 device-to-engine selection; (C) look for faster GPU recognition (C4 or C5).
-- **Trade-offs:** A keeps the approved design but likely stays slower than CPU. B is faster for English but gives up by default Whisper's listed-word recall and the model with a later multilingual path. C is open-ended.
+- **Trade-offs:** A keeps the approved design but likely stays slower than CPU. B is faster for English, but by default gives up Whisper's listed-word recall and the multilingual model that a later language scope would need. C is open-ended.
 - **Recommendation:** decide after E0. Do not change the engine selection on an estimate.
 
 ### 125-D06: ggml Parakeet
