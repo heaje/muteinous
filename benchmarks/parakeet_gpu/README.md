@@ -37,3 +37,24 @@ WER against the sherpa baseline, plus per-batch transcript differences and WER
 against sequential recognition. Placement profiles include provider node
 counts; the one-shot GPU counter sample reports dedicated memory and engine
 utilization for this single-adapter RX 7900 XT system.
+
+## Real speech-job experiment
+
+`run_job.py` wraps the existing installation-validation flow without modifying
+the application or validator. Pass the maintainer-approved installation root as
+`--root`, an existing offline model store as `--models-root`, and an external
+`--out` directory. A candidate run also takes `--candidate-models`; its
+recognizer is supplied through the existing `backend_factory` seam. All scan,
+speech, transcript, and log artifacts remain under `--out`.
+
+`--subset-size 1000 --seed 125` selects a reproducible clip subset after the
+read-only scan. Candidate options include worker count, aligner threads,
+CPU-decoder threads, batch size, and the maximum batching wait. Batch size may
+not exceed worker count. The bounded queue uses one inference thread and joins
+it before the speech job returns. The wrapper samples system CPU locally at
+two-second intervals and, when requested, samples GPU counters after the
+candidate's first inference begins. It runs baseline and candidate as separate
+processes; run each invocation sequentially.
+The runner defaults to `--timeout 1800`; override it for a smoke test (for
+example, `--timeout 600`). It kills and reports timed-out children. Child output
+is unbuffered and flushed to sanitized logs as it arrives.

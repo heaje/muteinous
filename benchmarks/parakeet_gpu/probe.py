@@ -333,10 +333,15 @@ def _wer(reference: str, hypothesis: str) -> float:
 
 
 def _safe_error(text: str) -> str:
-    return re.sub(
-        r"(?i)[A-Z]:\\[^\r\n]*?(?:onnxruntime|sherpa[-_]onnx)[^\r\n]*?(?:\.(?:dll|pyd|py))(?=[:\s]|$)",
+    redacted = re.sub(
+        r"""(?i)[A-Z]:\\[^\r\n"']*?(?:onnxruntime|sherpa[-_]onnx)[^\r\n"']*?\.(?:dll|pyd|py)(?=["'\s():,;]|$)""",
         "[runtime binary path redacted]",
         text,
+    )
+    return re.sub(
+        r"""(?i)(?:[A-Z]:\\|\\\\)[^\r\n"']*?\.(?:dll|pyd|py)(?=["'\s():,;]|$)""",
+        "[module path redacted]",
+        redacted,
     )
 
 
@@ -628,13 +633,20 @@ def _sample_gpu(pid: int) -> dict[str, Any]:
         return {"available": False}
     script = f"""
 $targetPid = {pid}
-$memoryPath = '\\GPU Process Memory(*)\\Dedicated Usage'
-$enginePath = '\\GPU Engine(*)\\Utilization Percentage'
-$counters = Get-Counter -Counter @($memoryPath, $enginePath) -ErrorAction Stop
+$instancePattern = "pid_${{targetPid}}_"
+$paths = @(
+  '\\GPU Process Memory(*)\\Dedicated Usage',
+  '\\GPU Engine(*)\\Utilization Percentage'
+)
+$counters = Get-Counter -Counter $paths -ErrorAction Stop
 $samples = @($counters.CounterSamples |
-  Where-Object {{ $_.Path -like "*pid_$($targetPid)_*" }} |
+  Where-Object {{
+    $_.InstanceName -like "*$instancePattern*" -or $_.Path -like "*$instancePattern*"
+  }} |
   ForEach-Object {{
-  [pscustomobject]@{{Path=$_.Path;CookedValue=$_.CookedValue}}
+  [pscustomobject]@{{
+    Path=$_.Path;InstanceName=$_.InstanceName;CookedValue=$_.CookedValue
+  }}
 }})
 $samples | ConvertTo-Json -Depth 5 -Compress
 """
@@ -644,10 +656,9 @@ $samples | ConvertTo-Json -Depth 5 -Compress
             capture_output=True,
             text=True,
             check=False,
-            timeout=5,
         )
-    except subprocess.TimeoutExpired:
-        return {"available": False, "error": "GPU counter query timed out"}
+    except OSError:
+        return {"available": False, "error": "GPU counter query could not start"}
     if completed.returncode:
         return {"available": False, "error": _safe_error(completed.stderr.strip())}
     parsed = _parse_counter_output(completed.stdout)
@@ -655,6 +666,11 @@ $samples | ConvertTo-Json -Depth 5 -Compress
         return {"available": False, "error": "GPU counter query returned no sample"}
     if isinstance(parsed, dict):
         parsed = [parsed]
+    if not parsed:
+        return {
+            "available": False,
+            "error": "no process-specific GPU counter instances were sampled",
+        }
     return {"available": True, "samples": parsed}
 
 

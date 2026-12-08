@@ -5,9 +5,10 @@ from __future__ import annotations
 import json
 import unittest
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import numpy as np
+import probe
 from probe import (
     CandidateParakeetRecognizer,
     _gpu_device,
@@ -15,6 +16,7 @@ from probe import (
     _parse_counter_output,
     _rx7900xt_evidence,
     _safe_error,
+    _sample_gpu,
     _wer,
 )
 
@@ -26,14 +28,21 @@ class ProbeTests(unittest.TestCase):
 
     def test_runtime_module_paths_are_redacted_from_child_logs(self) -> None:
         separator = chr(92)
-        path = separator.join(
+        runtime_path = separator.join(
             ("C:", "temporary", "site-packages", "onnxruntime", "capi", "runtime.py")
         )
+        package_path = separator.join(
+            ("C:", "temporary", "site-packages", "onnx_asr", "recognizer.py")
+        )
 
-        sanitized = _safe_error(f"{path}:742: warning")
+        sanitized = _safe_error(
+            f"{runtime_path}:742: warning\n{package_path}:81: warning"
+        )
 
         self.assertNotIn("onnxruntime", sanitized)
+        self.assertNotIn("onnx_asr", sanitized)
         self.assertIn("[runtime binary path redacted]", sanitized)
+        self.assertIn("[module path redacted]", sanitized)
 
     def test_gpu_device_selects_amd_hardware_and_exposes_identity_fields(self) -> None:
         integrated = SimpleNamespace(
@@ -105,6 +114,19 @@ class ProbeTests(unittest.TestCase):
         self.assertIsNone(_parse_counter_output(""))
         self.assertIsNone(_parse_counter_output("not JSON"))
         self.assertEqual(_parse_counter_output('{"samples": []}'), {"samples": []})
+
+    def test_counter_query_with_no_matching_process_samples_is_unavailable(
+        self,
+    ) -> None:
+        result = SimpleNamespace(returncode=0, stdout="[]", stderr="")
+        with (
+            patch.object(probe, "os", SimpleNamespace(name="nt")),
+            patch.object(probe.subprocess, "run", return_value=result),
+        ):
+            sample = _sample_gpu(1234)
+
+        self.assertFalse(sample["available"])
+        self.assertIsNone(sample.get("samples"))
 
     def test_measure_reports_duration_and_batched_transcript_differences(self) -> None:
         class FakeModel:
