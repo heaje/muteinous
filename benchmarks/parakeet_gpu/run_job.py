@@ -48,6 +48,7 @@ def _arguments() -> argparse.Namespace:
     parser.add_argument("--candidate-models", type=Path)
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--role", choices=("baseline", "candidate"), required=True)
+    parser.add_argument("--research-aligner", choices=("nemo-int8",))
     parser.add_argument("--workers", type=int, default=8)
     parser.add_argument("--aligner-threads", type=int, default=2)
     parser.add_argument("--decoder-threads", type=int, default=1)
@@ -86,6 +87,8 @@ def _run(args: argparse.Namespace) -> int:
         str(args.out),
         "--role",
         args.role,
+        "--research-aligner",
+        args.research_aligner or "none",
         "--workers",
         str(args.workers),
         "--aligner-threads",

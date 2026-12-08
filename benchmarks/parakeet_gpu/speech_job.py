@@ -18,6 +18,7 @@ from typing import Any
 import psutil
 from candidate_runtime import load_candidate
 from microbatch import MicroBatchRecognizer
+from research_aligner import nemo_int8_backend
 from stage_metrics import StageMetrics, instrument_model
 
 
@@ -48,6 +49,9 @@ def _arguments() -> argparse.Namespace:
     parser.add_argument("--candidate-models", type=Path)
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--role", choices=("baseline", "candidate"), required=True)
+    parser.add_argument(
+        "--research-aligner", choices=("none", "nemo-int8"), default="none"
+    )
     parser.add_argument("--workers", type=int, default=8)
     parser.add_argument("--aligner-threads", type=int, default=2)
     parser.add_argument("--decoder-threads", type=int, default=1)
@@ -149,6 +153,12 @@ def _install_hooks(args: argparse.Namespace, validation: Any) -> dict[str, Any]:
         "stage_metrics": StageMetrics(),
     }
     original_prepare = speech_scanner.prepare_analysis_audio
+    research_backend = (
+        nemo_int8_backend() if args.research_aligner == "nemo-int8" else None
+    )
+
+    def selected_aligner_backend() -> Any:
+        return research_backend or _default_aligner_backend()
 
     def timed_prepare(*positional: Any, **keywords: Any) -> Any:
         return state["stage_metrics"].measure(
@@ -158,10 +168,11 @@ def _install_hooks(args: argparse.Namespace, validation: Any) -> dict[str, Any]:
     speech_scanner.prepare_analysis_audio = timed_prepare
 
     def plan(*positional: Any, **keywords: Any) -> Any:
+        backend = selected_aligner_backend()
+        keywords["aligner_backend"] = backend
         planned = old_plan(*positional, **keywords)
         if args.role != "candidate":
             return planned
-        backend = _default_aligner_backend()
         identity = _candidate_identity(args)
         state["candidate_identity"] = identity
 
@@ -192,6 +203,7 @@ def _install_hooks(args: argparse.Namespace, validation: Any) -> dict[str, Any]:
                 whisper_tool=whisper_tool,
                 scratch_dir=scratch_dir,
                 threads=threads,
+                aligner_backend=selected_aligner_backend(),
             )
             return replace(
                 pipeline,
@@ -203,7 +215,7 @@ def _install_hooks(args: argparse.Namespace, validation: Any) -> dict[str, Any]:
                 ),
             )
 
-        aligner_backend = _default_aligner_backend()
+        aligner_backend = selected_aligner_backend()
 
         def factory(
             _plan: Any,

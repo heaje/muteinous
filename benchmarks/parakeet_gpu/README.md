@@ -1,60 +1,52 @@
-# Parakeet WebGPU research probe
+# Parakeet GPU research benchmarks
 
-Local-only research harness for comparing the locked sherpa-onnx CPU recognizer
-with onnx-asr's Parakeet TDT model on WebGPU. It supports sequential decoding,
-duration-bucketed batches, CPU-only inference, and a CPU TDT decoder. It records
-per-clip wall/CPU times, WER, ONNX Runtime profile events by session and
-provider, selected EP-device metadata, and Windows GPU counter samples when
-invoked by the parent process.
+This directory contains two local-only research tools; neither is part of
+production inference:
 
-Keep all models, synthesized audio, profiles, and results outside the
-repository. Run the parent with the candidate Python and pass the baseline
-Python explicitly. The parent synthesizes speech through Windows SAPI, runs
-the GPU and GPU-encoder/CPU-decoder timed runs, a single sherpa baseline, and
-separate 12-clip placement-profile runs in sequential child processes. Timed
-runs have profiling disabled and do not sample GPU counters. Placement runs
-sample process-specific GPU counters once. Child stdout/stderr are drained
-concurrently into sanitized logs under `--out/logs`, avoiding pipe-buffer
-deadlocks. Results and profiles remain under `--out`. No real audio, game
-installation, or production model manifest is used.
+- `probe.py` synthesizes speech and compares the pinned sherpa-onnx baseline
+  with onnx-asr Parakeet TDT on WebGPU, CPU, or with a CPU decoder. It records
+  timing, transcript agreement/WER, ONNX Runtime profiles and placement
+  metadata.
+- `run_job.py` runs the existing read-only installation scan and speech job
+  through the existing backend factory seam. `speech_job.py` measures speech
+  jobs, and `research_aligner.py` provides the opt-in, local NeMo CTC research
+  aligner. `microbatch.py` batches recognition; `stage_metrics.py` collects
+  per-stage timing. The runner stores sanitized logs and generated artifacts
+  in the requested external output directory.
 
-The harness takes every local path as a command-line argument. `--mode all`
-runs both candidate placements and the baseline once over the same synthesized
-clips. Example:
+Keep models, audio, transcripts, profiles, logs and results outside this
+repository. These tools are research-only, require local dependencies and
+model files, and should only be run against a maintainer-approved installation.
+
+## Synthetic probe
+
+Pass local model directories and the baseline Python explicitly. For example:
 
 ```powershell
 <candidate-python> benchmarks\parakeet_gpu\probe.py --models <local-model-dir> --baseline-models <copied-model-store> --baseline-python <baseline-python> --out <outside-repository-results>
 ```
 
-The candidate model directory must contain the pinned Hugging Face files:
-`encoder-model.onnx`, `encoder-model.onnx.data`, `encoder-model.int8.onnx`,
-`decoder_joint-model.onnx`, `decoder_joint-model.int8.onnx`, `nemo128.onnx`,
-`vocab.txt`, and `config.json`. This harness is exploratory: its recognition
-timings exclude synthesis, model loading, and alignment; cold model/session and
-first inference are reported separately from warm per-clip recognition. The
-timed output includes first-use cost by input shape, transcript agreement and
-WER against the sherpa baseline, plus per-batch transcript differences and WER
-against sequential recognition. Placement profiles include provider node
-counts; the one-shot GPU counter sample reports dedicated memory and engine
-utilization for this single-adapter RX 7900 XT system.
+The candidate directory must contain the pinned Hugging Face artifacts
+(`encoder-model.onnx`, its data file and INT8 variant, decoder/joint ONNX and
+INT8 variant, `nemo128.onnx`, `vocab.txt`, and `config.json`). Timed
+recognition excludes synthesis, model loading and alignment; first-use costs
+are reported separately. Placement profiling is a separate short run.
 
-## Real speech-job experiment
+## Real-installation speech job
 
-`run_job.py` wraps the existing installation-validation flow without modifying
-the application or validator. Pass the maintainer-approved installation root as
-`--root`, an existing offline model store as `--models-root`, and an external
-`--out` directory. A candidate run also takes `--candidate-models`; its
-recognizer is supplied through the existing `backend_factory` seam. All scan,
-speech, transcript, and log artifacts remain under `--out`.
+Example candidate invocation:
 
-`--subset-size 1000 --seed 125` selects a reproducible clip subset after the
-read-only scan. Candidate options include worker count, aligner threads,
-CPU-decoder threads, batch size, and the maximum batching wait. Batch size may
-not exceed worker count. The bounded queue uses one inference thread and joins
-it before the speech job returns. The wrapper samples system CPU locally at
-two-second intervals and, when requested, samples GPU counters after the
-candidate's first inference begins. It runs baseline and candidate as separate
-processes; run each invocation sequentially.
-The runner defaults to `--timeout 1800`; override it for a smoke test (for
-example, `--timeout 600`). It kills and reports timed-out children. Child output
-is unbuffered and flushed to sanitized logs as it arrives.
+```powershell
+<candidate-python> benchmarks\parakeet_gpu\run_job.py --root <approved-installation-root> --models-root <offline-model-store> --candidate-models <candidate-model-dir> --out <outside-repository-results> --role candidate --workers 10 --aligner-threads 1 --decoder-threads 2 --batch-size 8 --max-wait-ms 5 --subset-size 3000 --seed 125
+```
+
+For a baseline, use `--role baseline` and omit `--candidate-models`. The
+runner supports `--research-aligner nemo-int8` as an explicit opt-in experiment;
+it is not an application backend. The runner uses separate child processes for
+baseline/candidate, samples system CPU, and can sample GPU counters with
+`--sample-gpu`. Batch size may not exceed worker count. The batch queue has a
+single inference thread and is joined before return. The default timeout is
+1800 seconds.
+
+`RESULTS.md` records the aggregate findings from the completed December 8,
+2026 experiments and their limitations.
