@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import threading
+import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 
@@ -13,6 +14,169 @@ from muteinous.core.speech.stages import ClipAnalysisError
 
 
 class QueueTests(unittest.TestCase):
+    @staticmethod
+    def _wait_for_queue_size(recognizer, expected):
+        deadline = time.monotonic() + 2
+        while recognizer._requests.qsize() < expected:
+            if time.monotonic() >= deadline:
+                raise AssertionError("recognition request was not queued")
+            threading.Event().wait(0.001)
+
+    def _start_deferred_requests(self):
+        class Model:
+            def __init__(self):
+                self.started = threading.Event()
+                self.release = threading.Event()
+                self.batches = []
+
+            def recognize(self, samples, sample_rate):
+                self.batches.append(tuple(map(len, samples)))
+                if len(self.batches) == 1:
+                    self.started.set()
+                    if not self.release.wait(timeout=2):
+                        raise AssertionError("test did not release blocked inference")
+                return [str(len(item)) for item in samples]
+
+        model = Model()
+        recognizer = MicroBatchRecognizer(
+            model,
+            max_batch_size=2,
+            max_wait_seconds=0.05,
+            length_bucket_samples=100,
+        )
+        workers = ThreadPoolExecutor(max_workers=5)
+        first = workers.submit(
+            recognizer.recognize, np.ones(210, dtype=np.float32), lambda: False
+        )
+        self.assertTrue(model.started.wait(timeout=2))
+        requests = []
+        for queued_count, length in enumerate((210, 80, 90, 250), start=1):
+            requests.append(
+                workers.submit(
+                    recognizer.recognize,
+                    np.ones(length, dtype=np.float32),
+                    lambda: False,
+                )
+            )
+            self._wait_for_queue_size(recognizer, queued_count)
+        return model, recognizer, workers, first, requests
+
+    def test_deferred_same_bucket_requests_batch_fifo_without_starvation(self) -> None:
+        model, recognizer, workers, first, requests = self._start_deferred_requests()
+        try:
+            model.release.set()
+            self.assertEqual(first.result(timeout=2).transcript, "210")
+            self.assertEqual(
+                [request.result(timeout=2).transcript for request in requests],
+                ["210", "80", "90", "250"],
+            )
+        finally:
+            recognizer.close()
+            workers.shutdown()
+
+        self.assertEqual(model.batches, [(210,), (210, 250), (80, 90)])
+
+    def test_close_resolves_requests_already_deferred(self) -> None:
+        model, recognizer, workers, first, requests = self._start_deferred_requests()
+        close_thread = threading.Thread(target=recognizer.close)
+        try:
+            close_thread.start()
+            deadline = time.monotonic() + 2
+            while not recognizer._closing:
+                if time.monotonic() >= deadline:
+                    self.fail("close did not mark the queue as closing")
+                threading.Event().wait(0.001)
+            model.release.set()
+            self.assertEqual(first.result(timeout=2).transcript, "210")
+            self.assertEqual(
+                [request.result(timeout=2).transcript for request in requests],
+                ["210", "80", "90", "250"],
+            )
+            close_thread.join(timeout=2)
+            self.assertFalse(close_thread.is_alive())
+        finally:
+            model.release.set()
+            recognizer.close()
+            workers.shutdown()
+
+        self.assertEqual(model.batches, [(210,), (210, 250), (80, 90)])
+
+    def test_length_buckets_only_combine_requests_with_the_same_bucket(self) -> None:
+        class Model:
+            def __init__(self):
+                self.batches = []
+
+            def recognize(self, samples, sample_rate):
+                self.batches.append(tuple(map(len, samples)))
+                return [str(len(item)) for item in samples]
+
+        model = Model()
+        recognizer = MicroBatchRecognizer(
+            model,
+            max_batch_size=3,
+            max_wait_seconds=0.05,
+            length_bucket_samples=100,
+        )
+        barrier = threading.Barrier(4)
+
+        def recognize(length):
+            barrier.wait()
+            return recognizer.recognize(
+                np.ones(length, dtype=np.float32), lambda: False
+            ).transcript
+
+        try:
+            with ThreadPoolExecutor(max_workers=3) as workers:
+                calls = [workers.submit(recognize, length) for length in (80, 99, 101)]
+                barrier.wait()
+                self.assertEqual(
+                    [call.result(timeout=2) for call in calls], ["80", "99", "101"]
+                )
+        finally:
+            recognizer.close()
+
+        self.assertCountEqual(
+            [tuple(sorted(batch)) for batch in model.batches], [(80, 99), (101,)]
+        )
+
+    def test_explicit_length_boundaries_do_not_mix_requests(self) -> None:
+        class Model:
+            def __init__(self):
+                self.batches = []
+
+            def recognize(self, samples, sample_rate):
+                self.batches.append(tuple(map(len, samples)))
+                return [str(len(item)) for item in samples]
+
+        model = Model()
+        recognizer = MicroBatchRecognizer(
+            model,
+            max_batch_size=3,
+            max_wait_seconds=0.05,
+            length_bucket_boundaries_samples=(100, 200),
+        )
+        barrier = threading.Barrier(4)
+
+        def recognize(length):
+            barrier.wait()
+            return recognizer.recognize(
+                np.ones(length, dtype=np.float32), lambda: False
+            ).transcript
+
+        try:
+            with ThreadPoolExecutor(max_workers=3) as workers:
+                calls = [workers.submit(recognize, length) for length in (80, 99, 101)]
+                barrier.wait()
+                self.assertEqual(
+                    [call.result(timeout=2) for call in calls], ["80", "99", "101"]
+                )
+        finally:
+            recognizer.close()
+
+        self.assertCountEqual(
+            [tuple(sorted(batch)) for batch in model.batches], [(80, 99), (101,)]
+        )
+
     def test_batched_results_return_to_their_callers(self) -> None:
         class Model:
             def recognize(self, samples, sample_rate):

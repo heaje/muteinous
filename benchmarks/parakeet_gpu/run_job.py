@@ -53,6 +53,8 @@ def _arguments() -> argparse.Namespace:
     parser.add_argument("--aligner-threads", type=int, default=2)
     parser.add_argument("--decoder-threads", type=int, default=1)
     parser.add_argument("--batch-size", type=int, default=1)
+    parser.add_argument("--batch-length-bucket-ms", type=int)
+    parser.add_argument("--batch-length-buckets-seconds")
     parser.add_argument("--max-wait-ms", type=float, default=5)
     parser.add_argument("--subset-size", type=int, default=0)
     parser.add_argument("--seed", type=int, default=125)
@@ -107,6 +109,17 @@ def _run(args: argparse.Namespace) -> int:
         "--ready-file",
         str(ready),
     ]
+    if args.batch_length_bucket_ms is not None:
+        if args.batch_length_bucket_ms < 1:
+            raise ValueError("--batch-length-bucket-ms must be positive")
+        child.extend(["--batch-length-bucket-ms", str(args.batch_length_bucket_ms)])
+    if args.batch_length_buckets_seconds is not None:
+        child.extend(
+            [
+                "--batch-length-buckets-seconds",
+                args.batch_length_buckets_seconds,
+            ]
+        )
     if args.candidate_models is not None:
         child.extend(["--candidate-models", str(args.candidate_models)])
     if args.word_timings:

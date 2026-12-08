@@ -5,7 +5,63 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 from probe import _gpu_device
+
+
+class FixedBucketModel:
+    """Use a stable padded width while preserving each waveform's true length."""
+
+    def __init__(
+        self,
+        model: Any,
+        *,
+        bucket_samples: int | None = None,
+        bucket_boundaries_samples: tuple[int, ...] | None = None,
+    ) -> None:
+        if (bucket_samples is None) == (bucket_boundaries_samples is None):
+            raise ValueError("configure exactly one bucket strategy")
+        if bucket_samples is not None and bucket_samples < 1:
+            raise ValueError("bucket_samples must be positive")
+        if bucket_boundaries_samples is not None and (
+            not bucket_boundaries_samples
+            or any(value < 1 for value in bucket_boundaries_samples)
+            or tuple(sorted(set(bucket_boundaries_samples)))
+            != bucket_boundaries_samples
+        ):
+            raise ValueError("bucket boundaries must be positive and increasing")
+        self._model = model
+        self._bucket_samples = bucket_samples
+        self._bucket_boundaries_samples = bucket_boundaries_samples
+
+    def recognize(self, samples: list[np.ndarray], *, sample_rate: int) -> list[str]:
+        width = self.padded_width(max(map(len, samples)))
+        waveforms = np.zeros((len(samples), width), dtype=np.float32)
+        lengths = np.empty(len(samples), dtype=np.int64)
+        for index, item in enumerate(samples):
+            lengths[index] = len(item)
+            waveforms[index, : len(item)] = item
+        waveforms, lengths = self._model.resampler(waveforms, lengths, sample_rate)
+        return list(self._model._recognize_batch(waveforms, lengths))
+
+    def padded_width(self, sample_count: int) -> int:
+        if self._bucket_samples is not None:
+            return (
+                (sample_count + self._bucket_samples - 1)
+                // self._bucket_samples
+                * self._bucket_samples
+            )
+        assert self._bucket_boundaries_samples is not None
+        for boundary in self._bucket_boundaries_samples:
+            if sample_count <= boundary:
+                return boundary
+        overflow_step = 30 * 16_000
+        last_boundary = self._bucket_boundaries_samples[-1]
+        return (
+            last_boundary
+            + ((sample_count - last_boundary + overflow_step - 1) // overflow_step)
+            * overflow_step
+        )
 
 
 def _session_options(ort: Any, threads: int) -> Any:

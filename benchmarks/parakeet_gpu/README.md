@@ -40,6 +40,12 @@ Example candidate invocation:
 <candidate-python> benchmarks\parakeet_gpu\run_job.py --root <approved-installation-root> --models-root <offline-model-store> --candidate-models <candidate-model-dir> --out <outside-repository-results> --role candidate --workers 10 --aligner-threads 1 --decoder-threads 2 --batch-size 8 --max-wait-ms 5 --subset-size 3000 --seed 125
 ```
 
+For repeatable padded input shapes, add `--batch-length-buckets-seconds 2,4,8,16,30`.
+The final bucket extends in 30-second steps; requests are grouped by bucket,
+each clip is padded to its bucket width, and its original sample count is passed
+to the recognizer. `--batch-length-bucket-ms` remains available for fixed-width
+buckets.
+
 For a baseline, use `--role baseline` and omit `--candidate-models`. The
 runner supports `--research-aligner nemo-int8` as an explicit opt-in experiment;
 it is not an application backend. The runner uses separate child processes for

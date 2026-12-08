@@ -5,6 +5,7 @@ from __future__ import annotations
 import queue
 import threading
 import time
+from collections import deque
 from concurrent.futures import Future
 from dataclasses import dataclass
 from typing import Any
@@ -42,6 +43,8 @@ class MicroBatchRecognizer:
         *,
         max_batch_size: int,
         max_wait_seconds: float = 0.005,
+        length_bucket_samples: int | None = None,
+        length_bucket_boundaries_samples: tuple[int, ...] | None = None,
         ready_file: str | None = None,
         identity: dict[str, Any] | None = None,
         max_clip_seconds: float = 120.0,
@@ -50,9 +53,26 @@ class MicroBatchRecognizer:
             raise ValueError("max_batch_size must be positive")
         if max_wait_seconds < 0:
             raise ValueError("max_wait_seconds must not be negative")
+        if length_bucket_samples is not None and length_bucket_samples < 1:
+            raise ValueError("length_bucket_samples must be positive")
+        if (
+            length_bucket_samples is not None
+            and length_bucket_boundaries_samples is not None
+        ):
+            raise ValueError("configure only one bucket strategy")
+        if length_bucket_boundaries_samples == ():
+            raise ValueError("bucket boundaries must not be empty")
+        if length_bucket_boundaries_samples is not None and (
+            any(value < 1 for value in length_bucket_boundaries_samples)
+            or tuple(sorted(set(length_bucket_boundaries_samples)))
+            != length_bucket_boundaries_samples
+        ):
+            raise ValueError("bucket boundaries must be positive and increasing")
         self._model = model
         self._max_batch_size = max_batch_size
         self._max_wait_seconds = max_wait_seconds
+        self._length_bucket_samples = length_bucket_samples
+        self._length_bucket_boundaries_samples = length_bucket_boundaries_samples
         self._ready_file = ready_file
         self.max_clip_seconds = max_clip_seconds
         self._requests: queue.Queue[_Request | object] = queue.Queue()
@@ -123,15 +143,28 @@ class MicroBatchRecognizer:
 
     def _run(self) -> None:
         thread_started = time.perf_counter()
+        deferred: deque[_Request] = deque()
         while True:
-            first = self._requests.get()
-            if first is _STOP:
-                with self._stats_lock:
-                    self._thread_seconds = time.perf_counter() - thread_started
-                return
-            assert isinstance(first, _Request)
+            if deferred:
+                first = deferred.popleft()
+            else:
+                first = self._requests.get()
+                if first is _STOP:
+                    with self._stats_lock:
+                        self._thread_seconds = time.perf_counter() - thread_started
+                    return
+                assert isinstance(first, _Request)
             batch = [first]
             deadline = time.monotonic() + self._max_wait_seconds
+            deferred_count = len(deferred)
+            for _ in range(deferred_count):
+                request = deferred.popleft()
+                if len(batch) < self._max_batch_size and self._same_bucket(
+                    request.samples, first.samples
+                ):
+                    batch.append(request)
+                else:
+                    deferred.append(request)
             while len(batch) < self._max_batch_size:
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
@@ -145,7 +178,10 @@ class MicroBatchRecognizer:
                         self._requests.put(_STOP)
                     break
                 assert isinstance(request, _Request)
-                batch.append(request)
+                if self._same_bucket(request.samples, first.samples):
+                    batch.append(request)
+                else:
+                    deferred.append(request)
             active = []
             for request in batch:
                 if request.cancelled():
@@ -186,3 +222,30 @@ class MicroBatchRecognizer:
                         self._max_observed_batch, len(active)
                     )
                     self._busy_seconds += inference_seconds
+
+    def _bucket(self, samples: Samples) -> int:
+        sample_count = len(samples)
+        if self._length_bucket_samples is not None:
+            return (
+                (sample_count + self._length_bucket_samples - 1)
+                // self._length_bucket_samples
+                * self._length_bucket_samples
+            )
+        assert self._length_bucket_boundaries_samples is not None
+        for boundary in self._length_bucket_boundaries_samples:
+            if sample_count <= boundary:
+                return boundary
+        overflow_step = 30 * 16_000
+        last_boundary = self._length_bucket_boundaries_samples[-1]
+        return (
+            last_boundary
+            + ((sample_count - last_boundary + overflow_step - 1) // overflow_step)
+            * overflow_step
+        )
+
+    def _same_bucket(self, left: Samples, right: Samples) -> bool:
+        buckets_disabled = (
+            self._length_bucket_samples is None
+            and self._length_bucket_boundaries_samples is None
+        )
+        return buckets_disabled or self._bucket(left) == self._bucket(right)

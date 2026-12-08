@@ -6,6 +6,7 @@ import argparse
 import importlib.metadata
 import importlib.util
 import json
+import math
 import random
 import sys
 import threading
@@ -16,7 +17,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import psutil
-from candidate_runtime import load_candidate
+from candidate_runtime import FixedBucketModel, load_candidate
 from microbatch import MicroBatchRecognizer
 from research_aligner import nemo_int8_backend
 from stage_metrics import StageMetrics, instrument_model
@@ -75,6 +76,8 @@ def _arguments() -> argparse.Namespace:
     parser.add_argument("--aligner-threads", type=int, default=2)
     parser.add_argument("--decoder-threads", type=int, default=1)
     parser.add_argument("--batch-size", type=int, default=1)
+    parser.add_argument("--batch-length-bucket-ms", type=int)
+    parser.add_argument("--batch-length-buckets-seconds")
     parser.add_argument("--max-wait-ms", type=float, default=5)
     parser.add_argument("--subset-size", type=int, default=0)
     parser.add_argument("--seed", type=int, default=125)
@@ -88,6 +91,30 @@ def _arguments() -> argparse.Namespace:
             parser.error(f"--{name.replace('_', '-')} must be positive")
     if args.batch_size > args.workers:
         parser.error("batch size cannot exceed speech worker count")
+    if args.batch_length_bucket_ms is not None and args.batch_length_bucket_ms < 1:
+        parser.error("--batch-length-bucket-ms must be positive")
+    if args.batch_length_buckets_seconds is not None:
+        try:
+            boundaries = tuple(
+                float(value) for value in args.batch_length_buckets_seconds.split(",")
+            )
+        except ValueError:
+            parser.error(
+                "--batch-length-buckets-seconds must be comma-separated values"
+            )
+        if (
+            not boundaries
+            or any(not math.isfinite(value) or value <= 0 for value in boundaries)
+            or tuple(sorted(set(boundaries))) != boundaries
+        ):
+            parser.error(
+                "--batch-length-buckets-seconds must be positive and increasing"
+            )
+    else:
+        boundaries = None
+    if args.batch_length_bucket_ms is not None and boundaries is not None:
+        parser.error("choose either fixed-width or explicit length buckets")
+    args.length_bucket_boundaries_seconds = boundaries
     if args.subset_size < 0 or args.max_wait_ms < 0:
         parser.error("subset size and maximum wait must not be negative")
     return args
@@ -143,6 +170,8 @@ def _candidate_identity(args: argparse.Namespace) -> dict[str, object]:
         "decoder_threads": args.decoder_threads,
         "batch_size": args.batch_size,
         "max_wait_ms": args.max_wait_ms,
+        "batch_length_bucket_ms": args.batch_length_bucket_ms,
+        "batch_length_buckets_seconds": args.length_bucket_boundaries_seconds,
     }
 
 
@@ -248,12 +277,33 @@ def _install_hooks(args: argparse.Namespace, validation: Any) -> dict[str, Any]:
                 args.candidate_models,
                 decoder_threads=args.decoder_threads,
             )
-            state["runtime"] = runtime
             instrument_model(model, state["stage_metrics"])
+            bucket_samples = (
+                None
+                if args.batch_length_bucket_ms is None
+                else args.batch_length_bucket_ms * 16
+            )
+            bucket_boundaries = (
+                None
+                if args.length_bucket_boundaries_seconds is None
+                else tuple(
+                    round(value * 16_000)
+                    for value in args.length_bucket_boundaries_seconds
+                )
+            )
+            if bucket_samples is not None or bucket_boundaries is not None:
+                model = FixedBucketModel(
+                    model,
+                    bucket_samples=bucket_samples,
+                    bucket_boundaries_samples=bucket_boundaries,
+                )
+            state["runtime"] = runtime
             recognizer = MicroBatchRecognizer(
                 model,
                 max_batch_size=args.batch_size,
                 max_wait_seconds=args.max_wait_ms / 1000,
+                length_bucket_samples=bucket_samples,
+                length_bucket_boundaries_samples=bucket_boundaries,
                 ready_file=None if args.ready_file is None else str(args.ready_file),
                 identity=state["candidate_identity"],
                 max_clip_seconds=120.0,
@@ -392,6 +442,14 @@ def _run(args: argparse.Namespace) -> int:
             else None,
             "batch_size": args.batch_size if args.role == "candidate" else None,
             "max_wait_ms": args.max_wait_ms if args.role == "candidate" else None,
+            "batch_length_bucket_ms": (
+                args.batch_length_bucket_ms if args.role == "candidate" else None
+            ),
+            "batch_length_buckets_seconds": (
+                args.length_bucket_boundaries_seconds
+                if args.role == "candidate"
+                else None
+            ),
             "subset_size": len(selected_ids) if selected_ids else None,
             "seed": args.seed if selected_ids else None,
             "speech_job_wall_seconds": state.get("job_wall_seconds"),
