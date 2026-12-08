@@ -45,17 +45,11 @@ def read_wordlist(path: Path) -> set[str]:
     """Read the TOML word list as normalized entries without exposing them."""
     import tomllib
 
-    def visit(value: Any) -> set[str]:
-        if isinstance(value, str):
-            return {_normalize(value)} if _normalize(value) else set()
-        if isinstance(value, list):
-            return set().union(*(visit(item) for item in value)) if value else set()
-        if isinstance(value, dict):
-            return (
-                set().union(*(visit(item) for item in value.values()))
-                if value
-                else set()
-            )
-        return set()
-
-    return visit(tomllib.loads(path.read_text(encoding="utf-8")))
+    wordlist = tomllib.loads(path.read_text(encoding="utf-8"))
+    words: set[str] = set()
+    for entry in wordlist.get("word", []):
+        for text in [entry["text"], *entry["forms"]]:
+            normalized = _normalize(text)
+            if normalized:
+                words.add(normalized)
+    return words

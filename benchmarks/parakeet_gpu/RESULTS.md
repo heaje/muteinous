@@ -129,9 +129,9 @@ Agreement between paths on English voice:
 | 99th percentile start / end difference | 0 / 0 ms | 80 / 160 ms |
 | Over 100 ms, start / end | 0.15% / 0.13% | 0.91% / 1.42% |
 | Identical-transcript clips with identical timings | 5,814 of 5,815 | 754 of 754 |
-| Listed words, today / GPU / in both | 94 / 93 / 89 | 22 / 23 / 17 |
+| Listed words, today / GPU / in both | 72 / 72 / 68 | 16 / 17 / 11 |
 
-Without reference transcripts it is unknown which path is right where they differ.
+Listed words are the 54 word-list entries and their forms, matched as single words (not the full word-list matcher used for the accuracy sample). Listed words found by both paths had identical timings. Without reference transcripts it is unknown which path is right where they differ.
 
 ## Long clips (synthetic, up to 113 s)
 
