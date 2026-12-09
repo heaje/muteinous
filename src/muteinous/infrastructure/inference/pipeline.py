@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Callable, cast
 
 from muteinous.core.audio.resample import PREPARATION_IDENTITY
@@ -12,21 +11,15 @@ from muteinous.core.speech.limits import LIMITS_IDENTITY
 from muteinous.core.speech.signature import AnalysisSignature, analysis_signature
 from muteinous.core.speech.stages import Aligner, Identity, NoOpGate, Recognizer
 
-from .devices import GPU, DeviceSelection, DeviceUnavailable, resolve_engine
-from .identities import parakeet_identity, wav2vec2_identity, whisper_identity
+from .identities import parakeet_identity, wav2vec2_identity
 from .manifest import (
     PARAKEET_TDT_0_6B_V2_INT8,
     WAV2VEC2_BASE_960H_ONNX,
-    WHISPER_LARGE_V3_TURBO_Q5_0,
     ModelManifest,
 )
 from .models import ModelStore, ResolvedModel, SetupBlocker
 from .parakeet import ParakeetRecognizer
 from .wav2vec2 import Wav2Vec2Aligner
-from .whisper_cpp import ValidatedWhisperTool, WhisperCppRecognizer
-
-CPU_ENGINE = "parakeet"
-GPU_ENGINE = "whisper.cpp-vulkan"
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,6 +36,28 @@ class AlignerBackend:
     build: Callable[[ResolvedModel, int], Aligner]
 
 
+@dataclass(frozen=True, slots=True)
+class RecognizerBackend:
+    """The application composes one CPU backend; another engine is added by
+    supplying another backend; planning, construction and cache identity use
+    only these fields; not a user-facing selector.
+    """
+
+    engine: str
+    manifest: ModelManifest
+    identity: Callable[[ModelManifest], Identity]
+    build: Callable[[ResolvedModel, int], Recognizer]
+
+
+def _default_recognizer_backend() -> RecognizerBackend:
+    return RecognizerBackend(
+        "parakeet",
+        PARAKEET_TDT_0_6B_V2_INT8,
+        parakeet_identity,
+        lambda resolved, threads: ParakeetRecognizer(resolved, threads=threads),
+    )
+
+
 def _default_aligner_backend() -> AlignerBackend:
     return AlignerBackend(
         WAV2VEC2_BASE_960H_ONNX,
@@ -54,9 +69,7 @@ def _default_aligner_backend() -> AlignerBackend:
 @dataclass(frozen=True, slots=True)
 class SpeechPlan:
     engine: str
-    device_id: str | None
     models: tuple[tuple[str, str], ...]
-    whisper_tool_sha256: str | None
     signature: AnalysisSignature
     workers: int = 1
     threads: int | None = None
@@ -66,12 +79,10 @@ class SpeechPlan:
     def to_json_value(self) -> dict[str, object]:
         return {
             "engine": self.engine,
-            "device_id": self.device_id,
             "models": [
                 {"model_id": name, "revision": revision}
                 for name, revision in self.models
             ],
-            "whisper_tool_sha256": self.whisper_tool_sha256,
             "workers": self.workers,
             "threads": self.threads,
             "unusable_reason": self.unusable_reason,
@@ -83,70 +94,34 @@ class SpeechPlan:
         }
 
 
-def _identities(
-    engine: str, tool: ValidatedWhisperTool | None, backend: AlignerBackend
-) -> tuple[Identity, Identity]:
-    aligner = backend.identity(backend.manifest)
-    recognizer = (
-        parakeet_identity(PARAKEET_TDT_0_6B_V2_INT8)
-        if engine == CPU_ENGINE
-        else whisper_identity(tool, WHISPER_LARGE_V3_TURBO_Q5_0)  # type: ignore[arg-type]
-    )
-    return recognizer, aligner
-
-
 def plan_speech_analysis(
-    selection: DeviceSelection,
     store: ModelStore,
     *,
-    whisper_tool: ValidatedWhisperTool | None,
+    recognizer_backend: RecognizerBackend | None = None,
     aligner_backend: AlignerBackend | None = None,
 ) -> SpeechPlan:
-    backend = aligner_backend or _default_aligner_backend()
-    devices = (
-        tuple(str(index) for index in range(whisper_tool.device_count))
-        if whisper_tool is not None and whisper_tool.device_count
-        else None
-    )
-    if isinstance(selection, GPU) and whisper_tool is None:
-        raise DeviceUnavailable("Explicit GPU requires a validated whisper.cpp tool")
-    chosen = resolve_engine(
-        selection,
-        validated_gpu_devices=devices,
-        cpu_engine=CPU_ENGINE,
-        gpu_engine=GPU_ENGINE,
-    )
-    manifests = (
-        (PARAKEET_TDT_0_6B_V2_INT8, backend.manifest)
-        if chosen.engine == CPU_ENGINE
-        else (WHISPER_LARGE_V3_TURBO_Q5_0, backend.manifest)
-    )
+    recognizer = recognizer_backend or _default_recognizer_backend()
+    aligner = aligner_backend or _default_aligner_backend()
+    manifests = (recognizer.manifest, aligner.manifest)
     for manifest in manifests:
         reason = store.check_active(manifest)
         if reason is not None:
             raise SetupBlocker(reason)
-    recognizer_id, aligner_id = _identities(chosen.engine, whisper_tool, backend)
 
-    # Signature construction uses the same pinned identities as the backends,
-    # without resolving model files or constructing inference sessions.
     class IdentityStage:
         def __init__(self, identity: Identity) -> None:
             self.identity: Identity = identity
 
     signature = analysis_signature(
-        cast(Recognizer, IdentityStage(recognizer_id)),
-        cast(Aligner, IdentityStage(aligner_id)),
+        cast(Recognizer, IdentityStage(recognizer.identity(recognizer.manifest))),
+        cast(Aligner, IdentityStage(aligner.identity(aligner.manifest))),
         NoOpGate(),
         limits=LIMITS_IDENTITY,
         audio_preparation=PREPARATION_IDENTITY,
     )
     return SpeechPlan(
-        chosen.engine,
-        chosen.device_id,
+        recognizer.engine,
         tuple((model.model_id, model.revision) for model in manifests),
-        whisper_tool.executable_sha256
-        if chosen.engine != CPU_ENGINE and whisper_tool
-        else None,
         signature,
     )
 
@@ -155,55 +130,36 @@ def build_speech_pipeline(
     plan: SpeechPlan,
     store: ModelStore,
     *,
-    whisper_tool: ValidatedWhisperTool | None,
-    scratch_dir: Path,
     threads: int,
-    backend_factory: Callable[..., tuple[object, object]] | None = None,
+    recognizer_backend: RecognizerBackend | None = None,
     aligner_backend: AlignerBackend | None = None,
 ) -> SpeechPipeline:
     threads = plan.threads if plan.threads is not None else threads
-    backend = aligner_backend or _default_aligner_backend()
-    if (backend.manifest.model_id, backend.manifest.revision) not in plan.models:
+    recognizer = recognizer_backend or _default_recognizer_backend()
+    aligner = aligner_backend or _default_aligner_backend()
+    if (
+        recognizer.engine != plan.engine
+        or (recognizer.manifest.model_id, recognizer.manifest.revision)
+        not in plan.models
+    ):
+        raise SetupBlocker("Selected recognizer differs from the pinned plan")
+    if (aligner.manifest.model_id, aligner.manifest.revision) not in plan.models:
         raise SetupBlocker("Selected aligner differs from the pinned plan")
     manifests = {
         manifest.model_id: manifest
-        for manifest in (
-            PARAKEET_TDT_0_6B_V2_INT8,
-            backend.manifest,
-            WHISPER_LARGE_V3_TURBO_Q5_0,
-        )
+        for manifest in (recognizer.manifest, aligner.manifest)
     }
     models = {
         model_id: store.resolve_active(manifests[model_id])
         for model_id, _ in plan.models
     }
-    if backend_factory is not None:
-        recognizer, aligner = backend_factory(
-            plan, models, whisper_tool, scratch_dir, threads
-        )
-    else:
-        aligner = backend.build(models[backend.manifest.model_id], threads)
-        if plan.engine == CPU_ENGINE:
-            recognizer = ParakeetRecognizer(
-                models[PARAKEET_TDT_0_6B_V2_INT8.model_id], threads=threads
-            )
-        else:
-            if (
-                whisper_tool is None
-                or whisper_tool.executable_sha256 != plan.whisper_tool_sha256
-            ):
-                raise SetupBlocker(
-                    "Validated whisper.cpp tool differs from the pinned plan"
-                )
-            assert plan.device_id is not None
-            recognizer = WhisperCppRecognizer(
-                whisper_tool,
-                models[WHISPER_LARGE_V3_TURBO_Q5_0.model_id],
-                int(plan.device_id),
-                scratch_dir,
-                threads,
-            )
-    pipeline = SpeechPipeline.create(recognizer, aligner, NoOpGate())  # type: ignore[arg-type]
+    constructed_recognizer = recognizer.build(
+        models[recognizer.manifest.model_id], threads
+    )
+    constructed_aligner = aligner.build(models[aligner.manifest.model_id], threads)
+    pipeline = SpeechPipeline.create(
+        constructed_recognizer, constructed_aligner, NoOpGate()
+    )
     if pipeline.signature != plan.signature:
         raise SetupBlocker("Constructed speech pipeline does not match the pinned plan")
     return pipeline

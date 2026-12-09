@@ -29,7 +29,6 @@ from muteinous.core.scan import ScanResult
 from muteinous.core.speech.analysis import SpeechAssessmentKind
 from muteinous.core.speech.results import SpeechScanResult, speech_coverage
 from muteinous.core.speech.stages import Recognition
-from muteinous.infrastructure.inference.devices import Automatic
 from muteinous.infrastructure.inference.execution import run_process
 from muteinous.infrastructure.inference.manifest import (
     PARAKEET_TDT_0_6B_V2_INT8,
@@ -42,7 +41,6 @@ from muteinous.infrastructure.inference.models import (
     ModelStore,
 )
 from muteinous.infrastructure.inference.pipeline import (
-    CPU_ENGINE,
     build_speech_pipeline,
     plan_speech_analysis,
 )
@@ -515,9 +513,7 @@ def _run(args: argparse.Namespace) -> int:
         )
         return 2
     _, clips = _synthesize(args.work)
-    plan = plan_speech_analysis(Automatic(), store, whisper_tool=None)
-    if plan.engine != CPU_ENGINE:
-        raise RuntimeError(f"Plan resolved to unexpected engine: {plan.engine}")
+    plan = plan_speech_analysis(store)
     hardware = detect_hardware()
     performance = PerformanceSettings(
         recommend_settings(hardware),
@@ -536,8 +532,6 @@ def _run(args: argparse.Namespace) -> int:
     pipeline = build_speech_pipeline(
         plan,
         store,
-        whisper_tool=None,
-        scratch_dir=args.work,
         threads=resolved.threads_per_worker,
     )
     import onnxruntime as ort  # type: ignore[import-untyped]
@@ -718,8 +712,6 @@ def _determinism(
             temporary = build_speech_pipeline(
                 plan,
                 store,
-                whisper_tool=None,
-                scratch_dir=work,
                 threads=count,
             )
             recognized = temporary.recognizer.recognize(samples, lambda: False)

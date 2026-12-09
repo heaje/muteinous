@@ -70,7 +70,7 @@ def main() -> None:
     args = parser.parse_args()
     inventory, _ = scan_root(args.root)
     items = sampled(inventory, args.sample, args.seed)
-    pipeline, plan = build_pipeline(args.models_root, args.threads, args.out)
+    pipeline, plan = build_pipeline(args.models_root, args.threads)
     samples = [_samples(item) for item in items]
     store = ModelStore(args.models_root)
     model = store.resolve_active(PARAKEET_TDT_0_6B_V2_INT8)

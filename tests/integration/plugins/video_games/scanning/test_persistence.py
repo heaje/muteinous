@@ -62,7 +62,7 @@ def _speech(
     installation: InstallationPersistence, scan: ScanResult, recognizer: FakeRecognizer
 ) -> SpeechScanResult:
     pipeline = _pipeline(recognizer)
-    plan = SpeechPlan("parakeet", None, (), None, pipeline.signature)
+    plan = SpeechPlan(engine="parakeet", models=(), signature=pipeline.signature)
     job = installation.start_speech(
         scan,
         plan,

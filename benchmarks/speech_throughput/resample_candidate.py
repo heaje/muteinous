@@ -234,7 +234,7 @@ def main() -> None:
             }
         )
 
-    pipeline, plan = build_pipeline(args.models_root, args.threads, args.out)
+    pipeline, plan = build_pipeline(args.models_root, args.threads)
     downstream = _downstream(items, pipeline)
     result = {
         "candidate": "phase_table_resample",

@@ -11,13 +11,6 @@ from urllib.parse import urlsplit
 
 import pytest
 
-from muteinous.infrastructure.inference.devices import (
-    CPU,
-    GPU,
-    Automatic,
-    DeviceUnavailable,
-    resolve_engine,
-)
 from muteinous.infrastructure.inference.execution import run_process
 from muteinous.infrastructure.inference.manifest import (
     MODEL_MANIFESTS,
@@ -228,43 +221,10 @@ def test_download_cancellation_publishes_nothing_and_cleans_stage(
 
 
 @pytest.mark.portable
-def test_device_resolution_never_falls_back_for_explicit_gpu() -> None:
-    assert (
-        resolve_engine(
-            Automatic(),
-            validated_gpu_devices=("gpu-0",),
-            cpu_engine="cpu",
-            gpu_engine="gpu",
-        ).device_id
-        == "gpu-0"
-    )
-    assert (
-        resolve_engine(
-            Automatic(), validated_gpu_devices=None, cpu_engine="cpu", gpu_engine="gpu"
-        ).engine
-        == "cpu"
-    )
-    assert (
-        resolve_engine(
-            CPU(), validated_gpu_devices=("gpu-0",), cpu_engine="cpu", gpu_engine="gpu"
-        ).engine
-        == "cpu"
-    )
-    with pytest.raises(DeviceUnavailable):
-        resolve_engine(
-            GPU("gpu-1"),
-            validated_gpu_devices=("gpu-0",),
-            cpu_engine="cpu",
-            gpu_engine="gpu",
-        )
-
-
-@pytest.mark.portable
-def test_real_manifest_has_unique_ids_valid_digests_and_all_roles() -> None:
+def test_real_manifest_has_unique_ids_valid_digests_and_cpu_roles() -> None:
     assert len({item.model_id for item in MODEL_MANIFESTS}) == len(MODEL_MANIFESTS)
     assert {item.role for item in MODEL_MANIFESTS} == {
         "recognizer-cpu",
-        "recognizer-gpu",
         "aligner",
     }
     for manifest in MODEL_MANIFESTS:
