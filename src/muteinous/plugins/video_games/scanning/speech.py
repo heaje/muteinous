@@ -36,6 +36,7 @@ from muteinous.infrastructure.jobs.queue import (
 )
 from muteinous.infrastructure.persistence.performance_settings import (
     PerformanceSettings,
+    audio_in_flight_limit_seconds,
     resolve_workers,
 )
 from muteinous.infrastructure.platform.hardware import detect_hardware
@@ -138,6 +139,7 @@ def submit_speech_analysis(
     plan: SpeechPlan,
     performance: PerformanceSettings,
     logical_cpu_count: int | None = None,
+    max_in_flight_seconds: float | None = None,
     pipeline_factory: Callable[[SpeechPlan], SpeechPipeline],
     formats: Sequence[AudioFormat] = AUDIO_FORMATS,
     models_available: Callable[[SpeechPlan], str | None] = lambda _plan: None,
@@ -149,6 +151,18 @@ def submit_speech_analysis(
     ):
         raise ValueError("Scan belongs to a different original context")
     formats_by_id = {fmt.id: fmt for fmt in formats}
+    detected_hardware = (
+        detect_hardware()
+        if logical_cpu_count is None or max_in_flight_seconds is None
+        else None
+    )
+    in_flight_limit = (
+        max_in_flight_seconds
+        if max_in_flight_seconds is not None
+        else audio_in_flight_limit_seconds(
+            detected_hardware.physical_memory_bytes if detected_hardware else None
+        )
+    )
     root = root.absolute()
     occurrences: list[dict[str, object]] = []
     for segment in scan.segments:
@@ -165,8 +179,8 @@ def submit_speech_analysis(
                 }
             )
     detected_cpu_count = (
-        detect_hardware().logical_cpu_count
-        if logical_cpu_count is None
+        detected_hardware.logical_cpu_count
+        if detected_hardware is not None and logical_cpu_count is None
         else logical_cpu_count
     )
     resolution = resolve_workers(performance, len(occurrences), detected_cpu_count)
@@ -287,6 +301,16 @@ def submit_speech_analysis(
                         observe=hasher.update,
                         cancelled=cancelled,
                     )
+                    if reader.info != pcm:
+                        return (
+                            segment_id,
+                            SpeechAssessment(
+                                SpeechAssessmentKind.STALE_SOURCE,
+                                "Source evidence changed",
+                            ),
+                            None,
+                            None,
+                        )
                     blocks = tuple(reader.blocks())
                     if hasher.bytes_read != size:
                         raise UnstableSourceError("Incomplete source fingerprint")
@@ -302,7 +326,7 @@ def submit_speech_analysis(
                         None,
                     )
                 verified_fingerprint = hasher.fingerprint()
-                if verified_fingerprint != expected or reader.info != pcm:
+                if verified_fingerprint != expected:
                     return (
                         segment_id,
                         SpeechAssessment(
@@ -370,6 +394,13 @@ def submit_speech_analysis(
             ],
             int,
         ] = {}
+        in_flight_seconds: dict[int, float] = {}
+        for index, occurrence in enumerate(occurrences):
+            pcm = PCMFormat(**cast(dict[str, Any], occurrence["pcm"]))
+            duration = pcm.frames / pcm.rate
+            in_flight_seconds[index] = (
+                0.0 if duration > pipeline.max_clip_seconds else duration
+            )
         outcomes: list[
             tuple[
                 str,
@@ -383,11 +414,26 @@ def submit_speech_analysis(
         completed = 0
         failure: BaseException | None = None
         worker_cancelled = False
-        try:
-            while next_submit < min(plan.workers, total) and not context.cancelled:
+
+        def submit_available() -> None:
+            nonlocal next_submit
+            while (
+                next_submit < total
+                and len(pending) < plan.workers
+                and (
+                    not pending
+                    or sum(in_flight_seconds[index] for index in pending.values())
+                    + in_flight_seconds[next_submit]
+                    <= in_flight_limit
+                )
+            ):
                 future = executor.submit(process, occurrences[next_submit])
                 pending[future] = next_submit
                 next_submit += 1
+
+        try:
+            if not context.cancelled:
+                submit_available()
             while pending:
                 done, _ = wait(pending, return_when=FIRST_COMPLETED)
                 for future in done:
@@ -418,10 +464,7 @@ def submit_speech_analysis(
                             meaningful=True,
                         )
                 if failure is None and not worker_cancelled and not context.cancelled:
-                    while next_submit < total and len(pending) < plan.workers:
-                        future = executor.submit(process, occurrences[next_submit])
-                        pending[future] = next_submit
-                        next_submit += 1
+                    submit_available()
         finally:
             stop_workers.set()
             executor.shutdown(wait=True, cancel_futures=False)

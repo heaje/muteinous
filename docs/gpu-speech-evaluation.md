@@ -1,6 +1,6 @@
 # GPU speech recognition: evaluated and not adopted
 
-On 2026-12-08 the maintainer decided not to run speech recognition or context judgment on a GPU, because the gain did not justify the extra complexity and models. The decision is [Amendment 2026-12-08](architecture/decisions.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu). This page records the evidence ([#125](https://github.com/heaje/muteinous/issues/125)). The test code is not part of the main branch.
+On 2026-12-08 the maintainer decided not to run speech recognition or context judgment on a GPU, because the gain did not justify the extra complexity and models. The decision is [Amendment 2026-12-08](architecture/decisions.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu). This page records the evidence ([#125](https://github.com/heaje/muteinous/issues/125)). The test code was not merged to main.
 
 ## What was tested
 
@@ -21,7 +21,7 @@ The GPU run used 48% of the CPU time and recognized 305 of 328 listed words on a
 
 | Setup | Speech job | CPU time |
 | --- | ---: | ---: |
-| CPU, application default (2 workers × 2 threads) | 345 s | 1,358 s |
+| CPU, application default (2 workers × 2 threads; default when measured) | 345 s | 1,358 s |
 | CPU, 8 workers × 1 thread | 201 s | 1,585 s |
 | GPU | 161 s | 829 s |
 | CPU, research NeMo aligner, 8 × 1 | 135 s | 1,052 s |
@@ -40,5 +40,5 @@ The earlier Whisper/whisper.cpp GPU path, now removed, reloaded its model for ev
 
 ## Observations for CPU work (not decided here)
 
-- On the 4-core simulation, 8 workers × 1 thread was much faster than the application default and gave identical transcripts. Memory use with long clips has to be checked first.
+- On the 4-core simulation, 8 workers × 1 thread was much faster than the 2 workers × 2 threads default in effect when measured (shown in the table above) and gave identical transcripts. Memory use with long clips has to be checked first.
 - The existing CPU path needed about 24 GB of host memory for 24 clips of 113 s. The cause was not investigated.
