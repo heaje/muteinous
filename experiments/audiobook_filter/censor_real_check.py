@@ -18,6 +18,15 @@ if __package__ in (None, ""):
 
 from experiments.audiobook_filter import censor
 
+FREEFORM_TAGS = {
+    "AUDIBLE_ACR": "ACR ℗ e\u0301",
+    "AUDIBLE_ASIN": "B012345678",
+    "AUDIBLE_DRM_TYPE": "0",
+    "AUDIBLE_LOCALE": "en",
+    "PUBLISHER": "Example Press",
+    "LANGUAGE": "en-US",
+}
+
 
 def _run(command: list[str]) -> bytes:
     result = subprocess.run(
@@ -94,6 +103,62 @@ def _check(label: str, condition: bool, failures: list[str]) -> None:
         failures.append(label)
 
 
+def _box(kind: bytes, payload: bytes) -> bytes:
+    return censor._native_atom(kind, payload, context="synthetic source fixture")
+
+
+def _inject_freeform_tags(path: Path, tags: dict[str, str]) -> None:
+    offset, moov = censor._native_read_moov(path, output=False)
+    moov_children = censor._native_boxes(moov[8:], context="fixture moov")
+    udta_index = next(
+        index for index, (kind, _raw) in enumerate(moov_children) if kind == b"udta"
+    )
+    udta = moov_children[udta_index][1]
+    udta_children = censor._native_boxes(udta[8:], context="fixture udta")
+    meta_index = next(
+        index for index, (kind, _raw) in enumerate(udta_children) if kind == b"meta"
+    )
+    meta = udta_children[meta_index][1]
+    meta_payload = meta[8:]
+    meta_children = censor._native_boxes(meta_payload[4:], context="fixture meta")
+    ilst_index = next(
+        index for index, (kind, _raw) in enumerate(meta_children) if kind == b"ilst"
+    )
+    ilst = meta_children[ilst_index][1]
+    ilst_items = censor._native_boxes(ilst[8:], context="fixture ilst")
+    for name, value in tags.items():
+        freeform = _box(
+            b"----",
+            _box(b"mean", b"\x00\x00\x00\x00com.apple.iTunes")
+            + _box(b"name", b"\x00\x00\x00\x00" + name.encode("utf-8"))
+            + _box(
+                b"data",
+                b"\x00\x00\x00\x01\x00\x00\x00\x00" + value.encode("utf-8"),
+            ),
+        )
+        ilst_items.append((b"----", freeform))
+    meta_children[ilst_index] = (
+        b"ilst",
+        _box(b"ilst", b"".join(raw for _kind, raw in ilst_items)),
+    )
+    udta_children[meta_index] = (
+        b"meta",
+        _box(
+            b"meta",
+            meta_payload[:4] + b"".join(raw for _kind, raw in meta_children),
+        ),
+    )
+    moov_children[udta_index] = (
+        b"udta",
+        _box(b"udta", b"".join(raw for _kind, raw in udta_children)),
+    )
+    new_moov = _box(b"moov", b"".join(raw for _kind, raw in moov_children))
+    with path.open("r+b") as stream:
+        stream.seek(offset)
+        stream.write(new_moov)
+        stream.truncate(offset + len(new_moov))
+
+
 def _fixture(ffmpeg: Path, directory: Path) -> tuple[Path, Path, Path]:
     cover = directory / "cover.jpg"
     chapters = directory / "chapters.ffmeta"
@@ -168,6 +233,7 @@ def _fixture(ffmpeg: Path, directory: Path) -> tuple[Path, Path, Path]:
             str(source),
         ]
     )
+    _inject_freeform_tags(source, FREEFORM_TAGS)
     return source, cover, chapters
 
 
@@ -467,6 +533,24 @@ include = ["profanity:*"]
         )
 
         tags = result_info.get("format", {}).get("tags", {})
+        source_tags = source_info.get("format", {}).get("tags", {})
+        actual_freeform = {
+            name.casefold(): value
+            for name, value in tags.items()
+            if name.casefold() in {key.casefold() for key in FREEFORM_TAGS}
+        }
+        expected_freeform = {
+            name.casefold(): value
+            for name, value in source_tags.items()
+            if name.casefold() in {key.casefold() for key in FREEFORM_TAGS}
+        }
+        _check(
+            "all native free-form values preserved exactly",
+            expected_freeform == actual_freeform
+            and expected_freeform
+            == {key.casefold(): value for key, value in FREEFORM_TAGS.items()},
+            failures,
+        )
         _check(
             "preserved vs masked tags",
             tags.get("artist") == "Unchanged ℗ © — ’ “ ” e\u0301"

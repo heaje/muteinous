@@ -26,6 +26,7 @@ from experiments.audiobook_filter.wordmatch import (
     strict_only_counts,
 )
 from muteinous.core.audio.pcm import BLOCK_FRAMES, PCMFormat, censor_blocks
+from muteinous.plugins.audiobooks.container import MOOV_LIMIT
 
 # Muxer-generated file descriptors only; user metadata remains preservation-required.
 CONTAINER_TECHNICAL_FORMAT_TAGS = frozenset(
@@ -528,6 +529,288 @@ def _box(data: bytes, offset: int, limit: int) -> tuple[int, int, bytes]:
     return size, header, kind
 
 
+def _native_boxes(data: bytes, *, context: str) -> list[tuple[bytes, bytes]]:
+    """Split a bounded sequence of ordinary 32-bit MP4 boxes."""
+    boxes: list[tuple[bytes, bytes]] = []
+    offset = 0
+    while offset < len(data):
+        if offset + 8 > len(data):
+            raise RuntimeError(f"{context}: truncated MP4 box header")
+        size = int.from_bytes(data[offset : offset + 4], "big")
+        kind = data[offset + 4 : offset + 8]
+        if size == 1:
+            raise RuntimeError(f"{context}: extended 64-bit MP4 boxes are unsupported")
+        if size < 8 or offset + size > len(data):
+            raise RuntimeError(f"{context}: invalid or truncated MP4 box")
+        boxes.append((kind, data[offset : offset + size]))
+        offset += size
+    if offset != len(data):
+        raise RuntimeError(f"{context}: MP4 children do not fill their parent")
+    return boxes
+
+
+def _native_atom(kind: bytes, payload: bytes, *, context: str) -> bytes:
+    size = len(payload) + 8
+    if size > 0xFFFFFFFF:
+        raise RuntimeError(f"{context}: MP4 box exceeds the 32-bit size limit")
+    return size.to_bytes(4, "big") + kind + payload
+
+
+def _native_validate_tree(
+    atom: bytes, *, context: str, parent_kind: bytes | None = None
+) -> None:
+    """Validate relevant MP4 containers recursively without interpreting leaf data."""
+    boxes = _native_boxes(atom, context=context)
+    if len(boxes) != 1:
+        raise RuntimeError(f"{context}: expected exactly one MP4 box")
+    kind, raw = boxes[0]
+    payload = raw[8:]
+    containers = {
+        b"moov",
+        b"trak",
+        b"mdia",
+        b"minf",
+        b"stbl",
+        b"edts",
+        b"dinf",
+        b"udta",
+        b"ilst",
+        b"----",
+        b"mvex",
+        b"moof",
+        b"traf",
+        b"mfra",
+        b"tref",
+    }
+    if kind == b"meta":
+        if len(payload) < 4:
+            raise RuntimeError(f"{context}: short meta full-box header")
+        children_data = payload[4:]
+    elif kind in containers or parent_kind == b"ilst":
+        children_data = payload
+    else:
+        return
+    for _child_kind, child in _native_boxes(children_data, context=context):
+        _native_validate_tree(child, context=context, parent_kind=kind)
+
+
+def _native_top_level(path: Path) -> list[tuple[bytes, int, int]]:
+    length = path.stat().st_size
+    boxes: list[tuple[bytes, int, int]] = []
+    offset = 0
+    with path.open("rb") as stream:
+        while offset < length:
+            if offset + 8 > length:
+                raise RuntimeError("MP4 top-level layout has a truncated box header")
+            stream.seek(offset)
+            header = stream.read(8)
+            if len(header) != 8:
+                raise RuntimeError("MP4 top-level layout has a truncated box header")
+            size = int.from_bytes(header[:4], "big")
+            kind = header[4:]
+            if size == 1:
+                raise RuntimeError(
+                    "MP4 top-level layout contains an extended 64-bit box"
+                )
+            if size < 8 or offset + size > length:
+                raise RuntimeError("MP4 top-level layout has an invalid box size")
+            boxes.append((kind, offset, size))
+            offset += size
+    if offset != length:
+        raise RuntimeError("MP4 top-level box sizes do not equal file length")
+    return boxes
+
+
+def _native_read_moov(path: Path, *, output: bool) -> tuple[int, bytes]:
+    boxes = _native_top_level(path)
+    moovs = [box for box in boxes if box[0] == b"moov"]
+    if len(moovs) != 1:
+        raise RuntimeError("MP4 native metadata requires exactly one top-level moov")
+    _kind, offset, size = moovs[0]
+    if size > MOOV_LIMIT:
+        raise RuntimeError(
+            f"MP4 moov exceeds the {MOOV_LIMIT // (1024 * 1024)} MiB read limit"
+        )
+    if output:
+        mdat_positions = [
+            box_offset for box_kind, box_offset, _ in boxes if box_kind == b"mdat"
+        ]
+        if (
+            not boxes
+            or boxes[-1][0] != b"moov"
+            or not mdat_positions
+            or max(mdat_positions) >= offset
+        ):
+            raise RuntimeError(
+                "muxed MP4 must have mdat before a final moov; refusing offset rewrite"
+            )
+    with path.open("rb") as stream:
+        stream.seek(offset)
+        moov = stream.read(size)
+    if len(moov) != size:
+        raise RuntimeError("could not read bounded MP4 moov")
+    _native_validate_tree(moov, context="MP4 moov")
+    return offset, moov
+
+
+def _native_find_ilst(moov: bytes, *, required: bool) -> list[tuple[bytes, bytes]]:
+    moov_children = _native_boxes(moov[8:], context="MP4 moov children")
+    udta_matches = [box for box in moov_children if box[0] == b"udta"]
+    if len(udta_matches) > 1 or (required and not udta_matches):
+        raise RuntimeError("MP4 moov must contain exactly one udta")
+    if not udta_matches:
+        return []
+    udta_children = _native_boxes(udta_matches[0][1][8:], context="MP4 udta children")
+    meta_matches = [box for box in udta_children if box[0] == b"meta"]
+    if len(meta_matches) > 1 or (required and not meta_matches):
+        raise RuntimeError("MP4 udta must contain exactly one meta")
+    if not meta_matches:
+        return []
+    meta_payload = meta_matches[0][1][8:]
+    if len(meta_payload) < 4:
+        raise RuntimeError("MP4 meta has a short full-box header")
+    meta_children = _native_boxes(meta_payload[4:], context="MP4 meta children")
+    ilst_matches = [box for box in meta_children if box[0] == b"ilst"]
+    if len(ilst_matches) > 1 or (required and not ilst_matches):
+        raise RuntimeError("MP4 meta must contain exactly one ilst")
+    if not ilst_matches:
+        return []
+    ilst_items = _native_boxes(ilst_matches[0][1][8:], context="MP4 ilst children")
+    return ilst_items
+
+
+def _freeform_name(atom: bytes) -> str:
+    children = _native_boxes(atom[8:], context="MP4 free-form atom")
+    means = [child for kind, child in children if kind == b"mean"]
+    names = [child for kind, child in children if kind == b"name"]
+    data_atoms = [child for kind, child in children if kind == b"data"]
+    if (
+        len(means) != 1
+        or len(means[0]) < 12
+        or len(names) != 1
+        or len(names[0]) < 12
+        or not data_atoms
+        or any(len(child) < 16 for child in data_atoms)
+    ):
+        raise RuntimeError("MP4 free-form atom must contain mean, name and data boxes")
+    try:
+        return names[0][12:].decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise RuntimeError("MP4 free-form name is not valid UTF-8") from error
+
+
+def _freeform_with_override(atom: bytes, value: str) -> bytes:
+    children = _native_boxes(atom[8:], context="MP4 free-form atom")
+    data_positions = [
+        index for index, (kind, _raw) in enumerate(children) if kind == b"data"
+    ]
+    if len(data_positions) != 1:
+        raise RuntimeError("overridden MP4 free-form atom must contain one data box")
+    data_atom = _native_atom(
+        b"data",
+        b"\x00\x00\x00\x01\x00\x00\x00\x00" + value.encode("utf-8"),
+        context="MP4 free-form data",
+    )
+    children[data_positions[0]] = (b"data", data_atom)
+    return _native_atom(
+        b"----",
+        b"".join(raw for _kind, raw in children),
+        context="MP4 free-form atom",
+    )
+
+
+def _restore_native_freeform_tags(
+    source: Path, output: Path, overrides: dict[str, Any]
+) -> list[tuple[str, bytes]]:
+    """Append missing source free-form atoms without moving mdat or changing offsets."""
+    _source_offset, source_moov = _native_read_moov(source, output=False)
+    output_offset, output_moov = _native_read_moov(output, output=True)
+    source_items = _native_find_ilst(source_moov, required=False)
+    output_items = _native_find_ilst(output_moov, required=True)
+    source_freeforms: list[tuple[str, bytes]] = []
+    for kind, atom in source_items:
+        if kind == b"----":
+            name = _freeform_name(atom)
+            value = next(
+                (
+                    override
+                    for override_name, override in overrides.items()
+                    if override_name.casefold() == name.casefold()
+                ),
+                None,
+            )
+            if value is not None:
+                if not isinstance(value, str):
+                    raise RuntimeError("free-form text override must be a string")
+                atom = _freeform_with_override(atom, value)
+            source_freeforms.append((name, atom))
+    existing_names = {
+        _freeform_name(atom).casefold()
+        for kind, atom in output_items
+        if kind == b"----"
+    }
+    additions = [
+        (name, atom)
+        for name, atom in source_freeforms
+        if name.casefold() not in existing_names
+    ]
+    if additions:
+        moov_children = _native_boxes(output_moov[8:], context="MP4 moov children")
+        udta_index = next(
+            index for index, (kind, _raw) in enumerate(moov_children) if kind == b"udta"
+        )
+        udta_children = _native_boxes(
+            moov_children[udta_index][1][8:], context="MP4 udta children"
+        )
+        meta_index = next(
+            index for index, (kind, _raw) in enumerate(udta_children) if kind == b"meta"
+        )
+        meta_atom = udta_children[meta_index][1]
+        meta_payload = meta_atom[8:]
+        meta_children = _native_boxes(meta_payload[4:], context="MP4 meta children")
+        ilst_index = next(
+            index for index, (kind, _raw) in enumerate(meta_children) if kind == b"ilst"
+        )
+        ilst_items = _native_boxes(
+            meta_children[ilst_index][1][8:], context="MP4 ilst children"
+        )
+        ilst_items.extend((b"----", atom) for _name, atom in additions)
+        ilst_atom = _native_atom(
+            b"ilst",
+            b"".join(raw for _kind, raw in ilst_items),
+            context="MP4 ilst",
+        )
+        meta_children[ilst_index] = (b"ilst", ilst_atom)
+        meta_atom = _native_atom(
+            b"meta",
+            meta_payload[:4] + b"".join(raw for _kind, raw in meta_children),
+            context="MP4 meta",
+        )
+        udta_children[meta_index] = (b"meta", meta_atom)
+        udta_atom = _native_atom(
+            b"udta",
+            b"".join(raw for _kind, raw in udta_children),
+            context="MP4 udta",
+        )
+        moov_children[udta_index] = (b"udta", udta_atom)
+        new_moov = _native_atom(
+            b"moov",
+            b"".join(raw for _kind, raw in moov_children),
+            context="MP4 moov",
+        )
+        with output.open("r+b") as stream:
+            stream.seek(output_offset)
+            stream.write(new_moov)
+            stream.truncate(output_offset + len(new_moov))
+    # Re-walk after the native append; all chunk offsets remain valid because mdat
+    # precedes moov and only the final moov grows.
+    _native_read_moov(output, output=True)
+    final_boxes = _native_top_level(output)
+    if sum(size for _kind, _offset, size in final_boxes) != output.stat().st_size:
+        raise RuntimeError("MP4 top-level box sizes do not equal file length")
+    return additions
+
+
 def _append_nero_chapters(path: Path, chapters: list[dict[str, Any]]) -> None:
     if len(chapters) > 255:
         raise RuntimeError("Nero chapter atom supports at most 255 chapters")
@@ -924,6 +1207,9 @@ def _run(args: argparse.Namespace) -> int:
                 for index, chapter in enumerate(chapters)
             ],
         )
+        restored_freeform_tags = _restore_native_freeform_tags(
+            book, staging.with_suffix(".mux.m4b"), tag_overrides
+        )
         command_lines.append(mux_command)
         stage_times["mux_wall_seconds"] = time.perf_counter() - stage_start
         scratch_bytes = staging.stat().st_size + muxed.stat().st_size
@@ -1058,6 +1344,9 @@ def _run(args: argparse.Namespace) -> int:
                 "source_sha256_after": _hash_file(book),
                 "output_sha256": output_hash,
                 "metadata_validation": metadata_report,
+                "restored_freeform_tag_names": [
+                    name for name, _atom in restored_freeform_tags
+                ],
             },
         )
         return 0

@@ -14,6 +14,7 @@ import pytest
 
 from experiments.audiobook_filter import censor
 from experiments.audiobook_filter.wordmatch import Match, Wordlist, load_wordlist
+from muteinous.plugins.audiobooks.container import MOOV_LIMIT
 
 
 @pytest.fixture
@@ -254,6 +255,7 @@ def _install_fake_pipeline(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(censor, "_encode", encode)
     monkeypatch.setattr(censor, "_extract_cover", extract_cover)
     monkeypatch.setattr(censor, "_run_child", mux)
+    monkeypatch.setattr(censor, "_restore_native_freeform_tags", lambda *_args: [])
 
 
 def test_fake_pipeline_reports_all_metadata_mismatches_without_leaking_values(
@@ -413,6 +415,136 @@ def test_nero_chapters_refuse_overlong_titles(tmp_path: Path) -> None:
         censor._append_nero_chapters(
             path, [{"start_time": 0, "tags": {"title": "x" * 256}}]
         )
+
+
+def _mp4_atom(kind: bytes, payload: bytes) -> bytes:
+    return (len(payload) + 8).to_bytes(4, "big") + kind + payload
+
+
+def _freeform_atom(name: str, value: str) -> bytes:
+    return _mp4_atom(
+        b"----",
+        _mp4_atom(b"mean", b"\x00\x00\x00\x00com.apple.iTunes")
+        + _mp4_atom(b"name", b"\x00\x00\x00\x00" + name.encode("utf-8"))
+        + _mp4_atom(
+            b"data", b"\x00\x00\x00\x01\x00\x00\x00\x00" + value.encode("utf-8")
+        ),
+    )
+
+
+def _metadata_moov(ilst_atoms: list[bytes]) -> bytes:
+    ilst = _mp4_atom(b"ilst", b"".join(ilst_atoms))
+    meta = _mp4_atom(b"meta", b"\x00\x00\x00\x00" + ilst)
+    udta = _mp4_atom(b"udta", meta + _mp4_atom(b"chpl", b"existing chapter"))
+    return _mp4_atom(b"moov", _mp4_atom(b"mvhd", b"header") + udta)
+
+
+def _freeform_atoms(moov: bytes) -> dict[str, list[bytes]]:
+    moov_children = censor._native_boxes(moov[8:], context="test moov")
+    udta = next(raw for kind, raw in moov_children if kind == b"udta")
+    udta_children = censor._native_boxes(udta[8:], context="test udta")
+    meta = next(raw for kind, raw in udta_children if kind == b"meta")
+    meta_children = censor._native_boxes(meta[12:], context="test meta")
+    ilst = next(raw for kind, raw in meta_children if kind == b"ilst")
+    result: dict[str, list[bytes]] = {}
+    for kind, raw in censor._native_boxes(ilst[8:], context="test ilst"):
+        if kind == b"----":
+            result.setdefault(censor._freeform_name(raw), []).append(raw)
+    return result
+
+
+def _write_native_mp4(path: Path, moov: bytes) -> None:
+    path.write_bytes(_mp4_atom(b"ftyp", b"isom") + _mp4_atom(b"mdat", b"audio") + moov)
+
+
+def test_native_freeform_restore_appends_exact_source_atoms_and_skips_duplicates(
+    tmp_path: Path,
+) -> None:
+    exact = _freeform_atom("AUDIBLE_ASIN", "℗ identifier e\u0301")
+    publisher = _freeform_atom("PUBLISHER", "Publisher")
+    source = tmp_path / "source.m4b"
+    output = tmp_path / "output.m4b"
+    _write_native_mp4(source, _metadata_moov([exact, publisher]))
+    existing_duplicate = _freeform_atom("audible_asin", "muxer version")
+    _write_native_mp4(output, _metadata_moov([existing_duplicate]))
+
+    restored = censor._restore_native_freeform_tags(source, output, {})
+
+    final_offset, final_moov = censor._native_read_moov(output, output=True)
+    final_atoms = _freeform_atoms(final_moov)
+    assert final_offset + len(final_moov) == output.stat().st_size
+    assert restored == [("PUBLISHER", publisher)]
+    assert final_atoms["audible_asin"] == [existing_duplicate]
+    assert final_atoms["PUBLISHER"] == [publisher]
+    assert b"chpl" in final_moov
+    assert sum(size for _kind, _offset, size in censor._native_top_level(output)) == (
+        output.stat().st_size
+    )
+
+
+def test_native_freeform_restore_rebuilds_override_data_as_utf8(tmp_path: Path) -> None:
+    source_atom = _freeform_atom("AUDIBLE_ASIN", "source value")
+    source, output = tmp_path / "source.m4b", tmp_path / "output.m4b"
+    _write_native_mp4(source, _metadata_moov([source_atom]))
+    _write_native_mp4(output, _metadata_moov([]))
+
+    censor._restore_native_freeform_tags(
+        source, output, {"audible_asin": "replacement ℗ e\u0301"}
+    )
+
+    _offset, final_moov = censor._native_read_moov(output, output=True)
+    final_atom = _freeform_atoms(final_moov)["AUDIBLE_ASIN"][0]
+    children = censor._native_boxes(final_atom[8:], context="test freeform")
+    data = next(raw for kind, raw in children if kind == b"data")
+    assert data[8:16] == b"\x00\x00\x00\x01\x00\x00\x00\x00"
+    assert data[16:].decode("utf-8") == "replacement ℗ e\u0301"
+
+
+def test_native_freeform_restore_refuses_missing_ilst_and_moov_not_last(
+    tmp_path: Path,
+) -> None:
+    source, output = tmp_path / "source.m4b", tmp_path / "output.m4b"
+    source_moov = _metadata_moov([_freeform_atom("PUBLISHER", "Publisher")])
+    _write_native_mp4(source, source_moov)
+    missing_ilst = _mp4_atom(
+        b"moov",
+        _mp4_atom(b"mvhd", b"header")
+        + _mp4_atom(b"udta", _mp4_atom(b"meta", b"\x00\x00\x00\x00")),
+    )
+    _write_native_mp4(output, missing_ilst)
+    with pytest.raises(RuntimeError, match="meta must contain exactly one ilst"):
+        censor._restore_native_freeform_tags(source, output, {})
+
+    output.write_bytes(
+        _mp4_atom(b"ftyp", b"isom") + source_moov + _mp4_atom(b"mdat", b"audio")
+    )
+    with pytest.raises(RuntimeError, match="final moov"):
+        censor._restore_native_freeform_tags(source, output, {})
+
+
+def test_native_freeform_restore_refuses_oversized_and_extended_size_boxes(
+    tmp_path: Path,
+) -> None:
+    source, output = tmp_path / "source.m4b", tmp_path / "output.m4b"
+    _write_native_mp4(output, _metadata_moov([]))
+    oversized_size = MOOV_LIMIT + 1
+    with source.open("wb") as stream:
+        stream.write(_mp4_atom(b"ftyp", b"isom"))
+        stream.write(_mp4_atom(b"mdat", b"audio"))
+        stream.write(oversized_size.to_bytes(4, "big") + b"moov")
+        stream.truncate(oversized_size + 25)
+    with pytest.raises(RuntimeError, match="moov exceeds"):
+        censor._restore_native_freeform_tags(source, output, {})
+
+    source.write_bytes(
+        _mp4_atom(b"ftyp", b"isom")
+        + (1).to_bytes(4, "big")
+        + b"mdat"
+        + (16).to_bytes(8, "big")
+        + b"12345678"
+    )
+    with pytest.raises(RuntimeError, match="extended 64-bit"):
+        censor._restore_native_freeform_tags(source, output, {})
 
 
 def test_mux_stderr_is_failure_even_when_ffmpeg_exits_zero(
