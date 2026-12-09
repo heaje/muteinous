@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
+import io
 import json
 import subprocess
 import sys
@@ -34,6 +36,14 @@ def run(ffmpeg: Path) -> int:
         output_dir.mkdir()
         report_dir.mkdir()
         source = source_dir / "synthetic.m4b"
+        metadata = root / "chapters.ffmeta"
+        metadata.write_text(
+            ";FFMETADATA1\n"
+            "[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=15000\ntitle=Opening\n"
+            "[CHAPTER]\nTIMEBASE=1/1000\nSTART=15000\nEND=30000\ntitle=Ending\n",
+            encoding="utf-8",
+        )
+        cover = root / "cover.jpg"
         _run(
             [
                 str(ffmpeg),
@@ -43,11 +53,50 @@ def run(ffmpeg: Path) -> int:
                 "-f",
                 "lavfi",
                 "-i",
-                "sine=frequency=440:sample_rate=44100:duration=12",
+                "color=c=red:s=32x32:d=0.1",
+                "-frames:v",
+                "1",
+                "-c:v",
+                "mjpeg",
+                "-q:v",
+                "2",
+                str(cover),
+            ]
+        )
+        _run(
+            [
+                str(ffmpeg),
+                "-nostdin",
+                "-v",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=frequency=440:sample_rate=44100:duration=30",
+                "-f",
+                "ffmetadata",
+                "-i",
+                str(metadata),
+                "-i",
+                str(cover),
+                "-map",
+                "0:a:0",
+                "-map",
+                "2:v:0",
+                "-map_metadata",
+                "1",
+                "-map_chapters",
+                "1",
                 "-c:a",
                 "aac",
                 "-b:a",
                 "128k",
+                "-c:v",
+                "copy",
+                "-disposition:v:0",
+                "attached_pic",
+                "-video_track_timescale",
+                "90000",
                 "-f",
                 "ipod",
                 str(source),
@@ -103,10 +152,45 @@ include = ["profanity:*"]
             before_ms=80,
             after_ms=80,
             fade_ms=8,
-            dry_run=False,
+            dry_run=True,
         )
-        if censor._run(args) != 0:
-            raise RuntimeError("synthetic censor failed")
+        with contextlib.redirect_stdout(io.StringIO()):
+            if censor._run(args) != 0:
+                raise RuntimeError("synthetic edit fixture generation failed")
+        _run(
+            [
+                str(ffmpeg),
+                "-nostdin",
+                "-v",
+                "error",
+                "-y",
+                "-i",
+                str(source),
+                "-map",
+                "0:a:0",
+                "-map",
+                "0:v?",
+                "-map_metadata",
+                "0",
+                "-map_chapters",
+                "0",
+                "-af",
+                "volume=0:enable='between(t,5.92,6.48)'",
+                "-c:a",
+                "aac",
+                "-b:a",
+                "128k",
+                "-c:v",
+                "copy",
+                "-disposition:v:0",
+                "attached_pic",
+                "-video_track_timescale",
+                "90000",
+                "-f",
+                "ipod",
+                str(output_dir / "synthetic (Censored).m4b"),
+            ]
+        )
         result = verify._run(
             argparse.Namespace(
                 ffmpeg=ffmpeg,
@@ -127,9 +211,23 @@ include = ["profanity:*"]
         failures = [
             item["label"] for item in report["checks"] if item["status"] == "FAIL"
         ]
-        print("PASS: synthetic verification generated reports")
+        by_label = {item["label"]: item for item in report["checks"]}
+        for required in (
+            "attached cover bytes sha256",
+            "chapter count",
+            "chapter seek comparisons",
+            "decoded frame count",
+            "alignment probe lag samples",
+        ):
+            if required not in by_label or by_label[required]["status"] != "PASS":
+                failures.append(f"required fixture check: {required}")
+        if by_label["decoded frame count"]["value"]["source"] < 3 * 65536:
+            failures.append("fixture did not span several decode blocks")
+        for item in report["checks"]:
+            print(f"{item['status']}: {item['label']}")
+            if item["label"] == "chapter seek comparisons":
+                print(f"INFO: chapter seek details: {item['value']}")
         print("INFO: retranscription skipped for speech-less synthetic fixture")
-        print(f"INFO: recorded {len(report['checks'])} checks")
         for label in failures:
             print(f"FAIL: {label}")
         return 1 if result == 4 else 0
@@ -142,7 +240,7 @@ def main() -> int:
     try:
         return run(args.ffmpeg)
     except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
-        print(f"FAIL: synthetic verification: {type(error).__name__}")
+        print(f"FAIL: synthetic verification: {type(error).__name__}: {error}")
         return 1
 
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import difflib
 import hashlib
 import json
 import math
@@ -10,7 +11,7 @@ import os
 import random
 import subprocess
 import sys
-import tempfile
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable, cast
 
@@ -19,7 +20,6 @@ import numpy as np
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from experiments.audiobook_filter import analyze
 from experiments.audiobook_filter.wordmatch import find_matches, load_wordlist
 
 
@@ -63,14 +63,20 @@ def _probe(ffmpeg: Path, path: Path) -> dict[str, Any]:
 
 
 def _decode_command(
-    ffmpeg: Path, source: Path, rate: int, channels: int, start: float | None = None
+    ffmpeg: Path,
+    source: Path,
+    rate: int,
+    channels: int,
+    start: float | None = None,
+    duration: float | None = None,
 ) -> list[str]:
     command = [str(ffmpeg), "-nostdin", "-v", "error", "-xerror"]
+    command += ["-i", str(source)]
     if start is not None:
         command += ["-ss", f"{start:.9f}"]
+    if duration is not None:
+        command += ["-t", f"{duration:.9f}"]
     return command + [
-        "-i",
-        str(source),
         "-map",
         "0:a:0",
         "-f",
@@ -105,6 +111,250 @@ def _blocks(
         if process.poll() is None:
             process.kill()
             process.wait()
+
+
+def _sequential_slice(
+    ffmpeg: Path, source: Path, rate: int, channels: int, start_frame: int, count: int
+) -> np.ndarray:
+    output: list[np.ndarray] = []
+    cursor = 0
+    for block in _blocks(ffmpeg, source, rate, channels):
+        end = cursor + len(block)
+        lo, hi = max(cursor, start_frame), min(end, start_frame + count)
+        if hi > lo:
+            output.append(block[lo - cursor : hi - cursor].copy())
+        cursor = end
+        if cursor >= start_frame + count:
+            break
+    return (
+        np.concatenate(output) if output else np.empty((0, channels), dtype=np.float32)
+    )
+
+
+@dataclass
+class StreamStats:
+    frames_source: int = 0
+    frames_output: int = 0
+    core_peaks: list[float] = field(default_factory=list)
+    signal_energy: float = 0.0
+    error_energy: float = 0.0
+    max_abs_error: float = 0.0
+    chapter_signal: list[float] = field(default_factory=list)
+    chapter_error: list[float] = field(default_factory=list)
+    lags: list[int] = field(default_factory=list)
+
+
+def compare_streams(
+    source_blocks: Iterable[np.ndarray],
+    output_blocks: Iterable[np.ndarray],
+    rate: int,
+    channels: int,
+    regions: list[dict[str, Any]],
+    chapters: list[dict[str, Any]],
+    block_frames: int = 65536,
+    duration_frames: int | None = None,
+) -> StreamStats:
+    """Compare synchronized bounded blocks, retaining only state and 20 probes."""
+    stats = StreamStats(
+        core_peaks=[0.0] * len(regions),
+        chapter_signal=[0.0] * len(chapters),
+        chapter_error=[0.0] * len(chapters),
+    )
+    source_iter, output_iter = iter(source_blocks), iter(output_blocks)
+    pending_source = np.empty((0, channels), dtype=np.float32)
+    pending_output = np.empty((0, channels), dtype=np.float32)
+    source_done = output_done = False
+    duration_frames = duration_frames or (
+        round(float(chapters[-1]["end_time"]) * rate) if chapters else 0
+    )
+    probe_starts = np.linspace(0, max(0, duration_frames - rate), 20, dtype=int)
+    probes: list[tuple[int, tuple[list[np.ndarray], list[np.ndarray]]]] = [
+        (int(start), ([], [])) for start in probe_starts
+    ]
+    absolute = 0
+    guard_frames = round(rate * 0.05)
+    while not (
+        source_done
+        and output_done
+        and not len(pending_source)
+        and not len(pending_output)
+    ):
+        if len(pending_source) < block_frames and not source_done:
+            try:
+                pending_source = np.concatenate((pending_source, next(source_iter)))
+            except StopIteration:
+                source_done = True
+        if len(pending_output) < block_frames and not output_done:
+            try:
+                pending_output = np.concatenate((pending_output, next(output_iter)))
+            except StopIteration:
+                output_done = True
+        count = min(block_frames, len(pending_source), len(pending_output))
+        if not count:
+            if len(pending_source):
+                stats.frames_source += len(pending_source)
+                pending_source = np.empty((0, channels), dtype=np.float32)
+            if len(pending_output):
+                stats.frames_output += len(pending_output)
+                pending_output = np.empty((0, channels), dtype=np.float32)
+            continue
+        src = pending_source[:count]
+        dst = pending_output[:count]
+        pending_source, pending_output = pending_source[count:], pending_output[count:]
+        stats.frames_source += count
+        stats.frames_output += count
+        for index, region in enumerate(regions):
+            lo = max(0, math.floor(float(region["core_start_s"]) * rate) - absolute)
+            hi = min(count, math.ceil(float(region["core_end_s"]) * rate) - absolute)
+            if hi > lo:
+                stats.core_peaks[index] = max(
+                    stats.core_peaks[index], float(np.max(np.abs(dst[lo:hi])))
+                )
+        frame_positions = np.arange(absolute, absolute + count)
+        outside = np.ones(count, dtype=bool)
+        for region in regions:
+            lo = math.floor(float(region["padded_start_s"]) * rate) - guard_frames
+            hi = math.ceil(float(region["padded_end_s"]) * rate) + guard_frames
+            outside &= (frame_positions < lo) | (frame_positions >= hi)
+        err = src.astype(np.float64) - dst.astype(np.float64)
+        for i, chapter in enumerate(chapters):
+            chapter_start, chapter_end = (
+                float(chapter["start_time"]) * rate,
+                float(chapter["end_time"]) * rate,
+            )
+            selected = (
+                outside
+                & (frame_positions >= chapter_start)
+                & (frame_positions < chapter_end)
+            )
+            stats.chapter_signal[i] += float(
+                np.sum(src[selected].astype(np.float64) ** 2)
+            )
+            stats.chapter_error[i] += float(np.sum(err[selected] ** 2))
+        stats.signal_energy += float(np.sum(src[outside].astype(np.float64) ** 2))
+        stats.error_energy += float(np.sum(err[outside] ** 2))
+        if outside.any():
+            stats.max_abs_error = max(
+                stats.max_abs_error, float(np.max(np.abs(err[outside])))
+            )
+        for start, captured in probes:
+            lo, hi = max(0, start - absolute), min(count, start + rate - absolute)
+            if hi > lo:
+                captured[0].append(src[lo:hi].copy())
+                captured[1].append(dst[lo:hi].copy())
+        absolute += count
+    for _, (src_parts, dst_parts) in probes:
+        if sum(len(part) for part in src_parts) < rate:
+            continue
+        x, y = np.concatenate(src_parts)[:rate], np.concatenate(dst_parts)[:rate]
+        corr = [
+            float(np.sum(x[1:] * y[:-1])),
+            float(np.sum(x * y)),
+            float(np.sum(x[:-1] * y[1:])),
+        ]
+        stats.lags.append(max(range(-1, 2), key=lambda lag: corr[lag + 1]))
+    return stats
+
+
+def snr_from_energies(signal: float, error: float) -> float:
+    if error == 0:
+        return math.inf
+    if signal == 0:
+        return -math.inf
+    return 10 * math.log10(signal / error)
+
+
+def render_summary(records: list[dict[str, Any]]) -> str:
+    """Render only check states, labels and aggregate numeric values."""
+    return (
+        "# Verification summary\n\n"
+        + "\n".join(f"- {record['status']}: {record['label']}" for record in records)
+        + "\n"
+    )
+
+
+def render_stdout_summary(records: list[dict[str, Any]]) -> str:
+    counts = {
+        status: sum(record["status"] == status for record in records)
+        for status in ("PASS", "FAIL", "INFO")
+    }
+    return (
+        f"Verification checks: {len(records)}; "
+        f"PASS={counts['PASS']} FAIL={counts['FAIL']} INFO={counts['INFO']}"
+    )
+
+
+def retranscription_metrics(
+    matches: list[Any],
+    output_words: list[dict[str, Any]],
+    source_words: list[dict[str, Any]],
+    regions: list[dict[str, Any]],
+) -> dict[str, float]:
+    spans = []
+    for match in matches:
+        matched_words = output_words[match.token_range[0] : match.token_range[1] + 1]
+        start = next(
+            (
+                word.get("start_s")
+                for word in matched_words
+                if word.get("start_s") is not None
+            ),
+            None,
+        )
+        end = next(
+            (
+                word.get("end_s")
+                for word in reversed(matched_words)
+                if word.get("end_s") is not None
+            ),
+            None,
+        )
+        if start is not None and end is not None:
+            spans.append((float(start), float(end)))
+    padded_total = 0.0
+    matched_total = 0.0
+    for region in regions:
+        lo, hi = float(region["padded_start_s"]), float(region["padded_end_s"])
+        padded_total += max(0.0, hi - lo)
+        overlaps = sorted(
+            (max(lo, start), min(hi, end))
+            for start, end in spans
+            if min(hi, end) > max(lo, start)
+        )
+        merged: list[tuple[float, float]] = []
+        for start, end in overlaps:
+            if merged and start <= merged[-1][1]:
+                merged[-1] = (merged[-1][0], max(merged[-1][1], end))
+            else:
+                merged.append((start, end))
+        matched_total += sum(end - start for start, end in merged)
+    outside_words = [
+        str(word.get("text", ""))
+        for word in source_words
+        if word.get("start_s") is not None
+        and not any(
+            float(region["start_s"]) <= float(word["start_s"]) <= float(region["end_s"])
+            for region in regions
+        )
+    ]
+    output_text = [str(word.get("text", "")) for word in output_words]
+    matcher = difflib.SequenceMatcher(a=outside_words, b=output_text, autojunk=False)
+    disappeared = sum(
+        i2 - i1
+        for tag, i1, i2, _, _ in matcher.get_opcodes()
+        if tag in ("delete", "replace")
+    )
+    return {
+        "fraction_padded_time_with_target": (
+            min(1.0, matched_total / padded_total) if padded_total else 0.0
+        ),
+        "output_to_source_word_count_ratio": (
+            len(output_words) / len(source_words) if source_words else 0.0
+        ),
+        "outside_edit_words_disappeared_ratio": (
+            disappeared / len(outside_words) if outside_words else 0.0
+        ),
+    }
 
 
 def snr_db(source: np.ndarray, output: np.ndarray) -> float | None:
@@ -200,6 +450,8 @@ def _run(args: argparse.Namespace) -> int:
         edit_data["regions"],
         edit_data["params"],
     )
+    if params.get("preset") != args.preset:
+        raise ValueError("requested preset differs from edits.json")
     source_stat = source.stat()
     source_before = {
         "sha256": _hash(source),
@@ -299,8 +551,14 @@ def _run(args: argparse.Namespace) -> int:
     preserved = [
         k for k in src_tags.keys() | dst_tags.keys() if k.casefold() not in descriptive
     ]
-    tags_ok = not only_one and all(
-        src_tags.get(k) == dst_tags.get(k) for k in preserved
+    tags_ok = (
+        not only_one
+        and all(src_tags.get(k) == dst_tags.get(k) for k in preserved)
+        and all(
+            k.casefold() in descriptive
+            and tag_mask_only(src_tags.get(k), dst_tags.get(k))
+            for k in differing
+        )
     )
     records.append(
         _result(
@@ -309,6 +567,81 @@ def _run(args: argparse.Namespace) -> int:
             {"differing_names": differing, "only_one_side": only_one},
         )
     )
+    cover_streams = [
+        s
+        for s in source_info.get("streams", [])
+        if s.get("disposition", {}).get("attached_pic")
+    ]
+    output_covers = [
+        s
+        for s in output_info.get("streams", [])
+        if s.get("disposition", {}).get("attached_pic")
+    ]
+    if cover_streams and output_covers:
+        try:
+            source_cover_index = next(
+                i
+                for i, stream in enumerate(source_info["streams"])
+                if stream.get("disposition", {}).get("attached_pic")
+            )
+            output_cover_index = next(
+                i
+                for i, stream in enumerate(output_info["streams"])
+                if stream.get("disposition", {}).get("attached_pic")
+            )
+            source_cover = _capture(
+                [
+                    str(ffmpeg),
+                    "-nostdin",
+                    "-v",
+                    "error",
+                    "-i",
+                    str(source),
+                    "-map",
+                    f"0:{source_cover_index}",
+                    "-c",
+                    "copy",
+                    "-f",
+                    "image2pipe",
+                    "-",
+                ]
+            )
+            output_cover = _capture(
+                [
+                    str(ffmpeg),
+                    "-nostdin",
+                    "-v",
+                    "error",
+                    "-i",
+                    str(output),
+                    "-map",
+                    f"0:{output_cover_index}",
+                    "-c",
+                    "copy",
+                    "-f",
+                    "image2pipe",
+                    "-",
+                ]
+            )
+            cover_value = {
+                "source_sha256": hashlib.sha256(source_cover).hexdigest(),
+                "output_sha256": hashlib.sha256(output_cover).hexdigest(),
+            }
+            records.append(
+                _result(
+                    "attached cover bytes sha256",
+                    cover_value["source_sha256"] == cover_value["output_sha256"],
+                    cover_value,
+                )
+            )
+        except RuntimeError:
+            records.append(
+                _result("attached cover bytes sha256", None, "extraction failed")
+            )
+    else:
+        records.append(
+            _result("attached cover bytes sha256", None, "cover unavailable")
+        )
     listen = out_dir / "listen"
     listen.mkdir(exist_ok=True)
     selected = list(range(len(edits)))
@@ -329,6 +662,13 @@ def _run(args: argparse.Namespace) -> int:
             )[:3]
         )
     )
+    chapter_edit_indices: dict[str, list[int]] = {}
+    for i, edit in enumerate(edits):
+        chapter_edit_indices.setdefault(
+            str(edit.get("chapter_title") or ""), []
+        ).append(i)
+    for chapter_indices in chapter_edit_indices.values():
+        selected = sorted(set(selected) | set(chapter_indices[:2]))
     wordlist = load_wordlist(args.wordlist, args.preset)
     strict = load_wordlist(args.wordlist, "strict")
     tokens = [str(word.get("text", "")) for word in words_data["words"]]
@@ -388,13 +728,19 @@ def _run(args: argparse.Namespace) -> int:
         _result("private listening kit", None, {"edit_pairs": len(listen_rows)})
     )
     # Five unedited controls are sampled from gaps outside all padded regions.
-    gaps = []
-    cursor = 0.0
-    for region in regions:
-        if float(region["padded_start_s"]) - cursor >= 8:
-            gaps.append(cursor)
-        cursor = max(cursor, float(region["padded_end_s"]))
-    controls = gaps[:5]
+    total_duration = float(params["duration_seconds"])
+    controls = []
+    candidate_starts = np.linspace(0, max(0.0, total_duration - 8.0), 200)
+    for candidate in candidate_starts:
+        start = float(candidate)
+        if all(
+            start + 8.0 <= float(region["padded_start_s"]) - 0.05
+            or start >= float(region["padded_end_s"]) + 0.05
+            for region in regions
+        ):
+            controls.append(start)
+            if len(controls) == 5:
+                break
     for i, start in enumerate(controls):
         for label, media in (("original", source), ("censored", output)):
             _capture(
@@ -419,149 +765,118 @@ def _run(args: argparse.Namespace) -> int:
                     str(listen / f"control-{i + 1:02d}-{label}.wav"),
                 ]
             )
-    records.append(_result("control listening pairs", None, {"pairs": len(controls)}))
-    # Bounded decoding: retain sample arrays in a local temporary memmap to support probes/SNR.
-    tmp = tempfile.TemporaryDirectory(prefix="audiobook-verify-", dir=out_dir)
-    try:
-        src_chunks = list(_blocks(ffmpeg, source, rate, channels))
-        dst_chunks = list(_blocks(ffmpeg, output, rate, channels))
-        src = (
-            np.concatenate(src_chunks)
-            if src_chunks
-            else np.empty((0, channels), dtype=np.float32)
+    records.append(
+        _result("control listening pairs", len(controls) == 5, {"pairs": len(controls)})
+    )
+    source_duration_frames = round(float(source_audio["duration"]) * rate)
+    stats = compare_streams(
+        _blocks(ffmpeg, source, rate, channels),
+        _blocks(ffmpeg, output, rate, channels),
+        rate,
+        channels,
+        regions,
+        src_chapters,
+        duration_frames=source_duration_frames,
+    )
+    records.append(
+        _result(
+            "decoded frame count",
+            abs(stats.frames_source - stats.frames_output) <= 2048,
+            {"source": stats.frames_source, "output": stats.frames_output},
         )
-        dst = (
-            np.concatenate(dst_chunks)
-            if dst_chunks
-            else np.empty((0, channels), dtype=np.float32)
+    )
+    records.append(
+        _result(
+            "edit cores peak <= 0.003 (provisional)",
+            max(stats.core_peaks, default=0) <= 0.003,
+            {
+                "threshold_provisional_not_standard": True,
+                "max": max(stats.core_peaks, default=0),
+                "worst_five_region_indices": sorted(
+                    range(len(stats.core_peaks)),
+                    key=lambda i: stats.core_peaks[i],
+                    reverse=True,
+                )[:5],
+            },
         )
-        count = min(len(src), len(dst))
-        records.append(
-            _result(
-                "decoded frame count",
-                abs(len(src) - len(dst)) <= 2048,
-                {"source": len(src), "output": len(dst)},
-            )
+    )
+    records.append(
+        _result(
+            "outside-region SNR (lossy; no threshold)",
+            None,
+            {
+                "overall_db": snr_from_energies(
+                    stats.signal_energy, stats.error_energy
+                ),
+                "max_abs_error": stats.max_abs_error,
+            },
         )
-        core_peaks = []
-        for index, region in enumerate(regions):
-            lo = max(0, math.floor(float(region["core_start_s"]) * rate))
-            hi = min(len(dst), math.ceil(float(region["core_end_s"]) * rate))
-            peak = float(np.max(np.abs(dst[lo:hi]))) if hi > lo else 0.0
-            core_peaks.append({"region_index": index, "peak": peak})
-        records.append(
-            _result(
-                "edit cores peak <= 0.003 (provisional)",
-                max((x["peak"] for x in core_peaks), default=0) <= 0.003,
-                {
-                    "threshold_provisional_not_standard": True,
-                    "max": max((x["peak"] for x in core_peaks), default=0),
-                    "worst_five_region_indices": [
-                        x["region_index"]
-                        for x in sorted(
-                            core_peaks, key=lambda x: x["peak"], reverse=True
-                        )[:5]
-                    ],
-                },
-            )
-        )
-        outside = masked_outside(count, rate, regions)
-        records.append(
-            _result(
-                "outside-region SNR (lossy; no threshold)",
-                None,
-                {
-                    "overall_db": snr_db(src[:count][outside], dst[:count][outside]),
-                    "max_abs_error": float(
-                        np.max(np.abs(src[:count][outside] - dst[:count][outside]))
-                    )
-                    if outside.any()
-                    else 0.0,
-                },
-            )
-        )
-        chapter_snr = {}
-        for i, chapter in enumerate(src_chapters):
-            start, end = (
-                int(float(chapter["start_time"]) * rate),
-                int(float(chapter["end_time"]) * rate),
-            )
-            select = outside & (np.arange(count) >= start) & (np.arange(count) < end)
-            chapter_snr[str(i)] = snr_db(src[:count][select], dst[:count][select])
-        records.append(
-            _result(
-                "per-chapter outside-region SNR (lossy; no threshold)",
-                None,
-                chapter_snr,
-            )
-        )
-        lags = []
-        for at in np.linspace(0, max(0, count - rate), 20, dtype=int):
-            size = rate
-            x, y = src[at : at + size], dst[at : at + size]
-            corr = [
-                float(np.sum(x[1:] * y[:-1])),
-                float(np.sum(x * y)),
-                float(np.sum(x[:-1] * y[1:])),
-            ]
-            lags.append(max(range(-1, 2), key=lambda lag: corr[lag + 1]))
-        records.append(
-            _result(
-                "alignment probe lag samples",
-                all(abs(x) <= 1 for x in lags) and len(lags) == 20,
-                lags,
-            )
-        )
-        seeks = []
-        for chapter in dst_chapters:
-            at = float(chapter["start_time"]) + args.seek_seconds
-            seeked = np.frombuffer(
-                _capture(_decode_command(ffmpeg, output, rate, channels, at)),
-                dtype="<f4",
-            )
-            offset = round(at * rate)
-            reference = dst[offset : offset + len(seeked) // channels].reshape(-1)
-            seeks.append(seek_comparison(reference, seeked[: len(reference)]))
-        records.append(
-            _result(
-                "chapter seek comparisons",
-                all(x["max_abs_error"] <= 1e-3 for x in seeks),
-                seeks,
-            )
-        )
-        rng = random.Random(0)
-        for region_index in rng.sample(range(len(regions)), min(5, len(regions))):
-            region = regions[region_index]
-            seek_at = (float(region["core_start_s"]) + float(region["core_end_s"])) / 2
-            seeked = np.frombuffer(
-                _capture(_decode_command(ffmpeg, output, rate, channels, seek_at)),
-                dtype="<f4",
-            )
-            core_samples = max(
-                1, math.floor((float(region["core_end_s"]) - seek_at) * rate)
-            )
-            sample_count = min(core_samples, len(seeked))
-            records.append(
-                _result(
-                    "seeked core peak",
-                    float(np.max(np.abs(seeked[: sample_count * channels]))) <= 0.003
-                    if len(seeked)
-                    else True,
-                    {
-                        "region_index": region_index,
-                        "peak": float(np.max(np.abs(seeked[: sample_count * channels])))
-                        if len(seeked)
-                        else 0.0,
-                    },
+    )
+    records.append(
+        _result(
+            "per-chapter outside-region SNR (lossy; no threshold)",
+            None,
+            {
+                str(index): snr_from_energies(signal, error)
+                for index, (signal, error) in enumerate(
+                    zip(stats.chapter_signal, stats.chapter_error, strict=True)
                 )
+            },
+        )
+    )
+    records.append(
+        _result(
+            "alignment probe lag samples",
+            len(stats.lags) == 20 and all(abs(lag) <= 1 for lag in stats.lags),
+            stats.lags,
+        )
+    )
+    seeks = []
+    for chapter in dst_chapters:
+        at = float(chapter["start_time"]) + args.seek_seconds
+        seeked = np.frombuffer(
+            _capture(_decode_command(ffmpeg, output, rate, channels, at, 1.0)),
+            dtype="<f4",
+        ).reshape(-1, channels)
+        sample_count = min(rate, len(seeked))
+        sequential = _sequential_slice(
+            ffmpeg, output, rate, channels, round(at * rate), sample_count
+        )
+        seeks.append(seek_comparison(sequential, seeked[:sample_count]))
+    records.append(
+        _result(
+            "chapter seek comparisons",
+            all(x["max_abs_error"] <= 1e-3 for x in seeks),
+            seeks,
+        )
+    )
+    rng = random.Random(0)
+    for region_index in rng.sample(range(len(regions)), min(5, len(regions))):
+        region = regions[region_index]
+        seek_at = (float(region["core_start_s"]) + float(region["core_end_s"])) / 2
+        seeked = np.frombuffer(
+            _capture(_decode_command(ffmpeg, output, rate, channels, seek_at, 1.0)),
+            dtype="<f4",
+        ).reshape(-1, channels)
+        core_samples = max(
+            1, math.floor((float(region["core_end_s"]) - seek_at) * rate)
+        )
+        sample_count = min(core_samples, len(seeked))
+        peak = float(np.max(np.abs(seeked[:sample_count]))) if sample_count else 0.0
+        records.append(
+            _result(
+                "seeked core peak",
+                peak <= 0.003,
+                {
+                    "region_index": region_index,
+                    "peak": peak,
+                },
             )
-    finally:
-        tmp.cleanup()
+        )
     if args.skip_retranscribe:
         records.append(_result("retranscription", None, "skipped"))
     else:
         retranscribe = out_dir / "retranscribe"
-        analyze.main  # reuse the analysis module contract; CLI execution is delegated below.
         command = [
             sys.executable,
             str(Path(__file__).with_name("analyze.py")),
@@ -576,7 +891,9 @@ def _run(args: argparse.Namespace) -> int:
             "--mode",
             "full",
         ]
-        if subprocess.run(command, check=False).returncode:
+        if subprocess.run(
+            command, check=False, capture_output=True, text=True
+        ).returncode:
             records.append(_result("retranscription", False))
         else:
             transcribed = json.loads(
@@ -586,19 +903,63 @@ def _run(args: argparse.Namespace) -> int:
             matches = find_matches(
                 [str(x.get("text", "")) for x in transcribed["words"]], wordlist
             )
-            remaining = [
-                {
-                    "start_s": transcribed["words"][m.token_range[0]].get("start_s"),
-                    "end_s": transcribed["words"][m.token_range[1]].get("end_s"),
-                    "surface": m.surface,
-                }
-                for m in matches
-            ]
+            remaining = []
+            for match in matches:
+                matched_words = transcribed["words"][
+                    match.token_range[0] : match.token_range[1] + 1
+                ]
+                match_start = next(
+                    (
+                        word.get("start_s")
+                        for word in matched_words
+                        if word.get("start_s") is not None
+                    ),
+                    None,
+                )
+                match_end = next(
+                    (
+                        word.get("end_s")
+                        for word in reversed(matched_words)
+                        if word.get("end_s") is not None
+                    ),
+                    None,
+                )
+                remaining.append(
+                    {
+                        "start_s": match_start,
+                        "end_s": match_end,
+                        "surface": match.surface,
+                    }
+                )
             (out_dir / "retranscribe_remaining.json").write_text(
                 json.dumps(remaining, indent=2), encoding="utf-8"
             )
             records.append(
                 _result("remaining target matches", len(matches) == 0, len(matches))
+            )
+            metrics = retranscription_metrics(
+                matches, transcribed["words"], words_data["words"], regions
+            )
+            records.append(
+                _result(
+                    "fraction of padded edit time with recognized target",
+                    None,
+                    metrics["fraction_padded_time_with_target"],
+                )
+            )
+            records.append(
+                _result(
+                    "transcript collateral ratios",
+                    None,
+                    {
+                        "output_to_source_word_count_ratio": metrics[
+                            "output_to_source_word_count_ratio"
+                        ],
+                        "outside_edit_words_disappeared_ratio": metrics[
+                            "outside_edit_words_disappeared_ratio"
+                        ],
+                    },
+                )
             )
             records.append(
                 _result(
@@ -614,14 +975,10 @@ def _run(args: argparse.Namespace) -> int:
     (out_dir / "verify.json").write_text(
         json.dumps(summary, indent=2), encoding="utf-8"
     )
-    lines = [f"{item['status']}: {item['label']}" for item in records]
     (out_dir / "verify_summary.md").write_text(
-        "# Verification summary\n\n" + "\n".join(f"- {line}" for line in lines) + "\n",
-        encoding="utf-8",
+        render_summary(records), encoding="utf-8"
     )
-    print(
-        f"Verification checks: {len(records)}; PASS={sum(x['status'] == 'PASS' for x in records)} FAIL={sum(x['status'] == 'FAIL' for x in records)} INFO={sum(x['status'] == 'INFO' for x in records)}"
-    )
+    print(render_stdout_summary(records))
     return 4 if any(x["status"] == "FAIL" for x in records) else 0
 
 
