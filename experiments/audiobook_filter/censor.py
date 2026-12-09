@@ -185,7 +185,14 @@ def _probe(ffmpeg: Path, source: Path) -> dict[str, Any]:
         "json",
         str(source),
     ]
-    result = subprocess.run(command, check=True, capture_output=True, text=True)
+    result = subprocess.run(
+        command,
+        check=True,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="strict",
+    )
     return cast(dict[str, Any], json.loads(result.stdout))
 
 
@@ -371,7 +378,7 @@ def _run_child(command: list[str]) -> None:
     try:
         _stdout, stderr = proc.communicate()
         if proc.returncode or stderr:
-            detail = (stderr or b"")[:200].decode(errors="replace")
+            detail = (stderr or b"")[:200].decode("utf-8", errors="replace")
             raise RuntimeError(f"FFmpeg mux failed: {detail or 'nonzero exit status'}")
     except BaseException:
         if proc.poll() is None:
@@ -407,7 +414,7 @@ def _extract_cover(
         stderr=subprocess.PIPE,
     )
     if result.returncode:
-        detail = (result.stderr or b"")[:200].decode(errors="replace")
+        detail = (result.stderr or b"")[:200].decode("utf-8", errors="replace")
         raise RuntimeError(f"FFmpeg cover extraction failed: {detail}")
     if not destination.is_file() or destination.stat().st_size == 0:
         raise RuntimeError("FFmpeg cover extraction produced no image")
@@ -505,6 +512,16 @@ def _append_nero_chapters(path: Path, chapters: list[dict[str, Any]]) -> None:
 
 def _json(path: Path, value: object) -> None:
     path.write_text(json.dumps(value, ensure_ascii=True, indent=2), encoding="utf-8")
+
+
+def _ffmetadata_escape(value: str) -> str:
+    return (
+        value.replace("\\", "\\\\")
+        .replace("=", "\\=")
+        .replace(";", "\\;")
+        .replace("#", "\\#")
+        .replace("\n", "\\\n")
+    )
 
 
 def _run(args: argparse.Namespace) -> int:
@@ -742,6 +759,7 @@ def _run(args: argparse.Namespace) -> int:
         staging.with_name(f"{staging.name}.cover-{index}.jpg")
         for index in range(len(cover_streams))
     ]
+    metadata_path = staging.with_name(f"{staging.name}.metadata.ffmeta")
     command_lines: list[list[str]] = []
     stage_times: dict[str, float] = {}
     try:
@@ -768,6 +786,17 @@ def _run(args: argparse.Namespace) -> int:
         mux_command.extend(
             item for cover_path in cover_paths for item in ("-i", str(cover_path))
         )
+        final_source_tags = {
+            **info_json.get("format", {}).get("tags", {}),
+            **tag_overrides,
+        }
+        metadata_text = ";FFMETADATA1\n" + "".join(
+            f"{_ffmetadata_escape(str(key))}={_ffmetadata_escape(str(value))}\n"
+            for key, value in final_source_tags.items()
+        )
+        metadata_path.write_text(metadata_text, encoding="utf-8", newline="\n")
+        metadata_input = len(cover_paths) + 1
+        mux_command += ["-f", "ffmetadata", "-i", str(metadata_path)]
         mux_command += ["-map", "0:a:0"]
         for index in range(len(cover_paths)):
             mux_command += [
@@ -776,13 +805,14 @@ def _run(args: argparse.Namespace) -> int:
                 f"-disposition:v:{index}",
                 "attached_pic",
             ]
-        mux_command += ["-map_chapters", "-1", "-c", "copy"]
-        final_source_tags = {
-            **info_json.get("format", {}).get("tags", {}),
-            **tag_overrides,
-        }
-        for key, value in final_source_tags.items():
-            mux_command += ["-metadata", f"{key}={value}"]
+        mux_command += [
+            "-map_chapters",
+            "-1",
+            "-map_metadata",
+            str(metadata_input),
+            "-c",
+            "copy",
+        ]
         mux_command += ["-f", "ipod", str(staging.with_suffix(".mux.m4b"))]
         muxed = staging.with_suffix(".mux.m4b")
         stage_start = time.perf_counter()
@@ -892,6 +922,7 @@ def _run(args: argparse.Namespace) -> int:
         staging.with_suffix(".mux.m4b").unlink(missing_ok=True)
         for cover_path in cover_paths:
             cover_path.unlink(missing_ok=True)
+        metadata_path.unlink(missing_ok=True)
 
 
 def _peak_working_set() -> int | None:

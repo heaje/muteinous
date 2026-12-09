@@ -224,7 +224,14 @@ def _probe(ffmpeg: Path, book: Path) -> tuple[float, int, int, list[dict[str, An
     ]
     try:
         value = json.loads(
-            subprocess.run(command, check=True, capture_output=True, text=True).stdout
+            subprocess.run(
+                command,
+                check=True,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="strict",
+            ).stdout
         )
     except (OSError, subprocess.CalledProcessError, json.JSONDecodeError) as error:
         raise ValueError("ffprobe could not inspect the selected book") from error
@@ -290,7 +297,7 @@ def _decode(
         stderr = process.stderr.read() if process.stderr is not None else b""
         if process.wait() != 0:
             raise RuntimeError(
-                f"ffmpeg decode failed: {stderr[:200].decode(errors='replace')}"
+                f"ffmpeg decode failed: {stderr[:200].decode('utf-8', errors='replace')}"
             )
     finally:
         if process.poll() is None:

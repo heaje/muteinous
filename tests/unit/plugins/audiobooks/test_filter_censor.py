@@ -7,6 +7,7 @@ import copy
 import json
 import subprocess
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -61,6 +62,25 @@ def test_tag_masking_preserves_length_and_unselected_fields(wordlist: Wordlist) 
     assert masked == {"title": "Well, *****"}
     assert len(masked["title"]) == len("Well, hell!")
     assert changed == {"title": 1}
+
+
+def test_probe_decodes_ffprobe_json_as_strict_utf8(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    expected = "℗ © — ’ “ ” e\u0301"
+    payload = json.dumps({"format": {"tags": {"title": expected}}}).encode("utf-8")
+
+    def fake_run(_command: list[str], **kwargs: Any) -> SimpleNamespace:
+        assert kwargs["text"] is True
+        assert kwargs["encoding"] == "utf-8"
+        assert kwargs["errors"] == "strict"
+        return SimpleNamespace(
+            stdout=payload.decode(kwargs["encoding"], errors=kwargs["errors"])
+        )
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    result = censor._probe(tmp_path / "ffmpeg.exe", tmp_path / "book.m4b")
+    assert result["format"]["tags"]["title"] == expected
 
 
 def _arguments(tmp_path: Path, words: list[dict[str, Any]]) -> argparse.Namespace:

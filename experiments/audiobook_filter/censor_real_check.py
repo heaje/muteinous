@@ -100,7 +100,9 @@ def _fixture(ffmpeg: Path, directory: Path) -> tuple[Path, Path, Path]:
     source = directory / "synthetic.m4b"
     chapters.write_text(
         ";FFMETADATA1\n"
-        "title=hell Book\nartist=Unchanged Artist\ncomment=hell\n"
+        "title=hell Book\n"
+        "artist=Unchanged ℗ © — ’ “ ” e\u0301\n"
+        "comment=hell ℗ © — ’ “ ” e\u0301\n"
         "[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=5000\ntitle=hell Opening\n"
         "[CHAPTER]\nTIMEBASE=1/1000\nSTART=5000\nEND=10000\ntitle=Ending\n",
         encoding="utf-8",
@@ -267,7 +269,7 @@ def _long_chapter_check(ffmpeg: Path, ffprobe: Path, directory: Path) -> bool:
         stdin=subprocess.DEVNULL,
         capture_output=True,
     )
-    repro_output = reproduction.stderr.decode(errors="replace")
+    repro_output = reproduction.stderr.decode("utf-8", errors="replace")
     reproduced = (
         "invalid" in repro_output.casefold()
         or "out of range" in repro_output.casefold()
@@ -465,9 +467,9 @@ include = ["profanity:*"]
         tags = result_info.get("format", {}).get("tags", {})
         _check(
             "preserved vs masked tags",
-            tags.get("artist") == "Unchanged Artist"
+            tags.get("artist") == "Unchanged ℗ © — ’ “ ” e\u0301"
             and tags.get("title") == "**** Book"
-            and tags.get("comment") == "****",
+            and tags.get("comment") == "**** ℗ © — ’ “ ” e\u0301",
             failures,
         )
         _check(

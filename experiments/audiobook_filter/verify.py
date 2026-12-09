@@ -892,7 +892,12 @@ def _run(args: argparse.Namespace) -> int:
             "full",
         ]
         if subprocess.run(
-            command, check=False, capture_output=True, text=True
+            command,
+            check=False,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="strict",
         ).returncode:
             records.append(_result("retranscription", False))
         else:
