@@ -1,0 +1,6 @@
+onnxruntime==1.32.0
+numpy==2.5.5
+tokenizers==0.23.3
+# Optional: needed only for WebGPU and GenAI-route experiments.
+onnxruntime-ep-webgpu==0.6.0
+onnxruntime-genai==0.20.0

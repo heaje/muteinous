@@ -25,16 +25,21 @@ src/muteinous/
         text/                # documented, not yet created: source-backed D30 text
         containers/          # documented, not yet created: locate/extract inner assets
       scanning/
-        inventory.py         # safe installation walk, path checks, candidate detection
-        job.py               # single installation scan across supported formats, plan validation, provisional namespace
+        inventory.py         # safe installation walk and candidate detection
+        job.py               # single installation scan across supported formats and plan validation
+        speech.py            # scheduled speech analysis and bounded in-job workers
   infrastructure/
-    sources/                 # verified-original source access
-    jobs/                    # bounded in-process work, progress/resources
+    sources/                 # verified-original source access and shared path checks
+      paths.py               # ordinary source path validation and scan cancellation
+    jobs/                    # serial in-process jobs, cancellation/progress
     storage/                 # result bundles, staging, integrity, optional cache
+      scan_persistence.py    # durable scan data and provisional namespace allocation
     installation/            # SHARED game-facing writes, ownership, recovery
     inference/               # real model/backends/devices
     persistence/             # user settings and result persistence
+      performance_settings.py # persisted speech worker/thread recommendations and overrides
     platform/                # platform-specific implementations only as needed
+      hardware.py            # standard-library hardware detection
   ui/desktop/                # initial desktop presentation
   cli/                       # OPTIONAL minimal developer/diagnostic interface
 
@@ -59,13 +64,17 @@ Create directories and modules only as functionality arrives; this tree is illus
 
 In general, models must not import infrastructure, UI or game adapters; core must not depend on concrete game formats or OS internals; plugins use only necessary shared models/contracts/core functions; the installer validates independently rather than trusting plugin paths or plans. See D160 for finer responsibility and exception details.
 
+## M3 filtering responsibilities
+
+Under D184–D183, shared core owns effective settings, catalog/matching, language and context policy, concrete edit planning, selective reevaluation and preview/coverage coordination. Keep occurrence evidence separate from executable audio/native text instructions and reuse the PCM editor. Infrastructure owns approved context-model acquisition/activation/inference and immutable filtering-result publication through the existing ResultStore, plus separate durable user settings and source-bound contextual choices. Do not introduce a second result store, global classification cache, model-free judge or speculative replacement-speech abstractions. A small runnable diagnostic composition entry point exercises the application preview service; the production desktop interface remains later work. Native adapters retain format ownership; no plugin-specific policy or installer authority changes.
+
 ## External tools
 
 Follow [D168–D171](decisions.md#approved-external-tool-architecture-2026-11-28). Add shared infrastructure for actual acquisition/resolution/execution needs and narrow tool-specific wrappers only as supported operations arrive. Native adapters retain format interpretation and output validation; use the existing shared job and installer boundaries. Do not add speculative tool registries, codec APIs or movie scaffolding.
 
 ## Video-game plugin growth
 
-Use `formats/` grouped by what a format holds: `audio/` decodes to PCM and may later rebuild; `text/` covers source-backed D30 subtitles, dialogue scripts and string tables; and `containers/` only locates and extracts inner assets for audio/text readers. `text/` and `containers/` are documented responsibilities, not yet-created packages. Split `scanning/` into `inventory` (safe installation walk, path checks and candidate detection) and `job` (scheduled scan, plan validation and provisional namespace). Multiple formats are already evidenced on real installed games, so the “start flat” guidance is superseded for these packages by the [maintainer-approved D160/D16 layout amendment](decisions.md#amendment-2026-11-29-video-game-plugin-format-and-scanning-layout). Create subpackages only when their first module arrives. “Native” remains an adjective for game-defined formats; adapters remain internal implementation pieces, **not** independent content plugins or second SDKs.
+Use `formats/` grouped by what a format holds: `audio/` decodes to PCM and may later rebuild; `text/` covers source-backed D30 subtitles, dialogue scripts and string tables; and `containers/` only locates and extracts inner assets for audio/text readers. `text/` and `containers/` are documented responsibilities, not yet-created packages. `scanning/` contains `inventory` (safe installation walk and candidate detection), `job` (scheduled scan and plan validation), and `speech` (scheduled speech analysis and bounded in-job workers). Format-neutral ordinary-path checks and scan cancellation live in `infrastructure/sources/paths.py`; `ProvisionalNamespace` and its durable allocation live in `infrastructure/storage/scan_persistence.py`. Persisted speech performance settings live in `infrastructure/persistence/performance_settings.py`, using standard-library detection in `infrastructure/platform/hardware.py`. The helper moves were accepted on main in [#86](https://github.com/heaje/muteinous/issues/86) / [PR #89](https://github.com/heaje/muteinous/pull/89); the retained audiobook PoC exception and eventual adoption cleanup (#74) are not part of that closure. This refines the [D160](decisions.md#d160--organize-the-python-implementation-around-models-core-plugins-infrastructure-and-presentation) layout in line with the [maintainer-approved D160/D16 layout amendment](decisions.md#amendment-2026-11-29-video-game-plugin-format-and-scanning-layout). Multiple formats are evidenced on real installed games, so the “start flat” guidance is superseded for these packages. Create subpackages only when their first module arrives. “Native” remains an adjective for game-defined formats; adapters remain internal implementation pieces, **not** independent content plugins or second SDKs.
 
 Audio readers share a small internal format contract, while the scheduled scan job stays format-neutral.
 
@@ -73,9 +82,9 @@ No curated game list, per-title exception, hardcoded mod path, real-game fixture
 
 ## Experimental audiobook content plugin
 
-[D172](decisions.md#d172--evidence-led-m4b-audiobook-proof-of-concept) permits an M4B experiment on the dedicated `poc/audiobooks-m4b` integration branch, not production scaffolding. All PoC changes, including documentation, arrive through reviewed PRs targeting that branch. The audiobook plugin owns native probing, identities, metadata, extraction, reconstruction and validation; shared core owns filtering/ASR coordination and PCM/text edits. Shared infrastructure alone authorizes and publishes the separate, validated no-overwrite output; tools/plugins write only to owned staging. Keep long-form processing generic where demonstrated and avoid speculative codec/plugin APIs. The existing game-only production layout remains unchanged until separately approved.
+[D184](decisions.md#d184--evidence-led-m4b-audiobook-proof-of-concept) permits an M4B experiment on the dedicated `poc/audiobooks-m4b` integration branch, not production scaffolding. All PoC changes, including documentation, arrive through reviewed PRs targeting that branch. The audiobook plugin owns native probing, identities, metadata, extraction, reconstruction and validation; shared core owns filtering/ASR coordination and PCM/text edits. Shared infrastructure alone authorizes and publishes the separate, validated no-overwrite output; tools/plugins write only to owned staging. Keep long-form processing generic where demonstrated and avoid speculative codec/plugin APIs. The existing game-only production layout remains unchanged until separately approved.
 
-AB3's experimental scan implementation lives in `src/muteinous/plugins/audiobooks/`; unlike the D172 branch description, it is not excluded from builds on the PoC branch, is not registered, and imports video-game scan helpers as a PoC-only reuse tracked in [#86](https://github.com/heaje/muteinous/issues/86). Shared inference execution gained `stream_process` for bounded subprocess streaming.
+AB3's experimental scan implementation lives in `src/muteinous/plugins/audiobooks/`; unlike the D184 branch description, it is not excluded from builds on the PoC branch, is not registered, and imports video-game scan helpers as a PoC-only reuse tracked in [#86](https://github.com/heaje/muteinous/issues/86). Shared inference execution gained `stream_process` for bounded subprocess streaming.
 
 ## Testing boundaries
 

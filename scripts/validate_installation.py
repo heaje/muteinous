@@ -30,19 +30,19 @@ from typing import Any
 from muteinous.core.scan import ScanFailure, ScanResult
 from muteinous.core.speech.analysis import SpeechAssessmentKind
 from muteinous.core.speech.results import SpeechScanResult, speech_coverage
-from muteinous.infrastructure.inference.devices import Automatic
 from muteinous.infrastructure.inference.models import ModelStore
 from muteinous.infrastructure.inference.pipeline import (
-    CPU_ENGINE,
     build_speech_pipeline,
     plan_speech_analysis,
-    speech_capacities,
 )
 from muteinous.infrastructure.jobs.queue import JobPlan, JobQueue, JobState
-from muteinous.infrastructure.sources.scheduled import (
-    SOURCE_RESOURCES,
-    source_verification_capacities,
+from muteinous.infrastructure.persistence.performance_settings import (
+    PerformanceSettings,
+    recommend_settings,
+    resolve_workers,
 )
+from muteinous.infrastructure.platform.hardware import detect_hardware
+from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespace
 from muteinous.plugins.video_games.discovery.service import (
     discover_installations,
     select_folder,
@@ -50,7 +50,6 @@ from muteinous.plugins.video_games.discovery.service import (
 from muteinous.plugins.video_games.formats.audio.supported import AUDIO_FORMATS
 from muteinous.plugins.video_games.scanning.inventory import enumerate_candidates
 from muteinous.plugins.video_games.scanning.job import (
-    ProvisionalNamespace,
     submit_scan,
     validate_scan_plan,
 )
@@ -66,11 +65,14 @@ def _arguments() -> argparse.Namespace:
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--models-root", type=Path)
     parser.add_argument("--scan-only", action="store_true")
-    parser.add_argument("--threads", type=int, default=4)
+    parser.add_argument("--threads", type=int)
+    parser.add_argument("--workers", type=int)
     parser.add_argument("--label", default="")
     args = parser.parse_args()
-    if args.threads <= 0:
+    if args.threads is not None and args.threads <= 0:
         parser.error("--threads must be positive")
+    if args.workers is not None and args.workers <= 0:
+        parser.error("--workers must be positive")
     if not args.scan_only and args.models_root is None:
         parser.error("--models-root is required unless --scan-only")
     return args
@@ -217,16 +219,16 @@ def _run(args: argparse.Namespace) -> int:
             return original(plan.provider, data["source_id"], Path(data["root"]))
         return "Unknown validation backend"
 
-    capacities = source_verification_capacities(
-        speech_capacities({"cpu": 1, "source-io": 1})
-    )
-    queue = JobQueue(capacities, validate)
+    queue = JobQueue(validate)
     summary: dict[str, Any] = {
         "environment": {
             "python": platform.python_version(),
             "platform": platform.platform(),
             "cpu_count": os.cpu_count(),
-            "threads": args.threads,
+            "performance_overrides": {
+                "threads": args.threads,
+                "workers": args.workers,
+            },
             "label": args.label,
         },
         "local_only_files": {
@@ -256,7 +258,6 @@ def _run(args: argparse.Namespace) -> int:
         enum_plan = JobPlan(
             "video-games",
             "validation-enumeration",
-            SOURCE_RESOURCES,
             json.dumps({"root": str(root), "source_id": "local-validation"}),
         )
         enum_started = time.perf_counter()
@@ -338,14 +339,24 @@ def _run(args: argparse.Namespace) -> int:
         if not args.scan_only:
             assert args.models_root is not None
             store = ModelStore(args.models_root)
-            plan = plan_speech_analysis(Automatic(), store, whisper_tool=None)
-            if plan.engine != CPU_ENGINE:
-                raise RuntimeError(
-                    f"Automatic planning resolved to unexpected engine: {plan.engine}"
-                )
+            plan = plan_speech_analysis(store)
+            hardware = detect_hardware()
+            performance = PerformanceSettings(
+                recommend_settings(hardware),
+                worker_override=args.workers,
+                threads_override=args.threads,
+            )
+            occurrence_count = sum(
+                len(scan.dependencies[segment.id]) for segment in scan.segments
+            )
+            resolved = resolve_workers(
+                performance, occurrence_count, hardware.logical_cpu_count
+            )
             model_started = time.perf_counter()
             pipeline = build_speech_pipeline(
-                plan, store, whisper_tool=None, scratch_dir=out, threads=args.threads
+                plan,
+                store,
+                threads=resolved.threads_per_worker,
             )
             model_wall = time.perf_counter() - model_started
             speech_started = time.perf_counter()
@@ -356,6 +367,8 @@ def _run(args: argparse.Namespace) -> int:
                 root=root,
                 check_original=original,
                 plan=plan,
+                performance=performance,
+                logical_cpu_count=hardware.logical_cpu_count,
                 pipeline_factory=lambda _plan: pipeline,
                 models_available=lambda _p: None,
             )
@@ -397,6 +410,8 @@ def _run(args: argparse.Namespace) -> int:
             summary["speech"] = {
                 "model_load_wall_seconds": model_wall,
                 "wall_seconds": speech_wall,
+                "workers": resolved.workers,
+                "threads": resolved.threads_per_worker,
                 "process_peak_working_set_bytes": _memory_peak_bytes(),
                 "memory_note": "Process-lifetime peak working set at the end of this phase (includes earlier phases); run with --scan-only in a separate process for a scan-only peak.",
                 "coverage": coverage,

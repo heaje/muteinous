@@ -2,14 +2,9 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
 from muteinous.core.speech.stages import Identity
 
 from .manifest import ModelManifest
-
-if TYPE_CHECKING:
-    from .whisper_cpp import ValidatedWhisperTool
 
 
 def parakeet_identity(manifest: ModelManifest) -> Identity:
@@ -35,17 +30,4 @@ def wav2vec2_identity(manifest: ModelManifest) -> Identity:
         "model": manifest.model_id,
         "revision": manifest.revision,
         "precision": manifest.settings.precision,
-    }
-
-
-def whisper_identity(tool: ValidatedWhisperTool, manifest: ModelManifest) -> Identity:
-    return {
-        "engine": "whisper.cpp-vulkan",
-        "version": "1.9.6",
-        "tool_sha256": tool.executable_sha256,
-        "model": manifest.model_id,
-        "revision": manifest.revision,
-        "precision": "q5_0",
-        "language": "en",
-        "decoding": {"max_context": 0, "gpu": True},
     }

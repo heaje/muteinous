@@ -1,0 +1,344 @@
+{
+  "phi4mini": {
+    "p95_latency_s": 1.2443147300058626,
+    "peak_working_set_gb": 3.9266738891601562,
+    "repeats": [
+      {
+        "repeat": 1,
+        "p50_latency_s": 1.205802099982975,
+        "p95_latency_s": 1.2344312250090297,
+        "p99_latency_s": 1.2521789589934633,
+        "max_latency_s": 1.2947020000137854,
+        "load_time_s": 3.6301153999811504,
+        "peak_working_set_gb": 3.925994873046875,
+        "peak_pagefile_mb": 4388.671875
+      },
+      {
+        "repeat": 2,
+        "p50_latency_s": 1.2074628499976825,
+        "p95_latency_s": 1.2443147300058626,
+        "p99_latency_s": 1.3644854400219628,
+        "max_latency_s": 1.4749932000122499,
+        "load_time_s": 3.7491226000129245,
+        "peak_working_set_gb": 3.9266738891601562,
+        "peak_pagefile_mb": 4388.96484375
+      },
+      {
+        "repeat": 3,
+        "p50_latency_s": 1.2069437999889487,
+        "p95_latency_s": 1.232028469997749,
+        "p99_latency_s": 1.252146247003111,
+        "max_latency_s": 1.275694600015413,
+        "load_time_s": 3.6252620999875944,
+        "peak_working_set_gb": 3.925983428955078,
+        "peak_pagefile_mb": 4386.01953125
+      }
+    ],
+    "completed_repeats": 3,
+    "errors": []
+  },
+  "aion-2.3b": {
+    "p95_latency_s": 0.7225835849953001,
+    "peak_working_set_gb": 2.430194854736328,
+    "repeats": [
+      {
+        "repeat": 1,
+        "p50_latency_s": 0.7004003500187537,
+        "p95_latency_s": 0.7160091699828627,
+        "p99_latency_s": 0.7235282530012773,
+        "max_latency_s": 0.7298882000031881,
+        "load_time_s": 2.183595799986506,
+        "peak_working_set_gb": 2.430023193359375,
+        "peak_pagefile_mb": 3135.08984375
+      },
+      {
+        "repeat": 2,
+        "p50_latency_s": 0.7031909500074107,
+        "p95_latency_s": 0.7225835849953001,
+        "p99_latency_s": 0.733068582995038,
+        "max_latency_s": 0.7705092999967746,
+        "load_time_s": 2.1869078000017907,
+        "peak_working_set_gb": 2.430194854736328,
+        "peak_pagefile_mb": 3134.0625
+      },
+      {
+        "repeat": 3,
+        "p50_latency_s": 0.7025769499887247,
+        "p95_latency_s": 0.7217725449998398,
+        "p99_latency_s": 0.7330304959826753,
+        "max_latency_s": 0.7989725000225008,
+        "load_time_s": 2.1641142000153195,
+        "peak_working_set_gb": 2.4301185607910156,
+        "peak_pagefile_mb": 3133.50390625
+      }
+    ],
+    "completed_repeats": 3,
+    "errors": []
+  },
+  "qwen35-08b": {
+    "p95_latency_s": 1.8348880350080434,
+    "peak_working_set_gb": 1.0949783325195312,
+    "repeats": [
+      {
+        "repeat": 1,
+        "p50_latency_s": 1.7606119000120088,
+        "p95_latency_s": 1.8207590949939914,
+        "p99_latency_s": 1.845961075996165,
+        "max_latency_s": 1.849798400013242,
+        "load_time_s": 1.3465989000105765,
+        "peak_working_set_gb": 1.0945701599121094,
+        "peak_pagefile_mb": 1885.515625
+      },
+      {
+        "repeat": 2,
+        "p50_latency_s": 1.7561047499912092,
+        "p95_latency_s": 1.8127137899966328,
+        "p99_latency_s": 1.8414155880030012,
+        "max_latency_s": 1.8506294999970123,
+        "load_time_s": 1.3220540000183973,
+        "peak_working_set_gb": 1.0949783325195312,
+        "peak_pagefile_mb": 1885.21484375
+      },
+      {
+        "repeat": 3,
+        "p50_latency_s": 1.7744417999929283,
+        "p95_latency_s": 1.8348880350080434,
+        "p99_latency_s": 1.857137909993762,
+        "max_latency_s": 1.8941621000121813,
+        "load_time_s": 1.348245599976508,
+        "peak_working_set_gb": 1.0948715209960938,
+        "peak_pagefile_mb": 1884.94921875
+      }
+    ],
+    "completed_repeats": 3,
+    "errors": []
+  },
+  "qwen35-2b": {
+    "p95_latency_s": 2.281869400013238,
+    "peak_working_set_gb": 1.8521575927734375,
+    "repeats": [
+      {
+        "repeat": 1,
+        "p50_latency_s": 2.2286767499899724,
+        "p95_latency_s": 2.281869400013238,
+        "p99_latency_s": 2.307976525998092,
+        "max_latency_s": 2.337312899995595,
+        "load_time_s": 1.931193299998995,
+        "peak_working_set_gb": 1.8510208129882812,
+        "peak_pagefile_mb": 2568.48828125
+      },
+      {
+        "repeat": 2,
+        "p50_latency_s": 2.216693549999036,
+        "p95_latency_s": 2.267800449996139,
+        "p99_latency_s": 2.308454490999866,
+        "max_latency_s": 2.324117699987255,
+        "load_time_s": 1.940423499996541,
+        "peak_working_set_gb": 1.8521575927734375,
+        "peak_pagefile_mb": 2569.75390625
+      },
+      {
+        "repeat": 3,
+        "p50_latency_s": 2.217089899990242,
+        "p95_latency_s": 2.264616220019525,
+        "p99_latency_s": 2.290253819999343,
+        "max_latency_s": 2.306714700011071,
+        "load_time_s": 1.9475519999978133,
+        "peak_working_set_gb": 1.8517112731933594,
+        "peak_pagefile_mb": 2568.6875
+      }
+    ],
+    "completed_repeats": 3,
+    "errors": []
+  },
+  "gemma4-e2b": {
+    "p95_latency_s": 2.5731704450110553,
+    "peak_working_set_gb": 3.3548660278320312,
+    "repeats": [
+      {
+        "repeat": 1,
+        "p50_latency_s": 2.516259150012047,
+        "p95_latency_s": 2.5624227750027786,
+        "p99_latency_s": 2.595114241992123,
+        "max_latency_s": 2.626653499988606,
+        "load_time_s": 1.664198899990879,
+        "peak_working_set_gb": 3.3548660278320312,
+        "peak_pagefile_mb": 3862.41796875
+      },
+      {
+        "repeat": 2,
+        "p50_latency_s": 2.5121210999932373,
+        "p95_latency_s": 2.5731704450110553,
+        "p99_latency_s": 2.7537177960015833,
+        "max_latency_s": 2.9599282999988645,
+        "load_time_s": 1.6755076000117697,
+        "peak_working_set_gb": 3.3543739318847656,
+        "peak_pagefile_mb": 3861.5859375
+      },
+      {
+        "repeat": 3,
+        "p50_latency_s": 2.518489899986889,
+        "p95_latency_s": 2.562920090008993,
+        "p99_latency_s": 2.582892396990792,
+        "max_latency_s": 2.6277434999938123,
+        "load_time_s": 1.694638600019971,
+        "peak_working_set_gb": 3.3538551330566406,
+        "peak_pagefile_mb": 3861.328125
+      }
+    ],
+    "completed_repeats": 3,
+    "errors": []
+  },
+  "ministral3-3b": {
+    "p95_latency_s": 1.2117386399957468,
+    "peak_working_set_gb": 3.561695098876953,
+    "repeats": [
+      {
+        "repeat": 1,
+        "p50_latency_s": 1.1719122500071535,
+        "p95_latency_s": 1.2107284149926272,
+        "p99_latency_s": 1.2229451370006426,
+        "max_latency_s": 1.2745524999918416,
+        "load_time_s": 3.124372600024799,
+        "peak_working_set_gb": 3.56097412109375,
+        "peak_pagefile_mb": 4243.31640625
+      },
+      {
+        "repeat": 2,
+        "p50_latency_s": 1.1729308999929344,
+        "p95_latency_s": 1.210722375001933,
+        "p99_latency_s": 1.232418444022187,
+        "max_latency_s": 1.2357492000155617,
+        "load_time_s": 3.145360599999549,
+        "peak_working_set_gb": 3.561695098876953,
+        "peak_pagefile_mb": 4244.25390625
+      },
+      {
+        "repeat": 3,
+        "p50_latency_s": 1.1734378499968443,
+        "p95_latency_s": 1.2117386399957468,
+        "p99_latency_s": 1.2164951260155066,
+        "max_latency_s": 1.2554921999981161,
+        "load_time_s": 3.1513127999787685,
+        "peak_working_set_gb": 3.561084747314453,
+        "peak_pagefile_mb": 4245.32421875
+      }
+    ],
+    "completed_repeats": 3,
+    "errors": []
+  },
+  "qwen35-4b": {
+    "p95_latency_s": 5.155796769987501,
+    "peak_working_set_gb": 3.707630157470703,
+    "repeats": [
+      {
+        "repeat": 1,
+        "p50_latency_s": 5.06059669998649,
+        "p95_latency_s": 5.155796769987501,
+        "p99_latency_s": 5.194197057982965,
+        "max_latency_s": 5.205347900016932,
+        "load_time_s": 3.1836519000062253,
+        "peak_working_set_gb": 3.7039337158203125,
+        "peak_pagefile_mb": 4535.45703125
+      },
+      {
+        "repeat": 2,
+        "p50_latency_s": 5.0252302500011865,
+        "p95_latency_s": 5.125427095007035,
+        "p99_latency_s": 5.180920484992966,
+        "max_latency_s": 5.218536700005643,
+        "load_time_s": 3.1589168999926187,
+        "peak_working_set_gb": 3.707630157470703,
+        "peak_pagefile_mb": 4539.328125
+      },
+      {
+        "repeat": 3,
+        "p50_latency_s": 5.0115608500054805,
+        "p95_latency_s": 5.095017260005989,
+        "p99_latency_s": 5.129756288997305,
+        "max_latency_s": 5.1470185999933165,
+        "load_time_s": 3.166543900006218,
+        "peak_working_set_gb": 3.7072372436523438,
+        "peak_pagefile_mb": 4538.98828125
+      }
+    ],
+    "completed_repeats": 3,
+    "errors": []
+  },
+  "gemma4-e4b": {
+    "p95_latency_s": 2.841023175002192,
+    "peak_working_set_gb": 6.213615417480469,
+    "repeats": [
+      {
+        "repeat": 1,
+        "p50_latency_s": 2.7623147500125924,
+        "p95_latency_s": 2.836315999994986,
+        "p99_latency_s": 2.8515012740113885,
+        "max_latency_s": 2.903879199991934,
+        "load_time_s": 3.5505929999926593,
+        "peak_working_set_gb": 6.213230133056641,
+        "peak_pagefile_mb": 7503.01953125
+      },
+      {
+        "repeat": 2,
+        "p50_latency_s": 2.765431649997481,
+        "p95_latency_s": 2.841023175002192,
+        "p99_latency_s": 2.869009016997297,
+        "max_latency_s": 2.884380000003148,
+        "load_time_s": 3.47711390000768,
+        "peak_working_set_gb": 6.213615417480469,
+        "peak_pagefile_mb": 7503.25390625
+      },
+      {
+        "repeat": 3,
+        "p50_latency_s": 2.7446369499957655,
+        "p95_latency_s": 2.8156256749833117,
+        "p99_latency_s": 2.8872762979846445,
+        "max_latency_s": 3.041156299994327,
+        "load_time_s": 3.550867099984316,
+        "peak_working_set_gb": 6.21356201171875,
+        "peak_pagefile_mb": 7503.22265625
+      }
+    ],
+    "completed_repeats": 3,
+    "errors": []
+  },
+  "smollm3-3b": {
+    "p95_latency_s": 1.364482799981488,
+    "peak_working_set_gb": 4.520664215087891,
+    "repeats": [
+      {
+        "repeat": 1,
+        "p50_latency_s": 1.2671981000021333,
+        "p95_latency_s": 1.3004993949987693,
+        "p99_latency_s": 1.314483852986886,
+        "max_latency_s": 1.3816621000005398,
+        "load_time_s": 3.631951499992283,
+        "peak_working_set_gb": 4.520664215087891,
+        "peak_pagefile_mb": 5250.1875
+      },
+      {
+        "repeat": 2,
+        "p50_latency_s": 1.2722184500016738,
+        "p95_latency_s": 1.364482799981488,
+        "p99_latency_s": 1.4032933559842056,
+        "max_latency_s": 1.468280600005528,
+        "load_time_s": 3.6866963999927975,
+        "peak_working_set_gb": 4.519695281982422,
+        "peak_pagefile_mb": 5250.08203125
+      },
+      {
+        "repeat": 3,
+        "p50_latency_s": 1.2679788999957964,
+        "p95_latency_s": 1.2917901250257273,
+        "p99_latency_s": 1.3146394480066372,
+        "max_latency_s": 1.335434400010854,
+        "load_time_s": 3.6118439999991097,
+        "peak_working_set_gb": 4.520008087158203,
+        "peak_pagefile_mb": 5250.33203125
+      }
+    ],
+    "completed_repeats": 3,
+    "errors": []
+  }
+}

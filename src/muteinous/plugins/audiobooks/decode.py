@@ -4,12 +4,12 @@ from collections.abc import Callable
 from pathlib import Path
 
 from muteinous.infrastructure.inference.execution import stream_process
+from muteinous.infrastructure.sources.paths import ScanCancelled
 from muteinous.plugins.audiobooks.container import Profile
 from muteinous.plugins.video_games.formats.errors import (
     MalformedFormat,
     UnsupportedFormat,
 )
-from muteinous.plugins.video_games.scanning.inventory import ScanCancelled
 
 
 def count_decoded_frames(

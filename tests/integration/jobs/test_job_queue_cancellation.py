@@ -23,10 +23,10 @@ from tests.support.job_queue import (
 pytestmark = pytest.mark.portable
 
 
-def test_running_and_queued_cancellation_hold_slots_and_reject_late_results(
+def test_cancelled_physical_job_blocks_other_backend_and_rejects_late_results(
     workers: Callable[..., ControlledWorker],
 ) -> None:
-    queue = JobQueue({"provider": 1}, lambda _: None)
+    queue = JobQueue(lambda _: None)
     running, cancelled, replacement = (workers() for _ in range(3))
     try:
         a = queue.submit(plan("provider"), running)
@@ -38,8 +38,8 @@ def test_running_and_queued_cancellation_hold_slots_and_reject_late_results(
         assert queue.snapshot(a).physical_running
         assert queue.snapshot(b).state == JobState.CANCELLED
         assert not queue.snapshot(b).physical_running
-        c = queue.submit(plan("provider"), replacement)
-        eventually(lambda: "provider" in (queue.snapshot(c).detail or ""))
+        c = queue.submit(plan("other"), replacement)
+        eventually(lambda: queue.snapshot(c).detail == "Waiting for active job")
         assert not queue.drain(0)
         assert queue.snapshot(c).state == JobState.QUEUED
         running.release.set()
@@ -73,7 +73,7 @@ def test_cancel_rejects_completed_failed_and_already_cancelled_jobs() -> None:
         assert release.wait(10)
         return submitted.input_json
 
-    queue = JobQueue({"completed": 1, "failed": 1, "cancelled": 1}, lambda _: None)
+    queue = JobQueue(lambda _: None)
     try:
         completed = queue.submit(plan("completed"), completed_worker)
         failed = queue.submit(plan("failed"), failed_worker)
@@ -113,7 +113,11 @@ def test_discard_removes_only_terminal_jobs_and_ignores_late_reports() -> None:
     def failed_worker(submitted: JobPlan, context: JobContext) -> object:
         raise RuntimeError("discard test failure")
 
-    queue = JobQueue({"cpu": 1, "other": 3}, lambda _: None)
+    queue = JobQueue(
+        lambda submitted: (
+            "Unavailable backend" if submitted.backend == "missing" else None
+        )
+    )
     try:
         running = queue.submit(plan("cpu", source="running"), running_worker)
         assert entered.wait(5)
@@ -176,7 +180,7 @@ def test_close_cancels_work_rejects_submissions_and_joins_workers() -> None:
         returned.append(True)
         return submitted.input_json
 
-    queue = JobQueue({"cpu": 1}, lambda _: None)
+    queue = JobQueue(lambda _: None)
     try:
         running = queue.submit(plan("cpu"), worker)
         assert entered.wait(5)
@@ -208,7 +212,7 @@ def test_cancellation_during_dispatch_validation_never_invokes_worker() -> None:
         called.set()
         return None
 
-    queue = JobQueue({"cpu": 1}, validate)
+    queue = JobQueue(validate)
     try:
         job = queue.submit(plan("cpu"), worker)
         assert checking.wait(5)

@@ -396,6 +396,30 @@ class ResultStore:
                     else:
                         staging._publisher_files.discard(_METADATA)
 
+    def current_identity(self, result: str) -> ResultIdentity | None:
+        """Read a committed identity hint for restart, not a validity verdict.
+
+        The caller must check the expected source/configuration and use
+        open_current for complete inventory and domain validation.
+        """
+        selection = self.selection(result)
+        if selection is None:
+            return None
+        if isinstance(selection, UnreadableSelection):
+            raise StorageError("Current result manifest is unreadable")
+        try:
+            raw = read_regular(
+                self._bundles / selection.bundle / _METADATA, root=self.root
+            )
+            if digest(raw) != selection.metadata_sha256:
+                raise StorageError("Integrity metadata digest mismatch")
+            value = read_json(raw)
+            return ResultIdentity(
+                value["source"], value["configuration"], value["generation"]
+            )
+        except (OSError, KeyError, ValueError) as exc:
+            raise StorageError("Committed result identity cannot be read") from exc
+
     @contextmanager
     def open_current(
         self, result: str, identity: ResultIdentity, *, validate_domain: DomainValidator

@@ -9,13 +9,13 @@ from typing import Any, Iterator
 
 import pytest
 
+from muteinous.infrastructure.sources.paths import ScanCancelled
 from muteinous.plugins.audiobooks import decode
 from muteinous.plugins.audiobooks.container import Layout, Profile
 from muteinous.plugins.video_games.formats.errors import (
     MalformedFormat,
     UnsupportedFormat,
 )
-from muteinous.plugins.video_games.scanning.inventory import ScanCancelled
 
 
 class FakeRunner:

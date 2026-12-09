@@ -11,10 +11,8 @@ import pytest
 from muteinous.core.scan import ScanFailureKind
 from muteinous.infrastructure.jobs.queue import JobQueue, JobState
 from muteinous.infrastructure.sources.fingerprints import fingerprint_file
-from muteinous.infrastructure.sources.scheduled import (
-    OriginalCheck,
-    source_verification_capacities,
-)
+from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespace
+from muteinous.infrastructure.sources.scheduled import OriginalCheck
 from muteinous.models.source import SourceAssetId
 from muteinous.plugins.audiobooks.container import Profile
 from muteinous.plugins.audiobooks.scan import (
@@ -24,7 +22,6 @@ from muteinous.plugins.audiobooks.scan import (
     validate_audiobook_scan_plan,
 )
 from muteinous.plugins.audiobooks.tools import ToolIdentity
-from muteinous.plugins.video_games.scanning.job import ProvisionalNamespace
 from tests.support.audiobook_mp4 import box, make_mp4, metadata_atoms
 
 
@@ -34,7 +31,6 @@ def known_original(provider: str, source_id: str, root: Path) -> str | None:
 
 def make_queue(check: OriginalCheck = known_original) -> JobQueue:
     return JobQueue(
-        source_verification_capacities({"cpu": 1}),
         lambda plan: (
             validate_audiobook_scan_plan(plan, check)
             if plan.backend == SCAN_BACKEND

@@ -1,5 +1,4 @@
 import json
-import sys
 from pathlib import Path
 from types import SimpleNamespace
 from typing import cast
@@ -16,12 +15,6 @@ from muteinous.infrastructure.inference.wav2vec2 import (
     Wav2Vec2Aligner,
     forced_align,
     normalize_word,
-)
-from muteinous.infrastructure.inference.whisper_cpp import (
-    ValidatedWhisperTool,
-    WhisperCppRecognizer,
-    WhisperToolError,
-    probe_whisper_tool,
 )
 
 
@@ -63,7 +56,6 @@ def _resolved(tmp_path: Path, vocab: dict[str, int]) -> ResolvedModel:
         ("decoder.int8.onnx", b"decoder"),
         ("joiner.int8.onnx", b"joiner"),
         ("tokens.txt", b"tokens"),
-        ("whisper.gguf", b"whisper"),
     ):
         path = tmp_path / name
         path.write_bytes(content)
@@ -81,6 +73,10 @@ class FakeSession:
         self.logits = logits
         self.providers = providers or ["CPUExecutionProvider"]
         self.calls: list[int] = []
+        self.fallback_disabled = False
+
+    def disable_fallback(self) -> None:
+        self.fallback_disabled = True
 
     def get_providers(self) -> list[str]:
         return self.providers
@@ -108,8 +104,64 @@ def test_wav2vec2_inference_error_is_clip_scoped(tmp_path: Path) -> None:
         threads=1,
         session_factory=lambda *_a, **_k: session,
     )
+    assert session.fallback_disabled
     with pytest.raises(ClipAnalysisError):
         aligner.align(np.zeros(400, dtype=np.float32), ("h",), lambda: False)
+
+
+@pytest.mark.portable
+def test_wav2vec2_frame_stride_mismatch_fails_only_that_clip(tmp_path: Path) -> None:
+    from muteinous.core.speech.analysis import (
+        SpeechAssessmentKind,
+        SpeechPipeline,
+        analyze_clip,
+    )
+    from muteinous.core.speech.stages import Identity, Recognition
+    from muteinous.models.segment import SegmentKey
+
+    class Recognizer:
+        identity: Identity = {"recognizer": "test"}
+        max_clip_seconds = 2.0
+
+        def recognize(self, samples: object, cancelled: object) -> Recognition:
+            return Recognition("h", ("h",))
+
+    class Gate:
+        identity: Identity = {"gate": "test"}
+
+        def has_speech(self, samples: object) -> bool:
+            return True
+
+    vocab = {"<pad>": 0, "h": 1}
+    # One second of audio expects 49 frames; 40 is off by more than one.
+    bad = Wav2Vec2Aligner(
+        _resolved(tmp_path, vocab),
+        threads=1,
+        session_factory=lambda *_a, **_k: FakeSession(np.zeros((40, 2))),
+    )
+    good = Wav2Vec2Aligner(
+        _resolved(tmp_path, vocab),
+        threads=1,
+        session_factory=lambda *_a, **_k: FakeSession(np.zeros((49, 2))),
+    )
+    samples = np.ones(16000, dtype=np.float32)
+    with pytest.raises(ClipAnalysisError):
+        bad.align(samples, ("h",), lambda: False)
+
+    outcomes = []
+    for aligner in (bad, good):
+        pipeline = SpeechPipeline.create(Recognizer(), aligner, Gate())
+        outcomes.append(
+            analyze_clip(
+                SegmentKey("content", "ast:x"), samples, 1.0, pipeline, lambda: False
+            )
+        )
+    (failed, no_result), (completed, result) = outcomes
+    assert failed.kind == SpeechAssessmentKind.FAILED
+    assert failed.detail and "frame stride" in failed.detail
+    assert no_result is None
+    assert completed.kind == SpeechAssessmentKind.SPEECH_RECOGNIZED
+    assert result is not None
 
 
 @pytest.mark.portable
@@ -255,6 +307,9 @@ def test_long_clip_emissions_stitch_without_boundary_frame_loss(tmp_path: Path) 
     class IndexedSession:
         def __init__(self) -> None:
             self.window_starts: list[int] = []
+
+        def disable_fallback(self) -> None:
+            pass
 
         def get_providers(self) -> list[str]:
             return ["CPUExecutionProvider"]
@@ -405,93 +460,6 @@ def test_parakeet_decode_error_is_clip_scoped(tmp_path: Path) -> None:
         recognizer.recognize(np.zeros(100, dtype=np.float32), lambda: False)
     with pytest.raises(AnalysisCancelled):
         recognizer.recognize(np.zeros(100, dtype=np.float32), lambda: True)
-
-
-def _whisper_script(tmp_path: Path, mode: str) -> Path:
-    script = tmp_path / f"whisper_{mode}.py"
-    script.write_text(
-        """import json, pathlib, sys, time
-args = sys.argv[1:]
-if "--help" in args:
-    print("--model --file --language --output-json --output-file --max-context --device")
-    raise SystemExit(0)
-mode = """
-        + repr(mode)
-        + """
-if mode == "cancel":
-    time.sleep(3)
-if mode == "nonzero":
-    raise SystemExit(7)
-if mode == "missing":
-    print("whisper_backend_init_gpu: no GPU found", file=sys.stderr)
-elif mode == "wrong":
-    print("whisper_backend_init_gpu: using Vulkan1 backend", file=sys.stderr)
-else:
-    print("ggml_vulkan: 0 = Vulkan0", file=sys.stderr)
-    device = args[args.index("--device") + 1]
-    print(f"whisper_backend_init_gpu: using Vulkan{device} backend", file=sys.stderr)
-if "--output-file" in args:
-    output = pathlib.Path(args[args.index("--output-file") + 1] + ".json")
-    output.write_text(json.dumps({"transcription": [{"text": "hello world"}]}))
-""",
-        encoding="utf-8",
-    )
-    return script
-
-
-def _whisper_recognizer(tmp_path: Path, mode: str = "success") -> WhisperCppRecognizer:
-    resolved = _resolved(tmp_path, {"<pad>": 0})
-    whisper_file = tmp_path / "model.gguf"
-    whisper_file.write_bytes(b"gguf")
-    resolved = ResolvedModel(resolved.manifest, tmp_path, (whisper_file,))
-    script = _whisper_script(tmp_path, mode)
-    tool = ValidatedWhisperTool((sys.executable, str(script)), "fake-sha256", 1)
-    return WhisperCppRecognizer(tool, resolved, 0, tmp_path, 2)
-
-
-@pytest.mark.portable
-def test_whisper_probe_and_recognizer_fake_script(tmp_path: Path) -> None:
-    recognizer = _whisper_recognizer(tmp_path)
-    script = Path(recognizer.tool.command_prefix[1])
-    resolved = recognizer.model
-    validated = probe_whisper_tool(
-        recognizer.tool.command_prefix,
-        script,
-        resolved,
-        tmp_path,
-        lambda: False,
-    )
-    assert validated.device_count == 1
-    result = recognizer.recognize(np.zeros(16000, dtype=np.float32), lambda: False)
-    assert result.transcript == "hello world"
-    assert result.words == ("hello", "world")
-    assert "threads" not in recognizer.identity["decoding"]
-
-
-@pytest.mark.portable
-@pytest.mark.parametrize("mode", ["missing", "wrong"])
-def test_whisper_rejects_missing_or_wrong_device_log(tmp_path: Path, mode: str) -> None:
-    recognizer = _whisper_recognizer(tmp_path, mode)
-    with pytest.raises(PlacementError):
-        recognizer.recognize(np.zeros(16000, dtype=np.float32), lambda: False)
-
-
-@pytest.mark.portable
-def test_whisper_nonzero_and_cancellation_are_typed(tmp_path: Path) -> None:
-    failed = _whisper_recognizer(tmp_path, "nonzero")
-    with pytest.raises(WhisperToolError):
-        failed.recognize(np.zeros(16000, dtype=np.float32), lambda: False)
-
-    cancelled = _whisper_recognizer(tmp_path, "cancel")
-    calls = 0
-
-    def cancel_after_launch() -> bool:
-        nonlocal calls
-        calls += 1
-        return calls > 1
-
-    with pytest.raises(AnalysisCancelled):
-        cancelled.recognize(np.zeros(16000, dtype=np.float32), cancel_after_launch)
 
 
 @pytest.mark.portable

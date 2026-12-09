@@ -29,7 +29,6 @@ from muteinous.core.scan import ScanResult
 from muteinous.core.speech.analysis import SpeechAssessmentKind
 from muteinous.core.speech.results import SpeechScanResult, speech_coverage
 from muteinous.core.speech.stages import Recognition
-from muteinous.infrastructure.inference.devices import Automatic
 from muteinous.infrastructure.inference.execution import run_process
 from muteinous.infrastructure.inference.manifest import (
     PARAKEET_TDT_0_6B_V2_INT8,
@@ -42,19 +41,20 @@ from muteinous.infrastructure.inference.models import (
     ModelStore,
 )
 from muteinous.infrastructure.inference.pipeline import (
-    CPU_ENGINE,
     build_speech_pipeline,
     plan_speech_analysis,
-    speech_capacities,
 )
 from muteinous.infrastructure.jobs.queue import JobQueue, JobState
-from muteinous.infrastructure.sources.scheduled import (
-    source_verification_capacities,
-    validate_source_plan,
+from muteinous.infrastructure.persistence.performance_settings import (
+    PerformanceSettings,
+    recommend_settings,
+    resolve_workers,
 )
+from muteinous.infrastructure.platform.hardware import detect_hardware
+from muteinous.infrastructure.sources.scheduled import validate_source_plan
+from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespace
 from muteinous.models.speech import SpeechAnalysisResult, WordTiming
 from muteinous.plugins.video_games.scanning.job import (
-    ProvisionalNamespace,
     submit_scan,
     validate_scan_plan,
 )
@@ -513,9 +513,14 @@ def _run(args: argparse.Namespace) -> int:
         )
         return 2
     _, clips = _synthesize(args.work)
-    plan = plan_speech_analysis(Automatic(), store, whisper_tool=None)
-    if plan.engine != CPU_ENGINE:
-        raise RuntimeError(f"Plan resolved to unexpected engine: {plan.engine}")
+    plan = plan_speech_analysis(store)
+    hardware = detect_hardware()
+    performance = PerformanceSettings(
+        recommend_settings(hardware),
+        worker_override=1,
+        threads_override=args.threads,
+    )
+    resolved = resolve_workers(performance, len(clips), hardware.logical_cpu_count)
     installation = args.work / "installation"
     installation.mkdir(exist_ok=True)
     for clip in clips:
@@ -525,7 +530,9 @@ def _run(args: argparse.Namespace) -> int:
             int(clip["native_rate"]),
         )
     pipeline = build_speech_pipeline(
-        plan, store, whisper_tool=None, scratch_dir=args.work, threads=args.threads
+        plan,
+        store,
+        threads=resolved.threads_per_worker,
     )
     import onnxruntime as ort  # type: ignore[import-untyped]
     import sherpa_onnx  # type: ignore[import-untyped]
@@ -535,6 +542,8 @@ def _run(args: argparse.Namespace) -> int:
     evidence: dict[str, Any] = {
         "models": model_records,
         "plan_engine": plan.engine,
+        "workers": resolved.workers,
+        "threads": resolved.threads_per_worker,
         "onnxruntime_version": ort.__version__,
         "onnxruntime_available_providers": providers,
         "aligner_session_providers": aligner_providers,
@@ -554,10 +563,7 @@ def _run(args: argparse.Namespace) -> int:
             return validate_speech_plan(job_plan, original, lambda _plan: None)
         return validate_source_plan(job_plan, original)
 
-    capacities = source_verification_capacities(
-        speech_capacities({"cpu": 1, "source-io": 1})
-    )
-    queue = JobQueue(capacities, validate)
+    queue = JobQueue(validate)
     try:
         namespace = ProvisionalNamespace("video-games", "qualification-installation")
         scan_id = submit_scan(
@@ -576,6 +582,8 @@ def _run(args: argparse.Namespace) -> int:
             root=installation,
             check_original=original,
             plan=plan,
+            performance=performance,
+            logical_cpu_count=hardware.logical_cpu_count,
             pipeline_factory=lambda _plan: pipeline,
             models_available=lambda _plan: None,
         )
@@ -704,8 +712,6 @@ def _determinism(
             temporary = build_speech_pipeline(
                 plan,
                 store,
-                whisper_tool=None,
-                scratch_dir=work,
                 threads=count,
             )
             recognized = temporary.recognizer.recognize(samples, lambda: False)
