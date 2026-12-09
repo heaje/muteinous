@@ -1,0 +1,147 @@
+# Human-reference speech qualification — Issue #104
+
+**Status: protocol draft; no thresholds frozen; no data collected**
+
+## Purpose and scope
+
+This protocol specifies a future human-reference assessment of natural-speech recognition, word timing, and analysis coverage. It is a design, not evidence or a claim of qualification. It does not establish production readiness, censorship quality, multilingual support, or adoption of another aligner.
+
+SAPI/synthetic fixtures from [`scripts/qualify_speech.py`](../scripts/qualify_speech.py), the earlier 20-line listening check, and the 30-target marks in the [aligner evaluation](aligner-replacement-evaluation.md) are **not human reference**. Completing this work is required by #120's NeMo adoption gate (120-D03 C), but does not itself approve adoption or implementation. #124 remains separate censorship-boundary research; this protocol reuses its word onset/offset convention without taking over that research. #105 provenance/runtime work and #82 throughput work are not taken over.
+
+## Corpus and authorization
+
+The primary corpus may use privately recorded voice lines from any currently installed titles the maintainer authorizes. Record privately; never name titles publicly. No audio downloads or external data access are authorized by this protocol.
+
+An optional open-corpus candidate is AlignBench from the [FuseAlign preprint](https://arxiv.org/abs/2609.33650), described in the paper as CC BY 4.0 and using audio from People's Speech, VoxPopuli, and AMI. Its release and exact terms have **not** been verified; do not acquire or use it until verified and separately authorized. TED-LIUM 3 is rejected (CC BY-NC-ND; segment-level only). LibriSpeech and MLS are recognition-only and do not supply the required word-boundary reference.
+
+Use seeded stratified sampling across:
+
+| Stratum | Scope |
+| --- | --- |
+| Clean single speaker | Ordinary clear speech |
+| Short barks | Under 1 second |
+| Long lines | Varied longer speech |
+| Proper names | Names and unusual vocabulary |
+| Vocal effort | Whispering and shouting |
+| Overlap/crowd | Concurrent or group speech |
+| Multiple speakers | More than one distinct speaker |
+| Sound under speech | Speech with effects/music/noise underneath |
+| Unsupported language | Speech outside supported English |
+| Non-speech/silence | Vocal and non-vocal non-speech, plus silence |
+| Over 120 seconds | Not assessed; retain as an explicit coverage category, not a scored recognizer sample |
+
+The sampler stratifies by folder and duration only, so the content strata above are assigned by annotation labels; it cannot guarantee their coverage. Check coverage per stratum after annotation; meeting a minimum may require targeted resampling or a schema extension, and must be resolved before the held-out set.
+
+Pilot and held-out sets must be disjoint by content hash and source path. The held-out set must never be inspected against model output before criteria are frozen.
+
+## Annotation specification v1
+
+Use one annotator, blind to model output, with no pre-filled transcript or boundaries. Annotate verbatim. Write each spoken word as its own row. Hyphenated compounds such as “well-known” are one row because the recognizer emits them as one word; phrases the recognizer splits into two words, such as “New York” or “forty two”, should be two rows. Each word row must contain at least one letter or digit; punctuation-only rows are rejected for complete English annotations. Normalize references and hypotheses using casefolded alphanumeric tokens, dropping punctuation and underscores, and permitting an internal apostrophe; compare whole token lists and allow documented name-equivalence alternatives. Tag fillers. Uncertain words are counted (total and number matched) and excluded from the WER denominator; they do not have a separate error rate. Digits are not expanded, so a hypothesis digit string against a spelled-out reference is an error (known v1 limitation). The wav2vec2 aligner's vocabulary rejects accented characters; clips with accented reference words, including proper names, may fail in reference-aligned mode.
+
+Word boundaries use audible onset through audible offset. For adjacent words, mark the transition at the audible boundary; do not invent a pause. Mark overlapping speech with spans and intelligibility. Include an intelligibility flag for each overlap span.
+
+Each clip receives content, language (`english`, `unsupported`, `mixed`, or `unknown`), speaker count, non-speech kind, overlap, and a quality note. Store one `<clip_id>.json` per clip:
+
+```json
+{
+  "schema": 1,
+  "clip_id": "opaque-id",
+  "status": "draft",
+  "content": "speech",
+  "language": "english",
+  "non_speech_kind": null,
+  "speaker_count": 1,
+  "overlap": false,
+  "overlap_spans": [{"start": 0.0, "end": 0.5, "intelligible": true}],
+  "quality_note": "",
+  "words": [
+    {
+      "text": "example",
+      "start": 0.2,
+      "end": 0.7,
+      "uncertain": false,
+      "filler": false,
+      "alternatives": []
+    }
+  ],
+  "annotated_at": "ISO-8601 timestamp"
+}
+```
+
+`status` is `draft` or `complete`. Times are clip-relative seconds. A manifest maps opaque clip IDs to private source records and strata; keep the manifest and all annotations private and outside the repository.
+
+### Annotator limitation
+
+There is no second annotator and no retest: the maintainer chose neither in 2026-12. Annotator noise is therefore unmeasured. Timing results are provisional and must be described as **differences from one annotator's marks**, not human consensus. No numeric timing acceptance threshold is justified. This is weaker than what #120's “predeclared criteria” may expect and must be confirmed with its reviewers. Upgrade path: have a second annotator independently mark a subset later in the same format.
+
+## Phases and evidence
+
+1. **Pilot (~60 clips across strata):** test annotation spec, tooling, scorer, and held-out-set size. Pilot data is burned and not reused for held-out scoring. Pilot-labeled aggregates are reported separately.
+2. **Criteria freeze:** date and commit a revision of this document, including numeric gates, before inspecting held-out model output.
+3. **Held-out scoring:** score once against the frozen criteria. Record privately the exact protocol revision, model hashes, preparation identity (`numpy-kaiser-polyphase v2`), device, and worker/thread settings.
+4. **Publication:** publish aggregates only after maintainer approval. Describe failure examples by category only; do not publish transcripts, clip IDs, or paths.
+
+## Metrics and decision rules
+
+Report dimensions separately; never combine them into a composite.
+
+Recognition metrics (WER, exact-line rate, and fully-missed English lines) and
+ASR timing include only complete annotations for English speech clips whose
+ASR-mode hypothesis is assessed `speech-recognized` or
+`no-speech-recognized`. Reference-aligned hypotheses contribute to timing only.
+`recognition_excluded` counts only complete English-speech clips in ASR mode
+that produced no recognition result; these are never silently counted as
+deletions. Non-speech, unsupported-language, and reference-aligned outcomes
+have their own counters. Report how many English clips produced no recognition
+result. Non-speech and unsupported/mixed/unknown-language clips report clip and
+hypothesis-word counts (insertions), not WER. A zero reference-word denominator
+has a null rate.
+
+Timing is computed on edit-matched reference words only: deleted, inserted, and
+substituted words are excluded from boundary metrics. Matched words whose
+hypothesis times are null use a fixed uniform fallback.
+
+The measurable strata are English speech; clean single speaker (English speech,
+one speaker, no overlap); overlap; multi-speaker; bark (under 1 second); long
+(at least 10 seconds); over 120 seconds; unsupported/mixed/unknown language;
+non-speech by kind; and `has-alternatives` (a proxy for proper names that also
+includes any spelling variant). Vocal effort in speech and sound under speech
+are not measurable in v1 because the annotation schema has no field for them;
+`vocal-effort` is a non-speech kind only. The sampler cannot guarantee stratum
+coverage. Check each stratum after annotation; targeted resampling or a schema
+extension may be needed before selecting/finalizing the held-out set.
+
+| Dimension | Report |
+| --- | --- |
+| Recognition | WER with substitutions/deletions/insertions from edit-distance alignment, by stratum; proper-noun error rate; exact-line rate; fully-missed lines; uncertain-word total and matched counts (uncertain words are excluded from the WER denominator and have no separate error rate). |
+| Timing | On words matched by edit alignment: symmetric start, end, and midpoint error (median, p90, p95, maximum); share within ±50/100/150 ms. Also report FuseAlign-inspired asymmetric boundary error: a boundary inside the adjacent pause costs zero; one clipping the word or swallowing its neighbor pays the clipped duration. Report worst-edge-per-word rates above 25/50/300 ms. Score every matched reference word, applying a fixed uniform fallback when matched hypothesis times are null, and report beside the D68/D69 unaligned-word share. Differences under 25 ms are annotation noise; the paper dropped 10 ms for that reason. |
+| Alignment mode | Report both ASR-transcript mode and reference-transcript forced-alignment mode. The latter isolates the aligner and enables apples-to-apples comparison for #120. |
+| Difficult audio | Report overlap/multi-speaker behavior separately. For unsupported language, report the rate of speech-recognized output (expected to be high); a coverage warning is input per D51/D52, not an ASR defect. |
+| Non-speech | False-positive rate by kind under the default no-op gate, filler counts, and silence recall. |
+| Coverage | Counts per assessment kind, including `not-assessed`, `failed`, `bounded_output`, and unaligned-word share. |
+| Resources | RTF by duration bucket and overall peak working set from `run.json` only; per-clip memory is not recorded. Also report production-default workers and audio limit from the [speech guide](speech-recognition.md#scheduled-speech-analysis-job), and thread/worker determinism. |
+
+Recognition, coverage, non-speech, and unsupported-language criteria are numeric gates to set after the pilot and freeze before held-out scoring (each: **TBD at freeze**). Timing is report-only and provisional. A failed gate is a valid outcome, not grounds to tune on the held-out set.
+
+## Privacy and planned tools
+
+All audio, source paths, manifests, annotations, transcripts, and per-clip outputs remain private and outside the repository. Retain only approved aggregates, with no transcripts, clip IDs, or paths.
+
+The tools are implemented under [`benchmarks/speech_reference/`](../benchmarks/speech_reference/README.md); see the harness instructions for their current workflow. They have never been run on real data.
+
+| Tool | Responsibility |
+| --- | --- |
+| Sampler | Seeded stratification by folder group and duration bucket; `--exclude-manifest` excludes by source path and content hash. |
+| Annotation tool | Blind capture of reference labels and word marks; no model prefill. |
+| Hypothesis runner | ASR or reference-aligned mode using installed models; per-clip output stays private. |
+| Scorer | Scores annotations and hypotheses and emits aggregate JSON/optional Markdown reports. |
+
+## Open items for maintainer
+
+- The scorer and tooling have had one independent review round with fixes; a re-review is required before any real-data scoring. Thresholds remain TBD.
+- Verify AlignBench release and exact terms before any use.
+- Confirm the privately authorized installed-title list.
+- Confirm pilot sizing and held-out-set size.
+- Confirm with #120 reviewers that provisional single-annotator timing is acceptable.
+- Native Linux/macOS inference and other hardware remain unverified.
+- Silero is not covered.

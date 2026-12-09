@@ -1,0 +1,186 @@
+# Human-reference speech qualification harness
+
+Local tools for Issue #104; application code must not import this directory.
+All audio, manifests, annotations, transcripts, hypotheses, and per-clip outputs
+must stay outside the repository. Only maintainer-approved aggregates may be
+published. No data has been processed with this harness.
+
+The workflow below assumes private directories outside the repository and
+already-installed models. Replace `<private-root>` and other placeholders with
+your authorized paths; do not put private paths in published material.
+
+## PowerShell workflow
+
+### 1. Build a private sample
+
+Run the sampler on one or more labeled WAV roots. Labels are opaque identifiers,
+not public title names. `--group-depth` (default `1`) uses that many directory
+components below each root as the folder group; `0` groups the whole root
+together. Sampling is seeded and stratifies by folder group and duration bucket
+(`<1`, `1-3`, `3-10`, `>=10` seconds) only. Content strata such as speech,
+overlap, and language come from annotation labels, not the sampler.
+
+```powershell
+.venv\Scripts\python.exe benchmarks\speech_reference\sample.py --root A=<private-root>\audio-a --root B=<private-root>\audio-b --out <private-root>\pilot --count 60 --seed 1 --group-depth 1
+```
+
+To construct a pilot disjoint from a separately selected held-out set, pass its
+manifest with `--exclude-manifest`; repeat the option for multiple manifests.
+Exclusions apply by root label plus relative path and by source content hash.
+For example:
+
+```powershell
+.venv\Scripts\python.exe benchmarks\speech_reference\sample.py --root A=<private-root>\audio-a --out <private-root>\pilot --count 60 --seed 1 --group-depth 1 --exclude-manifest <private-root>\held-out\manifest.json
+```
+
+The sampler copies selected WAVs to `clips\` and writes `manifest.json` under
+the output directory. Keep both private.
+
+### 2. Annotate without model output
+
+Start a localhost annotation session; it prints a private session URL and opens
+it in the browser. `--no-browser` suppresses automatic opening and `--port`
+selects a port (default `0`, an available port):
+
+```powershell
+.venv\Scripts\python.exe benchmarks\speech_reference\annotate.py --manifest <private-root>\pilot\manifest.json --clips-dir <private-root>\pilot\clips --annotations <private-root>\pilot\annotations
+```
+
+The page shows the opaque clip ID and position/completion count, audio playback,
+a waveform with word-boundary marks, clip labels (content, language,
+non-speech kind, speaker count, overlap, quality note), overlap spans, and
+transcript/word rows. Listen and transcribe blind: do not inspect model output;
+type what is heard verbatim and spell numbers out. Use Space to play/pause,
+`[` and `]` to mark the selected word's start/end at the playhead, and Left/Right
+to nudge the selected word's start/end by 1 ms (hold Shift for 10 ms). The page
+also provides word-boundary buttons, waveform dragging, selection playback,
+looping, zoom, and overlap-span controls.
+
+Edits to an unfinished clip autosave as drafts; a clip already marked complete
+re-saves as complete and falls back to draft, with a footer message, if an edit
+makes it invalid. **Save draft** also saves a draft. Drafts can be incomplete.
+**Mark complete** validates the annotation (including required speech/non-speech
+labels and, for English speech, timed words); invalid entries remain unsaved
+and show an error. Existing valid annotations resume when the session is
+reopened. **Next unfinished** navigates among clips not marked complete.
+Annotation files are one `<clip_id>.json` each, stored in the private
+annotations directory.
+
+Write each spoken word as its own row. Hyphenated compounds such as
+“well-known” are one row because the recognizer emits them as one word; phrases
+the recognizer splits into two words, such as “New York” or “forty two”, should
+be two rows. Each word row must contain at least one letter or digit;
+punctuation-only rows are rejected for complete English annotations.
+
+### 3. Run hypotheses only when authorized
+
+Both modes use the installed local pipeline and models only; the runner does
+not download models. Running against private audio requires explicit maintainer
+authorization. Output must remain private.
+
+ASR mode recognizes audio and aligns its recognized words:
+
+```powershell
+.venv\Scripts\python.exe benchmarks\speech_reference\run_hypotheses.py --models-root <installed-models> --manifest <private-root>\pilot\manifest.json --clips-dir <private-root>\pilot\clips --out <private-root>\pilot\asr --mode asr --threads 1 --workers 1
+```
+
+Reference-aligned mode aligns the completed human reference transcript instead
+of recognizing audio; it requires the annotations directory:
+
+```powershell
+.venv\Scripts\python.exe benchmarks\speech_reference\run_hypotheses.py --models-root <installed-models> --manifest <private-root>\pilot\manifest.json --clips-dir <private-root>\pilot\clips --annotations <private-root>\pilot\annotations --out <private-root>\pilot\reference-aligned --mode reference-aligned --threads 1 --workers 1
+```
+
+`--threads` and `--workers` must be positive. In reference-aligned mode only
+complete English speech annotations are run; non-English and non-speech clips
+are skipped. The runner defaults to one worker (not the production default).
+Each output directory contains private `hypotheses.jsonl` and `run.json`.
+Hypothesis JSONL records include `schema`, `clip_id`, `mode`,
+`assessment_kind`, `transcript`, `words` (word/start/end), `bounded_output`,
+`duration_seconds`, `recognition_seconds`, `alignment_seconds`, and
+`elapsed_seconds`; failed clip records also include `failure_code`. `run.json`
+records mode, resources, worker/thread settings, platform, preparation identity,
+and pinned model identities from the pipeline, but not model file hashes.
+
+### 4. Score and inspect aggregates
+
+Choose `pilot` or `held-out` for `--label`. Scoring needs completed annotations
+and a hypotheses JSONL; optional run metadata and a second hypothesis file can
+also be supplied. The JSON and optional Markdown outputs are aggregate reports,
+not per-clip output:
+
+```powershell
+.venv\Scripts\python.exe benchmarks\speech_reference\score.py --manifest <private-root>\pilot\manifest.json --annotations <private-root>\pilot\annotations --hypotheses <private-root>\pilot\asr\hypotheses.jsonl --run-json <private-root>\pilot\asr\run.json --label pilot --protocol-revision <revision> --out <private-root>\pilot\aggregate.json --markdown <private-root>\pilot\aggregate.md
+```
+
+The privacy backstop is deliberately narrow, not a comprehensive scanner.
+Inspect every aggregate before publication and publish only with maintainer
+approval. See [`schema.py`](schema.py) for exact manifest and annotation
+validation. Manifests contain schema/seed/time, root labels and paths, and clip
+IDs, source paths and hashes, durations, audio properties, and folder groups.
+Annotations contain schema/clip ID/status, content/language/non-speech labels,
+speaker/overlap labels and spans, quality note, words and their timings/flags/
+alternatives, and annotation time.
+
+### Scoring scope and interpretation
+
+Recognition metrics (WER, exact-line rate, and fully-missed English lines) use
+only complete annotations for English speech clips whose ASR-mode hypothesis
+was assessed `speech-recognized` or `no-speech-recognized`. Timing uses those
+eligible ASR records and reference-aligned records; reference-aligned records
+contribute timing only, not recognition metrics. Other outcomes—including
+`not-assessed`, `failed`, `stale-source`, `unreadable`, `silent`, and
+`gate-skipped`—are counted under `recognition_excluded` only when they are
+complete English-speech clips in ASR mode that produced no recognition result;
+they are never silently counted as deletions. Non-speech, unsupported-language,
+and reference-aligned outcomes have their own counters. Check the excluded
+count to see how many English clips produced no recognition result. Non-speech
+and unsupported/mixed/unknown-language clips report clip and hypothesis-word
+counts (insertions), not WER. A zero reference-word denominator produces a
+null rate.
+
+Uncertain words are counted (total and number matched) and excluded from the
+WER denominator; they do not have a separate error rate. Timing is computed on
+edit-matched reference words only: deleted, inserted, and substituted words
+are excluded from boundary metrics. Matched words with null hypothesis times
+use a fixed uniform fallback.
+
+References and hypotheses use casefolded alphanumeric tokens, allowing an
+internal apostrophe; punctuation and underscores are discarded. Word tokens
+are compared as whole token lists, with declared name alternatives allowed.
+Digits are not expanded: a digit-string hypothesis against a spelled-out
+reference is an error, a known v1 limitation. The wav2vec2 aligner vocabulary
+rejects accented characters, so reference-aligned mode may fail on clips with
+accented reference words, including proper names.
+
+Reported measurable strata are English speech; clean single speaker (English
+speech, one speaker, no overlap); overlap; multi-speaker; bark (under 1 second);
+long (at least 10 seconds); over 120 seconds; unsupported/mixed/unknown
+language; non-speech by kind; and `has-alternatives`. The last is only a proxy
+for proper names and also includes any spelling variant. Vocal effort in speech
+and sound under speech are not measurable in v1: the annotation schema has no
+field for them (`vocal-effort` is available only as a non-speech kind). The
+sampler cannot guarantee content-stratum coverage; check coverage after
+annotation and use targeted resampling or a schema extension before held-out
+scoring if needed.
+
+## Limits and tests
+
+This is a single-annotator protocol with no retest. Timing results are
+report-only and provisional differences from one annotator's marks. SAPI
+fixtures are not human reference.
+
+Run unit tests with:
+
+```powershell
+.venv\Scripts\python.exe -m unittest discover -s benchmarks/speech_reference
+```
+
+## Unverified
+
+The annotation JavaScript has no automated tests. The coordinator exercised it manually in one embedded browser panel (Chromium-based) against synthetic tone clips, after two independent-review/fix rounds, and observed: transcript entry and word rows; start/end typing; Mark complete with server validation errors shown; non-speech completion; autosave ordering (a later autosave no longer overwrites 'complete'); uncertain/filler flags, +/- ms nudges and 'Start = playhead' persisting after an autosave; draft autosave with a half-set word (the lone edge stays on screen and is omitted from the saved draft, with a footer note) while Mark complete still reports unpaired timings. Not exercised: actual audio output/playback, waveform marker dragging, loop/zoom, the transcript re-split (LCS) behavior, the non-speech confirmation dialog, overlap-span editing, keyboard shortcuts, other browsers, narrow windows, and real (non-synthetic) audio. The page is not claimed verified beyond that.
+
+For a browser panel that reroutes localhost through a preview proxy, the server's Host check (127.0.0.1:<port> or localhost:<port>) will reject proxied Host headers by design; use a normal browser at the printed URL.
+- `run_hypotheses.py` has never been run against real models or audio.
+- No real data has been processed.
+- Linux and macOS are untested.

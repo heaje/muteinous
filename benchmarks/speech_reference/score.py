@@ -1,0 +1,854 @@
+"""Private-data speech scorer.
+
+Tokens are case-folded Unicode alphanumeric runs, optionally including one
+internal apostrophe; punctuation and underscores are discarded. Reference
+annotation and hypothesis words are normalized to token lists; lists must
+match exactly (including declared alternatives). Numeric strings are compared
+as written; v1 does not expand digits into spelled-out number words. Vocal-effort
+and sound-under-speech strata are not measured by this scorer in v1.
+Fillers (``filler=true``) are ordinary scored reference words.
+
+Edit distance is word-level Levenshtein with deterministic backtrace; corpus
+rates sum error/word counts rather than averaging clip rates. Uncertain
+reference words are zero-cost wildcards and excluded from the WER denominator.
+Timing summaries use matched words only and are provisional differences from
+one annotator's marks.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import re
+import subprocess
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+from statistics import mean
+from typing import Any
+
+from schema import load_annotation, load_manifest
+
+TOKEN_RE = re.compile(r"[^\W_]+(?:['’][^\W_]+)?", re.UNICODE)
+CLIP_ID_RE = re.compile(r"^c\d{4,}$")
+FILLERS = frozenset(
+    {"mm", "mhm", "hmm", "uh", "um", "yeah", "yes", "okay", "ok", "ah", "oh", "huh"}
+)
+FILLER_TOKENS = frozenset((filler,) for filler in FILLERS)
+RUN_FIELDS = (
+    "peak_working_set_bytes",
+    "total_wall_seconds",
+    "workers",
+    "threads",
+    "platform",
+    "preparation_identity",
+    "model_identities",
+)
+FREE_TEXT_FIELDS = frozenset(
+    {"label", "protocol_revision", "platform", "preparation_identity"}
+)
+
+
+def tokens(text: str) -> list[str]:
+    return TOKEN_RE.findall(text.casefold())
+
+
+def _normalize_hypotheses(words: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Normalize hypothesis words while retaining source indices for timing."""
+    normalized = []
+    for index, word in enumerate(words):
+        if "_tokens" in word and "_original_index" in word:
+            normalized.append(word)
+            continue
+        word_tokens = tokens(str(word["word"]))
+        if word_tokens:
+            normalized.append(
+                {**word, "_tokens": word_tokens, "_original_index": index}
+            )
+    return normalized
+
+
+def _compatible(ref: dict[str, Any], hyp_tokens: list[str]) -> bool:
+    return hyp_tokens == ref["tokens"] or hyp_tokens in ref["alternatives"]
+
+
+def _alignment(
+    reference: list[dict[str, Any]], hypothesis: list[dict[str, Any]]
+) -> tuple[dict[str, int], list[tuple[int, int]]]:
+    """Return S/D/I counts and the exact-match pair indexes."""
+    hypothesis = _normalize_hypotheses(hypothesis)
+    n, m = len(reference), len(hypothesis)
+    dp = [[0] * (m + 1) for _ in range(n + 1)]
+    back = [[None] * (m + 1) for _ in range(n + 1)]
+    for i in range(1, n + 1):
+        dp[i][0], back[i][0] = (
+            dp[i - 1][0] + (0 if reference[i - 1]["uncertain"] else 1),
+            "D",
+        )
+    for j in range(1, m + 1):
+        dp[0][j], back[0][j] = dp[0][j - 1] + 1, "I"
+    for i in range(1, n + 1):
+        for j in range(1, m + 1):
+            r, h = reference[i - 1], hypothesis[j - 1]["_tokens"]
+            match = r["uncertain"] or _compatible(r, h)
+            choices = [
+                (dp[i - 1][j - 1] + (not match), "M" if match else "S"),
+                (dp[i - 1][j] + (not r["uncertain"]), "D"),
+                (dp[i][j - 1] + 1, "I"),
+            ]
+            # Tie order is match/substitution, deletion, insertion.
+            dp[i][j], back[i][j] = min(choices, key=lambda item: item[0])
+    counts = {"substitutions": 0, "deletions": 0, "insertions": 0}
+    pairs: list[tuple[int, int]] = []
+    i, j = n, m
+    while i or j:
+        op = back[i][j]
+        if op in ("M", "S"):
+            if op == "S":
+                counts["substitutions"] += 1
+            else:
+                pairs.append((i - 1, j - 1))
+            i -= 1
+            j -= 1
+        elif op == "D":
+            if not reference[i - 1]["uncertain"]:
+                counts["deletions"] += 1
+            i -= 1
+        else:
+            counts["insertions"] += 1
+            j -= 1
+    pairs.reverse()
+    return counts, pairs
+
+
+def _percentile(values: list[float], percentile: float) -> float | None:
+    if not values:
+        return None
+    ordered = sorted(values)
+    position = (len(ordered) - 1) * percentile / 100
+    low = math.floor(position)
+    high = math.ceil(position)
+    return ordered[low] + (ordered[high] - ordered[low]) * (position - low)
+
+
+def _distribution(values: list[float]) -> dict[str, float | None]:
+    return {
+        "median": _percentile(values, 50),
+        "p90": _percentile(values, 90),
+        "p95": _percentile(values, 95),
+        "max": max(values) if values else None,
+    }
+
+
+def _summary(
+    refs: list[dict[str, Any]],
+    hyps: list[dict[str, Any]],
+    pairs: list[tuple[int, int]] | None,
+    mode: str,
+    duration: float,
+    aligned_hypothesis_count: int | None = None,
+    hypothesis_population_count: int | None = None,
+    normalized_hypothesis_indices: list[int] | None = None,
+) -> dict[str, Any]:
+    if mode == "reference-aligned" and len(refs) != (
+        len(hyps) if aligned_hypothesis_count is None else aligned_hypothesis_count
+    ):
+        return {"mode_error": True}
+    if pairs is None:
+        pairs = [(i, i) for i in range(len(refs))]
+    timed: list[tuple[int, int, float, float]] = []
+    for ri, hi in pairs:
+        r, h = refs[ri], hyps[hi]
+        if (
+            r["start"] is not None
+            and r["end"] is not None
+            and h.get("start") is not None
+            and h.get("end") is not None
+        ):
+            timed.append((ri, hi, float(h["start"]), float(h["end"])))
+    unplaced = 0
+    # Interpolate contiguous matched words with absent timestamps between the
+    # nearest placed matched neighbours, using clip edges when absent.
+    if pairs:
+        ordered = [(ri, hi) for ri, hi in pairs]
+        idx = 0
+        while idx < len(ordered):
+            ri, hi = ordered[idx]
+            h = hyps[hi]
+            if h.get("start") is not None and h.get("end") is not None:
+                idx += 1
+                continue
+            end_idx = idx
+            while end_idx < len(ordered) and (
+                hyps[ordered[end_idx][1]].get("start") is None
+                or hyps[ordered[end_idx][1]].get("end") is None
+            ):
+                end_idx += 1
+            prev_ref = refs[ordered[idx - 1][0]] if idx else None
+            prev_end = (
+                float(prev_ref["end"])
+                if prev_ref is not None and prev_ref["end"] is not None
+                else 0.0
+            )
+            next_ref = refs[ordered[end_idx][0]] if end_idx < len(ordered) else None
+            next_start = (
+                float(next_ref["start"])
+                if next_ref is not None and next_ref["start"] is not None
+                else duration
+            )
+            count = end_idx - idx
+            width = max(0.0, next_start - prev_end) / count
+            for k in range(idx, end_idx):
+                r_index, h_index = ordered[k]
+                start = prev_end + width * (k - idx)
+                end = prev_end + width * (k - idx + 1)
+                timed.append((r_index, h_index, start, end))
+                unplaced += 1
+            idx = end_idx
+    timed.sort()
+    starts, ends, mids, asym = [], [], [], []
+    within = {50: 0, 100: 0, 150: 0}
+    for position, (ri, hi, start, end) in enumerate(timed):
+        ref = refs[ri]
+        rs, re_ = float(ref["start"]), float(ref["end"])
+        starts.append(abs(start - rs) * 1000)
+        ends.append(abs(end - re_) * 1000)
+        mids.append(abs((start + end - rs - re_) / 2) * 1000)
+        for threshold in within:
+            if abs(start - rs) * 1000 <= threshold:
+                within[threshold] += 1
+            if abs(end - re_) * 1000 <= threshold:
+                within[threshold] += 1
+        prev_end = (
+            float(refs[ri - 1]["end"])
+            if ri and refs[ri - 1]["end"] is not None
+            else 0.0
+        )
+        next_start = (
+            float(refs[ri + 1]["start"])
+            if ri + 1 < len(refs) and refs[ri + 1]["start"] is not None
+            else duration
+        )
+        start_lower = min(prev_end, rs)
+        end_upper = max(next_start, re_)
+        start_dist = max(start_lower - start, start - rs, 0.0)
+        end_dist = max(re_ - end, end - end_upper, 0.0)
+        asym.append(max(start_dist, end_dist) * 1000)
+    total_hyp = (
+        len(hyps)
+        if hypothesis_population_count is None
+        else hypothesis_population_count
+    )
+    population_indices = (
+        list(range(len(hyps)))
+        if normalized_hypothesis_indices is None
+        else normalized_hypothesis_indices
+    )
+    unaligned_words = sum(
+        hyps[index].get("start") is None or hyps[index].get("end") is None
+        for index in population_indices
+    )
+    return {
+        "mode_error": False,
+        "matched_words": len(pairs),
+        "timed_words": len(timed),
+        "unplaced_matched_words": unplaced,
+        "unplaced_share": unplaced / len(pairs) if pairs else None,
+        "start_error_ms": _distribution(starts),
+        "end_error_ms": _distribution(ends),
+        "midpoint_error_ms": _distribution(mids),
+        "_start_values": starts,
+        "_end_values": ends,
+        "_midpoint_values": mids,
+        "within_boundary_ms": {
+            str(t): count / (2 * len(timed)) if timed else None
+            for t, count in within.items()
+        },
+        "asymmetric_error_ms": {
+            "above_25_ms": sum(v > 25 for v in asym) / len(asym) if asym else None,
+            "above_50_ms": sum(v > 50 for v in asym) / len(asym) if asym else None,
+            "above_300_ms": sum(v > 300 for v in asym) / len(asym) if asym else None,
+            "mean": mean(asym) if asym else None,
+        },
+        "_asymmetric_values": asym,
+        "_within_boundary_counts": within,
+        "unaligned_hypothesis_word_share": unaligned_words / total_hyp
+        if total_hyp
+        else None,
+        "_unaligned_hypothesis_words": unaligned_words,
+        "_hypothesis_words": total_hyp,
+        "_unplaced_words": unplaced,
+        "_matched_words": len(pairs),
+        "out_of_order_timed_words": sum(
+            hyps[a[1]]["start"] > hyps[b[1]]["start"]
+            for a, b in zip(
+                [
+                    (i, j)
+                    for i, j in enumerate(range(len(hyps)))
+                    if j in population_indices and hyps[j].get("start") is not None
+                ],
+                [
+                    (i, j)
+                    for i, j in enumerate(range(len(hyps)))
+                    if j in population_indices and hyps[j].get("start") is not None
+                ][1:],
+            )
+        ),
+    }
+
+
+def _cell() -> dict[str, Any]:
+    return {
+        "n_clips": 0,
+        "n_words": 0,
+        "hypothesis_words": 0,
+        "nonrecognition_insertions": 0,
+        "wer_applicable": False,
+        "counts": {"substitutions": 0, "deletions": 0, "insertions": 0},
+    }
+
+
+def _wer_cell(cell: dict[str, Any]) -> None:
+    errors = sum(cell["counts"].values())
+    cell["insertions"] = (
+        cell["counts"]["insertions"] + cell["nonrecognition_insertions"]
+    )
+    cell["wer"] = (
+        errors / cell["n_words"] if cell["wer_applicable"] and cell["n_words"] else None
+    )
+    cell["small_n"] = cell["n_clips"] < 5
+
+
+def score(
+    manifest: dict[str, Any],
+    annotations_dir: Path,
+    hypotheses_path: Path,
+    label: str,
+    protocol_revision: str,
+    run_metadata: dict[str, Any] | None = None,
+    hypotheses_b: Path | None = None,
+) -> dict[str, Any]:
+    hyps = {}
+    with hypotheses_path.open(encoding="utf-8") as source:
+        for line in source:
+            if line.strip():
+                obj = json.loads(line)
+                if obj.get("schema") != 1 or obj.get("mode") not in {
+                    "asr",
+                    "reference-aligned",
+                }:
+                    raise ValueError("invalid hypothesis record")
+                if obj.get("clip_id") in hyps:
+                    raise ValueError("duplicate hypothesis clip")
+                hyps[obj["clip_id"]] = obj
+    annotation_records = {}
+    counts: Counter[str] = Counter()
+    for clip in manifest["clips"]:
+        path = annotations_dir / f"{clip['clip_id']}.json"
+        if not path.exists():
+            counts["missing_annotations"] += 1
+            continue
+        annotation = load_annotation(path, clip["duration_seconds"])
+        if annotation["clip_id"] != clip["clip_id"]:
+            raise ValueError("annotation clip id does not match manifest")
+        if annotation["status"] != "complete":
+            counts["draft_annotations"] += 1
+            continue
+        annotation_records[clip["clip_id"]] = (clip, annotation)
+    scored = []
+    hypothesis_modes = {record["mode"] for record in hyps.values()}
+    for clip_id, (clip, ann) in annotation_records.items():
+        if clip_id not in hyps:
+            if hypothesis_modes == {"reference-aligned"} and (
+                ann["content"] != "speech" or ann["language"] != "english"
+            ):
+                counts["not_applicable"] += 1
+            else:
+                counts["missing_hypothesis"] += 1
+            continue
+        scored.append((clip, ann, hyps[clip_id]))
+    # Annotation-complete clips are the scored universe; missing hypotheses
+    # are covered explicitly, and only available hypotheses contribute metrics.
+    scored_ids = {clip["clip_id"] for clip, _, _ in scored}
+    for _, ann, hyp in scored:
+        counts["assessment:" + str(hyp["assessment_kind"])] += 1
+        counts["bounded_output"] += bool(hyp["bounded_output"])
+    wer_counts = Counter()
+    uncertain_count = uncertain_matched = exact = fully_missed = 0
+    wer_reference_words = recognition_clips = 0
+    recognition_excluded: Counter[str] = Counter()
+    non_speech_records = unsupported_language_records = reference_aligned_records = 0
+    stratum_data: dict[str, dict[str, Any]] = defaultdict(_cell)
+    proper_errors = proper_words = 0
+    timing: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    language_stats = {
+        "unsupported_speech_clips": 0,
+        "speech_recognized": 0,
+        "mean_words": None,
+    }
+    unsupported_words = []
+    nonspeech: dict[str, dict[str, int]] = defaultdict(
+        lambda: {"clips": 0, "false_positives": 0, "filler_only": 0}
+    )
+    silence_total = silence_recalled = 0
+    resources: dict[str, list[float]] = defaultdict(list)
+    buckets: dict[str, list[float]] = defaultdict(list)
+    durations = {"under_1": 0, "over_120": 0, "over_120_not_assessed": 0}
+    for clip, ann, hyp in scored:
+        dur = float(clip["duration_seconds"])
+        ref = []
+        for word in ann["words"]:
+            ts = tokens(word["text"])
+            alternatives = [tokens(a) for a in word["alternatives"]]
+            ref.append(
+                {
+                    "tokens": ts,
+                    "alternatives": alternatives,
+                    "uncertain": word["uncertain"],
+                    "start": word["start"],
+                    "end": word["end"],
+                    "has_alternatives": bool(word["alternatives"]),
+                }
+            )
+        raw_hs = hyp.get("words") or []
+        hs = _normalize_hypotheses(raw_hs)
+        h_tokens = [item["_tokens"] for item in hs]
+        english_speech = ann["content"] == "speech" and ann["language"] == "english"
+        recognition_eligible = (
+            english_speech
+            and hyp["mode"] == "asr"
+            and hyp["assessment_kind"] in {"speech-recognized", "no-speech-recognized"}
+        )
+        if hyp["mode"] == "reference-aligned":
+            reference_aligned_records += 1
+        elif ann["content"] == "non-speech":
+            non_speech_records += 1
+        elif ann["language"] != "english":
+            unsupported_language_records += 1
+        elif not recognition_eligible:
+            recognition_excluded[hyp["assessment_kind"]] += 1
+        rc = {"substitutions": 0, "deletions": 0, "insertions": 0}
+        pairs: list[tuple[int, int]] = []
+        if recognition_eligible:
+            rc, pairs = _alignment(ref, hs)
+            wer_counts.update(rc)
+            count_words = sum(not w["uncertain"] for w in ref)
+            wer_reference_words += count_words
+            recognition_clips += 1
+            uncertain_count += sum(w["uncertain"] for w in ref)
+            paired_refs = {ri for ri, _ in pairs}
+            uncertain_matched += sum(
+                w["uncertain"] and i in paired_refs for i, w in enumerate(ref)
+            )
+            exact += len(ref) == len(hs) and all(
+                r["uncertain"] or _compatible(r, h) for r, h in zip(ref, h_tokens)
+            )
+            if not hs:
+                fully_missed += 1
+        else:
+            count_words = 0
+        clip_strata = ["all-scored"]
+        content_language = (
+            ("non-speech:" + str(ann["non_speech_kind"]))
+            if ann["content"] == "non-speech"
+            else (
+                ann["language"] + "-speech"
+                if ann["language"] == "english"
+                else ann["language"]
+            )
+        )
+        clip_strata.append(content_language)
+        if ann["overlap"]:
+            clip_strata.append("overlap")
+        if ann["speaker_count"] > 1:
+            clip_strata.append("multi-speaker")
+        if dur < 1:
+            clip_strata.append("bark")
+        if dur >= 10:
+            clip_strata.append("long")
+        if dur > 120:
+            clip_strata.append("over-120-s")
+        if any(w["has_alternatives"] for w in ref):
+            clip_strata.append("has-alternatives")
+        if english_speech and ann["speaker_count"] == 1 and not ann["overlap"]:
+            clip_strata.append("clean-single-speaker")
+        for name in clip_strata:
+            cell = stratum_data[name]
+            cell["n_clips"] += 1
+            cell["hypothesis_words"] += len(hs)
+            if recognition_eligible:
+                cell["n_words"] += count_words
+                cell["counts"].update(rc)
+                cell["wer_applicable"] = True
+            elif ann["content"] != "speech" or ann["language"] != "english":
+                cell["nonrecognition_insertions"] += len(hs)
+        if recognition_eligible:
+            paired_by_ref = dict(pairs)
+            for i, r in enumerate(ref):
+                if r["has_alternatives"]:
+                    proper_words += 1
+                    proper_errors += int(
+                        i not in paired_by_ref
+                        or not _compatible(r, hs[paired_by_ref[i]]["_tokens"])
+                    )
+            timing_pairs = [
+                (ri, hs[hi]["_original_index"])
+                for ri, hi in pairs
+                if not ref[ri]["uncertain"]
+            ]
+            timing["asr"].append(
+                _summary(
+                    ref,
+                    raw_hs,
+                    timing_pairs,
+                    "asr",
+                    dur,
+                    hypothesis_population_count=len(hs),
+                    normalized_hypothesis_indices=[
+                        item["_original_index"] for item in hs
+                    ],
+                )
+            )
+        elif english_speech and hyp["mode"] == "reference-aligned":
+            if len(ref) == len(hs):
+                timing_pairs = [
+                    (i, hs[i]["_original_index"])
+                    for i, word in enumerate(ref)
+                    if not word["uncertain"]
+                ]
+            else:
+                timing_pairs = []
+            timing["reference-aligned"].append(
+                _summary(
+                    ref,
+                    raw_hs,
+                    timing_pairs,
+                    "reference-aligned",
+                    dur,
+                    aligned_hypothesis_count=len(hs),
+                )
+            )
+        if (
+            hyp["mode"] == "asr"
+            and ann["content"] == "speech"
+            and ann["language"]
+            in {
+                "unsupported",
+                "mixed",
+                "unknown",
+            }
+        ):
+            language_stats["unsupported_speech_clips"] += 1
+            language_stats["speech_recognized"] += (
+                hyp["assessment_kind"] == "speech-recognized"
+            )
+            unsupported_words.append(len(hs))
+        if hyp["mode"] == "asr" and ann["content"] == "non-speech":
+            kind = str(ann["non_speech_kind"])
+            cell = nonspeech[kind]
+            cell["clips"] += 1
+            cell["false_positives"] += hyp["assessment_kind"] == "speech-recognized"
+            cell["filler_only"] += bool(h_tokens) and all(
+                tuple(word_tokens) in FILLER_TOKENS for word_tokens in h_tokens
+            )
+            if kind == "silence":
+                silence_total += 1
+                silence_recalled += hyp["assessment_kind"] in {
+                    "silent",
+                    "no-speech-recognized",
+                }
+        if dur < 1:
+            durations["under_1"] += 1
+        if dur > 120:
+            durations["over_120"] += 1
+            durations["over_120_not_assessed"] += (
+                hyp["assessment_kind"] == "not-assessed"
+            )
+        rtf = float(hyp["elapsed_seconds"]) / dur if dur else None
+        if rtf is not None:
+            resources["overall"].append(rtf)
+            bucket = (
+                "under_1"
+                if dur < 1
+                else "1-3"
+                if dur < 3
+                else "3-10"
+                if dur < 10
+                else "10-plus"
+            )
+            buckets[bucket].append(rtf)
+            resources["recognition"].append(float(hyp["recognition_seconds"]) / dur)
+            resources["alignment"].append(float(hyp["alignment_seconds"]) / dur)
+    for cell in stratum_data.values():
+        _wer_cell(cell)
+    language_stats["speech_recognized_rate"] = (
+        language_stats["speech_recognized"] / language_stats["unsupported_speech_clips"]
+        if language_stats["unsupported_speech_clips"]
+        else None
+    )
+    language_stats["mean_words"] = (
+        mean(unsupported_words) if unsupported_words else None
+    )
+    timing_out = {}
+    for mode, entries in timing.items():
+        timing_out[mode] = {
+            "clips": len(entries),
+            "mode_errors": sum(e["mode_error"] for e in entries),
+            "mode_error_clips": sum(e["mode_error"] for e in entries),
+            "words": sum(e.get("timed_words", 0) for e in entries),
+        }
+        valid_entries = [entry for entry in entries if not entry["mode_error"]]
+        for field, private_field in (
+            ("start_error_ms", "_start_values"),
+            ("end_error_ms", "_end_values"),
+            ("midpoint_error_ms", "_midpoint_values"),
+        ):
+            values = [
+                value
+                for entry in entries
+                if not entry["mode_error"]
+                for value in entry[private_field]
+            ]
+            timing_out[mode][field] = _distribution(values)
+        boundary_counts = {
+            threshold: sum(
+                entry["_within_boundary_counts"][threshold]
+                for entry in entries
+                if not entry["mode_error"]
+            )
+            for threshold in (50, 100, 150)
+        }
+        boundary_denominator = 2 * timing_out[mode]["words"]
+        timing_out[mode]["within_boundary_ms"] = {
+            str(threshold): count / boundary_denominator
+            if boundary_denominator
+            else None
+            for threshold, count in boundary_counts.items()
+        }
+        asymmetric = [
+            value
+            for entry in entries
+            if not entry["mode_error"]
+            for value in entry["_asymmetric_values"]
+        ]
+        timing_out[mode]["asymmetric_error_ms"] = {
+            "above_25_ms": sum(value > 25 for value in asymmetric) / len(asymmetric)
+            if asymmetric
+            else None,
+            "above_50_ms": sum(value > 50 for value in asymmetric) / len(asymmetric)
+            if asymmetric
+            else None,
+            "above_300_ms": sum(value > 300 for value in asymmetric) / len(asymmetric)
+            if asymmetric
+            else None,
+            "mean": mean(asymmetric) if asymmetric else None,
+        }
+        unaligned_words = sum(e["_unaligned_hypothesis_words"] for e in valid_entries)
+        hypothesis_words = sum(e["_hypothesis_words"] for e in valid_entries)
+        timing_out[mode]["unaligned_hypothesis_word_share"] = (
+            unaligned_words / hypothesis_words if hypothesis_words else None
+        )
+        timing_out[mode]["out_of_order_timed_words"] = sum(
+            e["out_of_order_timed_words"] for e in valid_entries
+        )
+        unplaced_words = sum(e["_unplaced_words"] for e in valid_entries)
+        matched_words = sum(e["_matched_words"] for e in valid_entries)
+        timing_out[mode]["unplaced_share"] = (
+            unplaced_words / matched_words if matched_words else None
+        )
+    determinism = None
+    if hypotheses_b:
+        second = {}
+        with hypotheses_b.open(encoding="utf-8") as source:
+            for line in source:
+                if line.strip():
+                    record = json.loads(line)
+                    second[record["clip_id"]] = record
+        common = scored_ids & second.keys()
+        identical = 0
+        max_diff = 0.0
+        for cid in common:
+            a, b = hyps[cid], second[cid]
+            identical += a.get("transcript") == b.get("transcript") and a.get(
+                "words"
+            ) == b.get("words")
+            for wa, wb in zip(a.get("words", []), b.get("words", [])):
+                for edge in ("start", "end"):
+                    if wa.get(edge) is not None and wb.get(edge) is not None:
+                        max_diff = max(max_diff, abs(wa[edge] - wb[edge]) * 1000)
+        determinism = {
+            "common_clips": len(common),
+            "identical_transcripts_and_words": identical,
+            "max_absolute_word_timing_difference_ms": max_diff,
+        }
+    output = {
+        "schema": 1,
+        "label": label,
+        "protocol_revision": protocol_revision,
+        "single_annotator_provisional_timing": True,
+        "counts": {
+            "complete_annotations": len(annotation_records),
+            "draft_annotations": counts["draft_annotations"],
+            "missing_annotations": counts["missing_annotations"],
+            "scored": len(scored),
+            "missing_hypothesis": counts["missing_hypothesis"],
+            "not_applicable": counts["not_applicable"],
+            "assessment_kinds": {
+                k.removeprefix("assessment:"): v
+                for k, v in counts.items()
+                if k.startswith("assessment:")
+            },
+            "recognition_excluded": dict(recognition_excluded),
+            "non_speech_records": non_speech_records,
+            "unsupported_language_records": unsupported_language_records,
+            "reference_aligned_records": reference_aligned_records,
+            "bounded_output": counts["bounded_output"],
+            "under_1_s": durations["under_1"],
+            "over_120_s": durations["over_120"],
+            "over_120_s_not_assessed": durations["over_120_not_assessed"],
+        },
+        "metrics": {
+            "wer": {
+                "substitutions": wer_counts["substitutions"],
+                "deletions": wer_counts["deletions"],
+                "insertions": wer_counts["insertions"],
+                "reference_words": wer_reference_words,
+                "rate": sum(wer_counts.values()) / wer_reference_words
+                if wer_reference_words
+                else None,
+                "uncertain_words": uncertain_count,
+                "uncertain_matched": uncertain_matched,
+            },
+            "strata": dict(stratum_data),
+            "proper_noun_error_rate": proper_errors / proper_words
+            if proper_words
+            else None,
+            "proper_noun_words": proper_words,
+            "exact_line_rate": exact / recognition_clips if recognition_clips else None,
+            "fully_missed_english_lines": fully_missed,
+            "timing": timing_out,
+            "unsupported_language": language_stats,
+            "non_speech": {
+                k: {
+                    "clips": v["clips"],
+                    "false_positive_rate": v["false_positives"] / v["clips"],
+                    "filler_only": v["filler_only"],
+                }
+                for k, v in nonspeech.items()
+            },
+            "silence_recall": silence_recalled / silence_total
+            if silence_total
+            else None,
+            "resources": {
+                "rtf": {
+                    k: _distribution(v)
+                    for k, v in {"overall": resources["overall"], **buckets}.items()
+                },
+                "recognition_rtf_median": _percentile(resources["recognition"], 50),
+                "alignment_rtf_median": _percentile(resources["alignment"], 50),
+                **(run_metadata or {}),
+            },
+            "determinism": determinism,
+        },
+    }
+    return output
+
+
+def _privacy_check(value: Any, key: str = "") -> None:
+    """Narrow aggregate backstop: reject obvious IDs and path-bearing strings."""
+    if key == "model_identities" and isinstance(value, dict):
+        if any(
+            isinstance(model, str) and CLIP_ID_RE.fullmatch(model)
+            for model in value.values()
+        ):
+            raise ValueError("privacy backstop rejected model identity")
+        return
+    if isinstance(value, dict):
+        for child_key, child in value.items():
+            _privacy_check(child, str(child_key))
+    elif isinstance(value, list):
+        for child in value:
+            _privacy_check(child, key)
+    elif isinstance(value, str) and key not in FREE_TEXT_FIELDS:
+        if CLIP_ID_RE.fullmatch(value) or "/" in value or "\\" in value:
+            raise ValueError("privacy backstop rejected aggregate string")
+
+
+def _repository_root() -> Path:
+    try:
+        result = subprocess.run(
+            ["git", "rev-parse", "--show-toplevel"],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        return Path(result.stdout.strip()).resolve()
+    except OSError, subprocess.CalledProcessError:
+        return Path(__file__).resolve().parents[2]
+
+
+def _inside(path: Path, root: Path) -> bool:
+    try:
+        path.resolve().relative_to(root)
+        return True
+    except ValueError:
+        return False
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--manifest", required=True, type=Path)
+    parser.add_argument("--annotations", required=True, type=Path)
+    parser.add_argument("--hypotheses", required=True, type=Path)
+    parser.add_argument("--run-json", type=Path)
+    parser.add_argument("--label", required=True, choices=("pilot", "held-out"))
+    parser.add_argument("--protocol-revision", required=True)
+    parser.add_argument("--out", required=True, type=Path)
+    parser.add_argument("--markdown", type=Path)
+    parser.add_argument("--hypotheses-b", type=Path)
+    args = parser.parse_args(argv)
+    roots = {_repository_root(), Path(__file__).resolve().parents[2]}
+    outputs = [args.out] + ([args.markdown] if args.markdown else [])
+    if any(_inside(path, root) for path in outputs for root in roots):
+        parser.error("output paths must be outside the repository root")
+    manifest = load_manifest(args.manifest)
+    run_meta = None
+    if args.run_json:
+        raw = json.loads(args.run_json.read_text(encoding="utf-8"))
+        run_meta = {key: raw[key] for key in RUN_FIELDS if key in raw}
+    aggregate = score(
+        manifest,
+        args.annotations,
+        args.hypotheses,
+        args.label,
+        args.protocol_revision,
+        run_meta,
+        args.hypotheses_b,
+    )
+    _privacy_check(aggregate)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(
+        json.dumps(aggregate, indent=2, allow_nan=False) + "\n", encoding="utf-8"
+    )
+    if args.markdown:
+        args.markdown.parent.mkdir(parents=True, exist_ok=True)
+        args.markdown.write_text(
+            "# Speech qualification aggregate\n\nTiming values are differences from one annotator's marks, report-only and provisional.\n\n```json\n"
+            + json.dumps(aggregate, indent=2, allow_nan=False)
+            + "\n```\n",
+            encoding="utf-8",
+        )
+    print(json.dumps({"counts": aggregate["counts"]}, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except OSError as error:
+        print(type(error).__name__, file=sys.stderr)
+        sys.exit(2)
+    except (ValueError, json.JSONDecodeError) as error:
+        print(str(error), file=sys.stderr)
+        sys.exit(2)
