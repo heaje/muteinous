@@ -1,6 +1,6 @@
 # NeMo INT8 aligner adoption plan
 
-> **2026-12-08:** [CPU-only decision](architecture/decisions.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu) supersedes the Vulkan/Whisper preservation (120-D09) and GPU provisions below.
+> **2026-12-08:** [CPU-only decision](architecture/decisions.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu) supersedes the Vulkan/Whisper preservation (120-D09) and GPU provisions below. The [audio limit and per-core worker default amendment](architecture/decisions.md#amendment-2026-12-08-audio-limit-and-per-core-worker-default) supersedes the worker/thread default formula in 120-D12/D13; the RAM-derived cap and overrides are unchanged.
 
 ## Status
 
@@ -22,7 +22,7 @@ Original plan accepted 2026-12-06; research #116 complete. The 2026-12-07 mainta
 | 120-D10 A | Coordinate native vendor qualification and replacement-specific checks. |
 | 120-D11 A | Overlapping acoustic inference windows and reconciled frame evidence; bound inference and alignment memory. |
 | 120-D12 A | Shared concurrent instance, deterministic contract results and local invocation state. |
-| 120-D13 A | Preserve current worker formula and overrides; measure assumptions. |
+| 120-D13 A | Preserve the worker cap and overrides and measure assumptions; the default formula is superseded by the [audio limit and per-core worker default amendment](architecture/decisions.md#amendment-2026-12-08-audio-limit-and-per-core-worker-default). |
 | 120-D14 A + mandatory follow-up | Existing locked runtime; actively track/pursue runtime consolidation #125, no blanket dependency. |
 | 120-D15 C | Retire wav2vec2 on successful NeMo adoption, not a permanent production fallback. |
 | 120-D16 B | Research and verification first, separate later implementation approval; documentation and issue tracking approved. |
@@ -42,7 +42,7 @@ Evidence: synthetic and real clip speed/size advantage; 842 recognized real voic
 | Work | Scope and acceptance |
 | --- | --- |
 | W1 Artifact and store | Inactive verified manifest/store design; exact approved revision/file set and independently verified expected hashes, staged publication, corrupt/missing refusal, offline reuse, artifact-associated license/attribution. No active registration/end-user acquisition until approval. |
-| W2 Production aligner | Strict D68 validation, no unconditional clamp; independently investigate frame geometry and legitimate mapping. Preserve ordered word occurrences, paired absent times when legitimately unavailable; distinguish invalid output. CPU-only construction/refusal and disable ORT fallback. Overlapping acoustic inference with deterministic frame reconciliation and bounded feature/emission/search/backtracking memory; qualify overlap/context/normalization and segment coordinates, otherwise long clips unaligned. Shared session, local per-call state; preserve #82 queue, worker formula and cancellation. |
+| W2 Production aligner | Strict D68 validation, no unconditional clamp; independently investigate frame geometry and legitimate mapping. Preserve ordered word occurrences, paired absent times when legitimately unavailable; distinguish invalid output. CPU-only construction/refusal and disable ORT fallback. Overlapping acoustic inference with deterministic frame reconciliation and bounded feature/emission/search/backtracking memory; qualify overlap/context/normalization and segment coordinates, otherwise long clips unaligned. Shared session, local per-call state; preserve #82 queue, worker cap and overrides and cancellation; the default formula is superseded by the [audio limit and per-core worker default amendment](architecture/decisions.md#amendment-2026-12-08-audio-limit-and-per-core-worker-default). |
 | W3 Identity and migration | D46 actual revision/precision/tokenizer/feature/window/timing policy; coordinate baseline FP32 label disposition with switch and retirement, no intermediate invalidation or rewrite of historic signatures. Preserve source/scan validity, no automatic reanalysis or application; test exact signature matching. |
 | W4 Licensing and notices | Independent legal review of original/conversion/training-data implications, direct upstream acquisition and exact runtime obligations. Carry reviewed license/modification attribution in local cache, repository inventory, actual distribution notices and eventual accessible UI. No bundled or project-hosted weights by default. |
 | W5 Qualification | Complete #104 including human-reference timing/transcripts, overlap, silence/vocal effort, unsupported languages, coverage, memory/speed. Qualify boundary geometry and windows, deterministic sequential/concurrent results across supported worker/thread counts, full pipeline memory and overrides, CPU-only placement/refusal on AMD/Intel/NVIDIA, applicable supported OSes. Coordinate #78 vendor recognition evidence and at least one actual qualified GPU recognizer-to-NeMo CPU path; additional tests as needed. Reuse applicable exact-version evidence; mocks not native proof. |

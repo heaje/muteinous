@@ -134,7 +134,8 @@ def _macos_physical_cpu_count() -> int | None:
 def detect_hardware() -> HardwareInfo:
     """Return detected logical CPUs, physical CPU cores and physical RAM.
 
-    Each unavailable value is returned as None.
+    Each unavailable value is returned as None. The physical core count is
+    never above the logical CPU count.
     """
     cpus = os.cpu_count()
     cpu_count = cpus if isinstance(cpus, int) and cpus > 0 else None

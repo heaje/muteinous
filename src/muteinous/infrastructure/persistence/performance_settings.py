@@ -14,6 +14,7 @@ SETTINGS_FILENAME = "performance-settings.json"
 SCHEMA_VERSION = 1
 GIB = 1024**3
 WORKER_MEMORY_BYTES = 2 * GIB
+# 120 seconds equals the pipeline clip maximum; the two constants are independent.
 MIN_AUDIO_IN_FLIGHT_SECONDS = 120
 AUDIO_SECONDS_PER_GIB = 15
 
@@ -47,7 +48,11 @@ class ResolvedWorkers:
 
 
 def audio_in_flight_limit_seconds(physical_memory_bytes: int | None) -> int:
-    """Return the fixed duration budget for concurrent speech analysis."""
+    """Return the maximum decoded audio seconds admitted at once by one speech job.
+
+    The limit is derived from detected RAM, is 120 seconds when RAM is unknown,
+    and is not persisted.
+    """
     if physical_memory_bytes is None:
         return MIN_AUDIO_IN_FLIGHT_SECONDS
     return max(
