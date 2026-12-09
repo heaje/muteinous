@@ -21,20 +21,78 @@ _TRANSLATION = str.maketrans({"’": "'", "‘": "'", "ʼ": "'"})
 _EDGE_PUNCTUATION = string.punctuation + "“”‘’…—–"
 _ASS_FORMS = {"ass", "asses", "ass's", "assed", "assing"}
 _ASS_START_COMPOUNDS = {
-    "asshole", "assholes", "asswipe", "asskicking", "ass-kicking",
-    "assface", "assclown", "asshat",
+    "asshole",
+    "assholes",
+    "asswipe",
+    "asskicking",
+    "ass-kicking",
+    "assface",
+    "assclown",
+    "asshat",
 }
 _ASS_STOP = {
-    "class", "classic", "classical", "classy", "pass", "passage", "passing",
-    "passenger", "passion", "passive", "passport", "password", "mass",
-    "massive", "massage", "glass", "glasses", "bass", "grass", "brass",
-    "harass", "harassed", "harassment", "embarrass", "embarrassed",
-    "embarrassing", "compass", "bypass", "trespass", "surpass", "assassin",
-    "assassinate", "assault", "assay", "assemble", "assembly", "assert",
-    "assess", "assessment", "asset", "assign", "assignment", "assist",
-    "assistant", "assume", "assumption", "assure", "assurance", "cassette",
-    "cassie", "cassidy", "lassie", "sassy", "sass", "amass", "molasses",
-    "morass", "hassle", "tassel", "wassail", "passé", "bassoon",
+    "class",
+    "classic",
+    "classical",
+    "classy",
+    "pass",
+    "passage",
+    "passing",
+    "passenger",
+    "passion",
+    "passive",
+    "passport",
+    "password",
+    "mass",
+    "massive",
+    "massage",
+    "glass",
+    "glasses",
+    "bass",
+    "grass",
+    "brass",
+    "harass",
+    "harassed",
+    "harassment",
+    "embarrass",
+    "embarrassed",
+    "embarrassing",
+    "compass",
+    "bypass",
+    "trespass",
+    "surpass",
+    "assassin",
+    "assassinate",
+    "assault",
+    "assay",
+    "assemble",
+    "assembly",
+    "assert",
+    "assess",
+    "assessment",
+    "asset",
+    "assign",
+    "assignment",
+    "assist",
+    "assistant",
+    "assume",
+    "assumption",
+    "assure",
+    "assurance",
+    "cassette",
+    "cassie",
+    "cassidy",
+    "lassie",
+    "sassy",
+    "sass",
+    "amass",
+    "molasses",
+    "morass",
+    "hassle",
+    "tassel",
+    "wassail",
+    "passé",
+    "bassoon",
 }
 
 
@@ -83,8 +141,7 @@ def _parts(token: str) -> tuple[str, ...]:
 
 def _is_selected(entry: WordEntry, rules: tuple[str, ...]) -> bool:
     return any(
-        rule == f"{entry.category}:{entry.level}"
-        or (rule == f"{entry.category}:*")
+        rule == f"{entry.category}:{entry.level}" or (rule == f"{entry.category}:*")
         for rule in rules
     )
 
@@ -121,34 +178,44 @@ def load_wordlist(path: str | Path, preset: str = "moderate") -> Wordlist:
     return Wordlist(entries, allow, preset, tuple(rules_value), strict_rules)
 
 
-def _ass_match(tokens: tuple[tuple[str, ...], ...], index: int, token: str) -> Match | None:
+def _ass_match(
+    tokens: tuple[tuple[str, ...], ...], index: int, token: str
+) -> Match | None:
     full = _normal(token).strip(_EDGE_PUNCTUATION)
     if full in _ASS_STOP or not full:
         return None
     parts = tokens[index]
     standalone = full in _ASS_FORMS
-    final_component = (
-        (len(parts) > 1 and parts[-1] in _ASS_FORMS)
-        or any(full.endswith(form) and full != form for form in _ASS_FORMS)
+    final_component = (len(parts) > 1 and parts[-1] in _ASS_FORMS) or any(
+        full.endswith(form) and full != form for form in _ASS_FORMS
     )
     starts_known = full in _ASS_START_COMPOUNDS
     if not (standalone or final_component or starts_known):
         return None
     surface = token
-    return Match((index, index), "ass", "profanity", "moderate", False, surface, (index,))
+    return Match(
+        (index, index), "ass", "profanity", "moderate", False, surface, (index,)
+    )
 
 
-def find_matches(tokens: list[str] | tuple[str, ...], wordlist: Wordlist) -> list[Match]:
+def find_matches(
+    tokens: list[str] | tuple[str, ...], wordlist: Wordlist
+) -> list[Match]:
     """Find selected targets while retaining original ASR-token coordinates."""
     original = tuple(tokens)
     normalized = tuple(_parts(token) for token in original)
-    flattened = tuple((part, index) for index, parts in enumerate(normalized) for part in parts)
+    flattened = tuple(
+        (part, index) for index, parts in enumerate(normalized) for part in parts
+    )
     found: list[Match] = []
     seen: set[tuple[int, int, str]] = set()
 
     for index, token in enumerate(original):
         special = _ass_match(normalized, index, token)
-        if special is not None and _normal(token).strip(_EDGE_PUNCTUATION) not in wordlist.allow:
+        if (
+            special is not None
+            and _normal(token).strip(_EDGE_PUNCTUATION) not in wordlist.allow
+        ):
             found.append(special)
             seen.add((index, index, "ass"))
 
@@ -162,39 +229,64 @@ def find_matches(tokens: list[str] | tuple[str, ...], wordlist: Wordlist) -> lis
             continue
         if entry.match in {"word", "stem"}:
             for part, token_index in flattened:
-                if _normal(original[token_index]).strip(_EDGE_PUNCTUATION) in wordlist.allow:
+                if (
+                    _normal(original[token_index]).strip(_EDGE_PUNCTUATION)
+                    in wordlist.allow
+                ):
                     continue
-                matched = part in forms if entry.match == "word" else (
-                    _normal(entry.text).strip(_EDGE_PUNCTUATION) in part
+                matched = (
+                    part in forms
+                    if entry.match == "word"
+                    else (_normal(entry.text).strip(_EDGE_PUNCTUATION) in part)
                 )
                 if matched:
                     key = (token_index, token_index, entry.text)
                     if key not in seen:
-                        found.append(Match(
-                            (token_index, token_index), entry.text, entry.category,
-                            entry.level, entry.ambiguous, original[token_index], (token_index,),
-                        ))
+                        found.append(
+                            Match(
+                                (token_index, token_index),
+                                entry.text,
+                                entry.category,
+                                entry.level,
+                                entry.ambiguous,
+                                original[token_index],
+                                (token_index,),
+                            )
+                        )
                         seen.add(key)
         else:
             for start in range(len(flattened) - len(needle) + 1):
-                sequence = tuple(part for part, _ in flattened[start : start + len(needle)])
+                sequence = tuple(
+                    part for part, _ in flattened[start : start + len(needle)]
+                )
                 if sequence != needle:
                     continue
-                indices = tuple(dict.fromkeys(
-                    token_index for _, token_index in flattened[start : start + len(needle)]
-                ))
+                indices = tuple(
+                    dict.fromkeys(
+                        token_index
+                        for _, token_index in flattened[start : start + len(needle)]
+                    )
+                )
                 if any(
-                    _normal(original[token_index]).strip(_EDGE_PUNCTUATION) in wordlist.allow
+                    _normal(original[token_index]).strip(_EDGE_PUNCTUATION)
+                    in wordlist.allow
                     for token_index in indices
                 ):
                     continue
                 first, last = indices[0], indices[-1]
                 key = (first, last, entry.text)
                 if key not in seen:
-                    found.append(Match(
-                        (first, last), entry.text, entry.category, entry.level,
-                        entry.ambiguous, " ".join(original[first : last + 1]), indices,
-                    ))
+                    found.append(
+                        Match(
+                            (first, last),
+                            entry.text,
+                            entry.category,
+                            entry.level,
+                            entry.ambiguous,
+                            " ".join(original[first : last + 1]),
+                            indices,
+                        )
+                    )
                     seen.add(key)
     return sorted(found, key=lambda item: (item.token_range, item.entry_text))
 
@@ -215,7 +307,11 @@ def strict_only_counts(
 ) -> dict[str, int]:
     """Count entries selected by ``strict`` but absent from the chosen preset."""
     strict = Wordlist(
-        wordlist.entries, wordlist.allow, "strict", wordlist.strict_rules, wordlist.strict_rules
+        wordlist.entries,
+        wordlist.allow,
+        "strict",
+        wordlist.strict_rules,
+        wordlist.strict_rules,
     )
     current = find_matches(tokens, wordlist)
     strict_matches = find_matches(tokens, strict)

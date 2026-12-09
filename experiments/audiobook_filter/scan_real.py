@@ -36,18 +36,22 @@ def _peak_rss_bytes() -> int | None:
         psutil = import_module("psutil")
         process = psutil.Process()
         return int(process.memory_info().peak_wset)
-    except (ImportError, AttributeError):
+    except ImportError, AttributeError:
         try:
             resource = import_module("resource")
             value = int(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
             return value if value > 10**10 else value * 1024
-        except (ImportError, AttributeError, OSError):
+        except ImportError, AttributeError, OSError:
             return None
 
 
 def _scan(tool: ToolIdentity, source: Path) -> tuple[AudiobookScan, int | None]:
     def original(provider: str, source_id: str, root: Path) -> str | None:
-        return None if provider == "audiobooks" and source_id == source.name else "not original"
+        return (
+            None
+            if provider == "audiobooks" and source_id == source.name
+            else "not original"
+        )
 
     queue = JobQueue(
         lambda plan: (
@@ -91,18 +95,28 @@ def main() -> int:
     parser.add_argument("book", type=Path)
     args = parser.parse_args()
     if not args.ffmpeg.is_absolute() or not args.book.is_absolute():
-        print(json.dumps({"error": "relative paths are not accepted"}, ensure_ascii=True))
+        print(
+            json.dumps({"error": "relative paths are not accepted"}, ensure_ascii=True)
+        )
         return 2
     source = args.book
     try:
         tool = identify_tool(args.ffmpeg)
         before_stat = source.stat()
-        before = {"sha256": _sha256(source), "size": before_stat.st_size, "mtime_ns": before_stat.st_mtime_ns}
+        before = {
+            "sha256": _sha256(source),
+            "size": before_stat.st_size,
+            "mtime_ns": before_stat.st_mtime_ns,
+        }
         started = time.perf_counter()
         scan, decoded_frames = _scan(tool, source)
         elapsed = time.perf_counter() - started
         after_stat = source.stat()
-        after = {"sha256": _sha256(source), "size": after_stat.st_size, "mtime_ns": after_stat.st_mtime_ns}
+        after = {
+            "sha256": _sha256(source),
+            "size": after_stat.st_size,
+            "mtime_ns": after_stat.st_mtime_ns,
+        }
         changed = before != after
         output: dict[str, object] = {"source_before": before, "source_after": after}
         if changed:
@@ -124,11 +138,17 @@ def main() -> int:
             "channels": profile.channels,
             "presentation_frames": profile.presentation_frames,
             "decoded_frames": decoded_frames,
-            "duration_seconds": float(Fraction(profile.presentation_frames, profile.rate)),
+            "duration_seconds": float(
+                Fraction(profile.presentation_frames, profile.rate)
+            ),
             "chapter_count": len(scan.metadata.chapters),
-            "chapter_start_seconds": [float(chapter.start) for chapter in scan.metadata.chapters],
+            "chapter_start_seconds": [
+                float(chapter.start) for chapter in scan.metadata.chapters
+            ],
             "artwork_present": bool(scan.metadata.artwork),
-            "artwork_type_flags": [artwork.type_flag for artwork in scan.metadata.artwork],
+            "artwork_type_flags": [
+                artwork.type_flag for artwork in scan.metadata.artwork
+            ],
             "metadata_fields": {
                 field.native_key: len(field.text) for field in scan.metadata.fields
             },
@@ -137,7 +157,7 @@ def main() -> int:
         output["peak_rss_bytes"] = _peak_rss_bytes()
         print(json.dumps(output, ensure_ascii=True))
         return 0
-    except (OSError, RuntimeError, ValueError):
+    except OSError, RuntimeError, ValueError:
         print(json.dumps({"error": "scan could not be completed"}, ensure_ascii=True))
         return 1
 
