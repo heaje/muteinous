@@ -166,7 +166,17 @@ include = ["profanity:*"]
         encoding="utf-8",
     )
     words_path = tmp_path / "words.json"
-    words_path.write_text(json.dumps({"words": words}), encoding="utf-8")
+    words_path.write_text(
+        json.dumps(
+            {
+                "duration_seconds": 1.0,
+                "sample_rate": 1000,
+                "channels": 1,
+                "words": words,
+            }
+        ),
+        encoding="utf-8",
+    )
     (tmp_path / "metrics.json").write_text(
         json.dumps(
             {
@@ -183,6 +193,7 @@ include = ["profanity:*"]
         ffmpeg=ffmpeg,
         book=book,
         words_json=words_path,
+        extra_words_json=[],
         wordlist=wordlist_path,
         preset="moderate",
         out_dir=reports,
@@ -192,6 +203,116 @@ include = ["profanity:*"]
         fade_ms=8,
         dry_run=False,
     )
+
+
+def _write_extra_words(
+    path: Path,
+    words: list[dict[str, Any]],
+    *,
+    duration: float = 1.0,
+    sample_rate: int = 1000,
+    channels: int = 1,
+) -> None:
+    path.write_text(
+        json.dumps(
+            {
+                "duration_seconds": duration,
+                "sample_rate": sample_rate,
+                "channels": channels,
+                "words": words,
+            }
+        ),
+        encoding="utf-8",
+    )
+
+
+def test_extra_transcript_extends_adds_and_records_origins(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _install_fake_pipeline(monkeypatch)
+    args = _arguments(
+        tmp_path,
+        [{"text": "hell", "start_s": 0.3, "end_s": 0.4}],
+    )
+    args.dry_run = True
+    extra = tmp_path / "extra.json"
+    _write_extra_words(
+        extra,
+        [
+            {"text": "hell", "start_s": 0.22, "end_s": 0.32},
+            {"text": "hell", "start_s": 0.75, "end_s": 0.85},
+        ],
+    )
+    args.extra_words_json = [extra]
+
+    assert censor._run(args) == 0
+    report = json.loads((args.out_dir / "edits.json").read_text(encoding="utf-8"))
+    summary = json.loads((args.out_dir / "summary.json").read_text(encoding="utf-8"))
+    assert report["params"]["extra_words_json_sha256"] == [censor._hash_file(extra)]
+    assert report["params"]["extra_ranges_added"] == 1
+    assert report["params"]["extra_ranges_extended"] == 1
+    assert report["regions"][0]["start_s"] == pytest.approx(0.22)
+    assert report["regions"][0]["end_s"] == pytest.approx(0.4)
+    assert set(report["regions"][0]["origins"]) == {"source", "extra:1"}
+    assert report["regions"][1]["origins"] == ["extra:1"]
+    assert report["edits"][0]["origins"] == ["source"]
+    assert [edit["origins"] for edit in report["edits"][1:]] == [
+        ["extra:1"],
+        ["extra:1"],
+    ]
+    assert summary["extra_ranges_added"] == 1
+    assert summary["extra_ranges_extended"] == 1
+    printed = json.loads(capsys.readouterr().out)
+    assert printed["extra_ranges_added"] == 1
+
+
+def test_extra_transcript_requires_compatible_duration_and_format(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _install_fake_pipeline(monkeypatch)
+    args = _arguments(tmp_path, [{"text": "hell", "start_s": 0.3, "end_s": 0.4}])
+    extra = tmp_path / "extra.json"
+    _write_extra_words(
+        extra,
+        [{"text": "hell", "start_s": 0.2, "end_s": 0.3}],
+        duration=1.051,
+    )
+    args.extra_words_json = [extra]
+    with pytest.raises(ValueError, match="duration within 50 ms"):
+        censor._run(args)
+    _write_extra_words(
+        extra,
+        [{"text": "hell", "start_s": 0.2, "end_s": 0.3}],
+        sample_rate=500,
+    )
+    with pytest.raises(ValueError, match="sample_rate 1000"):
+        censor._run(args)
+    _write_extra_words(
+        extra,
+        [{"text": "hell", "start_s": 0.2, "end_s": 0.3}],
+        channels=2,
+    )
+    with pytest.raises(ValueError, match="channels 1"):
+        censor._run(args)
+
+
+def test_extra_ranges_clamp_at_file_edges_and_merge_regions() -> None:
+    entries = [
+        (0.0, 0.1, "source"),
+        (0.16, 0.2, "extra:1"),
+        (0.9, 1.0, "extra:2"),
+    ]
+    regions = censor._merge_origin_ranges(
+        entries, duration=1.0, rate=1000, before=0.08, after=0.08
+    )
+    assert regions == [
+        {"start_s": 0.0, "end_s": 0.2, "origins": ["source", "extra:1"]},
+        {"start_s": 0.9, "end_s": 1.0, "origins": ["extra:2"]},
+    ]
+    assert max(0.0, regions[0]["start_s"] - 0.08) == 0.0
+    assert min(1.0, regions[1]["end_s"] + 0.08) == 1.0
 
 
 def _install_fake_pipeline(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -640,7 +761,10 @@ def test_fake_pipeline_reports_params_merged_regions_and_local_ass_text(
     edits_report = json.loads((args.out_dir / "edits.json").read_text())
     summary = json.loads((args.out_dir / "summary.json").read_text())
     params = edits_report["params"]
-    assert params == summary["params"]
+    assert {
+        key: value for key, value in params.items() if key != "extra_words_json_sha256"
+    } == summary["params"]
+    assert "extra_words_json_sha256" not in summary["params"]
     assert params == {
         "before_ms": 80,
         "after_ms": 80,
@@ -652,6 +776,9 @@ def test_fake_pipeline_reports_params_merged_regions_and_local_ass_text(
         "duration_seconds": 1.0,
         "sample_rate": 1000,
         "channels": 1,
+        "extra_words_json_sha256": [],
+        "extra_ranges_added": 0,
+        "extra_ranges_extended": 0,
     }
     assert edits_report["edits"][0]["region_index"] == 0
     assert edits_report["edits"][1]["region_index"] == 0
@@ -666,6 +793,7 @@ def test_fake_pipeline_reports_params_merged_regions_and_local_ass_text(
             "core_start_s": 0.028,
             "core_end_s": 0.242,
             "member_edit_indices": [0, 1],
+            "origins": ["source"],
         },
         {
             "start_s": 0.6,
@@ -675,6 +803,7 @@ def test_fake_pipeline_reports_params_merged_regions_and_local_ass_text(
             "core_start_s": 0.605,
             "core_end_s": 0.605,
             "member_edit_indices": [2],
+            "origins": ["source"],
         },
         {
             "start_s": 0.9,
@@ -684,6 +813,7 @@ def test_fake_pipeline_reports_params_merged_regions_and_local_ass_text(
             "core_start_s": 0.908,
             "core_end_s": 0.992,
             "member_edit_indices": [3],
+            "origins": ["source"],
         },
     ]
     assert edits_report["unmatched_ass_like"] == [

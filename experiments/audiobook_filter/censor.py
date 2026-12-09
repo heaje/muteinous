@@ -1,4 +1,8 @@
-"""Review and censor a locally analyzed audiobook using the AAC fallback."""
+"""Review and censor a locally analyzed audiobook using the AAC fallback.
+
+Widening the before/after margins is an explicit experiment parameter; defaults
+are not changed. Extra transcripts can union additional target ranges.
+"""
 
 from __future__ import annotations
 
@@ -201,6 +205,47 @@ def build_ranges(
         merged.append((start, end))
     # Trigger shared frame representability validation before decoding.
     PCMFormat(rate, channels, "f32", duration_frames)
+    return merged
+
+
+def _timed_match_range(
+    match: Match, words: list[dict[str, Any]], duration: float
+) -> tuple[float, float] | None:
+    first, last = match.token_range
+    starts = [words[index].get("start_s") for index in range(first, last + 1)]
+    ends = [words[index].get("end_s") for index in range(first, last + 1)]
+    if any(not isinstance(value, (int, float)) for value in starts + ends):
+        return None
+    numeric_starts = [
+        float(value) for value in starts if isinstance(value, (int, float))
+    ]
+    numeric_ends = [float(value) for value in ends if isinstance(value, (int, float))]
+    start = max(0.0, min(numeric_starts))
+    end = min(duration, max(numeric_ends))
+    if not (math.isfinite(start) and math.isfinite(end) and start < end):
+        raise ValueError("matched word has invalid timing")
+    return start, end
+
+
+def _merge_origin_ranges(
+    entries: list[tuple[float, float, str]],
+    duration: float,
+    rate: int,
+    before: float,
+    after: float,
+) -> list[dict[str, Any]]:
+    entries.sort(key=lambda entry: (entry[0], entry[1]))
+    merged: list[dict[str, Any]] = []
+    for start, end, origin in entries:
+        if merged and math.floor(max(0.0, start - before) * rate) <= math.ceil(
+            min(duration, float(merged[-1]["end_s"]) + after) * rate
+        ):
+            merged[-1]["start_s"] = min(float(merged[-1]["start_s"]), start)
+            merged[-1]["end_s"] = max(float(merged[-1]["end_s"]), end)
+            if origin not in merged[-1]["origins"]:
+                merged[-1]["origins"].append(origin)
+        else:
+            merged.append({"start_s": start, "end_s": end, "origins": [origin]})
     return merged
 
 
@@ -905,6 +950,10 @@ def _run(args: argparse.Namespace) -> int:
     ffmpeg = _absolute(args.ffmpeg, "--ffmpeg")
     words_path = _absolute(args.words_json, "--words-json")
     wordlist_path = _absolute(args.wordlist, "--wordlist")
+    extra_paths = [
+        _absolute(path, "--extra-words-json")
+        for path in getattr(args, "extra_words_json", [])
+    ]
     if not ffmpeg.is_file():
         raise ValueError("--ffmpeg must name an existing executable")
     if any(
@@ -949,6 +998,70 @@ def _run(args: argparse.Namespace) -> int:
     frames = _count_frames(ffmpeg, book, rate, channels)
     info = PCMFormat(rate, channels, "f32", frames)
     duration = frames / rate
+    if extra_paths:
+        try:
+            primary_duration = float(analysis["duration_seconds"])
+            primary_rate = int(analysis["sample_rate"])
+            primary_channels = int(analysis["channels"])
+        except (KeyError, TypeError, ValueError) as error:
+            raise ValueError(
+                "primary words.json has invalid timeline metadata required for extras"
+            ) from error
+        if (
+            not math.isfinite(primary_duration)
+            or primary_rate != rate
+            or primary_channels != channels
+            or abs(primary_duration - duration) > 0.05
+        ):
+            raise ValueError("primary words.json timeline does not match the source")
+    else:
+        primary_duration, primary_rate, primary_channels = duration, rate, channels
+    extra_transcripts: list[tuple[list[dict[str, Any]], list[Match]]] = []
+    for extra_path in extra_paths:
+        extra = json.loads(extra_path.read_text(encoding="utf-8"))
+        extra_words = extra.get("words")
+        if not isinstance(extra_words, list) or any(
+            not isinstance(word, dict) for word in extra_words
+        ):
+            raise ValueError(f"{extra_path} has no valid words list")
+        try:
+            extra_duration = float(extra["duration_seconds"])
+            extra_rate = int(extra["sample_rate"])
+            extra_channels = int(extra["channels"])
+        except (KeyError, TypeError, ValueError) as error:
+            raise ValueError(f"{extra_path} has invalid timeline metadata") from error
+        if (
+            not math.isfinite(extra_duration)
+            or abs(extra_duration - primary_duration) > 0.05
+            or extra_rate != primary_rate
+            or extra_channels != primary_channels
+        ):
+            raise ValueError(
+                f"{extra_path} timeline must match duration within 50 ms, "
+                f"sample_rate {primary_rate}, and channels {primary_channels}"
+            )
+        extra_tokens = [str(word.get("text", "")) for word in extra_words]
+        extra_matches = find_matches(extra_tokens, wordlist)
+        extra_unaligned = [
+            index
+            for match in extra_matches
+            for index in match.target
+            if extra_words[index].get("start_s") is None
+            or extra_words[index].get("end_s") is None
+        ]
+        if not extra_unaligned and any(
+            _timed_match_range(match, extra_words, duration) is None
+            for match in extra_matches
+        ):
+            extra_unaligned = [
+                index for match in extra_matches for index in match.target
+            ]
+        if extra_unaligned:
+            raise ValueError(
+                f"{extra_path} has unaligned required targets: "
+                + ", ".join(str(index) for index in sorted(set(extra_unaligned)))
+            )
+        extra_transcripts.append((extra_words, extra_matches))
     before, after, fade = (
         args.before_ms / 1000,
         args.after_ms / 1000,
@@ -965,6 +1078,7 @@ def _run(args: argparse.Namespace) -> int:
         "duration_seconds": duration,
         "sample_rate": rate,
         "channels": channels,
+        "extra_words_json_sha256": [_hash_file(path) for path in extra_paths],
     }
     if unaligned:
         ass_indices = explain_unmatched_ass_like(tokens)
@@ -1001,7 +1115,50 @@ def _run(args: argparse.Namespace) -> int:
         )
         print(json.dumps(unaligned_summary, ensure_ascii=True, sort_keys=True))
         return 3
-    ranges = build_ranges(matches, words, duration, rate, channels, before, after)
+    range_entries: list[tuple[float, float, str]] = []
+    match_sources: list[tuple[Match, list[dict[str, Any]], str]] = []
+    for match in matches:
+        timed = _timed_match_range(match, words, duration)
+        if timed is not None:
+            range_entries.append((*timed, "source"))
+        match_sources.append((match, words, "source"))
+    primary_ranges = _merge_origin_ranges(
+        list(range_entries), duration, rate, before, after
+    )
+    extra_added = 0
+    extra_extended = 0
+    for extra_index, (extra_words, extra_matches) in enumerate(
+        extra_transcripts, start=1
+    ):
+        for match in extra_matches:
+            timed = _timed_match_range(match, extra_words, duration)
+            if timed is None:
+                continue
+            start, end = timed
+            overlaps = [
+                region
+                for region in primary_ranges
+                if math.floor(max(0.0, start - before) * rate)
+                <= math.ceil(min(duration, float(region["end_s"]) + after) * rate)
+                and math.floor(max(0.0, float(region["start_s"]) - before) * rate)
+                <= math.ceil(min(duration, end + after) * rate)
+            ]
+            if overlaps:
+                extra_extended += 1
+            else:
+                extra_added += 1
+            range_entries.append((start, end, f"extra:{extra_index}"))
+            primary_ranges = _merge_origin_ranges(
+                list(range_entries), duration, rate, before, after
+            )
+            match_sources.append((match, extra_words, f"extra:{extra_index}"))
+    range_records = _merge_origin_ranges(
+        list(range_entries), duration, rate, before, after
+    )
+    ranges = [(float(item["start_s"]), float(item["end_s"])) for item in range_records]
+    PCMFormat(rate, channels, "f32", round(duration * rate))
+    params["extra_ranges_added"] = extra_added
+    params["extra_ranges_extended"] = extra_extended
     chapters = info_json.get("chapters", [])
     tag_overrides, changed_tags = filter_tags(
         info_json.get("format", {}).get("tags", {}), wordlist
@@ -1020,10 +1177,12 @@ def _run(args: argparse.Namespace) -> int:
     entry_counts: Counter[str] = Counter()
     chapter_counts: Counter[str] = Counter()
     total_edited = 0.0
-    for match in matches:
+    for match, match_words, origin in match_sources:
         i, j = match.token_range
-        start = float(words[i]["start_s"])
-        end = float(words[j]["end_s"])
+        timed = _timed_match_range(match, match_words, duration)
+        if timed is None:
+            continue
+        start, end = timed
         chapter = _chapter_title(chapters, start)
         edits.append(
             {
@@ -1036,7 +1195,8 @@ def _run(args: argparse.Namespace) -> int:
                 "ambiguous": match.ambiguous,
                 "surface": match.surface,
                 "chapter_title": chapter,
-                "context": _context(words, i, j),
+                "context": _context(match_words, i, j),
+                "origins": [origin],
                 "region_index": next(
                     (
                         region_index
@@ -1055,6 +1215,7 @@ def _run(args: argparse.Namespace) -> int:
         chapter_counts[chapter or ""] += 1
     regions = []
     for region_index, (start, end) in enumerate(ranges):
+        range_origins = range_records[region_index]["origins"]
         total_edited += min(duration, end + after) - max(0.0, start - before)
         padded_start = max(0.0, start - before)
         padded_end = min(duration, end + after)
@@ -1075,6 +1236,7 @@ def _run(args: argparse.Namespace) -> int:
                     for edit_index, edit in enumerate(edits)
                     if start <= float(edit["start_s"]) and float(edit["end_s"]) <= end
                 ],
+                "origins": range_origins,
             }
         )
     ass_indices = explain_unmatched_ass_like(tokens)
@@ -1095,7 +1257,11 @@ def _run(args: argparse.Namespace) -> int:
         "unmatched_ass_like": ass_review,
     }
     summary: dict[str, object] = {
-        "params": params,
+        "params": {
+            key: value
+            for key, value in params.items()
+            if key != "extra_words_json_sha256"
+        },
         "total_edits": len(edits),
         "counts_by_category": dict(category_counts),
         "counts_by_level": dict(level_counts),
@@ -1106,6 +1272,8 @@ def _run(args: argparse.Namespace) -> int:
         "strict_only_extras": strict_only_counts(tokens, wordlist),
         "unmatched_ass_like_count": len(ass_review),
         "changed_tag_names_counts": changed_tags,
+        "extra_ranges_added": extra_added,
+        "extra_ranges_extended": extra_extended,
     }
     _json(out_dir / "edits.json", edits_report)
     (out_dir / "report.txt").write_text(
@@ -1115,7 +1283,7 @@ def _run(args: argparse.Namespace) -> int:
     )
     _json(out_dir / "summary.json", summary)
     print(json.dumps(summary, ensure_ascii=True, sort_keys=True))
-    if not matches and not tag_overrides and not chapter_overrides:
+    if not edits and not tag_overrides and not chapter_overrides:
         raise ValueError("no changes means no duplicate")
     if args.dry_run:
         return 0
@@ -1371,6 +1539,7 @@ def _arguments() -> argparse.Namespace:
     parser.add_argument("--ffmpeg", required=True, type=Path)
     parser.add_argument("--book", required=True, type=Path)
     parser.add_argument("--words-json", required=True, type=Path)
+    parser.add_argument("--extra-words-json", action="append", type=Path, default=[])
     parser.add_argument("--wordlist", required=True, type=Path)
     parser.add_argument("--preset", default="moderate")
     parser.add_argument("--out-dir", required=True, type=Path)

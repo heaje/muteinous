@@ -429,11 +429,33 @@ def _run_check(ffmpeg: Path) -> int:
         words_path.write_text(
             json.dumps(
                 {
+                    "duration_seconds": float(source_audio["duration"]),
+                    "sample_rate": int(source_audio["sample_rate"]),
+                    "channels": int(source_audio["channels"]),
                     "words": [
                         {"index": 0, "text": "hello", "start_s": 4.0, "end_s": 4.5},
                         {"index": 1, "text": "hell", "start_s": 5.0, "end_s": 5.4},
                         {"index": 2, "text": "world", "start_s": 6.0, "end_s": 6.4},
-                    ]
+                    ],
+                }
+            ),
+            encoding="utf-8",
+        )
+        extra_words_path = root / "extra-words.json"
+        extra_words_path.write_text(
+            json.dumps(
+                {
+                    "duration_seconds": float(source_audio["duration"]),
+                    "sample_rate": int(source_audio["sample_rate"]),
+                    "channels": int(source_audio["channels"]),
+                    "words": [
+                        {
+                            "index": 0,
+                            "text": "hell",
+                            "start_s": 4.8,
+                            "end_s": 5.1,
+                        }
+                    ],
                 }
             ),
             encoding="utf-8",
@@ -470,6 +492,7 @@ include = ["profanity:*"]
             ffmpeg=ffmpeg,
             book=source,
             words_json=words_path,
+            extra_words_json=[extra_words_path],
             wordlist=wordlist,
             preset="moderate",
             out_dir=reports,
@@ -481,6 +504,14 @@ include = ["profanity:*"]
         )
         if censor._run(args) != 0:
             raise RuntimeError("censor pipeline returned a nonzero status")
+        censor_edits = json.loads((reports / "edits.json").read_text(encoding="utf-8"))
+        _check(
+            "extra transcript extends the native censor region",
+            censor_edits["params"]["extra_ranges_extended"] == 1
+            and censor_edits["regions"][0]["start_s"] == 4.8
+            and "extra:1" in censor_edits["regions"][0]["origins"],
+            failures,
+        )
         final = output / "synthetic (Censored).m4b"
         result_info = _probe(ffprobe, final)
         source_pcm, output_pcm = _decode(ffmpeg, source), _decode(ffmpeg, final)
@@ -500,7 +531,7 @@ include = ["profanity:*"]
         outside = [
             (source_pcm[index], output_pcm[index])
             for index in range(min(len(source_pcm), len(output_pcm)))
-            if index // channels < int(4.92 * 44100)
+            if index // channels < int(4.72 * 44100)
             or index // channels >= int(5.48 * 44100)
         ]
         outside_rms = math.sqrt(
