@@ -83,6 +83,65 @@ def test_probe_decodes_ffprobe_json_as_strict_utf8(
     assert result["format"]["tags"]["title"] == expected
 
 
+def test_format_tag_comparison_exempts_container_metadata() -> None:
+    source = {
+        "major_brand": "isom",
+        "minor_version": "512",
+        "compatible_brands": "isomiso2mp41",
+        "encoder": "source muxer",
+    }
+    output = {
+        "major_brand": "ipod",
+        "minor_version": "0",
+        "compatible_brands": "M4A mp42isom",
+        "encoder": "output muxer",
+    }
+    mismatches, infos = censor.compare_format_tags(source, output)
+    assert mismatches == []
+    assert {item["name"] for item in infos} == set(
+        censor.CONTAINER_TECHNICAL_FORMAT_TAGS
+    )
+
+
+def test_format_tag_comparison_aggregates_user_tag_mismatches_and_info() -> None:
+    source = {
+        "AUDIBLE_ASIN": "B000000001",
+        "copyright": "© Original Rights",
+        "PUBLISHER": "Publisher",
+        "language": "en",
+        "creation_time": "2020-01-01",
+        "major_brand": "isom",
+        "album": "hell album",
+    }
+    output = {
+        "copyright": "© Changed Rights",
+        "publisher": "Publisher",
+        "language": "fr",
+        "creation_time": "2026-01-01",
+        "major_brand": "ipod",
+        "album": "**** album",
+    }
+    mismatches, infos = censor.compare_format_tags(
+        source, output, maskable_names=frozenset({"album"})
+    )
+    assert [item["name"] for item in mismatches] == [
+        "AUDIBLE_ASIN",
+        "copyright",
+        "language",
+    ]
+    assert {item["kind"] for item in infos} == {
+        "tag_name_case_changed",
+        "creation_time_differs",
+        "container_technical_tag_exempt",
+    }
+    publisher_info = next(
+        item for item in infos if item["kind"] == "tag_name_case_changed"
+    )
+    assert publisher_info["name"] == "PUBLISHER"
+    assert publisher_info["actual_name"] == "publisher"
+    assert all("expected" in item and "actual" in item for item in mismatches)
+
+
 def _arguments(tmp_path: Path, words: list[dict[str, Any]]) -> argparse.Namespace:
     source_dir = tmp_path / "source"
     source_dir.mkdir(parents=True)
@@ -195,6 +254,52 @@ def _install_fake_pipeline(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(censor, "_encode", encode)
     monkeypatch.setattr(censor, "_extract_cover", extract_cover)
     monkeypatch.setattr(censor, "_run_child", mux)
+
+
+def test_fake_pipeline_reports_all_metadata_mismatches_without_leaking_values(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _install_fake_pipeline(monkeypatch)
+    original_probe = censor._probe
+
+    def probe(ffmpeg: Path, path: Path) -> dict[str, Any]:
+        result = original_probe(ffmpeg, path)
+        tags = result["format"]["tags"]
+        if path.name.endswith(".mux.m4b"):
+            tags["copyright"] = "© changed rights"
+            tags["publisher"] = "Press"
+            tags["major_brand"] = "ipod"
+        else:
+            tags.update(
+                {
+                    "AUDIBLE_ASIN": "PRIVATE-ASIN",
+                    "copyright": "© original rights",
+                    "PUBLISHER": "Press",
+                    "major_brand": "isom",
+                }
+            )
+        return result
+
+    monkeypatch.setattr(censor, "_probe", probe)
+    args = _arguments(tmp_path, [{"text": "hell", "start_s": 0.2, "end_s": 0.4}])
+    with pytest.raises(RuntimeError, match="AUDIBLE_ASIN.*copyright"):
+        censor._run(args)
+
+    output = capsys.readouterr().out
+    assert "PRIVATE-ASIN" not in output
+    assert "original rights" not in output
+    report = json.loads((args.out_dir / "metadata_validation.json").read_text())
+    assert [item["name"] for item in report["mismatches"]] == [
+        "AUDIBLE_ASIN",
+        "copyright",
+    ]
+    assert report["mismatches"][0]["expected"] == "PRIVATE-ASIN"
+    assert report["mismatches"][0]["actual"] is None
+    assert report["mismatches"][1]["expected"] == "© original rights"
+    assert {item["kind"] for item in report["info"]} == {
+        "tag_name_case_changed",
+        "container_technical_tag_exempt",
+    }
 
 
 def test_refuses_stale_analysis_unresolved_windows_and_unaligned_target(

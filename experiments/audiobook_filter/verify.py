@@ -20,6 +20,7 @@ import numpy as np
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+from experiments.audiobook_filter.censor import compare_format_tags
 from experiments.audiobook_filter.wordmatch import find_matches, load_wordlist
 
 
@@ -278,10 +279,30 @@ def render_stdout_summary(records: list[dict[str, Any]]) -> str:
         status: sum(record["status"] == status for record in records)
         for status in ("PASS", "FAIL", "INFO")
     }
-    return (
+    summary = (
         f"Verification checks: {len(records)}; "
         f"PASS={counts['PASS']} FAIL={counts['FAIL']} INFO={counts['INFO']}"
     )
+    for record in records:
+        if record["label"] != "tag preservation":
+            continue
+        details = record.get("value", {})
+        mismatches = details.get("mismatches", [])
+        infos = details.get("info", [])
+        if mismatches:
+            summary += "; tag mismatches: " + ", ".join(
+                f"{item['name']} (expected length "
+                f"{len(item['expected']) if isinstance(item.get('expected'), str) else 'n/a'}, "
+                f"actual length "
+                f"{len(item['actual']) if isinstance(item.get('actual'), str) else 'n/a'})"
+                for item in mismatches
+            )
+        if infos:
+            summary += "; tag INFO: " + ", ".join(
+                str(item.get("name", item.get("actual_name", "unknown")))
+                for item in infos
+            )
+    return summary
 
 
 def retranscription_metrics(
@@ -532,39 +553,26 @@ def _run(args: argparse.Namespace) -> int:
     ]
     src_tags = source_info.get("format", {}).get("tags", {})
     dst_tags = output_info.get("format", {}).get("tags", {})
-    differing = sorted(
-        k
-        for k in src_tags.keys() | dst_tags.keys()
-        if src_tags.get(k) != dst_tags.get(k)
+    descriptive = frozenset(
+        {
+            "title",
+            "comment",
+            "description",
+            "synopsis",
+            "lyrics",
+            "grouping",
+            "album",
+            "subtitle",
+        }
     )
-    only_one = sorted(k for k in src_tags.keys() ^ dst_tags.keys())
-    descriptive = {
-        "title",
-        "comment",
-        "description",
-        "synopsis",
-        "lyrics",
-        "grouping",
-        "album",
-        "subtitle",
-    }
-    preserved = [
-        k for k in src_tags.keys() | dst_tags.keys() if k.casefold() not in descriptive
-    ]
-    tags_ok = (
-        not only_one
-        and all(src_tags.get(k) == dst_tags.get(k) for k in preserved)
-        and all(
-            k.casefold() in descriptive
-            and tag_mask_only(src_tags.get(k), dst_tags.get(k))
-            for k in differing
-        )
+    metadata_mismatches, metadata_infos = compare_format_tags(
+        src_tags, dst_tags, maskable_names=descriptive
     )
     records.append(
         _result(
             "tag preservation",
-            tags_ok,
-            {"differing_names": differing, "only_one_side": only_one},
+            not metadata_mismatches,
+            {"mismatches": metadata_mismatches, "info": metadata_infos},
         )
     )
     cover_streams = [

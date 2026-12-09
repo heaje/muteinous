@@ -27,6 +27,96 @@ from experiments.audiobook_filter.wordmatch import (
 )
 from muteinous.core.audio.pcm import BLOCK_FRAMES, PCMFormat, censor_blocks
 
+# Muxer-generated file descriptors only; user metadata remains preservation-required.
+CONTAINER_TECHNICAL_FORMAT_TAGS = frozenset(
+    {"major_brand", "minor_version", "compatible_brands", "encoder"}
+)
+
+
+def compare_format_tags(
+    expected_tags: dict[str, Any],
+    actual_tags: dict[str, Any],
+    *,
+    maskable_names: frozenset[str] = frozenset(),
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Compare user metadata, excluding only muxer-owned container descriptors."""
+
+    def indexed(tags: dict[str, Any]) -> dict[str, tuple[str, Any]]:
+        return {name.casefold(): (name, value) for name, value in tags.items()}
+
+    expected, actual = indexed(expected_tags), indexed(actual_tags)
+    mismatches: list[dict[str, Any]] = []
+    infos: list[dict[str, Any]] = []
+    for normalized_name in sorted(expected.keys() | actual.keys()):
+        expected_item, actual_item = (
+            expected.get(normalized_name),
+            actual.get(normalized_name),
+        )
+        expected_name, expected_value = expected_item or (None, None)
+        actual_name, actual_value = actual_item or (None, None)
+        display_name = expected_name or actual_name or normalized_name
+        if normalized_name in CONTAINER_TECHNICAL_FORMAT_TAGS:
+            if expected_item != actual_item:
+                infos.append(
+                    {
+                        "name": display_name,
+                        "kind": "container_technical_tag_exempt",
+                        "status": "INFO",
+                        "expected": expected_value,
+                        "actual": actual_value,
+                    }
+                )
+            continue
+        if normalized_name == "creation_time" and expected_item != actual_item:
+            infos.append(
+                {
+                    "name": display_name,
+                    "kind": "creation_time_differs",
+                    "status": "INFO",
+                    "expected": expected_value,
+                    "actual": actual_value,
+                }
+            )
+            continue
+        if expected_item is None or actual_item is None:
+            mismatches.append(
+                {
+                    "name": display_name,
+                    "expected": expected_value,
+                    "actual": actual_value,
+                }
+            )
+            continue
+        if expected_name != actual_name:
+            infos.append(
+                {
+                    "name": expected_name,
+                    "actual_name": actual_name,
+                    "kind": "tag_name_case_changed",
+                    "status": "INFO",
+                }
+            )
+        if expected_value == actual_value:
+            continue
+        if (
+            normalized_name in maskable_names
+            and isinstance(expected_value, str)
+            and isinstance(actual_value, str)
+        ):
+            if len(expected_value) == len(actual_value) and all(
+                left == right or right == "*"
+                for left, right in zip(expected_value, actual_value)
+            ):
+                continue
+        mismatches.append(
+            {
+                "name": display_name,
+                "expected": expected_value,
+                "actual": actual_value,
+            }
+        )
+    return mismatches, infos
+
 
 def _hash_file(path: Path) -> str:
     digest = hashlib.sha256()
@@ -873,10 +963,63 @@ def _run(args: argparse.Namespace) -> int:
                 raise RuntimeError("final file chapter title differs from source")
         source_tags = info_json.get("format", {}).get("tags", {})
         final_tags = validated.get("format", {}).get("tags", {})
-        for key, value in source_tags.items():
-            expected = tag_overrides.get(key, value)
-            if final_tags.get(key) != expected:
-                raise RuntimeError(f"final file metadata was not preserved: {key}")
+        expected_tags = {
+            **source_tags,
+            **tag_overrides,
+        }
+        metadata_mismatches, metadata_infos = compare_format_tags(
+            expected_tags, final_tags
+        )
+        metadata_report = {
+            "mismatches": metadata_mismatches,
+            "info": metadata_infos,
+        }
+        _json(out_dir / "metadata_validation.json", metadata_report)
+        metadata_summary = {
+            section: [
+                {
+                    key: item.get(key)
+                    for key in ("name", "actual_name")
+                    if item.get(key) is not None
+                }
+                | {
+                    "expected_length": (
+                        len(item["expected"])
+                        if isinstance(item.get("expected"), str)
+                        else None
+                    ),
+                    "actual_length": (
+                        len(item["actual"])
+                        if isinstance(item.get("actual"), str)
+                        else None
+                    ),
+                    **({"kind": item["kind"]} if item.get("kind") is not None else {}),
+                    **(
+                        {"status": item["status"]}
+                        if item.get("status") is not None
+                        else {}
+                    ),
+                }
+                for item in metadata_report[section]
+            ]
+            for section in ("mismatches", "info")
+        }
+        if metadata_mismatches:
+            print(
+                json.dumps(
+                    {"metadata_validation": metadata_summary},
+                    ensure_ascii=True,
+                    sort_keys=True,
+                )
+            )
+            names = ", ".join(
+                f"{item['name']} (expected length "
+                f"{len(item['expected']) if isinstance(item['expected'], str) else 'n/a'}, "
+                f"actual length "
+                f"{len(item['actual']) if isinstance(item['actual'], str) else 'n/a'})"
+                for item in metadata_mismatches
+            )
+            raise RuntimeError(f"final file metadata was not preserved: {names}")
         source_attached = [
             stream
             for stream in info_json.get("streams", [])
@@ -914,6 +1057,7 @@ def _run(args: argparse.Namespace) -> int:
                 "source_sha256_before": source_hash,
                 "source_sha256_after": _hash_file(book),
                 "output_sha256": output_hash,
+                "metadata_validation": metadata_report,
             },
         )
         return 0

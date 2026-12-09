@@ -160,8 +160,10 @@ def _fixture(ffmpeg: Path, directory: Path) -> tuple[Path, Path, Path]:
             "-disposition:v:0",
             "attached_pic",
             "-f",
-            "ipod",
-            "-movie_timescale",
+            "mp4",
+            "-brand",
+            "isom",
+            "-video_track_timescale",
             "1000",
             str(source),
         ]

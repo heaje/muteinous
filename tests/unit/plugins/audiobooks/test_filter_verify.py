@@ -24,6 +24,43 @@ def test_tag_mask_only_accepts_only_same_length_asterisk_masks() -> None:
     assert not tag_mask_only("artist", "Artist")
 
 
+def test_stdout_tag_validation_lists_mismatches_without_tag_values() -> None:
+    summary = render_stdout_summary(
+        [
+            {
+                "status": "FAIL",
+                "label": "tag preservation",
+                "value": {
+                    "mismatches": [
+                        {
+                            "name": "AUDIBLE_ASIN",
+                            "expected": "PRIVATE-ASIN",
+                            "actual": None,
+                        },
+                        {
+                            "name": "copyright",
+                            "expected": "© private rights",
+                            "actual": "© changed rights",
+                        },
+                    ],
+                    "info": [
+                        {
+                            "name": "PUBLISHER",
+                            "actual_name": "publisher",
+                            "kind": "tag_name_case_changed",
+                        }
+                    ],
+                },
+            }
+        ]
+    )
+    assert "AUDIBLE_ASIN (expected length 12, actual length n/a)" in summary
+    assert "copyright (expected length 16, actual length 16)" in summary
+    assert "PUBLISHER" in summary
+    assert "PRIVATE-ASIN" not in summary
+    assert "private rights" not in summary
+
+
 def test_snr_and_frame_count_mismatch() -> None:
     source = np.ones((100, 1), dtype=np.float32)
     assert snr_db(source, source) == float("inf")
