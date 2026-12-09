@@ -1,11 +1,13 @@
 """Deterministic word matching for local audiobook transcript review.
 
-The ``ass`` rule targets standalone ``ass``, ``asses``, ``ass's``, ``assed``
-and ``assing`` tokens, plus compounds ending in one of those components.
-Compounds beginning with ``ass`` are targeted only for the listed profanity
-compounds. An explicit stop list prevents ordinary words containing ``ass``
-from being treated as compounds; it is intentionally a principled
-final-component/profanity-compound rule rather than a general substring rule.
+Forms match as complete normalized forms, either within one ASR token (hyphens
+preserved) or across consecutive tokens. Ass compounds use an explicit list:
+unhyphenated tokens are not auto-inflected or matched by arbitrary suffix.
+Hyphenated tokens match when any component is a listed ass form/compound.
+Stems of four characters or fewer match only at the start or end of a token or
+hyphen component, except the explicitly retained ``fuck``/``shit`` stems;
+longer stems retain substring matching. ``allow`` entries and the innocent-word
+stop lists override these matching rules.
 """
 
 from __future__ import annotations
@@ -20,15 +22,38 @@ from typing import Any
 _TRANSLATION = str.maketrans({"’": "'", "‘": "'", "ʼ": "'"})
 _EDGE_PUNCTUATION = string.punctuation + "“”‘’…—–"
 _ASS_FORMS = {"ass", "asses", "ass's", "assed", "assing"}
-_ASS_START_COMPOUNDS = {
+_ASS_COMPOUNDS = {
+    "dumbass",
+    "dumbasses",
+    "jackass",
+    "jackasses",
+    "badass",
+    "badasses",
+    "smartass",
+    "smartasses",
+    "hardass",
+    "hardasses",
+    "fatass",
+    "fatasses",
+    "lardass",
+    "kickass",
+    "kickasses",
+    "lazyass",
+    "tightass",
+    "wiseass",
+    "wiseasses",
+    "candyass",
+    "hotass",
+    "sexyass",
     "asshole",
     "assholes",
     "asswipe",
-    "asskicking",
-    "ass-kicking",
-    "assface",
-    "assclown",
     "asshat",
+    "assclown",
+    "assface",
+    "asskicker",
+    "asskicking",
+    "assed",
 }
 _ASS_STOP = {
     "class",
@@ -94,6 +119,24 @@ _ASS_STOP = {
     "passé",
     "bassoon",
 }
+_INNOCENT_STEM_CONTAINERS = {
+    "saltwater",
+    "scunthorpe",
+    "shitake",
+    "shiitake",
+    "cockpit",
+    "cockroach",
+    "peacock",
+    "hancock",
+    "dickens",
+    "dickinson",
+    "hellenic",
+    "hello",
+    "shellfish",
+    "seashell",
+    "assassin",
+}
+_SHORT_SUBSTRING_STEM_EXCEPTIONS = {"fuck", "shit"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -185,12 +228,13 @@ def _ass_match(
     if full in _ASS_STOP or not full:
         return None
     parts = tokens[index]
-    standalone = full in _ASS_FORMS
-    final_component = (len(parts) > 1 and parts[-1] in _ASS_FORMS) or any(
-        full.endswith(form) and full != form for form in _ASS_FORMS
+    hyphenated = "-" in full
+    matched = (
+        any(part in _ASS_FORMS or part in _ASS_COMPOUNDS for part in parts)
+        if hyphenated
+        else full in _ASS_FORMS or full in _ASS_COMPOUNDS
     )
-    starts_known = full in _ASS_START_COMPOUNDS
-    if not (standalone or final_component or starts_known):
+    if not matched:
         return None
     surface = token
     return Match(
@@ -204,8 +248,8 @@ def find_matches(
     """Find selected targets while retaining original ASR-token coordinates."""
     original = tuple(tokens)
     normalized = tuple(_parts(token) for token in original)
-    flattened = tuple(
-        (part, index) for index, parts in enumerate(normalized) for part in parts
+    normalized_tokens = tuple(
+        _normal(token).strip(_EDGE_PUNCTUATION) for token in original
     )
     found: list[Match] = []
     seen: set[tuple[int, int, str]] = set()
@@ -222,58 +266,55 @@ def find_matches(
     for entry in wordlist.entries:
         if not _is_selected(entry, wordlist.rules):
             continue
-        needle = tuple(part for word in entry.text.split() for part in _parts(word))
-        forms = {part for form in entry.forms for part in _parts(form)}
-        forms.add(_normal(entry.text).strip(_EDGE_PUNCTUATION))
-        if not needle:
-            continue
-        if entry.match in {"word", "stem"}:
-            for part, token_index in flattened:
-                if (
-                    _normal(original[token_index]).strip(_EDGE_PUNCTUATION)
-                    in wordlist.allow
+        if entry.match == "stem":
+            stem = _normal(entry.text).strip(_EDGE_PUNCTUATION)
+            for index, token in enumerate(normalized_tokens):
+                if token in wordlist.allow or token in _INNOCENT_STEM_CONTAINERS:
+                    continue
+                if not any(
+                    _stem_component_matches(stem, component)
+                    for component in normalized[index]
                 ):
                     continue
-                matched = (
-                    part in forms
-                    if entry.match == "word"
-                    else (_normal(entry.text).strip(_EDGE_PUNCTUATION) in part)
-                )
-                if matched:
-                    key = (token_index, token_index, entry.text)
-                    if key not in seen:
-                        found.append(
-                            Match(
-                                (token_index, token_index),
-                                entry.text,
-                                entry.category,
-                                entry.level,
-                                entry.ambiguous,
-                                original[token_index],
-                                (token_index,),
-                            )
+                key = (index, index, entry.text)
+                if key not in seen:
+                    found.append(
+                        Match(
+                            (index, index),
+                            entry.text,
+                            entry.category,
+                            entry.level,
+                            entry.ambiguous,
+                            original[index],
+                            (index,),
                         )
-                        seen.add(key)
-        else:
-            for start in range(len(flattened) - len(needle) + 1):
-                sequence = tuple(
-                    part for part, _ in flattened[start : start + len(needle)]
-                )
-                if sequence != needle:
-                    continue
-                indices = tuple(
-                    dict.fromkeys(
-                        token_index
-                        for _, token_index in flattened[start : start + len(needle)]
                     )
-                )
+                    seen.add(key)
+            continue
+        forms = (entry.text, *entry.forms)
+        sequences: set[tuple[str, ...]] = set()
+        for form in forms:
+            sequences.add(
+                tuple(_normal(part).strip(_EDGE_PUNCTUATION) for part in form.split())
+            )
+            if "-" in form:
+                sequences.add(tuple(_parts(form)))
+        sequences.discard(())
+        for sequence in sequences:
+            width = len(sequence)
+            for first in range(len(original) - width + 1):
+                last = first + width - 1
+                if normalized_tokens[first : last + 1] != sequence:
+                    continue
                 if any(
-                    _normal(original[token_index]).strip(_EDGE_PUNCTUATION)
-                    in wordlist.allow
-                    for token_index in indices
+                    token in wordlist.allow
+                    for token in normalized_tokens[first : last + 1]
                 ):
                     continue
-                first, last = indices[0], indices[-1]
+                target = tuple(range(first, last + 1))
+                # A complete multi-token ass compound targets only its ass token.
+                if width > 1 and sequence[-1] in _ASS_FORMS:
+                    target = (last,)
                 key = (first, last, entry.text)
                 if key not in seen:
                     found.append(
@@ -284,11 +325,26 @@ def find_matches(
                             entry.level,
                             entry.ambiguous,
                             " ".join(original[first : last + 1]),
-                            indices,
+                            target,
                         )
                     )
                     seen.add(key)
-    return sorted(found, key=lambda item: (item.token_range, item.entry_text))
+    selected = [
+        match
+        for match in found
+        if match.entry_text != "ass"
+        or not any(
+            other.entry_text != "ass" and set(other.target) & set(match.target)
+            for other in found
+        )
+    ]
+    return sorted(selected, key=lambda item: (item.token_range, item.entry_text))
+
+
+def _stem_component_matches(stem: str, component: str) -> bool:
+    if len(stem) <= 4 and stem not in _SHORT_SUBSTRING_STEM_EXCEPTIONS:
+        return component.startswith(stem) or component.endswith(stem)
+    return stem in component
 
 
 def explain_unmatched_ass_like(tokens: list[str] | tuple[str, ...]) -> tuple[int, ...]:
