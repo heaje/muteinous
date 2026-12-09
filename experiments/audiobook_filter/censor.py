@@ -426,27 +426,6 @@ def _run(args: argparse.Namespace) -> int:
         for index in match.target
         if words[index].get("start_s") is None or words[index].get("end_s") is None
     ]
-    if unaligned:
-        _json(
-            out_dir / "edits.json",
-            {"edits": [], "unaligned_target_indices": sorted(set(unaligned))},
-        )
-        unaligned_summary = {
-            "total_edits": len(matches),
-            "unaligned_target_count": len(set(unaligned)),
-        }
-        _json(
-            out_dir / "summary.json",
-            unaligned_summary,
-        )
-        (out_dir / "report.txt").write_text(
-            "Unaligned required targets (word indices): "
-            + ", ".join(str(index) for index in sorted(set(unaligned)))
-            + "\n",
-            encoding="utf-8",
-        )
-        print(json.dumps(unaligned_summary, ensure_ascii=True, sort_keys=True))
-        return 3
     info_json = _probe(ffmpeg, book)
     audio = [s for s in info_json.get("streams", []) if s.get("codec_type") == "audio"]
     if len(audio) != 1 or audio[0].get("codec_name") != "aac":
@@ -462,6 +441,53 @@ def _run(args: argparse.Namespace) -> int:
         args.after_ms / 1000,
         args.fade_ms / 1000,
     )
+    params: dict[str, object] = {
+        "before_ms": args.before_ms,
+        "after_ms": args.after_ms,
+        "fade_ms": args.fade_ms,
+        "curve": "cosine",
+        "preset": args.preset,
+        "wordlist_sha256": _hash_file(wordlist_path),
+        "source_sha256": source_hash,
+        "duration_seconds": duration,
+        "sample_rate": rate,
+        "channels": channels,
+    }
+    if unaligned:
+        ass_indices = explain_unmatched_ass_like(tokens)
+        ass_review = [
+            {
+                "index": index,
+                "text": tokens[index],
+                "start_s": words[index].get("start_s"),
+                "end_s": words[index].get("end_s"),
+            }
+            for index in ass_indices
+        ]
+        _json(
+            out_dir / "edits.json",
+            {
+                "edits": [],
+                "params": params,
+                "regions": [],
+                "unaligned_target_indices": sorted(set(unaligned)),
+                "unmatched_ass_like": ass_review,
+            },
+        )
+        unaligned_summary = {
+            "params": params,
+            "total_edits": len(matches),
+            "unaligned_target_count": len(set(unaligned)),
+        }
+        _json(out_dir / "summary.json", unaligned_summary)
+        (out_dir / "report.txt").write_text(
+            "Unaligned required targets (word indices): "
+            + ", ".join(str(index) for index in sorted(set(unaligned)))
+            + "\n",
+            encoding="utf-8",
+        )
+        print(json.dumps(unaligned_summary, ensure_ascii=True, sort_keys=True))
+        return 3
     ranges = build_ranges(matches, words, duration, rate, channels, before, after)
     chapters = info_json.get("chapters", [])
     tag_overrides, changed_tags = filter_tags(
@@ -475,7 +501,7 @@ def _run(args: argparse.Namespace) -> int:
             if masked != title:
                 chapter_overrides[chapter_index] = masked
                 changed_tags[f"chapter:{chapter_index}"] = 1
-    edits = []
+    edits: list[dict[str, Any]] = []
     category_counts: Counter[str] = Counter()
     level_counts: Counter[str] = Counter()
     entry_counts: Counter[str] = Counter()
@@ -498,25 +524,65 @@ def _run(args: argparse.Namespace) -> int:
                 "surface": match.surface,
                 "chapter_title": chapter,
                 "context": _context(words, i, j),
+                "region_index": next(
+                    (
+                        region_index
+                        for region_index, (region_start, region_end) in enumerate(
+                            ranges
+                        )
+                        if region_start <= start and end <= region_end
+                    ),
+                    None,
+                ),
             }
         )
         category_counts[match.category] += 1
         level_counts[match.level] += 1
         entry_counts[match.entry_text] += 1
         chapter_counts[chapter or ""] += 1
-    for start, end in ranges:
+    regions = []
+    for region_index, (start, end) in enumerate(ranges):
         total_edited += min(duration, end + after) - max(0.0, start - before)
+        padded_start = max(0.0, start - before)
+        padded_end = min(duration, end + after)
+        core_start = start + fade
+        core_end = end - fade
+        if core_start > core_end:
+            core_start = core_end = (start + end) / 2
+        regions.append(
+            {
+                "start_s": start,
+                "end_s": end,
+                "padded_start_s": padded_start,
+                "padded_end_s": padded_end,
+                "core_start_s": core_start,
+                "core_end_s": core_end,
+                "member_edit_indices": [
+                    edit_index
+                    for edit_index, edit in enumerate(edits)
+                    if start <= float(edit["start_s"]) and float(edit["end_s"]) <= end
+                ],
+            }
+        )
     ass_indices = explain_unmatched_ass_like(tokens)
     ass_review = [
-        {"index": i, "start_s": words[i].get("start_s"), "end_s": words[i].get("end_s")}
+        {
+            "index": i,
+            "text": tokens[i],
+            "start_s": words[i].get("start_s"),
+            "end_s": words[i].get("end_s"),
+        }
         for i in ass_indices
     ]
     edits_report = {
         "edits": edits,
+        "params": params,
+        "regions": regions,
         "unaligned_target_indices": [],
         "unmatched_ass_like": ass_review,
     }
     summary: dict[str, object] = {
+        "params": params,
         "total_edits": len(edits),
         "counts_by_category": dict(category_counts),
         "counts_by_level": dict(level_counts),

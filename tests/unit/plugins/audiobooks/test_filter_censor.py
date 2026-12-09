@@ -162,8 +162,11 @@ def _install_fake_pipeline(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_refuses_stale_analysis_unresolved_windows_and_unaligned_target(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
+    _install_fake_pipeline(monkeypatch)
     args = _arguments(
         tmp_path / "stale", [{"text": "hell", "start_s": 0.2, "end_s": 0.4}]
     )
@@ -194,6 +197,8 @@ def test_refuses_stale_analysis_unresolved_windows_and_unaligned_target(
     assert json.loads((args.out_dir / "edits.json").read_text())[
         "unaligned_target_indices"
     ] == [0]
+    assert "params" in json.loads((args.out_dir / "edits.json").read_text())
+    assert json.loads((args.out_dir / "edits.json").read_text())["regions"] == []
     assert "0" in (args.out_dir / "report.txt").read_text()
     assert capsys.readouterr().out
 
@@ -249,6 +254,75 @@ def test_fake_pipeline_publishes_and_refuses_racing_destination(
         censor._run(args)
     assert final.read_bytes() == b"racer"
     assert not list(args.output_dir.glob(".exoplanet-staging-*"))
+
+
+def test_fake_pipeline_reports_params_merged_regions_and_local_ass_text(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _install_fake_pipeline(monkeypatch)
+    args = _arguments(
+        tmp_path,
+        [
+            {"text": "hell", "start_s": 0.02, "end_s": 0.1},
+            {"text": "hell", "start_s": 0.18, "end_s": 0.25},
+            {"text": "hell", "start_s": 0.6, "end_s": 0.61},
+            {"text": "hell", "start_s": 0.9, "end_s": 1.0},
+            {"text": "class", "start_s": 0.4, "end_s": 0.5},
+        ],
+    )
+    assert censor._run(args) == 0
+    edits_report = json.loads((args.out_dir / "edits.json").read_text())
+    summary = json.loads((args.out_dir / "summary.json").read_text())
+    params = edits_report["params"]
+    assert params == summary["params"]
+    assert params == {
+        "before_ms": 80,
+        "after_ms": 80,
+        "fade_ms": 8,
+        "curve": "cosine",
+        "preset": "moderate",
+        "wordlist_sha256": censor._hash_file(args.wordlist),
+        "source_sha256": censor._hash_file(args.book),
+        "duration_seconds": 1.0,
+        "sample_rate": 1000,
+        "channels": 1,
+    }
+    assert edits_report["edits"][0]["region_index"] == 0
+    assert edits_report["edits"][1]["region_index"] == 0
+    assert edits_report["edits"][2]["region_index"] == 1
+    assert edits_report["edits"][3]["region_index"] == 2
+    assert edits_report["regions"] == [
+        {
+            "start_s": 0.02,
+            "end_s": 0.25,
+            "padded_start_s": 0.0,
+            "padded_end_s": 0.33,
+            "core_start_s": 0.028,
+            "core_end_s": 0.242,
+            "member_edit_indices": [0, 1],
+        },
+        {
+            "start_s": 0.6,
+            "end_s": 0.61,
+            "padded_start_s": 0.52,
+            "padded_end_s": 0.69,
+            "core_start_s": 0.605,
+            "core_end_s": 0.605,
+            "member_edit_indices": [2],
+        },
+        {
+            "start_s": 0.9,
+            "end_s": 1.0,
+            "padded_start_s": 0.8200000000000001,
+            "padded_end_s": 1.0,
+            "core_start_s": 0.908,
+            "core_end_s": 0.992,
+            "member_edit_indices": [3],
+        },
+    ]
+    assert edits_report["unmatched_ass_like"] == [
+        {"index": 4, "text": "class", "start_s": 0.4, "end_s": 0.5}
+    ]
 
 
 def test_fake_pipeline_cleans_staging_after_mux_failure(
