@@ -21,7 +21,7 @@ The GPU run used 48% of the CPU time and recognized 305 of 328 listed words on a
 
 | Setup | Speech job | CPU time |
 | --- | ---: | ---: |
-| CPU, application default (2 workers × 2 threads) | 345 s | 1,358 s |
+| CPU, application default (2 workers × 2 threads; default when measured) | 345 s | 1,358 s |
 | CPU, 8 workers × 1 thread | 201 s | 1,585 s |
 | GPU | 161 s | 829 s |
 | CPU, research NeMo aligner, 8 × 1 | 135 s | 1,052 s |

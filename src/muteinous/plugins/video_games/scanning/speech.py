@@ -326,7 +326,7 @@ def submit_speech_analysis(
                         None,
                     )
                 verified_fingerprint = hasher.fingerprint()
-                if verified_fingerprint != expected or reader.info != pcm:
+                if verified_fingerprint != expected:
                     return (
                         segment_id,
                         SpeechAssessment(
