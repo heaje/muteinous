@@ -14,6 +14,8 @@ SETTINGS_FILENAME = "performance-settings.json"
 SCHEMA_VERSION = 1
 GIB = 1024**3
 WORKER_MEMORY_BYTES = 2 * GIB
+MIN_AUDIO_IN_FLIGHT_SECONDS = 120
+AUDIO_SECONDS_PER_GIB = 15
 
 
 class PerformanceSettingsError(ValueError):
@@ -44,6 +46,16 @@ class ResolvedWorkers:
     notes: tuple[str, ...] = ()
 
 
+def audio_in_flight_limit_seconds(physical_memory_bytes: int | None) -> int:
+    """Return the fixed duration budget for concurrent speech analysis."""
+    if physical_memory_bytes is None:
+        return MIN_AUDIO_IN_FLIGHT_SECONDS
+    return max(
+        MIN_AUDIO_IN_FLIGHT_SECONDS,
+        AUDIO_SECONDS_PER_GIB * physical_memory_bytes // GIB,
+    )
+
+
 def recommend_settings(hardware: HardwareInfo) -> RecommendedSettings:
     cap = (
         max(1, (7 * hardware.physical_memory_bytes // 10) // WORKER_MEMORY_BYTES)
@@ -55,12 +67,27 @@ def recommend_settings(hardware: HardwareInfo) -> RecommendedSettings:
         reasons.append(
             "Physical RAM could not be detected; using the one-worker RAM cap."
         )
-    if hardware.logical_cpu_count is None:
-        workers = 1
-        reasons.append("Logical CPU count could not be detected; assuming one worker.")
+    if hardware.physical_cpu_count is not None:
+        cores = hardware.physical_cpu_count
+    elif hardware.logical_cpu_count is not None:
+        cores = max(1, hardware.logical_cpu_count // 2)
+        reasons.append(
+            "Physical CPU cores could not be detected; estimating from logical CPUs."
+        )
     else:
-        workers = max(1, min(hardware.logical_cpu_count // 3, cap))
-    return RecommendedSettings(workers, 2, cap, " ".join(reasons) or None)
+        cores = 1
+        reasons.append("Logical CPU count could not be detected; assuming one worker.")
+    workers = max(
+        1,
+        min(
+            cores,
+            cap,
+            hardware.logical_cpu_count
+            if hardware.logical_cpu_count is not None
+            else cores,
+        ),
+    )
+    return RecommendedSettings(workers, 1, cap, " ".join(reasons) or None)
 
 
 def resolve_workers(

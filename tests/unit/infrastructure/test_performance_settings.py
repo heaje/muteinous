@@ -10,6 +10,7 @@ from muteinous.infrastructure.persistence.performance_settings import (
     PerformanceSettings,
     PerformanceSettingsError,
     RecommendedSettings,
+    audio_in_flight_limit_seconds,
     clear_overrides,
     load_or_detect,
     reassess,
@@ -27,6 +28,29 @@ def test_recommended_defaults_and_missing_hardware_reasons() -> None:
     assert recommendation.workers == recommendation.ram_worker_cap == 1
     assert recommendation.reason is not None
     assert "RAM" in recommendation.reason and "CPU" in recommendation.reason
+
+
+def test_audio_in_flight_limit_uses_detected_ram_or_minimum() -> None:
+    assert audio_in_flight_limit_seconds(None) == 120
+    assert audio_in_flight_limit_seconds(GIB) == 120
+    assert audio_in_flight_limit_seconds(16 * GIB) == 240
+
+
+def test_recommended_workers_use_physical_cores_and_one_thread() -> None:
+    recommendation = recommend_settings(HardwareInfo(24, 32 * GIB, 8))
+
+    assert recommendation.workers == 8
+    assert recommendation.threads_per_worker == 1
+    assert recommend_settings(HardwareInfo(24, 16 * GIB, 8)).workers == 5
+
+
+def test_recommended_workers_fall_back_to_half_logical_cores() -> None:
+    recommendation = recommend_settings(HardwareInfo(12, 32 * GIB))
+
+    assert recommendation.workers == 6
+    assert recommendation.threads_per_worker == 1
+    assert recommendation.reason is not None
+    assert "Physical CPU cores" in recommendation.reason
 
 
 def test_settings_round_trip_and_first_detection_not_repeated(
@@ -173,4 +197,8 @@ def test_real_hardware_detection_returns_positive_values() -> None:
     assert (
         detected.physical_memory_bytes is not None
         and detected.physical_memory_bytes > 0
+    )
+    assert detected.physical_cpu_count is None or (
+        detected.physical_cpu_count > 0
+        and detected.physical_cpu_count <= detected.logical_cpu_count
     )

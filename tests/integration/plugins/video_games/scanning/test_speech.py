@@ -1,9 +1,11 @@
 import time
 from collections.abc import Callable, Iterator
+from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
 from threading import Barrier, Event, Lock
+from typing import Any
 
 import pytest
 
@@ -222,6 +224,7 @@ def _setup(
     formats: tuple[AudioFormat, ...] = (AST_FORMAT, FAKE_FORMAT),
     performance: PerformanceSettings = PERFORMANCE,
     on_factory: Callable[[SpeechPlan], None] | None = None,
+    max_in_flight_seconds: float = 120,
 ) -> Iterator[
     tuple[JobQueue, ScanResult, str, SpeechPipeline, ProvisionalNamespace, SpeechPlan]
 ]:
@@ -256,6 +259,7 @@ def _setup(
             plan=plan,
             performance=performance,
             logical_cpu_count=8,
+            max_in_flight_seconds=max_in_flight_seconds,
             pipeline_factory=factory,
             formats=formats,
             models_available=models_available,
@@ -503,6 +507,213 @@ def test_workers_are_bounded_and_apply_outcomes_in_occurrence_order(
             assert order[-1].endswith("clip-0.ast")
 
 
+def test_audio_duration_limit_bounds_concurrency_and_completes_all_clips(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for index in range(4):
+        (tmp_path / f"clip-{index}.fake").write_bytes(
+            b"FAKEHEAD" + bytes(16000 - len(b"FAKEHEAD"))
+        )
+    performance = PerformanceSettings(
+        RecommendedSettings(3, 1, 3), worker_override=3, threads_override=1
+    )
+    first_pair = Barrier(2)
+    active_seconds = maximum_active_seconds = 0.0
+    started = 0
+    third_entered = Event()
+    third_during_pair = Event()
+    active_invocations: set[int] = set()
+    completed: list[str] = []
+    lock = Lock()
+
+    def controlled_analysis(
+        key: SegmentKey,
+        _samples: Samples,
+        duration: float,
+        _pipeline: SpeechPipeline,
+        _cancelled: Cancelled,
+    ) -> tuple[SpeechAssessment, SpeechAnalysisResult | None]:
+        nonlocal active_seconds, maximum_active_seconds, started
+        with lock:
+            started += 1
+            invocation = started
+            active_invocations.add(invocation)
+            active_seconds += duration
+            maximum_active_seconds = max(maximum_active_seconds, active_seconds)
+            if invocation == 3:
+                third_entered.set()
+                if {1, 2} <= active_invocations:
+                    third_during_pair.set()
+        if invocation <= 2:
+            first_pair.wait(timeout=5)
+            third_entered.wait(0.5)
+        try:
+            with lock:
+                completed.append(key.segment_id)
+            return SpeechAssessment(SpeechAssessmentKind.NOT_ASSESSED), None
+        finally:
+            with lock:
+                active_invocations.remove(invocation)
+                active_seconds -= duration
+
+    monkeypatch.setattr(
+        "muteinous.plugins.video_games.scanning.speech.analyze_clip",
+        controlled_analysis,
+    )
+    with _setup(tmp_path, performance=performance, max_in_flight_seconds=1.0) as (
+        queue,
+        scan,
+        job,
+        *_,
+    ):
+        # The fake format has 0.5-second clips; 1 second admits two together.
+        assert queue.drain(10)
+        result = queue.snapshot(job).result
+        assert isinstance(result, SpeechScanResult)
+        assert len(result.assessments) == len(scan.segments) == 4
+        assert set(completed) == {segment.id for segment in scan.segments}
+        assert maximum_active_seconds <= 1.0
+        assert not third_during_pair.is_set()
+
+
+def test_clip_longer_than_in_flight_limit_runs_alone_and_completes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "0-long.fake").write_bytes(
+        b"FAKEHEAD" + bytes(16000 - len(b"FAKEHEAD"))
+    )
+    for index in range(1, 3):
+        (tmp_path / f"{index}-short.fake").write_bytes(
+            b"FAKEHEAD" + bytes(4000 - len(b"FAKEHEAD"))
+        )
+    performance = PerformanceSettings(
+        RecommendedSettings(2, 1, 2), worker_override=2, threads_override=1
+    )
+    long_entered, release_long, short_entered, overlap = (
+        Event(),
+        Event(),
+        Event(),
+        Event(),
+    )
+    active_long = Event()
+
+    def controlled_analysis(
+        key: SegmentKey,
+        _samples: Samples,
+        _duration: float,
+        _pipeline: SpeechPipeline,
+        _cancelled: Cancelled,
+    ) -> tuple[SpeechAssessment, SpeechAnalysisResult | None]:
+        if key.segment_id.endswith("0-long.fake"):
+            active_long.set()
+            long_entered.set()
+            assert release_long.wait(5)
+            active_long.clear()
+        else:
+            short_entered.set()
+            if active_long.is_set():
+                overlap.set()
+        return SpeechAssessment(SpeechAssessmentKind.NOT_ASSESSED, key.segment_id), None
+
+    monkeypatch.setattr(
+        "muteinous.plugins.video_games.scanning.speech.analyze_clip",
+        controlled_analysis,
+    )
+    with _setup(tmp_path, performance=performance, max_in_flight_seconds=0.25) as (
+        queue,
+        scan,
+        job,
+        *_,
+    ):
+        try:
+            assert long_entered.wait(5)
+            assert not short_entered.wait(0.5)
+        finally:
+            release_long.set()
+        assert queue.drain(10)
+        result = queue.snapshot(job).result
+        assert isinstance(result, SpeechScanResult)
+        assert short_entered.is_set()
+        assert not overlap.is_set()
+        assert len(result.assessments) == len(scan.segments) == 3
+
+
+def test_over_pipeline_limit_clip_counts_as_zero_toward_duration_budget(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "0-over-max.fake").write_bytes(
+        b"FAKEHEAD" + bytes(48000 - len(b"FAKEHEAD"))
+    )
+    for index in range(1, 3):
+        (tmp_path / f"{index}-short.fake").write_bytes(
+            b"FAKEHEAD" + bytes(4000 - len(b"FAKEHEAD"))
+        )
+    performance = PerformanceSettings(
+        RecommendedSettings(3, 1, 3), worker_override=3, threads_override=1
+    )
+    short_pair = Barrier(2)
+    short_pair_entered = Event()
+    short_started: list[str] = []
+    lock = Lock()
+    release_overmax = Event()
+
+    class HoldOvermaxExecutor(ThreadPoolExecutor):
+        def submit(
+            self, fn: Callable[..., Any], /, *args: Any, **kwargs: Any
+        ) -> Future[Any]:
+            occurrence = args[0]
+            assert isinstance(occurrence, dict)
+            if str(occurrence["segment_id"]).endswith("0-over-max.fake"):
+                return super().submit(self._run_held, fn, args, kwargs)
+            return super().submit(fn, *args, **kwargs)
+
+        @staticmethod
+        def _run_held(
+            fn: Callable[..., Any], args: tuple[Any, ...], kwargs: dict[str, Any]
+        ) -> Any:
+            assert release_overmax.wait(5)
+            return fn(*args, **kwargs)
+
+    monkeypatch.setattr(
+        "muteinous.plugins.video_games.scanning.speech.ThreadPoolExecutor",
+        HoldOvermaxExecutor,
+    )
+
+    def controlled_analysis(
+        key: SegmentKey,
+        _samples: Samples,
+        _duration: float,
+        _pipeline: SpeechPipeline,
+        _cancelled: Cancelled,
+    ) -> tuple[SpeechAssessment, SpeechAnalysisResult | None]:
+        with lock:
+            short_started.append(key.segment_id)
+        short_pair.wait(timeout=5)
+        short_pair_entered.set()
+        return SpeechAssessment(SpeechAssessmentKind.NOT_ASSESSED), None
+
+    monkeypatch.setattr(
+        "muteinous.plugins.video_games.scanning.speech.analyze_clip",
+        controlled_analysis,
+    )
+    with _setup(
+        tmp_path,
+        performance=performance,
+        max_in_flight_seconds=0.25,
+    ) as (queue, scan, job, *_):
+        try:
+            assert short_pair_entered.wait(5)
+        finally:
+            release_overmax.set()
+        assert queue.drain(10)
+        result = queue.snapshot(job).result
+        assert isinstance(result, SpeechScanResult)
+        assert len(result.assessments) == len(scan.segments) == 3
+        assert set(short_started) == {
+            segment.id for segment in scan.segments if "short" in segment.id
+        }
+
+
 def test_real_clip_analysis_is_equivalent_across_worker_counts(
     tmp_path: Path,
 ) -> None:
@@ -553,6 +764,7 @@ def test_real_clip_analysis_is_equivalent_across_worker_counts(
                 plan=plan,
                 performance=performance,
                 logical_cpu_count=8,
+                max_in_flight_seconds=120,
                 pipeline_factory=factory,
             )
             assert queue.drain(10)
@@ -871,6 +1083,7 @@ def test_over_limit_is_skipped_before_source_open(tmp_path: Path) -> None:
             check_original=originals,
             plan=plan,
             performance=PERFORMANCE,
+            max_in_flight_seconds=120,
             pipeline_factory=lambda _plan: pipe,
             formats=(AST_FORMAT,),
         )
