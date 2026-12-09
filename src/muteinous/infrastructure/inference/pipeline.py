@@ -38,9 +38,11 @@ class AlignerBackend:
 
 @dataclass(frozen=True, slots=True)
 class RecognizerBackend:
-    """The application composes one CPU backend; another engine is added by
-    supplying another backend; planning, construction and cache identity use
-    only these fields; not a user-facing selector.
+    """Explicit composition of a recognizer's engine name, model, identity and constructor.
+
+    The application composes a single CPU backend. Planning, construction and cache
+    identity use only these fields, so another engine can be supplied without
+    changing them. This is not a user-facing selector.
     """
 
     engine: str

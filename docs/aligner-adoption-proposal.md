@@ -1,5 +1,7 @@
 # NeMo INT8 aligner adoption plan
 
+> **2026-12-08:** [CPU-only decision](architecture/decisions.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu) supersedes the Vulkan/Whisper preservation (120-D09) and GPU provisions below.
+
 ## Status
 
 Original plan accepted 2026-12-06; research #116 complete. The 2026-12-07 maintainer interview (120-D01–D16) supersedes conflicting original directions. **Research and verification first (D16 B): no production adapter implementation, model admission, activation or baseline removal now.** Revisit with reviewed #104, major suitability and legal evidence and explicit implementation go-ahead. The canonical [interview amendment](architecture/decisions.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120) records the decisions; the [original plan](https://github.com/heaje/muteinous/blob/2587e35841236bf964a2a7004830421cefb98c82/docs/aligner-adoption-proposal.md) and [evaluation](aligner-replacement-evaluation.md) preserve historical evidence. Tracking/documentation changes are approved, not merge or execution permission beyond specifically granted acquisition.
