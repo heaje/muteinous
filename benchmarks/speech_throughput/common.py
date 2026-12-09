@@ -23,10 +23,8 @@ from muteinous.core.speech.analysis import (
 )
 from muteinous.core.speech.limits import bound_recognition
 from muteinous.core.speech.stages import ClipAnalysisError
-from muteinous.infrastructure.inference.devices import Automatic
 from muteinous.infrastructure.inference.models import ModelStore
 from muteinous.infrastructure.inference.pipeline import (
-    CPU_ENGINE,
     SpeechPlan,
     build_speech_pipeline,
     plan_speech_analysis,
@@ -115,16 +113,10 @@ def sampled(items: list[WorkItem], count: int | None, seed: int = 1) -> list[Wor
     return [item for item in items if item.index in selected]
 
 
-def build_pipeline(
-    models_root: Path, threads: int, scratch: Path
-) -> tuple[Any, SpeechPlan]:
+def build_pipeline(models_root: Path, threads: int) -> tuple[Any, SpeechPlan]:
     store = ModelStore(models_root)
-    plan = plan_speech_analysis(Automatic(), store, whisper_tool=None)
-    if plan.engine != CPU_ENGINE:
-        raise RuntimeError("Expected CPU speech plan")
-    pipeline = build_speech_pipeline(
-        plan, store, whisper_tool=None, scratch_dir=scratch, threads=threads
-    )
+    plan = plan_speech_analysis(store)
+    pipeline = build_speech_pipeline(plan, store, threads=threads)
     return pipeline, plan
 
 

@@ -1,5 +1,7 @@
 # Aligner replacement research - Issue #116
 
+> **2026-12-08:** The CPU-only decision supersedes the GPU recognizer, Whisper and Vulkan requirements below; they are historical ([Amendment](architecture/decisions.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu)).
+
 > **Later decision (2026-12-07):** This is the retained #116 research evidence. The completed maintainer interview supersedes conflicting plan/status statements; see the [current adoption plan](aligner-adoption-proposal.md) and [canonical amendment](architecture/decisions.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120). Research/verification first, no implementation or admission; #104 required, strict boundary policy and retirement on successful adoption approved as design. No new evidence is claimed here.
 
 ## 1. Status and scope

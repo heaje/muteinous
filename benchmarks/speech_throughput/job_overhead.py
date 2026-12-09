@@ -21,7 +21,6 @@ from common import (
     scan_root,
 )
 
-from muteinous.infrastructure.inference.devices import Automatic
 from muteinous.infrastructure.inference.models import ModelStore
 from muteinous.infrastructure.inference.pipeline import (
     build_speech_pipeline,
@@ -159,7 +158,7 @@ def run_job(
         return None if path.is_dir() else "source root unavailable"
 
     store = ModelStore(args.models_root)
-    plan = plan_speech_analysis(Automatic(), store, whisper_tool=None)
+    plan = plan_speech_analysis(store)
     validation_seconds = 0.0
 
     def validator(job_plan: Any) -> str | None:
@@ -191,8 +190,6 @@ def run_job(
         result = build_speech_pipeline(
             selected_plan,
             store,
-            whisper_tool=None,
-            scratch_dir=args.out,
             threads=args.threads,
         )
         factory_seconds += time.perf_counter() - started
@@ -300,7 +297,7 @@ def main() -> None:
     root = args.root.resolve()
     subset, namespace = scan_snapshot(root, selected)
 
-    pipeline, plan = build_pipeline(args.models_root, args.threads, args.out)
+    pipeline, plan = build_pipeline(args.models_root, args.threads)
     harness_started = time.perf_counter()
     harness_stages = {
         name: 0.0 for name in ("read_verify", "prepare", "recognize", "align", "other")

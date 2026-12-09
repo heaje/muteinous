@@ -15,7 +15,6 @@ from common import analyze_occurrence, build_pipeline, environment, sampled, sca
 
 from muteinous.core.audio.pcm import checked_blocks
 from muteinous.core.audio.resample import _decode, _resample, prepare_analysis_audio
-from muteinous.infrastructure.inference.devices import Automatic
 from muteinous.infrastructure.inference.models import ModelStore
 from muteinous.infrastructure.inference.pipeline import (
     build_speech_pipeline,
@@ -137,7 +136,7 @@ def job_crosscheck(
         },
     )
     store = ModelStore(args.models_root)
-    speech_plan = plan_speech_analysis(Automatic(), store, whisper_tool=None)
+    speech_plan = plan_speech_analysis(store)
 
     validation_seconds = 0.0
 
@@ -157,8 +156,6 @@ def job_crosscheck(
         result = build_speech_pipeline(
             selected_plan,
             store,
-            whisper_tool=None,
-            scratch_dir=args.out,
             threads=args.threads,
         )
         factory_seconds += time.perf_counter() - started
@@ -226,7 +223,7 @@ def main() -> None:
     args = parser.parse_args()
     items, _ = scan_root(args.root)
     selected = sampled(items, args.sample, args.seed)
-    pipeline, plan = build_pipeline(args.models_root, args.threads, args.out)
+    pipeline, plan = build_pipeline(args.models_root, args.threads)
     args.out.mkdir(parents=True, exist_ok=True)
     raw = args.out / "profile-clips.jsonl"
     started = time.perf_counter()

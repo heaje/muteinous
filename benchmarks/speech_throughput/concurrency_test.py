@@ -169,7 +169,7 @@ def _scenario_child(
     reference: dict[int, bytes],
 ) -> dict[str, Any]:
     by_index = {item.index: item for item in selected}
-    pipeline, _plan = build_pipeline(models_root, scenario["intra_threads"], scratch)
+    pipeline, _plan = build_pipeline(models_root, scenario["intra_threads"])
     order = scenario["order"]
     workers = scenario["workers"]
     start_barrier = threading.Barrier(workers)
@@ -348,7 +348,7 @@ def run(
     started = time.perf_counter()
     items, _ = scan_root(root)
     items = sampled(items, sample_count, seed)
-    pipeline, _ = build_pipeline(models_root, 2, scratch)
+    pipeline, _ = build_pipeline(models_root, 2)
     reference: dict[int, bytes] = {}
     for item in items:
         record = analyze_occurrence(item, pipeline)

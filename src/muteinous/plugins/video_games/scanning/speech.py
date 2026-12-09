@@ -26,7 +26,7 @@ from muteinous.core.speech.analysis import (
 from muteinous.core.speech.results import SpeechScanResult
 from muteinous.core.speech.signature import AnalysisSignature
 from muteinous.core.speech.stages import AnalysisCancelled
-from muteinous.infrastructure.inference.pipeline import CPU_ENGINE, SpeechPlan
+from muteinous.infrastructure.inference.pipeline import SpeechPlan
 from muteinous.infrastructure.jobs.queue import (
     JobContext,
     JobPlan,
@@ -95,17 +95,17 @@ def validate_speech_plan(
         plan_data = pinned
         signature_data = plan_data["signature"]
         speech_plan = SpeechPlan(
-            plan_data["engine"],
-            plan_data["device_id"],
-            tuple((item["model_id"], item["revision"]) for item in plan_data["models"]),
-            plan_data["whisper_tool_sha256"],
-            AnalysisSignature(
+            engine=plan_data["engine"],
+            models=tuple(
+                (item["model_id"], item["revision"]) for item in plan_data["models"]
+            ),
+            signature=AnalysisSignature(
                 signature_data["canonical_json"], signature_data["sha256"]
             ),
-            plan_data.get("workers", 1),
-            plan_data.get("threads"),
-            plan_data.get("unusable_reason"),
-            tuple(plan_data.get("resolution_notes", ())),
+            workers=plan_data.get("workers", 1),
+            threads=plan_data.get("threads"),
+            unusable_reason=plan_data.get("unusable_reason"),
+            resolution_notes=tuple(plan_data.get("resolution_notes", ())),
         )
         if speech_plan.unusable_reason is not None:
             return speech_plan.unusable_reason
@@ -164,20 +164,19 @@ def submit_speech_analysis(
                     "pcm": _pcm_value(metadata.pcm),
                 }
             )
-    if plan.engine == CPU_ENGINE:
-        detected_cpu_count = (
-            detect_hardware().logical_cpu_count
-            if logical_cpu_count is None
-            else logical_cpu_count
-        )
-        resolution = resolve_workers(performance, len(occurrences), detected_cpu_count)
-        plan = replace(
-            plan,
-            workers=resolution.workers,
-            threads=resolution.threads_per_worker,
-            unusable_reason=None if resolution.usable else resolution.reason,
-            resolution_notes=resolution.notes,
-        )
+    detected_cpu_count = (
+        detect_hardware().logical_cpu_count
+        if logical_cpu_count is None
+        else logical_cpu_count
+    )
+    resolution = resolve_workers(performance, len(occurrences), detected_cpu_count)
+    plan = replace(
+        plan,
+        workers=resolution.workers,
+        threads=resolution.threads_per_worker,
+        unusable_reason=None if resolution.usable else resolution.reason,
+        resolution_notes=resolution.notes,
+    )
     job_plan = JobPlan(
         namespace.provider,
         SPEECH_BACKEND,

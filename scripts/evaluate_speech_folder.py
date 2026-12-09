@@ -25,10 +25,8 @@ from muteinous.core.speech.analysis import (
     SpeechAssessmentKind,
     analyze_clip,
 )
-from muteinous.infrastructure.inference.devices import Automatic
 from muteinous.infrastructure.inference.models import ModelStore
 from muteinous.infrastructure.inference.pipeline import (
-    CPU_ENGINE,
     build_speech_pipeline,
     plan_speech_analysis,
 )
@@ -354,17 +352,11 @@ def _run(args: argparse.Namespace) -> int:
         paths.sort(key=lambda path: path.relative_to(input_dir).as_posix().casefold())
 
     store = ModelStore(args.models_root)
-    plan = plan_speech_analysis(Automatic(), store, whisper_tool=None)
-    if plan.engine != CPU_ENGINE:
-        raise RuntimeError(
-            f"Automatic planning resolved to unexpected engine: {plan.engine}"
-        )
+    plan = plan_speech_analysis(store)
     output_dir.mkdir(parents=True, exist_ok=True)
     pipeline = build_speech_pipeline(
         plan,
         store,
-        whisper_tool=None,
-        scratch_dir=output_dir,
         threads=args.threads,
     )
 

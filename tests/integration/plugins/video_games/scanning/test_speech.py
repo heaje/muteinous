@@ -240,7 +240,7 @@ def _setup(
         if after_scan is not None:
             after_scan(scan)
         pipe = _pipeline(recognizer, aligner)
-        plan = SpeechPlan("parakeet", None, (), None, pipe.signature)
+        plan = SpeechPlan(engine="parakeet", models=(), signature=pipe.signature)
 
         def factory(pinned: SpeechPlan) -> SpeechPipeline:
             if on_factory is not None:
@@ -538,7 +538,7 @@ def test_real_clip_analysis_is_equivalent_across_worker_counts(
                 OrderedFakeRecognizer(completion, block_slow=workers == 4),
                 OrderedFakeAligner(completion),
             )
-            plan = SpeechPlan("parakeet", None, (), None, pipe.signature)
+            plan = SpeechPlan(engine="parakeet", models=(), signature=pipe.signature)
 
             def factory(pinned: SpeechPlan) -> SpeechPipeline:
                 pinned_plans.append(pinned)
@@ -861,7 +861,7 @@ def test_over_limit_is_skipped_before_source_open(tmp_path: Path) -> None:
     # duration guard occurs before opening.
     (tmp_path / "long.ast").unlink()
     pipe = _pipeline(recognizer)
-    plan = SpeechPlan("parakeet", None, (), None, pipe.signature)
+    plan = SpeechPlan(engine="parakeet", models=(), signature=pipe.signature)
     with _queue() as queue:
         job = submit_speech_analysis(
             queue,

@@ -252,19 +252,25 @@ This amendment supersedes D06's WAV-only and no-new-PCM-interface wording. For D
 
 ## D47 — Application-managed speech-recognition model selection
 
-> **Current interpretation:** See the [Approved M2 planning decisions (2026-11-26)](#approved-m2-planning-decisions-2026-11-26): the application selects the engine by resolved device and language under [Amendment 2026-11-27: Speech-recognition engine selection by device](#amendment-2026-11-27-speech-recognition-engine-selection-by-device); models stay application-managed with no user model selection. Original text is retained for history.
+> **Current interpretation:** See the [Approved M2 planning decisions (2026-11-26)](#approved-m2-planning-decisions-2026-11-26): the application selects the engine by resolved device and language under [Amendment 2026-11-27: Speech-recognition engine selection by device](#amendment-2026-11-27-speech-recognition-engine-selection-by-device); models stay application-managed with no user model selection. Original text is retained for history. Since [Amendment 2026-12-08](#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu) there is a single CPU engine.
 
 **Status: Agreed (Option A).** Muteinous selects and manages the supported speech-recognition model used for speech analysis. Do not expose user-selectable speech-recognition models or require a model-selection UI. Users may independently select inference hardware under D48; this is not model selection. The application may change the model in future versions; cached speech-analysis results must still be validated against the actual model identity and other relevant analysis inputs under D46, rather than invalidated solely on application version changes. This decision does not choose a particular recognition model or introduce a generalized model-management framework. **Model delivery settled by D144:** on-demand, explicitly approved, verified local downloads with offline reuse. **Model update/download/activation approval and user-initiated reassessment are settled by D145. Still open:** concrete model/runtime choice and future recognition-language behavior beyond initial English-only support (D51).
 
 ## D48 — Automatic GPU-preferred inference with explicit device overrides
 
+> **Current interpretation:** Superseded by [Amendment 2026-12-08](#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu): inference runs on the CPU and there is no device selection. Original text is retained for history.
+
 **Status: Agreed (Option A).** Preserve user control over inference hardware independently of application-managed speech-recognition model selection (D47). Default to an Automatic device setting that prefers a suitable available GPU and falls back to CPU when no suitable GPU is available. Also allow explicit CPU selection and explicit selection of a particular supported GPU. Keep device enumeration and selection in shared inference/application infrastructure, not content-type plugins. Do not freeze the current GPU memory threshold, ranking heuristic, or platform-specific runtime/backend as architectural requirements; these are implementation details and may differ across Windows, Linux, and macOS. **Explicit-GPU failure behavior is settled by D49. Still open:** backend availability per platform and how device changes interact with cached analysis signatures.
 
 ## D49 — No silent fallback for explicitly selected GPU
 
+> **Current interpretation:** Superseded by [Amendment 2026-12-08](#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu): inference runs on the CPU and there is no device selection. Original text is retained for history.
+
 **Status: Agreed (Option A).** When a user explicitly selects a particular GPU for inference and that device is unavailable or unusable, do not silently switch to CPU or another GPU. Report the failure clearly and require the user to change the selected device (including choosing Automatic or CPU) before retrying. This restriction does not prevent Automatic mode from choosing a suitable GPU or falling back to CPU under D48. Respect explicit CPU selection as well; do not silently override the user's chosen hardware. Keep device resolution and error handling in shared inference/application infrastructure, not content plugins. **Speech-analysis reuse across equivalent CPU/GPU execution is settled by D50. Still open:** precise error reporting and retry UI.
 
 ## D50 — Reuse speech analysis across equivalent CPU/GPU execution
+
+> **Current interpretation:** [Amendment 2026-12-08](#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu) removes CPU/GPU execution choices; the D46 signature rules for materially different analysis inputs still apply. Original text is retained for history.
 
 **Status: Agreed (Option A).** Changing between CPU and GPU inference devices does not by itself invalidate otherwise valid cached speech-analysis results. Reuse transcripts and word timings when the verified source dependencies and actual recognition model and materially analysis-affecting inputs remain equivalent under D46, even if different hardware yields minor numerical differences; bit-for-bit reproducibility is not required. If a backend/device choice entails a materially different model variant, numerical precision configuration, decoding behavior, or other analysis-affecting input, include that difference in validity assessment and invalidate affected results as needed. Do not require exact hardware identity merely for cache reuse. Device selection and failure rules remain D48–D49. **Still open:** precise criteria and signature representation for materially different backend configurations.
 
@@ -947,6 +953,8 @@ These maintainer-approved amendments settle outstanding M2 planning questions. T
 
 ### Amendment 2026-11-27: Speech-recognition engine selection by device
 
+> **Current interpretation:** [Amendment 2026-12-08](#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu) supersedes the GPU parts: speech recognition and context judgment run on the CPU only.
+
 **Status: Approved by the maintainer.** Refines D47, D48, D50 and D51, and settles the D47 model/runtime open item. D46 and D144/D145 rules are unchanged. The basis is the [M2.0 comparison](https://github.com/heaje/muteinous/blob/a65a97a9c94ce2243ca498f0ea63599afda0ed24/spike/asr50/REPORT.md); it is comparison evidence, not implementation or production verification.
 
 - **Selection:** when the resolved device (D48) is a suitable GPU, the recognition engine is whisper.cpp with Whisper Large-v3 Turbo q5_0 on Vulkan (a multilingual model). When the resolved device is CPU, the engine is Parakeet TDT 0.6B v2 int8 through sherpa-onnx (English only). The application resolves the engine from the resolved device and the effective language (D51). Users still do not select models (D47); explicit CPU or GPU selection remains a hardware choice.
@@ -1044,6 +1052,8 @@ This is the first native scan slice, not full initial-release comprehensive spee
 
 ## Approved Issue #54 implementation decisions (2026-11-29)
 
+> **Current interpretation:** [Amendment 2026-12-08](#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu) supersedes the GPU parts: speech recognition and context judgment run on the CPU only.
+
 **Status: approved by the maintainer for implementation and qualification; not production dependency admission or verification.** Refines D46–D50, D66–D72, D144–D145 and D168–D171. The [retained investigation](https://github.com/heaje/muteinous/blob/a65a97a9c94ce2243ca498f0ea63599afda0ed24/spike/asr50/REPORT.md) and [Issue #54 handoff](https://github.com/heaje/muteinous/issues/54#issuecomment-7232397941) establish the evidence and limitations. The November 27 device-specific recognition and replaceability amendments remain in force.
 
 - **Alignment strategy (ASR-D01):** use a separate word aligner for both selected recognition engines, not native recognizer timestamps as the primary timing source. Preserve all recognized words, including unaligned words, with provider-specific finite alignment scores when available. Do not fabricate missing intervals, apply arbitrary timing offsets, or silently repair invalid timings. Reuse the existing immutable speech-result contract; analysis-input signatures include the actual aligner identity and settings.
@@ -1102,9 +1112,13 @@ Reuse the existing storage, scheduling and source-validity contracts. Keep share
 
 ### D175 — Qualify contextual inference and retain valid uncertainty
 
+> **Current interpretation:** [Amendment 2026-12-08](#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu) supersedes the GPU parts: speech recognition and context judgment run on the CPU only.
+
 **Agreed (M3-D08, M3-D09, M3-D10, M3-D11).** Compare Hushpatch's Phi-4-mini approach against suitable local alternatives under D183. Before comparative measurements establish representative held-out evaluation and measurable criteria: accuracy by category, false positives/negatives, uncertainty, throughput, latency, CPU resource use, memory, acquisition size, licensing and provenance. Obtain separate model/runtime adoption approval. Supply exact occurrence identity, bounded relevant sentence/segment context and trustworthy optional metadata; neighboring dialogue only when its relationship is reliably established. Do not conflate repeated occurrences. A valid model's low-confidence best guess is used and visibly flagged, with inspection and applicable overrides under D176. Failed or unavailable inference is unresolved, not a valid uncertain prediction; retain independently valid results and block affected preparation until resolved. Do not fabricate a classification.
 
 ### D176 — Required context model and narrow initial contextual review
+
+> **Current interpretation:** [Amendment 2026-12-08](#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu) supersedes the GPU parts: speech recognition and context judgment run on the CPU only.
 
 **Agreed (M3-D08-SCOPE, M3-D14, M3-D15).** Completing the supported filtering workflow requires a verified available application-managed context model even if no contextual candidate requires inference; do not perform unnecessary inference. Deterministic classification remains supported within this workflow. No model-free filtering mode, automatic fallback or manual substitution for missing/failed inference. Missing, declined, corrupted or incompatible required models are setup blockers; runtime failures remain unresolved until properly resolved. D144–D145 explicit acquisition/activation approval, integrity and offline reuse apply; retain default CPU judge execution from the November 27 amendment unless measured evidence warrants a reviewed change. Preserve independently valid scan, speech and classification results. Unavailability does not prevent unrelated discovery, scanning, speech analysis, settings editing, inspection of existing valid results or restoration.
 
@@ -1187,6 +1201,8 @@ Adopt cohesive M3.0–M3.11 work units (see the [coordination snapshot](../../.a
 
 ## Amendment 2026-12-07: Replacement aligner maintainer interview (#120)
 
+> **Current interpretation:** [Amendment 2026-12-08](#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu) supersedes the GPU parts: speech recognition and context judgment run on the CPU only.
+
 **Status: agreed design and research direction; research/verification first, no adapter implementation go-ahead.** The maintainer completed 120-D01–D16 on 2026-12-07. This amendment supersedes conflicting #120 plan language; it does not activate or admit a model. See the [adoption plan](../aligner-adoption-proposal.md) for artifact pins, work packages and gates.
 
 - **120-D01 A / D02 A+ (D46, D68–D71, ASR-D01):** Store model-derived word intervals separately from concrete censorship spans. No arbitrary end extension or next-word substitution in stored evidence. Replace the unconditional research clamp with strict validation; investigate actual frame geometry, partial final frames and boundary incidence. Qualify any genuine coordinate mapping/refinement with evidence and separate approval; no tolerance-based repair. Retain ordered recognized words with paired absent timings where alignment is legitimately unavailable; invalid provider output follows the existing failure contract.
@@ -1199,6 +1215,17 @@ Adopt cohesive M3.0–M3.11 work units (see the [coordination snapshot](../../.a
 - **120-D14 A with mandatory follow-up:** Use existing locked plain ORT for NeMo; actively track and pursue runtime consolidation in [#125](https://github.com/heaje/muteinous/issues/125), coordinated with #78/#97/#105/#110. Investigate cross-vendor recognition, duplicate runtime binaries, lifecycle/combined memory, quality, placement, licensing and maintenance. Not a blanket NeMo prerequisite; applicable safety and licensing gates remain mandatory. #105 U8 loader execution still requires separate approval; no consolidation or dependency changes adopted.
 - **120-D15 C:** Retain wav2vec2 for permitted comparative research until successful NeMo adoption, then retire its active registration and dedicated adapter; no permanent wav2vec2 production fallback. Preserve historic evidence and exact signatures. Coordinate baseline FP32 label disposition with the replacement transition, avoiding intermediate invalidation; never rewrite historic signatures. Safe failed-update handling and reversible development changes remain required; NeMo FP32 is a documented alternative, separately qualified/approved before use. No automatic substitution, arbitrary model selector, blocked baseline download/re-export/hosting or automatic reassessment. #105 native and other independent obligations remain open; baseline-specific obligations require explicit reviewed disposition, not automatic closure.
 - **120-D16 B:** Research and verification first; defer production adapter implementation until #104 and major outstanding suitability and legal investigations establish stronger evidence and maintainer explicitly authorizes implementation. Documentation and existing issue scope changes and creation of research tracking issues are authorized; no merge, production admission, activation, distribution, hosting or unapproved acquisition. Research execution remains subject to applicable task, data and native-execution permissions. Revisit implementation readiness with reviewed evidence. Independent unrelated work continues under its own approvals.
+
+## Amendment 2026-12-08: speech recognition and context judgment run on the CPU
+
+**Status: Decided by the maintainer on 2026-12-08 ([#125](https://github.com/heaje/muteinous/issues/125)).** Supersedes D48 and D49, the CPU/GPU reuse provisions of D50, the GPU part of the [2026-11-27 engine selection](#amendment-2026-11-27-speech-recognition-engine-selection-by-device), the whisper.cpp parts of ASR-D04 and ASR-D05, 120-D09's preservation of whisper.cpp/Vulkan and the GPU one-worker provision of 120-D13. Refines D47, D51, D90 and D175–D176 as stated below. D46, D144 and D145 are unchanged.
+
+- **Recognition.** The application uses one engine: Parakeet TDT 0.6B v2 int8 through sherpa-onnx on the CPU, English. There is no GPU recognizer, no inference-device selection, no Whisper model and no whisper.cpp tool.
+- **Alignment.** Unchanged: a separate CPU word aligner.
+- **Context judgment (D175–D176).** Plan and qualify the context model for CPU execution only. Earlier GPU measurements remain as history.
+- **Why.** A GPU path was not worth the extra complexity or extra models. The best GPU candidate was only modestly faster on a whole game on the tested desktop, needed a much larger model, new dependencies and safeguards for repeatable output and video memory, and still required qualification across GPU vendors and platforms. See the [GPU speech evaluation](../gpu-speech-evaluation.md).
+- **Consequences.** Whisper was the intended route to other languages; later language support needs a new model decision, and D51's language-extensible foundations still apply. The CPU recognizer identity is unchanged, so existing speech results stay valid.
+- **Extension point.** The recognizer is composed through a small `RecognizerBackend` (engine name, pinned model, identity, constructor) beside the aligner backend, and implements the shared `Recognizer` protocol. Adding a GPU or other engine requires a new maintainer decision; see [adding another recognizer engine](../speech-recognition.md#adding-another-recognizer-engine).
 
 ## Process rules
 

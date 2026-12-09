@@ -165,7 +165,7 @@ def _process_worker(
 ) -> None:
     prepare_audio = preparation_function(prepare)
     started = time.perf_counter()
-    pipeline, plan = build_pipeline(Path(models_root), threads, Path(scratch))
+    pipeline, plan = build_pipeline(Path(models_root), threads)
     setup_seconds = time.perf_counter() - started
     for item in items[:3]:
         analyze_occurrence(item, pipeline, prepare_audio=prepare_audio)
@@ -372,7 +372,7 @@ def run_configuration(
         if config["mode"] == "shared":
             setup_start = time.perf_counter()
             shared_pipeline, plan = build_pipeline(
-                args.models_root, config["intra_threads"], args.out
+                args.models_root, config["intra_threads"]
             )
             pipelines = [shared_pipeline] * workers
             setup_times = [time.perf_counter() - setup_start]
@@ -382,7 +382,7 @@ def run_configuration(
             for _ in range(workers):
                 setup_start = time.perf_counter()
                 pipeline, plan = build_pipeline(
-                    args.models_root, config["intra_threads"], args.out
+                    args.models_root, config["intra_threads"]
                 )
                 pipelines.append(pipeline)
                 setup_times.append(time.perf_counter() - setup_start)

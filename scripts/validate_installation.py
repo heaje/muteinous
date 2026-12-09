@@ -30,10 +30,8 @@ from typing import Any
 from muteinous.core.scan import ScanFailure, ScanResult
 from muteinous.core.speech.analysis import SpeechAssessmentKind
 from muteinous.core.speech.results import SpeechScanResult, speech_coverage
-from muteinous.infrastructure.inference.devices import Automatic
 from muteinous.infrastructure.inference.models import ModelStore
 from muteinous.infrastructure.inference.pipeline import (
-    CPU_ENGINE,
     build_speech_pipeline,
     plan_speech_analysis,
 )
@@ -341,11 +339,7 @@ def _run(args: argparse.Namespace) -> int:
         if not args.scan_only:
             assert args.models_root is not None
             store = ModelStore(args.models_root)
-            plan = plan_speech_analysis(Automatic(), store, whisper_tool=None)
-            if plan.engine != CPU_ENGINE:
-                raise RuntimeError(
-                    f"Automatic planning resolved to unexpected engine: {plan.engine}"
-                )
+            plan = plan_speech_analysis(store)
             hardware = detect_hardware()
             performance = PerformanceSettings(
                 recommend_settings(hardware),
@@ -362,8 +356,6 @@ def _run(args: argparse.Namespace) -> int:
             pipeline = build_speech_pipeline(
                 plan,
                 store,
-                whisper_tool=None,
-                scratch_dir=out,
                 threads=resolved.threads_per_worker,
             )
             model_wall = time.perf_counter() - model_started

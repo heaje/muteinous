@@ -5,8 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
-ModelRole = Literal["recognizer-cpu", "recognizer-gpu", "aligner"]
-Precision = Literal["int8", "q5_0"]
+ModelRole = Literal["recognizer-cpu", "aligner"]
+Precision = Literal["int8"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,24 +42,6 @@ class ModelManifest:
     attribution: str | None = None
     license_note: str | None = None
 
-
-WHISPER_LARGE_V3_TURBO_Q5_0 = ModelManifest(
-    model_id="whisper-large-v3-turbo-q5_0",
-    role="recognizer-gpu",
-    engine="whisper.cpp-vulkan",
-    upstream_repo="ggerganov/whisper.cpp",
-    revision="5359861c739e955e79d9a303bcbc70fb988958b1",
-    files=(
-        ModelFile(
-            "ggml-large-v3-turbo-q5_0.bin",
-            "ggml-large-v3-turbo-q5_0.bin",
-            574_041_195,
-            "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2",
-        ),
-    ),
-    license_id="MIT",
-    settings=ModelSettings(precision="q5_0"),
-)
 
 PARAKEET_TDT_0_6B_V2_INT8 = ModelManifest(
     model_id="parakeet-tdt-0.6b-v2-int8",
@@ -131,7 +113,6 @@ WAV2VEC2_BASE_960H_ONNX = ModelManifest(
 )
 
 MODEL_MANIFESTS: tuple[ModelManifest, ...] = (
-    WHISPER_LARGE_V3_TURBO_Q5_0,
     PARAKEET_TDT_0_6B_V2_INT8,
     WAV2VEC2_BASE_960H_ONNX,
 )

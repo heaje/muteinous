@@ -1,5 +1,7 @@
 # Context-model comparative evaluation protocol
 
+> **2026-12-08:** context judgment is planned for CPU execution only ([decision](architecture/decisions.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu)). GPU material here is historical.
+
 Status: measurements and TEST scoring are complete, including the Wave 2 addendum; see the [results](context-model-evaluation-results.md). No candidate has been adopted.
 
 This is research only. It supports D175, D176, D168–D171, D183, D144–D145, and D180; see the [decision log](architecture/decisions.md). It is not production admission, integration approval, or a substitute for the decisions recorded there.
