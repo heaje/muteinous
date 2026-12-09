@@ -31,16 +31,20 @@ from muteinous.infrastructure.inference.pipeline import SpeechPlan
 from muteinous.infrastructure.inference.wav2vec2 import PlacementError
 from muteinous.infrastructure.jobs.queue import JobQueue, JobState
 from muteinous.infrastructure.persistence.performance_settings import (
+    GIB,
     PerformanceSettings,
     RecommendedSettings,
+    audio_in_flight_limit_seconds,
 )
+from muteinous.infrastructure.platform.hardware import HardwareInfo
 from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespace
 from muteinous.models.segment import SegmentKey
 from muteinous.models.source import SourceAssetId
 from muteinous.models.speech import SpeechAnalysisResult, WordTiming
 from muteinous.plugins.video_games.formats.audio.ast import AST_FORMAT
-from muteinous.plugins.video_games.formats.audio.base import AudioFormat
+from muteinous.plugins.video_games.formats.audio.base import AudioFormat, AudioReader
 from muteinous.plugins.video_games.formats.audio.wav import WAV_FORMAT
+from muteinous.plugins.video_games.scanning import speech as speech_module
 from muteinous.plugins.video_games.scanning.job import submit_scan
 from muteinous.plugins.video_games.scanning.speech import (
     SPEECH_BACKEND,
@@ -224,7 +228,7 @@ def _setup(
     formats: tuple[AudioFormat, ...] = (AST_FORMAT, FAKE_FORMAT),
     performance: PerformanceSettings = PERFORMANCE,
     on_factory: Callable[[SpeechPlan], None] | None = None,
-    max_in_flight_seconds: float = 120,
+    max_in_flight_seconds: float | None = 120,
 ) -> Iterator[
     tuple[JobQueue, ScanResult, str, SpeechPipeline, ProvisionalNamespace, SpeechPlan]
 ]:
@@ -250,6 +254,9 @@ def _setup(
                 on_factory(pinned)
             return pipe
 
+        submit_kwargs: dict[str, Any] = {}
+        if max_in_flight_seconds is not None:
+            submit_kwargs["max_in_flight_seconds"] = max_in_flight_seconds
         speech_job = submit_speech_analysis(
             queue,
             namespace=namespace,
@@ -259,10 +266,10 @@ def _setup(
             plan=plan,
             performance=performance,
             logical_cpu_count=8,
-            max_in_flight_seconds=max_in_flight_seconds,
             pipeline_factory=factory,
             formats=formats,
             models_available=models_available,
+            **submit_kwargs,
         )
         yield queue, scan, speech_job, pipe, namespace, plan
 
@@ -309,6 +316,86 @@ def test_speech_success_and_stale_occurrence(tmp_path: Path) -> None:
             for segment_id, assessment in result.assessments.items()
             if segment_id != stale_id[0]
         )
+
+
+def test_changed_header_is_stale_before_blocks_are_decoded(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "voice.fake").write_bytes(b"FAKEHEAD" + bytes(16000 - len(b"FAKEHEAD")))
+    return_changed_header = False
+    blocks_iterated = False
+
+    class ChangedHeaderReader:
+        def __init__(self, inner: AudioReader) -> None:
+            self.inner = inner
+
+        @property
+        def info(self) -> PCMFormat:
+            return replace(self.inner.info, frames=self.inner.info.frames + 8000)
+
+        @property
+        def loop(self) -> tuple[int, int] | None:
+            return self.inner.loop
+
+        @property
+        def native_encoding(self) -> str:
+            return self.inner.native_encoding
+
+        def blocks(self) -> Iterator[bytes]:
+            nonlocal blocks_iterated
+            blocks_iterated = True
+            yield from self.inner.blocks()
+
+    def open_with_changed_header(*args: Any, **kwargs: Any) -> AudioReader:
+        reader = FAKE_FORMAT.open(*args, **kwargs)
+        return ChangedHeaderReader(reader) if return_changed_header else reader
+
+    def change_header_after_scan(_scan: ScanResult) -> None:
+        nonlocal return_changed_header
+        return_changed_header = True
+
+    changed_format = replace(FAKE_FORMAT, open=open_with_changed_header)
+    with _setup(
+        tmp_path, formats=(changed_format,), after_scan=change_header_after_scan
+    ) as (
+        queue,
+        scan,
+        job,
+        *_,
+    ):
+        assert queue.drain(5)
+        result = queue.snapshot(job).result
+        assert isinstance(result, SpeechScanResult)
+        segment_id = scan.segments[0].id
+        assert result.assessments[segment_id].kind == SpeechAssessmentKind.STALE_SOURCE
+        assert segment_id not in result.analyses
+        assert not blocks_iterated
+
+
+def test_submission_uses_detected_ram_for_duration_limit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "voice.fake").write_bytes(b"FAKEHEAD" + bytes(4000 - len(b"FAKEHEAD")))
+    applied_limits: list[int] = []
+
+    def observe_limit(memory_bytes: int | None) -> int:
+        limit = audio_in_flight_limit_seconds(memory_bytes)
+        applied_limits.append(limit)
+        return limit
+
+    monkeypatch.setattr(
+        speech_module,
+        "detect_hardware",
+        lambda: HardwareInfo(8, 16 * GIB, 4),
+    )
+    monkeypatch.setattr(
+        "muteinous.plugins.video_games.scanning.speech.audio_in_flight_limit_seconds",
+        observe_limit,
+    )
+    with _setup(tmp_path, max_in_flight_seconds=None) as (queue, _scan, job, *_):
+        assert applied_limits == [240]
+        assert queue.drain(5)
+        assert queue.snapshot(job).state == JobState.COMPLETED
 
 
 def test_wav_occurrence_flows_through_speech_job(tmp_path: Path) -> None:

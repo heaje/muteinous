@@ -18,7 +18,12 @@ from muteinous.infrastructure.persistence.performance_settings import (
     resolve_workers,
     set_overrides,
 )
-from muteinous.infrastructure.platform.hardware import HardwareInfo, detect_hardware
+from muteinous.infrastructure.platform.hardware import (
+    HardwareInfo,
+    _linux_physical_cpu_count,
+    _parse_windows_physical_cpu_count,
+    detect_hardware,
+)
 
 
 def test_recommended_defaults_and_missing_hardware_reasons() -> None:
@@ -51,6 +56,60 @@ def test_recommended_workers_fall_back_to_half_logical_cores() -> None:
     assert recommendation.threads_per_worker == 1
     assert recommendation.reason is not None
     assert "Physical CPU cores" in recommendation.reason
+
+
+def test_windows_physical_cpu_parser_counts_core_relations_and_skips_others() -> None:
+    def record(relation: int, size: int) -> bytes:
+        return (
+            relation.to_bytes(4, "little")
+            + size.to_bytes(4, "little")
+            + bytes(size - 8)
+        )
+
+    buffer = record(0, 16) + record(2, 8) + record(0, 24)
+
+    assert _parse_windows_physical_cpu_count(buffer) == 2
+    assert _parse_windows_physical_cpu_count(bytes(7)) is None
+    assert _parse_windows_physical_cpu_count(record(0, 16)[:12]) is None
+
+
+def _write_linux_topology(
+    root: Path,
+    cpu: int,
+    *,
+    siblings: str | None = None,
+    package: str | None = None,
+    core: str | None = None,
+) -> None:
+    topology = root / f"cpu{cpu}" / "topology"
+    topology.mkdir(parents=True)
+    if siblings is not None:
+        (topology / "thread_siblings_list").write_text(siblings)
+    if package is not None:
+        (topology / "physical_package_id").write_text(package)
+    if core is not None:
+        (topology / "core_id").write_text(core)
+
+
+def test_linux_physical_cpu_count_groups_smt_siblings_and_distinct_clusters(
+    tmp_path: Path,
+) -> None:
+    _write_linux_topology(tmp_path, 0, siblings="0-1", package="0", core="0")
+    _write_linux_topology(tmp_path, 1, siblings="0-1", package="0", core="0")
+    _write_linux_topology(tmp_path, 2, siblings="2-3", package="0", core="0")
+    _write_linux_topology(tmp_path, 3, siblings="2-3", package="0", core="0")
+
+    assert _linux_physical_cpu_count(tmp_path) == 2
+
+
+def test_linux_physical_cpu_count_falls_back_to_package_and_core(
+    tmp_path: Path,
+) -> None:
+    _write_linux_topology(tmp_path, 0, package="0", core="0")
+    _write_linux_topology(tmp_path, 1, package="0", core="0")
+    _write_linux_topology(tmp_path, 2, package="1", core="0")
+
+    assert _linux_physical_cpu_count(tmp_path) == 2
 
 
 def test_settings_round_trip_and_first_detection_not_repeated(

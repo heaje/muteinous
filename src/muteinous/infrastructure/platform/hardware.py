@@ -56,6 +56,22 @@ def _sysconf_memory_bytes() -> int | None:
     return value if value > 0 else None
 
 
+def _parse_windows_physical_cpu_count(buffer: bytes) -> int | None:
+    count = 0
+    offset = 0
+    while offset < len(buffer):
+        if offset + 8 > len(buffer):
+            return None
+        relation = int.from_bytes(buffer[offset : offset + 4], "little")
+        size = int.from_bytes(buffer[offset + 4 : offset + 8], "little")
+        if size < 8 or offset + size > len(buffer):
+            return None
+        if relation == 0:  # RelationProcessorCore
+            count += 1
+        offset += size
+    return count or None
+
+
 def _windows_physical_cpu_count() -> int | None:
     try:
         kernel32 = ctypes.windll.kernel32
@@ -66,32 +82,31 @@ def _windows_physical_cpu_count() -> int | None:
         buffer = ctypes.create_string_buffer(required.value)
         if not get_information(0, buffer, ctypes.byref(required)):
             return None
-        count = 0
-        offset = 0
-        while offset + 8 <= required.value:
-            relation = int.from_bytes(buffer.raw[offset : offset + 4], "little")
-            size = int.from_bytes(buffer.raw[offset + 4 : offset + 8], "little")
-            if size < 8 or offset + size > required.value:
-                return None
-            if relation == 0:  # RelationProcessorCore
-                count += 1
-            offset += size
-        return count or None
+        return _parse_windows_physical_cpu_count(buffer.raw[: required.value])
     except AttributeError, OSError, TypeError, ValueError:
         return None
 
 
-def _linux_physical_cpu_count() -> int | None:
-    try:
-        cores: set[tuple[str, str]] = set()
-        for topology in Path("/sys/devices/system/cpu").glob("cpu[0-9]*/topology"):
+def _linux_physical_cpu_count(
+    sysfs_root: Path = Path("/sys/devices/system/cpu"),
+) -> int | None:
+    cores: set[str | tuple[str, str]] = set()
+    for topology in sysfs_root.glob("cpu[0-9]*/topology"):
+        try:
+            siblings = (topology / "thread_siblings_list").read_text().strip()
+        except OSError, UnicodeError:
+            siblings = ""
+        if siblings:
+            cores.add(siblings)
+            continue
+        try:
             package = (topology / "physical_package_id").read_text().strip()
             core = (topology / "core_id").read_text().strip()
-            if package and core:
-                cores.add((package, core))
-        return len(cores) or None
-    except OSError, UnicodeError:
-        return None
+        except OSError, UnicodeError:
+            continue
+        if package and core:
+            cores.add((package, core))
+    return len(cores) or None
 
 
 def _macos_physical_cpu_count() -> int | None:

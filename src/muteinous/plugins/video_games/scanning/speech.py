@@ -301,6 +301,16 @@ def submit_speech_analysis(
                         observe=hasher.update,
                         cancelled=cancelled,
                     )
+                    if reader.info != pcm:
+                        return (
+                            segment_id,
+                            SpeechAssessment(
+                                SpeechAssessmentKind.STALE_SOURCE,
+                                "Source evidence changed",
+                            ),
+                            None,
+                            None,
+                        )
                     blocks = tuple(reader.blocks())
                     if hasher.bytes_read != size:
                         raise UnstableSourceError("Incomplete source fingerprint")
