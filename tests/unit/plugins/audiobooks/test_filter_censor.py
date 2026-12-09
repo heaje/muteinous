@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import copy
 import json
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -121,10 +122,12 @@ def _install_fake_pipeline(monkeypatch: pytest.MonkeyPatch) -> None:
                 "codec_name": "aac",
                 "sample_rate": "1000",
                 "channels": 1,
+                "duration": "1.0",
             },
             {
                 "codec_type": "video",
                 "codec_name": "mjpeg",
+                "index": 1,
                 "disposition": {"attached_pic": 1},
             },
         ],
@@ -155,9 +158,22 @@ def _install_fake_pipeline(monkeypatch: pytest.MonkeyPatch) -> None:
         return 1000, 20, ["fake encode"]
 
     def mux(command: list[str]) -> None:
-        Path(command[-1]).write_bytes(b"muxed output")
+        def atom(kind: bytes, body: bytes) -> bytes:
+            return (len(body) + 8).to_bytes(4, "big") + kind + body
+
+        Path(command[-1]).write_bytes(
+            atom(b"ftyp", b"isom")
+            + atom(b"mdat", b"audio")
+            + atom(b"moov", atom(b"mvhd", b"header"))
+        )
+
+    def extract_cover(
+        _ffmpeg: Path, _book: Path, _stream_index: int, destination: Path
+    ) -> None:
+        destination.write_bytes(b"cover")
 
     monkeypatch.setattr(censor, "_encode", encode)
+    monkeypatch.setattr(censor, "_extract_cover", extract_cover)
     monkeypatch.setattr(censor, "_run_child", mux)
 
 
@@ -224,6 +240,98 @@ def test_path_boundaries_and_destination_no_overwrite(tmp_path: Path) -> None:
     assert staging.read_bytes() == b"complete"
 
 
+def test_nero_chapter_atom_appends_to_existing_udta_and_refuses_bad_layout(
+    tmp_path: Path,
+) -> None:
+    def atom(kind: bytes, body: bytes) -> bytes:
+        return (len(body) + 8).to_bytes(4, "big") + kind + body
+
+    path = tmp_path / "synthetic.m4b"
+    ftyp = atom(b"ftyp", b"isom")
+    mdat = atom(b"mdat", b"audio")
+    udta = atom(b"udta", atom(b"meta", b"keep"))
+    moov = atom(b"moov", atom(b"mvhd", b"header") + udta)
+    path.write_bytes(ftyp + mdat + moov)
+    censor._append_nero_chapters(
+        path,
+        [{"start_time": "2500", "tags": {"title": "Long chapter"}}],
+    )
+    result = path.read_bytes()
+    assert result.startswith(ftyp + mdat)
+    assert b"meta" in result and b"chpl" in result
+    assert int.from_bytes(result[len(ftyp) + len(mdat) :][:4], "big") == len(
+        result
+    ) - len(ftyp) - len(mdat)
+    assert b"\x01\x00\x00\x00\x00\x00\x00\x00\x01" in result
+    assert "Long chapter".encode() in result
+
+    path.write_bytes(ftyp + mdat + atom(b"free", b"") + moov)
+    with pytest.raises(RuntimeError, match="layout"):
+        censor._append_nero_chapters(path, [])
+
+
+def test_nero_chapters_refuse_overlong_titles(tmp_path: Path) -> None:
+    path = tmp_path / "synthetic.m4b"
+    path.write_bytes(
+        (12).to_bytes(4, "big")
+        + b"ftyp"
+        + b"isom"
+        + (9).to_bytes(4, "big")
+        + b"mdat"
+        + b"x"
+        + (16).to_bytes(4, "big")
+        + b"moov"
+        + (8).to_bytes(4, "big")
+        + b"trak"
+    )
+    with pytest.raises(RuntimeError, match="255 UTF-8 bytes"):
+        censor._append_nero_chapters(
+            path, [{"start_time": 0, "tags": {"title": "x" * 256}}]
+        )
+
+
+def test_mux_stderr_is_failure_even_when_ffmpeg_exits_zero(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class MuxProcess:
+        returncode = 0
+
+        def __init__(self, *_args: Any, **_kwargs: Any) -> None:
+            pass
+
+        def communicate(self) -> tuple[None, bytes]:
+            return None, b"[ipod @ muxer] chapter duration warning"
+
+        def poll(self) -> int:
+            return 0
+
+        def wait(self) -> int:
+            return 0
+
+    monkeypatch.setattr(subprocess, "Popen", MuxProcess)
+    with pytest.raises(RuntimeError, match="FFmpeg mux failed"):
+        censor._run_child(["ffmpeg"])
+
+
+def test_fake_pipeline_rejects_audio_duration_drift(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _install_fake_pipeline(monkeypatch)
+    original_probe = censor._probe
+
+    def drift_probe(ffmpeg: Path, path: Path) -> dict[str, Any]:
+        result = original_probe(ffmpeg, path)
+        if path.name.endswith(".mux.m4b"):
+            result["streams"][0]["duration"] = "1.03"
+        return result
+
+    monkeypatch.setattr(censor, "_probe", drift_probe)
+    args = _arguments(tmp_path, [{"text": "hell", "start_s": 0.2, "end_s": 0.4}])
+    with pytest.raises(RuntimeError, match="audio duration differs"):
+        censor._run(args)
+    assert not list(args.output_dir.iterdir())
+
+
 def test_fake_pipeline_publishes_and_refuses_racing_destination(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -234,7 +342,8 @@ def test_fake_pipeline_publishes_and_refuses_racing_destination(
     )
     assert censor._run(args) == 0
     final = args.output_dir / "book (Censored).m4b"
-    assert final.read_bytes() == b"muxed output"
+    assert b"chpl" in final.read_bytes()
+    assert b"**** intro" in final.read_bytes()
     assert (
         json.loads((args.out_dir / "metrics_censor.json").read_text())["frames_edited"]
         == 20

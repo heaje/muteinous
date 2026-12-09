@@ -159,10 +159,163 @@ def _fixture(ffmpeg: Path, directory: Path) -> tuple[Path, Path, Path]:
             "attached_pic",
             "-f",
             "ipod",
+            "-movie_timescale",
+            "1000",
             str(source),
         ]
     )
     return source, cover, chapters
+
+
+def _long_chapter_check(ffmpeg: Path, ffprobe: Path, directory: Path) -> bool:
+    metadata = directory / "long.ffmeta"
+    source = directory / "long-source.m4b"
+    muxed = directory / "long-mux.m4b"
+    broken = directory / "long-broken.m4b"
+    cover = directory / "cover.jpg"
+    chapter_data = [
+        (0, 30, "Opening"),
+        (30, 2030, "Long chapter one"),
+        (2030, 4530, "Long chapter two"),
+        (4530, 8530, "Long chapter three"),
+        (8530, 9000, "Ending"),
+    ]
+    metadata.write_text(
+        ";FFMETADATA1\n"
+        + "".join(
+            f"[CHAPTER]\nTIMEBASE=1/1000\nSTART={start * 1000}\n"
+            f"END={end * 1000}\ntitle={title}\n"
+            for start, end, title in chapter_data
+        ),
+        encoding="utf-8",
+        newline="\n",
+    )
+    chapters = [
+        {
+            "start_time": str(start),
+            "tags": {"title": title},
+        }
+        for start, _end, title in chapter_data
+    ]
+    _run(
+        [
+            str(ffmpeg),
+            "-nostdin",
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=frequency=440:sample_rate=22050:duration=9000",
+            "-f",
+            "ffmetadata",
+            "-i",
+            str(metadata),
+            "-i",
+            str(cover),
+            "-map",
+            "0:a:0",
+            "-map",
+            "2:v:0",
+            "-map_metadata",
+            "1",
+            "-map_chapters",
+            "1",
+            "-c:a",
+            "aac",
+            "-ar",
+            "22050",
+            "-ac",
+            "1",
+            "-b:a",
+            "32k",
+            "-c:v",
+            "copy",
+            "-disposition:v:0",
+            "attached_pic",
+            "-f",
+            "ipod",
+            "-movie_timescale",
+            "1000",
+            str(source),
+        ]
+    )
+    reproduction = subprocess.run(
+        [
+            str(ffmpeg),
+            "-nostdin",
+            "-v",
+            "warning",
+            "-i",
+            str(source),
+            "-i",
+            str(source),
+            "-map",
+            "0:a:0",
+            "-map",
+            "1:v?",
+            "-map_chapters",
+            "1",
+            "-map_metadata",
+            "1",
+            "-c",
+            "copy",
+            "-f",
+            "ipod",
+            str(broken),
+        ],
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+    )
+    repro_output = reproduction.stderr.decode(errors="replace")
+    reproduced = (
+        "invalid" in repro_output.casefold()
+        or "out of range" in repro_output.casefold()
+    )
+    print(
+        "PASS: synthetic long-chapter FFmpeg mux defect reproduced"
+        if reproduced
+        else "FAIL: synthetic long-chapter FFmpeg mux defect reproduced"
+    )
+    _run(
+        [
+            str(ffmpeg),
+            "-nostdin",
+            "-v",
+            "error",
+            "-i",
+            str(source),
+            "-map",
+            "0:a:0",
+            "-map",
+            "0:v?",
+            "-map_chapters",
+            "-1",
+            "-map_metadata",
+            "0",
+            "-c",
+            "copy",
+            "-f",
+            "ipod",
+            str(muxed),
+        ]
+    )
+    censor._append_nero_chapters(muxed, chapters)
+    result = _probe(ffprobe, muxed)
+    actual = result.get("chapters", [])
+    audio = next(
+        stream for stream in result["streams"] if stream["codec_type"] == "audio"
+    )
+    return reproduced and (
+        len(actual) == 5
+        and [chapter.get("tags", {}).get("title") for chapter in actual]
+        == [item[2] for item in chapter_data]
+        and all(
+            abs(float(chapter["start_time"]) - start) <= 0.001
+            for chapter, (start, _end, _title) in zip(actual, chapter_data)
+        )
+        and abs(float(audio["duration"]) - 9000) <= 0.025
+    )
 
 
 def _run_check(ffmpeg: Path) -> int:
@@ -176,7 +329,15 @@ def _run_check(ffmpeg: Path) -> int:
         root = Path(temp)
         input_dir = root / "source"
         input_dir.mkdir()
+        ffprobe = ffmpeg.with_name(
+            "ffprobe.exe" if ffmpeg.suffix.casefold() == ".exe" else "ffprobe"
+        )
         source, _cover, _chapters = _fixture(ffmpeg, input_dir)
+        _check(
+            "long chapter mux preserves chapter timing/title and audio duration",
+            _long_chapter_check(ffmpeg, ffprobe, input_dir),
+            failures,
+        )
         source_info = _probe(ffprobe, source)
         source_audio = next(
             stream

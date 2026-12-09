@@ -370,14 +370,137 @@ def _run_child(command: list[str]) -> None:
     proc = subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     try:
         _stdout, stderr = proc.communicate()
-        if proc.returncode:
+        if proc.returncode or stderr:
             detail = (stderr or b"")[:200].decode(errors="replace")
-            raise RuntimeError(f"FFmpeg mux failed: {detail}")
+            raise RuntimeError(f"FFmpeg mux failed: {detail or 'nonzero exit status'}")
     except BaseException:
         if proc.poll() is None:
             proc.kill()
         proc.wait()
         raise
+
+
+def _extract_cover(
+    ffmpeg: Path, source: Path, stream_index: int, destination: Path
+) -> None:
+    command = [
+        str(ffmpeg),
+        "-nostdin",
+        "-v",
+        "error",
+        "-xerror",
+        "-n",
+        "-i",
+        str(source),
+        "-map",
+        f"0:{stream_index}",
+        "-frames:v",
+        "1",
+        "-c",
+        "copy",
+        str(destination),
+    ]
+    result = subprocess.run(
+        command,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+    )
+    if result.returncode:
+        detail = (result.stderr or b"")[:200].decode(errors="replace")
+        raise RuntimeError(f"FFmpeg cover extraction failed: {detail}")
+    if not destination.is_file() or destination.stat().st_size == 0:
+        raise RuntimeError("FFmpeg cover extraction produced no image")
+
+
+def _box(data: bytes, offset: int, limit: int) -> tuple[int, int, bytes]:
+    if offset + 8 > limit:
+        raise RuntimeError("invalid MP4 box header")
+    size = int.from_bytes(data[offset : offset + 4], "big")
+    kind = data[offset + 4 : offset + 8]
+    header = 8
+    if size == 1:
+        if offset + 16 > limit:
+            raise RuntimeError("invalid extended MP4 box header")
+        size = int.from_bytes(data[offset + 8 : offset + 16], "big")
+        header = 16
+    elif size == 0:
+        size = limit - offset
+    if size < header or offset + size > limit:
+        raise RuntimeError("invalid MP4 box size")
+    return size, header, kind
+
+
+def _append_nero_chapters(path: Path, chapters: list[dict[str, Any]]) -> None:
+    if len(chapters) > 255:
+        raise RuntimeError("Nero chapter atom supports at most 255 chapters")
+    data = path.read_bytes()
+    top: list[tuple[int, int, bytes]] = []
+    offset = 0
+    while offset < len(data):
+        size, header, kind = _box(data, offset, len(data))
+        top.append((offset, size, kind))
+        offset += size
+    kinds = [kind for _, _, kind in top]
+    if (
+        offset != len(data)
+        or not kinds
+        or kinds[0] != b"ftyp"
+        or kinds[-2:] != [b"mdat", b"moov"]
+        or any(kind != b"free" for kind in kinds[1:-2])
+    ):
+        raise RuntimeError("MP4 mux layout is not ftyp, optional free, mdat, moov")
+    moov_offset, moov_size, _ = top[-1]
+    moov_size, moov_header, _ = _box(data, moov_offset, len(data))
+    if moov_offset + moov_size != len(data) or moov_header != 8:
+        raise RuntimeError("MP4 moov must be a final 32-bit box")
+    children: list[tuple[int, int, bytes]] = []
+    offset = moov_offset + moov_header
+    moov_end = moov_offset + moov_size
+    while offset < moov_end:
+        size, _header, kind = _box(data, offset, moov_end)
+        children.append((offset, size, kind))
+        offset += size
+    if offset != moov_end:
+        raise RuntimeError("invalid moov children")
+    udta = next((item for item in children if item[2] == b"udta"), None)
+    entries = bytearray(b"\x01\x00\x00\x00\x00\x00\x00\x00" + bytes([len(chapters)]))
+    for chapter in chapters:
+        title = chapter.get("tags", {}).get("title", "")
+        if not isinstance(title, str):
+            title = str(title)
+        encoded = title.encode("utf-8")
+        if len(encoded) > 255:
+            raise RuntimeError("chapter title exceeds 255 UTF-8 bytes")
+        timestamp = round(float(chapter["start_time"]) * 10_000_000)
+        entries.extend(timestamp.to_bytes(8, "big"))
+        entries.append(len(encoded))
+        entries.extend(encoded)
+    chpl = (len(entries) + 8).to_bytes(4, "big") + b"chpl" + entries
+    if udta:
+        position, size, _ = udta
+        box_size, header, _ = _box(data, position, position + size)
+        if header != 8:
+            raise RuntimeError("extended-size udta boxes are not supported")
+        new_udta = (
+            (box_size + len(chpl)).to_bytes(4, "big")
+            + b"udta"
+            + data[position + header : position + size]
+            + chpl
+        )
+        data = data[:position] + new_udta + data[position + size :]
+    else:
+        new_udta = (len(chpl) + 8).to_bytes(4, "big") + b"udta" + chpl
+        data = data[:moov_end] + new_udta + data[moov_end:]
+    delta = len(chpl) if udta else len(new_udta)
+    new_moov_size = moov_size + delta
+    data = (
+        data[:moov_offset]
+        + new_moov_size.to_bytes(4, "big")
+        + data[moov_offset + 4 : moov_end + delta]
+        + data[moov_end + delta :]
+    )
+    path.write_bytes(data)
 
 
 def _json(path: Path, value: object) -> None:
@@ -610,6 +733,15 @@ def _run(args: argparse.Namespace) -> int:
     if destination.exists():
         raise FileExistsError(f"destination already exists: {destination}")
     staging = output_dir / f".exoplanet-staging-{uuid.uuid4().hex}.part"
+    cover_streams = [
+        stream
+        for stream in info_json.get("streams", [])
+        if stream.get("disposition", {}).get("attached_pic")
+    ]
+    cover_paths = [
+        staging.with_name(f"{staging.name}.cover-{index}.jpg")
+        for index in range(len(cover_streams))
+    ]
     command_lines: list[list[str]] = []
     stage_times: dict[str, float] = {}
     try:
@@ -621,41 +753,83 @@ def _run(args: argparse.Namespace) -> int:
         stage_times["decode_edit_encode_wall_seconds"] = (
             time.perf_counter() - stage_start
         )
+        for stream, cover_path in zip(cover_streams, cover_paths):
+            _extract_cover(ffmpeg, book, int(stream["index"]), cover_path)
         mux_command = [
             str(ffmpeg),
             "-nostdin",
             "-v",
-            "error",
+            "warning",
             "-xerror",
             "-n",
             "-i",
             str(staging),
-            "-i",
-            str(book),
-            "-map",
-            "0:a:0",
-            "-map",
-            "1:v?",
-            "-map_chapters",
-            "1",
-            "-map_metadata",
-            "1",
-            "-c",
-            "copy",
         ]
-        for key, value in tag_overrides.items():
+        mux_command.extend(
+            item for cover_path in cover_paths for item in ("-i", str(cover_path))
+        )
+        mux_command += ["-map", "0:a:0"]
+        for index in range(len(cover_paths)):
+            mux_command += [
+                "-map",
+                f"{index + 1}:v:0",
+                f"-disposition:v:{index}",
+                "attached_pic",
+            ]
+        mux_command += ["-map_chapters", "-1", "-c", "copy"]
+        final_source_tags = {
+            **info_json.get("format", {}).get("tags", {}),
+            **tag_overrides,
+        }
+        for key, value in final_source_tags.items():
             mux_command += ["-metadata", f"{key}={value}"]
-        for index, value in chapter_overrides.items():
-            mux_command += ["-metadata:c:" + str(index), f"title={value}"]
         mux_command += ["-f", "ipod", str(staging.with_suffix(".mux.m4b"))]
         muxed = staging.with_suffix(".mux.m4b")
         stage_start = time.perf_counter()
         _run_child(mux_command)
+        _append_nero_chapters(
+            staging.with_suffix(".mux.m4b"),
+            [
+                {
+                    **chapter,
+                    "tags": {
+                        **chapter.get("tags", {}),
+                        **(
+                            {"title": chapter_overrides[index]}
+                            if index in chapter_overrides
+                            else {}
+                        ),
+                    },
+                }
+                for index, chapter in enumerate(chapters)
+            ],
+        )
         command_lines.append(mux_command)
         stage_times["mux_wall_seconds"] = time.perf_counter() - stage_start
         scratch_bytes = staging.stat().st_size + muxed.stat().st_size
         expected_chapters = len(chapters)
+        staged_info = _probe(ffmpeg, staging)
+        staged_audio = [
+            stream
+            for stream in staged_info.get("streams", [])
+            if stream.get("codec_type") == "audio"
+        ]
+        if len(staged_audio) != 1:
+            raise RuntimeError("staged file does not contain exactly one audio stream")
         validated = _probe(ffmpeg, muxed)
+        final_audio = [
+            stream
+            for stream in validated.get("streams", [])
+            if stream.get("codec_type") == "audio"
+        ]
+        if (
+            len(final_audio) != 1
+            or abs(
+                float(staged_audio[0]["duration"]) - float(final_audio[0]["duration"])
+            )
+            > 0.025
+        ):
+            raise RuntimeError("final file audio duration differs from staged audio")
         actual_chapters = validated.get("chapters", [])
         if len(actual_chapters) != expected_chapters:
             raise RuntimeError("final file chapter count differs from source")
@@ -716,6 +890,8 @@ def _run(args: argparse.Namespace) -> int:
     finally:
         staging.unlink(missing_ok=True)
         staging.with_suffix(".mux.m4b").unlink(missing_ok=True)
+        for cover_path in cover_paths:
+            cover_path.unlink(missing_ok=True)
 
 
 def _peak_working_set() -> int | None:
