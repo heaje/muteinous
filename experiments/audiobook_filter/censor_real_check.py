@@ -1,0 +1,353 @@
+"""Run the generated-only real-FFmpeg check for the audiobook censor pipeline."""
+
+from __future__ import annotations
+
+import argparse
+import array
+import hashlib
+import json
+import math
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from typing import Any
+
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from experiments.audiobook_filter import censor
+
+
+def _run(command: list[str]) -> bytes:
+    result = subprocess.run(
+        command, check=True, stdin=subprocess.DEVNULL, capture_output=True
+    )
+    return result.stdout
+
+
+def _probe(ffprobe: Path, path: Path) -> dict[str, Any]:
+    return json.loads(
+        _run(
+            [
+                str(ffprobe),
+                "-v",
+                "error",
+                "-show_streams",
+                "-show_format",
+                "-show_chapters",
+                "-of",
+                "json",
+                str(path),
+            ]
+        )
+    )
+
+
+def _decode(ffmpeg: Path, path: Path) -> array.array[float]:
+    values = array.array("f")
+    values.frombytes(
+        _run(
+            [
+                str(ffmpeg),
+                "-nostdin",
+                "-v",
+                "error",
+                "-i",
+                str(path),
+                "-map",
+                "0:a:0",
+                "-f",
+                "f32le",
+                "-acodec",
+                "pcm_f32le",
+                "pipe:1",
+            ]
+        )
+    )
+    return values
+
+
+def _cover_hash(ffmpeg: Path, path: Path, destination: Path) -> str:
+    _run(
+        [
+            str(ffmpeg),
+            "-nostdin",
+            "-v",
+            "error",
+            "-i",
+            str(path),
+            "-map",
+            "0:v:0",
+            "-c",
+            "copy",
+            str(destination),
+        ]
+    )
+    return hashlib.sha256(destination.read_bytes()).hexdigest()
+
+
+def _check(label: str, condition: bool, failures: list[str]) -> None:
+    result = "PASS" if condition else "FAIL"
+    print(f"{result}: {label}")
+    if not condition:
+        failures.append(label)
+
+
+def _fixture(ffmpeg: Path, directory: Path) -> tuple[Path, Path, Path]:
+    cover = directory / "cover.jpg"
+    chapters = directory / "chapters.ffmeta"
+    source = directory / "synthetic.m4b"
+    chapters.write_text(
+        ";FFMETADATA1\n"
+        "title=hell Book\nartist=Unchanged Artist\ncomment=hell\n"
+        "[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=5000\ntitle=hell Opening\n"
+        "[CHAPTER]\nTIMEBASE=1/1000\nSTART=5000\nEND=10000\ntitle=Ending\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    _run(
+        [
+            str(ffmpeg),
+            "-nostdin",
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=c=red:s=32x32:d=0.1",
+            "-frames:v",
+            "1",
+            "-c:v",
+            "mjpeg",
+            "-q:v",
+            "2",
+            str(cover),
+        ]
+    )
+    _run(
+        [
+            str(ffmpeg),
+            "-nostdin",
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=frequency=440:sample_rate=44100:duration=10",
+            "-f",
+            "ffmetadata",
+            "-i",
+            str(chapters),
+            "-i",
+            str(cover),
+            "-map",
+            "0:a:0",
+            "-map",
+            "2:v:0",
+            "-map_metadata",
+            "1",
+            "-map_chapters",
+            "1",
+            "-c:a",
+            "aac",
+            "-b:a",
+            "128k",
+            "-c:v",
+            "copy",
+            "-disposition:v:0",
+            "attached_pic",
+            "-f",
+            "ipod",
+            str(source),
+        ]
+    )
+    return source, cover, chapters
+
+
+def _run_check(ffmpeg: Path) -> int:
+    if not ffmpeg.is_absolute() or not ffmpeg.is_file():
+        raise ValueError("argv[1] must be an absolute path to an existing FFmpeg")
+    ffprobe = ffmpeg.with_name(
+        "ffprobe.exe" if ffmpeg.suffix.casefold() == ".exe" else "ffprobe"
+    )
+    failures: list[str] = []
+    with tempfile.TemporaryDirectory(prefix="muteinous-censor-real-") as temp:
+        root = Path(temp)
+        input_dir = root / "source"
+        input_dir.mkdir()
+        source, _cover, _chapters = _fixture(ffmpeg, input_dir)
+        source_info = _probe(ffprobe, source)
+        source_audio = next(
+            stream
+            for stream in source_info["streams"]
+            if stream["codec_type"] == "audio"
+        )
+        source_chapters = source_info.get("chapters", [])
+        cover_streams = [
+            stream
+            for stream in source_info["streams"]
+            if stream.get("disposition", {}).get("attached_pic")
+        ]
+        if len(source_chapters) != 2 or len(cover_streams) != 1:
+            raise RuntimeError(
+                "synthetic source lacks expected chapters or attached cover"
+            )
+
+        words_path = root / "words.json"
+        words_path.write_text(
+            json.dumps(
+                {
+                    "words": [
+                        {"index": 0, "text": "hello", "start_s": 4.0, "end_s": 4.5},
+                        {"index": 1, "text": "hell", "start_s": 5.0, "end_s": 5.4},
+                        {"index": 2, "text": "world", "start_s": 6.0, "end_s": 6.4},
+                    ]
+                }
+            ),
+            encoding="utf-8",
+        )
+        (root / "metrics.json").write_text(
+            json.dumps(
+                {
+                    "source_before": {"sha256": censor._hash_file(source)},
+                    "windows_unresolved": [],
+                }
+            ),
+            encoding="utf-8",
+        )
+        wordlist = root / "wordlist.toml"
+        wordlist.write_text(
+            """
+[[word]]
+text = "hell"
+match = "word"
+category = "profanity"
+level = "moderate"
+ambiguous = true
+[presets.moderate]
+include = ["profanity:moderate"]
+[presets.strict]
+include = ["profanity:*"]
+""",
+            encoding="utf-8",
+        )
+        reports, output = root / "reports", root / "published"
+        reports.mkdir()
+        output.mkdir()
+        args = argparse.Namespace(
+            ffmpeg=ffmpeg,
+            book=source,
+            words_json=words_path,
+            wordlist=wordlist,
+            preset="moderate",
+            out_dir=reports,
+            output_dir=output,
+            before_ms=80,
+            after_ms=80,
+            fade_ms=8,
+            dry_run=False,
+        )
+        if censor._run(args) != 0:
+            raise RuntimeError("censor pipeline returned a nonzero status")
+        final = output / "synthetic (Censored).m4b"
+        result_info = _probe(ffprobe, final)
+        source_pcm, output_pcm = _decode(ffmpeg, source), _decode(ffmpeg, final)
+        channels = int(source_audio["channels"])
+        _check(
+            "edited range near-silent",
+            len(output_pcm) == len(source_pcm)
+            and max(
+                abs(output_pcm[index])
+                for index in range(
+                    int(5.1 * 44100 * channels), int(5.3 * 44100 * channels)
+                )
+            )
+            < 0.02,
+            failures,
+        )
+        outside = [
+            (source_pcm[index], output_pcm[index])
+            for index in range(min(len(source_pcm), len(output_pcm)))
+            if index // channels < int(4.92 * 44100)
+            or index // channels >= int(5.48 * 44100)
+        ]
+        outside_rms = math.sqrt(
+            sum((original - edited) ** 2 for original, edited in outside)
+            / max(1, len(outside))
+        )
+        _check("outside-padded-range AAC error bound", outside_rms < 0.04, failures)
+
+        result_chapters = result_info.get("chapters", [])
+        source_titles = [item.get("tags", {}).get("title") for item in source_chapters]
+        result_titles = [item.get("tags", {}).get("title") for item in result_chapters]
+        chapter_ok = (
+            len(result_chapters) == len(source_chapters)
+            and result_titles == ["**** Opening", "Ending"]
+            and all(
+                abs(float(original["start_time"]) - float(edited["start_time"]))
+                <= 0.001
+                for original, edited in zip(source_chapters, result_chapters)
+            )
+            and source_titles == ["hell Opening", "Ending"]
+        )
+        _check("chapter count/times/titles preserved", chapter_ok, failures)
+
+        source_cover_hash = _cover_hash(ffmpeg, source, root / "source-cover.jpg")
+        final_cover_hash = _cover_hash(ffmpeg, final, root / "final-cover.jpg")
+        _check(
+            "cover bytes hash preserved",
+            source_cover_hash == final_cover_hash,
+            failures,
+        )
+
+        tags = result_info.get("format", {}).get("tags", {})
+        _check(
+            "preserved vs masked tags",
+            tags.get("artist") == "Unchanged Artist"
+            and tags.get("title") == "**** Book"
+            and tags.get("comment") == "****",
+            failures,
+        )
+        _check(
+            "output appears only under the final name",
+            final.is_file()
+            and [path.name for path in output.iterdir()] == [final.name],
+            failures,
+        )
+        try:
+            censor._run(args)
+        except FileExistsError:
+            refused = True
+        else:
+            refused = False
+        _check("no-overwrite refusal on second publish", refused, failures)
+    print(
+        "FAIL: real FFmpeg censor check"
+        if failures
+        else "PASS: real FFmpeg censor check"
+    )
+    return 1 if failures else 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("ffmpeg", type=Path, help="absolute path to FFmpeg")
+    args = parser.parse_args()
+    try:
+        return _run_check(
+            args.ffmpeg.resolve() if args.ffmpeg.is_absolute() else args.ffmpeg
+        )
+    except (
+        OSError,
+        RuntimeError,
+        ValueError,
+        KeyError,
+        subprocess.SubprocessError,
+    ) as error:
+        print(f"FAIL: real FFmpeg censor check: {error}")
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
