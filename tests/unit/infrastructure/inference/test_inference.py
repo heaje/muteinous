@@ -9,8 +9,8 @@ from pathlib import Path
 from typing import BinaryIO
 from urllib.parse import urlsplit
 
-import pytest
 import psutil  # type: ignore[import-untyped]
+import pytest
 
 from muteinous.infrastructure.inference.execution import run_process, stream_process
 from muteinous.infrastructure.inference.manifest import (

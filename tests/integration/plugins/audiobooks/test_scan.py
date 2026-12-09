@@ -11,8 +11,8 @@ import pytest
 from muteinous.core.scan import ScanFailureKind
 from muteinous.infrastructure.jobs.queue import JobQueue, JobState
 from muteinous.infrastructure.sources.fingerprints import fingerprint_file
-from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespace
 from muteinous.infrastructure.sources.scheduled import OriginalCheck
+from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespace
 from muteinous.models.source import SourceAssetId
 from muteinous.plugins.audiobooks.container import Profile
 from muteinous.plugins.audiobooks.scan import (
