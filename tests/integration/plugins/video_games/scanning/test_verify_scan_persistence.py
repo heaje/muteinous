@@ -63,7 +63,7 @@ def test_empty_real_root_refuses_without_summary(tmp_path: Path) -> None:
     root = tmp_path / "empty-original"
     root.mkdir()
     output = tmp_path / "out"
-    with pytest.raises(RuntimeError):
+    with pytest.raises(RuntimeError, match="nonempty_scan"):
         run_real(root, tmp_path / "store", output, "opaque-test-label")
     assert not (output / "summary.json").exists()
 

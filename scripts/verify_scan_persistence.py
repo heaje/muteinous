@@ -19,6 +19,8 @@ the original verification failure.
 On Windows, a terminated process's byte-range lock may be released after a
 short delay. Immediate cleanup may conservatively retain its stage, so scenario
 F retries cleanup; only a stage still retained after 10 seconds fails.
+A real run with no successfully scanned supported audio fails
+``nonempty_scan`` (exit 2) because it cannot demonstrate reuse.
 """
 
 from __future__ import annotations
@@ -48,6 +50,16 @@ from muteinous.plugins.video_games.scanning.persistence import InstallationPersi
 _SOURCE = "scan-persistence-verification"
 _REPO = Path(__file__).resolve().parents[1]
 _SCAN_TIMEOUT_SECONDS = 24 * 60 * 60
+
+
+class ContractFailure(RuntimeError):
+    """A real-mode scan contract failed; expose only fixed check identifiers."""
+
+    def __init__(self, check_names: tuple[str, ...]) -> None:
+        self.check_names = check_names
+        super().__init__(
+            "Real scan persistence contract failed: " + ", ".join(check_names)
+        )
 
 
 def write_ast(path: Path, left: int = -123) -> None:
@@ -465,17 +477,18 @@ def run_real(
         c = _invoke("C", root, scratch / "independent-store", scratch, source_id=label)
     phases = {"A": a, "B": b, "C": c}
     summary = _summary(phases, synthetic=False)
-    if not all(
-        summary["checks"][name]
-        for name in (
-            "restart_digest_equal",
-            "restart_reuse_decoded_zero",
-            "independent_digest_equal",
-            "restart_namespace_equal",
-            "nonempty_scan",
-        )
-    ):
-        raise RuntimeError("Real scan persistence contract failed")
+    required_checks = (
+        "restart_digest_equal",
+        "restart_reuse_decoded_zero",
+        "independent_digest_equal",
+        "restart_namespace_equal",
+        "nonempty_scan",
+    )
+    failed_checks = tuple(
+        name for name in required_checks if summary["checks"][name] is not True
+    )
+    if failed_checks:
+        raise ContractFailure(failed_checks)
     (out / "summary.json").write_text(
         json.dumps(summary, sort_keys=True, indent=2) + "\n", encoding="utf-8"
     )
@@ -509,6 +522,9 @@ def main(argv: list[str] | None = None) -> int:
 if __name__ == "__main__":
     try:
         raise SystemExit(main())
+    except ContractFailure as error:
+        print(str(error), file=sys.stderr)
+        raise SystemExit(2)
     except (OSError, ValueError, RuntimeError, StorageError) as error:
         print(type(error).__name__, file=sys.stderr)
         raise SystemExit(2)
