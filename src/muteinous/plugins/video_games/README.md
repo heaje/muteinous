@@ -13,7 +13,7 @@ Today, this package implements installation discovery, a small optional file-for
 | GOG | Implemented | Not yet | Not yet |
 | Manually selected folder | Implemented | Implemented | Implemented |
 
-The table describes implemented discovery methods, not verified game compatibility. Automatic discovery has simulated-launcher coverage. During [#79's limited real Windows validation](../../../../docs/wav-scanning.md#real-installation-validation-2026-11-30-local-only), discovery matched four maintainer-confirmed original roots in one Steam library to launcher records (0.02 s). Broader Steam, Epic/GOG, actual registry-key and probe validation remain open ([#103](https://github.com/heaje/muteinous/issues/103)).
+The table describes implemented discovery methods, not verified game compatibility. Automatic discovery has simulated-launcher coverage. During [#79's limited real Windows validation](../../../../docs/wav-scanning.md#real-installation-validation-2026-11-30-local-only), discovery matched four maintainer-confirmed original roots in one Steam library to launcher records (0.02 s). A later read-only validation on one Windows machine (2026-12-09, [#103 evidence](https://github.com/heaje/muteinous/issues/103#issuecomment-7574858101)) found Steam (43), GOG (2) and, after the current-launcher support in [#137](https://github.com/heaje/muteinous/issues/137), Epic (2) candidates from actual registry and launcher records with no issues. Other machines, launcher versions and layouts remain unverified; UNC and network-path handling is tracked in [#139](https://github.com/heaje/muteinous/issues/139).
 
 Manual folder selection works without a launcher, so users can locate games that automatic discovery misses.
 
@@ -39,12 +39,12 @@ Launchers keep small records of installed games. Each provider understands its o
 | Store | Information read on Windows |
 | --- | --- |
 | Steam | Installation directory from the Windows Registry and conventional Program Files locations; library lists (`libraryfolders.vdf`) and installed-game records (`appmanifest_*.acf`). |
-| Epic | JSON manifest files (`.item`) in `%ProgramData%/Epic/EpicGamesLauncher/Data/Manifests`. |
+| Epic | Registry `AppDataPath` (HKCU then HKLM); only when no value exists, the legacy `%ProgramData%\Epic\EpicGamesLauncher\Data` folder. A present but unusable value is reported, not silently replaced. Reads legacy `Manifests/*.item` and current-launcher `installations.jsonl` metadata. |
 | GOG | Game paths and display names from the Windows Registry under `Software\GOG.com\Games`. |
 
 Steam checks the current-user `SteamPath` and machine-wide `InstallPath` values, and looks for its library list in `config/` before falling back to `steamapps/` if the first file is absent. Both modern and older library-list layouts are supported.
 
-The Windows Registry is a database of system and application settings. Steam and GOG discovery check both 32-bit and 64-bit registry views, using the current-user and machine-wide sections where applicable. These are best-effort searches, not a guarantee that all launcher versions register installations this way.
+The Windows Registry is a database of system and application settings. Steam, Epic, and GOG discovery check both 32-bit and 64-bit registry views, using the current-user and machine-wide sections where applicable. These are best-effort searches, not a guarantee that all launcher versions register installations this way.
 
 ## A lightweight look at game files
 
