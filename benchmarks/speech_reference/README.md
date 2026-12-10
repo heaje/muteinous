@@ -47,24 +47,25 @@ selects a port (default `0`, an available port):
 ```
 
 The page shows the opaque clip ID and position/completion count, audio playback,
-a waveform with word-boundary marks, clip labels (content, language,
-non-speech kind, speaker count, overlap, quality note), overlap spans, and
-transcript/word rows. Listen and transcribe blind: do not inspect model output;
-type what is heard verbatim and spell numbers out. Use Space to play/pause,
-`[` and `]` to mark the selected word's start/end at the playhead, and Left/Right
-to nudge the selected word's start/end by 1 ms (hold Shift for 10 ms). The page
-also provides word-boundary buttons, waveform dragging, selection playback,
-looping, zoom, and overlap-span controls.
+clip labels (content, language, non-speech kind, speaker count, overlap, quality
+note), overlap spans, and transcript/word rows. Listen and transcribe blind: do
+not inspect model output; type what is heard verbatim and spell numbers out.
+Transcript and clip labels are required; word times are optional and may be
+skipped. The **Show timing tools (optional)** checkbox is off by default and is
+not persisted. When enabled, timing tools include word-time fields and buttons,
+waveform boundary marks/dragging, playback controls, looping, zoom, and
+shortcuts: Space plays/pauses, `[` and `]` set the selected word's start/end to
+the playhead, and Left/Right nudge its start/end by 1 ms (hold Shift for 10 ms).
 
 Edits to an unfinished clip autosave as drafts; a clip already marked complete
 re-saves as complete and falls back to draft, with a footer message, if an edit
 makes it invalid. **Save draft** also saves a draft. Drafts can be incomplete.
 **Mark complete** validates the annotation (including required speech/non-speech
-labels and, for English speech, timed words); invalid entries remain unsaved
-and show an error. Existing valid annotations resume when the session is
-reopened. **Next unfinished** navigates among clips not marked complete.
-Annotation files are one `<clip_id>.json` each, stored in the private
-annotations directory.
+labels and, for English speech, transcript rows); word times are not required.
+Invalid entries remain unsaved and show an error. Existing valid annotations
+resume when the session is reopened. **Next unfinished** navigates among clips
+not marked complete. Annotation files are one `<clip_id>.json` each, stored in
+the private annotations directory.
 
 Write each spoken word as its own row. Hyphenated compounds such as
 “well-known” are one row because the recognizer emits them as one word; phrases
@@ -122,6 +123,30 @@ Annotations contain schema/clip ID/status, content/language/non-speech labels,
 speaker/overlap labels and spans, quality note, words and their timings/flags/
 alternatives, and annotation time.
 
+The scorer reports word-boundary timing only for clips where every
+non-uncertain reference word is timed; clips otherwise increment
+`timing_not_annotated`. If no timing reference is annotated, the timing section
+states `no human timing reference annotated`. This optional report is not the
+primary timing-quality assessment.
+
+### 5. Assess cut usability by listening (planned; not implemented)
+
+After running the pipeline, a separate planned listening stage will present
+chosen target words from English clips and their cuts. It is not blind to model
+output: for each target, the maintainer will judge whether any of the target
+word remains audible (`none`, `start`, `end`, `both`, `most`) and whether
+neighboring words were damaged (`no`, `before`, `after`, `both`). The cut
+silences/removes the model word span with configured fixed margins (default
+zero); those margins will be recorded in the output. The stage will report
+clean-cut rate (target not audible and no neighbor damage), residual-word rate,
+and neighbor-damage rate by duration bucket, separately for model-recognized
+transcripts and reference-transcript alignment.
+
+These listening judgments assess whether cuts are usable for censorship, not
+boundary accuracy in milliseconds. This overlaps the #124 listening protocol;
+#124 owns margin/cap choices and edit policy. This planned stage does not set
+margins, caps, or edit policy.
+
 ### Scoring scope and interpretation
 
 Recognition metrics (WER, exact-line rate, and fully-missed English lines) use
@@ -166,9 +191,9 @@ scoring if needed.
 
 ## Limits and tests
 
-This is a single-annotator protocol with no retest. Timing results are
-report-only and provisional differences from one annotator's marks. SAPI
-fixtures are not human reference.
+This is a single-annotator protocol with no retest. Optional manually entered
+word times, if collected, are report-only and provisional; listening judgments
+are also from one annotator. SAPI fixtures are not human reference.
 
 Run unit tests with:
 

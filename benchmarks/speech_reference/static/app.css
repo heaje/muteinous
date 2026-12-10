@@ -11,8 +11,14 @@ canvas{display:block;width:100%;height:190px;background:#fff;border:1px solid #a
 .word{display:block;margin:7px 0;padding:7px;background:#f8f9fb;border-left:4px solid transparent;min-width:0}
 .word.selected{border-color:#1683d8}
 .word.missing{background:#ffe8df;border-left-color:#c74422}
-.primary{display:grid;grid-template-columns:minmax(130px,2fr) 78px 78px minmax(104px,auto) minmax(104px,auto) minmax(82px,auto) 66px;gap:5px;align-items:center}
-.primary input{width:100%;min-width:0}
+.primary{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.primary>input[placeholder="Word"]{flex:1 1 180px;min-width:130px}
+.primary>input[placeholder^="Alternatives"]{flex:2 1 180px;min-width:150px}
+.primary>label{flex:0 0 auto;margin:2px}
+.primary input[type=checkbox]{width:auto}
+.timing-tools{display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin-top:5px}
+main:not(.timing-tools-shown) .timing-tools{display:none}
+.timing-tools .time-input{width:90px}
 .secondary{display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin-top:5px;padding-left:4px}
 .secondary button,.secondary input,.secondary label{font-size:.86rem}
 .secondary label{margin:2px}
@@ -20,8 +26,9 @@ canvas{display:block;width:100%;height:190px;background:#fff;border:1px solid #a
 .span-row{display:flex;align-items:center;gap:8px;margin:6px 0;flex-wrap:wrap}
 .span-row input[type=number]{width:100px}
 #error{color:#a00;white-space:pre-wrap}
-footer{position:sticky;bottom:0;padding:10px;background:#e7ebef;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-#saved{margin-right:auto}
-#saveMessage{color:#294b22;max-width:40%;white-space:normal}
+footer{position:sticky;bottom:0;padding:10px;background:#e7ebef;display:flex;gap:10px;align-items:center;flex-wrap:nowrap}
+#saved{margin-right:0;flex:0 0 auto}
+#saveMessage{color:#294b22;flex:1 1 auto;min-width:0;white-space:normal}
+#save,#complete,#nextUnfinishedFooter{flex:0 0 auto}
 #saveMessage:empty{display:none}
-@media(max-width:760px){header{position:static}main{padding:0 8px}.primary{grid-template-columns:minmax(100px,1fr) 75px 75px}.primary button{min-height:40px}#saveMessage{max-width:100%}footer{position:static}}
+@media(max-width:760px){header{position:static}main{padding:0 8px}.primary>input[placeholder="Word"],.primary>input[placeholder^="Alternatives"]{flex-basis:100%}.primary button{min-height:40px}#saveMessage{max-width:100%}footer{position:static;flex-wrap:wrap}#saveMessage{flex-basis:100%}}

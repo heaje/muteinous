@@ -501,6 +501,60 @@ class ScoreContracts(unittest.TestCase):
         self.assertEqual(result["counts"]["recognition_excluded"], {})
         self.assertEqual(result["counts"]["reference_aligned_records"], 2)
 
+    def test_english_without_reference_times_keeps_wer_and_reports_timing_status(self):
+        annotation = self.annotation(
+            "c0001", [self.word("recognized", start=None, end=None)]
+        )
+        result = self.run_score(
+            {"c0001": annotation},
+            [self.hypothesis("c0001", [{"word": "recognized"}])],
+        )
+        self.assertEqual(result["metrics"]["wer"]["rate"], 0)
+        timing = result["metrics"]["timing"]["asr"]
+        self.assertEqual(timing["status"], "no human timing reference annotated")
+        self.assertEqual(timing["timing_not_annotated"], 1)
+        self.assertEqual(timing["words"], 0)
+        self.assertIsNone(timing["start_error_ms"]["median"])
+
+        aligned = self.run_score(
+            {"c0001": annotation},
+            [
+                self.hypothesis(
+                    "c0001",
+                    [{"word": "recognized", "start": None, "end": None}],
+                    mode="reference-aligned",
+                )
+            ],
+        )
+        aligned_timing = aligned["metrics"]["timing"]["reference-aligned"]
+        self.assertEqual(aligned["counts"]["reference_aligned_records"], 1)
+        self.assertEqual(aligned_timing["unaligned_hypothesis_word_share"], 1)
+        self.assertEqual(aligned_timing["timing_not_annotated"], 1)
+        self.assertEqual(
+            aligned_timing["status"], "no human timing reference annotated"
+        )
+
+    def test_mixed_reference_timing_only_uses_timed_english_clips(self):
+        annotations = {
+            "c0001": self.annotation("c0001", [self.word("timed", start=0.1, end=0.3)]),
+            "c0002": self.annotation(
+                "c0002", [self.word("untimed", start=None, end=None)]
+            ),
+        }
+        hypotheses = [
+            self.hypothesis("c0001", [{"word": "timed", "start": 0.1, "end": 0.3}]),
+            self.hypothesis("c0002", [{"word": "untimed", "start": 0.2, "end": 0.4}]),
+        ]
+        result = self.run_score(annotations, hypotheses)
+        timing = result["metrics"]["timing"]["asr"]
+        self.assertEqual(result["metrics"]["wer"]["reference_words"], 2)
+        self.assertEqual(timing["clips"], 2)
+        self.assertEqual(timing["timing_eligible_clips"], 1)
+        self.assertEqual(timing["timing_not_annotated"], 1)
+        self.assertEqual(timing["words"], 1)
+        self.assertEqual(timing["start_error_ms"]["median"], 0)
+        self.assertNotIn("status", timing)
+
     def test_missing_hypothesis_path_is_not_printed(self):
         missing_path = self.root / "private-missing-hypotheses.jsonl"
         manifest_path = self.root / "manifest.json"

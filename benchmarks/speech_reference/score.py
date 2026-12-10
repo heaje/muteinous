@@ -382,6 +382,7 @@ def score(
     stratum_data: dict[str, dict[str, Any]] = defaultdict(_cell)
     proper_errors = proper_words = 0
     timing: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    timing_not_annotated: Counter[str] = Counter()
     language_stats = {
         "unsupported_speech_clips": 0,
         "speech_recognized": 0,
@@ -497,19 +498,43 @@ def score(
                 for ri, hi in pairs
                 if not ref[ri]["uncertain"]
             ]
-            timing["asr"].append(
-                _summary(
-                    ref,
-                    raw_hs,
-                    timing_pairs,
-                    "asr",
-                    dur,
-                    hypothesis_population_count=len(hs),
-                    normalized_hypothesis_indices=[
-                        item["_original_index"] for item in hs
-                    ],
-                )
+            timing_complete = bool(
+                [word for word in ref if not word["uncertain"]]
+            ) and all(
+                word["start"] is not None and word["end"] is not None
+                for word in ref
+                if not word["uncertain"]
             )
+            if timing_complete:
+                timing["asr"].append(
+                    _summary(
+                        ref,
+                        raw_hs,
+                        timing_pairs,
+                        "asr",
+                        dur,
+                        hypothesis_population_count=len(hs),
+                        normalized_hypothesis_indices=[
+                            item["_original_index"] for item in hs
+                        ],
+                    )
+                )
+            else:
+                timing_not_annotated["asr"] += 1
+                timing["asr"].append(
+                    {
+                        "mode_error": False,
+                        "timing_eligible": False,
+                        "_unaligned_hypothesis_words": sum(
+                            item.get("start") is None or item.get("end") is None
+                            for item in hs
+                        ),
+                        "_hypothesis_words": len(hs),
+                        "out_of_order_timed_words": 0,
+                        "_unplaced_words": 0,
+                        "_matched_words": 0,
+                    }
+                )
         elif english_speech and hyp["mode"] == "reference-aligned":
             if len(ref) == len(hs):
                 timing_pairs = [
@@ -519,16 +544,40 @@ def score(
                 ]
             else:
                 timing_pairs = []
-            timing["reference-aligned"].append(
-                _summary(
-                    ref,
-                    raw_hs,
-                    timing_pairs,
-                    "reference-aligned",
-                    dur,
-                    aligned_hypothesis_count=len(hs),
-                )
+            timing_complete = bool(
+                [word for word in ref if not word["uncertain"]]
+            ) and all(
+                word["start"] is not None and word["end"] is not None
+                for word in ref
+                if not word["uncertain"]
             )
+            if timing_complete:
+                timing["reference-aligned"].append(
+                    _summary(
+                        ref,
+                        raw_hs,
+                        timing_pairs,
+                        "reference-aligned",
+                        dur,
+                        aligned_hypothesis_count=len(hs),
+                    )
+                )
+            else:
+                timing_not_annotated["reference-aligned"] += 1
+                timing["reference-aligned"].append(
+                    {
+                        "mode_error": len(ref) != len(hs),
+                        "timing_eligible": False,
+                        "_unaligned_hypothesis_words": sum(
+                            item.get("start") is None or item.get("end") is None
+                            for item in hs
+                        ),
+                        "_hypothesis_words": len(hs),
+                        "out_of_order_timed_words": 0,
+                        "_unplaced_words": 0,
+                        "_matched_words": 0,
+                    }
+                )
         if (
             hyp["mode"] == "asr"
             and ann["content"] == "speech"
@@ -592,30 +641,35 @@ def score(
     )
     timing_out = {}
     for mode, entries in timing.items():
+        eligible_entries = [
+            entry
+            for entry in entries
+            if not entry["mode_error"] and entry.get("timing_eligible", True)
+        ]
+        valid_entries = [entry for entry in entries if not entry["mode_error"]]
         timing_out[mode] = {
             "clips": len(entries),
+            "timing_eligible_clips": len(eligible_entries),
             "mode_errors": sum(e["mode_error"] for e in entries),
             "mode_error_clips": sum(e["mode_error"] for e in entries),
-            "words": sum(e.get("timed_words", 0) for e in entries),
+            "timing_not_annotated": timing_not_annotated[mode],
+            "words": sum(e.get("timed_words", 0) for e in eligible_entries),
         }
-        valid_entries = [entry for entry in entries if not entry["mode_error"]]
+        if not eligible_entries:
+            timing_out[mode]["status"] = "no human timing reference annotated"
         for field, private_field in (
             ("start_error_ms", "_start_values"),
             ("end_error_ms", "_end_values"),
             ("midpoint_error_ms", "_midpoint_values"),
         ):
             values = [
-                value
-                for entry in entries
-                if not entry["mode_error"]
-                for value in entry[private_field]
+                value for entry in eligible_entries for value in entry[private_field]
             ]
             timing_out[mode][field] = _distribution(values)
         boundary_counts = {
             threshold: sum(
                 entry["_within_boundary_counts"][threshold]
-                for entry in entries
-                if not entry["mode_error"]
+                for entry in eligible_entries
             )
             for threshold in (50, 100, 150)
         }
@@ -627,10 +681,7 @@ def score(
             for threshold, count in boundary_counts.items()
         }
         asymmetric = [
-            value
-            for entry in entries
-            if not entry["mode_error"]
-            for value in entry["_asymmetric_values"]
+            value for entry in eligible_entries for value in entry["_asymmetric_values"]
         ]
         timing_out[mode]["asymmetric_error_ms"] = {
             "above_25_ms": sum(value > 25 for value in asymmetric) / len(asymmetric)

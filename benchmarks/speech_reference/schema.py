@@ -209,14 +209,14 @@ def validate_annotation(
             or speaker_count < 1
         ):
             raise ValueError("incomplete speech annotation")
-        elif obj["language"] == "english" and (
-            not words or any(word["start"] is None for word in words)
-        ):
-            raise ValueError("English words require timings")
-        elif obj["language"] == "english" and any(
-            not _ALPHANUMERIC_TOKEN.findall(word["text"].casefold()) for word in words
-        ):
-            raise ValueError("English word text must contain an alphanumeric token")
+        elif obj["language"] == "english":
+            if not words:
+                raise ValueError("English annotation requires words")
+            if any(
+                not _ALPHANUMERIC_TOKEN.findall(word["text"].casefold())
+                for word in words
+            ):
+                raise ValueError("English word text must contain an alphanumeric token")
     return obj
 
 

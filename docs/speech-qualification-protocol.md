@@ -6,7 +6,7 @@
 
 This protocol specifies a future human-reference assessment of natural-speech recognition, word timing, and analysis coverage. It is a design, not evidence or a claim of qualification. It does not establish production readiness, censorship quality, multilingual support, or adoption of another aligner.
 
-SAPI/synthetic fixtures from [`scripts/qualify_speech.py`](../scripts/qualify_speech.py), the earlier 20-line listening check, and the 30-target marks in the [aligner evaluation](aligner-replacement-evaluation.md) are **not human reference**. Completing this work is required by #120's NeMo adoption gate (120-D03 C), but does not itself approve adoption or implementation. #124 remains separate censorship-boundary research; this protocol reuses its word onset/offset convention without taking over that research. #105 provenance/runtime work and #82 throughput work are not taken over.
+SAPI/synthetic fixtures from [`scripts/qualify_speech.py`](../scripts/qualify_speech.py), the earlier 20-line listening check, and the 30-target marks in the [aligner evaluation](aligner-replacement-evaluation.md) are **not human reference**. Completing this work is required by #120's NeMo adoption gate (120-D03 C), but does not itself approve adoption or implementation. #124 remains the owner of censorship-boundary margins, caps, and edit policy; this protocol's planned listening stage evaluates cut usability without taking over those decisions. #105 provenance/runtime work and #82 throughput work are not taken over.
 
 ## Corpus and authorization
 
@@ -36,9 +36,9 @@ Pilot and held-out sets must be disjoint by content hash and source path. The he
 
 ## Annotation specification v1
 
-Use one annotator, blind to model output, with no pre-filled transcript or boundaries. Annotate verbatim. Write each spoken word as its own row. Hyphenated compounds such as “well-known” are one row because the recognizer emits them as one word; phrases the recognizer splits into two words, such as “New York” or “forty two”, should be two rows. Each word row must contain at least one letter or digit; punctuation-only rows are rejected for complete English annotations. Normalize references and hypotheses using casefolded alphanumeric tokens, dropping punctuation and underscores, and permitting an internal apostrophe; compare whole token lists and allow documented name-equivalence alternatives. Tag fillers. Uncertain words are counted (total and number matched) and excluded from the WER denominator; they do not have a separate error rate. Digits are not expanded, so a hypothesis digit string against a spelled-out reference is an error (known v1 limitation). The wav2vec2 aligner's vocabulary rejects accented characters; clips with accented reference words, including proper names, may fail in reference-aligned mode.
+Use one annotator, blind to model output, with no pre-filled transcript. Annotate verbatim. Write each spoken word as its own row. Hyphenated compounds such as “well-known” are one row because the recognizer emits them as one word; phrases the recognizer splits into two words, such as “New York” or “forty two”, should be two rows. Each word row must contain at least one letter or digit; punctuation-only rows are rejected for complete English annotations. Transcript rows and clip labels are required; hand-placed word times are optional and may be skipped. Normalize references and hypotheses using casefolded alphanumeric tokens, dropping punctuation and underscores, and permitting an internal apostrophe; compare whole token lists and allow documented name-equivalence alternatives. Tag fillers. Uncertain words are counted (total and number matched) and excluded from the WER denominator; they do not have a separate error rate. Digits are not expanded, so a hypothesis digit string against a spelled-out reference is an error (known v1 limitation). The wav2vec2 aligner's vocabulary rejects accented characters; clips with accented reference words, including proper names, may fail in reference-aligned mode.
 
-Word boundaries use audible onset through audible offset. For adjacent words, mark the transition at the audible boundary; do not invent a pause. Mark overlapping speech with spans and intelligibility. Include an intelligibility flag for each overlap span.
+Word times may be entered with the annotation page's optional **Show timing tools (optional)** checkbox, which is off by default and not persisted. If any are supplied, the scorer reports timing only for clips where every non-uncertain reference word is timed; other clips are counted under `timing_not_annotated`. If none are eligible, the timing section says “no human timing reference annotated.” Mark overlapping speech with spans and intelligibility. Include an intelligibility flag for each overlap span.
 
 Each clip receives content, language (`english`, `unsupported`, `mixed`, or `unknown`), speaker count, non-speech kind, overlap, and a quality note. Store one `<clip_id>.json` per clip:
 
@@ -72,13 +72,13 @@ Each clip receives content, language (`english`, `unsupported`, `mixed`, or `unk
 
 ### Annotator limitation
 
-There is no second annotator and no retest: the maintainer chose neither in 2026-12. Annotator noise is therefore unmeasured. Timing results are provisional and must be described as **differences from one annotator's marks**, not human consensus. No numeric timing acceptance threshold is justified. This is weaker than what #120's “predeclared criteria” may expect and must be confirmed with its reviewers. Upgrade path: have a second annotator independently mark a subset later in the same format.
+There is no second annotator and no retest: the maintainer chose neither in 2026-12. Annotator noise is therefore unmeasured. Optional manually entered timing results are provisional differences from one annotator's marks, not human consensus. Listening judgments are also from one annotator. No numeric timing acceptance threshold is justified. This is weaker than what #120's “predeclared criteria” may expect and must be confirmed with its reviewers.
 
 ## Phases and evidence
 
-1. **Pilot (~60 clips across strata):** test annotation spec, tooling, scorer, and held-out-set size. Pilot data is burned and not reused for held-out scoring. Pilot-labeled aggregates are reported separately.
+1. **Pilot (~60 clips across strata):** test annotation spec, tooling, scorer, and held-out-set size. Run the pipeline, then exercise the planned cut-usability listening stage on chosen English targets in both ASR-transcript and reference-transcript alignment modes. Pilot data is burned and not reused for held-out scoring. Pilot-labeled aggregates are reported separately.
 2. **Criteria freeze:** date and commit a revision of this document, including numeric gates, before inspecting held-out model output.
-3. **Held-out scoring:** score once against the frozen criteria. Record privately the exact protocol revision, model hashes, preparation identity (`numpy-kaiser-polyphase v2`), device, and worker/thread settings.
+3. **Held-out scoring and listening:** score once against the frozen criteria. After pipeline runs, conduct the planned listening stage on chosen English targets for both model-recognized transcripts and reference-transcript alignment. Record privately the exact protocol revision, model hashes, preparation identity (`numpy-kaiser-polyphase v2`), device, worker/thread settings, and configured cut margins.
 4. **Publication:** publish aggregates only after maintainer approval. Describe failure examples by category only; do not publish transcripts, clip IDs, or paths.
 
 ## Metrics and decision rules
@@ -97,9 +97,12 @@ result. Non-speech and unsupported/mixed/unknown-language clips report clip and
 hypothesis-word counts (insertions), not WER. A zero reference-word denominator
 has a null rate.
 
-Timing is computed on edit-matched reference words only: deleted, inserted, and
-substituted words are excluded from boundary metrics. Matched words whose
-hypothesis times are null use a fixed uniform fallback.
+Optional word-boundary timing is computed only for clips where every
+non-uncertain reference word has a time, and on edit-matched reference words
+within those clips: deleted, inserted, and substituted words are excluded from
+boundary metrics. Matched words whose hypothesis times are null use a fixed
+uniform fallback. Other clips increment `timing_not_annotated`; if no clip is
+eligible, the timing section says “no human timing reference annotated.”
 
 The measurable strata are English speech; clean single speaker (English speech,
 one speaker, no overlap); overlap; multi-speaker; bark (under 1 second); long
@@ -114,34 +117,43 @@ extension may be needed before selecting/finalizing the held-out set.
 | Dimension | Report |
 | --- | --- |
 | Recognition | WER with substitutions/deletions/insertions from edit-distance alignment, by stratum; proper-noun error rate; exact-line rate; fully-missed lines; uncertain-word total and matched counts (uncertain words are excluded from the WER denominator and have no separate error rate). |
-| Timing | On words matched by edit alignment: symmetric start, end, and midpoint error (median, p90, p95, maximum); share within ±50/100/150 ms. Also report FuseAlign-inspired asymmetric boundary error: a boundary inside the adjacent pause costs zero; one clipping the word or swallowing its neighbor pays the clipped duration. Report worst-edge-per-word rates above 25/50/300 ms. Score every matched reference word, applying a fixed uniform fallback when matched hypothesis times are null, and report beside the D68/D69 unaligned-word share. Differences under 25 ms are annotation noise; the paper dropped 10 ms for that reason. |
-| Alignment mode | Report both ASR-transcript mode and reference-transcript forced-alignment mode. The latter isolates the aligner and enables apples-to-apples comparison for #120. |
+| Timing / cut usability | Primary timing-quality assessment is the planned listening stage, not millisecond boundary accuracy. For chosen English targets, judge target residue (`none`, `start`, `end`, `both`, `most`) and neighbor damage (`no`, `before`, `after`, `both`); report clean-cut rate (target not audible and no neighbor damage), residual-word rate, and neighbor-damage rate by duration bucket, separately for model-recognized transcripts and reference-transcript alignment. Cuts use configured fixed margins (default 0), recorded in the output. This is not blind to model output and measures censorship cut usability, not boundary accuracy. The scorer's optional word-boundary metrics are reported only when every non-uncertain reference word on a clip has a time; otherwise count the clip under `timing_not_annotated`. If no clips are eligible, the timing section says “no human timing reference annotated.” |
+| Alignment mode | Report listening cut-usability results for both model-recognized transcripts and reference-transcript forced alignment. The latter isolates the aligner and enables apples-to-apples comparison for #120. |
 | Difficult audio | Report overlap/multi-speaker behavior separately. For unsupported language, report the rate of speech-recognized output (expected to be high); a coverage warning is input per D51/D52, not an ASR defect. |
 | Non-speech | False-positive rate by kind under the default no-op gate, filler counts, and silence recall. |
 | Coverage | Counts per assessment kind, including `not-assessed`, `failed`, `bounded_output`, and unaligned-word share. |
 | Resources | RTF by duration bucket and overall peak working set from `run.json` only; per-clip memory is not recorded. Also report production-default workers and audio limit from the [speech guide](speech-recognition.md#scheduled-speech-analysis-job), and thread/worker determinism. |
 
-Recognition, coverage, non-speech, and unsupported-language criteria are numeric gates to set after the pilot and freeze before held-out scoring (each: **TBD at freeze**). Timing is report-only and provisional. A failed gate is a valid outcome, not grounds to tune on the held-out set.
+Recognition, coverage, non-speech, unsupported-language, and listening cut-usability criteria are numeric gates to set after the pilot and freeze before held-out scoring (each: **TBD at freeze**). Optional manual word-time metrics are report-only and provisional. A failed gate is a valid outcome, not grounds to tune on the held-out set.
+
+### Deviation from issue wording
+
+Issue #104 and 120-D03 call for human-reference transcripts and boundaries/timing. This maintainer decision replaces hand-placed boundaries with listening judgments of cuts. It needs confirmation by the maintainer for #104 acceptance and with #120 reviewers; the single-annotator caveat still applies.
+
+The listening stage overlaps the #124 listening protocol but does not set margins, caps, or edit policy; #124 owns those.
 
 ## Privacy and planned tools
 
 All audio, source paths, manifests, annotations, transcripts, and per-clip outputs remain private and outside the repository. Retain only approved aggregates, with no transcripts, clip IDs, or paths.
 
-The tools are implemented under [`benchmarks/speech_reference/`](../benchmarks/speech_reference/README.md); see the harness instructions for their current workflow. They have never been run on real data.
+The sampler, annotation tool, hypotheses runner, and scorer are implemented under [`benchmarks/speech_reference/`](../benchmarks/speech_reference/README.md); see the harness instructions for their current workflow. They have never been run on real data. The cut-usability listening tool is planned, not implemented.
 
 | Tool | Responsibility |
 | --- | --- |
 | Sampler | Seeded stratification by folder group and duration bucket; `--exclude-manifest` excludes by source path and content hash. |
-| Annotation tool | Blind capture of reference labels and word marks; no model prefill. |
+| Annotation tool | Blind capture of reference labels and verbatim transcript rows; optional word times, no model prefill. |
 | Hypothesis runner | ASR or reference-aligned mode using installed models; per-clip output stays private. |
 | Scorer | Scores annotations and hypotheses and emits aggregate JSON/optional Markdown reports. |
+| Cut-usability listening tool | Planned, not implemented: present configured cuts for English target words after pipeline runs; capture residue and neighbor-damage judgments and aggregate by duration bucket and hypothesis mode. |
 
 ## Open items for maintainer
 
 - The scorer and tooling have had one independent review round with fixes; a re-review is required before any real-data scoring. Thresholds remain TBD.
+- Confirm with the maintainer that replacing hand-placed boundaries with listening cut-usability judgments satisfies Issue #104, and confirm the deviation with #120 reviewers.
+- Implement and qualify the planned cut-usability listening tool before pilot use; predeclare target selection, configured margins, output fields, and aggregation.
 - Verify AlignBench release and exact terms before any use.
 - Confirm the privately authorized installed-title list.
 - Confirm pilot sizing and held-out-set size.
-- Confirm with #120 reviewers that provisional single-annotator timing is acceptable.
+- Confirm with #120 reviewers that the single-annotator listening judgments and the deviation from boundary annotation are acceptable.
 - Native Linux/macOS inference and other hardware remain unverified.
 - Silero is not covered.

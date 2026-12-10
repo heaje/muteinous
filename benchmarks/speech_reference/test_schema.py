@@ -109,6 +109,15 @@ class SchemaTests(unittest.TestCase):
         )
         validate_annotation(draft, 1.0, False)
 
+    def test_complete_english_allows_null_timings_but_rejects_half_timing(self) -> None:
+        word = annotation()["words"][0]
+        untimed = annotation(words=[{**word, "start": None, "end": None}])
+        validate_annotation(untimed, 1.0, True)
+
+        half_timed = annotation(words=[{**word, "start": None}])
+        with self.assertRaisesRegex(ValueError, "paired"):
+            validate_annotation(half_timed, 1.0, True)
+
     def test_manifest_load_and_atomic_annotation_round_trip(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             directory = Path(temporary)
