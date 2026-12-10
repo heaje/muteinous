@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import json
 from collections.abc import Iterable
+from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -8,6 +10,7 @@ import pytest
 
 from experiments.audiobook_filter.verify import (
     _require_source_bound_words,
+    _stamp_derived_words,
     compare_streams,
     masked_outside,
     render_stdout_summary,
@@ -31,6 +34,17 @@ def test_verify_requires_words_json_source_binding() -> None:
         _require_source_bound_words({}, "source")
     with pytest.raises(ValueError, match="does not match"):
         _require_source_bound_words({"source_sha256": "other"}, "source")
+
+
+def test_verify_stamps_derived_source_without_changing_output_binding(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "words.json"
+    path.write_text('{"source_sha256":"output-hash","words":[]}', encoding="utf-8")
+    _stamp_derived_words(path, "source-hash", "output-hash")
+    words = json.loads(path.read_text(encoding="utf-8"))
+    assert words["source_sha256"] == "output-hash"
+    assert words["derived_from_source_sha256"] == "source-hash"
 
 
 def test_stdout_tag_validation_lists_mismatches_without_tag_values() -> None:

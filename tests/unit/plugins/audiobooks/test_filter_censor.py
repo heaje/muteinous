@@ -215,17 +215,23 @@ def _write_extra_words(
     duration: float = 1.0,
     sample_rate: int = 1000,
     channels: int = 1,
+    source_sha256: str | None = None,
+    derived_from_source_sha256: str | None = None,
 ) -> None:
+    source_hash = source_sha256 or censor._hash_file(
+        path.parent / "source" / "book.m4b"
+    )
+    value: dict[str, Any] = {
+        "source_sha256": source_hash,
+        "duration_seconds": duration,
+        "sample_rate": sample_rate,
+        "channels": channels,
+        "words": words,
+    }
+    if derived_from_source_sha256 is not None:
+        value["derived_from_source_sha256"] = derived_from_source_sha256
     path.write_text(
-        json.dumps(
-            {
-                "source_sha256": censor._hash_file(path.parent / "source" / "book.m4b"),
-                "duration_seconds": duration,
-                "sample_rate": sample_rate,
-                "channels": channels,
-                "words": words,
-            }
-        ),
+        json.dumps(value),
         encoding="utf-8",
     )
 
@@ -270,6 +276,55 @@ def test_extra_transcript_extends_adds_and_records_origins(
     assert summary["extra_ranges_extended"] == 1
     printed = json.loads(capsys.readouterr().out)
     assert printed["extra_ranges_added"] == 1
+
+
+def test_derived_extra_transcript_bound_to_source_is_accepted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _install_fake_pipeline(monkeypatch)
+    args = _arguments(tmp_path, [{"text": "hello", "start_s": 0.3, "end_s": 0.4}])
+    args.dry_run = True
+    extra = tmp_path / "derived-extra.json"
+    _write_extra_words(
+        extra,
+        [{"text": "hell", "start_s": 0.5, "end_s": 0.6}],
+        source_sha256="censored-output-hash",
+        derived_from_source_sha256=censor._hash_file(args.book),
+    )
+    args.extra_words_json = [extra]
+    assert censor._run(args) == 0
+
+
+@pytest.mark.parametrize(
+    ("source_sha256", "derived_from_source_sha256", "message"),
+    [
+        ("censored-output-hash", "wrong-source", "source sha256"),
+        (None, None, "bind_legacy_words_json.py"),
+    ],
+)
+def test_extra_transcript_without_source_binding_is_refused(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    source_sha256: str | None,
+    derived_from_source_sha256: str | None,
+    message: str,
+) -> None:
+    _install_fake_pipeline(monkeypatch)
+    args = _arguments(tmp_path, [{"text": "hello", "start_s": 0.3, "end_s": 0.4}])
+    extra = tmp_path / "unbound-extra.json"
+    _write_extra_words(
+        extra,
+        [{"text": "hell", "start_s": 0.5, "end_s": 0.6}],
+        source_sha256=source_sha256,
+        derived_from_source_sha256=derived_from_source_sha256,
+    )
+    if source_sha256 is None:
+        value = json.loads(extra.read_text(encoding="utf-8"))
+        value.pop("source_sha256")
+        extra.write_text(json.dumps(value), encoding="utf-8")
+    args.extra_words_json = [extra]
+    with pytest.raises(ValueError, match=message):
+        censor._run(args)
 
 
 def test_extra_transcript_requires_compatible_duration_and_format(

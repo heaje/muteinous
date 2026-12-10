@@ -88,3 +88,4 @@ only after checking its sibling metrics with
 The tool requires `metrics.json` beside the legacy transcript and checks its
 source hash against the book. The corrections also address stderr-pipe deadlock
 and whole-file memory use when appending Nero chapters.
+Verification marks its output retranscription with `derived_from_source_sha256`, allowing it as a censor extra only for the source from which the verified output was produced.

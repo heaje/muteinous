@@ -439,6 +439,18 @@ def _require_source_bound_words(words_data: dict[str, Any], source_hash: str) ->
         raise ValueError("words.json source sha256 does not match the source")
 
 
+def _stamp_derived_words(
+    words_path: Path, source_sha256: str, output_sha256: str
+) -> None:
+    words_data = json.loads(words_path.read_text(encoding="utf-8"))
+    if words_data.get("source_sha256") != output_sha256:
+        raise ValueError("retranscribed words.json is not bound to the output")
+    words_data["derived_from_source_sha256"] = source_sha256
+    words_path.write_text(
+        json.dumps(words_data, ensure_ascii=True, indent=2), encoding="utf-8"
+    )
+
+
 def _chapter_for(chapters: list[dict[str, Any]], timestamp: float) -> int:
     for index, chapter in enumerate(chapters):
         if (
@@ -494,6 +506,7 @@ def _run(args: argparse.Namespace) -> int:
     out_audio = next(s for s in output_info["streams"] if s["codec_type"] == "audio")
     rate, channels = int(source_audio["sample_rate"]), int(source_audio["channels"])
     records: list[dict[str, Any]] = []
+    output_sha256 = _hash(output)
     records.append(
         _result(
             "source unchanged",
@@ -511,7 +524,7 @@ def _run(args: argparse.Namespace) -> int:
             "output identity/size",
             True,
             {
-                "sha256": _hash(output),
+                "sha256": output_sha256,
                 "size": output.stat().st_size,
                 "not_source": output != source,
                 "outside_source_directory": output.parent != source.parent,
@@ -922,8 +935,20 @@ def _run(args: argparse.Namespace) -> int:
             transcribed = json.loads(
                 (retranscribe / "words.json").read_text(encoding="utf-8")
             )
-            if transcribed.get("source_sha256") != _hash(output):
+            if transcribed.get("source_sha256") != output_sha256:
                 raise ValueError("retranscribed words.json is not bound to the output")
+            if (
+                params.get("source_sha256") == source_before["sha256"]
+                and duration_diff_ms <= 25
+                and abs(stats.frames_source - stats.frames_output) <= 2048
+                and _hash(source) == source_before["sha256"]
+                and _hash(output) == output_sha256
+            ):
+                _stamp_derived_words(
+                    retranscribe / "words.json",
+                    source_before["sha256"],
+                    output_sha256,
+                )
             wordlist = load_wordlist(args.wordlist, args.preset)
             matches = find_matches(
                 [str(x.get("text", "")) for x in transcribed["words"]], wordlist

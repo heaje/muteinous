@@ -1049,7 +1049,15 @@ def _run(args: argparse.Namespace) -> int:
     extra_transcripts: list[tuple[list[dict[str, Any]], list[Match]]] = []
     for extra_path in extra_paths:
         extra = json.loads(extra_path.read_text(encoding="utf-8"))
-        if extra.get("source_sha256") != source_hash:
+        if (
+            extra.get("source_sha256") != source_hash
+            and extra.get("derived_from_source_sha256") != source_hash
+        ):
+            if not extra.get("source_sha256"):
+                raise ValueError(
+                    f"{extra_path} has no source_sha256; bind it with "
+                    "bind_legacy_words_json.py"
+                )
             raise ValueError(f"{extra_path} source sha256 does not match the book")
         extra_words = extra.get("words")
         if not isinstance(extra_words, list) or any(
