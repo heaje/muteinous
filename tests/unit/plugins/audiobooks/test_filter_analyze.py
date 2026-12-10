@@ -1,10 +1,15 @@
 from __future__ import annotations
 
 import json
+import sys
+import threading
 from pathlib import Path
+
+import pytest
 
 from experiments.audiobook_filter.analyze import (
     Window,
+    _decode,
     make_windows,
     reusable_window,
     stitch_words,
@@ -12,6 +17,65 @@ from experiments.audiobook_filter.analyze import (
     validate_output_path,
 )
 from muteinous.models.speech import WordTiming
+
+
+def test_decode_drains_large_stderr_and_keeps_error_tail(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import subprocess
+
+    original_popen = subprocess.Popen
+    script = (
+        "import sys; sys.stderr.write('x' * (1024 * 1024) + 'TAIL-MARKER'); "
+        "sys.stderr.flush(); sys.stdout.buffer.write(b'pcm'); sys.stdout.flush(); "
+        "sys.exit(int(sys.argv[1]))"
+    )
+    monkeypatch.setattr(
+        subprocess,
+        "Popen",
+        lambda command, **kwargs: original_popen(
+            [sys.executable, "-c", script, "2"], **kwargs
+        ),
+    )
+    result: list[object] = []
+
+    def run() -> None:
+        try:
+            result.append(
+                list(_decode(Path("fake-ffmpeg"), tmp_path / "book", 16000, 1, None))
+            )
+        except BaseException as error:
+            result.append(error)
+
+    thread = threading.Thread(target=run, daemon=True)
+    thread.start()
+    thread.join(timeout=5)
+    assert not thread.is_alive()
+    assert len(result) == 1
+    assert isinstance(result[0], RuntimeError)
+    assert "TAIL-MARKER" in str(result[0])
+
+
+def test_decode_succeeds_with_large_stderr(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import subprocess
+
+    original_popen = subprocess.Popen
+    script = (
+        "import sys; sys.stderr.write('x' * (1024 * 1024)); "
+        "sys.stdout.buffer.write(b'pcm')"
+    )
+    monkeypatch.setattr(
+        subprocess,
+        "Popen",
+        lambda command, **kwargs: original_popen(
+            [sys.executable, "-c", script], **kwargs
+        ),
+    )
+    assert list(_decode(Path("fake-ffmpeg"), tmp_path / "book", 16000, 1, None)) == [
+        b"pcm"
+    ]
 
 
 def test_windows_cover_book_and_merge_short_tail() -> None:

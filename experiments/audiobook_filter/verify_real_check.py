@@ -121,6 +121,7 @@ include = ["profanity:*"]
             json.dumps(
                 {
                     "pipeline_signature": "fixture",
+                    "source_sha256": censor._hash_file(source),
                     "words": [
                         {"index": 0, "text": "hello", "start_s": 5.0, "end_s": 5.3},
                         {"index": 1, "text": "hell", "start_s": 6.0, "end_s": 6.4},

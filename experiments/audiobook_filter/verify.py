@@ -430,6 +430,15 @@ def _result(label: str, passed: bool | None, value: Any = None) -> dict[str, Any
     return {"status": status, "label": label, "value": value}
 
 
+def _require_source_bound_words(words_data: dict[str, Any], source_hash: str) -> None:
+    if not words_data.get("source_sha256"):
+        raise ValueError(
+            "words.json has no source_sha256; bind it with bind_legacy_words_json.py"
+        )
+    if words_data["source_sha256"] != source_hash:
+        raise ValueError("words.json source sha256 does not match the source")
+
+
 def _chapter_for(chapters: list[dict[str, Any]], timestamp: float) -> int:
     for index, chapter in enumerate(chapters):
         if (
@@ -479,6 +488,7 @@ def _run(args: argparse.Namespace) -> int:
         "size": source_stat.st_size,
         "mtime_ns": source_stat.st_mtime_ns,
     }
+    _require_source_bound_words(words_data, source_before["sha256"])
     source_info, output_info = _probe(ffmpeg, source), _probe(ffmpeg, output)
     source_audio = next(s for s in source_info["streams"] if s["codec_type"] == "audio")
     out_audio = next(s for s in output_info["streams"] if s["codec_type"] == "audio")
@@ -912,6 +922,8 @@ def _run(args: argparse.Namespace) -> int:
             transcribed = json.loads(
                 (retranscribe / "words.json").read_text(encoding="utf-8")
             )
+            if transcribed.get("source_sha256") != _hash(output):
+                raise ValueError("retranscribed words.json is not bound to the output")
             wordlist = load_wordlist(args.wordlist, args.preset)
             matches = find_matches(
                 [str(x.get("text", "")) for x in transcribed["words"]], wordlist

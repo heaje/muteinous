@@ -859,16 +859,29 @@ def _restore_native_freeform_tags(
 def _append_nero_chapters(path: Path, chapters: list[dict[str, Any]]) -> None:
     if len(chapters) > 255:
         raise RuntimeError("Nero chapter atom supports at most 255 chapters")
-    data = path.read_bytes()
+    file_size = path.stat().st_size
     top: list[tuple[int, int, bytes]] = []
     offset = 0
-    while offset < len(data):
-        size, header, kind = _box(data, offset, len(data))
-        top.append((offset, size, kind))
-        offset += size
+    with path.open("rb") as source:
+        while offset < file_size:
+            source.seek(offset)
+            raw = source.read(16)
+            if len(raw) < 8:
+                raise RuntimeError("invalid MP4 box header")
+            size, kind, header = int.from_bytes(raw[:4], "big"), raw[4:8], 8
+            if size == 1:
+                if len(raw) < 16:
+                    raise RuntimeError("invalid extended MP4 box header")
+                size, header = int.from_bytes(raw[8:16], "big"), 16
+            elif size == 0:
+                size = file_size - offset
+            if size < header or offset + size > file_size:
+                raise RuntimeError("invalid MP4 box size")
+            top.append((offset, size, kind))
+            offset += size
     kinds = [kind for _, _, kind in top]
     if (
-        offset != len(data)
+        offset != file_size
         or not kinds
         or kinds[0] != b"ftyp"
         or kinds[-2:] != [b"mdat", b"moov"]
@@ -876,12 +889,15 @@ def _append_nero_chapters(path: Path, chapters: list[dict[str, Any]]) -> None:
     ):
         raise RuntimeError("MP4 mux layout is not ftyp, optional free, mdat, moov")
     moov_offset, moov_size, _ = top[-1]
-    moov_size, moov_header, _ = _box(data, moov_offset, len(data))
-    if moov_offset + moov_size != len(data) or moov_header != 8:
+    with path.open("rb") as source:
+        source.seek(moov_offset)
+        data = source.read(moov_size)
+    moov_size, moov_header, _ = _box(data, 0, len(data))
+    if moov_offset + moov_size != file_size or moov_header != 8:
         raise RuntimeError("MP4 moov must be a final 32-bit box")
     children: list[tuple[int, int, bytes]] = []
-    offset = moov_offset + moov_header
-    moov_end = moov_offset + moov_size
+    offset = moov_header
+    moov_end = moov_size
     while offset < moov_end:
         size, _header, kind = _box(data, offset, moov_end)
         children.append((offset, size, kind))
@@ -919,13 +935,24 @@ def _append_nero_chapters(path: Path, chapters: list[dict[str, Any]]) -> None:
         data = data[:moov_end] + new_udta + data[moov_end:]
     delta = len(chpl) if udta else len(new_udta)
     new_moov_size = moov_size + delta
-    data = (
-        data[:moov_offset]
-        + new_moov_size.to_bytes(4, "big")
-        + data[moov_offset + 4 : moov_end + delta]
-        + data[moov_end + delta :]
-    )
-    path.write_bytes(data)
+    if new_moov_size > 0xFFFFFFFF:
+        raise RuntimeError("MP4 moov exceeds 32-bit size limit")
+    patched_moov = new_moov_size.to_bytes(4, "big") + data[4:]
+    staged = path.with_name(path.name + ".chpl-stage")
+    try:
+        with path.open("rb") as source, staged.open("wb") as destination:
+            remaining = moov_offset
+            while remaining:
+                block = source.read(min(1024 * 1024, remaining))
+                if not block:
+                    raise RuntimeError("MP4 changed while appending chapters")
+                destination.write(block)
+                remaining -= len(block)
+            destination.write(patched_moov)
+            destination.flush()
+        staged.replace(path)
+    finally:
+        staged.unlink(missing_ok=True)
 
 
 def _json(path: Path, value: object) -> None:
@@ -970,8 +997,11 @@ def _run(args: argparse.Namespace) -> int:
     analysis = json.loads(words_path.read_text(encoding="utf-8"))
     metrics_path = words_path.with_name("metrics.json")
     analysis_metrics = json.loads(metrics_path.read_text(encoding="utf-8"))
-    metrics_source = analysis_metrics.get("source_before", {}).get("sha256")
-    if analysis.get("source_sha256") != source_hash and metrics_source != source_hash:
+    if not analysis.get("source_sha256"):
+        raise ValueError(
+            "words.json has no source_sha256; bind it with bind_legacy_words_json.py"
+        )
+    if analysis["source_sha256"] != source_hash:
         raise ValueError("words.json source sha256 does not match the book")
     unresolved = analysis_metrics.get("windows_unresolved", [])
     if not isinstance(unresolved, list) or unresolved:
@@ -1019,6 +1049,8 @@ def _run(args: argparse.Namespace) -> int:
     extra_transcripts: list[tuple[list[dict[str, Any]], list[Match]]] = []
     for extra_path in extra_paths:
         extra = json.loads(extra_path.read_text(encoding="utf-8"))
+        if extra.get("source_sha256") != source_hash:
+            raise ValueError(f"{extra_path} source sha256 does not match the book")
         extra_words = extra.get("words")
         if not isinstance(extra_words, list) or any(
             not isinstance(word, dict) for word in extra_words

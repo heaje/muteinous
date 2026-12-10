@@ -429,6 +429,7 @@ def _run_check(ffmpeg: Path) -> int:
         words_path.write_text(
             json.dumps(
                 {
+                    "source_sha256": censor._hash_file(source),
                     "duration_seconds": float(source_audio["duration"]),
                     "sample_rate": int(source_audio["sample_rate"]),
                     "channels": int(source_audio["channels"]),
@@ -445,6 +446,7 @@ def _run_check(ffmpeg: Path) -> int:
         extra_words_path.write_text(
             json.dumps(
                 {
+                    "source_sha256": censor._hash_file(source),
                     "duration_seconds": float(source_audio["duration"]),
                     "sample_rate": int(source_audio["sample_rate"]),
                     "channels": int(source_audio["channels"]),

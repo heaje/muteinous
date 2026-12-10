@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import argparse
 import copy
+import hashlib
 import json
 import subprocess
+import tracemalloc
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -169,6 +171,7 @@ include = ["profanity:*"]
     words_path.write_text(
         json.dumps(
             {
+                "source_sha256": censor._hash_file(book),
                 "duration_seconds": 1.0,
                 "sample_rate": 1000,
                 "channels": 1,
@@ -216,6 +219,7 @@ def _write_extra_words(
     path.write_text(
         json.dumps(
             {
+                "source_sha256": censor._hash_file(path.parent / "source" / "book.m4b"),
                 "duration_seconds": duration,
                 "sample_rate": sample_rate,
                 "channels": channels,
@@ -437,10 +441,6 @@ def test_refuses_stale_analysis_unresolved_windows_and_unaligned_target(
     data = json.loads(args.words_json.read_text(encoding="utf-8"))
     data["source_sha256"] = "stale"
     args.words_json.write_text(json.dumps(data), encoding="utf-8")
-    metrics_path = args.words_json.with_name("metrics.json")
-    metrics = json.loads(metrics_path.read_text(encoding="utf-8"))
-    metrics["source_before"]["sha256"] = "stale"
-    metrics_path.write_text(json.dumps(metrics), encoding="utf-8")
     with pytest.raises(ValueError, match="sha256"):
         censor._run(args)
 
@@ -465,6 +465,113 @@ def test_refuses_stale_analysis_unresolved_windows_and_unaligned_target(
     assert json.loads((args.out_dir / "edits.json").read_text())["regions"] == []
     assert "0" in (args.out_dir / "report.txt").read_text()
     assert capsys.readouterr().out
+
+
+def test_legacy_words_need_explicit_binding_and_bound_copy_is_accepted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from experiments.audiobook_filter.bind_legacy_words_json import bind
+
+    _install_fake_pipeline(monkeypatch)
+    args = _arguments(
+        tmp_path / "legacy", [{"text": "hell", "start_s": 0.2, "end_s": 0.4}]
+    )
+    data = json.loads(args.words_json.read_text(encoding="utf-8"))
+    data.pop("source_sha256")
+    args.words_json.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="bind_legacy_words_json.py"):
+        censor._run(args)
+    bound = args.words_json.with_name("bound-words.json")
+    bind(args.book, args.words_json, bound)
+    args.words_json = bound
+    args.dry_run = True
+    assert censor._run(args) == 0
+
+
+def test_extra_words_source_mismatch_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _install_fake_pipeline(monkeypatch)
+    args = _arguments(
+        tmp_path / "extra-mismatch", [{"text": "hell", "start_s": 0.2, "end_s": 0.4}]
+    )
+    args.dry_run = True
+    extra = tmp_path / "extra-mismatch" / "extra-mismatch.json"
+    _write_extra_words(extra, [{"text": "hell", "start_s": 0.3, "end_s": 0.4}])
+    extra_data = json.loads(extra.read_text(encoding="utf-8"))
+    extra_data["source_sha256"] = "not-the-source"
+    extra.write_text(json.dumps(extra_data), encoding="utf-8")
+    args.extra_words_json = [extra]
+    with pytest.raises(ValueError, match="source sha256"):
+        censor._run(args)
+
+
+def test_nero_chapter_append_has_expected_bytes(tmp_path: Path) -> None:
+    def atom(kind: bytes, payload: bytes) -> bytes:
+        return (len(payload) + 8).to_bytes(4, "big") + kind + payload
+
+    original = (
+        atom(b"ftyp", b"isom")
+        + atom(b"mdat", b"audio")
+        + atom(b"moov", atom(b"trak", b"track"))
+    )
+    path = tmp_path / "expected.mp4"
+    path.write_bytes(original)
+    chapter = {"start_time": 1.25, "tags": {"title": "Chapter"}}
+    entries = b"\x01\x00\x00\x00\x00\x00\x00\x00\x01"
+    entries += (12_500_000).to_bytes(8, "big") + b"\x07Chapter"
+    chpl = atom(b"chpl", entries)
+    old_expected = original[: -len(atom(b"moov", atom(b"trak", b"track")))] + atom(
+        b"moov", atom(b"trak", b"track") + atom(b"udta", chpl)
+    )
+    censor._append_nero_chapters(path, [chapter])
+    assert path.read_bytes() == old_expected
+
+
+def test_nero_chapter_append_memory_is_bounded_for_large_mdat(tmp_path: Path) -> None:
+    def atom(kind: bytes, payload: bytes) -> bytes:
+        return (len(payload) + 8).to_bytes(4, "big") + kind + payload
+
+    path = tmp_path / "large.mp4"
+    prefix = atom(b"ftyp", b"isom")
+    mdat_header = (300 * 1024 * 1024 + 8).to_bytes(4, "big") + b"mdat"
+    moov = atom(b"moov", atom(b"trak", b"track"))
+    with path.open("wb") as stream:
+        stream.write(prefix)
+        stream.write(mdat_header)
+        stream.seek(len(prefix) + len(mdat_header) + 300 * 1024 * 1024 - 1)
+        stream.write(b"\0")
+        stream.write(moov)
+    digest = hashlib.sha256()
+    with path.open("rb") as reader:
+        remaining = len(prefix) + len(mdat_header) + 300 * 1024 * 1024
+        while remaining:
+            block = reader.read(min(1024 * 1024, remaining))
+            digest.update(block)
+            remaining -= len(block)
+    tracemalloc.start()
+    censor._append_nero_chapters(
+        path, [{"start_time": 1.0, "tags": {"title": "Chapter"}}]
+    )
+    _current, peak = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+    assert peak < 32 * 1024 * 1024
+    after = hashlib.sha256()
+    with path.open("rb") as reader:
+        remaining = len(prefix) + len(mdat_header) + 300 * 1024 * 1024
+        while remaining:
+            block = reader.read(min(1024 * 1024, remaining))
+            after.update(block)
+            remaining -= len(block)
+    assert after.digest() == digest.digest()
+    with path.open("rb") as reader:
+        reader.seek(len(prefix) + len(mdat_header) + 300 * 1024 * 1024)
+        output_moov_size = int.from_bytes(reader.read(4), "big")
+        reader.seek(0, 2)
+        assert (
+            len(prefix) + len(mdat_header) + 300 * 1024 * 1024 + output_moov_size
+            == reader.tell()
+        )
 
 
 def test_path_boundaries_and_destination_no_overwrite(tmp_path: Path) -> None:

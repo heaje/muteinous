@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 from experiments.audiobook_filter.verify import (
+    _require_source_bound_words,
     compare_streams,
     masked_outside,
     render_stdout_summary,
@@ -22,6 +23,14 @@ def test_tag_mask_only_accepts_only_same_length_asterisk_masks() -> None:
     assert tag_mask_only("bad word", "*** word")
     assert not tag_mask_only("bad word", "***** word")
     assert not tag_mask_only("artist", "Artist")
+
+
+def test_verify_requires_words_json_source_binding() -> None:
+    _require_source_bound_words({"source_sha256": "source"}, "source")
+    with pytest.raises(ValueError, match="bind_legacy_words_json.py"):
+        _require_source_bound_words({}, "source")
+    with pytest.raises(ValueError, match="does not match"):
+        _require_source_bound_words({"source_sha256": "other"}, "source")
 
 
 def test_stdout_tag_validation_lists_mismatches_without_tag_values() -> None:

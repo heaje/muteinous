@@ -10,6 +10,7 @@ import platform
 import random
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
@@ -285,7 +286,8 @@ def _decode(
         str(channels),
         "pipe:1",
     ]
-    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    stderr_file = tempfile.TemporaryFile()
+    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=stderr_file)
     assert process.stdout is not None
     frame_bytes = channels * 2
     try:
@@ -294,15 +296,17 @@ def _decode(
             if not block:
                 break
             yield block
-        stderr = process.stderr.read() if process.stderr is not None else b""
         if process.wait() != 0:
+            stderr_file.seek(max(0, stderr_file.tell() - 65536))
+            stderr = stderr_file.read(65536)
             raise RuntimeError(
-                f"ffmpeg decode failed: {stderr[:200].decode('utf-8', errors='replace')}"
+                f"ffmpeg decode failed: {stderr.decode('utf-8', errors='replace')}"
             )
     finally:
         if process.poll() is None:
             process.kill()
             process.wait()
+        stderr_file.close()
 
 
 def _sequential_windows(
@@ -599,6 +603,7 @@ def _run(args: argparse.Namespace) -> int:
         "overlap_seconds": args.overlap_seconds,
         "seed": args.seed,
         "pipeline_signature": signature,
+        "source_sha256": before["sha256"],
         "models": plan.to_json_value()["models"],
         "windows": [
             {
