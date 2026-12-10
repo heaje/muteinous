@@ -82,11 +82,12 @@ authorization. Output must remain private.
 ASR mode recognizes audio and aligns its recognized words:
 
 ```powershell
-.venv\Scripts\python.exe benchmarks\speech_reference\run_hypotheses.py --models-root <installed-models> --manifest <private-root>\pilot\manifest.json --clips-dir <private-root>\pilot\clips --out <private-root>\pilot\asr --mode asr --threads 1 --workers 1
+.venv\Scripts\python.exe benchmarks\speech_reference\run_hypotheses.py --models-root <installed-models> --manifest <private-root>\pilot\manifest.json --clips-dir <private-root>\pilot\clips --annotations <private-root>\pilot\annotations --out <private-root>\pilot\asr --mode asr --threads 1 --workers 1
 ```
 
-Reference-aligned mode aligns the completed human reference transcript instead
-of recognizing audio; it requires the annotations directory:
+Both modes require `--annotations` containing completed English targets; the
+reference-aligned mode aligns the human reference transcript instead of
+recognizing audio:
 
 ```powershell
 .venv\Scripts\python.exe benchmarks\speech_reference\run_hypotheses.py --models-root <installed-models> --manifest <private-root>\pilot\manifest.json --clips-dir <private-root>\pilot\clips --annotations <private-root>\pilot\annotations --out <private-root>\pilot\reference-aligned --mode reference-aligned --threads 1 --workers 1
@@ -129,6 +130,9 @@ non-uncertain reference word is timed; clips otherwise increment
 states `no human timing reference annotated`. This optional report is not the
 primary timing-quality assessment.
 
+Use protocol revisions matching `^[A-Za-z0-9._+-]{1,64}$` for
+`--protocol-revision`.
+
 ### 5. Assess cut usability by listening
 
 After running `run_hypotheses.py`, prepare a private listening set outside the
@@ -138,10 +142,13 @@ parameters, both defaulting to zero. They are recorded in the private output;
 they are not margin recommendations. For ASR mode:
 
 ```powershell
-.venv\Scripts\python.exe benchmarks\speech_reference\listen_cuts.py prepare --manifest <private-root>\pilot\manifest.json --clips-dir <private-root>\pilot\clips --hypotheses <private-root>\pilot\asr\hypotheses.jsonl --mode asr --out <private-root>\pilot\asr\cuts --seed 1
+.venv\Scripts\python.exe benchmarks\speech_reference\listen_cuts.py prepare --manifest <private-root>\pilot\manifest.json --clips-dir <private-root>\pilot\clips --hypotheses <private-root>\pilot\asr\hypotheses.jsonl --annotations <private-root>\pilot\annotations --mode asr --out <private-root>\pilot\asr\cuts --seed 1
 ```
 
-For reference-aligned mode, supply the annotations and that run's hypotheses:
+Annotations are required in both modes and only completed English speech
+targets are eligible. `items.json` records the run ID, and prepare refuses to
+reuse a directory containing judgments, preventing stale judgments from being
+carried into a new run. For reference-aligned mode, use that run's hypotheses:
 
 ```powershell
 .venv\Scripts\python.exe benchmarks\speech_reference\listen_cuts.py prepare --manifest <private-root>\pilot\manifest.json --clips-dir <private-root>\pilot\clips --hypotheses <private-root>\pilot\reference-aligned\hypotheses.jsonl --annotations <private-root>\pilot\annotations --mode reference-aligned --out <private-root>\pilot\reference-aligned\cuts --seed 1
@@ -180,18 +187,20 @@ only complete annotations for English speech clips whose ASR-mode hypothesis
 was assessed `speech-recognized` or `no-speech-recognized`. Timing uses those
 eligible ASR records and reference-aligned records; reference-aligned records
 contribute timing only, not recognition metrics. Other outcomes—including
-`not-assessed`, `failed`, `stale-source`, `unreadable`, `silent`, and
-`gate-skipped`—are counted under `recognition_excluded` only when they are
+`not-assessed`, `failed`, `silent`, and `gate-skipped`—are counted under
+`recognition_excluded` only when they are
 complete English-speech clips in ASR mode that produced no recognition result;
 they are never silently counted as deletions. Non-speech, unsupported-language,
 and reference-aligned outcomes have their own counters. Check the excluded
 count to see how many English clips produced no recognition result. Non-speech
 and unsupported/mixed/unknown-language clips report clip and hypothesis-word
 counts (insertions), not WER. A zero reference-word denominator produces a
-null rate.
+null rate. Clips whose audio cannot be read are recorded as `failed`.
 
 Uncertain words are counted (total and number matched) and excluded from the
-WER denominator; they do not have a separate error rate. Timing is computed on
+WER denominator and proper-noun error rate; they do not have a separate error
+rate. Reference-aligned clips over the aligner's limit are `not-assessed` and
+reported in coverage, not as timing errors. Timing is computed on
 edit-matched reference words only: deleted, inserted, and substituted words
 are excluded from boundary metrics. Matched words with null hypothesis times
 use a fixed uniform fallback.
@@ -221,7 +230,7 @@ This is a single-annotator protocol with no retest. Optional manually entered
 word times, if collected, are report-only and provisional; listening judgments
 are also from one annotator. SAPI fixtures are not human reference.
 
-Run the 51 harness unit tests with:
+Run the 61 harness unit tests with:
 
 ```powershell
 .venv\Scripts\python.exe -m unittest discover -s benchmarks/speech_reference
@@ -233,9 +242,10 @@ The annotation JavaScript has no automated tests. The coordinator exercised it m
 
 The listening judging page was exercised in an embedded browser panel on
 synthetic tone clips only (item display, radio selection, Save and next, and
-summarize). Audio playback/looping, keyboard shortcuts, other browsers, and
-real audio are not verified. `prepare`, `judge`, and `summarize` have never been
-run on real data or real pipeline output.
+summarize). Playback replay/loop handling in both pages was fixed after review,
+but has not been exercised with real audio output. Keyboard shortcuts, other
+browsers, and real audio are not verified. `prepare`, `judge`, and `summarize`
+have never been run on real data or real pipeline output.
 
 For a browser panel that reroutes localhost through a preview proxy, the server's Host check (127.0.0.1:<port> or localhost:<port>) will reject proxied Host headers by design; use a normal browser at the printed URL.
 - `run_hypotheses.py` has never been run against real models or audio.

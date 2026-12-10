@@ -114,7 +114,7 @@ def create_server(items_dir: Path, port: int = 0) -> ThreadingHTTPServer:
             )
             if query_token and parsed.path != "/" and not supplied:
                 supplied = self.headers.get("X-Token", "")
-            if not secrets.compare_digest(supplied, token):
+            if not secrets.compare_digest(supplied.encode(), token.encode()):
                 self.send_error(403)
                 return False
             return True
@@ -268,6 +268,8 @@ def create_server(items_dir: Path, port: int = 0) -> ThreadingHTTPServer:
                     "note": value["note"],
                     "judged_at": datetime.now(timezone.utc).isoformat(),
                 }
+                if "run_id" in metadata:
+                    saved["run_id"] = metadata["run_id"]
                 temporary = judgments / f".{item_id}.{secrets.token_hex(8)}.tmp"
                 try:
                     temporary.write_text(
@@ -323,5 +325,5 @@ if __name__ == "__main__":
     try:
         sys.exit(main())
     except (OSError, ValueError) as error:
-        print(str(error), file=sys.stderr)
+        print(type(error).__name__, file=sys.stderr)
         sys.exit(2)

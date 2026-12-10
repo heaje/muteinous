@@ -286,6 +286,26 @@ class ScoreContracts(unittest.TestCase):
         self.assertEqual(result["counts"]["assessment_kinds"]["not-assessed"], 1)
         self.assertEqual(result["counts"]["bounded_output"], 0)
 
+    def test_proper_noun_error_rate_excludes_uncertain_words(self):
+        result = self.run_score(
+            {
+                "c0001": self.annotation(
+                    "c0001",
+                    [
+                        self.word(
+                            "uncertain-name",
+                            uncertain=True,
+                            alternatives=["uncertain name"],
+                        ),
+                        self.word("certain-name", alternatives=["certain name"]),
+                    ],
+                )
+            },
+            [self.hypothesis("c0001", [{"word": "wrong"}, {"word": "wrong"}])],
+        )
+        self.assertEqual(result["metrics"]["proper_noun_words"], 1)
+        self.assertEqual(result["metrics"]["proper_noun_error_rate"], 1)
+
     def test_missing_and_draft_counts_and_privacy_backstop(self):
         annotation = self.annotation("c0001", [self.word("one")])
         result = self.run_score(
@@ -476,10 +496,11 @@ class ScoreContracts(unittest.TestCase):
         self.assertEqual(silence["insertions"], 1)
         self.assertIsNone(silence["wer"])
 
-    def test_reference_aligned_mode_errors_are_excluded_from_summaries(self):
+    def test_reference_aligned_unassessed_and_failed_are_coverage_not_mode_errors(self):
         annotations = {
             "c0001": self.annotation("c0001", [self.word("timed")]),
             "c0002": self.annotation("c0002", [self.word("one"), self.word("two")]),
+            "c0003": self.annotation("c0003", [self.word("failed")]),
         }
         hypotheses = [
             self.hypothesis(
@@ -490,16 +511,47 @@ class ScoreContracts(unittest.TestCase):
                 [{"word": "one", "start": 0.1, "end": 0.2}],
                 mode="reference-aligned",
             ),
+            self.hypothesis("c0003", [], assessment="failed", mode="reference-aligned"),
         ]
         result = self.run_score(annotations, hypotheses)
         timing = result["metrics"]["timing"]["reference-aligned"]
-        self.assertEqual(timing["mode_error_clips"], 2)
+        self.assertEqual(timing["mode_error_clips"], 1)
         self.assertEqual(timing["words"], 0)
         self.assertIsNone(timing["unaligned_hypothesis_word_share"])
         self.assertEqual(timing["out_of_order_timed_words"], 0)
         self.assertEqual(result["metrics"]["wer"]["reference_words"], 0)
         self.assertEqual(result["counts"]["recognition_excluded"], {})
-        self.assertEqual(result["counts"]["reference_aligned_records"], 2)
+        self.assertEqual(result["counts"]["reference_aligned_records"], 3)
+        self.assertEqual(
+            result["counts"]["assessment_kinds_by_mode"]["reference-aligned"],
+            {"not-assessed": 1, "speech-recognized": 1, "failed": 1},
+        )
+
+    def test_empty_timing_section_reports_no_human_reference(self):
+        result = self.run_score({}, [])
+        self.assertEqual(
+            result["metrics"]["timing"]["status"],
+            "no human timing reference annotated",
+        )
+
+    def test_protocol_revision_rejects_invalid_free_text(self):
+        with self.assertRaises(SystemExit):
+            score.main(
+                [
+                    "--manifest",
+                    "x",
+                    "--annotations",
+                    "x",
+                    "--hypotheses",
+                    "x",
+                    "--label",
+                    "pilot",
+                    "--protocol-revision",
+                    "revision/with-path",
+                    "--out",
+                    str(self.root / "aggregate.json"),
+                ]
+            )
 
     def test_english_without_reference_times_keeps_wer_and_reports_timing_status(self):
         annotation = self.annotation(

@@ -5,6 +5,7 @@ import json
 import tempfile
 import threading
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 
 from judge import REPOSITORY, create_server
@@ -22,6 +23,7 @@ class JudgmentServerTests(unittest.TestCase):
             json.dumps(
                 {
                     "schema": 1,
+                    "run_id": "run-123",
                     "mode": "asr",
                     "head_ms": 0,
                     "tail_ms": 0,
@@ -94,6 +96,17 @@ class JudgmentServerTests(unittest.TestCase):
 
     def test_token_host_allowlist_audio_ids_and_private_listing(self):
         self.assertEqual(self.request("GET", "/api/items", token=False)[0], 403)
+        connection = http.client.HTTPConnection("127.0.0.1", self.server.server_port)
+        connection.request(
+            "GET",
+            "/api/items",
+            headers={
+                "Host": f"127.0.0.1:{self.server.server_port}",
+                "X-Token": "é",
+            },
+        )
+        self.assertEqual(connection.getresponse().status, 403)
+        connection.close()
         self.assertEqual(
             self.request("GET", "/api/items", host="attacker.test")[0], 403
         )
@@ -160,17 +173,37 @@ class JudgmentServerTests(unittest.TestCase):
             ],
             413,
         )
-        status, body = self.request("PUT", "/api/judgment/i0001", body=self.payload())
+        status, body = self.request(
+            "PUT",
+            "/api/judgment/i0001",
+            body=self.payload() | {"run_id": "client-run"},
+        )
         self.assertEqual(status, 200)
         saved = json.loads(body)
         self.assertEqual(saved["residue"], "start")
         self.assertEqual(saved["item_id"], "i0001")
-        self.assertNotEqual(saved["judged_at"], self.payload().get("judged_at"))
+        self.assertEqual(saved["run_id"], "run-123")
+        judged_at = datetime.fromisoformat(saved["judged_at"].replace("Z", "+00:00"))
+        self.assertIsNotNone(judged_at.tzinfo)
+        self.assertEqual(judged_at.utcoffset(), timezone.utc.utcoffset(judged_at))
         status, detail = self.request("GET", "/api/item/i0001")
         self.assertEqual(status, 200)
         self.assertEqual(json.loads(detail)["judgment"], saved)
         status, listing = self.request("GET", "/api/items")
         self.assertEqual(json.loads(listing)[0]["judged"], True)
+
+    def test_run_id_is_omitted_when_items_file_has_no_run_id(self):
+        items_path = self.root / "items.json"
+        metadata = json.loads(items_path.read_text(encoding="utf-8"))
+        del metadata["run_id"]
+        items_path.write_text(json.dumps(metadata), encoding="utf-8")
+        self.stop_server()
+        self.start_server()
+        status, body = self.request(
+            "PUT", "/api/judgment/i0001", body=self.payload() | {"run_id": "client-run"}
+        )
+        self.assertEqual(status, 200)
+        self.assertNotIn("run_id", json.loads(body))
 
     def test_resume_existing_judgment_on_new_server_instance(self):
         self.request("PUT", "/api/judgment/i0001", body=self.payload())

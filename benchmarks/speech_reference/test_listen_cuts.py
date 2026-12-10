@@ -141,13 +141,16 @@ class ListenCutsTests(unittest.TestCase):
             min_letters=3,
             limit_clips=None,
         )
+        values["annotations"] = options.pop(
+            "annotations", manifest.parent / "annotations"
+        )
         values.update(options)
         args = Namespace(**values)
         with contextlib.redirect_stdout(io.StringIO()):
             return listen_cuts.prepare(args)
 
     def test_pcm_widths_cuts_margins_and_original_copy(self) -> None:
-        for width in (2, 3):
+        for width in (1, 2, 3, 4):
             with self.subTest(width=width), tempfile.TemporaryDirectory() as temp:
                 root = Path(temp)
                 manifest, clips, hyp, _ = fixture(root, width)
@@ -187,7 +190,7 @@ class ListenCutsTests(unittest.TestCase):
                 for frame in range(first + 5, last - 5):
                     self.assertEqual(
                         raw[frame * 2 * width : (frame + 1) * 2 * width],
-                        b"\0" * (2 * width),
+                        (b"\x80" if width == 1 else b"\0") * (2 * width),
                     )
                 fade_start = max(0, first - 5)
                 self.assertNotEqual(
@@ -264,6 +267,8 @@ class ListenCutsTests(unittest.TestCase):
             with contextlib.redirect_stdout(output):
                 result = listen_cuts.prepare(args)
             self.assertEqual(result["mode"], "reference-aligned")
+            self.assertTrue(result["items"])
+            self.assertTrue(result["english_annotations"])
             self.assertNotIn("alpha", output.getvalue())
             self.assertNotIn("c0001", output.getvalue())
             self.assertNotIn(str(root), output.getvalue())
@@ -288,6 +293,34 @@ class ListenCutsTests(unittest.TestCase):
             )
             with self.assertRaises(ValueError):
                 listen_cuts.prepare(args)
+
+    def test_prepare_requires_annotations(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            manifest, clips, hyp, _ = fixture(root)
+            with self.assertRaisesRegex(ValueError, "--annotations is required"):
+                self.run_prepare(manifest, clips, hyp, root / "out", annotations=None)
+
+    def test_prepare_refuses_nonempty_judgments_directory(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            manifest, clips, hyp, _ = fixture(root)
+            judgments = root / "out" / "judgments"
+            judgments.mkdir(parents=True)
+            (judgments / "stale.json").write_text("{}", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "judgments directory"):
+                self.run_prepare(manifest, clips, hyp, root / "out")
+
+    def test_bad_frame_rate_is_skipped(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            manifest, clips, hyp, _ = fixture(root)
+            path = clips / "c0001.wav"
+            data = bytearray(path.read_bytes())
+            data[24:28] = b"\0\0\0\0"
+            path.write_bytes(data)
+            result = self.run_prepare(manifest, clips, hyp, root / "out")
+            self.assertEqual(result["items"], [])
 
     def test_summary_rates_partial_judging_and_privacy(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
@@ -316,6 +349,8 @@ class ListenCutsTests(unittest.TestCase):
                     {
                         "schema": 1,
                         "mode": "asr",
+                        "english_annotations": True,
+                        "run_id": "0123456789abcdef",
                         "head_ms": 0,
                         "tail_ms": 0,
                         "seed": 7,
@@ -328,6 +363,8 @@ class ListenCutsTests(unittest.TestCase):
                 ("none", "no"),
                 ("start", "before"),
                 ("none", "after"),
+                ("start", "no"),
+                ("none", "no"),
             ]
             (outdir / "judgments").mkdir()
             for index, (residue, damage) in enumerate(judgments, 1):
@@ -340,6 +377,7 @@ class ListenCutsTests(unittest.TestCase):
                             "neighbor_damage": damage,
                             "note": "private note",
                             "judged_at": "now",
+                            "run_id": "0123456789abcdef",
                         }
                     ),
                     encoding="utf-8",
@@ -355,15 +393,101 @@ class ListenCutsTests(unittest.TestCase):
                 aggregate = listen_cuts.summarize(args)
             self.assertEqual(
                 (aggregate["n_items"], aggregate["n_judged"], aggregate["n_unjudged"]),
-                (5, 3, 2),
+                (5, 5, 0),
             )
-            self.assertAlmostEqual(aggregate["overall"]["clean_cut_rate"], 1 / 3)
-            self.assertAlmostEqual(aggregate["overall"]["residual_rate"], 1 / 3)
-            self.assertAlmostEqual(aggregate["overall"]["neighbor_damage_rate"], 2 / 3)
-            self.assertTrue(aggregate["overall"]["small_n"])
+            self.assertAlmostEqual(aggregate["overall"]["clean_cut_rate"], 2 / 5)
+            self.assertAlmostEqual(aggregate["overall"]["residual_rate"], 2 / 5)
+            self.assertAlmostEqual(aggregate["overall"]["neighbor_damage_rate"], 2 / 5)
+            self.assertFalse(aggregate["overall"]["small_n"])
+            self.assertTrue(aggregate["clip_duration"]["<1"]["small_n"])
+            self.assertTrue(aggregate["english_annotations"])
+            self.assertEqual(
+                {
+                    key: aggregate["target_span_duration"][key]["n"]
+                    for key in ("<0.2", "0.2-0.5", ">=0.5")
+                },
+                {"<0.2": 2, "0.2-0.5": 2, ">=0.5": 1},
+            )
+            self.assertEqual(
+                {
+                    key: aggregate["clip_duration"][key]["n"]
+                    for key in ("<1", "1-3", "3-10", ">=10")
+                },
+                {"<1": 1, "1-3": 2, "3-10": 1, ">=10": 1},
+            )
             encoded = json.dumps(aggregate)
             for private in ("i0001", "c0001", "secretword", "private note"):
                 self.assertNotIn(private, encoded)
+            self.assertNotIn("run_id", encoded)
+
+    def test_summary_rejects_mismatched_judgment_run_id(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            outdir = root / "set"
+            outdir.mkdir()
+            (outdir / "items.json").write_text(
+                json.dumps(
+                    {
+                        "schema": 1,
+                        "mode": "asr",
+                        "head_ms": 0,
+                        "tail_ms": 0,
+                        "seed": 1,
+                        "run_id": "current",
+                        "items": [
+                            {
+                                "item_id": "i0001",
+                                "start": 0,
+                                "end": 1,
+                                "clip_duration": 2,
+                            }
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            judgments = outdir / "judgments"
+            judgments.mkdir()
+            (judgments / "i0001.json").write_text(
+                json.dumps(
+                    {
+                        "schema": 1,
+                        "item_id": "i0001",
+                        "residue": "none",
+                        "neighbor_damage": "no",
+                        "note": "",
+                        "judged_at": "now",
+                        "run_id": "stale",
+                    }
+                ),
+                encoding="utf-8",
+            )
+            args = Namespace(
+                items_dir=outdir,
+                out=root / "aggregate.json",
+                markdown=None,
+                label="pilot",
+                protocol_revision="rev",
+            )
+            with self.assertRaisesRegex(ValueError, "run_id"):
+                listen_cuts.summarize(args)
+
+    def test_bad_protocol_revision_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "items.json").write_text(
+                json.dumps({"schema": 1, "mode": "asr", "items": []}),
+                encoding="utf-8",
+            )
+            args = Namespace(
+                items_dir=root,
+                out=root / "aggregate.json",
+                markdown=None,
+                label="pilot",
+                protocol_revision="bad/revision",
+            )
+            with self.assertRaisesRegex(ValueError, "protocol revision"):
+                listen_cuts.summarize(args)
 
 
 if __name__ == "__main__":

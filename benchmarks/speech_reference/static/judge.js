@@ -4,6 +4,12 @@ const api = (path, options = {}) => fetch(path, {...options, headers: {...(optio
 const $ = id => document.getElementById(id);
 let items = [], at = 0, current = null, cutBuffer = null, originalBuffer = null;
 let context = null, last = null, source = null, saveQueue = Promise.resolve(), autosaveTimer = null;
+function stopPlayback() {
+  if (!source) return;
+  source.onended = null;
+  try { source.stop(); } catch {}
+  source = null;
+}
 const residues = ["none", "start", "end", "both", "most"];
 const damage = ["no", "before", "after", "both"];
 function message(text = "") { $("error").textContent = text; }
@@ -36,6 +42,7 @@ function save() {
 }
 async function play(which) {
   try {
+    stopPlayback();
     if (!context) context = new (window.AudioContext || window.webkitAudioContext)();
     await context.resume();
     let buffer = which === "cut" ? cutBuffer : originalBuffer;
@@ -45,11 +52,10 @@ async function play(which) {
       buffer = await context.decodeAudioData(await response.arrayBuffer());
       if (which === "cut") cutBuffer = buffer; else originalBuffer = buffer;
     }
-    if (source) { try { source.stop(); } catch {} }
     const player = context.createBufferSource();
     player.buffer = buffer;
     player.connect(context.destination);
-    player.onended = () => { if (last === which) play(which); };
+    player.onended = () => { if (source === player && last === which) play(which); };
     source = player;
     last = which;
     player.start();
@@ -59,6 +65,8 @@ async function play(which) {
 }
 async function load(index) {
   if (!items.length) return;
+  stopPlayback();
+  last = null;
   await saveQueue.catch(() => false);
   at = Math.max(0, Math.min(index, items.length - 1));
   current = null;

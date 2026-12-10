@@ -78,7 +78,7 @@ There is no second annotator and no retest: the maintainer chose neither in 2026
 
 1. **Pilot (~60 clips across strata):** test annotation spec, tooling, scorer, and held-out-set size. Run `run_hypotheses.py`, then use `listen_cuts.py prepare` to create private cut/original WAVs and `items.json`, `judge.py --items-dir ...` to record target-residue and neighbor-damage judgments, and `listen_cuts.py summarize` to produce privacy-preserving aggregates for chosen English targets in both ASR-transcript and reference-transcript alignment modes. `--head-ms` and `--tail-ms` are plain parameters (default 0), not recommendations; #124 owns margin choices. Pilot data is burned and not reused for held-out scoring. Pilot-labeled aggregates are reported separately.
 2. **Criteria freeze:** date and commit a revision of this document, including numeric gates, before inspecting held-out model output.
-3. **Held-out scoring and listening:** score once against the frozen criteria. After pipeline runs, use the implemented prepare, judgment, and summarize workflow on chosen English targets for both model-recognized transcripts and reference-transcript alignment. Record privately the exact protocol revision, model hashes, preparation identity (`numpy-kaiser-polyphase v2`), device, worker/thread settings, and configured cut margins.
+3. **Held-out scoring and listening:** score once against the frozen criteria. After pipeline runs, use the implemented prepare, judgment, and summarize workflow on chosen English targets for both model-recognized transcripts and reference-transcript alignment. Record privately the exact protocol revision, model hashes (recorded manually by the maintainer because `run.json` omits file hashes), preparation identity (`numpy-kaiser-polyphase v2`), device, worker/thread settings, and configured cut margins.
 4. **Publication:** publish aggregates only after maintainer approval. Describe failure examples by category only; do not publish transcripts, clip IDs, or paths.
 
 ## Metrics and decision rules
@@ -88,7 +88,10 @@ Report dimensions separately; never combine them into a composite.
 Recognition metrics (WER, exact-line rate, and fully-missed English lines) and
 ASR timing include only complete annotations for English speech clips whose
 ASR-mode hypothesis is assessed `speech-recognized` or
-`no-speech-recognized`. Reference-aligned hypotheses contribute to timing only.
+`no-speech-recognized`. Thus headline WER excludes English speech the gate
+skipped, returned silent, or failed (as documented); whether to add a
+sensitivity figure counting these clips is a maintainer decision before
+criteria freeze. Reference-aligned hypotheses contribute to timing only.
 `recognition_excluded` counts only complete English-speech clips in ASR mode
 that produced no recognition result; these are never silently counted as
 deletions. Non-speech, unsupported-language, and reference-aligned outcomes
@@ -96,6 +99,10 @@ have their own counters. Report how many English clips produced no recognition
 result. Non-speech and unsupported/mixed/unknown-language clips report clip and
 hypothesis-word counts (insertions), not WER. A zero reference-word denominator
 has a null rate.
+
+Uncertain words are excluded from the proper-noun error rate as well as the WER
+denominator. Reference-aligned clips over the aligner's limit are
+`not-assessed` and reported under coverage, not as timing errors.
 
 Optional word-boundary timing is computed only for clips where every
 non-uncertain reference word has a time, and on edit-matched reference words
@@ -150,6 +157,7 @@ The sampler, annotation tool, hypotheses runner, scorer, and cut-usability liste
 
 - The scorer and tooling have had one independent review round with fixes; a re-review is required before any real-data scoring. Thresholds remain TBD.
 - Confirm with the maintainer that replacing hand-placed boundaries with listening cut-usability judgments satisfies Issue #104, and confirm the deviation with #120 reviewers.
+- Decide before criteria freeze whether to report a sensitivity figure counting English speech excluded from headline WER because the gate skipped it or analysis returned silent/failed.
 - Exercise and qualify the implemented cut-usability listening workflow on synthetic fixtures before pilot use; agree target selection and configured margins with #124 (margins are parameters, not recommendations). Thresholds remain TBD.
 - Verify AlignBench release and exact terms before any use.
 - Confirm the privately authorized installed-title list.

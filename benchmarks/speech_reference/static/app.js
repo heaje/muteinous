@@ -2,7 +2,7 @@
 const token = new URLSearchParams(location.search).get("token");
 const api = (path, options={}) => fetch(path, {...options, headers:{...(options.headers||{}), "X-Token":token}});
 const $ = id => document.getElementById(id);
-let clips=[], at=0, annotation=null, audio=null, buffer=null, duration=0, playhead=0, selected=-1, zoom=1, viewStart=0, looping=false, dirty=false, timer=null, playingSource=null, editRevision=0, saveQueue=Promise.resolve(), switching=false;
+let clips=[], at=0, annotation=null, audio=null, buffer=null, audioContext=null, duration=0, playhead=0, selected=-1, zoom=1, viewStart=0, looping=false, dirty=false, timer=null, playingSource=null, editRevision=0, saveQueue=Promise.resolve(), switching=false;
 const canvas=$("wave"), ctx=canvas.getContext("2d");
 function msg(text=""){ $("error").textContent=text; }
 function changed(){editRevision++;dirty=true; $("saved").textContent="Unsaved changes";$("saveMessage").textContent="";clearTimeout(timer); timer=setTimeout(()=>save(),700);}
@@ -12,8 +12,8 @@ function timingToolsShown(){return $("showTimingTools").checked}
 function hasOneTimingEdge(word){return (word.start==null)!==(word.end==null)}
 function refreshMissingFlag(row,word){row?.classList.toggle("missing",timingToolsShown()&&hasOneTimingEdge(word))}
 async function loadClip(index){
- if(!clips.length||switching)return;
- switching=true;clearTimeout(timer);$("main").setAttribute("aria-busy","true");$("main").style.pointerEvents="none";
+  if(!clips.length||switching)return;
+  stopPlayback();switching=true;clearTimeout(timer);$("main").setAttribute("aria-busy","true");$("main").style.pointerEvents="none";
  try{
   // Finish all writes while the old index and annotation are still paired.
   await saveQueue.catch(()=>false);
@@ -24,7 +24,7 @@ async function loadClip(index){
   $("prev").disabled=at===0; $("next").disabled=at===clips.length-1;
   fill(); draw();
   const requestedClip=current().clip_id;
-  try{audio=await (await api(`/clips/${requestedClip}.wav`)).arrayBuffer(); buffer=await (new (window.AudioContext||window.webkitAudioContext)()).decodeAudioData(audio); duration=buffer.duration; draw();}
+   try{audio=await (await api(`/clips/${requestedClip}.wav`)).arrayBuffer(); if(!audioContext)audioContext=new (window.AudioContext||window.webkitAudioContext)(); buffer=await audioContext.decodeAudioData(audio); duration=buffer.duration; draw();}
   catch(e){duration=current().duration_seconds; msg("This clip could not be decoded. You can skip it and continue.");}
  }finally{switching=false;$("main").removeAttribute("aria-busy");$("main").style.pointerEvents="";}
 }
@@ -70,7 +70,8 @@ function renderSpans(){const box=$("spans");box.replaceChildren();annotation.ove
 function toggleSpeech(){const non=$("content").value==="non-speech";$("transcribing").style.opacity=non?".5":"1";$("transcript").disabled=$("makeRows").disabled=non;if(non){annotation.words=[];annotation.language=null;annotation.speaker_count=0;$("language").value="";$("speakers").value=0;renderRows();}}
 function draw(){const dpr=devicePixelRatio||1;canvas.width=canvas.clientWidth*dpr;canvas.height=canvas.clientHeight*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);const w=canvas.clientWidth,h=canvas.clientHeight;ctx.clearRect(0,0,w,h);if(!annotation)return;if(buffer){const data=buffer.getChannelData(0), visible=duration/zoom, start=viewStart, step=Math.max(1,Math.floor(data.length*w/visible/buffer.sampleRate));ctx.strokeStyle="#3987a8";ctx.beginPath();for(let x=0;x<w;x++){const t=start+x/w*visible, i=Math.floor(t*buffer.sampleRate);let lo=1,hi=-1;for(let j=i;j<Math.min(data.length,i+step);j++){lo=Math.min(lo,data[j]);hi=Math.max(hi,data[j]);}ctx.moveTo(x,h/2+lo*h*.44);ctx.lineTo(x,h/2+hi*h*.44);}ctx.stroke();ctx.fillStyle="#333";ctx.font="12px sans-serif";ctx.fillText(`${start.toFixed(2)} s`,4,14);ctx.fillText(`${Math.min(duration,start+visible).toFixed(2)} s`,w-60,14);}
   const xAt=t=>(t-viewStart)/(duration/zoom)*w;ctx.strokeStyle="#d33";ctx.beginPath();ctx.moveTo(xAt(playhead),0);ctx.lineTo(xAt(playhead),h);ctx.stroke();if(timingToolsShown())(annotation?.words||[]).forEach((word,i)=>{ctx.strokeStyle=i===selected?"#ee7d00":"#3658c7";for(const t of [word.start,word.end])if(t!=null){ctx.beginPath();ctx.moveTo(xAt(t),22);ctx.lineTo(xAt(t),h);ctx.stroke();}});}
-function playRange(start=0,end=duration){if(!buffer)return;const ac=new (window.AudioContext||window.webkitAudioContext)();const src=ac.createBufferSource();src.buffer=buffer;src.connect(ac.destination);src.start(0,start,Math.max(.01,end-start));playingSource=src;src.onended=()=>{if(looping&&end>start)playRange(start,end);else playingSource=null;};}
+function stopPlayback(){if(!playingSource)return;playingSource.onended=null;try{playingSource.stop();}catch{}playingSource=null;}
+function playRange(start=0,end=duration){if(!buffer)return;stopPlayback();const src=audioContext.createBufferSource();src.buffer=buffer;src.connect(audioContext.destination);src.start(0,start,Math.max(.01,end-start));playingSource=src;src.onended=()=>{if(playingSource!==src)return;playingSource=null;if(looping&&end>start)playRange(start,end);};}
 function flushLiveValues(){
  annotation.content=$("content").value;
  annotation.language=annotation.content==="non-speech"?null:$("language").value||null;
@@ -140,7 +141,7 @@ function save(requestedStatus){
  });
  saveQueue=operation;return operation;
 }
-$("play").onclick=()=>playingSource?playingSource.stop():playRange();$("selection").onclick=()=>{const w=annotation.words[selected];if(w?.start!=null&&w?.end!=null)playRange(w.start,w.end);};$("loop").onclick=()=>{looping=!looping;$("loop").textContent=`Loop selection: ${looping?"on":"off"}`;};
+$("play").onclick=()=>playingSource?stopPlayback():playRange();$("selection").onclick=()=>{const w=annotation.words[selected];if(w?.start!=null&&w?.end!=null)playRange(w.start,w.end);};$("loop").onclick=()=>{looping=!looping;$("loop").textContent=`Loop selection: ${looping?"on":"off"}`;};
 // Drag handlers keep using the index, not a word object that may have been replaced by autosave.
 $("zoomIn").onclick=()=>{zoom=Math.min(20,zoom*1.5);draw();};$("zoomOut").onclick=()=>{zoom=Math.max(1,zoom/1.5);viewStart=0;draw();};canvas.onwheel=e=>{e.preventDefault();viewStart=Math.max(0,Math.min(duration-duration/zoom,viewStart+e.deltaY/500));draw();};let dragging=null;canvas.onpointerdown=e=>{const t=viewStart+(e.offsetX/canvas.clientWidth)*(duration/zoom), tolerance=duration/zoom*.015;let nearest=null,dist=Infinity;if(timingToolsShown())(annotation.words||[]).forEach((w,i)=>["start","end"].forEach(edge=>{if(w[edge]!=null&&Math.abs(w[edge]-t)<dist){nearest={i,edge};dist=Math.abs(w[edge]-t);}}));if(nearest&&dist<tolerance){dragging=nearest;selected=nearest.i;canvas.setPointerCapture(e.pointerId);draw();}else{playhead=t;draw();}};canvas.onpointermove=e=>{if(dragging&&timingToolsShown()){const t=Math.max(0,Math.min(duration,viewStart+(e.offsetX/canvas.clientWidth)*(duration/zoom))),word=annotation.words[dragging.i];word[dragging.edge]=t;const row=$("words").querySelector(`[data-word-index="${dragging.i}"]`),fields=row?.querySelectorAll(".timing-tools .time-input");if(fields)fields[dragging.edge==="start"?0:1].value=t;refreshMissingFlag(row,word);changed();draw();}};canvas.onpointerup=()=>{dragging=null;};
 function splitTranscript(){

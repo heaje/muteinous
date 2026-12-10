@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import math
 import os
 import random
 import re
-import shutil
+import secrets
 import sys
 import tempfile
 import wave
@@ -56,20 +57,26 @@ def _atomic_json(path: Path, value: Any) -> None:
             os.unlink(temporary)
 
 
-def _pcm(path: Path) -> tuple[bytes, int, int, int, int]:
-    with wave.open(str(path), "rb") as source:
+def _pcm_data(data: bytes) -> tuple[bytes, int, int, int, int]:
+    with wave.open(io.BytesIO(data), "rb") as source:
         channels, rate, width, frames = (
             source.getnchannels(),
             source.getframerate(),
             source.getsampwidth(),
             source.getnframes(),
         )
+        if rate <= 0:
+            raise ValueError("invalid WAV frame rate")
         if source.getcomptype() != "NONE" or width not in _WIDTHS:
             raise ValueError("unsupported WAV format")
         data = source.readframes(frames)
         if len(data) != frames * channels * width:
             raise ValueError("truncated WAV")
     return data, channels, rate, width, frames
+
+
+def _pcm(path: Path) -> tuple[bytes, int, int, int, int]:
+    return _pcm_data(path.read_bytes())
 
 
 def _decode(sample: bytes, width: int) -> int:
@@ -98,47 +105,72 @@ def _cut_wav(
     tail_ms: int,
 ) -> tuple[float, float, float]:
     raw, channels, rate, width, frames = _pcm(source)
+    return _write_cut(
+        raw, channels, rate, width, frames, destination, start, end, head_ms, tail_ms
+    )
+
+
+def _write_cut(
+    raw: bytes,
+    channels: int,
+    rate: int,
+    width: int,
+    frames: int,
+    destination: Path,
+    start: float,
+    end: float,
+    head_ms: int,
+    tail_ms: int,
+) -> tuple[float, float, float]:
     duration = frames / rate
     cut_start = max(0.0, start - head_ms / 1000)
     cut_end = min(duration, end + tail_ms / 1000)
     first = max(0, min(frames, round(cut_start * rate)))
     last = max(first, min(frames, round(cut_end * rate)))
-    samples = [raw[i : i + width] for i in range(0, len(raw), width)]
-    frame_samples = channels
+    samples = bytearray(raw)
     fade = round(rate * 0.005)
     # The five-ms ramps are outside the silenced interval; the interval itself
     # is exactly zero and unaffected audio is byte-identical.
     for frame in range(first, last):
-        for channel in range(channels):
-            samples[frame * frame_samples + channel] = (
-                b"\x80" if width == 1 else b"\0" * width
-            )
+        start_byte = frame * channels * width
+        samples[start_byte : start_byte + channels * width] = (
+            b"\x80" * channels if width == 1 else b"\0" * (channels * width)
+        )
     for frame in range(max(0, first - fade), first):
         gain = (frame - max(0, first - fade)) / max(1, min(fade, first))
         for channel in range(channels):
-            i = frame * channels + channel
-            samples[i] = _encode(round(_decode(samples[i], width) * gain), width)
+            i = (frame * channels + channel) * width
+            samples[i : i + width] = _encode(
+                round(_decode(samples[i : i + width], width) * gain), width
+            )
     for frame in range(last, min(frames, last + fade)):
         gain = (frame - last) / max(1, min(fade, frames - last))
         for channel in range(channels):
-            i = frame * channels + channel
-            samples[i] = _encode(round(_decode(samples[i], width) * gain), width)
+            i = (frame * channels + channel) * width
+            samples[i : i + width] = _encode(
+                round(_decode(samples[i : i + width], width) * gain), width
+            )
     destination.parent.mkdir(parents=True, exist_ok=True)
     with wave.open(str(destination), "wb") as output:
         output.setnchannels(channels)
         output.setsampwidth(width)
         output.setframerate(rate)
-        output.writeframes(b"".join(samples))
+        output.writeframes(samples)
     return cut_start, cut_end, duration
 
 
 def prepare(args: argparse.Namespace) -> dict[str, Any]:
     output = args.out.resolve()
     clips_dir = args.clips_dir.resolve()
+    if args.annotations is None:
+        raise ValueError("--annotations is required")
     if _inside(output, _REPO_ROOT) or _inside(output, clips_dir):
         raise ValueError("output must resolve outside repository and clips")
     if (output / "items.json").exists():
         raise ValueError("items.json already exists")
+    judgments_dir = output / "judgments"
+    if judgments_dir.is_dir() and any(judgments_dir.iterdir()):
+        raise ValueError("judgments directory is not empty")
     if (
         args.targets_per_clip < 0
         or args.min_letters < 0
@@ -163,6 +195,7 @@ def prepare(args: argparse.Namespace) -> dict[str, Any]:
                 hypotheses[cid] = record
     rng = random.Random(args.seed)
     selected: list[dict[str, Any]] = []
+    audio_by_clip: dict[str, tuple[bytes, bytes, int, int, int, int]] = {}
     eligible_total = 0
     skipped: Counter[str] = Counter()
     for clip in clips:
@@ -173,8 +206,9 @@ def prepare(args: argparse.Namespace) -> dict[str, Any]:
             continue
         try:
             source = clips_dir / f"{cid}.wav"
-            _, _, _, _, frames = _pcm(source)
-            duration = frames / _pcm(source)[2]
+            original = source.read_bytes()
+            raw, channels, rate, width, frames = _pcm_data(original)
+            duration = frames / rate
         except OSError, ValueError, wave.Error:
             skipped["unreadable clip"] += 1
             continue
@@ -231,6 +265,8 @@ def prepare(args: argparse.Namespace) -> dict[str, Any]:
         rng.shuffle(choices)
         choices = choices[: args.targets_per_clip]
         choices.sort(key=lambda item: item[2])
+        if choices:
+            audio_by_clip[cid] = (original, raw, channels, rate, width, frames)
         for index, text, start, end in choices:
             selected.append(
                 {
@@ -240,7 +276,6 @@ def prepare(args: argparse.Namespace) -> dict[str, Any]:
                     "start": start,
                     "end": end,
                     "clip_duration": duration,
-                    "source": clips_dir / f"{cid}.wav",
                 }
             )
     rng.shuffle(selected)
@@ -249,15 +284,20 @@ def prepare(args: argparse.Namespace) -> dict[str, Any]:
     items = []
     for number, target in enumerate(selected, 1):
         item_id = f"i{number:04d}"
-        cut_start, cut_end, duration = _cut_wav(
-            target["source"],
+        original, raw, channels, rate, width, frames = audio_by_clip[target["clip_id"]]
+        cut_start, cut_end, duration = _write_cut(
+            raw,
+            channels,
+            rate,
+            width,
+            frames,
             output / "audio" / f"{item_id}_cut.wav",
             target["start"],
             target["end"],
             args.head_ms,
             args.tail_ms,
         )
-        shutil.copyfile(target["source"], output / "audio" / f"{item_id}_orig.wav")
+        (output / "audio" / f"{item_id}_orig.wav").write_bytes(original)
         items.append(
             {
                 "item_id": item_id,
@@ -278,6 +318,8 @@ def prepare(args: argparse.Namespace) -> dict[str, Any]:
         "tail_ms": args.tail_ms,
         "seed": args.seed,
         "min_letters": args.min_letters,
+        "english_annotations": True,
+        "run_id": secrets.token_hex(8),
         "items": items,
     }
     _atomic_json(output / "items.json", result)
@@ -328,6 +370,8 @@ def _bucket(value: float, boundaries: tuple[float, ...], names: tuple[str, ...])
 
 
 def summarize(args: argparse.Namespace) -> dict[str, Any]:
+    if not re.fullmatch(r"[A-Za-z0-9._+-]{1,64}", args.protocol_revision):
+        raise ValueError("invalid protocol revision")
     output_paths = [args.out] + ([args.markdown] if args.markdown else [])
     if any(_inside(path, _REPO_ROOT) for path in output_paths):
         raise ValueError("aggregate outputs must resolve outside repository")
@@ -337,6 +381,7 @@ def summarize(args: argparse.Namespace) -> dict[str, Any]:
         "reference-aligned",
     }:
         raise ValueError("invalid items file")
+    run_id = items_file.get("run_id")
     items = items_file.get("items")
     if not isinstance(items, list):
         raise ValueError("invalid items")
@@ -354,6 +399,9 @@ def summarize(args: argparse.Namespace) -> dict[str, Any]:
     directory = args.items_dir / "judgments"
     for path in directory.glob("*.json") if directory.exists() else ():
         judgment = _json(path)
+        judgment_run_id = judgment.get("run_id")
+        if judgment_run_id is not None and judgment_run_id != run_id:
+            raise ValueError("judgment run_id does not match items")
         item_id = judgment.get("item_id")
         if item_id not in by_id or item_id in judgments or path.stem != item_id:
             raise ValueError("unknown or duplicate judgment id")
@@ -390,6 +438,7 @@ def summarize(args: argparse.Namespace) -> dict[str, Any]:
         "n_judged": len(pairs),
         "n_unjudged": len(items) - len(pairs),
         "mode": items_file["mode"],
+        "english_annotations": items_file.get("english_annotations") is True,
         "head_ms": items_file["head_ms"],
         "tail_ms": items_file["tail_ms"],
         "seed": items_file["seed"],
@@ -463,7 +512,7 @@ def main(argv: list[str] | None = None) -> int:
     prep.add_argument("--manifest", required=True, type=Path)
     prep.add_argument("--clips-dir", required=True, type=Path)
     prep.add_argument("--hypotheses", required=True, type=Path)
-    prep.add_argument("--annotations", type=Path)
+    prep.add_argument("--annotations", required=True, type=Path)
     prep.add_argument("--mode", required=True, choices=("asr", "reference-aligned"))
     prep.add_argument("--out", required=True, type=Path)
     prep.add_argument("--targets-per-clip", type=int, default=2)
@@ -483,7 +532,8 @@ def main(argv: list[str] | None = None) -> int:
         prepare(args) if args.command == "prepare" else summarize(args)
         return 0
     except (OSError, ValueError, wave.Error, json.JSONDecodeError) as error:
-        print(f"listen cuts failed: {type(error).__name__}", file=sys.stderr)
+        detail = str(error) if isinstance(error, ValueError) else type(error).__name__
+        print(f"listen cuts failed: {detail}", file=sys.stderr)
         return 2
 
 

@@ -87,6 +87,17 @@ class AnnotationServerTests(unittest.TestCase):
             "/api/clips",
             headers={
                 "Host": f"127.0.0.1:{self.server.server_port}",
+                "X-Token": "é",
+            },
+        )
+        self.assertEqual(connection.getresponse().status, 403)
+        connection.close()
+        connection = http.client.HTTPConnection("127.0.0.1", self.server.server_port)
+        connection.request(
+            "GET",
+            "/api/clips",
+            headers={
+                "Host": f"127.0.0.1:{self.server.server_port}",
                 "X-Token": "incorrect-token",
             },
         )
@@ -189,6 +200,32 @@ class AnnotationServerTests(unittest.TestCase):
         self.assertEqual(status, 400)
         self.assertIn(b"incomplete speech annotation", body)
         self.assertFalse((self.annotations / "c0001.json").exists())
+
+    def test_invalid_existing_annotation_is_preserved_before_replacement(self):
+        destination = self.annotations / "c0001.json"
+        destination.write_text('{"not":"an annotation"}', encoding="utf-8")
+        payload = {
+            "schema": 1,
+            "clip_id": "c0001",
+            "status": "draft",
+            "content": "speech",
+            "language": "english",
+            "non_speech_kind": None,
+            "speaker_count": 1,
+            "overlap": False,
+            "overlap_spans": [],
+            "quality_note": "",
+            "words": [],
+            "annotated_at": "client-value",
+        }
+        status, _ = self.request("PUT", "/api/annotation/c0001", body=payload)
+        self.assertEqual(status, 200)
+        self.assertTrue(destination.exists())
+        archived = list(self.annotations.glob("c0001.invalid-*.json"))
+        self.assertEqual(len(archived), 1)
+        self.assertEqual(
+            archived[0].read_text(encoding="utf-8"), '{"not":"an annotation"}'
+        )
 
     def test_annotations_inside_repository_are_refused(self):
         with self.assertRaisesRegex(ValueError, "outside the repository"):

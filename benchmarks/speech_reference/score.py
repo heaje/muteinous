@@ -48,6 +48,7 @@ RUN_FIELDS = (
 FREE_TEXT_FIELDS = frozenset(
     {"label", "protocol_revision", "platform", "preparation_identity"}
 )
+FREE_TEXT_RE = re.compile(r"^[A-Za-z0-9._+-]{1,64}$")
 
 
 def tokens(text: str) -> list[str]:
@@ -169,7 +170,7 @@ def _summary(
             timed.append((ri, hi, float(h["start"]), float(h["end"])))
     unplaced = 0
     # Interpolate contiguous matched words with absent timestamps between the
-    # nearest placed matched neighbours, using clip edges when absent.
+    # neighbouring matched reference words' boundaries, using clip edges when absent.
     if pairs:
         ordered = [(ri, hi) for ri, hi in pairs]
         idx = 0
@@ -371,8 +372,10 @@ def score(
     # Annotation-complete clips are the scored universe; missing hypotheses
     # are covered explicitly, and only available hypotheses contribute metrics.
     scored_ids = {clip["clip_id"] for clip, _, _ in scored}
+    assessment_kinds_by_mode: dict[str, Counter[str]] = defaultdict(Counter)
     for _, ann, hyp in scored:
         counts["assessment:" + str(hyp["assessment_kind"])] += 1
+        assessment_kinds_by_mode[hyp["mode"]][hyp["assessment_kind"]] += 1
         counts["bounded_output"] += bool(hyp["bounded_output"])
     wer_counts = Counter()
     uncertain_count = uncertain_matched = exact = fully_missed = 0
@@ -487,7 +490,7 @@ def score(
         if recognition_eligible:
             paired_by_ref = dict(pairs)
             for i, r in enumerate(ref):
-                if r["has_alternatives"]:
+                if r["has_alternatives"] and not r["uncertain"]:
                     proper_words += 1
                     proper_errors += int(
                         i not in paired_by_ref
@@ -536,6 +539,8 @@ def score(
                     }
                 )
         elif english_speech and hyp["mode"] == "reference-aligned":
+            if hyp["assessment_kind"] in {"not-assessed", "failed"}:
+                continue
             if len(ref) == len(hs):
                 timing_pairs = [
                     (i, hs[i]["_original_index"])
@@ -708,6 +713,12 @@ def score(
         timing_out[mode]["unplaced_share"] = (
             unplaced_words / matched_words if matched_words else None
         )
+    if not any(
+        entry.get("timing_eligible", True) and not entry["mode_error"]
+        for entries in timing.values()
+        for entry in entries
+    ):
+        timing_out["status"] = "no human timing reference annotated"
     determinism = None
     if hypotheses_b:
         second = {}
@@ -749,6 +760,9 @@ def score(
                 k.removeprefix("assessment:"): v
                 for k, v in counts.items()
                 if k.startswith("assessment:")
+            },
+            "assessment_kinds_by_mode": {
+                mode: dict(kinds) for mode, kinds in assessment_kinds_by_mode.items()
             },
             "recognition_excluded": dict(recognition_excluded),
             "non_speech_records": non_speech_records,
@@ -826,6 +840,11 @@ def _privacy_check(value: Any, key: str = "") -> None:
             raise ValueError("privacy backstop rejected aggregate string")
 
 
+def _validate_free_text(value: str, name: str) -> None:
+    if not FREE_TEXT_RE.fullmatch(value):
+        raise ValueError(f"{name} must match [A-Za-z0-9._+-]{{1,64}}")
+
+
 def _repository_root() -> Path:
     try:
         result = subprocess.run(
@@ -859,6 +878,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--markdown", type=Path)
     parser.add_argument("--hypotheses-b", type=Path)
     args = parser.parse_args(argv)
+    for name in ("label", "protocol_revision"):
+        try:
+            _validate_free_text(getattr(args, name), name.replace("_", "-"))
+        except ValueError as error:
+            parser.error(str(error))
     roots = {_repository_root(), Path(__file__).resolve().parents[2]}
     outputs = [args.out] + ([args.markdown] if args.markdown else [])
     if any(_inside(path, root) for path in outputs for root in roots):
@@ -868,6 +892,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.run_json:
         raw = json.loads(args.run_json.read_text(encoding="utf-8"))
         run_meta = {key: raw[key] for key in RUN_FIELDS if key in raw}
+        for name in ("platform", "preparation_identity"):
+            value = run_meta.get(name)
+            if isinstance(value, str):
+                try:
+                    _validate_free_text(value, name.replace("_", "-"))
+                except ValueError as error:
+                    parser.error(str(error))
     aggregate = score(
         manifest,
         args.annotations,

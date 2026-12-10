@@ -84,7 +84,7 @@ def create_server(
             )
             if query_token and parsed.path != "/" and not supplied:
                 supplied = self.headers.get("X-Token", "")
-            if not secrets.compare_digest(supplied, token):
+            if not secrets.compare_digest(supplied.encode(), token.encode()):
                 self.send_error(403)
                 return False
             return True
@@ -222,6 +222,17 @@ def create_server(
                 validate_annotation(
                     obj, item["duration_seconds"], require_complete=status == "complete"
                 )
+                existing = destination / f"{clip_id}.json"
+                if existing.exists():
+                    try:
+                        load_annotation(existing, item["duration_seconds"])
+                    except ValueError:
+                        timestamp = datetime.now(timezone.utc).strftime(
+                            "%Y%m%dT%H%M%S%fZ"
+                        )
+                        existing.rename(
+                            destination / f"{clip_id}.invalid-{timestamp}.json"
+                        )
                 write_annotation_atomic(destination, obj)
             except (ValueError, UnicodeError, json.JSONDecodeError) as error:
                 self.json_reply(400, {"error": str(error)})
@@ -281,5 +292,5 @@ if __name__ == "__main__":
     try:
         sys.exit(main())
     except (OSError, ValueError) as error:
-        print(str(error), file=sys.stderr)
+        print(type(error).__name__, file=sys.stderr)
         sys.exit(2)
