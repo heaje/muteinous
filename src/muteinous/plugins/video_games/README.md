@@ -13,7 +13,7 @@ Today, this package implements installation discovery, a small optional file-for
 | GOG | Implemented | Not yet | Not yet |
 | Manually selected folder | Implemented | Implemented | Implemented |
 
-The table describes implemented discovery methods, not verified game compatibility. Automatic discovery has simulated-launcher coverage. During [#79's limited real Windows validation](../../../../docs/wav-scanning.md#real-installation-validation-2026-11-30-local-only), discovery matched four maintainer-confirmed original roots in one Steam library to launcher records (0.02 s). Broader Steam, Epic/GOG, actual registry-key and probe validation remain open ([#103](https://github.com/heaje/muteinous/issues/103)).
+The table describes implemented discovery methods, not verified game compatibility. Automatic discovery has simulated-launcher coverage. During [#79's limited real Windows validation](../../../../docs/wav-scanning.md#real-installation-validation-2026-11-30-local-only), discovery matched four maintainer-confirmed original roots in one Steam library to launcher records (0.02 s). A later read-only validation on one Windows machine (2026-12-09, [#103 evidence](https://github.com/heaje/muteinous/issues/103#issuecomment-7574858101)) found Steam (43), GOG (2) and, after the current-launcher support in [#137](https://github.com/heaje/muteinous/issues/137), Epic (2) candidates from actual registry and launcher records with no issues. Other machines, launcher versions and layouts remain unverified; UNC and network-path handling is tracked in [#139](https://github.com/heaje/muteinous/issues/139).
 
 Manual folder selection works without a launcher, so users can locate games that automatic discovery misses.
 
