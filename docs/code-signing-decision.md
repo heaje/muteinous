@@ -1,6 +1,6 @@
 # Windows code signing: decision brief
 
-Status: **maintainer answers to the eight questions are recorded below (2026-12-10 UTC chat form); no decision-log entry has been written or adopted.** Prepared for [#141](https://github.com/heaje/muteinous/issues/141). Sources were read on 2026-12-10 and are listed with a verified/unverified flag in [Sources](#sources). Packaging tool, installer builder, Python runtime and VC++ prerequisite comparisons (including each tool's signing *capabilities*) belong to [#140](https://github.com/heaje/muteinous/issues/140); this brief does not duplicate them; the per-tool comparison is in [Windows packaging research](windows-packaging-research.md).
+Status: **maintainer answers to the eight questions are recorded below (2026-12-10 UTC chat form) and recorded for review as the [2026-12-10 decision-log amendment](architecture/decisions.md#amendment-2026-12-10-windows-code-signing-route-141).** Prepared for [#141](https://github.com/heaje/muteinous/issues/141). Sources were read on 2026-12-10 and are listed with a verified/unverified flag in [Sources](#sources). Packaging tool, installer builder, Python runtime and VC++ prerequisite comparisons (including each tool's signing *capabilities*) belong to [#140](https://github.com/heaje/muteinous/issues/140); this brief does not duplicate them; the per-tool comparison is in [Windows packaging research](windows-packaging-research.md).
 
 ## Limits
 
@@ -148,7 +148,7 @@ What would change this: a requirement that stable releases be signed (then pay f
 7. How much risk is acceptable that SignPath later requires signed third-party DLLs, given the unsigned sherpa-onnx, OpenBLAS, blake3 and protobuf binaries (U5, U7, U12)?
 8. Do you want to wait for #140 outcomes before recording any decision, or record the route now and the workflow amendment later?
 
-## Maintainer answers (chat form, 2026-12-10 UTC; not a decision-log entry)
+## Maintainer answers (chat form, 2026-12-10 UTC)
 
 | # | Answer | Implication recorded here |
 | --- | --- | --- |
@@ -159,9 +159,9 @@ What would change this: a requirement that stable releases be signed (then pay f
 | 5 | Not authorized yet; revisit after an unsigned installer release exists | No application or inquiry to SignPath may be made now |
 | 6 | Worth evaluating the Microsoft Store/MSIX channel (needs a D166 amendment) | Not researched in this brief. It would need its own evaluation, and any adoption a D166 amendment; no work is started by this answer |
 | 7 | Accept the risk that SignPath later requires signed third-party DLLs; fall back then | Fallback is answer 2 (unsigned), not a paid route |
-| 8 | Record the route now; amend D166 and the workflow later | A decision-log entry and the D166/workflow amendment have not been written. The draft record below reflects these answers and awaits the maintainer's go-ahead to be placed in the decision log |
+| 8 | Record the route now; amend D166 and the workflow later | The route is recorded as the 2026-12-10 amendment in the decision log, pending maintainer review of its PR. Workflow changes are not written |
 
-## Draft decision record (not adopted; wording for the maintainer to edit)
+## Draft decision record (superseded by the decision-log amendment; kept for history)
 
 > **Draft decision: Windows code signing route (number assigned on adoption).** The first Windows release, including stable, may ship unsigned and is labeled as such; the SHA-256 checksums are the integrity evidence, and release notes explain the SmartScreen and Smart App Control behavior. The maintainer's intended route for later signed releases is SignPath Foundation (publisher shown: SignPath Foundation), pursued only after an unsigned installer release exists and only with separate explicit authorization to apply or inquire; no paid route is adopted, and if SignPath declines or later requires signed third-party binaries, releases stay unsigned. Only first-party binaries would be signed; third-party binaries are left unmodified. Signing, if adopted, happens in CI after the installer build and before the draft release is created, is approved by a human, and does not replace the D166 human publication gate. Checksums are computed over signed artifacts. Signing is orthogonal to license, notice and provenance obligations (U5–U15). A signed artifact remains subject to the release-time verification in docs/licensing.md: unresolved obligations for that artifact still block redistribution. Adopting this requires amending D166 and the release workflow; no purchase, application, inquiry or signing is authorized by this record. Open: whether SignPath accepts a one-person team, and whether to evaluate a Microsoft Store/MSIX channel.
 
