@@ -184,6 +184,38 @@ def validate_report(
         ):
             problems.append(f"{ident}: invalid T4 category")
         expected = row.get("expected")
+        if family in ("T1", "T4", "T5", "T8") and (
+            family != "T1" or expected == "match"
+        ):
+            if row.get("tier") is None:
+                problems.append(f"{ident}: {family} positive requires non-null tier")
+            if not isinstance(objectionable, list) or not objectionable:
+                problems.append(
+                    f"{ident}: {family} positive requires non-empty "
+                    "objectionable_in_regions"
+                )
+            if row.get("expected_preset") not in ("light", "moderate", "strict"):
+                problems.append(
+                    f"{ident}: {family} positive requires expected_preset "
+                    "light, moderate, or strict"
+                )
+            if family in ("T1", "T4", "T5") and category is None:
+                problems.append(
+                    f"{ident}: {family} positive requires non-null category"
+                )
+        if family == "T1" and expected == "no-match" and row.get("subtype") == "decoy":
+            for field, required in (
+                ("category", None),
+                ("tier", None),
+                ("objectionable_in_regions", []),
+                ("expected_preset", "none"),
+            ):
+                if row.get(field) != required:
+                    problems.append(f"{ident}: T1 decoy {field} must be {required!r}")
+        if family == "T3":
+            for field in ("category", "tier", "expected_preset"):
+                if row.get(field) is not None:
+                    problems.append(f"{ident}: T3 {field} must be null")
         if family == "T3" and row.get("subtype") not in T3_SUBTYPES:
             problems.append(f"{ident}: invalid T3 subtype")
         if family in ("T1", "T2", "T3", "T8") and expected not in ("match", "no-match"):
@@ -235,6 +267,10 @@ def validate_report(
                     or not (span[0] <= target[0] < target[1] <= span[1])
                 ):
                     problems.append(f"{ident}: target_span must be inside span")
+                elif expected.get("target") == "phrase" and target != span:
+                    problems.append(f"{ident}: phrase target_span must equal span")
+                elif expected.get("target") == "word" and target == span:
+                    problems.append(f"{ident}: word target_span must differ from span")
         elif family == "T5":
             problems.append(f"{ident}: T5 requires span")
         if family == "T5" and isinstance(expected, dict):
@@ -263,6 +299,18 @@ def validate_report(
     for row in rows:
         if not isinstance(row, dict):
             continue
+        if row.get("family") == "T2" and row.get("expected") == "match":
+            for field in ("category", "tier", "expected_preset"):
+                if row.get(field) is None:
+                    problems.append(
+                        f"{row.get('id')}: matching T2 requires non-null {field}"
+                    )
+            objectionable = row.get("objectionable_in_regions")
+            if not isinstance(objectionable, list) or not objectionable:
+                problems.append(
+                    f"{row.get('id')}: matching T2 requires non-empty "
+                    "objectionable_in_regions"
+                )
         base_id = row.get("base_id")
         if isinstance(base_id, str) and base_id in ids:
             base = ids[base_id]
@@ -270,6 +318,24 @@ def validate_report(
                 problems.append(
                     f"{row.get('id')}: base_id must identify same-split T1 item"
                 )
+            if row.get("family") == "T2" and row.get("expected") == "match":
+                for field in ("category", "tier", "expected_preset"):
+                    if base.get(field) is None or row.get(field) != base.get(field):
+                        problems.append(
+                            f"{row.get('id')}: matching T2 {field} must match "
+                            f"non-null base {base_id}"
+                        )
+                objectionable = row.get("objectionable_in_regions")
+                base_objectionable = base.get("objectionable_in_regions")
+                if (
+                    not isinstance(base_objectionable, list)
+                    or not base_objectionable
+                    or objectionable != base_objectionable
+                ):
+                    problems.append(
+                        f"{row.get('id')}: matching T2 objectionable_in_regions "
+                        f"must match non-empty base {base_id}"
+                    )
         elif base_id is not None:
             problems.append(f"{row.get('id')}: base_id does not exist")
 

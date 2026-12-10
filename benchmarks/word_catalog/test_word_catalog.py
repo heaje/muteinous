@@ -128,6 +128,64 @@ class MatcherTests(unittest.TestCase):
         )
 
 
+class ReviewSampleTests(unittest.TestCase):
+    def setUp(self):
+        self.rows = [
+            {
+                "id": f"id-{index}",
+                "family": ("T1", "T3", "T4")[index % 3],
+                "split": "dev" if index % 2 == 0 else "test",
+                "category": "deity",
+                "tier": "mild",
+                "regions": ["us"],
+                "term": f"token-{index}",
+            }
+            for index in range(12)
+        ]
+
+    def test_excluded_ids_are_removed_from_pool(self):
+        included, sampled, excluded_count = review_sample.select_sample(
+            self.rows, 9402, 5, excluded_ids={"id-0", "unknown"}
+        )
+        sampled_ids = {row["id"] for row in sampled}
+        self.assertEqual(included, [])
+        self.assertEqual(len(sampled), 5)
+        self.assertNotIn("id-0", sampled_ids)
+        self.assertEqual(excluded_count, 1)
+
+    def test_included_items_are_first_and_count_against_n(self):
+        included, sampled, excluded_count = review_sample.select_sample(
+            self.rows,
+            9402,
+            4,
+            excluded_ids={"id-0", "id-7"},
+            included_ids=["id-7", "id-2"],
+        )
+        self.assertEqual([row["id"] for row in included], ["id-7", "id-2"])
+        self.assertEqual(len(included) + len(sampled), 4)
+        self.assertNotIn("id-0", [row["id"] for row in sampled])
+        self.assertEqual(excluded_count, 1)
+        rendered = review_sample.markdown(included + sampled, included)
+        self.assertTrue(rendered.startswith("## Changed items"))
+        self.assertLess(rendered.index("| id-7 |"), rendered.index("## Sampled items"))
+
+    def test_include_over_n_keeps_all_and_samples_nothing(self):
+        included, sampled, _ = review_sample.select_sample(
+            self.rows, 9402, 2, included_ids=["id-1", "id-2", "id-3"]
+        )
+        self.assertEqual([row["id"] for row in included], ["id-1", "id-2", "id-3"])
+        self.assertEqual(sampled, [])
+
+    def test_include_and_exclude_selection_is_deterministic(self):
+        args = {
+            "excluded_ids": {"id-0", "id-4"},
+            "included_ids": ["id-9", "id-2"],
+        }
+        first = review_sample.select_sample(self.rows, 9402, 7, **args)
+        second = review_sample.select_sample(self.rows, 9402, 7, **args)
+        self.assertEqual(first, second)
+
+
 class CorpusTests(unittest.TestCase):
     def item(self, **changes):
         family = changes.get("family", "T1")
@@ -160,7 +218,15 @@ class CorpusTests(unittest.TestCase):
             (
                 "T2",
                 "t2_variants.jsonl",
-                dict(id="variant", text="abc2", base_id="base"),
+                dict(
+                    id="variant",
+                    text="abc2",
+                    base_id="base",
+                    category="deity",
+                    tier="mild",
+                    objectionable_in_regions=["us"],
+                    expected_preset="strict",
+                ),
             ),
             (
                 "T3",
@@ -186,6 +252,7 @@ class CorpusTests(unittest.TestCase):
                     category="deity",
                     tier="mild",
                     expected_preset="strict",
+                    objectionable_in_regions=["us"],
                     subtype="deity-use",
                 ),
             ),
@@ -213,6 +280,7 @@ class CorpusTests(unittest.TestCase):
                     term="regional",
                     category=None,
                     tier="moderate",
+                    objectionable_in_regions=["uk"],
                     expected_preset="moderate",
                     subtype="us-benign-uk-objectionable",
                 ),
@@ -228,6 +296,9 @@ class CorpusTests(unittest.TestCase):
 
             sample_script = Path(review_sample.__file__).resolve()
             output_directory = root / "outputs"
+            exclude_path = root / "inputs" / "previous.jsonl"
+            exclude_path.parent.mkdir(parents=True)
+            exclude_path.write_text(json.dumps(rows[2]) + "\n", encoding="utf-8")
             outputs = [
                 output_directory / "sample-a.md",
                 output_directory / "sample-b.md",
@@ -244,6 +315,10 @@ class CorpusTests(unittest.TestCase):
                         "9401",
                         "--n",
                         "4",
+                        "--exclude-jsonl",
+                        str(exclude_path),
+                        "--include-ids",
+                        "base",
                         "--out",
                         str(output),
                     ],
@@ -259,6 +334,47 @@ class CorpusTests(unittest.TestCase):
                 outputs[0].with_suffix(".jsonl").read_bytes(),
                 outputs[1].with_suffix(".jsonl").read_bytes(),
             )
+            selected_rows = [
+                json.loads(line)
+                for line in outputs[0]
+                .with_suffix(".jsonl")
+                .read_text(encoding="utf-8")
+                .splitlines()
+            ]
+            self.assertEqual(len(selected_rows), 4)
+            self.assertEqual(selected_rows[0]["id"], "base")
+            self.assertNotIn("word", [row["id"] for row in selected_rows])
+            self.assertTrue(
+                outputs[0].read_text(encoding="utf-8").startswith("## Changed items")
+            )
+            include_path = root / "inputs" / "included.txt"
+            include_path.write_text("context\n", encoding="utf-8")
+            include_output = output_directory / "include-file.md"
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "-I",
+                    str(sample_script),
+                    "--dir",
+                    str(root),
+                    "--n",
+                    "2",
+                    "--include-file",
+                    str(include_path),
+                    "--out",
+                    str(include_output),
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            first_selected = json.loads(
+                include_output.with_suffix(".jsonl")
+                .read_text(encoding="utf-8")
+                .splitlines()[0]
+            )
+            self.assertEqual(first_selected["id"], "context")
 
             corpus_script = Path(corpus.__file__).resolve()
             result = subprocess.run(
@@ -287,6 +403,320 @@ class CorpusTests(unittest.TestCase):
         )
         self.assertTrue(any("expected value" in p for p in problems))
         self.assertTrue(any("expected_preset" in p for p in problems))
+
+    def test_family_consistency_rules_accept_valid_rows(self):
+        t1 = self.item(id="base", term="alpha")
+        t1_decoy = self.item(
+            id="decoy",
+            term="alphabet",
+            expected="no-match",
+            category=None,
+            tier=None,
+            objectionable_in_regions=[],
+            expected_preset="none",
+            subtype="decoy",
+        )
+        t2 = self.item(
+            id="variant",
+            family="T2",
+            text="alpha2",
+            base_id="base",
+            category="deity",
+            tier="mild",
+            objectionable_in_regions=["us"],
+            expected_preset="strict",
+        )
+        t3 = self.item(
+            id="t3",
+            family="T3",
+            text="xyz",
+            expected="no-match",
+            category=None,
+            tier=None,
+            regions=[],
+            objectionable_in_regions=[],
+            expected_preset=None,
+            subtype="name",
+        )
+        t4 = self.item(
+            id="t4",
+            family="T4",
+            term="beta",
+            expected="contextual",
+            category="deity",
+            tier="mild",
+            objectionable_in_regions=["uk"],
+            expected_preset="strict",
+            contextual=True,
+        )
+        t5_phrase = self.item(
+            id="t5-phrase",
+            family="T5",
+            text="gamma delta",
+            span=[0, 11],
+            expected={"target": "phrase", "target_span": [0, 11]},
+            category="profanity-mild",
+            tier="mild",
+            objectionable_in_regions=["us"],
+            expected_preset="strict",
+        )
+        t5_word = dict(
+            t5_phrase,
+            id="t5-word",
+            text="gamma delta",
+            span=[0, 11],
+            expected={"target": "word", "target_span": [0, 5]},
+        )
+        t8 = self.item(
+            id="t8",
+            family="T8",
+            term="epsilon",
+            category=None,
+            tier="moderate",
+            objectionable_in_regions=["uk"],
+            expected_preset="moderate",
+        )
+        rows = [t1, t1_decoy, t2, t3, t4, t5_phrase, t5_word, t8]
+        report = corpus.validate_report(rows, strict_minima=False)
+        self.assertEqual(report["problems"], [])
+
+    def test_positive_family_required_fields_report_item_id(self):
+        valid_rows = (
+            ("T1", self.item(id="t1", term="alpha")),
+            (
+                "T4",
+                self.item(
+                    id="t4",
+                    family="T4",
+                    term="beta",
+                    category="deity",
+                    tier="mild",
+                    objectionable_in_regions=["us"],
+                    expected_preset="strict",
+                ),
+            ),
+            (
+                "T5",
+                self.item(
+                    id="t5",
+                    family="T5",
+                    text="gamma",
+                    span=[0, 5],
+                    expected={"target": "phrase", "target_span": [0, 5]},
+                    category="profanity-mild",
+                    tier="mild",
+                    objectionable_in_regions=["us"],
+                    expected_preset="strict",
+                ),
+            ),
+            (
+                "T8",
+                self.item(
+                    id="t8",
+                    family="T8",
+                    term="delta",
+                    category=None,
+                    tier="moderate",
+                    objectionable_in_regions=["uk"],
+                    expected_preset="moderate",
+                ),
+            ),
+        )
+        for family, row in valid_rows:
+            with self.subTest(family=family):
+                self.assertEqual(
+                    corpus.validate_report([row], strict_minima=False)["problems"],
+                    [],
+                )
+                violations = (
+                    ("tier", None),
+                    ("objectionable_in_regions", []),
+                    ("expected_preset", None),
+                )
+                if family in ("T1", "T4", "T5"):
+                    violations += (("category", None),)
+                for field, invalid in violations:
+                    with self.subTest(family=family, field=field):
+                        bad_row = dict(row, id=f"{family}-{field}", **{field: invalid})
+                        errors = corpus.validate_report([bad_row], strict_minima=False)[
+                            "problems"
+                        ]
+                        self.assertTrue(
+                            any(
+                                error.startswith(f"{bad_row['id']}:")
+                                for error in errors
+                            ),
+                            errors,
+                        )
+
+    def test_t1_decoy_required_values_and_t3_null_fields(self):
+        decoy = self.item(
+            id="decoy",
+            expected="no-match",
+            category=None,
+            tier=None,
+            objectionable_in_regions=[],
+            expected_preset="none",
+            subtype="decoy",
+        )
+        self.assertEqual(
+            corpus.validate_report([decoy], strict_minima=False)["problems"], []
+        )
+        for field, invalid in (
+            ("category", "deity"),
+            ("tier", "mild"),
+            ("objectionable_in_regions", ["us"]),
+            ("expected_preset", "strict"),
+        ):
+            with self.subTest(decoy_field=field):
+                bad = dict(decoy, id=f"decoy-{field}", **{field: invalid})
+                errors = corpus.validate_report([bad], strict_minima=False)["problems"]
+                self.assertTrue(
+                    any(
+                        error.startswith(f"{bad['id']}: T1 decoy {field}")
+                        for error in errors
+                    ),
+                    errors,
+                )
+
+        t3 = self.item(
+            id="t3",
+            family="T3",
+            text="xyz",
+            expected="no-match",
+            category=None,
+            tier=None,
+            regions=[],
+            objectionable_in_regions=[],
+            expected_preset=None,
+            subtype="name",
+        )
+        self.assertEqual(
+            corpus.validate_report([t3], strict_minima=False)["problems"], []
+        )
+        for field, invalid in (
+            ("category", "deity"),
+            ("tier", "mild"),
+            ("expected_preset", "strict"),
+            ("objectionable_in_regions", ["us"]),
+        ):
+            with self.subTest(t3_field=field):
+                bad = dict(t3, id=f"t3-{field}", **{field: invalid})
+                errors = corpus.validate_report([bad], strict_minima=False)["problems"]
+                self.assertTrue(
+                    any(
+                        error.startswith(f"{bad['id']}: T3 {field}") for error in errors
+                    ),
+                    errors,
+                )
+
+    def test_matching_t2_copies_non_null_base_metadata(self):
+        base = self.item(id="base", term="alpha")
+        variant = self.item(
+            id="variant",
+            family="T2",
+            text="alpha2",
+            base_id="base",
+            category="deity",
+            tier="mild",
+            objectionable_in_regions=["us"],
+            expected_preset="strict",
+        )
+        self.assertEqual(
+            corpus.validate_report([base, variant], strict_minima=False)["problems"],
+            [],
+        )
+        for field, invalid in (
+            ("category", "profanity-mild"),
+            ("tier", "moderate"),
+            ("expected_preset", "moderate"),
+            ("objectionable_in_regions", ["uk"]),
+        ):
+            with self.subTest(t2_field=field):
+                bad = dict(variant, id=f"variant-{field}", **{field: invalid})
+                errors = corpus.validate_report([base, bad], strict_minima=False)[
+                    "problems"
+                ]
+                self.assertTrue(
+                    any(
+                        error.startswith(f"{bad['id']}: matching T2 {field}")
+                        for error in errors
+                    ),
+                    errors,
+                )
+        missing = dict(variant, id="variant-missing", expected_preset=None)
+        errors = corpus.validate_report([base, missing], strict_minima=False)[
+            "problems"
+        ]
+        self.assertTrue(
+            any(
+                error.startswith("variant-missing: matching T2 requires non-null")
+                for error in errors
+            ),
+            errors,
+        )
+        for field, invalid in (
+            ("category", None),
+            ("tier", None),
+            ("objectionable_in_regions", []),
+        ):
+            with self.subTest(t2_missing=field):
+                bad = dict(variant, id=f"variant-missing-{field}", **{field: invalid})
+                errors = corpus.validate_report([base, bad], strict_minima=False)[
+                    "problems"
+                ]
+                required_text = (
+                    "requires non-empty"
+                    if field == "objectionable_in_regions"
+                    else f"requires non-null {field}"
+                )
+                self.assertTrue(
+                    any(
+                        error.startswith(f"{bad['id']}: matching T2 {required_text}")
+                        for error in errors
+                    ),
+                    errors,
+                )
+
+    def test_t5_target_span_equals_span_only_for_phrase(self):
+        phrase = self.item(
+            id="phrase",
+            family="T5",
+            text="gamma delta",
+            span=[0, 11],
+            expected={"target": "phrase", "target_span": [0, 11]},
+            category="profanity-mild",
+            tier="mild",
+            objectionable_in_regions=["us"],
+            expected_preset="strict",
+        )
+        word = dict(
+            phrase,
+            id="word",
+            expected={"target": "word", "target_span": [0, 5]},
+        )
+        for row in (phrase, word):
+            with self.subTest(row=row["id"]):
+                self.assertEqual(
+                    corpus.validate_report([row], strict_minima=False)["problems"], []
+                )
+        phrase_bad = dict(
+            phrase,
+            id="phrase-bad",
+            expected={"target": "phrase", "target_span": [0, 5]},
+        )
+        word_bad = dict(
+            word,
+            id="word-bad",
+            expected={"target": "word", "target_span": [0, 11]},
+        )
+        for row in (phrase_bad, word_bad):
+            with self.subTest(row=row["id"]):
+                errors = corpus.validate_report([row], strict_minima=False)["problems"]
+                self.assertTrue(
+                    any(error.startswith(f"{row['id']}:") for error in errors),
+                    errors,
+                )
 
     def test_duplicate_and_cross_split_validation(self):
         first = self.item()
@@ -540,11 +970,11 @@ class CorpusTests(unittest.TestCase):
                 family="T2",
                 text="abc2",
                 base_id="t1",
-                category=None,
-                tier=None,
+                category="deity",
+                tier="mild",
                 regions=["shared"],
-                objectionable_in_regions=[],
-                expected_preset=None,
+                objectionable_in_regions=["uk", "us"],
+                expected_preset="strict",
                 subtype="variant",
             ),
             self.item(

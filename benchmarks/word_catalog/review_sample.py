@@ -13,7 +13,7 @@ from typing import Any
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from corpus import DEFAULT_DIR, load_corpus  # noqa: E402
+from corpus import DEFAULT_DIR, load_corpus, load_jsonl  # noqa: E402
 
 
 def _workspace() -> Path:
@@ -75,7 +75,36 @@ def sample(rows: list[dict[str, Any]], seed: int, n: int) -> list[dict[str, Any]
     return picks
 
 
-def markdown(rows: list[dict[str, Any]]) -> str:
+def select_sample(
+    rows: list[dict[str, Any]],
+    seed: int,
+    n: int,
+    *,
+    excluded_ids: set[str] | None = None,
+    included_ids: list[str] | None = None,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], int]:
+    excluded_ids = excluded_ids or set()
+    included_ids = list(dict.fromkeys(included_ids or []))
+    by_id = {row["id"]: row for row in rows if isinstance(row.get("id"), str)}
+    missing = [ident for ident in included_ids if ident not in by_id]
+    if missing:
+        raise ValueError("included ids not found in corpus: " + ", ".join(missing))
+
+    included = [by_id[ident] for ident in included_ids]
+    included_set = set(included_ids)
+    actually_excluded = {
+        row["id"]
+        for row in rows
+        if isinstance(row.get("id"), str)
+        and row["id"] in excluded_ids
+        and row["id"] not in included_set
+    }
+    pool = [row for row in rows if row.get("id") not in excluded_ids | included_set]
+    remaining = max(0, n - len(included))
+    return included, sample(pool, seed, remaining), len(actually_excluded)
+
+
+def _markdown_table(rows: list[dict[str, Any]]) -> str:
     fields = (
         "category",
         "tier",
@@ -109,12 +138,31 @@ def markdown(rows: list[dict[str, Any]]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def markdown(
+    rows: list[dict[str, Any]], included: list[dict[str, Any]] | None = None
+) -> str:
+    if not included:
+        return _markdown_table(rows)
+    included_ids = {row["id"] for row in included}
+    sampled = [row for row in rows if row.get("id") not in included_ids]
+    return (
+        "## Changed items\n\n"
+        + _markdown_table(included)
+        + "\n## Sampled items\n\n"
+        + _markdown_table(sampled)
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dir", type=Path, default=DEFAULT_DIR)
     parser.add_argument("--seed", type=int, default=9401)
     parser.add_argument("--n", type=int, default=60)
     parser.add_argument("--out", type=Path)
+    parser.add_argument("--exclude-jsonl", type=Path)
+    include_args = parser.add_mutually_exclusive_group()
+    include_args.add_argument("--include-ids")
+    include_args.add_argument("--include-file", type=Path)
     args = parser.parse_args(argv)
     rows, problems = load_corpus(args.dir, strict_minima=False)
     failures = [
@@ -131,15 +179,47 @@ def main(argv: list[str] | None = None) -> int:
     ]
     if failures:
         raise SystemExit("\n".join(failures))
-    selected = sample(rows, args.seed, args.n)
+    excluded_ids = set()
+    if args.exclude_jsonl:
+        excluded_ids = {
+            row["id"]
+            for row in load_jsonl(args.exclude_jsonl)
+            if isinstance(row, dict) and isinstance(row.get("id"), str)
+        }
+    if args.include_file:
+        included_ids = [
+            line.strip()
+            for line in args.include_file.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+    elif args.include_ids:
+        included_ids = [
+            ident.strip() for ident in args.include_ids.split(",") if ident.strip()
+        ]
+    else:
+        included_ids = []
+    try:
+        included, sampled, excluded_count = select_sample(
+            rows,
+            args.seed,
+            args.n,
+            excluded_ids=excluded_ids,
+            included_ids=included_ids,
+        )
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
+    selected = included + sampled
     output = args.out or _workspace() / "review-sample.md"
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(markdown(selected), encoding="utf-8")
+    output.write_text(markdown(selected, included), encoding="utf-8")
     output.with_suffix(".jsonl").write_text(
         "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in selected),
         encoding="utf-8",
     )
     print(f"seed={args.seed}")
+    print(f"n={args.n}")
+    print(f"included={len(included)}")
+    print(f"excluded={excluded_count}")
     print("sampled ids: " + ", ".join(row["id"] for row in selected))
     return 0
 

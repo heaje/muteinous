@@ -13,7 +13,7 @@ Approval boundaries:
 - The maintainer approved staged, read-only access to Hushpatch in place for P0 licence/history/structure research, already done. Entry content may be inspected only after this protocol and probes are frozen and committed. Nothing is copied into this repository; committed documents contain aggregates and structure only.
 - Read-only metadata web research on alternatives is authorized. No word list may be fetched until the maintainer approves an exact pinned candidate table with revisions and hashes.
 - A seeded label-review sample of approximately 60 items is approved before the corpus is frozen.
-- Union is the default regional handling, with region retained as data; an initial-release region setting is not approved.
+- Regional filtering is selectable for this research: entries carry the set of regions where they are objectionable (and may carry per-region severity), and the effective filter is evaluated over the user's selected regions. By default, the user's own region is selected; other regions can be enabled or disabled globally and per content, consistent with D172's layered preferences. This is maintainer direction for this research, pending a D172 amendment decision.
 - Catalog adoption, integration, external posts, merge and issue closure are not approved; the maintainer retains those decisions.
 
 These approvals and reservations are recorded in the [approval ledger](#approval-ledger).
@@ -61,11 +61,11 @@ The corpus is synthetic and generic, authored before reading any candidate entri
 | T1 coverage | At least 400 terms total across DEV+TEST, stratified by category (deity; mild profanity; strong profanity/crude; sexual/anatomical; ethnic/racial slur; other slur: sexual orientation/gender/disability), four tiers (mild, moderate, strong, severe) and region (US, UK/Commonwealth, shared). Each item has an expected minimum preset (`light`, `moderate`, `strict` or `none`) and an `objectionable_in_regions` set. Include benign decoys. |
 | T2 variants | At least 400 inflection, spelling, “-in”, apostrophe, hyphen, plural and ASR-style lowercase/unpunctuated forms, each with expected match/no-match. |
 | T3 false positives | At least 300 harmless words containing listed strings (Scunthorpe-type), names, homographs and harmless-sense words; plus at least 150 benign running sentences and 3,000 total tokens, scored per 1,000 tokens. |
-| T4 ambiguity routing | At least 107 words total across DEV+TEST, each labelled `unconditional` or `contextual`, aligned to the #93 categories deity, profanity-mild, profanity-strong and slur-ambiguous. |
+| T4 ambiguity routing | At least 107 words total across DEV+TEST, each labelled `unconditional` or `contextual`, aligned to the #93 categories deity, profanity-mild, profanity-strong and slur-ambiguous. The 107 minimum is derived from 40 TEST items in each of the two cells plus DEV at least 25% of the total. |
 | T5 phrases | At least 60 oaths/idioms labelled for whole-phrase versus single-word target, per D177. |
 | T6 rights/provenance rubric | Not a probe corpus: score whether licence text is present and permissive, upstream provenance documented, third-party data included, attribution required, maintainer-owned material present, or game-text-derived material present. |
 | T7 structure/identity rubric | Not a probe corpus: score against the [requirements](word-catalog-requirements.md), including machine-readable identity and versioning. |
-| T8 cross-region probes | At least 120 terms total across DEV+TEST, benign/mild in one region and objectionable in another; used for union-cost measurement. |
+| T8 cross-region probes | Target: at least 120 terms total across DEV+TEST and at least 40 TEST items per direction, benign/mild in one region and objectionable in another. Region analysis pools T1 and T8 and partitions items by `objectionable_in_regions` into uk-only, us-only and both; see Known deviations. |
 
 JSONL item schema:
 
@@ -80,7 +80,7 @@ JSONL item schema:
 | `category` | T1/T4 category or `null` when not applicable. |
 | `tier` | `mild`, `moderate`, `strong`, `severe`, or `null` when not applicable. |
 | `regions` | List of regions applicable to the item. |
-| `objectionable_in_regions` | Set of supported regions in which the item is expected to be objectionable; used for T1/T8 union-cost scoring. |
+| `objectionable_in_regions` | Set of supported regions in which the item is expected to be objectionable; used for T1/T8 regional reporting. |
 | `expected_preset` | Minimum expected preset for T1; otherwise `null`. |
 | `contextual` | Boolean for T4 classification; otherwise `null`. |
 | `subtype` | Probe type, such as variant, decoy, phrase, or cross-region. |
@@ -90,13 +90,15 @@ JSONL item schema:
 
 Items carry family-appropriate keys in protocol order; exactly one of `text`/`term` is present. `regions` is a one-element list holding the stratum (`us`, `uk` or `shared`), or an empty list where not applicable. `objectionable_in_regions` is a sorted subset of `[uk, us]`. Expected-value formats: T1/T2/T3/T8 `expected` is `match` or `no-match`; T4 is `contextual` or `unconditional`; T5 is an object `{target: phrase|word, target_span: [start,end]}`.
 
-DEV is for adapter and threshold development. TEST is frozen and never tuned against. Every minimum TEST cell size below applies to the TEST split only. Family minima in the probe table are totals across DEV+TEST, with DEV containing at least 25% of each family's total. The minimums are mutually satisfiable: T1 needs at least 240 TEST items because its six category cells each require 40 (the four tier cells also require 40 each); its 400-item family minimum accommodates these cells and DEV share. T2's 400-item family minimum accommodates at least 40 positive TEST forms and a 25% DEV share. T3's separate family minima are at least 300 words and at least 150 sentences, or 450 items total; its 3,000-token floor applies across the corpus and TEST sentences specifically contain at least 2,000 benign tokens, providing at least two 1,000-token scoring units. T4's at least 100-item family minimum must be at least 107 in practice to fit its TEST cells and the 25% DEV share. T8's 120-item family minimum accommodates at least 40 TEST items in each of its two region-pair directions (80 TEST items total) and at least 25% DEV.
+DEV is for adapter and threshold development. TEST is frozen and never tuned against. Every minimum TEST cell size below applies to the TEST split only. Family minima in the probe table are totals across DEV+TEST, with DEV containing at least 25% of each family's total. The minimums are mutually satisfiable: T1 needs at least 240 TEST items because its six category cells each require 40 (the four tier cells also require 40 each); its 400-item family minimum accommodates these cells and DEV share. T2's 400-item family minimum accommodates at least 40 positive TEST forms and a 25% DEV share. T3's separate family minima are at least 300 words and at least 150 sentences, or 450 items total; its 3,000-token floor applies across the corpus and TEST sentences specifically contain at least 2,000 benign tokens, providing at least two 1,000-token scoring units. T4's at least 100-item family minimum must be at least 107 in practice to fit its TEST cells and the 25% DEV share. T8's 120-item total and 40 TEST items per direction are authoring targets; the actual corpus is reported under Known deviations.
 
-Minimum TEST cell sizes: at least 40 items for each T1 tier and each T1 category; at least 40 T4 contextual and 40 unconditional items; at least 40 positive T2 forms; at least 40 T8 TEST items in each direction: benign in US/objectionable in UK/Commonwealth, and benign in UK/Commonwealth/objectionable in US. A T8 direction with fewer than 40 TEST items is reported as counts only. Other smaller cells report counts only, not rates. Where `n >= 40`, report Wilson 95% intervals using `z=1.96` and
+Minimum TEST cell sizes: at least 40 items for each T1 tier and each T1 category; at least 40 T4 contextual and 40 unconditional items; at least 40 positive T2 forms. T8's 40 TEST items in each direction (benign in US/objectionable in UK/Commonwealth, and benign in UK/Commonwealth/objectionable in US) are targets, not protocol gates; report counts for both directions, including an empty direction. Region analysis pools T1 and T8, partitioned by each item's `objectionable_in_regions` set (uk-only, us-only, both). Other smaller cells report counts only, not rates. Where `n >= 40`, report Wilson 95% intervals using `z=1.96` and
 
 `(p̂ + z²/(2n) ± z√(p̂(1-p̂)/n + z²/(4n²))) / (1+z²/n)`.
 
 Use the lower confidence bound for gated recall when the cell is large enough; authored items may be clustered, so Wilson intervals do not guarantee independent effective sample size.
+
+Known deviations: T8 has 33 items (26 TEST, 7 DEV), all in the us-benign-uk-objectionable direction; the uk-benign-us-objectionable direction has 0 defensible items. This is a finding: among terms the authors could defend, UK-objectionable vocabulary appears to be nearly a superset of US-objectionable vocabulary. T8 total, directional TEST, and DEV-share size requirements are targets rather than gates. For T2, the spelling-variant minimum of 15 is waived (10 actual; few genuine accepted alternative spellings exist for this vocabulary), as are the inflection-er and adverb-adjective per-subtype minima because natural forms are limited. T2's protocol minima of 400 total and 40 positive TEST forms still apply; per-subtype quotas were authoring targets. Corpus details are in [the evaluation fixture README](../tests/fixtures/word_catalog_eval/README.md).
 
 ## Label guide and review
 
@@ -111,11 +113,11 @@ These criteria are freshly written, informed by the general idea of broadcast-st
 
 The provisional preset membership rule being **tested**, not decided, is: Light includes strong and severe items plus slurs; Moderate adds moderate items; Strict adds mild items and deity exclamations. Items not in a preset have minimum preset `none`. This is an evaluation hypothesis only.
 
-For the initial-release assumption, supported regions are US and UK/Commonwealth. Region is data; default evaluation uses the union: a term is in the union if it is objectionable in any supported region. This assumption is not a final product decision. Contextual means classification depends materially on use/context; unconditional means its classification does not. Preserve exact-occurrence identity: labels attach to the specific occurrence and span, not merely its surface form.
+For this research, supported regions are US and UK/Commonwealth. A term is objectionable in a region if a typical listener there would find it so. Presets are evaluated over the listener's selected regions; by default this is the user's own region, and other regions can be enabled or disabled globally and per content. "Union" means all supported regions selected and is retained only as the all-regions evaluation view. Selectable regional filtering is maintainer direction for this research, pending a D172 amendment decision. Contextual means classification depends materially on use/context; unconditional means its classification does not. Preserve exact-occurrence identity: labels attach to the specific occurrence and span, not merely its surface form.
 
 ### Amendment record
 
-The label-review round is pending: approximately 60 seeded-random items, stratified by family, category, tier, region and probe type. Rulings amend this guide before corpus freeze. Report agreement as a statistic about the **first draft**, not final accuracy. Corpus labels are author-drafted with maintainer review, not independent ground truth.
+Review round 1 used seed 9401 and n=60 sampled by `benchmarks/word_catalog/review_sample.py`: 32 agree, 7 disagree and 21 unsure (32/60 = 53.3% agreement). This statistic describes the **first draft**, not final accuracy. Unsure answers were mostly UK/Commonwealth vocabulary the reviewer had not heard; UK-leaning tier and region labels are author-only and have not been validated by any human reviewer, a limitation on every region/tier result. Six rulings were approved and are being applied to the corpus: remove "screw" compounds from T1 as not censored words; convert one mild-word item to a decoy; remove one non-objectionable T5 phrase; lower one T1 base to mild/strict; and remove one harmless negative T2 item. A second review round covering changed items and a fresh seeded sample will happen before freeze.
 
 ## Metrics and frozen decision gates
 
@@ -129,7 +131,7 @@ The following numeric gates are frozen for planning and may be adjusted only by 
 6. **G6 contextual flag:** T4 recall at least 0.90 and precision at least 0.70.
 7. **G7 structure/identity fit:** stable or derivable machine-readable entry IDs and versioning, consistent with the requirements document.
 
-Region is reported, not gated. For each supported listener region `R` and each preset `P` in `{light, moderate, strict}`, calculate `over-censoring share(R, P)` as the number of distinct TEST terms from T1 and T8 combined that the candidate catalog matches in a union evaluation of `P` and whose expected `objectionable_in_regions` set does not include `R`, divided by the number of distinct TEST terms the catalog matches in that union evaluation of `P`. Report Wilson 95% intervals when the denominator is at least 40; otherwise report counts only. If this share exceeds 5% for any region and preset for the leading candidate(s), the report must recommend considering a region setting (option 2 in the maintainer decision of 2026-12-10) and state the measured share. This 5% threshold is proposed and maintainer-adjustable before measurement.
+Region is reported, not gated. For each supported listener region `R` in `{us, uk}`, report recall on T1/T8 TEST items whose `objectionable_in_regions` contains `R`, with Wilson intervals (counts only when `n < 40`). Also report the all-regions over-censoring share for `R`: the share of the catalog's matched TEST terms in a preset's all-regions evaluation that are not objectionable in `R`. These metrics are reported, not gated. If the share exceeds 5%, call out that a catalog evaluated with all regions selected over-censors for that region, so region selection matters; 5% is a proposed reporting threshold, not a gate or an escalation. A candidate lacking per-entry region data cannot support region selection by itself: record `region data: present/absent` under T7 (reported, not gated). Absence means the project must author or augment region data, which counts toward recommendation outcomes (c) or (d).
 
 A candidate is **qualified-for-recommendation** only if it passes G1, G7 and G2–G6. Failure means “did not meet this protocol,” not that a candidate is categorically unsuitable. Compare aggregates only; committed documents must not include per-entry candidate content. Ties favor the smaller, cleaner option. The final report must choose and evidence-limit one outcome: (a) adopt hardened Hushpatch catalog, (b) adopt an external base, (c) author a project catalog using candidates only as cross-checks, or (d) hybrid.
 
@@ -160,18 +162,22 @@ Open items:
 1. Is the maintainer sole copyright holder of Hushpatch's own additions and willing to relicense them under Apache-2.0 if adopted?
 2. What are Ofcom material reuse terms?
 3. Should false-positive rates use public-domain benign text or synthetic text only?
-4. Is US and UK/Commonwealth the correct default supported-regions assumption?
-5. Is posting coordination notes on #94/#95 permitted?
-6. What rights apply to game-text-derived words?
+4. Supported regions for this evaluation are assumed to be US and UK/Commonwealth.
+5. How is the user's region determined for #94?
+6. Is posting coordination notes on #94/#95 permitted?
+7. What rights apply to game-text-derived words?
+8. UK-leaning tier and region labels remain unvalidated by a human reviewer; a second round is planned before freeze.
 
 ## Approval ledger
 
-| Approval / reservation | Maintainer instruction, 2026-12-10 session |
+| Approval / reservation | Maintainer instruction |
 | --- | --- |
 | Hushpatch access | Staged read-only in place for P0 licence/history/structure only; already done. Entry content only after protocol and probes are frozen and committed. Nothing copied into repository; documents carry aggregates/structure only. |
 | Alternatives research | Read-only metadata web research authorized. No word list fetched until maintainer approves an exact pinned candidate table with revisions and hashes. |
-| Label review | One seeded sample round of approximately 60 items before freeze. |
-| Regional handling | Union default; region is data only. No initial-release region setting approved. |
+| Label review | 2026-12-10: one seeded sample round of approximately 60 items before freeze. 2026-12-11: round 1 result recorded above; a second round of changed items plus fresh seeded sample will happen before freeze. |
+| Regional handling | 2026-12-11: selectable regional filtering directed for this research, pending a D172 amendment decision. Supported evaluation regions remain US and UK/Commonwealth; user's own region is selected by default, with other regions selectable globally and per content. |
+| T8 size amendment | 2026-12-11: T8 total, per-direction TEST, and DEV-share minima are targets, not gates; report the actual pooled T1/T8 regional partition and empty direction as a finding. |
+| T2 quota relaxation | 2026-12-11: waive the spelling-variant (15) and inflection-er/adverb-adjective per-subtype minima; T2 protocol minima remain in force. |
 | Adoption and integration | **Not approved; maintainer retains decision.** |
 | External posts | **Not approved; maintainer retains decision.** |
 | Merge and closure | **Not approved; maintainer retains decision.** |
