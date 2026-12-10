@@ -78,3 +78,13 @@ maintainer instruction. The 200/120 ms margins are an explicit experiment
 parameter, not a default recommendation. Tool/model adoption and licensing
 clearance remain outstanding, as does the AB3 profile decision for this
 layout.
+
+## Review corrections
+
+Analysis `words.json` artifacts are source-bound by their own `source_sha256`;
+censor and verification refuse absent or mismatched bindings. Bind a legacy file
+only after checking its sibling metrics with
+`python experiments/audiobook_filter/bind_legacy_words_json.py --book BOOK --words-json LEGACY_WORDS_JSON --output BOUND_WORDS_JSON`.
+The tool requires `metrics.json` beside the legacy transcript and checks its
+source hash against the book. The corrections also address stderr-pipe deadlock
+and whole-file memory use when appending Nero chapters.
