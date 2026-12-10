@@ -61,7 +61,7 @@ def _normalize_link_target(target: str, parent: Path) -> str:
         target = "\\\\" + target[8:]
     elif lowered.startswith("\\??\\"):
         target = "\\\\?\\" + target[4:]
-    if target.startswith("\\\\?\\") and len(target) >= 6:
+    if target.startswith(("\\\\?\\", "\\\\.\\")) and len(target) >= 6:
         drive = target[4:6]
         if drive[0].isalpha() and drive[1] == ":":
             target = target[4:]

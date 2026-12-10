@@ -839,6 +839,7 @@ def test_link_target_normalization_is_portable() -> None:
     assert context._normalize_link_target(r"\\?\C:\a", parent) == r"C:\a"
     volume = context._normalize_link_target(r"\\?\Volume{x}\a", parent)
     assert volume == r"\\?\Volume{x}\a"
+    assert context._normalize_link_target(r"\\.\Z:\a", parent) == r"Z:\a"
     assert context._normalize_link_target(r"\??\Volume{xx}\a", parent) == (
         r"\\?\Volume{xx}\a"
     )
@@ -944,6 +945,51 @@ def test_automatic_discovery_refuses_globalroot_mup_link_target(
     monkeypatch.setattr(os, "stat", guarded_stat)
     monkeypatch.setattr(
         context, "_link_target", lambda path: globalroot if path == link else None
+    )
+
+    result = _discover(gog=((str(candidate), "Synthetic"),))
+
+    assert not result.candidates
+    assert len(result.issues) == 1
+    assert "refused as a network location" in result.issues[0]
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows reparse points")
+def test_device_namespace_mapped_drive_link_is_refused_before_io(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from muteinous.infrastructure.platform import windows_drives
+
+    link = tmp_path / "link"
+    candidate = link / "game"
+    candidate.mkdir(parents=True)
+    original_lstat = os.lstat
+    original_stat = os.stat
+
+    def guard(path: Any) -> None:
+        assert not str(path).startswith("\\\\.\\"), f"filesystem access: {path}"
+
+    def guarded_lstat(path: Any, *args: Any, **kwargs: Any) -> os.stat_result:
+        guard(path)
+        info = original_lstat(path, *args, **kwargs)
+        if Path(path) == link:
+            return cast(
+                os.stat_result,
+                SimpleNamespace(st_mode=info.st_mode, st_file_attributes=0x400),
+            )
+        return info
+
+    def guarded_stat(path: Any, *args: Any, **kwargs: Any) -> os.stat_result:
+        guard(path)
+        return original_stat(path, *args, **kwargs)
+
+    monkeypatch.setattr(os, "lstat", guarded_lstat)
+    monkeypatch.setattr(os, "stat", guarded_stat)
+    monkeypatch.setattr(windows_drives, "is_network_drive", lambda root: root == "Z:\\")
+    monkeypatch.setattr(
+        context,
+        "_link_target",
+        lambda path: r"\\.\Z:\games" if path == link else None,
     )
 
     result = _discover(gog=((str(candidate), "Synthetic"),))
