@@ -37,7 +37,7 @@ These are the maintainer's planning choices stated in chat on 2026-12-10 UTC. Th
 | **Freezer** | Nuitka. Stated reason: compiled code that is harder to read and copy (a preference; this record does not treat it as a security measure). | Coordinator recommendation was PyInstaller onedir (no compiler, explicit bootloader exception). | Before commitment: (a) AGPL-3.0 and runtime-exception review (the exception covers marked runtime material only); (b) compiler-route review (MSVC via Visual Studio Community / Build Tools versus zig; Windows 3.14 needs one of them); (c) whether CI runners count as “build devices” under the Community terms; (d) frozen-build test of DLL placement, `onnxruntime.dll` resolution and VC++ runtime handling under Nuitka (all UNVERIFIED). |
 | **Installer builder and format** | Inno Setup, EXE (no MSI), per-machine install by default. The maintainer asked whether the installing user could choose per-user or per-machine at install time. | Coordinator view: Inno has a documented privilege-override setting that allows this (not read in this record; UNVERIFIED); it doubles the paths to test (install folder, user data, updates, runtime elevation). Suggest per-machine default with an override, decided at installer-design time. | Whether Inno's commercial-user order-page request applies to a free and open-source project is for the maintainer and legal review; this record does not conclude. Elevated launch of the redistributable from the installer is UNVERIFIED. |
 | **Interpreter source** | python.org official build (the coordinator's weak lean accepted). | Release builds use the python.org interpreter; dev environment parity (uv-managed python-build-standalone today) is a build-design item. | Compatibility of Nuitka with the python.org 3.14 Windows build is UNVERIFIED. The 3.14.10/3.14.11 pin question stays in #145. |
-| **VC++ flow details** | Detection, download, elevation and failure paths are not yet discussed; pending. | — | — |
+| **VC++ flow details** | (a) Detect first and install the runtime only if it is missing or older than the required minimum (NumPy's vendored `msvcp140` is 14.40.33810.0 per the evidence record); (b) verify the downloaded installer by checking that it carries a valid Microsoft Authenticode signature before running it, using the floating `https://aka.ms/vc14/vc_redist.x64.exe` link, with no hash pin (the maintainer initially asked about hash comparison, then chose signature-only after the coordinator explained a pin would mean fixing a versioned URL and refreshing it each release); (c) if the download fails or the user cancels the elevation prompt, offer Retry or Continue anyway; (d) if the Microsoft installer reports that a restart is needed, ask the user to restart at the end. | Coordinator note: recommended Stop-with-instructions for failure (maintainer chose Retry/Continue anyway; the app may then not start, so a launch-time check that explains the missing runtime is advisable (inference)). Coordinator proposed a pinned versioned URL + SHA-256 + signature check; the maintainer declined it. The signature check does not tell the installer that the file is the expected version (a validly signed older file would pass) (inference). | Whether Inno Setup can verify an Authenticode signature cleanly (for example through a `[Code]` call or helper) is UNVERIFIED; if it cannot, the choice falls back to HTTPS-only unless the maintainer reconsiders the pinned-hash option. Elevation of the redistributable and exit codes remain UNVERIFIED against Microsoft documentation. |
 
 ## Assumptions and constraints
 
@@ -334,6 +334,16 @@ Per-user vs per-machine pros/cons:
 
 **Option D, for completeness:** bundle the unmodified redistributable installer from a licensed Visual Studio install in the installer and run it silently. It can be fixed/hash-pinned and works offline, subject to the three distribution requirements above. The maintainer declined it in favor of option A.
 
+### Redistributable hash availability (2026-12-10)
+
+The Microsoft Learn page [Latest Supported Visual C++ Redistributable Downloads](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist) (updated 2026-08-04) lists the permalinks `https://aka.ms/vc14/vc_redist.x64.exe` and the corresponding architecture links. It says the v14 version number “isn't listed” because the package is updated frequently, advises readers to check the downloaded file's version in File Explorer, and publishes no hash.
+
+The public [`microsoft/winget-pkgs` manifest](https://github.com/microsoft/winget-pkgs/tree/master/manifests/m/Microsoft/VCRedist/2015%2B/x64), specifically `14.52.37029.0/Microsoft.VCRedist.2015+.x64.installer.yaml` read via raw.githubusercontent.com, is community-maintained, not a Microsoft statement. Its header says it was created with a community tool, “YamlCreate.ps1 Dumplings Mod”. For version 14.52.37029.0 (ReleaseDate 2026-11-06), it lists `InstallerUrl: https://download.visualstudio.microsoft.com/download/pr/78d061c5-9ef3-42ab-98ed-3309d1095dc4/9C02C9ED120F671B900E6B9471D890E3B2414117A7E53F4AE2E855466FA2B7C9/VC_redist.x64.exe` and `InstallerSha256: 9C02C9ED120F671B900E6B9471D890E3B2414117A7E53F4AE2E855466FA2B7C9` (the hash also appears in the URL path); `InstallerType: burn`, `Scope: machine`, `InstallerSuccessCodes: 3010`, `ElevationRequirement: elevatesSelf`. Versions listed in the directory when read: 14.44.35208.0, 14.44.35211.0, 14.50.35719.0, 14.51.36231.0, 14.51.36247.0, 14.52.37029.0.
+
+**Inference:** a pinned approach (versioned URL + SHA-256 + signature check, with the hash cross-checked at release time) is possible. The pin must be refreshed per release; the release-time download is a binary acquisition needing separate maintainer authorization; whether Microsoft keeps old versioned URLs is UNVERIFIED; whether a pinned older installer does not lower a newer installed runtime is UNVERIFIED.
+
+The manifest's `elevatesSelf` and 3010 are community-sourced indications, not Microsoft documentation, and do not close the elevation/exit-code UNVERIFIED items.
+
 ## Open items and unverified claims
 
 - PyInstaller's actual frozen-build behavior for `vcruntime140*.dll` exclusion and renamed NumPy `msvcp140-<hash>.dll` collection; verify both on the real bundle.
@@ -372,6 +382,10 @@ Per-user vs per-machine pros/cons:
 - Nuitka compatibility with the python.org 3.14 Windows build (UNVERIFIED).
 - Whether Inno's privilege-override allows install-time per-user/per-machine choice as described (UNVERIFIED).
 - Whether Community distribution conditions (indemnity, pass-through terms) are acceptable to the maintainer, only if option D is reconsidered (UNVERIFIED).
+- Longevity of versioned redistributable URLs (UNVERIFIED).
+- Whether a pinned older installer avoids lowering a newer installed runtime (UNVERIFIED).
+- Whether Inno Setup can perform the selected Authenticode signature check cleanly; if not, the fallback is HTTPS-only unless the maintainer reconsiders hash pinning (UNVERIFIED).
+- The Winget manifest is community-maintained and is not a Microsoft statement; its elevation and success-code fields do not establish Microsoft behavior (UNVERIFIED).
 
 ## Sources
 
@@ -441,6 +455,7 @@ All web pages below were fetched/read 2026-12-10 UTC. Page observations are snap
 | [PBS running docs](https://gregoryszorc.com/docs/python-build-standalone/main/running.html) | 2026-12-10 | Platform and license metadata; licensing notes (`libedit` instead of readline; `_gdbm` disabled; GPL-3 components noted) |
 | [PBS distributions docs](https://gregoryszorc.com/docs/python-build-standalone/main/distributions.html) | 2026-12-10 | CRT feature metadata |
 | [Microsoft latest supported VC Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-170) | 2026-12-10 | Architecture, version and permalinks; Visual Studio 2015 end of support (2025-10-15) |
+| [Microsoft latest supported VC Redistributable page](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist) | 2026-12-10 | Permalinks, no hashes, v14 version not listed; updated 2026-08-04 |
 | [Microsoft x64 VC Redistributable permalink](https://aka.ms/vc14/vc_redist.x64.exe) | 2026-12-10 | Documented as the floating x64 permalink on the Microsoft latest-supported page; the URL itself was not fetched |
 | [Microsoft redistributing Visual C++ files](https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files?view=msvc-170) | 2026-12-10 | Prerequisite guidance, registry, command line, redistribution terms |
 | [Windows Installer error codes](https://learn.microsoft.com/en-us/windows/win32/msi/error-codes) | 2026-12-10 | 1638, 1641, 3010 meanings |
@@ -450,6 +465,9 @@ All web pages below were fetched/read 2026-12-10 UTC. Page observations are snap
 | [Visual Studio 2026 Community licence](https://visualstudio.microsoft.com/wp-content/uploads/2026/07/Visual_Studio_2026-License-Community_ENU-2-1.docx) | 2026-12-10 | Community usage, distributable code and build devices terms |
 | [Visual Studio Redistribution page](https://aka.ms/VisualStudioRedistTxt) (resolves to https://learn.microsoft.com/en-us/visualstudio/releases/2026/redistribution) | 2026-12-10 | Distributable List, VC runtime files, unmodified files under `VC\\redist`, download-page limitation |
 | [Visual Studio Community page](https://visualstudio.microsoft.com/vs/community/) | 2026-12-10 | Community usage summary (individuals; organization limits) |
+| [`microsoft/winget-pkgs` VC++ manifest directory](https://github.com/microsoft/winget-pkgs/tree/master/manifests/m/Microsoft/VCRedist/2015%2B/x64) | 2026-12-10 | Community manifest: versioned URL, SHA-256, success code 3010, `elevatesSelf`, version list |
+| [Winget VC++ 14.52.37029.0 manifest (raw)](https://raw.githubusercontent.com/microsoft/winget-pkgs/master/manifests/m/Microsoft/VCRedist/2015%2B/x64/14.52.37029.0/Microsoft.VCRedist.2015+.x64.installer.yaml) | 2026-12-10 | Manifest details and community-tool header |
+| [VC++ 14.52.37029.0 x64 installer URL](https://download.visualstudio.microsoft.com/download/pr/78d061c5-9ef3-42ab-98ed-3309d1095dc4/9C02C9ED120F671B900E6B9471D890E3B2414117A7E53F4AE2E855466FA2B7C9/VC_redist.x64.exe) | 2026-12-10 | Versioned URL listed in the community Winget manifest |
 | [NumPy pyproject](https://raw.githubusercontent.com/numpy/numpy/main/pyproject.toml) | 2026-12-10 | Windows wheel repair command |
 | [NumPy repair script](https://raw.githubusercontent.com/numpy/numpy/main/tools/wheels/repair_windows.sh) | 2026-12-10 | Delvewheel invocation |
 | [delvewheel README](https://github.com/adang1345/delvewheel) | 2026-12-10 | DLL vendoring, mangling, signature note |
