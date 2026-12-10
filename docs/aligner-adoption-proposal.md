@@ -23,7 +23,7 @@ Original plan accepted 2026-12-06; research #116 complete. The 2026-12-07 mainta
 | 120-D11 A | Overlapping acoustic inference windows and reconciled frame evidence; bound inference and alignment memory. |
 | 120-D12 A | Shared concurrent instance, deterministic contract results and local invocation state. |
 | 120-D13 A | Preserve the worker cap and overrides and measure assumptions; the default formula is superseded by the [audio limit and per-core worker default amendment](architecture/decisions.md#amendment-2026-12-08-audio-limit-and-per-core-worker-default). |
-| 120-D14 A + mandatory follow-up | Existing locked runtime; actively track/pursue runtime consolidation #125, no blanket dependency. |
+| 120-D14 A + mandatory follow-up | Existing locked runtime. The 2026-12-10 closure of [#125](https://github.com/heaje/muteinous/issues/125#issuecomment-7572291117) keeps published sherpa-onnx for Parakeet and separate published onnxruntime for alignment; no custom build, replacement adapter or alternate export for consolidation now. This settles architecture choice, not runtime admission or #105 provenance/U8 restrictions. |
 | 120-D15 C | Retire wav2vec2 on successful NeMo adoption, not a permanent production fallback. |
 | 120-D16 B | Research and verification first, separate later implementation approval; documentation and issue tracking approved. |
 
@@ -58,7 +58,7 @@ Implementation go-ahead remains blocked. D16 B requires research/verification fi
 | --- | --- |
 | [#104](https://github.com/heaje/muteinous/issues/104) | Mandatory completion before adoption; use authorized held-out human references, preparation v2, predeclared criteria; prior limited marks/listening insufficient. |
 | [#124](https://github.com/heaje/muteinous/issues/124) | Required censorship research, coordinate #99/#108/#104. Independent; material adverse findings inform adoption. |
-| [#125](https://github.com/heaje/muteinous/issues/125) | Mandatory actively tracked consolidation investigation; not a blanket adoption prerequisite. Coordinate #78/#97/#105/#110, no architecture change or native loader execution implied. |
+| [#125](https://github.com/heaje/muteinous/issues/125#issuecomment-7572291117) | Closed completed 2026-12-10: retain both published CPU runtimes; no consolidation prerequisite remains. This is an architecture choice, not admission or clearance. #105 provenance/notices/authenticity and U8 loader restriction remain; #110 combined footprint and #97 judge integration remain separate. #104 independently remains mandatory before #120 adoption. |
 | [#78](https://github.com/heaje/muteinous/issues/78) | Retain approved Vulkan architecture and vendor qualification; check current official executable availability, reuse verified local tool; pinned Whisper model acquisition if necessary under D09. New executable/build needs separate approval. |
 | [#105](https://github.com/heaje/muteinous/issues/105) | Exact runtime admission/provenance and baseline-specific obligations; production distribution restrictions remain. |
 | [#82](https://github.com/heaje/muteinous/issues/82) / [#123](https://github.com/heaje/muteinous/issues/123) | Preserve worker policy and serial queue; baseline hardware measurements not replacement qualification. |
@@ -67,7 +67,7 @@ Implementation go-ahead remains blocked. D16 B requires research/verification fi
 
 ## Risks
 
-Natural speech timing/coverage and censorship quality remain unqualified; window context and final-frame mapping can change timing. Concurrent maximum-window memory and native provider safety not proven. Legal/provenance and native binary obligations remain open. GPU recognizer path unqualified. Upstream availability risk accepted in preference to hosting; unavailable approved artifacts cause a setup blocker, not silent substitution. Consolidation may be infeasible; evidence must decide.
+Natural speech timing/coverage and censorship quality remain unqualified; window context and final-frame mapping can change timing. Concurrent maximum-window memory and native provider safety not proven. Legal/provenance and native binary obligations remain open. GPU recognizer path unqualified. Upstream availability risk accepted in preference to hosting; unavailable approved artifacts cause a setup blocker, not silent substitution. Earlier studies exercised the current two-runtime configuration; they do not establish execution or transcript equivalence for the alternative plain-ORT Parakeet graph, or admission.
 
 ## Muting-rule follow-up (outside #116)
 
