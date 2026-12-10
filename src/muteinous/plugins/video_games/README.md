@@ -39,12 +39,12 @@ Launchers keep small records of installed games. Each provider understands its o
 | Store | Information read on Windows |
 | --- | --- |
 | Steam | Installation directory from the Windows Registry and conventional Program Files locations; library lists (`libraryfolders.vdf`) and installed-game records (`appmanifest_*.acf`). |
-| Epic | JSON manifest files (`.item`) in `%ProgramData%/Epic/EpicGamesLauncher/Data/Manifests`. |
+| Epic | Registry `AppDataPath` (HKCU then HKLM); only when no value exists, the legacy `%ProgramData%\Epic\EpicGamesLauncher\Data` folder. A present but unusable value is reported, not silently replaced. Reads legacy `Manifests/*.item` and current-launcher `installations.jsonl` metadata. |
 | GOG | Game paths and display names from the Windows Registry under `Software\GOG.com\Games`. |
 
 Steam checks the current-user `SteamPath` and machine-wide `InstallPath` values, and looks for its library list in `config/` before falling back to `steamapps/` if the first file is absent. Both modern and older library-list layouts are supported.
 
-The Windows Registry is a database of system and application settings. Steam and GOG discovery check both 32-bit and 64-bit registry views, using the current-user and machine-wide sections where applicable. These are best-effort searches, not a guarantee that all launcher versions register installations this way.
+The Windows Registry is a database of system and application settings. Steam, Epic, and GOG discovery check both 32-bit and 64-bit registry views, using the current-user and machine-wide sections where applicable. These are best-effort searches, not a guarantee that all launcher versions register installations this way.
 
 ## A lightweight look at game files
 
