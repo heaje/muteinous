@@ -19,6 +19,7 @@ if CURRENT_OS == OperatingSystem.WINDOWS:
 _MAX_ENTRIES = 4096
 _MAX_METADATA = 1024 * 1024
 _MAX_TOTAL_METADATA = 16 * _MAX_METADATA
+_MAX_LINK_REDIRECTS = 16
 
 
 class _LimitReached(Exception):
@@ -30,8 +31,68 @@ def _never_cancel() -> bool:
 
 
 def _is_unc(value: str) -> bool:
+    if value.startswith(("\\\\?\\", "\\\\.\\")):
+        inner = value[4:]
+        return not (
+            (len(inner) >= 2 and inner[0].isalpha() and inner[1] == ":")
+            or inner.casefold().startswith("volume{")
+        )
     drive, _ = ntpath.splitdrive(value)
     return drive.startswith(("\\\\", "//"))
+
+
+def _network_location(value: str) -> bool:
+    if _is_unc(value):
+        return True
+    drive, _ = ntpath.splitdrive(value)
+    return (
+        len(drive) == 2
+        and drive[1] == ":"
+        and drive[0].isalpha()
+        and windows_drives.is_network_drive(drive + "\\")
+    )
+
+
+def _normalize_link_target(target: str, parent: Path) -> str:
+    lowered = target.casefold()
+    if lowered.startswith("\\\\?\\unc\\"):
+        target = "\\\\" + target[8:]
+    elif lowered.startswith("\\??\\unc\\"):
+        target = "\\\\" + target[8:]
+    elif lowered.startswith("\\??\\"):
+        target = "\\\\?\\" + target[4:]
+    if target.startswith("\\\\?\\") and len(target) >= 6:
+        drive = target[4:6]
+        if drive[0].isalpha() and drive[1] == ":":
+            target = target[4:]
+    drive, _ = ntpath.splitdrive(target)
+    if not drive and target.startswith("\\"):
+        parent_drive, _ = ntpath.splitdrive(str(parent))
+        target = (
+            ntpath.join(parent_drive, target)
+            if parent_drive
+            else ntpath.join(str(parent), target)
+        )
+    elif not ntpath.isabs(target) and not drive:
+        target = ntpath.join(str(parent), target)
+    return ntpath.normpath(target)
+
+
+def _link_target(path: Path) -> str | None:
+    try:
+        return os.readlink(path)
+    except OSError, ValueError:
+        return None
+
+
+def _path_prefixes(path: Path) -> Iterator[Path]:
+    parts = path.parts
+    if not parts:
+        return
+    prefix = Path(parts[0])
+    for part in parts[1:]:
+        prefix /= part
+        yield prefix
 
 
 def _check(cancelled: Cancel) -> None:
@@ -54,14 +115,44 @@ class DiscoveryContext:
     def allows_location(self, path: Path) -> bool:
         if self.allow_network or os.name != "nt":
             return True
-        value = str(path)
-        drive, _ = ntpath.splitdrive(value)
-        if _is_unc(value) or (drive and windows_drives.is_network_drive(drive + "\\")):
+        if _network_location(str(path)):
             self.issue(
                 path, "refused as a network location; use manual folder selection"
             )
             return False
-        return True
+
+        current = path
+        redirects = 0
+        while True:
+            parts = current.parts
+            for index, prefix in enumerate(_path_prefixes(current)):
+                try:
+                    info = os.lstat(prefix)
+                except FileNotFoundError, NotADirectoryError:
+                    return True
+                except OSError:
+                    continue
+                if not (
+                    stat.S_ISLNK(info.st_mode)
+                    or getattr(info, "st_file_attributes", 0) & 0x400
+                ):
+                    continue
+                target = _link_target(prefix)
+                if target is None:
+                    continue
+                normalized = _normalize_link_target(target, prefix.parent)
+                if _network_location(normalized):
+                    self.issue(path, "refused as a network location (link target)")
+                    return False
+                redirects += 1
+                if redirects > _MAX_LINK_REDIRECTS:
+                    self.issue(path, "refused: too many links")
+                    return False
+                remainder = parts[index + 2 :]
+                current = Path(ntpath.join(normalized, *remainder))
+                break
+            else:
+                return True
 
     def step(self) -> None:
         _check(self.cancelled)

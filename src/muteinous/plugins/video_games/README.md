@@ -21,7 +21,7 @@ Manual folder selection works without a launcher, so users can locate games that
 
 1. Ask each built-in store provider for installation locations using the current operating system's launcher information.
 2. Check the reported directories and collect their names, locations and sources.
-3. Refuse UNC paths and mapped network drives before filesystem access, then combine remaining installation candidates when their resolved directories match. Steam library folders are also matched by resolved directory, so different spellings of the same library are recognized as one. If a folder cannot be resolved, compare its recorded spelling exactly, without case folding; an unresolvable stale entry stays a separate candidate.
+3. Refuse UNC paths, mapped network drives and candidate paths whose links target network locations, then combine remaining installation candidates when their resolved directories match. Link targets are read without following links and checked before walking farther. Steam library folders are also matched by resolved directory, so different spellings of the same library are recognized as one. If a folder cannot be resolved, compare its recorded spelling exactly, without case folding; an unresolvable stale entry stays a separate candidate.
 4. Return the candidates along with any problems encountered.
 
 A **candidate** is a possible game installation. An available candidate has an existing directory; it is not necessarily complete, playable or compatible with Muteinous. A recorded installation folder that is missing or inaccessible is still returned as a candidate with `missing` or `inaccessible` availability, rather than being silently discarded or turned into an issue.
@@ -106,7 +106,7 @@ Providers can accept alternate metadata sources for testing. Split platform-spec
 
 ## Safety and responsiveness
 
-Finding games should be inexpensive and should leave the original installation untouched. Neither discovery nor the probe writes to games or launcher metadata, hashes or decodes game content, or runs speech recognition. Automatic launcher-derived discovery refuses UNC and mapped network locations before filesystem probes; users may still manually select a network folder.
+Finding games should be inexpensive and should leave the original installation untouched. Neither discovery nor the probe writes to games or launcher metadata, hashes or decodes game content, or runs speech recognition. Automatic launcher-derived discovery refuses UNC and mapped network locations before filesystem probes, including best-effort checks of link targets along candidate paths; users may still manually select a network folder. On one machine, read-only verification on 2026-12-10 found mapped Z: reported DRIVE_REMOTE (4) and fixed C: reported 3. The maintainer mapped Z:; network traffic was not captured, so this is not proof of no server contact.
 
 The following are provisional limits, chosen to keep browsing lightweight rather than to define game compatibility. They will be revisited using measurements from real installations.
 
@@ -128,7 +128,8 @@ The two discovery entry points, `discover_installations()` and `select_folder()`
 ## Known limitations
 
 - Nonstandard launcher locations may be missed, including Epic's relocated PCB-mode metadata.
-- A local junction or symlink targeting a UNC path is still followed; Linux/macOS network mounts are not detected, and automatic discovery is not implemented on those platforms.
+- Link-target checks are best-effort and do not eliminate check/open races; Linux/macOS network mounts are not detected, and automatic discovery is not implemented on those platforms.
+- Unreadable reparse points, such as cloud-file placeholders, are not classified as links.
 - The file checks do not guarantee protection against every ancestor link or a file changing between inspection and opening. Operating-system read-ahead is outside the application's byte limits.
 - Broader real launcher integration, probe coverage and responsiveness still need verification beyond #79's limited Windows Steam evidence.
 - Native Linux and macOS launcher discovery and definitive game compatibility checks are future work. Explicit installation scanning (currently standalone AST and PCM WAV) is documented in [installation scanning](../../../../docs/scanning.md); local real WAV scans and CPU speech runs provide limited evidence, not broad game coverage or human-verified recognition/timing; see [#103](https://github.com/heaje/muteinous/issues/103) and [#104](https://github.com/heaje/muteinous/issues/104). The browsing limits above do not apply to separately requested scanning.
