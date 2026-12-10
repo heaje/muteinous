@@ -86,6 +86,15 @@ The following are **proposals pending the owner's confirmation**, not implemente
 
 Evidence persistence (D64 mappings in scan metadata) and plugin-supplied hints are not implemented. Callers currently pass the mappings directly in memory.
 
+## Extension path for additional languages
+
+Today, assessment distinguishes English from unsupported languages under D51; only `en`/`eng` identifies supported content. Other recognized language tags are non-English by construction; unknown tags remain unclassified. The three-letter catch-all needs neither upkeep nor an assigned-code table.
+When further languages are supported (planned), the local change is to use canonical supported-language IDs and a small curated alias table for each, such as ISO 639-1/639-2/639-3 codes and common tags. Other well-formed tags remain unsupported.
+Each language addition is a reviewed data change tied to D51's required end-to-end validation, not a commitment to maintain the full ISO tables.
+Mixed-language portions, explicit-evidence tiers, and `EditGuard` isolation are language-agnostic.
+Outcomes and the D65 fingerprint would need to record which supported language each isolated range belongs to, requiring a fingerprint schema change; path and script heuristic tables would also need per-language review.
+None of this extension is implemented or approved here; this records intended direction, not a permanent two-way model.
+
 ## Unverified / open items
 
 Heuristic thresholds and tables are unqualified on real data; evidence is not persisted or produced by plugins; the speech job does not skip known-unsupported audio yet (D59 reuse is a later optimization); and locale pairs such as `it_IT` / `no_NO` with ambiguous base codes fall back to unknown. Canonical-encoding choices (frame-plus-rate audio coordinates, region/tag tables, and script threshold) are implementation-level and await maintainer review. The use of `LanguagePortion` as the one mapping value type is also flagged for maintainer review as a judgment call under D64. The merger should reconcile ledger rows D52–D56, D58, D61–D65, and D174 against PR evidence.
