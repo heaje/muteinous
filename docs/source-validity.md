@@ -26,26 +26,20 @@ Results are hardware/storage-specific and the benchmark's CPU competitor was
 synthetic, not a real application job. One hashing operation therefore has a
 clear bounded memory and thread budget, with no implicit fan-out that could
 multiply across concurrent callers. The narrow scheduled verification adapter in
-`infrastructure/sources/scheduled.py` submits sequential jobs with explicit
-`cpu` and `source-io` resources. The shared queue owns their capacities and
-holds both slots until physical work stops. Queue owners route dispatch
-validation through `validate_source_plan` with the caller's original-context
-check; validation checks location and resolved context, not asset metadata or
-content. The worker rechecks that context before hashing and before returning results. The check must
-attest the selected assets as originals; paths and matching digests cannot
-establish provenance. Missing individual assets are isolated during hashing.
-The submitted asset selection and dependency maps are copied, not persisted.
-When constructing the shared queue, use `source_verification_capacities`
-to supply a default `source-io` capacity of two. Each job still hashes its
-assets sequentially and consumes one shared CPU slot and one source-I/O slot;
-two independent jobs can run concurrently when both resources permit it.
-The helper preserves explicitly configured capacities (including zero), and
-does not invent a CPU capacity or change unrelated resources. Queue owners can
-also use the existing `set_capacity` override; persistence and settings UI
-remain later integration work. No independent worker pool is created.
-The two-worker default is an approved conservative starting point, not a
-hardware-specific optimum. Development benchmark measurements remain outstanding;
-user-requested calibration and automatic tuning are not part of this slice.
+`infrastructure/sources/scheduled.py` submits sequential jobs to the shared
+queue, which permits one physically executing job at a time under the
+[serial application job execution amendment](architecture/decisions.md#amendment-2026-12-05-serial-application-job-execution).
+Queue owners route dispatch validation through `validate_source_plan` with
+the caller's original-context check; validation checks location and resolved
+context, not asset metadata or content. The worker rechecks that context
+before hashing and before returning results. The check must attest the selected
+assets as originals; paths and matching digests cannot establish provenance.
+Missing individual assets are isolated during hashing. The submitted asset
+selection and dependency maps are copied, not persisted.
+The previous two-concurrent-job source-I/O default and capacity overrides are
+superseded; each verification job still hashes assets sequentially with no
+independent worker pool. Historical benchmark measurements remain relevant
+as evidence, not a current scheduling policy.
 
 Hashing compares path metadata with the opened file's metadata before reading,
 then compares size, modification time, available identity and byte count after
@@ -176,10 +170,13 @@ must be rejected by the caller. D14–D15 verified-original and backup access
 remain later M4 work. A source fingerprint is evidence of content validity
 only; it does not authorize installation or any write to user-owned content.
 
-This is a narrow scheduled foundation only. Automatic rescanning, cache persistence,
-comprehensive scan/preview workflow integration, verified-original resolution,
-installation-state management, and installation authorization are
-out of scope.
+The scheduled source-verification adapter remains narrow, but source-validity behavior is also integrated into explicit installation scans and speech jobs. These jobs now
+verify actual source content before reusing restart-loaded results through
+[#55 persistence and restart](scanning.md#explicit-persistence-and-restart-55).
+Automatic/startup rescanning, historical cache policy, comprehensive
+scan/preview workflow integration, verified-original resolution,
+installation-state management, and installation authorization remain out of
+scope.
 Native-format candidate discovery and decoding belong to the [installation scan](scanning.md), not this foundation.
 
 ## Follow-up benchmark and advisory recheck (2026-11-26)

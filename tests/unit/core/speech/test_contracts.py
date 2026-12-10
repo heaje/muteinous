@@ -1,6 +1,7 @@
 import numpy as np
 import pytest
 
+from muteinous.core.audio.resample import PREPARATION_IDENTITY
 from muteinous.core.speech.limits import bound_recognition
 from muteinous.core.speech.signature import analysis_signature
 from muteinous.core.speech.stages import (
@@ -52,6 +53,23 @@ def test_signature_deterministic_and_identity_sensitive() -> None:
     )
     assert first == analysis_signature(
         rec, align, gate, limits={"v": 1}, audio_preparation={"id": "r"}
+    )
+    assert PREPARATION_IDENTITY == {
+        "method": "numpy-kaiser-polyphase",
+        "version": 2,
+    }
+    current_preparation_signature = analysis_signature(
+        rec, align, gate, limits={"v": 1}, audio_preparation=PREPARATION_IDENTITY
+    )
+    version_1_preparation_signature = analysis_signature(
+        rec,
+        align,
+        gate,
+        limits={"v": 1},
+        audio_preparation={"method": "numpy-kaiser-polyphase", "version": 1},
+    )
+    assert (
+        current_preparation_signature.sha256 != version_1_preparation_signature.sha256
     )
     rec.identity = {"engine": "other", "language": "en"}
     assert (

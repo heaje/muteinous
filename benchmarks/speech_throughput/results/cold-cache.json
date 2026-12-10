@@ -1,0 +1,209 @@
+{
+  "runs": [
+    {
+      "label": "cold-sequential-600",
+      "cold_window_valid": true,
+      "cold_window_note": null,
+      "mode": "sequential",
+      "workers": 1,
+      "intra_threads": 4,
+      "prepare": "production",
+      "clip_count": 600,
+      "audio_seconds": 1613.184,
+      "wall_seconds": 288.735,
+      "rtf": 0.179,
+      "peak_working_set_gib": 1.58,
+      "standby_cache_gib_at_start": 1.01,
+      "selected_audio_gib": 0.18,
+      "purge_evidence": {
+        "before_standby_cache_gib": 8.54,
+        "after_standby_cache_gib": 0.01,
+        "success": true
+      },
+      "machine_cpu_utilisation": 0.144,
+      "process_cpu_utilisation": 2.252,
+      "window_cpu_utilisation_of_machine": 0.144,
+      "stage_busy_seconds": {
+        "read_verify": 1.335,
+        "prepare": 215.692,
+        "recognize": 43.879,
+        "align": 27.69,
+        "other": 0.037
+      },
+      "read_verify_share": 0.005,
+      "run_digest": "05634cb8d925",
+      "identity_vs_warm_reference": {
+        "clip_count_compared": 600,
+        "identical_assessment_count": 600,
+        "identical_words_count": 600,
+        "byte_identical_timing_count": 600,
+        "digest_equal": true
+      },
+      "warm_reference_wall_seconds": 293.139,
+      "cold_to_warm_wall_ratio": 0.985
+    },
+    {
+      "label": "cold-candidate-shared-full",
+      "cold_window_valid": true,
+      "cold_window_note": null,
+      "mode": "shared",
+      "workers": 12,
+      "intra_threads": 4,
+      "prepare": "candidate",
+      "clip_count": 14380,
+      "audio_seconds": 38105.991,
+      "wall_seconds": 611.399,
+      "rtf": 0.01604,
+      "peak_working_set_gib": 3.13,
+      "standby_cache_gib_at_start": 1.0,
+      "selected_audio_gib": 4.22,
+      "purge_evidence": {
+        "before_standby_cache_gib": 7.46,
+        "after_standby_cache_gib": 0.0,
+        "success": true
+      },
+      "machine_cpu_utilisation": 0.879,
+      "process_cpu_utilisation": 20.125,
+      "window_cpu_utilisation_of_machine": 0.879,
+      "stage_busy_seconds": {
+        "read_verify": 98.257,
+        "prepare": 1284.439,
+        "recognize": 3521.003,
+        "align": 2412.078,
+        "other": 4.585
+      },
+      "read_verify_share": 0.013,
+      "run_digest": "9dec8863380a",
+      "identity_vs_warm_reference": {
+        "clip_count_compared": 14380,
+        "identical_assessment_count": 14380,
+        "identical_words_count": 14380,
+        "byte_identical_timing_count": 14380,
+        "digest_equal": true
+      },
+      "warm_reference_wall_seconds": 623.352,
+      "cold_to_warm_wall_ratio": 0.981,
+      "identity_vs_warm_production_baseline": {
+        "clip_count_compared": 14380,
+        "identical_assessment_count": 14380,
+        "identical_words_count": 14380,
+        "byte_identical_timing_count": 14380,
+        "digest_equal": true
+      }
+    },
+    {
+      "label": "superseded-cold-sequential-600",
+      "cold_window_valid": false,
+      "cold_window_note": "audio re-warmed by the pre-window scan",
+      "mode": "sequential",
+      "workers": 1,
+      "intra_threads": 4,
+      "prepare": "production",
+      "clip_count": 600,
+      "audio_seconds": 1613.184,
+      "wall_seconds": 320.352,
+      "rtf": 0.1986,
+      "peak_working_set_gib": 1.58,
+      "standby_cache_gib_at_start": 6.65,
+      "selected_audio_gib": null,
+      "purge_evidence": null,
+      "machine_cpu_utilisation": 0.123,
+      "process_cpu_utilisation": 2.537,
+      "window_cpu_utilisation_of_machine": 0.123,
+      "stage_busy_seconds": {
+        "read_verify": 1.671,
+        "prepare": 217.758,
+        "recognize": 61.869,
+        "align": 38.899,
+        "other": 0.04
+      },
+      "read_verify_share": 0.005,
+      "run_digest": "05634cb8d925",
+      "identity_vs_warm_reference": {
+        "clip_count_compared": 600,
+        "identical_assessment_count": 600,
+        "identical_words_count": 600,
+        "byte_identical_timing_count": 600,
+        "digest_equal": true
+      },
+      "warm_reference_wall_seconds": 293.139,
+      "cold_to_warm_wall_ratio": 1.093
+    },
+    {
+      "label": "superseded-cold-candidate-shared-full",
+      "cold_window_valid": false,
+      "cold_window_note": "audio re-warmed by the pre-window scan",
+      "mode": "shared",
+      "workers": 12,
+      "intra_threads": 4,
+      "prepare": "candidate",
+      "clip_count": 14380,
+      "audio_seconds": 38105.991,
+      "wall_seconds": 644.273,
+      "rtf": 0.01691,
+      "peak_working_set_gib": 3.13,
+      "standby_cache_gib_at_start": 6.86,
+      "selected_audio_gib": null,
+      "purge_evidence": null,
+      "machine_cpu_utilisation": 0.867,
+      "process_cpu_utilisation": 20.234,
+      "window_cpu_utilisation_of_machine": 0.867,
+      "stage_busy_seconds": {
+        "read_verify": 82.857,
+        "prepare": 1276.757,
+        "recognize": 3724.178,
+        "align": 2622.175,
+        "other": 4.529
+      },
+      "read_verify_share": 0.011,
+      "run_digest": "9dec8863380a",
+      "identity_vs_warm_reference": {
+        "clip_count_compared": 14380,
+        "identical_assessment_count": 14380,
+        "identical_words_count": 14380,
+        "byte_identical_timing_count": 14380,
+        "digest_equal": true
+      },
+      "warm_reference_wall_seconds": 623.352,
+      "cold_to_warm_wall_ratio": 1.034,
+      "identity_vs_warm_production_baseline": {
+        "clip_count_compared": 14380,
+        "identical_assessment_count": 14380,
+        "identical_words_count": 14380,
+        "byte_identical_timing_count": 14380,
+        "digest_equal": true
+      }
+    }
+  ],
+  "probes": {
+    "probes": [
+      {
+        "files": 100,
+        "bytes": 30417162,
+        "first_mb_per_second": 870.2,
+        "second_mb_per_second": 1140.8,
+        "first_to_second_seconds_ratio": 1.311
+      },
+      {
+        "files": 100,
+        "bytes": 29010425,
+        "first_mb_per_second": 854.8,
+        "second_mb_per_second": 1099.3,
+        "first_to_second_seconds_ratio": 1.286
+      }
+    ],
+    "purges": [
+      {
+        "before_standby_cache_gib": 14.45,
+        "after_standby_cache_gib": 0.01,
+        "success": true
+      },
+      {
+        "before_standby_cache_gib": 7.81,
+        "after_standby_cache_gib": 0.01,
+        "success": true
+      }
+    ]
+  },
+  "warm_full_candidate_read_verify_stage_busy_seconds": 87.41214540437795
+}

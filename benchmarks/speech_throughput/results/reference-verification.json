@@ -1,0 +1,86 @@
+[
+  {
+    "dataset": "synthetic",
+    "mode": "sequential",
+    "workers": 1,
+    "intra_threads": 4,
+    "prepare": "production",
+    "clip_count": 320,
+    "reference_checked": 320,
+    "reference_mismatches": 0,
+    "run_digest": "cd59b53eeabe",
+    "status": "completed"
+  },
+  {
+    "dataset": "synthetic",
+    "mode": "shared",
+    "workers": 12,
+    "intra_threads": 4,
+    "prepare": "candidate",
+    "clip_count": 320,
+    "reference_checked": 320,
+    "reference_mismatches": 0,
+    "run_digest": "cd59b53eeabe",
+    "status": "completed"
+  },
+  {
+    "dataset": "synthetic",
+    "mode": "processes",
+    "workers": 4,
+    "intra_threads": 2,
+    "prepare": "production",
+    "clip_count": 320,
+    "reference_checked": 320,
+    "reference_mismatches": 0,
+    "run_digest": "cd59b53eeabe",
+    "status": "completed"
+  },
+  {
+    "dataset": "real-sample",
+    "mode": "sequential",
+    "workers": 1,
+    "intra_threads": 4,
+    "prepare": "production",
+    "clip_count": 600,
+    "reference_checked": 600,
+    "reference_mismatches": 0,
+    "run_digest": "05634cb8d925",
+    "status": "completed"
+  },
+  {
+    "dataset": "real-sample",
+    "mode": "shared",
+    "workers": 12,
+    "intra_threads": 4,
+    "prepare": "candidate",
+    "clip_count": 600,
+    "reference_checked": 600,
+    "reference_mismatches": 0,
+    "run_digest": "05634cb8d925",
+    "status": "completed"
+  },
+  {
+    "dataset": "real-sample",
+    "mode": "processes",
+    "workers": 4,
+    "intra_threads": 2,
+    "prepare": "production",
+    "clip_count": 600,
+    "reference_checked": 600,
+    "reference_mismatches": 0,
+    "run_digest": "05634cb8d925",
+    "status": "completed"
+  },
+  {
+    "dataset": "real-full",
+    "mode": "shared",
+    "workers": 12,
+    "intra_threads": 4,
+    "prepare": "candidate",
+    "clip_count": 14380,
+    "reference_checked": 14380,
+    "reference_mismatches": 0,
+    "run_digest": "9dec8863380a",
+    "status": "completed"
+  }
+]

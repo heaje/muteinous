@@ -187,6 +187,7 @@ class Wav2Vec2Aligner:
         self.session = factory(
             str(model_path), sess_options=options, providers=["CPUExecutionProvider"]
         )
+        self.session.disable_fallback()
         if self.session.get_providers() != ["CPUExecutionProvider"]:
             raise PlacementError("wav2vec2 session is not CPU-only")
         vocab = json.loads(vocab_path.read_text(encoding="utf-8"))
@@ -277,7 +278,7 @@ class Wav2Vec2Aligner:
         )
         expected_frames = max(0, (len(samples) - 400) // 320 + 1)
         if abs(emissions.shape[0] - expected_frames) > 1:
-            raise ValueError("wav2vec2 frame stride is inconsistent")
+            raise ClipAnalysisError("wav2vec2 frame stride is inconsistent")
         output = []
         for word, item in zip(words, aligned, strict=True):
             if item is None:

@@ -1,11 +1,11 @@
-"""Scheduled installation scan job and provisional namespace coordination."""
+"""Scheduled installation scan job across supported formats."""
+
+from __future__ import annotations
 
 import json
 import time
 from collections.abc import Sequence
-from dataclasses import dataclass, field
 from pathlib import Path
-from uuid import uuid4
 
 from muteinous.core.scan import AudioMetadata, ScanFailure, ScanFailureKind, ScanResult
 from muteinous.infrastructure.jobs.queue import (
@@ -18,9 +18,13 @@ from muteinous.infrastructure.jobs.queue import (
 from muteinous.infrastructure.sources.fingerprints import (
     SourceHasher,
     UnstableSourceError,
+    fingerprint_file,
+    new_fingerprint_buffer,
     open_stable_source,
 )
-from muteinous.infrastructure.sources.scheduled import SOURCE_RESOURCES, OriginalCheck
+from muteinous.infrastructure.sources.paths import ScanCancelled, source_path
+from muteinous.infrastructure.sources.scheduled import OriginalCheck
+from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespace
 from muteinous.models.segment import Segment
 from muteinous.models.source import SourceAssetId, SourceFingerprint
 from muteinous.plugins.video_games.formats.audio.base import AudioFormat
@@ -29,33 +33,14 @@ from muteinous.plugins.video_games.formats.errors import (
     MalformedFormat,
     UnsupportedFormat,
 )
-from muteinous.plugins.video_games.scanning.inventory import (
-    ScanCancelled,
-    enumerate_candidates,
-    source_path,
-)
+from muteinous.plugins.video_games.scanning.inventory import enumerate_candidates
 
 SCAN_BACKEND = "installation-scan"
 
 
-@dataclass(frozen=True, slots=True)
-class ProvisionalNamespace:
-    """Plugin-issued provisional namespace for one verified original context.
-
-    The caller retains this allocation across rescans of that context. No
-    automatic cross-context equivalence is established by this token.
-    """
-
-    provider: str
-    source_id: str
-    content_id: str = field(
-        default_factory=lambda: f"provisional:{uuid4()}", init=False
-    )
-
-
 def validate_scan_plan(plan: JobPlan, check_original: OriginalCheck) -> str | None:
     """Route scan plans from the shared queue's lightweight validator."""
-    if plan.backend != SCAN_BACKEND or plan.resources != SOURCE_RESOURCES:
+    if plan.backend != SCAN_BACKEND:
         return "Scan execution context is unavailable"
     data = json.loads(plan.input_json)
     source_id = data.get("source_id")
@@ -87,20 +72,26 @@ def submit_scan(
     root: Path,
     check_original: OriginalCheck,
     formats: Sequence[AudioFormat] = AUDIO_FORMATS,
+    previous: ScanResult | None = None,
 ) -> str:
     """Inventory and scan supported standalone audio originals in one job.
 
     Retain the plugin-issued namespace for the same verified original context.
     The caller must establish original provenance; the scan never infers it
-    from a path. No cross-installation equivalence, backup resolution, speech
-    assessment or persistence runs here. Cancellation publishes no result.
+    from a path. A structurally validated previous scan is historical evidence;
+    reuse requires a fresh inventory and actual content verification. No
+    cross-installation equivalence or backup resolution is inferred.
     """
     root = root.absolute()
     formats = tuple(formats)
+    if previous is not None and (
+        previous.content_id != namespace.content_id
+        or previous.source_id != namespace.source_id
+    ):
+        raise ValueError("Previous scan belongs to a different original context")
     plan = JobPlan(
         namespace.provider,
         SCAN_BACKEND,
-        SOURCE_RESOURCES,
         json.dumps(
             {
                 "source_id": namespace.source_id,
@@ -128,10 +119,12 @@ def submit_scan(
             kinds=formats,
         )
         total = len(selected)
+        buffer = new_fingerprint_buffer() if previous is not None else None
         for index, (relative, fmt) in enumerate(selected):
             if context.cancelled:
                 raise ScanCancelled("Scan cancelled")
             asset = SourceAssetId(relative.as_posix())
+            segment = Segment(f"{fmt.id}:{asset}")
             hasher = SourceHasher()
             last_report = time.monotonic()
 
@@ -156,9 +149,39 @@ def submit_scan(
                     report(hasher.bytes_read)
                     last_report = now
 
+            hashed_bytes = 0
+
+            def report_hash(count: int) -> None:
+                nonlocal last_report, hashed_bytes
+                hashed_bytes = count
+                now = time.monotonic()
+                if now - last_report >= 0.25:
+                    report(count)
+                    last_report = now
+
             report(0)
             try:
                 path = source_path(root, relative)
+                if (
+                    previous is not None
+                    and segment.id in previous.audio
+                    and previous.dependencies.get(segment.id) == frozenset({asset})
+                    and asset in previous.fingerprints
+                ):
+                    fingerprint = fingerprint_file(
+                        path,
+                        buffer=buffer,
+                        cancelled=lambda: context.cancelled,
+                        report_bytes=report_hash,
+                    )
+                    source_path(root, relative)
+                    if fingerprint == previous.fingerprints[asset]:
+                        segments.append(segment)
+                        audio[segment.id] = previous.audio[segment.id]
+                        dependencies[segment.id] = frozenset({asset})
+                        fingerprints[asset] = fingerprint
+                        report(hashed_bytes, done=True)
+                        continue
                 with open_stable_source(path) as (stream, size):
                     reader = fmt.open(
                         stream,
@@ -186,7 +209,6 @@ def submit_scan(
             except OSError as error:
                 failures[asset] = ScanFailure(ScanFailureKind.INACCESSIBLE, str(error))
             else:
-                segment = Segment(f"{fmt.id}:{asset}")
                 segments.append(segment)
                 audio[segment.id] = AudioMetadata(
                     reader.native_encoding, reader.info, reader.loop

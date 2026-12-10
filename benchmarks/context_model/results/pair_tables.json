@@ -1,0 +1,277 @@
+{
+  "description": "Read-only recomputation from existing scored TEST results at frozen thresholds; no model evaluation performed.",
+  "pairs": 30,
+  "cpu_arms": [
+    {
+      "arm": "Phi-4-mini",
+      "run_id": "phi4mini",
+      "threshold": 0.15,
+      "pair_count": 30,
+      "both_correct": 2,
+      "same_decision_both_censor": 17,
+      "same_decision_both_keep": 11,
+      "same_decision_total": 28,
+      "swapped": 0
+    },
+    {
+      "arm": "Aion 2.3B",
+      "run_id": "aion-2.3b",
+      "threshold": 0.4,
+      "pair_count": 30,
+      "both_correct": 2,
+      "same_decision_both_censor": 18,
+      "same_decision_both_keep": 9,
+      "same_decision_total": 27,
+      "swapped": 1
+    },
+    {
+      "arm": "Qwen3.5-0.8B",
+      "run_id": "qwen35-08b",
+      "threshold": 0.45,
+      "pair_count": 30,
+      "both_correct": 4,
+      "same_decision_both_censor": 10,
+      "same_decision_both_keep": 16,
+      "same_decision_total": 26,
+      "swapped": 0
+    },
+    {
+      "arm": "Qwen3.5-2B",
+      "run_id": "qwen35-2b",
+      "threshold": 0.1,
+      "pair_count": 30,
+      "both_correct": 4,
+      "same_decision_both_censor": 14,
+      "same_decision_both_keep": 10,
+      "same_decision_total": 24,
+      "swapped": 2
+    },
+    {
+      "arm": "Gemma 4 E2B",
+      "run_id": "gemma4-e2b",
+      "threshold": 0.05,
+      "pair_count": 30,
+      "both_correct": 0,
+      "same_decision_both_censor": 18,
+      "same_decision_both_keep": 11,
+      "same_decision_total": 29,
+      "swapped": 1
+    },
+    {
+      "arm": "Ministral 3 3B",
+      "run_id": "ministral3-3b",
+      "threshold": 0.5,
+      "pair_count": 30,
+      "both_correct": 1,
+      "same_decision_both_censor": 8,
+      "same_decision_both_keep": 20,
+      "same_decision_total": 28,
+      "swapped": 1
+    },
+    {
+      "arm": "Qwen3.5-4B",
+      "run_id": "qwen35-4b",
+      "threshold": 0.35,
+      "pair_count": 30,
+      "both_correct": 3,
+      "same_decision_both_censor": 13,
+      "same_decision_both_keep": 13,
+      "same_decision_total": 26,
+      "swapped": 1
+    },
+    {
+      "arm": "Gemma 4 E4B",
+      "run_id": "gemma4-e4b",
+      "threshold": 0.05,
+      "pair_count": 30,
+      "both_correct": 0,
+      "same_decision_both_censor": 26,
+      "same_decision_both_keep": 4,
+      "same_decision_total": 30,
+      "swapped": 0
+    },
+    {
+      "arm": "SmolLM3-3B",
+      "run_id": "smollm3-3b",
+      "threshold": 0.75,
+      "pair_count": 30,
+      "both_correct": 2,
+      "same_decision_both_censor": 16,
+      "same_decision_both_keep": 11,
+      "same_decision_total": 27,
+      "swapped": 1
+    }
+  ],
+  "gpu_arms": [
+    {
+      "arm": "Aion 2.3B",
+      "run_id": "aion-2.3b-gpu",
+      "threshold": 0.4,
+      "pair_count": 30,
+      "both_correct": 2,
+      "same_decision_both_censor": 17,
+      "same_decision_both_keep": 9,
+      "same_decision_total": 26,
+      "swapped": 2
+    },
+    {
+      "arm": "Phi-4-mini",
+      "run_id": "phi4mini-gpu",
+      "threshold": 0.15,
+      "pair_count": 30,
+      "both_correct": 2,
+      "same_decision_both_censor": 16,
+      "same_decision_both_keep": 11,
+      "same_decision_total": 27,
+      "swapped": 1
+    },
+    {
+      "arm": "SmolLM3-3B",
+      "run_id": "smollm3-3b-gpu",
+      "threshold": 0.75,
+      "pair_count": 30,
+      "both_correct": 2,
+      "same_decision_both_censor": 15,
+      "same_decision_both_keep": 11,
+      "same_decision_total": 26,
+      "swapped": 2
+    }
+  ],
+  "arms": [
+    {
+      "arm": "Phi-4-mini",
+      "run_id": "phi4mini",
+      "threshold": 0.15,
+      "pair_count": 30,
+      "both_correct": 2,
+      "same_decision_both_censor": 17,
+      "same_decision_both_keep": 11,
+      "same_decision_total": 28,
+      "swapped": 0
+    },
+    {
+      "arm": "Aion 2.3B",
+      "run_id": "aion-2.3b",
+      "threshold": 0.4,
+      "pair_count": 30,
+      "both_correct": 2,
+      "same_decision_both_censor": 18,
+      "same_decision_both_keep": 9,
+      "same_decision_total": 27,
+      "swapped": 1
+    },
+    {
+      "arm": "Qwen3.5-0.8B",
+      "run_id": "qwen35-08b",
+      "threshold": 0.45,
+      "pair_count": 30,
+      "both_correct": 4,
+      "same_decision_both_censor": 10,
+      "same_decision_both_keep": 16,
+      "same_decision_total": 26,
+      "swapped": 0
+    },
+    {
+      "arm": "Qwen3.5-2B",
+      "run_id": "qwen35-2b",
+      "threshold": 0.1,
+      "pair_count": 30,
+      "both_correct": 4,
+      "same_decision_both_censor": 14,
+      "same_decision_both_keep": 10,
+      "same_decision_total": 24,
+      "swapped": 2
+    },
+    {
+      "arm": "Gemma 4 E2B",
+      "run_id": "gemma4-e2b",
+      "threshold": 0.05,
+      "pair_count": 30,
+      "both_correct": 0,
+      "same_decision_both_censor": 18,
+      "same_decision_both_keep": 11,
+      "same_decision_total": 29,
+      "swapped": 1
+    },
+    {
+      "arm": "Ministral 3 3B",
+      "run_id": "ministral3-3b",
+      "threshold": 0.5,
+      "pair_count": 30,
+      "both_correct": 1,
+      "same_decision_both_censor": 8,
+      "same_decision_both_keep": 20,
+      "same_decision_total": 28,
+      "swapped": 1
+    },
+    {
+      "arm": "Qwen3.5-4B",
+      "run_id": "qwen35-4b",
+      "threshold": 0.35,
+      "pair_count": 30,
+      "both_correct": 3,
+      "same_decision_both_censor": 13,
+      "same_decision_both_keep": 13,
+      "same_decision_total": 26,
+      "swapped": 1
+    },
+    {
+      "arm": "Gemma 4 E4B",
+      "run_id": "gemma4-e4b",
+      "threshold": 0.05,
+      "pair_count": 30,
+      "both_correct": 0,
+      "same_decision_both_censor": 26,
+      "same_decision_both_keep": 4,
+      "same_decision_total": 30,
+      "swapped": 0
+    },
+    {
+      "arm": "SmolLM3-3B",
+      "run_id": "smollm3-3b",
+      "threshold": 0.75,
+      "pair_count": 30,
+      "both_correct": 2,
+      "same_decision_both_censor": 16,
+      "same_decision_both_keep": 11,
+      "same_decision_total": 27,
+      "swapped": 1
+    },
+    {
+      "arm": "Aion 2.3B",
+      "run_id": "aion-2.3b-gpu",
+      "threshold": 0.4,
+      "pair_count": 30,
+      "both_correct": 2,
+      "same_decision_both_censor": 17,
+      "same_decision_both_keep": 9,
+      "same_decision_total": 26,
+      "swapped": 2
+    },
+    {
+      "arm": "Phi-4-mini",
+      "run_id": "phi4mini-gpu",
+      "threshold": 0.15,
+      "pair_count": 30,
+      "both_correct": 2,
+      "same_decision_both_censor": 16,
+      "same_decision_both_keep": 11,
+      "same_decision_total": 27,
+      "swapped": 1
+    },
+    {
+      "arm": "SmolLM3-3B",
+      "run_id": "smollm3-3b-gpu",
+      "threshold": 0.75,
+      "pair_count": 30,
+      "both_correct": 2,
+      "same_decision_both_censor": 15,
+      "same_decision_both_keep": 11,
+      "same_decision_total": 26,
+      "swapped": 2
+    }
+  ],
+  "summary_fully_correct_pairs": 4,
+  "best_nine_arm_both_correct": 4,
+  "summary_match": true
+}

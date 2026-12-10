@@ -12,7 +12,7 @@ from numpy.typing import NDArray
 
 from .pcm import PCMFormat, checked_blocks
 
-PREPARATION_IDENTITY = {"method": "numpy-kaiser-polyphase", "version": 1}
+PREPARATION_IDENTITY = {"method": "numpy-kaiser-polyphase", "version": 2}
 
 
 def _decode(data: bytes, representation: str) -> NDArray[np.float64]:
@@ -50,16 +50,20 @@ def _resample(samples: NDArray[np.float64], source_rate: int) -> NDArray[np.floa
     radius = 12 * max(up, down) // up
     output = np.empty(output_count, dtype=np.float64)
     cutoff = min(1.0, target / source_rate)
+    offsets = np.arange(-radius, radius + 1)
+    phase_indices = np.arange(min(up, output_count), dtype=np.int64)
+    phase_positions = phase_indices * down / up
+    phase_centers = np.floor(phase_positions).astype(np.int64)
+    phase_sources = phase_centers[:, None] + offsets
+    phase_distances = phase_positions[:, None] - phase_sources
+    window_arg = np.clip(phase_distances / (radius + 1), -1, 1)
+    phase_windows = np.i0(8.6 * np.sqrt(1 - window_arg**2)) / np.i0(8.6)
+    phase_weights = cutoff * np.sinc(cutoff * phase_distances) * phase_windows
     for first in range(0, output_count, 16384):
         indices = np.arange(first, min(first + 16384, output_count))
-        positions = indices * down / up
-        centers = np.floor(positions).astype(np.int64)
-        offsets = np.arange(-radius, radius + 1)
+        centers = np.floor(indices * down / up).astype(np.int64)
         source = centers[:, None] + offsets
-        distance = positions[:, None] - source
-        window_arg = np.clip(distance / (radius + 1), -1, 1)
-        window = np.i0(8.6 * np.sqrt(1 - window_arg**2)) / np.i0(8.6)
-        weights = cutoff * np.sinc(cutoff * distance) * window
+        weights = phase_weights[indices % up].copy()
         valid = (source >= 0) & (source < len(samples))
         values = samples[np.clip(source, 0, max(0, len(samples) - 1))]
         weights *= valid

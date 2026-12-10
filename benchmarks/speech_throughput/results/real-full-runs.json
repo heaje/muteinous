@@ -1,0 +1,82 @@
+[
+  {
+    "clip_count": 14380,
+    "audio_seconds": 38105.991,
+    "wall_seconds": 7418.984,
+    "rtf": 0.1947,
+    "throughput_audio_seconds_per_second": 5.136,
+    "speedup_vs_sequential": 1.0,
+    "machine_cpu_utilisation": 0.119,
+    "peak_working_set_gib": 2.23,
+    "run_digest": "9dec8863380a",
+    "identity_vs_baseline": {
+      "clip_count_compared": 14380,
+      "identical_assessment_count": 14380,
+      "identical_words_count": 14380,
+      "byte_identical_timing_count": 14380,
+      "max_timing_difference_seconds": 0.0,
+      "digest_equal": true
+    },
+    "identity_statement": "assessment words timings 14380 and 14380 and 14380 of 14380"
+  },
+  {
+    "clip_count": 14380,
+    "audio_seconds": 38105.991,
+    "wall_seconds": 2791.814,
+    "rtf": 0.07326,
+    "throughput_audio_seconds_per_second": 13.65,
+    "speedup_vs_sequential": 2.657,
+    "machine_cpu_utilisation": 0.383,
+    "peak_working_set_gib": 11.73,
+    "run_digest": "9dec8863380a",
+    "identity_vs_baseline": {
+      "clip_count_compared": 14380,
+      "identical_assessment_count": 14380,
+      "identical_words_count": 14380,
+      "byte_identical_timing_count": 14380,
+      "max_timing_difference_seconds": 0.0,
+      "digest_equal": true
+    },
+    "identity_statement": "assessment words timings 14380 and 14380 and 14380 of 14380"
+  },
+  {
+    "clip_count": 14380,
+    "audio_seconds": 38105.991,
+    "wall_seconds": 623.352,
+    "rtf": 0.01636,
+    "throughput_audio_seconds_per_second": 61.13,
+    "speedup_vs_sequential": 11.902,
+    "machine_cpu_utilisation": 0.881,
+    "peak_working_set_gib": 3.09,
+    "run_digest": "9dec8863380a",
+    "identity_vs_baseline": {
+      "clip_count_compared": 14380,
+      "identical_assessment_count": 14380,
+      "identical_words_count": 14380,
+      "byte_identical_timing_count": 14380,
+      "max_timing_difference_seconds": 0.0,
+      "digest_equal": true
+    },
+    "identity_statement": "assessment words timings 14380 and 14380 and 14380 of 14380"
+  },
+  {
+    "clip_count": 14380,
+    "audio_seconds": 38105.991,
+    "wall_seconds": 838.336,
+    "rtf": 0.022,
+    "throughput_audio_seconds_per_second": 45.45,
+    "speedup_vs_sequential": 8.85,
+    "machine_cpu_utilisation": 0.485,
+    "peak_working_set_gib": 2.73,
+    "run_digest": "9dec8863380a",
+    "identity_vs_baseline": {
+      "clip_count_compared": 14380,
+      "identical_assessment_count": 14380,
+      "identical_words_count": 14380,
+      "byte_identical_timing_count": 14380,
+      "max_timing_difference_seconds": 0.0,
+      "digest_equal": true
+    },
+    "identity_statement": "assessment words timings 14380 and 14380 and 14380 of 14380"
+  }
+]

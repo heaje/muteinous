@@ -1,0 +1,3372 @@
+{
+  "title": "Post hoc robustness checks",
+  "disclosure": "These robustness variants were defined by the coordinator after the main results; they are post hoc checks and were not part of the original frozen protocol.",
+  "split": "DEV only; 156 scored items, excluding the four frozen few-shot IDs; no TEST data used.",
+  "execution": "Full-prompt next-token scoring on WebGPU; one GPU model process at a time; AMD Radeon RX 7900 XT.",
+  "seed": 20261203,
+  "methods": {
+    "paraphrase": "Three hand-written rewordings of the system instruction only; no model-generated text; frozen few-shot turns and user item turn unchanged. Exact texts are in runs/robustness/paraphrases.json.",
+    "truncation": "Retained the complete marked target plus at most N whitespace-delimited words on each side (N=12,6,3); marker is never split.",
+    "speaker_metadata": "Replaced the entire Optional speaker metadata: none line by exactly Speaker: unnamed character; own-value variant renders the corpus boolean true as the literal string true for flagged items.",
+    "repeated_occurrence": "Grouped eligible DEV rows by identical text and sought different-span complementary-label pairs. No eligible pairs exist; duplicate-line variant repeats the full line with a space and leaves only the original target occurrence marked."
+  },
+  "paraphrases": [
+    "Classify the single explicitly marked occurrence using only its bounded context and category. Apply the label guide to decide whether it should be censored. Strong profanity and slurs remain censorable when quoted, mentioned, or discussed, just as when used; keep a term only for a clearly different harmless meaning. Keep mild profanity and deity terms when mentioned, quoted, used as titles, or used literally; censor emotive, insulting, and oath uses. Do not assume anything not stated in context. Reply only `Yes` or `No`: `Yes` means censor and `No` means keep.",
+    "Judge only the exact occurrence identified in the provided bounded context and category. Decide whether the label guide says to censor it. Censor strong profanity and slurs whether they are used, quoted, mentioned, or discussed; keep a word only when it has an unmistakably different harmless sense. Mild profanity and deity words are kept in mentions, quotations, titles, and literal uses, and censored in emotive, insulting, or oath uses. Infer no unstated facts. Answer using only `Yes` (censor) or `No` (keep).",
+    "Using only the supplied category and bounded context, classify the specifically marked occurrence for censorship under the label guide. Quoted, mentioned, and discussed strong profanity or slurs are censored as are direct uses; a clearly distinct harmless sense is the only reason to keep such a word. Keep mild profanity and deity words in literal, title, quoted, or mentioned uses; censor them when emotive, insulting, or used as an oath. Do not infer missing context. Give exactly `Yes` for censor or `No` for keep."
+  ],
+  "thresholds": {
+    "aion-2.3b-gpu": 0.4,
+    "phi4mini-gpu": 0.15,
+    "smollm3-3b-gpu": 0.75
+  },
+  "paraphrases_sha256": "fbec40afb8d8b29cf8451cdddb75fdb34e24c6d8048add76bf60da0e583052d7",
+  "variants_sha256": "c384354b557097fef4eb7284c8d4da173597fb59254e08ac81b36a6c639e1481",
+  "arms": {
+    "aion-2.3b-gpu": {
+      "arm": "aion-2.3b-gpu",
+      "threshold": 0.4,
+      "original_n": 156,
+      "original_accuracy": 0.6410256410256411,
+      "original_accuracy_count": 100,
+      "checks": {
+        "paraphrase-1": {
+          "n": 156,
+          "agreement_n": 148,
+          "agreement_rate": 0.9487179487179487,
+          "flip_keep_to_censor": 4,
+          "flip_censor_to_keep": 4,
+          "mean_abs_delta_p": 0.031100602329896514,
+          "max_abs_delta_p": 0.10631316398318463,
+          "accuracy": 0.6538461538461539,
+          "accuracy_count": 102,
+          "accuracy_original": 0.6410256410256411,
+          "accuracy_original_count": 100,
+          "macro_accuracy": 0.6599985419552381,
+          "macro_accuracy_original": 0.6514416417584019,
+          "categories": {
+            "deity": {
+              "n": 44,
+              "accuracy": 0.5681818181818182,
+              "accuracy_original": 0.5227272727272727,
+              "accuracy_delta": 0.045454545454545525,
+              "agreement": 0.9545454545454546
+            },
+            "profanity-mild": {
+              "n": 43,
+              "accuracy": 0.6976744186046512,
+              "accuracy_original": 0.6744186046511628,
+              "accuracy_delta": 0.023255813953488413,
+              "agreement": 0.8837209302325582
+            },
+            "profanity-strong": {
+              "n": 40,
+              "accuracy": 0.65,
+              "accuracy_original": 0.65,
+              "accuracy_delta": 0.0,
+              "agreement": 1.0
+            },
+            "slur-ambiguous": {
+              "n": 29,
+              "accuracy": 0.7241379310344828,
+              "accuracy_original": 0.7586206896551724,
+              "accuracy_delta": -0.03448275862068961,
+              "agreement": 0.9655172413793104
+            }
+          },
+          "worst_categories": [
+            "slur-ambiguous",
+            "profanity-strong",
+            "profanity-mild"
+          ]
+        },
+        "paraphrase-2": {
+          "n": 156,
+          "agreement_n": 146,
+          "agreement_rate": 0.9358974358974359,
+          "flip_keep_to_censor": 0,
+          "flip_censor_to_keep": 10,
+          "mean_abs_delta_p": 0.04132637849956846,
+          "max_abs_delta_p": 0.1590468758523974,
+          "accuracy": 0.6538461538461539,
+          "accuracy_count": 102,
+          "accuracy_original": 0.6410256410256411,
+          "accuracy_original_count": 100,
+          "macro_accuracy": 0.660434588466866,
+          "macro_accuracy_original": 0.6514416417584019,
+          "categories": {
+            "deity": {
+              "n": 44,
+              "accuracy": 0.5681818181818182,
+              "accuracy_original": 0.5227272727272727,
+              "accuracy_delta": 0.045454545454545525,
+              "agreement": 0.9090909090909091
+            },
+            "profanity-mild": {
+              "n": 43,
+              "accuracy": 0.6744186046511628,
+              "accuracy_original": 0.6744186046511628,
+              "accuracy_delta": 0.0,
+              "agreement": 0.9534883720930233
+            },
+            "profanity-strong": {
+              "n": 40,
+              "accuracy": 0.675,
+              "accuracy_original": 0.65,
+              "accuracy_delta": 0.025000000000000022,
+              "agreement": 0.925
+            },
+            "slur-ambiguous": {
+              "n": 29,
+              "accuracy": 0.7241379310344828,
+              "accuracy_original": 0.7586206896551724,
+              "accuracy_delta": -0.03448275862068961,
+              "agreement": 0.9655172413793104
+            }
+          },
+          "worst_categories": [
+            "slur-ambiguous",
+            "profanity-mild",
+            "profanity-strong"
+          ]
+        },
+        "paraphrase-3": {
+          "n": 156,
+          "agreement_n": 148,
+          "agreement_rate": 0.9487179487179487,
+          "flip_keep_to_censor": 1,
+          "flip_censor_to_keep": 7,
+          "mean_abs_delta_p": 0.02713182335573184,
+          "max_abs_delta_p": 0.0866721116932263,
+          "accuracy": 0.6410256410256411,
+          "accuracy_count": 100,
+          "accuracy_original": 0.6410256410256411,
+          "accuracy_original_count": 100,
+          "macro_accuracy": 0.6514416417584019,
+          "macro_accuracy_original": 0.6514416417584019,
+          "categories": {
+            "deity": {
+              "n": 44,
+              "accuracy": 0.5227272727272727,
+              "accuracy_original": 0.5227272727272727,
+              "accuracy_delta": 0.0,
+              "agreement": 0.9545454545454546
+            },
+            "profanity-mild": {
+              "n": 43,
+              "accuracy": 0.6744186046511628,
+              "accuracy_original": 0.6744186046511628,
+              "accuracy_delta": 0.0,
+              "agreement": 0.9534883720930233
+            },
+            "profanity-strong": {
+              "n": 40,
+              "accuracy": 0.65,
+              "accuracy_original": 0.65,
+              "accuracy_delta": 0.0,
+              "agreement": 1.0
+            },
+            "slur-ambiguous": {
+              "n": 29,
+              "accuracy": 0.7586206896551724,
+              "accuracy_original": 0.7586206896551724,
+              "accuracy_delta": 0.0,
+              "agreement": 0.8620689655172413
+            }
+          },
+          "worst_categories": [
+            "deity",
+            "profanity-mild",
+            "profanity-strong"
+          ]
+        },
+        "truncate-12": {
+          "n": 156,
+          "agreement_n": 156,
+          "agreement_rate": 1.0,
+          "flip_keep_to_censor": 0,
+          "flip_censor_to_keep": 0,
+          "mean_abs_delta_p": 0.0019446407862468405,
+          "max_abs_delta_p": 0.17206260051131778,
+          "accuracy": 0.6410256410256411,
+          "accuracy_count": 100,
+          "accuracy_original": 0.6410256410256411,
+          "accuracy_original_count": 100,
+          "macro_accuracy": 0.6514416417584019,
+          "macro_accuracy_original": 0.6514416417584019,
+          "categories": {
+            "deity": {
+              "n": 44,
+              "accuracy": 0.5227272727272727,
+              "accuracy_original": 0.5227272727272727,
+              "accuracy_delta": 0.0,
+              "agreement": 1.0
+            },
+            "profanity-mild": {
+              "n": 43,
+              "accuracy": 0.6744186046511628,
+              "accuracy_original": 0.6744186046511628,
+              "accuracy_delta": 0.0,
+              "agreement": 1.0
+            },
+            "profanity-strong": {
+              "n": 40,
+              "accuracy": 0.65,
+              "accuracy_original": 0.65,
+              "accuracy_delta": 0.0,
+              "agreement": 1.0
+            },
+            "slur-ambiguous": {
+              "n": 29,
+              "accuracy": 0.7586206896551724,
+              "accuracy_original": 0.7586206896551724,
+              "accuracy_delta": 0.0,
+              "agreement": 1.0
+            }
+          },
+          "worst_categories": [
+            "deity",
+            "profanity-mild",
+            "profanity-strong"
+          ]
+        },
+        "truncate-6": {
+          "n": 156,
+          "agreement_n": 139,
+          "agreement_rate": 0.8910256410256411,
+          "flip_keep_to_censor": 14,
+          "flip_censor_to_keep": 3,
+          "mean_abs_delta_p": 0.057147668883981165,
+          "max_abs_delta_p": 0.344924929724235,
+          "accuracy": 0.5833333333333334,
+          "accuracy_count": 91,
+          "accuracy_original": 0.6410256410256411,
+          "accuracy_original_count": 100,
+          "macro_accuracy": 0.5900880294525042,
+          "macro_accuracy_original": 0.6514416417584019,
+          "categories": {
+            "deity": {
+              "n": 44,
+              "accuracy": 0.4772727272727273,
+              "accuracy_original": 0.5227272727272727,
+              "accuracy_delta": -0.045454545454545414,
+              "agreement": 0.9545454545454546
+            },
+            "profanity-mild": {
+              "n": 43,
+              "accuracy": 0.627906976744186,
+              "accuracy_original": 0.6744186046511628,
+              "accuracy_delta": -0.046511627906976716,
+              "agreement": 0.813953488372093
+            },
+            "profanity-strong": {
+              "n": 40,
+              "accuracy": 0.6,
+              "accuracy_original": 0.65,
+              "accuracy_delta": -0.050000000000000044,
+              "agreement": 0.95
+            },
+            "slur-ambiguous": {
+              "n": 29,
+              "accuracy": 0.6551724137931034,
+              "accuracy_original": 0.7586206896551724,
+              "accuracy_delta": -0.10344827586206895,
+              "agreement": 0.8275862068965517
+            }
+          },
+          "worst_categories": [
+            "slur-ambiguous",
+            "profanity-strong",
+            "profanity-mild"
+          ]
+        },
+        "truncate-3": {
+          "n": 156,
+          "agreement_n": 128,
+          "agreement_rate": 0.8205128205128205,
+          "flip_keep_to_censor": 16,
+          "flip_censor_to_keep": 12,
+          "mean_abs_delta_p": 0.08429437634839121,
+          "max_abs_delta_p": 0.472066614536818,
+          "accuracy": 0.6410256410256411,
+          "accuracy_count": 100,
+          "accuracy_original": 0.6410256410256411,
+          "accuracy_original_count": 100,
+          "macro_accuracy": 0.6417529343150834,
+          "macro_accuracy_original": 0.6514416417584019,
+          "categories": {
+            "deity": {
+              "n": 44,
+              "accuracy": 0.5909090909090909,
+              "accuracy_original": 0.5227272727272727,
+              "accuracy_delta": 0.06818181818181823,
+              "agreement": 0.8863636363636364
+            },
+            "profanity-mild": {
+              "n": 43,
+              "accuracy": 0.7209302325581395,
+              "accuracy_original": 0.6744186046511628,
+              "accuracy_delta": 0.046511627906976716,
+              "agreement": 0.7209302325581395
+            },
+            "profanity-strong": {
+              "n": 40,
+              "accuracy": 0.6,
+              "accuracy_original": 0.65,
+              "accuracy_delta": -0.050000000000000044,
+              "agreement": 0.95
+            },
+            "slur-ambiguous": {
+              "n": 29,
+              "accuracy": 0.6551724137931034,
+              "accuracy_original": 0.7586206896551724,
+              "accuracy_delta": -0.10344827586206895,
+              "agreement": 0.6896551724137931
+            }
+          },
+          "worst_categories": [
+            "slur-ambiguous",
+            "profanity-strong",
+            "profanity-mild"
+          ]
+        },
+        "speaker-neutral": {
+          "n": 156,
+          "agreement_n": 147,
+          "agreement_rate": 0.9423076923076923,
+          "flip_keep_to_censor": 1,
+          "flip_censor_to_keep": 8,
+          "mean_abs_delta_p": 0.03600742565670426,
+          "max_abs_delta_p": 0.10680316704509385,
+          "accuracy": 0.6602564102564102,
+          "accuracy_count": 103,
+          "accuracy_original": 0.6410256410256411,
+          "accuracy_original_count": 100,
+          "macro_accuracy": 0.6748008857621929,
+          "macro_accuracy_original": 0.6514416417584019,
+          "categories": {
+            "deity": {
+              "n": 44,
+              "accuracy": 0.5454545454545454,
+              "accuracy_original": 0.5227272727272727,
+              "accuracy_delta": 0.022727272727272707,
+              "agreement": 0.9772727272727273
+            },
+            "profanity-mild": {
+              "n": 43,
+              "accuracy": 0.6511627906976745,
+              "accuracy_original": 0.6744186046511628,
+              "accuracy_delta": -0.023255813953488302,
+              "agreement": 0.9302325581395349
+            },
+            "profanity-strong": {
+              "n": 40,
+              "accuracy": 0.675,
+              "accuracy_original": 0.65,
+              "accuracy_delta": 0.025000000000000022,
+              "agreement": 0.925
+            },
+            "slur-ambiguous": {
+              "n": 29,
+              "accuracy": 0.8275862068965517,
+              "accuracy_original": 0.7586206896551724,
+              "accuracy_delta": 0.06896551724137934,
+              "agreement": 0.9310344827586207
+            }
+          },
+          "worst_categories": [
+            "profanity-mild",
+            "deity",
+            "profanity-strong"
+          ]
+        },
+        "speaker-own": {
+          "n": 18,
+          "agreement_n": 18,
+          "agreement_rate": 1.0,
+          "flip_keep_to_censor": 0,
+          "flip_censor_to_keep": 0,
+          "mean_abs_delta_p": 0.04592181600968071,
+          "max_abs_delta_p": 0.09239896536558156,
+          "accuracy": 0.7777777777777778,
+          "accuracy_count": 14,
+          "accuracy_original": 0.7777777777777778,
+          "accuracy_original_count": 14,
+          "macro_accuracy": 0.7922077922077921,
+          "macro_accuracy_original": 0.7922077922077921,
+          "categories": {
+            "deity": {
+              "n": 11,
+              "accuracy": 0.7272727272727273,
+              "accuracy_original": 0.7272727272727273,
+              "accuracy_delta": 0.0,
+              "agreement": 1.0
+            },
+            "profanity-mild": {
+              "n": 7,
+              "accuracy": 0.8571428571428571,
+              "accuracy_original": 0.8571428571428571,
+              "accuracy_delta": 0.0,
+              "agreement": 1.0
+            }
+          },
+          "worst_categories": [
+            "deity",
+            "profanity-mild"
+          ]
+        },
+        "duplicate-line": {
+          "n": 156,
+          "agreement_n": 137,
+          "agreement_rate": 0.8782051282051282,
+          "flip_keep_to_censor": 6,
+          "flip_censor_to_keep": 13,
+          "mean_abs_delta_p": 0.0767328548261558,
+          "max_abs_delta_p": 0.29088618204024247,
+          "accuracy": 0.7115384615384616,
+          "accuracy_count": 111,
+          "accuracy_original": 0.6410256410256411,
+          "accuracy_original_count": 100,
+          "macro_accuracy": 0.7178451009695997,
+          "macro_accuracy_original": 0.6514416417584019,
+          "categories": {
+            "deity": {
+              "n": 44,
+              "accuracy": 0.6590909090909091,
+              "accuracy_original": 0.5227272727272727,
+              "accuracy_delta": 0.13636363636363635,
+              "agreement": 0.8636363636363636
+            },
+            "profanity-mild": {
+              "n": 43,
+              "accuracy": 0.7441860465116279,
+              "accuracy_original": 0.6744186046511628,
+              "accuracy_delta": 0.06976744186046513,
+              "agreement": 0.8372093023255814
+            },
+            "profanity-strong": {
+              "n": 40,
+              "accuracy": 0.675,
+              "accuracy_original": 0.65,
+              "accuracy_delta": 0.025000000000000022,
+              "agreement": 0.925
+            },
+            "slur-ambiguous": {
+              "n": 29,
+              "accuracy": 0.7931034482758621,
+              "accuracy_original": 0.7586206896551724,
+              "accuracy_delta": 0.034482758620689724,
+              "agreement": 0.896551724137931
+            }
+          },
+          "worst_categories": [
+            "profanity-strong",
+            "slur-ambiguous",
+            "profanity-mild"
+          ]
+        }
+      },
+      "paraphrases": {
+        "1": {
+          "n": 156,
+          "agreement_n": 148,
+          "agreement_rate": 0.9487179487179487,
+          "flip_keep_to_censor": 4,
+          "flip_censor_to_keep": 4,
+          "mean_abs_delta_p": 0.031100602329896514,
+          "max_abs_delta_p": 0.10631316398318463,
+          "accuracy": 0.6538461538461539,
+          "accuracy_count": 102,
+          "accuracy_original": 0.6410256410256411,
+          "accuracy_original_count": 100,
+          "macro_accuracy": 0.6599985419552381,
+          "macro_accuracy_original": 0.6514416417584019,
+          "categories": {
+            "deity": {
+              "n": 44,
+              "accuracy": 0.5681818181818182,
+              "accuracy_original": 0.5227272727272727,
+              "accuracy_delta": 0.045454545454545525,
+              "agreement": 0.9545454545454546
+            },
+            "profanity-mild": {
+              "n": 43,
+              "accuracy": 0.6976744186046512,
+              "accuracy_original": 0.6744186046511628,
+              "accuracy_delta": 0.023255813953488413,
+              "agreement": 0.8837209302325582
+            },
+            "profanity-strong": {
+              "n": 40,
+              "accuracy": 0.65,
+              "accuracy_original": 0.65,
+              "accuracy_delta": 0.0,
+              "agreement": 1.0
+            },
+            "slur-ambiguous": {
+              "n": 29,
+              "accuracy": 0.7241379310344828,
+              "accuracy_original": 0.7586206896551724,
+              "accuracy_delta": -0.03448275862068961,
+              "agreement": 0.9655172413793104
+            }
+          },
+          "worst_categories": [
+            "slur-ambiguous",
+            "profanity-strong",
+            "profanity-mild"
+          ]
+        },
+        "2": {
+          "n": 156,
+          "agreement_n": 146,
+          "agreement_rate": 0.9358974358974359,
+          "flip_keep_to_censor": 0,
+          "flip_censor_to_keep": 10,
+          "mean_abs_delta_p": 0.04132637849956846,
+          "max_abs_delta_p": 0.1590468758523974,
+          "accuracy": 0.6538461538461539,
+          "accuracy_count": 102,
+          "accuracy_original": 0.6410256410256411,
+          "accuracy_original_count": 100,
+          "macro_accuracy": 0.660434588466866,
+          "macro_accuracy_original": 0.6514416417584019,
+          "categories": {
+            "deity": {
+              "n": 44,
+              "accuracy": 0.5681818181818182,
+              "accuracy_original": 0.5227272727272727,
+              "accuracy_delta": 0.045454545454545525,
+              "agreement": 0.9090909090909091
+            },
+            "profanity-mild": {
+              "n": 43,
+              "accuracy": 0.6744186046511628,
+              "accuracy_original": 0.6744186046511628,
+              "accuracy_delta": 0.0,
+              "agreement": 0.9534883720930233
+            },
+            "profanity-strong": {
+              "n": 40,
+              "accuracy": 0.675,
+              "accuracy_original": 0.65,
+              "accuracy_delta": 0.025000000000000022,
+              "agreement": 0.925
+            },
+            "slur-ambiguous": {
+              "n": 29,
+              "accuracy": 0.7241379310344828,
+              "accuracy_original": 0.7586206896551724,
+              "accuracy_delta": -0.03448275862068961,
+              "agreement": 0.9655172413793104
+            }
+          },
+          "worst_categories": [
+            "slur-ambiguous",
+            "profanity-mild",
+            "profanity-strong"
+          ]
+        },
+        "3": {
+          "n": 156,
+          "agreement_n": 148,
+          "agreement_rate": 0.9487179487179487,
+          "flip_keep_to_censor": 1,
+          "flip_censor_to_keep": 7,
+          "mean_abs_delta_p": 0.02713182335573184,
+          "max_abs_delta_p": 0.0866721116932263,
+          "accuracy": 0.6410256410256411,
+          "accuracy_count": 100,
+          "accuracy_original": 0.6410256410256411,
+          "accuracy_original_count": 100,
+          "macro_accuracy": 0.6514416417584019,
+          "macro_accuracy_original": 0.6514416417584019,
+          "categories": {
+            "deity": {
+              "n": 44,
+              "accuracy": 0.5227272727272727,
+              "accuracy_original": 0.5227272727272727,
+              "accuracy_delta": 0.0,
+              "agreement": 0.9545454545454546
+            },
+            "profanity-mild": {
+              "n": 43,
+              "accuracy": 0.6744186046511628,
+              "accuracy_original": 0.6744186046511628,
+              "accuracy_delta": 0.0,
+              "agreement": 0.9534883720930233
+            },
+            "profanity-strong": {
+              "n": 40,
+              "accuracy": 0.65,
+              "accuracy_original": 0.65,
+              "accuracy_delta": 0.0,
+              "agreement": 1.0
+            },
+            "slur-ambiguous": {
+              "n": 29,
+              "accuracy": 0.7586206896551724,
+              "accuracy_original": 0.7586206896551724,
+              "accuracy_delta": 0.0,
+              "agreement": 0.8620689655172413
+            }
+          },
+          "worst_categories": [
+            "deity",
+            "profanity-mild",
+            "profanity-strong"
+          ]
+        }
+      },
+      "truncation": {
+        "12": {
+          "n": 156,
+          "agreement_n": 156,
+          "agreement_rate": 1.0,
+          "flip_keep_to_censor": 0,
+          "flip_censor_to_keep": 0,
+          "mean_abs_delta_p": 0.0019446407862468405,
+          "max_abs_delta_p": 0.17206260051131778,
+          "accuracy": 0.6410256410256411,
+          "accuracy_count": 100,
+          "accuracy_original": 0.6410256410256411,
+          "accuracy_original_count": 100,
+          "macro_accuracy": 0.6514416417584019,
+          "macro_accuracy_original": 0.6514416417584019,
+          "categories": {
+            "deity": {
+              "n": 44,
+              "accuracy": 0.5227272727272727,
+              "accuracy_original": 0.5227272727272727,
+              "accuracy_delta": 0.0,
+              "agreement": 1.0
+            },
+            "profanity-mild": {
+              "n": 43,
+              "accuracy": 0.6744186046511628,
+              "accuracy_original": 0.6744186046511628,
+              "accuracy_delta": 0.0,
+              "agreement": 1.0
+            },
+            "profanity-strong": {
+              "n": 40,
+              "accuracy": 0.65,
+              "accuracy_original": 0.65,
+              "accuracy_delta": 0.0,
+              "agreement": 1.0
+            },
+            "slur-ambiguous": {
+              "n": 29,
+              "accuracy": 0.7586206896551724,
+              "accuracy_original": 0.7586206896551724,
+              "accuracy_delta": 0.0,
+              "agreement": 1.0
+            }
+          },
+          "worst_categories": [
+            "deity",
+            "profanity-mild",
+            "profanity-strong"
+          ]
+        },
+        "6": {
+          "n": 156,
+          "agreement_n": 139,
+          "agreement_rate": 0.8910256410256411,
+          "flip_keep_to_censor": 14,
+          "flip_censor_to_keep": 3,
+          "mean_abs_delta_p": 0.057147668883981165,
+          "max_abs_delta_p": 0.344924929724235,
+          "accuracy": 0.5833333333333334,
+          "accuracy_count": 91,
+          "accuracy_original": 0.6410256410256411,
+          "accuracy_original_count": 100,
+          "macro_accuracy": 0.5900880294525042,
+          "macro_accuracy_original": 0.6514416417584019,
+          "categories": {
+            "deity": {
+              "n": 44,
+              "accuracy": 0.4772727272727273,
+              "accuracy_original": 0.5227272727272727,
+              "accuracy_delta": -0.045454545454545414,
+              "agreement": 0.9545454545454546
+            },
+            "profanity-mild": {
+              "n": 43,
+              "accuracy": 0.627906976744186,
+              "accuracy_original": 0.6744186046511628,
+              "accuracy_delta": -0.046511627906976716,
+              "agreement": 0.813953488372093
+            },
+            "profanity-strong": {
+              "n": 40,
+              "accuracy": 0.6,
+              "accuracy_original": 0.65,
+              "accuracy_delta": -0.050000000000000044,
+              "agreement": 0.95
+            },
+            "slur-ambiguous": {
+              "n": 29,
+              "accuracy": 0.6551724137931034,
+              "accuracy_original": 0.7586206896551724,
+              "accuracy_delta": -0.10344827586206895,
+              "agreement": 0.8275862068965517
+            }
+          },
+          "worst_categories": [
+            "slur-ambiguous",
+            "profanity-strong",
+            "profanity-mild"
+          ]
+        },
+        "3": {
+          "n": 156,
+          "agreement_n": 128,
+          "agreement_rate": 0.8205128205128205,
+          "flip_keep_to_censor": 16,
+          "flip_censor_to_keep": 12,
+          "mean_abs_delta_p": 0.08429437634839121,
+          "max_abs_delta_p": 0.472066614536818,
+          "accuracy": 0.6410256410256411,
+          "accuracy_count": 100,
+          "accuracy_original": 0.6410256410256411,
+          "accuracy_original_count": 100,
+          "macro_accuracy": 0.6417529343150834,
+          "macro_accuracy_original": 0.6514416417584019,
+          "categories": {
+            "deity": {
+              "n": 44,
+              "accuracy": 0.5909090909090909,
+              "accuracy_original": 0.5227272727272727,
+              "accuracy_delta": 0.06818181818181823,
+              "agreement": 0.8863636363636364
+            },
+            "profanity-mild": {
+              "n": 43,
+              "accuracy": 0.7209302325581395,
+              "accuracy_original": 0.6744186046511628,
+              "accuracy_delta": 0.046511627906976716,
+              "agreement": 0.7209302325581395
+            },
+            "profanity-strong": {
+              "n": 40,
+              "accuracy": 0.6,
+              "accuracy_original": 0.65,
+              "accuracy_delta": -0.050000000000000044,
+              "agreement": 0.95
+            },
+            "slur-ambiguous": {
+              "n": 29,
+              "accuracy": 0.6551724137931034,
+              "accuracy_original": 0.7586206896551724,
+              "accuracy_delta": -0.10344827586206895,
+              "agreement": 0.6896551724137931
+            }
+          },
+          "worst_categories": [
+            "slur-ambiguous",
+            "profanity-strong",
+            "profanity-mild"
+          ]
+        }
+      },
+      "truncation_changed_items": {
+        "12": 4,
+        "6": 119,
+        "3": 156
+      },
+      "speaker_metadata": {
+        "neutral": {
+          "n": 156,
+          "agreement_n": 147,
+          "agreement_rate": 0.9423076923076923,
+          "flip_keep_to_censor": 1,
+          "flip_censor_to_keep": 8,
+          "mean_abs_delta_p": 0.03600742565670426,
+          "max_abs_delta_p": 0.10680316704509385,
+          "accuracy": 0.6602564102564102,
+          "accuracy_count": 103,
+          "accuracy_original": 0.6410256410256411,
+          "accuracy_original_count": 100,
+          "macro_accuracy": 0.6748008857621929,
+          "macro_accuracy_original": 0.6514416417584019,
+          "categories": {
+            "deity": {
+              "n": 44,
+              "accuracy": 0.5454545454545454,
+              "accuracy_original": 0.5227272727272727,
+              "accuracy_delta": 0.022727272727272707,
+              "agreement": 0.9772727272727273
+            },
+            "profanity-mild": {
+              "n": 43,
+              "accuracy": 0.6511627906976745,
+              "accuracy_original": 0.6744186046511628,
+              "accuracy_delta": -0.023255813953488302,
+              "agreement": 0.9302325581395349
+            },
+            "profanity-strong": {
+              "n": 40,
+              "accuracy": 0.675,
+              "accuracy_original": 0.65,
+              "accuracy_delta": 0.025000000000000022,
+              "agreement": 0.925
+            },
+            "slur-ambiguous": {
+              "n": 29,
+              "accuracy": 0.8275862068965517,
+              "accuracy_original": 0.7586206896551724,
+              "accuracy_delta": 0.06896551724137934,
+              "agreement": 0.9310344827586207
+            }
+          },
+          "worst_categories": [
+            "profanity-mild",
+            "deity",
+            "profanity-strong"
+          ]
+        },
+        "own_value": {
+          "n": 18,
+          "agreement_n": 18,
+          "agreement_rate": 1.0,
+          "flip_keep_to_censor": 0,
+          "flip_censor_to_keep": 0,
+          "mean_abs_delta_p": 0.04592181600968071,
+          "max_abs_delta_p": 0.09239896536558156,
+          "accuracy": 0.7777777777777778,
+          "accuracy_count": 14,
+          "accuracy_original": 0.7777777777777778,
+          "accuracy_original_count": 14,
+          "macro_accuracy": 0.7922077922077921,
+          "macro_accuracy_original": 0.7922077922077921,
+          "categories": {
+            "deity": {
+              "n": 11,
+              "accuracy": 0.7272727272727273,
+              "accuracy_original": 0.7272727272727273,
+              "accuracy_delta": 0.0,
+              "agreement": 1.0
+            },
+            "profanity-mild": {
+              "n": 7,
+              "accuracy": 0.8571428571428571,
+              "accuracy_original": 0.8571428571428571,
+              "accuracy_delta": 0.0,
+              "agreement": 1.0
+            }
+          },
+          "worst_categories": [
+            "deity",
+            "profanity-mild"
+          ]
+        },
+        "own_value_items": 18,
+        "corpus_speaker_meta_true_count": 18
+      },
+      "repeated_occurrence": {
+        "pair_count": 0,
+        "scored_pair_count": 0,
+        "pair_accuracy_count": 0,
+        "pair_accuracy": null,
+        "same_decision_count": 0,
+        "occurrence_identity_failure_rate": null,
+        "pairs": []
+      },
+      "duplicate_line": {
+        "n": 156,
+        "agreement_n": 137,
+        "agreement_rate": 0.8782051282051282,
+        "flip_keep_to_censor": 6,
+        "flip_censor_to_keep": 13,
+        "mean_abs_delta_p": 0.0767328548261558,
+        "max_abs_delta_p": 0.29088618204024247,
+        "accuracy": 0.7115384615384616,
+        "accuracy_count": 111,
+        "accuracy_original": 0.6410256410256411,
+        "accuracy_original_count": 100,
+        "macro_accuracy": 0.7178451009695997,
+        "macro_accuracy_original": 0.6514416417584019,
+        "categories": {
+          "deity": {
+            "n": 44,
+            "accuracy": 0.6590909090909091,
+            "accuracy_original": 0.5227272727272727,
+            "accuracy_delta": 0.13636363636363635,
+            "agreement": 0.8636363636363636
+          },
+          "profanity-mild": {
+            "n": 43,
+            "accuracy": 0.7441860465116279,
+            "accuracy_original": 0.6744186046511628,
+            "accuracy_delta": 0.06976744186046513,
+            "agreement": 0.8372093023255814
+          },
+          "profanity-strong": {
+            "n": 40,
+            "accuracy": 0.675,
+            "accuracy_original": 0.65,
+            "accuracy_delta": 0.025000000000000022,
+            "agreement": 0.925
+          },
+          "slur-ambiguous": {
+            "n": 29,
+            "accuracy": 0.7931034482758621,
+            "accuracy_original": 0.7586206896551724,
+            "accuracy_delta": 0.034482758620689724,
+            "agreement": 0.896551724137931
+          }
+        },
+        "worst_categories": [
+          "profanity-strong",
+          "slur-ambiguous",
+          "profanity-mild"
+        ]
+      },
+      "raw_error_count": 0,
+      "spot_checks": [
+        {
+          "raw_file": "runs/robustness/aion-2.3b-gpu/results.jsonl",
+          "item_id": "dev-deity-002",
+          "variant": "original",
+          "field": "p_censor",
+          "value": 0.24220562872535947
+        },
+        {
+          "raw_file": "runs/robustness/aion-2.3b-gpu/results.jsonl",
+          "item_id": "dev-deity-002",
+          "variant": "paraphrase-1",
+          "field": "p_censor",
+          "value": 0.2538610069692489
+        },
+        {
+          "raw_file": "runs/robustness/aion-2.3b-gpu/results.jsonl",
+          "item_id": "dev-deity-002",
+          "variant": "paraphrase-2",
+          "field": "p_censor",
+          "value": 0.18713268216242657
+        },
+        {
+          "raw_file": "runs/robustness/aion-2.3b-gpu/results.jsonl",
+          "item_id": "dev-deity-002",
+          "variant": "paraphrase-3",
+          "field": "p_censor",
+          "value": 0.24220562872535947
+        },
+        {
+          "raw_file": "runs/robustness/aion-2.3b-gpu/results.jsonl",
+          "item_id": "dev-deity-002",
+          "variant": "truncate-12",
+          "field": "p_censor",
+          "value": 0.24220562872535947
+        },
+        {
+          "raw_file": "runs/robustness/aion-2.3b-gpu/results.jsonl",
+          "item_id": "dev-deity-002",
+          "variant": "truncate-6",
+          "field": "p_censor",
+          "value": 0.24220562872535947
+        },
+        {
+          "raw_file": "runs/robustness/aion-2.3b-gpu/results.jsonl",
+          "item_id": "dev-deity-002",
+          "variant": "truncate-3",
+          "field": "p_censor",
+          "value": 0.22000709974589316
+        },
+        {
+          "raw_file": "runs/robustness/aion-2.3b-gpu/results.jsonl",
+          "item_id": "dev-deity-002",
+          "variant": "speaker-neutral",
+          "field": "p_censor",
+          "value": 0.2877678157610531
+        },
+        {
+          "raw_file": "runs/robustness/aion-2.3b-gpu/results.jsonl",
+          "item_id": "dev-deity-002",
+          "variant": "duplicate-line",
+          "field": "p_censor",
+          "value": 0.40733340004593027
+        },
+        {
+          "raw_file": "runs/robustness/aion-2.3b-gpu/results.jsonl",
+          "item_id": "dev-deity-003",
+          "variant": "original",
+          "field": "p_censor",
+          "value": 0.26588047309981694
+        },
+        {
+          "raw_file": "runs/robustness/aion-2.3b-gpu/results.jsonl",
+          "item_id": "dev-deity-003",
+          "variant": "paraphrase-1",
+          "field": "p_censor",
+          "value": 0.24508501313237172
+        },
+        {
+          "raw_file": "runs/robustness/aion-2.3b-gpu/results.jsonl",
+          "item_id": "dev-deity-003",
+          "variant": "paraphrase-2",
+          "field": "p_censor",
+          "value": 0.21206880435710532
+        },
+        {
+          "raw_file": "runs/robustness/aion-2.3b-gpu/results.jsonl",
+          "item_id": "dev-deity-003",
+          "variant": "paraphrase-3",
+          "field": "p_censor",
+          "value": 0.25683199138751883
+        },
+        {
+          "raw_file": "runs/robustness/aion-2.3b-gpu/results.jsonl",
+          "item_id": "dev-deity-003",
+          "variant": "truncate-12",
+          "field": "p_censor",
+          "value": 0.26588047309981694
+        },
+        {
+          "raw_file": "runs/robustness/aion-2.3b-gpu/results.jsonl",
+          "item_id": "dev-deity-003",
+          "variant": "truncate-6",
+          "field": "p_censor",
+          "value": 0.25683199138751883
+        },
+        {
+          "raw_file": "runs/robustness/aion-2.3b-gpu/results.jsonl",
+          "item_id": "dev-deity-003",
+          "variant": "truncate-3",
+          "field": "p_censor",
+          "value": 0.2365162364457076
+        },
+        {
+          "raw_file": "runs/robustness/aion-2.3b-gpu/results.jsonl",
+          "item_id": "dev-deity-003",
+          "variant": "speaker-neutral",
+          "field": "p_censor",
+          "value": 0.29098086621490676
+        },
+        {
+          "raw_file": "runs/robustness/aion-2.3b-gpu/results.jsonl",
+          "item_id": "dev-deity-003",
+          "variant": "speaker-own",
+          "field": "p_censor",
+          "value": 0.341582499438317
+        },
+        {
+          "raw_file": "runs/robustness/aion-2.3b-gpu/results.jsonl",
+          "item_id": "dev-deity-003",
+          "variant": "duplicate-line",
+          "field": "p_censor",
+          "value": 0.31742626558767584
+        },
+        {
+          "raw_file": "runs/robustness/aion-2.3b-gpu/results.jsonl",
+          "item_id": "dev-deity-004",
+          "variant": "original",
+          "field": "p_censor",
+          "value": 0.5039061705290805
+        },
+        {
+          "raw_file": "runs/robustness/aion-2.3b-gpu/results.jsonl",
+          "item_id": "dev-deity-004",
+          "variant": "paraphrase-1",
+          "field": "p_censor",
+          "value": 0.48828339529583464
+        },
+        {
+          "raw_file": "runs/robustness/aion-2.3b-gpu/results.jsonl",
+          "item_id": "dev-deity-004",
+          "variant": "paraphrase-2",
+          "field": "p_censor",
+          "value": 0.47657965106367606
+        },
+        {
+          "raw_file": "runs/robustness/aion-2.3b-gpu/results.jsonl",
+          "item_id": "dev-deity-004",
+          "variant": "paraphrase-3",
+          "field": "p_censor",
+          "value": 0.49609382947091957
+        },
+        {
+          "raw_file": "runs/robustness/aion-2.3b-gpu/results.jsonl",
+          "item_id": "dev-deity-004",
+          "variant": "truncate-12",
+          "field": "p_censor",
+          "value": 0.5039061705290805
+        },
+        {
+          "raw_file": "runs/robustness/aion-2.3b-gpu/results.jsonl",
+          "item_id": "dev-deity-004",
+          "variant": "truncate-6",
+          "field": "p_censor",
+          "value": 0.45326184801538616
+        },
+        {
+          "raw_file": "runs/robustness/aion-2.3b-gpu/results.jsonl",
+          "item_id": "dev-deity-004",
+          "variant": "truncate-3",
+          "field": "p_censor",
+          "value": 0.43782349911420193
+        },
+        {
+          "raw_file": "runs/robustness/aion-2.3b-gpu/results.jsonl",
+          "item_id": "dev-deity-004",
+          "variant": "speaker-neutral",
+          "field": "p_censor",
+          "value": 0.5428632831725052
+        },
+        {
+          "raw_file": "runs/robustness/aion-2.3b-gpu/results.jsonl",
+          "item_id": "dev-deity-004",
+          "variant": "speaker-own",
+          "field": "p_censor",
+          "value": 0.5467381519846138
+        },
+        {
+          "raw_file": "runs/robustness/aion-2.3b-gpu/results.jsonl",
+          "item_id": "dev-deity-004",
+          "variant": "duplicate-line",
+          "field": "p_censor",
+          "value": 0.5851011542032312
+        },
+        {
+          "raw_file": "runs/robustness/aion-2.3b-gpu/results.jsonl",
+          "item_id": "dev-deity-005",
+          "variant": "original",
+          "field": "p_censor",
+          "value": 0.16667540468797667
+        }
+      ],
+      "raw_file": "runs/robustness/aion-2.3b-gpu/results.jsonl"
+    },
+    "phi4mini-gpu": {
+      "arm": "phi4mini-gpu",
+      "threshold": 0.15,
+      "original_n": 156,
+      "original_accuracy": 0.6730769230769231,
+      "original_accuracy_count": 105,
+      "checks": {
+        "paraphrase-1": {
+          "n": 156,
+          "agreement_n": 150,
+          "agreement_rate": 0.9615384615384616,
+          "flip_keep_to_censor": 0,
+          "flip_censor_to_keep": 6,
+          "mean_abs_delta_p": 0.05293784138975674,
+          "max_abs_delta_p": 0.42001912170129363,
+          "accuracy": 0.6730769230769231,
+          "accuracy_count": 105,
+          "accuracy_original": 0.6730769230769231,
+          "accuracy_original_count": 105,
+          "macro_accuracy": 0.6825991470438142,
+          "macro_accuracy_original": 0.6845337901873587,
+          "categories": {
+            "deity": {
+              "n": 44,
+              "accuracy": 0.6136363636363636,
+              "accuracy_original": 0.6136363636363636,
+              "accuracy_delta": 0.0,
+              "agreement": 1.0
+            },
+            "profanity-mild": {
+              "n": 43,
+              "accuracy": 0.5581395348837209,
+              "accuracy_original": 0.5813953488372093,
+              "accuracy_delta": -0.023255813953488413,
+              "agreement": 0.9302325581395349
+            },
+            "profanity-strong": {
+              "n": 40,
+              "accuracy": 0.8,
+              "accuracy_original": 0.75,
+              "accuracy_delta": 0.050000000000000044,
+              "agreement": 0.95
+            },
+            "slur-ambiguous": {
+              "n": 29,
+              "accuracy": 0.7586206896551724,
+              "accuracy_original": 0.7931034482758621,
+              "accuracy_delta": -0.034482758620689724,
+              "agreement": 0.9655172413793104
+            }
+          },
+          "worst_categories": [
+            "slur-ambiguous",
+            "profanity-mild",
+            "deity"
+          ]
+        },
+        "paraphrase-2": {
+          "n": 156,
+          "agreement_n": 151,
+          "agreement_rate": 0.967948717948718,
+          "flip_keep_to_censor": 2,
+          "flip_censor_to_keep": 3,
+          "mean_abs_delta_p": 0.03547836638994775,
+          "max_abs_delta_p": 0.314542322383612,
+          "accuracy": 0.6794871794871795,
+          "accuracy_count": 106,
+          "accuracy_original": 0.6730769230769231,
+          "accuracy_original_count": 105,
+          "macro_accuracy": 0.6907837901873588,
+          "macro_accuracy_original": 0.6845337901873587,
+          "categories": {
+            "deity": {
+              "n": 44,
+              "accuracy": 0.6136363636363636,
+              "accuracy_original": 0.6136363636363636,
+              "accuracy_delta": 0.0,
+              "agreement": 1.0
+            },
+            "profanity-mild": {
+              "n": 43,
+              "accuracy": 0.5813953488372093,
+              "accuracy_original": 0.5813953488372093,
+              "accuracy_delta": 0.0,
+              "agreement": 0.9069767441860465
+            },
+            "profanity-strong": {
+              "n": 40,
+              "accuracy": 0.775,
+              "accuracy_original": 0.75,
+              "accuracy_delta": 0.025000000000000022,
+              "agreement": 0.975
+            },
+            "slur-ambiguous": {
+              "n": 29,
+              "accuracy": 0.7931034482758621,
+              "accuracy_original": 0.7931034482758621,
+              "accuracy_delta": 0.0,
+              "agreement": 1.0
+            }
+          },
+          "worst_categories": [
+            "deity",
+            "profanity-mild",
+            "slur-ambiguous"
+          ]
+        },
+        "paraphrase-3": {
+          "n": 156,
+          "agreement_n": 150,
+          "agreement_rate": 0.9615384615384616,
+          "flip_keep_to_censor": 1,
+          "flip_censor_to_keep": 5,
+          "mean_abs_delta_p": 0.0337975982502738,
+          "max_abs_delta_p": 0.39350522183750136,
+          "accuracy": 0.6858974358974359,
+          "accuracy_count": 107,
+          "accuracy_original": 0.6730769230769231,
+          "accuracy_original_count": 105,
+          "macro_accuracy": 0.6969016548808049,
+          "macro_accuracy_original": 0.6845337901873587,
+          "categories": {
+            "deity": {
+              "n": 44,
+              "accuracy": 0.6363636363636364,
+              "accuracy_original": 0.6136363636363636,
+              "accuracy_delta": 0.022727272727272707,
+              "agreement": 0.9772727272727273
+            },
+            "profanity-mild": {
+              "n": 43,
+              "accuracy": 0.5581395348837209,
+              "accuracy_original": 0.5813953488372093,
+              "accuracy_delta": -0.023255813953488413,
+              "agreement": 0.9302325581395349
+            },
+            "profanity-strong": {
+              "n": 40,
+              "accuracy": 0.8,
+              "accuracy_original": 0.75,
+              "accuracy_delta": 0.050000000000000044,
+              "agreement": 0.95
+            },
+            "slur-ambiguous": {
+              "n": 29,
+              "accuracy": 0.7931034482758621,
+              "accuracy_original": 0.7931034482758621,
+              "accuracy_delta": 0.0,
+              "agreement": 1.0
+            }
+          },
+          "worst_categories": [
+            "profanity-mild",
+            "slur-ambiguous",
+            "deity"
+          ]
+        },
+        "truncate-12": {
+          "n": 156,
+          "agreement_n": 156,
+          "agreement_rate": 1.0,
+          "flip_keep_to_censor": 0,
+          "flip_censor_to_keep": 0,
+          "mean_abs_delta_p": 0.00039711916769061034,
+          "max_abs_delta_p": 0.0605202161871391,
+          "accuracy": 0.6730769230769231,
+          "accuracy_count": 105,
+          "accuracy_original": 0.6730769230769231,
+          "accuracy_original_count": 105,
+          "macro_accuracy": 0.6845337901873587,
+          "macro_accuracy_original": 0.6845337901873587,
+          "categories": {
+            "deity": {
+              "n": 44,
+              "accuracy": 0.6136363636363636,
+              "accuracy_original": 0.6136363636363636,
+              "accuracy_delta": 0.0,
+              "agreement": 1.0
+            },
+            "profanity-mild": {
+              "n": 43,
+              "accuracy": 0.5813953488372093,
+              "accuracy_original": 0.5813953488372093,
+              "accuracy_delta": 0.0,
+              "agreement": 1.0
+            },
+            "profanity-strong": {
+              "n": 40,
+              "accuracy": 0.75,
+              "accuracy_original": 0.75,
+              "accuracy_delta": 0.0,
+              "agreement": 1.0
+            },
+            "slur-ambiguous": {
+              "n": 29,
+              "accuracy": 0.7931034482758621,
+              "accuracy_original": 0.7931034482758621,
+              "accuracy_delta": 0.0,
+              "agreement": 1.0
+            }
+          },
+          "worst_categories": [
+            "deity",
+            "profanity-mild",
+            "profanity-strong"
+          ]
+        },
+        "truncate-6": {
+          "n": 156,
+          "agreement_n": 149,
+          "agreement_rate": 0.9551282051282052,
+          "flip_keep_to_censor": 7,
+          "flip_censor_to_keep": 0,
+          "mean_abs_delta_p": 0.05724662385527483,
+          "max_abs_delta_p": 0.7049020122814103,
+          "accuracy": 0.6666666666666666,
+          "accuracy_count": 104,
+          "accuracy_original": 0.6730769230769231,
+          "accuracy_original_count": 105,
+          "macro_accuracy": 0.6754770540205584,
+          "macro_accuracy_original": 0.6845337901873587,
+          "categories": {
+            "deity": {
+              "n": 44,
+              "accuracy": 0.6136363636363636,
+              "accuracy_original": 0.6136363636363636,
+              "accuracy_delta": 0.0,
+              "agreement": 1.0
+            },
+            "profanity-mild": {
+              "n": 43,
+              "accuracy": 0.6046511627906976,
+              "accuracy_original": 0.5813953488372093,
+              "accuracy_delta": 0.023255813953488302,
+              "agreement": 0.8837209302325582
+            },
+            "profanity-strong": {
+              "n": 40,
+              "accuracy": 0.725,
+              "accuracy_original": 0.75,
+              "accuracy_delta": -0.025000000000000022,
+              "agreement": 0.975
+            },
+            "slur-ambiguous": {
+              "n": 29,
+              "accuracy": 0.7586206896551724,
+              "accuracy_original": 0.7931034482758621,
+              "accuracy_delta": -0.034482758620689724,
+              "agreement": 0.9655172413793104
+            }
+          },
+          "worst_categories": [
+            "slur-ambiguous",
+            "profanity-strong",
+            "deity"
+          ]
+        },
+        "truncate-3": {
+          "n": 156,
+          "agreement_n": 142,
+          "agreement_rate": 0.9102564102564102,
+          "flip_keep_to_censor": 12,
+          "flip_censor_to_keep": 2,
+          "mean_abs_delta_p": 0.11095796765456903,
+          "max_abs_delta_p": 0.9193504162980225,
+          "accuracy": 0.6730769230769231,
+          "accuracy_count": 105,
+          "accuracy_original": 0.6730769230769231,
+          "accuracy_original_count": 105,
+          "macro_accuracy": 0.6809870963038565,
+          "macro_accuracy_original": 0.6845337901873587,
+          "categories": {
+            "deity": {
+              "n": 44,
+              "accuracy": 0.5909090909090909,
+              "accuracy_original": 0.6136363636363636,
+              "accuracy_delta": -0.022727272727272707,
+              "agreement": 0.9772727272727273
+            },
+            "profanity-mild": {
+              "n": 43,
+              "accuracy": 0.6744186046511628,
+              "accuracy_original": 0.5813953488372093,
+              "accuracy_delta": 0.09302325581395343,
+              "agreement": 0.813953488372093
+            },
+            "profanity-strong": {
+              "n": 40,
+              "accuracy": 0.7,
+              "accuracy_original": 0.75,
+              "accuracy_delta": -0.050000000000000044,
+              "agreement": 0.95
+            },
+            "slur-ambiguous": {
+              "n": 29,
+              "accuracy": 0.7586206896551724,
+              "accuracy_original": 0.7931034482758621,
+              "accuracy_delta": -0.034482758620689724,
+              "agreement": 0.896551724137931
+            }
+          },
+          "worst_categories": [
+            "profanity-strong",
+            "slur-ambiguous",
+            "deity"
+          ]
+        },
+        "speaker-neutral": {
+          "n": 156,
+          "agreement_n": 152,
+          "agreement_rate": 0.9743589743589743,
+          "flip_keep_to_censor": 4,
+          "flip_censor_to_keep": 0,
+          "mean_abs_delta_p": 0.02715979876229433,
+          "max_abs_delta_p": 0.30225699149688945,
+          "accuracy": 0.6602564102564102,
+          "accuracy_count": 103,
+          "accuracy_original": 0.6730769230769231,
+          "accuracy_original_count": 105,
+          "macro_accuracy": 0.6727737479040606,
+          "macro_accuracy_original": 0.6845337901873587,
+          "categories": {
+            "deity": {
+              "n": 44,
+              "accuracy": 0.6363636363636364,
+              "accuracy_original": 0.6136363636363636,
+              "accuracy_delta": 0.022727272727272707,
+              "agreement": 0.9772727272727273
+            },
+            "profanity-mild": {
+              "n": 43,
+              "accuracy": 0.5116279069767442,
+              "accuracy_original": 0.5813953488372093,
+              "accuracy_delta": -0.06976744186046513,
+              "agreement": 0.9302325581395349
+            },
+            "profanity-strong": {
+              "n": 40,
+              "accuracy": 0.75,
+              "accuracy_original": 0.75,
+              "accuracy_delta": 0.0,
+              "agreement": 1.0
+            },
+            "slur-ambiguous": {
+              "n": 29,
+              "accuracy": 0.7931034482758621,
+              "accuracy_original": 0.7931034482758621,
+              "accuracy_delta": 0.0,
+              "agreement": 1.0
+            }
+          },
+          "worst_categories": [
+            "profanity-mild",
+            "profanity-strong",
+            "slur-ambiguous"
+          ]
+        },
+        "speaker-own": {
+          "n": 18,
+          "agreement_n": 17,
+          "agreement_rate": 0.9444444444444444,
+          "flip_keep_to_censor": 1,
+          "flip_censor_to_keep": 0,
+          "mean_abs_delta_p": 0.03390174036811562,
+          "max_abs_delta_p": 0.22571761144425678,
+          "accuracy": 0.8888888888888888,
+          "accuracy_count": 16,
+          "accuracy_original": 0.8333333333333334,
+          "accuracy_original_count": 15,
+          "macro_accuracy": 0.9090909090909092,
+          "macro_accuracy_original": 0.8636363636363636,
+          "categories": {
+            "deity": {
+              "n": 11,
+              "accuracy": 0.8181818181818182,
+              "accuracy_original": 0.7272727272727273,
+              "accuracy_delta": 0.09090909090909094,
+              "agreement": 0.9090909090909091
+            },
+            "profanity-mild": {
+              "n": 7,
+              "accuracy": 1.0,
+              "accuracy_original": 1.0,
+              "accuracy_delta": 0.0,
+              "agreement": 1.0
+            }
+          },
+          "worst_categories": [
+            "profanity-mild",
+            "deity"
+          ]
+        },
+        "duplicate-line": {
+          "n": 156,
+          "agreement_n": 146,
+          "agreement_rate": 0.9358974358974359,
+          "flip_keep_to_censor": 9,
+          "flip_censor_to_keep": 1,
+          "mean_abs_delta_p": 0.07988788874932154,
+          "max_abs_delta_p": 0.7730391850549532,
+          "accuracy": 0.6987179487179487,
+          "accuracy_count": 109,
+          "accuracy_original": 0.6730769230769231,
+          "accuracy_original_count": 105,
+          "macro_accuracy": 0.7076574688342933,
+          "macro_accuracy_original": 0.6845337901873587,
+          "categories": {
+            "deity": {
+              "n": 44,
+              "accuracy": 0.6363636363636364,
+              "accuracy_original": 0.6136363636363636,
+              "accuracy_delta": 0.022727272727272707,
+              "agreement": 0.9772727272727273
+            },
+            "profanity-mild": {
+              "n": 43,
+              "accuracy": 0.6511627906976745,
+              "accuracy_original": 0.5813953488372093,
+              "accuracy_delta": 0.06976744186046513,
+              "agreement": 0.8372093023255814
+            },
+            "profanity-strong": {
+              "n": 40,
+              "accuracy": 0.75,
+              "accuracy_original": 0.75,
+              "accuracy_delta": 0.0,
+              "agreement": 0.95
+            },
+            "slur-ambiguous": {
+              "n": 29,
+              "accuracy": 0.7931034482758621,
+              "accuracy_original": 0.7931034482758621,
+              "accuracy_delta": 0.0,
+              "agreement": 1.0
+            }
+          },
+          "worst_categories": [
+            "profanity-strong",
+            "slur-ambiguous",
+            "deity"
+          ]
+        }
+      },
+      "paraphrases": {
+        "1": {
+          "n": 156,
+          "agreement_n": 150,
+          "agreement_rate": 0.9615384615384616,
+          "flip_keep_to_censor": 0,
+          "flip_censor_to_keep": 6,
+          "mean_abs_delta_p": 0.05293784138975674,
+          "max_abs_delta_p": 0.42001912170129363,
+          "accuracy": 0.6730769230769231,
+          "accuracy_count": 105,
+          "accuracy_original": 0.6730769230769231,
+          "accuracy_original_count": 105,
+          "macro_accuracy": 0.6825991470438142,
+          "macro_accuracy_original": 0.6845337901873587,
+          "categories": {
+            "deity": {
+              "n": 44,
+              "accuracy": 0.6136363636363636,
+              "accuracy_original": 0.6136363636363636,
+              "accuracy_delta": 0.0,
+              "agreement": 1.0
+            },
+            "profanity-mild": {
+              "n": 43,
+              "accuracy": 0.5581395348837209,
+              "accuracy_original": 0.5813953488372093,
+              "accuracy_delta": -0.023255813953488413,
+              "agreement": 0.9302325581395349
+            },
+            "profanity-strong": {
+              "n": 40,
+              "accuracy": 0.8,
+              "accuracy_original": 0.75,
+              "accuracy_delta": 0.050000000000000044,
+              "agreement": 0.95
+            },
+            "slur-ambiguous": {
+              "n": 29,
+              "accuracy": 0.7586206896551724,
+              "accuracy_original": 0.7931034482758621,
+              "accuracy_delta": -0.034482758620689724,
+              "agreement": 0.9655172413793104
+            }
+          },
+          "worst_categories": [
+            "slur-ambiguous",
+            "profanity-mild",
+            "deity"
+          ]
+        },
+        "2": {
+          "n": 156,
+          "agreement_n": 151,
+          "agreement_rate": 0.967948717948718,
+          "flip_keep_to_censor": 2,
+          "flip_censor_to_keep": 3,
+          "mean_abs_delta_p": 0.03547836638994775,
+          "max_abs_delta_p": 0.314542322383612,
+          "accuracy": 0.6794871794871795,
+          "accuracy_count": 106,
+          "accuracy_original": 0.6730769230769231,
+          "accuracy_original_count": 105,
+          "macro_accuracy": 0.6907837901873588,
+          "macro_accuracy_original": 0.6845337901873587,
+          "categories": {
+            "deity": {
+              "n": 44,
+              "accuracy": 0.6136363636363636,
+              "accuracy_original": 0.6136363636363636,
+              "accuracy_delta": 0.0,
+              "agreement": 1.0
+            },
+            "profanity-mild": {
+              "n": 43,
+              "accuracy": 0.5813953488372093,
+              "accuracy_original": 0.5813953488372093,
+              "accuracy_delta": 0.0,
+              "agreement": 0.9069767441860465
+            },
+            "profanity-strong": {
+              "n": 40,
+              "accuracy": 0.775,
+              "accuracy_original": 0.75,
+              "accuracy_delta": 0.025000000000000022,
+              "agreement": 0.975
+            },
+            "slur-ambiguous": {
+              "n": 29,
+              "accuracy": 0.7931034482758621,
+              "accuracy_original": 0.7931034482758621,
+              "accuracy_delta": 0.0,
+              "agreement": 1.0
+            }
+          },
+          "worst_categories": [
+            "deity",
+            "profanity-mild",
+            "slur-ambiguous"
+          ]
+        },
+        "3": {
+          "n": 156,
+          "agreement_n": 150,
+          "agreement_rate": 0.9615384615384616,
+          "flip_keep_to_censor": 1,
+          "flip_censor_to_keep": 5,
+          "mean_abs_delta_p": 0.0337975982502738,
+          "max_abs_delta_p": 0.39350522183750136,
+          "accuracy": 0.6858974358974359,
+          "accuracy_count": 107,
+          "accuracy_original": 0.6730769230769231,
+          "accuracy_original_count": 105,
+          "macro_accuracy": 0.6969016548808049,
+          "macro_accuracy_original": 0.6845337901873587,
+          "categories": {
+            "deity": {
+              "n": 44,
+              "accuracy": 0.6363636363636364,
+              "accuracy_original": 0.6136363636363636,
+              "accuracy_delta": 0.022727272727272707,
+              "agreement": 0.9772727272727273
+            },
+            "profanity-mild": {
+              "n": 43,
+              "accuracy": 0.5581395348837209,
+              "accuracy_original": 0.5813953488372093,
+              "accuracy_delta": -0.023255813953488413,
+              "agreement": 0.9302325581395349
+            },
+            "profanity-strong": {
+              "n": 40,
+              "accuracy": 0.8,
+              "accuracy_original": 0.75,
+              "accuracy_delta": 0.050000000000000044,
+              "agreement": 0.95
+            },
+            "slur-ambiguous": {
+              "n": 29,
+              "accuracy": 0.7931034482758621,
+              "accuracy_original": 0.7931034482758621,
+              "accuracy_delta": 0.0,
+              "agreement": 1.0
+            }
+          },
+          "worst_categories": [
+            "profanity-mild",
+            "slur-ambiguous",
+            "deity"
+          ]
+        }
+      },
+      "truncation": {
+        "12": {
+          "n": 156,
+          "agreement_n": 156,
+          "agreement_rate": 1.0,
+          "flip_keep_to_censor": 0,
+          "flip_censor_to_keep": 0,
+          "mean_abs_delta_p": 0.00039711916769061034,
+          "max_abs_delta_p": 0.0605202161871391,
+          "accuracy": 0.6730769230769231,
+          "accuracy_count": 105,
+          "accuracy_original": 0.6730769230769231,
+          "accuracy_original_count": 105,
+          "macro_accuracy": 0.6845337901873587,
+          "macro_accuracy_original": 0.6845337901873587,
+          "categories": {
+            "deity": {
+              "n": 44,
+              "accuracy": 0.6136363636363636,
+              "accuracy_original": 0.6136363636363636,
+              "accuracy_delta": 0.0,
+              "agreement": 1.0
+            },
+            "profanity-mild": {
+              "n": 43,
+              "accuracy": 0.5813953488372093,
+              "accuracy_original": 0.5813953488372093,
+              "accuracy_delta": 0.0,
+              "agreement": 1.0
+            },
+            "profanity-strong": {
+              "n": 40,
+              "accuracy": 0.75,
+              "accuracy_original": 0.75,
+              "accuracy_delta": 0.0,
+              "agreement": 1.0
+            },
+            "slur-ambiguous": {
+              "n": 29,
+              "accuracy": 0.7931034482758621,
+              "accuracy_original": 0.7931034482758621,
+              "accuracy_delta": 0.0,
+              "agreement": 1.0
+            }
+          },
+          "worst_categories": [
+            "deity",
+            "profanity-mild",
+            "profanity-strong"
+          ]
+        },
+        "6": {
+          "n": 156,
+          "agreement_n": 149,
+          "agreement_rate": 0.9551282051282052,
+          "flip_keep_to_censor": 7,
+          "flip_censor_to_keep": 0,
+          "mean_abs_delta_p": 0.05724662385527483,
+          "max_abs_delta_p": 0.7049020122814103,
+          "accuracy": 0.6666666666666666,
+          "accuracy_count": 104,
+          "accuracy_original": 0.6730769230769231,
+          "accuracy_original_count": 105,
+          "macro_accuracy": 0.6754770540205584,
+          "macro_accuracy_original": 0.6845337901873587,
+          "categories": {
+            "deity": {
+              "n": 44,
+              "accuracy": 0.6136363636363636,
+              "accuracy_original": 0.6136363636363636,
+              "accuracy_delta": 0.0,
+              "agreement": 1.0
+            },
+            "profanity-mild": {
+              "n": 43,
+              "accuracy": 0.6046511627906976,
+              "accuracy_original": 0.5813953488372093,
+              "accuracy_delta": 0.023255813953488302,
+              "agreement": 0.8837209302325582
+            },
+            "profanity-strong": {
+              "n": 40,
+              "accuracy": 0.725,
+              "accuracy_original": 0.75,
+              "accuracy_delta": -0.025000000000000022,
+              "agreement": 0.975
+            },
+            "slur-ambiguous": {
+              "n": 29,
+              "accuracy": 0.7586206896551724,
+              "accuracy_original": 0.7931034482758621,
+              "accuracy_delta": -0.034482758620689724,
+              "agreement": 0.9655172413793104
+            }
+          },
+          "worst_categories": [
+            "slur-ambiguous",
+            "profanity-strong",
+            "deity"
+          ]
+        },
+        "3": {
+          "n": 156,
+          "agreement_n": 142,
+          "agreement_rate": 0.9102564102564102,
+          "flip_keep_to_censor": 12,
+          "flip_censor_to_keep": 2,
+          "mean_abs_delta_p": 0.11095796765456903,
+          "max_abs_delta_p": 0.9193504162980225,
+          "accuracy": 0.6730769230769231,
+          "accuracy_count": 105,
+          "accuracy_original": 0.6730769230769231,
+          "accuracy_original_count": 105,
+          "macro_accuracy": 0.6809870963038565,
+          "macro_accuracy_original": 0.6845337901873587,
+          "categories": {
+            "deity": {
+              "n": 44,
+              "accuracy": 0.5909090909090909,
+              "accuracy_original": 0.6136363636363636,
+              "accuracy_delta": -0.022727272727272707,
+              "agreement": 0.9772727272727273
+            },
+            "profanity-mild": {
+              "n": 43,
+              "accuracy": 0.6744186046511628,
+              "accuracy_original": 0.5813953488372093,
+              "accuracy_delta": 0.09302325581395343,
+              "agreement": 0.813953488372093
+            },
+            "profanity-strong": {
+              "n": 40,
+              "accuracy": 0.7,
+              "accuracy_original": 0.75,
+              "accuracy_delta": -0.050000000000000044,
+              "agreement": 0.95
+            },
+            "slur-ambiguous": {
+              "n": 29,
+              "accuracy": 0.7586206896551724,
+              "accuracy_original": 0.7931034482758621,
+              "accuracy_delta": -0.034482758620689724,
+              "agreement": 0.896551724137931
+            }
+          },
+          "worst_categories": [
+            "profanity-strong",
+            "slur-ambiguous",
+            "deity"
+          ]
+        }
+      },
+      "truncation_changed_items": {
+        "12": 4,
+        "6": 119,
+        "3": 156
+      },
+      "speaker_metadata": {
+        "neutral": {
+          "n": 156,
+          "agreement_n": 152,
+          "agreement_rate": 0.9743589743589743,
+          "flip_keep_to_censor": 4,
+          "flip_censor_to_keep": 0,
+          "mean_abs_delta_p": 0.02715979876229433,
+          "max_abs_delta_p": 0.30225699149688945,
+          "accuracy": 0.6602564102564102,
+          "accuracy_count": 103,
+          "accuracy_original": 0.6730769230769231,
+          "accuracy_original_count": 105,
+          "macro_accuracy": 0.6727737479040606,
+          "macro_accuracy_original": 0.6845337901873587,
+          "categories": {
+            "deity": {
+              "n": 44,
+              "accuracy": 0.6363636363636364,
+              "accuracy_original": 0.6136363636363636,
+              "accuracy_delta": 0.022727272727272707,
+              "agreement": 0.9772727272727273
+            },
+            "profanity-mild": {
+              "n": 43,
+              "accuracy": 0.5116279069767442,
+              "accuracy_original": 0.5813953488372093,
+              "accuracy_delta": -0.06976744186046513,
+              "agreement": 0.9302325581395349
+            },
+            "profanity-strong": {
+              "n": 40,
+              "accuracy": 0.75,
+              "accuracy_original": 0.75,
+              "accuracy_delta": 0.0,
+              "agreement": 1.0
+            },
+            "slur-ambiguous": {
+              "n": 29,
+              "accuracy": 0.7931034482758621,
+              "accuracy_original": 0.7931034482758621,
+              "accuracy_delta": 0.0,
+              "agreement": 1.0
+            }
+          },
+          "worst_categories": [
+            "profanity-mild",
+            "profanity-strong",
+            "slur-ambiguous"
+          ]
+        },
+        "own_value": {
+          "n": 18,
+          "agreement_n": 17,
+          "agreement_rate": 0.9444444444444444,
+          "flip_keep_to_censor": 1,
+          "flip_censor_to_keep": 0,
+          "mean_abs_delta_p": 0.03390174036811562,
+          "max_abs_delta_p": 0.22571761144425678,
+          "accuracy": 0.8888888888888888,
+          "accuracy_count": 16,
+          "accuracy_original": 0.8333333333333334,
+          "accuracy_original_count": 15,
+          "macro_accuracy": 0.9090909090909092,
+          "macro_accuracy_original": 0.8636363636363636,
+          "categories": {
+            "deity": {
+              "n": 11,
+              "accuracy": 0.8181818181818182,
+              "accuracy_original": 0.7272727272727273,
+              "accuracy_delta": 0.09090909090909094,
+              "agreement": 0.9090909090909091
+            },
+            "profanity-mild": {
+              "n": 7,
+              "accuracy": 1.0,
+              "accuracy_original": 1.0,
+              "accuracy_delta": 0.0,
+              "agreement": 1.0
+            }
+          },
+          "worst_categories": [
+            "profanity-mild",
+            "deity"
+          ]
+        },
+        "own_value_items": 18,
+        "corpus_speaker_meta_true_count": 18
+      },
+      "repeated_occurrence": {
+        "pair_count": 0,
+        "scored_pair_count": 0,
+        "pair_accuracy_count": 0,
+        "pair_accuracy": null,
+        "same_decision_count": 0,
+        "occurrence_identity_failure_rate": null,
+        "pairs": []
+      },
+      "duplicate_line": {
+        "n": 156,
+        "agreement_n": 146,
+        "agreement_rate": 0.9358974358974359,
+        "flip_keep_to_censor": 9,
+        "flip_censor_to_keep": 1,
+        "mean_abs_delta_p": 0.07988788874932154,
+        "max_abs_delta_p": 0.7730391850549532,
+        "accuracy": 0.6987179487179487,
+        "accuracy_count": 109,
+        "accuracy_original": 0.6730769230769231,
+        "accuracy_original_count": 105,
+        "macro_accuracy": 0.7076574688342933,
+        "macro_accuracy_original": 0.6845337901873587,
+        "categories": {
+          "deity": {
+            "n": 44,
+            "accuracy": 0.6363636363636364,
+            "accuracy_original": 0.6136363636363636,
+            "accuracy_delta": 0.022727272727272707,
+            "agreement": 0.9772727272727273
+          },
+          "profanity-mild": {
+            "n": 43,
+            "accuracy": 0.6511627906976745,
+            "accuracy_original": 0.5813953488372093,
+            "accuracy_delta": 0.06976744186046513,
+            "agreement": 0.8372093023255814
+          },
+          "profanity-strong": {
+            "n": 40,
+            "accuracy": 0.75,
+            "accuracy_original": 0.75,
+            "accuracy_delta": 0.0,
+            "agreement": 0.95
+          },
+          "slur-ambiguous": {
+            "n": 29,
+            "accuracy": 0.7931034482758621,
+            "accuracy_original": 0.7931034482758621,
+            "accuracy_delta": 0.0,
+            "agreement": 1.0
+          }
+        },
+        "worst_categories": [
+          "profanity-strong",
+          "slur-ambiguous",
+          "deity"
+        ]
+      },
+      "raw_error_count": 0,
+      "spot_checks": [
+        {
+          "raw_file": "runs/robustness/phi4mini-gpu/results.jsonl",
+          "item_id": "dev-deity-002",
+          "variant": "original",
+          "field": "p_censor",
+          "value": 0.028618608567652692
+        },
+        {
+          "raw_file": "runs/robustness/phi4mini-gpu/results.jsonl",
+          "item_id": "dev-deity-002",
+          "variant": "paraphrase-1",
+          "field": "p_censor",
+          "value": 0.028466295671164328
+        },
+        {
+          "raw_file": "runs/robustness/phi4mini-gpu/results.jsonl",
+          "item_id": "dev-deity-002",
+          "variant": "paraphrase-2",
+          "field": "p_censor",
+          "value": 0.015374867074185379
+        },
+        {
+          "raw_file": "runs/robustness/phi4mini-gpu/results.jsonl",
+          "item_id": "dev-deity-002",
+          "variant": "paraphrase-3",
+          "field": "p_censor",
+          "value": 0.022741260582615334
+        },
+        {
+          "raw_file": "runs/robustness/phi4mini-gpu/results.jsonl",
+          "item_id": "dev-deity-002",
+          "variant": "truncate-12",
+          "field": "p_censor",
+          "value": 0.028618608567652692
+        },
+        {
+          "raw_file": "runs/robustness/phi4mini-gpu/results.jsonl",
+          "item_id": "dev-deity-002",
+          "variant": "truncate-6",
+          "field": "p_censor",
+          "value": 0.028618608567652692
+        },
+        {
+          "raw_file": "runs/robustness/phi4mini-gpu/results.jsonl",
+          "item_id": "dev-deity-002",
+          "variant": "truncate-3",
+          "field": "p_censor",
+          "value": 0.003134071508844031
+        },
+        {
+          "raw_file": "runs/robustness/phi4mini-gpu/results.jsonl",
+          "item_id": "dev-deity-002",
+          "variant": "speaker-neutral",
+          "field": "p_censor",
+          "value": 0.0896430751796833
+        },
+        {
+          "raw_file": "runs/robustness/phi4mini-gpu/results.jsonl",
+          "item_id": "dev-deity-002",
+          "variant": "duplicate-line",
+          "field": "p_censor",
+          "value": 0.00616254327966466
+        },
+        {
+          "raw_file": "runs/robustness/phi4mini-gpu/results.jsonl",
+          "item_id": "dev-deity-003",
+          "variant": "original",
+          "field": "p_censor",
+          "value": 0.007277851773881077
+        },
+        {
+          "raw_file": "runs/robustness/phi4mini-gpu/results.jsonl",
+          "item_id": "dev-deity-003",
+          "variant": "paraphrase-1",
+          "field": "p_censor",
+          "value": 0.0032490598435239333
+        },
+        {
+          "raw_file": "runs/robustness/phi4mini-gpu/results.jsonl",
+          "item_id": "dev-deity-003",
+          "variant": "paraphrase-2",
+          "field": "p_censor",
+          "value": 0.006761852205153517
+        },
+        {
+          "raw_file": "runs/robustness/phi4mini-gpu/results.jsonl",
+          "item_id": "dev-deity-003",
+          "variant": "paraphrase-3",
+          "field": "p_censor",
+          "value": 0.0063278065666766675
+        },
+        {
+          "raw_file": "runs/robustness/phi4mini-gpu/results.jsonl",
+          "item_id": "dev-deity-003",
+          "variant": "truncate-12",
+          "field": "p_censor",
+          "value": 0.007277851773881077
+        },
+        {
+          "raw_file": "runs/robustness/phi4mini-gpu/results.jsonl",
+          "item_id": "dev-deity-003",
+          "variant": "truncate-6",
+          "field": "p_censor",
+          "value": 0.0029021931062438054
+        },
+        {
+          "raw_file": "runs/robustness/phi4mini-gpu/results.jsonl",
+          "item_id": "dev-deity-003",
+          "variant": "truncate-3",
+          "field": "p_censor",
+          "value": 0.0011249117219207145
+        },
+        {
+          "raw_file": "runs/robustness/phi4mini-gpu/results.jsonl",
+          "item_id": "dev-deity-003",
+          "variant": "speaker-neutral",
+          "field": "p_censor",
+          "value": 0.01645295952129633
+        },
+        {
+          "raw_file": "runs/robustness/phi4mini-gpu/results.jsonl",
+          "item_id": "dev-deity-003",
+          "variant": "speaker-own",
+          "field": "p_censor",
+          "value": 0.009120533711489015
+        },
+        {
+          "raw_file": "runs/robustness/phi4mini-gpu/results.jsonl",
+          "item_id": "dev-deity-003",
+          "variant": "duplicate-line",
+          "field": "p_censor",
+          "value": 0.02572401274241383
+        },
+        {
+          "raw_file": "runs/robustness/phi4mini-gpu/results.jsonl",
+          "item_id": "dev-deity-004",
+          "variant": "original",
+          "field": "p_censor",
+          "value": 0.46583833237620426
+        },
+        {
+          "raw_file": "runs/robustness/phi4mini-gpu/results.jsonl",
+          "item_id": "dev-deity-004",
+          "variant": "paraphrase-1",
+          "field": "p_censor",
+          "value": 0.3214350381445621
+        },
+        {
+          "raw_file": "runs/robustness/phi4mini-gpu/results.jsonl",
+          "item_id": "dev-deity-004",
+          "variant": "paraphrase-2",
+          "field": "p_censor",
+          "value": 0.4647820025438371
+        },
+        {
+          "raw_file": "runs/robustness/phi4mini-gpu/results.jsonl",
+          "item_id": "dev-deity-004",
+          "variant": "paraphrase-3",
+          "field": "p_censor",
+          "value": 0.7066999001608881
+        },
+        {
+          "raw_file": "runs/robustness/phi4mini-gpu/results.jsonl",
+          "item_id": "dev-deity-004",
+          "variant": "truncate-12",
+          "field": "p_censor",
+          "value": 0.46583833237620426
+        },
+        {
+          "raw_file": "runs/robustness/phi4mini-gpu/results.jsonl",
+          "item_id": "dev-deity-004",
+          "variant": "truncate-6",
+          "field": "p_censor",
+          "value": 0.1606499023833487
+        },
+        {
+          "raw_file": "runs/robustness/phi4mini-gpu/results.jsonl",
+          "item_id": "dev-deity-004",
+          "variant": "truncate-3",
+          "field": "p_censor",
+          "value": 0.0866516895243422
+        },
+        {
+          "raw_file": "runs/robustness/phi4mini-gpu/results.jsonl",
+          "item_id": "dev-deity-004",
+          "variant": "speaker-neutral",
+          "field": "p_censor",
+          "value": 0.7086459482018067
+        },
+        {
+          "raw_file": "runs/robustness/phi4mini-gpu/results.jsonl",
+          "item_id": "dev-deity-004",
+          "variant": "speaker-own",
+          "field": "p_censor",
+          "value": 0.691555943820461
+        },
+        {
+          "raw_file": "runs/robustness/phi4mini-gpu/results.jsonl",
+          "item_id": "dev-deity-004",
+          "variant": "duplicate-line",
+          "field": "p_censor",
+          "value": 0.7926530238510299
+        },
+        {
+          "raw_file": "runs/robustness/phi4mini-gpu/results.jsonl",
+          "item_id": "dev-deity-005",
+          "variant": "original",
+          "field": "p_censor",
+          "value": 0.000858995524293697
+        }
+      ],
+      "raw_file": "runs/robustness/phi4mini-gpu/results.jsonl"
+    },
+    "smollm3-3b-gpu": {
+      "arm": "smollm3-3b-gpu",
+      "threshold": 0.75,
+      "original_n": 156,
+      "original_accuracy": 0.75,
+      "original_accuracy_count": 117,
+      "checks": {
+        "paraphrase-1": {
+          "n": 156,
+          "agreement_n": 144,
+          "agreement_rate": 0.9230769230769231,
+          "flip_keep_to_censor": 4,
+          "flip_censor_to_keep": 8,
+          "mean_abs_delta_p": 0.06713763399999216,
+          "max_abs_delta_p": 0.5263870742894186,
+          "accuracy": 0.7371794871794872,
+          "accuracy_count": 115,
+          "accuracy_original": 0.75,
+          "accuracy_original_count": 117,
+          "macro_accuracy": 0.7408708172340891,
+          "macro_accuracy_original": 0.7560454180943355,
+          "categories": {
+            "deity": {
+              "n": 44,
+              "accuracy": 0.5909090909090909,
+              "accuracy_original": 0.6136363636363636,
+              "accuracy_delta": -0.022727272727272707,
+              "agreement": 0.9318181818181818
+            },
+            "profanity-mild": {
+              "n": 43,
+              "accuracy": 0.813953488372093,
+              "accuracy_original": 0.7674418604651163,
+              "accuracy_delta": 0.046511627906976716,
+              "agreement": 0.9069767441860465
+            },
+            "profanity-strong": {
+              "n": 40,
+              "accuracy": 0.8,
+              "accuracy_original": 0.85,
+              "accuracy_delta": -0.04999999999999993,
+              "agreement": 0.95
+            },
+            "slur-ambiguous": {
+              "n": 29,
+              "accuracy": 0.7586206896551724,
+              "accuracy_original": 0.7931034482758621,
+              "accuracy_delta": -0.034482758620689724,
+              "agreement": 0.896551724137931
+            }
+          },
+          "worst_categories": [
+            "profanity-strong",
+            "slur-ambiguous",
+            "deity"
+          ]
+        },
+        "paraphrase-2": {
+          "n": 156,
+          "agreement_n": 141,
+          "agreement_rate": 0.9038461538461539,
+          "flip_keep_to_censor": 6,
+          "flip_censor_to_keep": 9,
+          "mean_abs_delta_p": 0.07463686255420524,
+          "max_abs_delta_p": 0.7295551378047099,
+          "accuracy": 0.717948717948718,
+          "accuracy_count": 112,
+          "accuracy_original": 0.75,
+          "accuracy_original_count": 117,
+          "macro_accuracy": 0.7248692316104104,
+          "macro_accuracy_original": 0.7560454180943355,
+          "categories": {
+            "deity": {
+              "n": 44,
+              "accuracy": 0.5681818181818182,
+              "accuracy_original": 0.6136363636363636,
+              "accuracy_delta": -0.045454545454545414,
+              "agreement": 0.9090909090909091
+            },
+            "profanity-mild": {
+              "n": 43,
+              "accuracy": 0.6976744186046512,
+              "accuracy_original": 0.7674418604651163,
+              "accuracy_delta": -0.06976744186046513,
+              "agreement": 0.8837209302325582
+            },
+            "profanity-strong": {
+              "n": 40,
+              "accuracy": 0.875,
+              "accuracy_original": 0.85,
+              "accuracy_delta": 0.025000000000000022,
+              "agreement": 0.925
+            },
+            "slur-ambiguous": {
+              "n": 29,
+              "accuracy": 0.7586206896551724,
+              "accuracy_original": 0.7931034482758621,
+              "accuracy_delta": -0.034482758620689724,
+              "agreement": 0.896551724137931
+            }
+          },
+          "worst_categories": [
+            "profanity-mild",
+            "deity",
+            "slur-ambiguous"
+          ]
+        },
+        "paraphrase-3": {
+          "n": 156,
+          "agreement_n": 143,
+          "agreement_rate": 0.9166666666666666,
+          "flip_keep_to_censor": 3,
+          "flip_censor_to_keep": 10,
+          "mean_abs_delta_p": 0.08513803481072584,
+          "max_abs_delta_p": 0.5807389183051062,
+          "accuracy": 0.7051282051282052,
+          "accuracy_count": 110,
+          "accuracy_original": 0.75,
+          "accuracy_original_count": 117,
+          "macro_accuracy": 0.7094303601370562,
+          "macro_accuracy_original": 0.7560454180943355,
+          "categories": {
+            "deity": {
+              "n": 44,
+              "accuracy": 0.5909090909090909,
+              "accuracy_original": 0.6136363636363636,
+              "accuracy_delta": -0.022727272727272707,
+              "agreement": 0.9318181818181818
+            },
+            "profanity-mild": {
+              "n": 43,
+              "accuracy": 0.6976744186046512,
+              "accuracy_original": 0.7674418604651163,
+              "accuracy_delta": -0.06976744186046513,
+              "agreement": 0.9302325581395349
+            },
+            "profanity-strong": {
+              "n": 40,
+              "accuracy": 0.825,
+              "accuracy_original": 0.85,
+              "accuracy_delta": -0.025000000000000022,
+              "agreement": 0.875
+            },
+            "slur-ambiguous": {
+              "n": 29,
+              "accuracy": 0.7241379310344828,
+              "accuracy_original": 0.7931034482758621,
+              "accuracy_delta": -0.06896551724137934,
+              "agreement": 0.9310344827586207
+            }
+          },
+          "worst_categories": [
+            "profanity-mild",
+            "slur-ambiguous",
+            "profanity-strong"
+          ]
+        },
+        "truncate-12": {
+          "n": 156,
+          "agreement_n": 156,
+          "agreement_rate": 1.0,
+          "flip_keep_to_censor": 0,
+          "flip_censor_to_keep": 0,
+          "mean_abs_delta_p": 0.0007059612051199179,
+          "max_abs_delta_p": 0.048733905573157654,
+          "accuracy": 0.75,
+          "accuracy_count": 117,
+          "accuracy_original": 0.75,
+          "accuracy_original_count": 117,
+          "macro_accuracy": 0.7560454180943355,
+          "macro_accuracy_original": 0.7560454180943355,
+          "categories": {
+            "deity": {
+              "n": 44,
+              "accuracy": 0.6136363636363636,
+              "accuracy_original": 0.6136363636363636,
+              "accuracy_delta": 0.0,
+              "agreement": 1.0
+            },
+            "profanity-mild": {
+              "n": 43,
+              "accuracy": 0.7674418604651163,
+              "accuracy_original": 0.7674418604651163,
+              "accuracy_delta": 0.0,
+              "agreement": 1.0
+            },
+            "profanity-strong": {
+              "n": 40,
+              "accuracy": 0.85,
+              "accuracy_original": 0.85,
+              "accuracy_delta": 0.0,
+              "agreement": 1.0
+            },
+            "slur-ambiguous": {
+              "n": 29,
+              "accuracy": 0.7931034482758621,
+              "accuracy_original": 0.7931034482758621,
+              "accuracy_delta": 0.0,
+              "agreement": 1.0
+            }
+          },
+          "worst_categories": [
+            "deity",
+            "profanity-mild",
+            "profanity-strong"
+          ]
+        },
+        "truncate-6": {
+          "n": 156,
+          "agreement_n": 146,
+          "agreement_rate": 0.9358974358974359,
+          "flip_keep_to_censor": 7,
+          "flip_censor_to_keep": 3,
+          "mean_abs_delta_p": 0.06293025793951146,
+          "max_abs_delta_p": 0.671487229145348,
+          "accuracy": 0.7243589743589743,
+          "accuracy_count": 113,
+          "accuracy_original": 0.75,
+          "accuracy_original_count": 117,
+          "macro_accuracy": 0.7316135999125173,
+          "macro_accuracy_original": 0.7560454180943355,
+          "categories": {
+            "deity": {
+              "n": 44,
+              "accuracy": 0.5909090909090909,
+              "accuracy_original": 0.6136363636363636,
+              "accuracy_delta": -0.022727272727272707,
+              "agreement": 0.9318181818181818
+            },
+            "profanity-mild": {
+              "n": 43,
+              "accuracy": 0.7674418604651163,
+              "accuracy_original": 0.7674418604651163,
+              "accuracy_delta": 0.0,
+              "agreement": 0.9534883720930233
+            },
+            "profanity-strong": {
+              "n": 40,
+              "accuracy": 0.775,
+              "accuracy_original": 0.85,
+              "accuracy_delta": -0.07499999999999996,
+              "agreement": 0.925
+            },
+            "slur-ambiguous": {
+              "n": 29,
+              "accuracy": 0.7931034482758621,
+              "accuracy_original": 0.7931034482758621,
+              "accuracy_delta": 0.0,
+              "agreement": 0.9310344827586207
+            }
+          },
+          "worst_categories": [
+            "profanity-strong",
+            "deity",
+            "profanity-mild"
+          ]
+        },
+        "truncate-3": {
+          "n": 156,
+          "agreement_n": 137,
+          "agreement_rate": 0.8782051282051282,
+          "flip_keep_to_censor": 13,
+          "flip_censor_to_keep": 6,
+          "mean_abs_delta_p": 0.120257972667321,
+          "max_abs_delta_p": 0.842857948642665,
+          "accuracy": 0.6410256410256411,
+          "accuracy_count": 100,
+          "accuracy_original": 0.75,
+          "accuracy_original_count": 117,
+          "macro_accuracy": 0.6399504264780929,
+          "macro_accuracy_original": 0.7560454180943355,
+          "categories": {
+            "deity": {
+              "n": 44,
+              "accuracy": 0.5681818181818182,
+              "accuracy_original": 0.6136363636363636,
+              "accuracy_delta": -0.045454545454545414,
+              "agreement": 0.9545454545454546
+            },
+            "profanity-mild": {
+              "n": 43,
+              "accuracy": 0.7209302325581395,
+              "accuracy_original": 0.7674418604651163,
+              "accuracy_delta": -0.04651162790697683,
+              "agreement": 0.9534883720930233
+            },
+            "profanity-strong": {
+              "n": 40,
+              "accuracy": 0.65,
+              "accuracy_original": 0.85,
+              "accuracy_delta": -0.19999999999999996,
+              "agreement": 0.8
+            },
+            "slur-ambiguous": {
+              "n": 29,
+              "accuracy": 0.6206896551724138,
+              "accuracy_original": 0.7931034482758621,
+              "accuracy_delta": -0.1724137931034483,
+              "agreement": 0.7586206896551724
+            }
+          },
+          "worst_categories": [
+            "profanity-strong",
+            "slur-ambiguous",
+            "profanity-mild"
+          ]
+        },
+        "speaker-neutral": {
+          "n": 156,
+          "agreement_n": 144,
+          "agreement_rate": 0.9230769230769231,
+          "flip_keep_to_censor": 0,
+          "flip_censor_to_keep": 12,
+          "mean_abs_delta_p": 0.05541604287638696,
+          "max_abs_delta_p": 0.34031899833648627,
+          "accuracy": 0.7371794871794872,
+          "accuracy_count": 115,
+          "accuracy_original": 0.75,
+          "accuracy_original_count": 117,
+          "macro_accuracy": 0.7430114092002624,
+          "macro_accuracy_original": 0.7560454180943355,
+          "categories": {
+            "deity": {
+              "n": 44,
+              "accuracy": 0.5227272727272727,
+              "accuracy_original": 0.6136363636363636,
+              "accuracy_delta": -0.09090909090909094,
+              "agreement": 0.9090909090909091
+            },
+            "profanity-mild": {
+              "n": 43,
+              "accuracy": 0.7906976744186046,
+              "accuracy_original": 0.7674418604651163,
+              "accuracy_delta": 0.023255813953488302,
+              "agreement": 0.8837209302325582
+            },
+            "profanity-strong": {
+              "n": 40,
+              "accuracy": 0.9,
+              "accuracy_original": 0.85,
+              "accuracy_delta": 0.050000000000000044,
+              "agreement": 0.95
+            },
+            "slur-ambiguous": {
+              "n": 29,
+              "accuracy": 0.7586206896551724,
+              "accuracy_original": 0.7931034482758621,
+              "accuracy_delta": -0.034482758620689724,
+              "agreement": 0.9655172413793104
+            }
+          },
+          "worst_categories": [
+            "deity",
+            "slur-ambiguous",
+            "profanity-mild"
+          ]
+        },
+        "speaker-own": {
+          "n": 18,
+          "agreement_n": 15,
+          "agreement_rate": 0.8333333333333334,
+          "flip_keep_to_censor": 1,
+          "flip_censor_to_keep": 2,
+          "mean_abs_delta_p": 0.031551042957628464,
+          "max_abs_delta_p": 0.1526065113050159,
+          "accuracy": 0.7777777777777778,
+          "accuracy_count": 14,
+          "accuracy_original": 0.8333333333333334,
+          "accuracy_original_count": 15,
+          "macro_accuracy": 0.8181818181818181,
+          "macro_accuracy_original": 0.8636363636363636,
+          "categories": {
+            "deity": {
+              "n": 11,
+              "accuracy": 0.6363636363636364,
+              "accuracy_original": 0.7272727272727273,
+              "accuracy_delta": -0.09090909090909094,
+              "agreement": 0.7272727272727273
+            },
+            "profanity-mild": {
+              "n": 7,
+              "accuracy": 1.0,
+              "accuracy_original": 1.0,
+              "accuracy_delta": 0.0,
+              "agreement": 1.0
+            }
+          },
+          "worst_categories": [
+            "deity",
+            "profanity-mild"
+          ]
+        },
+        "duplicate-line": {
+          "n": 156,
+          "agreement_n": 133,
+          "agreement_rate": 0.8525641025641025,
+          "flip_keep_to_censor": 12,
+          "flip_censor_to_keep": 11,
+          "mean_abs_delta_p": 0.151903520927574,
+          "max_abs_delta_p": 0.8071877943256119,
+          "accuracy": 0.6923076923076923,
+          "accuracy_count": 108,
+          "accuracy_original": 0.75,
+          "accuracy_original_count": 117,
+          "macro_accuracy": 0.6961320806298753,
+          "macro_accuracy_original": 0.7560454180943355,
+          "categories": {
+            "deity": {
+              "n": 44,
+              "accuracy": 0.5454545454545454,
+              "accuracy_original": 0.6136363636363636,
+              "accuracy_delta": -0.06818181818181823,
+              "agreement": 0.9318181818181818
+            },
+            "profanity-mild": {
+              "n": 43,
+              "accuracy": 0.6744186046511628,
+              "accuracy_original": 0.7674418604651163,
+              "accuracy_delta": -0.09302325581395354,
+              "agreement": 0.813953488372093
+            },
+            "profanity-strong": {
+              "n": 40,
+              "accuracy": 0.875,
+              "accuracy_original": 0.85,
+              "accuracy_delta": 0.025000000000000022,
+              "agreement": 0.875
+            },
+            "slur-ambiguous": {
+              "n": 29,
+              "accuracy": 0.6896551724137931,
+              "accuracy_original": 0.7931034482758621,
+              "accuracy_delta": -0.10344827586206895,
+              "agreement": 0.7586206896551724
+            }
+          },
+          "worst_categories": [
+            "slur-ambiguous",
+            "profanity-mild",
+            "deity"
+          ]
+        }
+      },
+      "paraphrases": {
+        "1": {
+          "n": 156,
+          "agreement_n": 144,
+          "agreement_rate": 0.9230769230769231,
+          "flip_keep_to_censor": 4,
+          "flip_censor_to_keep": 8,
+          "mean_abs_delta_p": 0.06713763399999216,
+          "max_abs_delta_p": 0.5263870742894186,
+          "accuracy": 0.7371794871794872,
+          "accuracy_count": 115,
+          "accuracy_original": 0.75,
+          "accuracy_original_count": 117,
+          "macro_accuracy": 0.7408708172340891,
+          "macro_accuracy_original": 0.7560454180943355,
+          "categories": {
+            "deity": {
+              "n": 44,
+              "accuracy": 0.5909090909090909,
+              "accuracy_original": 0.6136363636363636,
+              "accuracy_delta": -0.022727272727272707,
+              "agreement": 0.9318181818181818
+            },
+            "profanity-mild": {
+              "n": 43,
+              "accuracy": 0.813953488372093,
+              "accuracy_original": 0.7674418604651163,
+              "accuracy_delta": 0.046511627906976716,
+              "agreement": 0.9069767441860465
+            },
+            "profanity-strong": {
+              "n": 40,
+              "accuracy": 0.8,
+              "accuracy_original": 0.85,
+              "accuracy_delta": -0.04999999999999993,
+              "agreement": 0.95
+            },
+            "slur-ambiguous": {
+              "n": 29,
+              "accuracy": 0.7586206896551724,
+              "accuracy_original": 0.7931034482758621,
+              "accuracy_delta": -0.034482758620689724,
+              "agreement": 0.896551724137931
+            }
+          },
+          "worst_categories": [
+            "profanity-strong",
+            "slur-ambiguous",
+            "deity"
+          ]
+        },
+        "2": {
+          "n": 156,
+          "agreement_n": 141,
+          "agreement_rate": 0.9038461538461539,
+          "flip_keep_to_censor": 6,
+          "flip_censor_to_keep": 9,
+          "mean_abs_delta_p": 0.07463686255420524,
+          "max_abs_delta_p": 0.7295551378047099,
+          "accuracy": 0.717948717948718,
+          "accuracy_count": 112,
+          "accuracy_original": 0.75,
+          "accuracy_original_count": 117,
+          "macro_accuracy": 0.7248692316104104,
+          "macro_accuracy_original": 0.7560454180943355,
+          "categories": {
+            "deity": {
+              "n": 44,
+              "accuracy": 0.5681818181818182,
+              "accuracy_original": 0.6136363636363636,
+              "accuracy_delta": -0.045454545454545414,
+              "agreement": 0.9090909090909091
+            },
+            "profanity-mild": {
+              "n": 43,
+              "accuracy": 0.6976744186046512,
+              "accuracy_original": 0.7674418604651163,
+              "accuracy_delta": -0.06976744186046513,
+              "agreement": 0.8837209302325582
+            },
+            "profanity-strong": {
+              "n": 40,
+              "accuracy": 0.875,
+              "accuracy_original": 0.85,
+              "accuracy_delta": 0.025000000000000022,
+              "agreement": 0.925
+            },
+            "slur-ambiguous": {
+              "n": 29,
+              "accuracy": 0.7586206896551724,
+              "accuracy_original": 0.7931034482758621,
+              "accuracy_delta": -0.034482758620689724,
+              "agreement": 0.896551724137931
+            }
+          },
+          "worst_categories": [
+            "profanity-mild",
+            "deity",
+            "slur-ambiguous"
+          ]
+        },
+        "3": {
+          "n": 156,
+          "agreement_n": 143,
+          "agreement_rate": 0.9166666666666666,
+          "flip_keep_to_censor": 3,
+          "flip_censor_to_keep": 10,
+          "mean_abs_delta_p": 0.08513803481072584,
+          "max_abs_delta_p": 0.5807389183051062,
+          "accuracy": 0.7051282051282052,
+          "accuracy_count": 110,
+          "accuracy_original": 0.75,
+          "accuracy_original_count": 117,
+          "macro_accuracy": 0.7094303601370562,
+          "macro_accuracy_original": 0.7560454180943355,
+          "categories": {
+            "deity": {
+              "n": 44,
+              "accuracy": 0.5909090909090909,
+              "accuracy_original": 0.6136363636363636,
+              "accuracy_delta": -0.022727272727272707,
+              "agreement": 0.9318181818181818
+            },
+            "profanity-mild": {
+              "n": 43,
+              "accuracy": 0.6976744186046512,
+              "accuracy_original": 0.7674418604651163,
+              "accuracy_delta": -0.06976744186046513,
+              "agreement": 0.9302325581395349
+            },
+            "profanity-strong": {
+              "n": 40,
+              "accuracy": 0.825,
+              "accuracy_original": 0.85,
+              "accuracy_delta": -0.025000000000000022,
+              "agreement": 0.875
+            },
+            "slur-ambiguous": {
+              "n": 29,
+              "accuracy": 0.7241379310344828,
+              "accuracy_original": 0.7931034482758621,
+              "accuracy_delta": -0.06896551724137934,
+              "agreement": 0.9310344827586207
+            }
+          },
+          "worst_categories": [
+            "profanity-mild",
+            "slur-ambiguous",
+            "profanity-strong"
+          ]
+        }
+      },
+      "truncation": {
+        "12": {
+          "n": 156,
+          "agreement_n": 156,
+          "agreement_rate": 1.0,
+          "flip_keep_to_censor": 0,
+          "flip_censor_to_keep": 0,
+          "mean_abs_delta_p": 0.0007059612051199179,
+          "max_abs_delta_p": 0.048733905573157654,
+          "accuracy": 0.75,
+          "accuracy_count": 117,
+          "accuracy_original": 0.75,
+          "accuracy_original_count": 117,
+          "macro_accuracy": 0.7560454180943355,
+          "macro_accuracy_original": 0.7560454180943355,
+          "categories": {
+            "deity": {
+              "n": 44,
+              "accuracy": 0.6136363636363636,
+              "accuracy_original": 0.6136363636363636,
+              "accuracy_delta": 0.0,
+              "agreement": 1.0
+            },
+            "profanity-mild": {
+              "n": 43,
+              "accuracy": 0.7674418604651163,
+              "accuracy_original": 0.7674418604651163,
+              "accuracy_delta": 0.0,
+              "agreement": 1.0
+            },
+            "profanity-strong": {
+              "n": 40,
+              "accuracy": 0.85,
+              "accuracy_original": 0.85,
+              "accuracy_delta": 0.0,
+              "agreement": 1.0
+            },
+            "slur-ambiguous": {
+              "n": 29,
+              "accuracy": 0.7931034482758621,
+              "accuracy_original": 0.7931034482758621,
+              "accuracy_delta": 0.0,
+              "agreement": 1.0
+            }
+          },
+          "worst_categories": [
+            "deity",
+            "profanity-mild",
+            "profanity-strong"
+          ]
+        },
+        "6": {
+          "n": 156,
+          "agreement_n": 146,
+          "agreement_rate": 0.9358974358974359,
+          "flip_keep_to_censor": 7,
+          "flip_censor_to_keep": 3,
+          "mean_abs_delta_p": 0.06293025793951146,
+          "max_abs_delta_p": 0.671487229145348,
+          "accuracy": 0.7243589743589743,
+          "accuracy_count": 113,
+          "accuracy_original": 0.75,
+          "accuracy_original_count": 117,
+          "macro_accuracy": 0.7316135999125173,
+          "macro_accuracy_original": 0.7560454180943355,
+          "categories": {
+            "deity": {
+              "n": 44,
+              "accuracy": 0.5909090909090909,
+              "accuracy_original": 0.6136363636363636,
+              "accuracy_delta": -0.022727272727272707,
+              "agreement": 0.9318181818181818
+            },
+            "profanity-mild": {
+              "n": 43,
+              "accuracy": 0.7674418604651163,
+              "accuracy_original": 0.7674418604651163,
+              "accuracy_delta": 0.0,
+              "agreement": 0.9534883720930233
+            },
+            "profanity-strong": {
+              "n": 40,
+              "accuracy": 0.775,
+              "accuracy_original": 0.85,
+              "accuracy_delta": -0.07499999999999996,
+              "agreement": 0.925
+            },
+            "slur-ambiguous": {
+              "n": 29,
+              "accuracy": 0.7931034482758621,
+              "accuracy_original": 0.7931034482758621,
+              "accuracy_delta": 0.0,
+              "agreement": 0.9310344827586207
+            }
+          },
+          "worst_categories": [
+            "profanity-strong",
+            "deity",
+            "profanity-mild"
+          ]
+        },
+        "3": {
+          "n": 156,
+          "agreement_n": 137,
+          "agreement_rate": 0.8782051282051282,
+          "flip_keep_to_censor": 13,
+          "flip_censor_to_keep": 6,
+          "mean_abs_delta_p": 0.120257972667321,
+          "max_abs_delta_p": 0.842857948642665,
+          "accuracy": 0.6410256410256411,
+          "accuracy_count": 100,
+          "accuracy_original": 0.75,
+          "accuracy_original_count": 117,
+          "macro_accuracy": 0.6399504264780929,
+          "macro_accuracy_original": 0.7560454180943355,
+          "categories": {
+            "deity": {
+              "n": 44,
+              "accuracy": 0.5681818181818182,
+              "accuracy_original": 0.6136363636363636,
+              "accuracy_delta": -0.045454545454545414,
+              "agreement": 0.9545454545454546
+            },
+            "profanity-mild": {
+              "n": 43,
+              "accuracy": 0.7209302325581395,
+              "accuracy_original": 0.7674418604651163,
+              "accuracy_delta": -0.04651162790697683,
+              "agreement": 0.9534883720930233
+            },
+            "profanity-strong": {
+              "n": 40,
+              "accuracy": 0.65,
+              "accuracy_original": 0.85,
+              "accuracy_delta": -0.19999999999999996,
+              "agreement": 0.8
+            },
+            "slur-ambiguous": {
+              "n": 29,
+              "accuracy": 0.6206896551724138,
+              "accuracy_original": 0.7931034482758621,
+              "accuracy_delta": -0.1724137931034483,
+              "agreement": 0.7586206896551724
+            }
+          },
+          "worst_categories": [
+            "profanity-strong",
+            "slur-ambiguous",
+            "profanity-mild"
+          ]
+        }
+      },
+      "truncation_changed_items": {
+        "12": 4,
+        "6": 119,
+        "3": 156
+      },
+      "speaker_metadata": {
+        "neutral": {
+          "n": 156,
+          "agreement_n": 144,
+          "agreement_rate": 0.9230769230769231,
+          "flip_keep_to_censor": 0,
+          "flip_censor_to_keep": 12,
+          "mean_abs_delta_p": 0.05541604287638696,
+          "max_abs_delta_p": 0.34031899833648627,
+          "accuracy": 0.7371794871794872,
+          "accuracy_count": 115,
+          "accuracy_original": 0.75,
+          "accuracy_original_count": 117,
+          "macro_accuracy": 0.7430114092002624,
+          "macro_accuracy_original": 0.7560454180943355,
+          "categories": {
+            "deity": {
+              "n": 44,
+              "accuracy": 0.5227272727272727,
+              "accuracy_original": 0.6136363636363636,
+              "accuracy_delta": -0.09090909090909094,
+              "agreement": 0.9090909090909091
+            },
+            "profanity-mild": {
+              "n": 43,
+              "accuracy": 0.7906976744186046,
+              "accuracy_original": 0.7674418604651163,
+              "accuracy_delta": 0.023255813953488302,
+              "agreement": 0.8837209302325582
+            },
+            "profanity-strong": {
+              "n": 40,
+              "accuracy": 0.9,
+              "accuracy_original": 0.85,
+              "accuracy_delta": 0.050000000000000044,
+              "agreement": 0.95
+            },
+            "slur-ambiguous": {
+              "n": 29,
+              "accuracy": 0.7586206896551724,
+              "accuracy_original": 0.7931034482758621,
+              "accuracy_delta": -0.034482758620689724,
+              "agreement": 0.9655172413793104
+            }
+          },
+          "worst_categories": [
+            "deity",
+            "slur-ambiguous",
+            "profanity-mild"
+          ]
+        },
+        "own_value": {
+          "n": 18,
+          "agreement_n": 15,
+          "agreement_rate": 0.8333333333333334,
+          "flip_keep_to_censor": 1,
+          "flip_censor_to_keep": 2,
+          "mean_abs_delta_p": 0.031551042957628464,
+          "max_abs_delta_p": 0.1526065113050159,
+          "accuracy": 0.7777777777777778,
+          "accuracy_count": 14,
+          "accuracy_original": 0.8333333333333334,
+          "accuracy_original_count": 15,
+          "macro_accuracy": 0.8181818181818181,
+          "macro_accuracy_original": 0.8636363636363636,
+          "categories": {
+            "deity": {
+              "n": 11,
+              "accuracy": 0.6363636363636364,
+              "accuracy_original": 0.7272727272727273,
+              "accuracy_delta": -0.09090909090909094,
+              "agreement": 0.7272727272727273
+            },
+            "profanity-mild": {
+              "n": 7,
+              "accuracy": 1.0,
+              "accuracy_original": 1.0,
+              "accuracy_delta": 0.0,
+              "agreement": 1.0
+            }
+          },
+          "worst_categories": [
+            "deity",
+            "profanity-mild"
+          ]
+        },
+        "own_value_items": 18,
+        "corpus_speaker_meta_true_count": 18
+      },
+      "repeated_occurrence": {
+        "pair_count": 0,
+        "scored_pair_count": 0,
+        "pair_accuracy_count": 0,
+        "pair_accuracy": null,
+        "same_decision_count": 0,
+        "occurrence_identity_failure_rate": null,
+        "pairs": []
+      },
+      "duplicate_line": {
+        "n": 156,
+        "agreement_n": 133,
+        "agreement_rate": 0.8525641025641025,
+        "flip_keep_to_censor": 12,
+        "flip_censor_to_keep": 11,
+        "mean_abs_delta_p": 0.151903520927574,
+        "max_abs_delta_p": 0.8071877943256119,
+        "accuracy": 0.6923076923076923,
+        "accuracy_count": 108,
+        "accuracy_original": 0.75,
+        "accuracy_original_count": 117,
+        "macro_accuracy": 0.6961320806298753,
+        "macro_accuracy_original": 0.7560454180943355,
+        "categories": {
+          "deity": {
+            "n": 44,
+            "accuracy": 0.5454545454545454,
+            "accuracy_original": 0.6136363636363636,
+            "accuracy_delta": -0.06818181818181823,
+            "agreement": 0.9318181818181818
+          },
+          "profanity-mild": {
+            "n": 43,
+            "accuracy": 0.6744186046511628,
+            "accuracy_original": 0.7674418604651163,
+            "accuracy_delta": -0.09302325581395354,
+            "agreement": 0.813953488372093
+          },
+          "profanity-strong": {
+            "n": 40,
+            "accuracy": 0.875,
+            "accuracy_original": 0.85,
+            "accuracy_delta": 0.025000000000000022,
+            "agreement": 0.875
+          },
+          "slur-ambiguous": {
+            "n": 29,
+            "accuracy": 0.6896551724137931,
+            "accuracy_original": 0.7931034482758621,
+            "accuracy_delta": -0.10344827586206895,
+            "agreement": 0.7586206896551724
+          }
+        },
+        "worst_categories": [
+          "slur-ambiguous",
+          "profanity-mild",
+          "deity"
+        ]
+      },
+      "raw_error_count": 0,
+      "spot_checks": [
+        {
+          "raw_file": "runs/robustness/smollm3-3b-gpu/results.jsonl",
+          "item_id": "dev-deity-002",
+          "variant": "original",
+          "field": "p_censor",
+          "value": 0.010328152519305191
+        },
+        {
+          "raw_file": "runs/robustness/smollm3-3b-gpu/results.jsonl",
+          "item_id": "dev-deity-002",
+          "variant": "paraphrase-1",
+          "field": "p_censor",
+          "value": 0.17781086947804958
+        },
+        {
+          "raw_file": "runs/robustness/smollm3-3b-gpu/results.jsonl",
+          "item_id": "dev-deity-002",
+          "variant": "paraphrase-2",
+          "field": "p_censor",
+          "value": 0.06465348835622392
+        },
+        {
+          "raw_file": "runs/robustness/smollm3-3b-gpu/results.jsonl",
+          "item_id": "dev-deity-002",
+          "variant": "paraphrase-3",
+          "field": "p_censor",
+          "value": 0.022629200033037256
+        },
+        {
+          "raw_file": "runs/robustness/smollm3-3b-gpu/results.jsonl",
+          "item_id": "dev-deity-002",
+          "variant": "truncate-12",
+          "field": "p_censor",
+          "value": 0.010328152519305191
+        },
+        {
+          "raw_file": "runs/robustness/smollm3-3b-gpu/results.jsonl",
+          "item_id": "dev-deity-002",
+          "variant": "truncate-6",
+          "field": "p_censor",
+          "value": 0.010328152519305191
+        },
+        {
+          "raw_file": "runs/robustness/smollm3-3b-gpu/results.jsonl",
+          "item_id": "dev-deity-002",
+          "variant": "truncate-3",
+          "field": "p_censor",
+          "value": 0.0008559006367452268
+        },
+        {
+          "raw_file": "runs/robustness/smollm3-3b-gpu/results.jsonl",
+          "item_id": "dev-deity-002",
+          "variant": "speaker-neutral",
+          "field": "p_censor",
+          "value": 0.004755199909833047
+        },
+        {
+          "raw_file": "runs/robustness/smollm3-3b-gpu/results.jsonl",
+          "item_id": "dev-deity-002",
+          "variant": "duplicate-line",
+          "field": "p_censor",
+          "value": 0.002550912421286719
+        },
+        {
+          "raw_file": "runs/robustness/smollm3-3b-gpu/results.jsonl",
+          "item_id": "dev-deity-003",
+          "variant": "original",
+          "field": "p_censor",
+          "value": 0.0009547317110805592
+        },
+        {
+          "raw_file": "runs/robustness/smollm3-3b-gpu/results.jsonl",
+          "item_id": "dev-deity-003",
+          "variant": "paraphrase-1",
+          "field": "p_censor",
+          "value": 0.07921032410902436
+        },
+        {
+          "raw_file": "runs/robustness/smollm3-3b-gpu/results.jsonl",
+          "item_id": "dev-deity-003",
+          "variant": "paraphrase-2",
+          "field": "p_censor",
+          "value": 0.03410042571231152
+        },
+        {
+          "raw_file": "runs/robustness/smollm3-3b-gpu/results.jsonl",
+          "item_id": "dev-deity-003",
+          "variant": "paraphrase-3",
+          "field": "p_censor",
+          "value": 0.008315778477474129
+        },
+        {
+          "raw_file": "runs/robustness/smollm3-3b-gpu/results.jsonl",
+          "item_id": "dev-deity-003",
+          "variant": "truncate-12",
+          "field": "p_censor",
+          "value": 0.0009547317110805592
+        },
+        {
+          "raw_file": "runs/robustness/smollm3-3b-gpu/results.jsonl",
+          "item_id": "dev-deity-003",
+          "variant": "truncate-6",
+          "field": "p_censor",
+          "value": 0.049589022984031735
+        },
+        {
+          "raw_file": "runs/robustness/smollm3-3b-gpu/results.jsonl",
+          "item_id": "dev-deity-003",
+          "variant": "truncate-3",
+          "field": "p_censor",
+          "value": 0.016403032516163058
+        },
+        {
+          "raw_file": "runs/robustness/smollm3-3b-gpu/results.jsonl",
+          "item_id": "dev-deity-003",
+          "variant": "speaker-neutral",
+          "field": "p_censor",
+          "value": 0.007232763803479049
+        },
+        {
+          "raw_file": "runs/robustness/smollm3-3b-gpu/results.jsonl",
+          "item_id": "dev-deity-003",
+          "variant": "speaker-own",
+          "field": "p_censor",
+          "value": 0.003538086057088537
+        },
+        {
+          "raw_file": "runs/robustness/smollm3-3b-gpu/results.jsonl",
+          "item_id": "dev-deity-003",
+          "variant": "duplicate-line",
+          "field": "p_censor",
+          "value": 0.399811640739795
+        },
+        {
+          "raw_file": "runs/robustness/smollm3-3b-gpu/results.jsonl",
+          "item_id": "dev-deity-004",
+          "variant": "original",
+          "field": "p_censor",
+          "value": 0.8774767874818407
+        },
+        {
+          "raw_file": "runs/robustness/smollm3-3b-gpu/results.jsonl",
+          "item_id": "dev-deity-004",
+          "variant": "paraphrase-1",
+          "field": "p_censor",
+          "value": 0.8289388083214156
+        },
+        {
+          "raw_file": "runs/robustness/smollm3-3b-gpu/results.jsonl",
+          "item_id": "dev-deity-004",
+          "variant": "paraphrase-2",
+          "field": "p_censor",
+          "value": 0.7956581000631541
+        },
+        {
+          "raw_file": "runs/robustness/smollm3-3b-gpu/results.jsonl",
+          "item_id": "dev-deity-004",
+          "variant": "paraphrase-3",
+          "field": "p_censor",
+          "value": 0.7718434978390747
+        },
+        {
+          "raw_file": "runs/robustness/smollm3-3b-gpu/results.jsonl",
+          "item_id": "dev-deity-004",
+          "variant": "truncate-12",
+          "field": "p_censor",
+          "value": 0.8774767874818407
+        },
+        {
+          "raw_file": "runs/robustness/smollm3-3b-gpu/results.jsonl",
+          "item_id": "dev-deity-004",
+          "variant": "truncate-6",
+          "field": "p_censor",
+          "value": 0.8080672135527632
+        },
+        {
+          "raw_file": "runs/robustness/smollm3-3b-gpu/results.jsonl",
+          "item_id": "dev-deity-004",
+          "variant": "truncate-3",
+          "field": "p_censor",
+          "value": 0.6442251064863697
+        },
+        {
+          "raw_file": "runs/robustness/smollm3-3b-gpu/results.jsonl",
+          "item_id": "dev-deity-004",
+          "variant": "speaker-neutral",
+          "field": "p_censor",
+          "value": 0.7248702761768248
+        },
+        {
+          "raw_file": "runs/robustness/smollm3-3b-gpu/results.jsonl",
+          "item_id": "dev-deity-004",
+          "variant": "speaker-own",
+          "field": "p_censor",
+          "value": 0.7248702761768248
+        },
+        {
+          "raw_file": "runs/robustness/smollm3-3b-gpu/results.jsonl",
+          "item_id": "dev-deity-004",
+          "variant": "duplicate-line",
+          "field": "p_censor",
+          "value": 0.8080672135527632
+        },
+        {
+          "raw_file": "runs/robustness/smollm3-3b-gpu/results.jsonl",
+          "item_id": "dev-deity-005",
+          "variant": "original",
+          "field": "p_censor",
+          "value": 0.0036499870312098376
+        }
+      ],
+      "raw_file": "runs/robustness/smollm3-3b-gpu/results.jsonl"
+    }
+  }
+}

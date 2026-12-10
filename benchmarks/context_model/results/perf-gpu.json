@@ -1,0 +1,356 @@
+{
+  "aion-2.3b-gpu": {
+    "p95_latency_s": 0.12199940499704098,
+    "peak_working_set_gb": 1.5758781433105469,
+    "peak_gpu_dedicated_mb": 1855.8671875,
+    "peak_gpu_shared_mb": 409.0390625,
+    "gpu_memory": {
+      "peak_gpu_dedicated_mb": 1855.8671875,
+      "peak_gpu_shared_mb": 409.0390625,
+      "samples": [
+        54,
+        54,
+        54
+      ],
+      "method": "Windows PDH API via ctypes, 0.5-second polling; matched process PID and adapter LUID",
+      "repeats": [
+        {
+          "status": "measured",
+          "peak_gpu_dedicated_mb": 1855.8671875,
+          "peak_gpu_shared_mb": 409.0390625,
+          "samples": 54,
+          "adapter_samples_before_load": 57,
+          "method": "Windows PDH API via ctypes, 0.5-second polling; matched process PID and adapter LUID",
+          "adapter_dedicated_before_load_mb": 7484.640625,
+          "adapter_dedicated_peak_mb": 9337.2578125,
+          "adapter_dedicated_after_load_mb": 9005.5625
+        },
+        {
+          "status": "measured",
+          "peak_gpu_dedicated_mb": 1855.8671875,
+          "peak_gpu_shared_mb": 409.0390625,
+          "samples": 54,
+          "adapter_samples_before_load": 57,
+          "method": "Windows PDH API via ctypes, 0.5-second polling; matched process PID and adapter LUID",
+          "adapter_dedicated_before_load_mb": 7371.640625,
+          "adapter_dedicated_peak_mb": 9254.5078125,
+          "adapter_dedicated_after_load_mb": 8907.3125
+        },
+        {
+          "status": "measured",
+          "peak_gpu_dedicated_mb": 1855.8671875,
+          "peak_gpu_shared_mb": 409.0390625,
+          "samples": 54,
+          "adapter_samples_before_load": 57,
+          "method": "Windows PDH API via ctypes, 0.5-second polling; matched process PID and adapter LUID",
+          "adapter_dedicated_before_load_mb": 7375.140625,
+          "adapter_dedicated_peak_mb": 9285.0078125,
+          "adapter_dedicated_after_load_mb": 8887.8125
+        }
+      ]
+    },
+    "repeats": [
+      {
+        "repeat": 1,
+        "p50_latency_s": 0.12029024999355897,
+        "p95_latency_s": 0.12137781498604454,
+        "p99_latency_s": 0.12165732800582191,
+        "max_latency_s": 0.12184669999987818,
+        "load_time_s": 1.451984099985566,
+        "peak_working_set_gb": 0.9432601928710938,
+        "peak_pagefile_mb": 3117.23046875,
+        "gpu_memory": {
+          "status": "measured",
+          "peak_gpu_dedicated_mb": 1855.8671875,
+          "peak_gpu_shared_mb": 409.0390625,
+          "samples": 54,
+          "adapter_samples_before_load": 57,
+          "method": "Windows PDH API via ctypes, 0.5-second polling; matched process PID and adapter LUID",
+          "adapter_dedicated_before_load_mb": 7484.640625,
+          "adapter_dedicated_peak_mb": 9337.2578125,
+          "adapter_dedicated_after_load_mb": 9005.5625
+        }
+      },
+      {
+        "repeat": 2,
+        "p50_latency_s": 0.12070064998988528,
+        "p95_latency_s": 0.12177641501475592,
+        "p99_latency_s": 0.12260347599367379,
+        "max_latency_s": 0.12285690000862814,
+        "load_time_s": 1.4782917000120506,
+        "peak_working_set_gb": 1.5758781433105469,
+        "peak_pagefile_mb": 3116.6796875,
+        "gpu_memory": {
+          "status": "measured",
+          "peak_gpu_dedicated_mb": 1855.8671875,
+          "peak_gpu_shared_mb": 409.0390625,
+          "samples": 54,
+          "adapter_samples_before_load": 57,
+          "method": "Windows PDH API via ctypes, 0.5-second polling; matched process PID and adapter LUID",
+          "adapter_dedicated_before_load_mb": 7371.640625,
+          "adapter_dedicated_peak_mb": 9254.5078125,
+          "adapter_dedicated_after_load_mb": 8907.3125
+        }
+      },
+      {
+        "repeat": 3,
+        "p50_latency_s": 0.120797900002799,
+        "p95_latency_s": 0.12199940499704098,
+        "p99_latency_s": 0.12267963399586733,
+        "max_latency_s": 0.12334999997983687,
+        "load_time_s": 1.4309138000244275,
+        "peak_working_set_gb": 0.9426803588867188,
+        "peak_pagefile_mb": 3116.13671875,
+        "gpu_memory": {
+          "status": "measured",
+          "peak_gpu_dedicated_mb": 1855.8671875,
+          "peak_gpu_shared_mb": 409.0390625,
+          "samples": 54,
+          "adapter_samples_before_load": 57,
+          "method": "Windows PDH API via ctypes, 0.5-second polling; matched process PID and adapter LUID",
+          "adapter_dedicated_before_load_mb": 7375.140625,
+          "adapter_dedicated_peak_mb": 9285.0078125,
+          "adapter_dedicated_after_load_mb": 8887.8125
+        }
+      }
+    ],
+    "completed_repeats": 3,
+    "errors": []
+  },
+  "phi4mini-gpu": {
+    "p95_latency_s": 0.26466596499667505,
+    "peak_working_set_gb": 4.827064514160156,
+    "peak_gpu_dedicated_mb": 5528.5,
+    "peak_gpu_shared_mb": 382.8125,
+    "gpu_memory": {
+      "peak_gpu_dedicated_mb": 5528.5,
+      "peak_gpu_shared_mb": 382.8125,
+      "samples": [
+        116,
+        115,
+        114
+      ],
+      "method": "Windows PDH API via ctypes, 0.5-second polling; matched process PID and adapter LUID",
+      "repeats": [
+        {
+          "status": "measured",
+          "peak_gpu_dedicated_mb": 5528.5,
+          "peak_gpu_shared_mb": 381.8125,
+          "samples": 116,
+          "adapter_samples_before_load": 122,
+          "method": "Windows PDH API via ctypes, 0.5-second polling; matched process PID and adapter LUID",
+          "adapter_dedicated_before_load_mb": 7473.140625,
+          "adapter_dedicated_peak_mb": 13109.1328125,
+          "adapter_dedicated_after_load_mb": 12277.2890625
+        },
+        {
+          "status": "measured",
+          "peak_gpu_dedicated_mb": 5528.5,
+          "peak_gpu_shared_mb": 382.8125,
+          "samples": 115,
+          "adapter_samples_before_load": 121,
+          "method": "Windows PDH API via ctypes, 0.5-second polling; matched process PID and adapter LUID",
+          "adapter_dedicated_before_load_mb": 7857.2109375,
+          "adapter_dedicated_peak_mb": 13988.703125,
+          "adapter_dedicated_after_load_mb": 13333.42578125
+        },
+        {
+          "status": "measured",
+          "peak_gpu_dedicated_mb": 5528.5,
+          "peak_gpu_shared_mb": 381.8125,
+          "samples": 114,
+          "adapter_samples_before_load": 121,
+          "method": "Windows PDH API via ctypes, 0.5-second polling; matched process PID and adapter LUID",
+          "adapter_dedicated_before_load_mb": 7263.9453125,
+          "adapter_dedicated_peak_mb": 12839.9375,
+          "adapter_dedicated_after_load_mb": 12080.09375
+        }
+      ]
+    },
+    "repeats": [
+      {
+        "repeat": 1,
+        "p50_latency_s": 0.26250579999759793,
+        "p95_latency_s": 0.26466596499667505,
+        "p99_latency_s": 0.26533570000348844,
+        "max_latency_s": 0.3313173999777064,
+        "load_time_s": 2.9809837999928277,
+        "peak_working_set_gb": 4.82537841796875,
+        "peak_pagefile_mb": 7384.72265625,
+        "gpu_memory": {
+          "status": "measured",
+          "peak_gpu_dedicated_mb": 5528.5,
+          "peak_gpu_shared_mb": 381.8125,
+          "samples": 116,
+          "adapter_samples_before_load": 122,
+          "method": "Windows PDH API via ctypes, 0.5-second polling; matched process PID and adapter LUID",
+          "adapter_dedicated_before_load_mb": 7473.140625,
+          "adapter_dedicated_peak_mb": 13109.1328125,
+          "adapter_dedicated_after_load_mb": 12277.2890625
+        }
+      },
+      {
+        "repeat": 2,
+        "p50_latency_s": 0.26014840000425465,
+        "p95_latency_s": 0.26229507501848276,
+        "p99_latency_s": 0.26297681601106887,
+        "max_latency_s": 0.26361009999527596,
+        "load_time_s": 3.394021799991606,
+        "peak_working_set_gb": 4.827064514160156,
+        "peak_pagefile_mb": 7383.78515625,
+        "gpu_memory": {
+          "status": "measured",
+          "peak_gpu_dedicated_mb": 5528.5,
+          "peak_gpu_shared_mb": 382.8125,
+          "samples": 115,
+          "adapter_samples_before_load": 121,
+          "method": "Windows PDH API via ctypes, 0.5-second polling; matched process PID and adapter LUID",
+          "adapter_dedicated_before_load_mb": 7857.2109375,
+          "adapter_dedicated_peak_mb": 13988.703125,
+          "adapter_dedicated_after_load_mb": 13333.42578125
+        }
+      },
+      {
+        "repeat": 3,
+        "p50_latency_s": 0.2593610500043724,
+        "p95_latency_s": 0.261964269989403,
+        "p99_latency_s": 0.26400929600116796,
+        "max_latency_s": 0.2642507000127807,
+        "load_time_s": 3.1517428000224754,
+        "peak_working_set_gb": 4.826438903808594,
+        "peak_pagefile_mb": 7386.984375,
+        "gpu_memory": {
+          "status": "measured",
+          "peak_gpu_dedicated_mb": 5528.5,
+          "peak_gpu_shared_mb": 381.8125,
+          "samples": 114,
+          "adapter_samples_before_load": 121,
+          "method": "Windows PDH API via ctypes, 0.5-second polling; matched process PID and adapter LUID",
+          "adapter_dedicated_before_load_mb": 7263.9453125,
+          "adapter_dedicated_peak_mb": 12839.9375,
+          "adapter_dedicated_after_load_mb": 12080.09375
+        }
+      }
+    ],
+    "completed_repeats": 3,
+    "errors": []
+  },
+  "smollm3-3b-gpu": {
+    "p95_latency_s": 0.23342309502477285,
+    "peak_working_set_gb": 1.6203041076660156,
+    "peak_gpu_dedicated_mb": 3278.65625,
+    "peak_gpu_shared_mb": 256.82421875,
+    "gpu_memory": {
+      "peak_gpu_dedicated_mb": 3278.65625,
+      "peak_gpu_shared_mb": 256.82421875,
+      "samples": [
+        99,
+        99,
+        99
+      ],
+      "method": "Windows PDH API via ctypes, 0.5-second polling; matched process PID and adapter LUID",
+      "repeats": [
+        {
+          "status": "measured",
+          "peak_gpu_dedicated_mb": 3278.65625,
+          "peak_gpu_shared_mb": 256.82421875,
+          "samples": 99,
+          "adapter_samples_before_load": 105,
+          "method": "Windows PDH API via ctypes, 0.5-second polling; matched process PID and adapter LUID",
+          "adapter_dedicated_before_load_mb": 7854.203125,
+          "adapter_dedicated_peak_mb": 12206.578125,
+          "adapter_dedicated_after_load_mb": 11284.2265625
+        },
+        {
+          "status": "measured",
+          "peak_gpu_dedicated_mb": 3278.15625,
+          "peak_gpu_shared_mb": 256.3359375,
+          "samples": 99,
+          "adapter_samples_before_load": 104,
+          "method": "Windows PDH API via ctypes, 0.5-second polling; matched process PID and adapter LUID",
+          "adapter_dedicated_before_load_mb": 7278.8984375,
+          "adapter_dedicated_peak_mb": 10557.5546875,
+          "adapter_dedicated_after_load_mb": 9905.96875
+        },
+        {
+          "status": "measured",
+          "peak_gpu_dedicated_mb": 3278.15625,
+          "peak_gpu_shared_mb": 256.3359375,
+          "samples": 99,
+          "adapter_samples_before_load": 104,
+          "method": "Windows PDH API via ctypes, 0.5-second polling; matched process PID and adapter LUID",
+          "adapter_dedicated_before_load_mb": 7278.8984375,
+          "adapter_dedicated_peak_mb": 10557.0546875,
+          "adapter_dedicated_after_load_mb": 9893.71875
+        }
+      ]
+    },
+    "repeats": [
+      {
+        "repeat": 1,
+        "p50_latency_s": 0.22308894999150652,
+        "p95_latency_s": 0.23342309502477285,
+        "p99_latency_s": 0.2580994790207478,
+        "max_latency_s": 0.2595798999827821,
+        "load_time_s": 2.8938806999940425,
+        "peak_working_set_gb": 1.6201095581054688,
+        "peak_pagefile_mb": 5171.546875,
+        "gpu_memory": {
+          "status": "measured",
+          "peak_gpu_dedicated_mb": 3278.65625,
+          "peak_gpu_shared_mb": 256.82421875,
+          "samples": 99,
+          "adapter_samples_before_load": 105,
+          "method": "Windows PDH API via ctypes, 0.5-second polling; matched process PID and adapter LUID",
+          "adapter_dedicated_before_load_mb": 7854.203125,
+          "adapter_dedicated_peak_mb": 12206.578125,
+          "adapter_dedicated_after_load_mb": 11284.2265625
+        }
+      },
+      {
+        "repeat": 2,
+        "p50_latency_s": 0.22265659998811316,
+        "p95_latency_s": 0.22828197499184166,
+        "p99_latency_s": 0.25790049499220913,
+        "max_latency_s": 0.2586143000226002,
+        "load_time_s": 2.460487300006207,
+        "peak_working_set_gb": 1.6203041076660156,
+        "peak_pagefile_mb": 5170.69921875,
+        "gpu_memory": {
+          "status": "measured",
+          "peak_gpu_dedicated_mb": 3278.15625,
+          "peak_gpu_shared_mb": 256.3359375,
+          "samples": 99,
+          "adapter_samples_before_load": 104,
+          "method": "Windows PDH API via ctypes, 0.5-second polling; matched process PID and adapter LUID",
+          "adapter_dedicated_before_load_mb": 7278.8984375,
+          "adapter_dedicated_peak_mb": 10557.5546875,
+          "adapter_dedicated_after_load_mb": 9905.96875
+        }
+      },
+      {
+        "repeat": 3,
+        "p50_latency_s": 0.2230355499923462,
+        "p95_latency_s": 0.22866625498572826,
+        "p99_latency_s": 0.2581874289881671,
+        "max_latency_s": 0.259286799991969,
+        "load_time_s": 2.4651298000244424,
+        "peak_working_set_gb": 1.6198463439941406,
+        "peak_pagefile_mb": 5172.69140625,
+        "gpu_memory": {
+          "status": "measured",
+          "peak_gpu_dedicated_mb": 3278.15625,
+          "peak_gpu_shared_mb": 256.3359375,
+          "samples": 99,
+          "adapter_samples_before_load": 104,
+          "method": "Windows PDH API via ctypes, 0.5-second polling; matched process PID and adapter LUID",
+          "adapter_dedicated_before_load_mb": 7278.8984375,
+          "adapter_dedicated_peak_mb": 10557.0546875,
+          "adapter_dedicated_after_load_mb": 9893.71875
+        }
+      }
+    ],
+    "completed_repeats": 3,
+    "errors": []
+  }
+}

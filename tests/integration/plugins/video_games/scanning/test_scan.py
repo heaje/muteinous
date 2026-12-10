@@ -20,13 +20,15 @@ from muteinous.infrastructure.jobs.queue import (
     JobState,
     WorkCount,
 )
+from muteinous.infrastructure.sources import paths as source_paths
 from muteinous.infrastructure.sources.fingerprints import fingerprint_file
+from muteinous.infrastructure.sources.paths import ordinary_path as shared_ordinary_path
+from muteinous.infrastructure.sources.paths import source_path as shared_source_path
 from muteinous.infrastructure.sources.scheduled import (
-    SOURCE_RESOURCES,
     OriginalCheck,
-    source_verification_capacities,
     validate_source_plan,
 )
+from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespace
 from muteinous.models.segment import SegmentKey
 from muteinous.models.source import SourceAssetId
 from muteinous.plugins.video_games.discovery import probe_installation, select_folder
@@ -39,7 +41,6 @@ from muteinous.plugins.video_games.formats.errors import MalformedFormat, ReadCa
 from muteinous.plugins.video_games.scanning import inventory
 from muteinous.plugins.video_games.scanning.job import (
     SCAN_BACKEND,
-    ProvisionalNamespace,
     submit_scan,
     validate_scan_plan,
 )
@@ -156,11 +157,8 @@ def originals(provider: str, source_id: str, root: Path) -> str | None:
 
 
 @contextmanager
-def make_queue(
-    check: OriginalCheck = originals, *, cpu: int = 1, source_io: int = 1
-) -> Iterator[JobQueue]:
+def make_queue(check: OriginalCheck = originals) -> Iterator[JobQueue]:
     queue = JobQueue(
-        source_verification_capacities({"cpu": cpu, "source-io": source_io}),
         lambda submitted: (
             validate_scan_plan(submitted, check)
             if submitted.backend == SCAN_BACKEND
@@ -395,14 +393,14 @@ def test_enumeration_failure_preserves_unaffected_candidates(
     inaccessible.mkdir()
     write_ast(inaccessible / "unknown.ast")
     write_ast(tmp_path / "valid.ast")
-    ordinary = inventory.ordinary_path
+    ordinary = shared_ordinary_path
 
     def deny(path: Path, *, directory: bool) -> None:
         if path == inaccessible:
             raise PermissionError("Cannot access directory")
         ordinary(path, directory=directory)
 
-    monkeypatch.setattr(inventory, "ordinary_path", deny)
+    monkeypatch.setattr(source_paths, "ordinary_path", deny)
     with make_queue() as queue:
         scanned = result(queue, submit(queue, tmp_path))
     assert not scanned.complete
@@ -419,7 +417,7 @@ def test_cancellation_during_enumeration(
     for index in range(3):
         (tmp_path / f"signature-check-{index}.bin").write_bytes(b"other")
     entered, release = Event(), Event()
-    source_path = inventory.source_path
+    source_path = shared_source_path
     inspected: set[Path] = set()
 
     def blocked(root: Path, relative: Path, *, directory: bool = False) -> Path:
@@ -484,16 +482,15 @@ def test_detectable_source_change_rejects_only_affected_asset(
     assert len(scanned.segments) == 1
 
 
-@pytest.mark.parametrize("resource", SOURCE_RESOURCES)
-def test_scan_waits_for_shared_resources(tmp_path: Path, resource: str) -> None:
+def test_scan_waits_for_active_job(tmp_path: Path) -> None:
     write_ast(tmp_path / "voice.ast")
     blocker = ControlledWorker()
     with make_queue() as queue:
         try:
-            queue.submit(plan(resource), blocker)
+            queue.submit(plan("other"), blocker)
             assert blocker.entered.wait(5)
             job = submit(queue, tmp_path)
-            eventually(lambda: queue.snapshot(job).detail == f"Waiting for: {resource}")
+            eventually(lambda: queue.snapshot(job).detail == "Waiting for active job")
             assert queue.snapshot(job).state == JobState.QUEUED
         finally:
             blocker.release.set()
@@ -585,7 +582,6 @@ def test_scan_plan_requires_resolved_formats(tmp_path: Path) -> None:
         invalid_plan = JobPlan(
             "video-games",
             SCAN_BACKEND,
-            SOURCE_RESOURCES,
             json.dumps(
                 {
                     "source_id": "known-originals",
