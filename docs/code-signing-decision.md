@@ -1,6 +1,6 @@
 # Windows code signing: decision brief
 
-Status: **proposal for maintainer decision, nothing decided or adopted.** Prepared for [#141](https://github.com/heaje/muteinous/issues/141). Sources were read on 2026-12-10 and are listed with a verified/unverified flag in [Sources](#sources). Packaging tool, installer builder, Python runtime and VC++ prerequisite comparisons (including each tool's signing *capabilities*) belong to [#140](https://github.com/heaje/muteinous/issues/140); this brief does not duplicate them.
+Status: **maintainer answers to the eight questions are recorded below (2026-12-10 UTC chat form); no decision-log entry has been written or adopted.** Prepared for [#141](https://github.com/heaje/muteinous/issues/141). Sources were read on 2026-12-10 and are listed with a verified/unverified flag in [Sources](#sources). Packaging tool, installer builder, Python runtime and VC++ prerequisite comparisons (including each tool's signing *capabilities*) belong to [#140](https://github.com/heaje/muteinous/issues/140); this brief does not duplicate them.
 
 ## Limits
 
@@ -131,7 +131,7 @@ For a free-only budget, an individual maintainer in the US or Canada, and a firs
 
 1. **Ship the first release unsigned**, clearly labeled, with the existing SHA-256 checksums and release-note guidance on the SmartScreen prompt. This is the route found here that stays free and could satisfy SignPath's "already released" condition (that reading is unverified, see Decision 1), and it avoids building signing infrastructure before the installer and freezer exist.
 2. **Target SignPath Foundation for the first signed release**, applied for only after an unsigned installer release exists and only with explicit maintainer authorization. Prepare first, at no cost: the "Code signing policy" page, privacy statement, MFA on GitHub, installer version-resource stamping from the release tag, and a working uninstaller.
-3. **Fallback if SignPath declines or later requires signed upstream DLLs**: Azure Artifact Signing, about $120 per year, which also needs the maintainer to drop the free-only constraint and accept their legal name as publisher. Do **not** buy EV (no SmartScreen advantage) or a token-based OV certificate (poor fit for hosted CI).
+3. **Fallback if SignPath declines or later requires signed upstream DLLs**: Azure Artifact Signing, about $120 per year, which also needs the maintainer to drop the free-only constraint and accept their legal name as publisher. Do **not** buy EV (no SmartScreen advantage) or a token-based OV certificate (poor fit for hosted CI). Superseded by the maintainer's answers above: no paid fallback; releases stay unsigned if SignPath declines.
 4. Sign first-party binaries only; leave third-party binaries byte-identical.
 5. Reassess when the packaging tool is selected in #140 and after the first frozen build can be observed under SmartScreen and Smart App Control. The first frozen build must be tested on a Windows 11 machine with Smart App Control enabled, for the installer as well as the bundled DLLs and `.pyd` files.
 
@@ -148,9 +148,22 @@ What would change this: a requirement that stable releases be signed (then pay f
 7. How much risk is acceptable that SignPath later requires signed third-party DLLs, given the unsigned sherpa-onnx, OpenBLAS, blake3 and protobuf binaries (U5, U7, U12)?
 8. Do you want to wait for #140 outcomes before recording any decision, or record the route now and the workflow amendment later?
 
+## Maintainer answers (chat form, 2026-12-10 UTC; not a decision-log entry)
+
+| # | Answer | Implication recorded here |
+| --- | --- | --- |
+| 1 | Unsigned for all channels, including stable | No signing work is required before the first release; the first stable release may ship unsigned. Release notes must explain the SmartScreen prompt, and the Smart App Control test on the first frozen build stays a required check |
+| 2 | No spend; unsigned indefinitely if SignPath declines | Azure Artifact Signing and paid commercial routes are out of consideration for now. If SignPath declines, releases stay unsigned |
+| 3 | SignPath Foundation as publisher is acceptable | Users would see "SignPath Foundation" rather than the maintainer's name |
+| 4 | Need to know whether SignPath accepts a one-person team first | Open. Published sources do not answer it; learning it requires an inquiry to SignPath, which answer 5 does not yet authorize. It blocks only the application step |
+| 5 | Not authorized yet; revisit after an unsigned installer release exists | No application or inquiry to SignPath may be made now |
+| 6 | Worth evaluating the Microsoft Store/MSIX channel (needs a D166 amendment) | Not researched in this brief. It would need its own evaluation, and any adoption a D166 amendment; no work is started by this answer |
+| 7 | Accept the risk that SignPath later requires signed third-party DLLs; fall back then | Fallback is answer 2 (unsigned), not a paid route |
+| 8 | Record the route now; amend D166 and the workflow later | A decision-log entry and the D166/workflow amendment have not been written. The draft record below reflects these answers and awaits the maintainer's go-ahead to be placed in the decision log |
+
 ## Draft decision record (not adopted; wording for the maintainer to edit)
 
-> **Draft decision: Windows code signing route (number assigned on adoption).** The first Windows release may ship unsigned and is labeled as such; the SHA-256 checksums are the integrity evidence. Official signed releases use the route selected by the maintainer (recommended: SignPath Foundation after an unsigned installer release; fallback: Azure Artifact Signing). Only first-party binaries are signed; third-party binaries are left unmodified. Signing happens in CI after the installer build and before the draft release is created, is approved by a human, and does not replace the D166 human publication gate. Checksums are computed over signed artifacts. Signing is orthogonal to license, notice and provenance obligations (U5–U15). A signed artifact remains subject to the release-time verification in docs/licensing.md: unresolved obligations for that artifact still block redistribution. Adopting this requires amending D166 and the release workflow; no purchase, application or signing is authorized by this record.
+> **Draft decision: Windows code signing route (number assigned on adoption).** The first Windows release, including stable, may ship unsigned and is labeled as such; the SHA-256 checksums are the integrity evidence, and release notes explain the SmartScreen and Smart App Control behavior. The maintainer's intended route for later signed releases is SignPath Foundation (publisher shown: SignPath Foundation), pursued only after an unsigned installer release exists and only with separate explicit authorization to apply or inquire; no paid route is adopted, and if SignPath declines or later requires signed third-party binaries, releases stay unsigned. Only first-party binaries would be signed; third-party binaries are left unmodified. Signing, if adopted, happens in CI after the installer build and before the draft release is created, is approved by a human, and does not replace the D166 human publication gate. Checksums are computed over signed artifacts. Signing is orthogonal to license, notice and provenance obligations (U5–U15). A signed artifact remains subject to the release-time verification in docs/licensing.md: unresolved obligations for that artifact still block redistribution. Adopting this requires amending D166 and the release workflow; no purchase, application, inquiry or signing is authorized by this record. Open: whether SignPath accepts a one-person team, and whether to evaluate a Microsoft Store/MSIX channel.
 
 ## Sources
 
