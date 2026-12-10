@@ -3,7 +3,8 @@
 Local tools for Issue #104; application code must not import this directory.
 All audio, manifests, annotations, transcripts, hypotheses, and per-clip outputs
 must stay outside the repository. Only maintainer-approved aggregates may be
-published. No data has been processed with this harness.
+published. The sampler, annotation page, hypothesis runner, and scorer have been
+run once on a private pilot; its aggregates are unpublished.
 
 The workflow below assumes private directories outside the repository and
 already-installed models. Replace `<private-root>` and other placeholders with
@@ -245,9 +246,11 @@ synthetic tone clips only (item display, radio selection, Save and next, and
 summarize). Playback replay/loop handling in both pages was fixed after review,
 but has not been exercised with real audio output. Keyboard shortcuts, other
 browsers, and real audio are not verified. `prepare`, `judge`, and `summarize`
-have never been run on real data or real pipeline output.
+have not yet been run on real pipeline output. The sampler, annotation page,
+hypothesis runner, and scorer have been run once on the private pilot; its
+aggregates remain unpublished.
 
 For a browser panel that reroutes localhost through a preview proxy, the server's Host check (127.0.0.1:<port> or localhost:<port>) will reject proxied Host headers by design; use a normal browser at the printed URL.
-- `run_hypotheses.py` has never been run against real models or audio.
-- No real data has been processed.
+- `run_hypotheses.py` has been run once against installed models and private
+  pilot audio; no results are published.
 - Linux and macOS are untested.

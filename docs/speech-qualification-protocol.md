@@ -1,12 +1,12 @@
 # Human-reference speech qualification — Issue #104
 
-**Status: protocol draft; no thresholds frozen; no data collected**
+**Status: protocol draft; no thresholds frozen; pilot only (private, unpublished); no held-out data collected**
 
 ## Purpose and scope
 
-This protocol specifies a future human-reference assessment of natural-speech recognition, word timing, and analysis coverage. It is a design, not evidence or a claim of qualification. It does not establish production readiness, censorship quality, multilingual support, or adoption of another aligner.
+This protocol specifies a human-reference assessment of natural-speech recognition, word timing, and analysis coverage. It is a design, not evidence or a claim of qualification. It does not establish production readiness, censorship quality, multilingual support, or adoption of another aligner.
 
-SAPI/synthetic fixtures from [`scripts/qualify_speech.py`](../scripts/qualify_speech.py), the earlier 20-line listening check, and the 30-target marks in the [aligner evaluation](aligner-replacement-evaluation.md) are **not human reference**. Completing this work is required by #120's NeMo adoption gate (120-D03 C), but does not itself approve adoption or implementation. #124 remains the owner of censorship-boundary margins, caps, and edit policy; this protocol's planned listening stage evaluates cut usability without taking over those decisions. #105 provenance/runtime work and #82 throughput work are not taken over.
+SAPI/synthetic fixtures from [`scripts/qualify_speech.py`](../scripts/qualify_speech.py), the earlier 20-line listening check, and the 30-target marks in the [aligner evaluation](aligner-replacement-evaluation.md) are **not human reference**. Completing this work is required by #120's NeMo adoption gate (120-D03 C), but does not itself approve adoption or implementation. #124 remains the owner of censorship-boundary margins, caps, and edit policy; this protocol's listening stage evaluates cut usability without taking over those decisions. #105 provenance/runtime work and #82 throughput work are not taken over.
 
 ## Corpus and authorization
 
@@ -76,7 +76,7 @@ There is no second annotator and no retest: the maintainer chose neither in 2026
 
 ## Phases and evidence
 
-1. **Pilot (~60 clips across strata):** test annotation spec, tooling, scorer, and held-out-set size. Run `run_hypotheses.py`, then use `listen_cuts.py prepare` to create private cut/original WAVs and `items.json`, `judge.py --items-dir ...` to record target-residue and neighbor-damage judgments, and `listen_cuts.py summarize` to produce privacy-preserving aggregates for chosen English targets in both ASR-transcript and reference-transcript alignment modes. `--head-ms` and `--tail-ms` are plain parameters (default 0), not recommendations; #124 owns margin choices. Pilot data is burned and not reused for held-out scoring. Pilot-labeled aggregates are reported separately.
+1. **Pilot (~60 clips across strata):** the sampler, annotation page, hypothesis runner, and scorer have been run once on a private pilot (unpublished). The listening workflow remains to be run on real pipeline output: use `listen_cuts.py prepare` to create private cut/original WAVs and `items.json`, `judge.py --items-dir ...` to record target-residue and neighbor-damage judgments, and `listen_cuts.py summarize` to produce privacy-preserving aggregates for chosen English targets in both ASR-transcript and reference-transcript alignment modes. `--head-ms` and `--tail-ms` are plain parameters (default 0), not recommendations; #124 owns margin choices. Pilot data is burned and not reused for held-out scoring. Pilot-labeled aggregates are reported separately.
 2. **Criteria freeze:** date and commit a revision of this document, including numeric gates, before inspecting held-out model output.
 3. **Held-out scoring and listening:** score once against the frozen criteria. After pipeline runs, use the implemented prepare, judgment, and summarize workflow on chosen English targets for both model-recognized transcripts and reference-transcript alignment. Record privately the exact protocol revision, model hashes (recorded manually by the maintainer because `run.json` omits file hashes), preparation identity (`numpy-kaiser-polyphase v2`), device, worker/thread settings, and configured cut margins.
 4. **Publication:** publish aggregates only after maintainer approval. Describe failure examples by category only; do not publish transcripts, clip IDs, or paths.
@@ -143,7 +143,7 @@ The listening stage overlaps the #124 listening protocol but does not set margin
 
 All audio, source paths, manifests, annotations, transcripts, and per-clip outputs remain private and outside the repository. Retain only approved aggregates, with no transcripts, clip IDs, or paths.
 
-The sampler, annotation tool, hypotheses runner, scorer, and cut-usability listening tool are implemented under [`benchmarks/speech_reference/`](../benchmarks/speech_reference/README.md); see the harness instructions for their workflow. None have been run on real data.
+The sampler, annotation tool, hypotheses runner, scorer, and cut-usability listening tool are implemented under [`benchmarks/speech_reference/`](../benchmarks/speech_reference/README.md); see the harness instructions for their workflow. The sampler, annotation page, hypothesis runner, and scorer have been run once on a private pilot (unpublished). The listening tool has not yet been run on real pipeline output.
 
 | Tool | Responsibility |
 | --- | --- |
@@ -155,13 +155,13 @@ The sampler, annotation tool, hypotheses runner, scorer, and cut-usability liste
 
 ## Open items for maintainer
 
-- The scorer and tooling have had one independent review round with fixes; a re-review is required before any real-data scoring. Thresholds remain TBD.
+- The harness has had three independent review rounds with fixes; the fixes made since the third review (including a scorer per-stratum count fix found on the pilot) have not been independently reviewed, and a re-review is required before held-out scoring. Thresholds remain TBD.
 - Confirm with the maintainer that replacing hand-placed boundaries with listening cut-usability judgments satisfies Issue #104, and confirm the deviation with #120 reviewers.
 - Decide before criteria freeze whether to report a sensitivity figure counting English speech excluded from headline WER because the gate skipped it or analysis returned silent/failed.
-- Exercise and qualify the implemented cut-usability listening workflow on synthetic fixtures before pilot use; agree target selection and configured margins with #124 (margins are parameters, not recommendations). Thresholds remain TBD.
+- Run and qualify the implemented cut-usability listening workflow on real pipeline output; agree target selection and configured margins with #124 (margins are parameters, not recommendations). Thresholds remain TBD.
 - Verify AlignBench release and exact terms before any use.
 - Confirm the privately authorized installed-title list.
-- Confirm pilot sizing and held-out-set size.
+- Confirm held-out-set size.
 - Confirm with #120 reviewers that the single-annotator listening judgments and the deviation from boundary annotation are acceptable.
 - Native Linux/macOS inference and other hardware remain unverified.
 - Silero is not covered.

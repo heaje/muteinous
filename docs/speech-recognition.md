@@ -103,7 +103,7 @@ The script synthesizes its corpus with Windows SAPI. If pinned Parakeet or wav2v
 
 With the CPU models installed, run `scripts/evaluate_speech_folder.py` against a local folder of PCM WAV files, for example: `.venv\Scripts\python.exe scripts\evaluate_speech_folder.py --models-root <models root> --input <WAV folder> --out <output folder>`. This is a read-only evaluation and resolves installed models offline; it never downloads models. `--out` must be outside the repository. The output folder receives `clips.jsonl`, `summary.json` and `listen.md` for human spot-checks. Real game audio, transcripts and paths must stay local and must never be committed.
 
-Human-reference qualification for #104 is specified in the [qualification protocol](speech-qualification-protocol.md); no results exist yet.
+Human-reference qualification for #104 is specified in the [qualification protocol](speech-qualification-protocol.md). A private pilot has been run; its aggregates are unpublished and are not evidence for any threshold. No held-out results exist yet.
 
 ## Issue 54 CPU qualification evidence (2026-11-30)
 
