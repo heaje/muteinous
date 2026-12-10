@@ -59,6 +59,21 @@ def test_missing_file_returns_defaults_without_creating_file(tmp_path: Path) -> 
 
 
 @pytest.mark.portable
+def test_stat_permission_error_is_wrapped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fail_stat(self: Path, *args: object, **kwargs: object) -> os.stat_result:
+        raise PermissionError("access denied")
+
+    monkeypatch.setattr(Path, "stat", fail_stat)
+
+    with pytest.raises(
+        CensorshipSettingsError, match="Cannot read censorship settings"
+    ):
+        load_configuration(tmp_path)
+
+
+@pytest.mark.portable
 def test_rich_configuration_round_trips_through_fresh_load(tmp_path: Path) -> None:
     expected = _rich_configuration()
     save_configuration(tmp_path, expected)

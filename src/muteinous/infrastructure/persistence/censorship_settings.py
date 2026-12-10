@@ -308,8 +308,12 @@ def _write(path: Path, configuration: UserConfiguration) -> None:
 def load_configuration(root: Path) -> UserConfiguration:
     """Load settings or defaults if absent; absence does not create a file."""
     path = Path(root) / SETTINGS_FILENAME
-    if not path.exists():
+    try:
+        path.stat()
+    except FileNotFoundError:
         return UserConfiguration()
+    except OSError as exc:
+        raise CensorshipSettingsError("Cannot read censorship settings.") from exc
     return _decode(path)
 
 
