@@ -7,7 +7,7 @@ pyproject.toml
 src/muteinous/
   models/                    # small, content-neutral shared values/invariants
   core/
-    filtering/               # policy, matching, language, concrete edit planning
+    filtering/               # policy, matching, language, effective censorship settings (settings.py, effective.py), catalog interface (catalog.py), concrete edit planning
     speech/                  # ASR/alignment coordination and result validation
     audio/                   # time interval/PCM editing, fades, lossless scratch audio
     ...                      # scan/results/preview/apply/settings coordination
@@ -38,6 +38,7 @@ src/muteinous/
     inference/               # real model/backends/devices
     persistence/             # user settings and result persistence
       performance_settings.py # persisted speech worker/thread recommendations and overrides
+      censorship_settings.py # durable global and per-content censorship settings
     platform/                # platform-specific implementations only as needed
       hardware.py            # standard-library hardware detection
   ui/desktop/                # initial desktop presentation
@@ -67,6 +68,8 @@ In general, models must not import infrastructure, UI or game adapters; core mus
 ## M3 filtering responsibilities
 
 Under D172–D183, shared core owns effective settings, catalog/matching, language and context policy, concrete edit planning, selective reevaluation and preview/coverage coordination. Keep occurrence evidence separate from executable audio/native text instructions and reuse the PCM editor. Infrastructure owns approved context-model acquisition/activation/inference and immutable filtering-result publication through the existing ResultStore, plus separate durable user settings and source-bound contextual choices. Do not introduce a second result store, global classification cache, model-free judge or speculative replacement-speech abstractions. A small runnable diagnostic composition entry point exercises the application preview service; the production desktop interface remains later work. Native adapters retain format ownership; no plugin-specific policy or installer authority changes.
+
+See the [censorship configuration guide](../censorship-configuration.md) for the effective-settings and persistence boundary.
 
 ## External tools
 
