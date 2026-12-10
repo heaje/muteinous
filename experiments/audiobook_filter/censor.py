@@ -939,20 +939,30 @@ def _append_nero_chapters(path: Path, chapters: list[dict[str, Any]]) -> None:
         raise RuntimeError("MP4 moov exceeds 32-bit size limit")
     patched_moov = new_moov_size.to_bytes(4, "big") + data[4:]
     staged = path.with_name(path.name + ".chpl-stage")
+    created = False
     try:
-        with path.open("rb") as source, staged.open("wb") as destination:
-            remaining = moov_offset
-            while remaining:
-                block = source.read(min(1024 * 1024, remaining))
-                if not block:
-                    raise RuntimeError("MP4 changed while appending chapters")
-                destination.write(block)
-                remaining -= len(block)
-            destination.write(patched_moov)
-            destination.flush()
+        with path.open("rb") as source:
+            try:
+                destination = staged.open("xb")
+            except FileExistsError as exc:
+                raise FileExistsError(
+                    f"chapter staging file already exists: {staged}"
+                ) from exc
+            created = True
+            with destination:
+                remaining = moov_offset
+                while remaining:
+                    block = source.read(min(1024 * 1024, remaining))
+                    if not block:
+                        raise RuntimeError("MP4 changed while appending chapters")
+                    destination.write(block)
+                    remaining -= len(block)
+                destination.write(patched_moov)
+                destination.flush()
         staged.replace(path)
     finally:
-        staged.unlink(missing_ok=True)
+        if created:
+            staged.unlink(missing_ok=True)
 
 
 def _json(path: Path, value: object) -> None:

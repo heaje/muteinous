@@ -581,6 +581,33 @@ def test_nero_chapter_append_has_expected_bytes(tmp_path: Path) -> None:
     )
     censor._append_nero_chapters(path, [chapter])
     assert path.read_bytes() == old_expected
+    assert not path.with_name(path.name + ".chpl-stage").exists()
+
+
+def test_nero_chapter_append_refuses_existing_stage_without_modifying_files(
+    tmp_path: Path,
+) -> None:
+    def atom(kind: bytes, payload: bytes) -> bytes:
+        return (len(payload) + 8).to_bytes(4, "big") + kind + payload
+
+    original = (
+        atom(b"ftyp", b"isom")
+        + atom(b"mdat", b"audio")
+        + atom(b"moov", atom(b"trak", b"track"))
+    )
+    path = tmp_path / "pre-existing-stage.mp4"
+    path.write_bytes(original)
+    stage = path.with_name(path.name + ".chpl-stage")
+    sentinel = b"unrelated pre-existing stage"
+    stage.write_bytes(sentinel)
+
+    with pytest.raises(FileExistsError, match="chapter staging file already exists"):
+        censor._append_nero_chapters(
+            path, [{"start_time": 1.25, "tags": {"title": "Chapter"}}]
+        )
+
+    assert path.read_bytes() == original
+    assert stage.read_bytes() == sentinel
 
 
 def test_nero_chapter_append_memory_is_bounded_for_large_mdat(tmp_path: Path) -> None:
