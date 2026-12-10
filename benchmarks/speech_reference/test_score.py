@@ -286,6 +286,43 @@ class ScoreContracts(unittest.TestCase):
         self.assertEqual(result["counts"]["assessment_kinds"]["not-assessed"], 1)
         self.assertEqual(result["counts"]["bounded_output"], 0)
 
+    def test_stratum_wer_counts_accumulate_across_recognition_clips(self):
+        annotations = {
+            "c0001": self.annotation("c0001", [self.word("alpha")]),
+            "c0002": self.annotation(
+                "c0002", [self.word("bravo"), self.word("charlie"), self.word("delta")]
+            ),
+        }
+        result = self.run_score(
+            annotations,
+            [
+                self.hypothesis("c0001", [{"word": "wrong"}]),
+                self.hypothesis(
+                    "c0002",
+                    [{"word": "charlie"}, {"word": "delta"}, {"word": "extra"}],
+                ),
+            ],
+        )
+
+        wer = result["metrics"]["wer"]
+        strata = result["metrics"]["strata"]
+        expected_counts = {"substitutions": 1, "deletions": 1, "insertions": 1}
+        for name in ("all-scored", "english-speech"):
+            with self.subTest(stratum=name):
+                self.assertEqual(strata[name]["counts"], expected_counts)
+                self.assertEqual(strata[name]["wer"], wer["rate"])
+                self.assertEqual(strata[name]["insertions"], wer["insertions"])
+        self.assertEqual(
+            strata["all-scored"]["counts"], {key: wer[key] for key in expected_counts}
+        )
+        english_speech = strata["english-speech"]
+        self.assertEqual(
+            english_speech["hypothesis_words"],
+            english_speech["n_words"]
+            - english_speech["counts"]["deletions"]
+            + english_speech["counts"]["insertions"],
+        )
+
     def test_proper_noun_error_rate_excludes_uncertain_words(self):
         result = self.run_score(
             {

@@ -230,7 +230,7 @@ This is a single-annotator protocol with no retest. Optional manually entered
 word times, if collected, are report-only and provisional; listening judgments
 are also from one annotator. SAPI fixtures are not human reference.
 
-Run the 61 harness unit tests with:
+Run the 62 harness unit tests with:
 
 ```powershell
 .venv\Scripts\python.exe -m unittest discover -s benchmarks/speech_reference

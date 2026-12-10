@@ -483,7 +483,8 @@ def score(
             cell["hypothesis_words"] += len(hs)
             if recognition_eligible:
                 cell["n_words"] += count_words
-                cell["counts"].update(rc)
+                for key in rc:
+                    cell["counts"][key] += rc[key]
                 cell["wer_applicable"] = True
             elif ann["content"] != "speech" or ann["language"] != "english":
                 cell["nonrecognition_insertions"] += len(hs)
