@@ -1290,6 +1290,10 @@ Evidence for the revised CPU default: one run each over 1,000 short clips from o
 - **Evidence limits.** The brief's source claims were read on 2026-12-10 and several are unverified (SignPath acceptance and reputation threshold, Azure prices and individual eligibility, commercial CA certificate prices). This amendment records the maintainer's choices, not that SignPath will accept the project.
 - **Tracking.** All signing work (this route, the Smart App Control test, the SignPath application or inquiry if authorized, and the release-workflow changes) is tracked in [#141](https://github.com/heaje/muteinous/issues/141). The workflow changes need a further D166 amendment.
 
+## Amendment 2026-12-10: automatic discovery does not use network locations
+
+**Status: Decided by the maintainer on 2026-12-10 ([#139](https://github.com/heaje/muteinous/issues/139)); refines D137.** Automatic launcher-derived discovery refuses UNC paths and Windows mapped network drives before filesystem access, returning no candidate and an issue directing the user to manual folder selection. Launcher metadata paths must not cause Windows to contact arbitrary hosts; a disconnected NAS can block uncancellable operating-system calls. Manual folder selection remains unchanged and may accept a network path chosen by the user. Local junctions or symlinks targeting UNC paths are still followed, and network mounts on Linux/macOS are not detected (automatic discovery is not implemented there). D137's treatment of manual selection and untrusted launcher data is otherwise unchanged.
+
 ## Process rules
 
 - Discuss and settle one substantial architectural decision at a time.

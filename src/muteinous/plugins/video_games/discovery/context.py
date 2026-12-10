@@ -13,6 +13,9 @@ from muteinous.infrastructure.platform.environment import CURRENT_OS, OperatingS
 
 from .models import Cancel, Candidate, DiscoveryCancelled, Source
 
+if CURRENT_OS == OperatingSystem.WINDOWS:
+    from muteinous.infrastructure.platform import windows_drives
+
 _MAX_ENTRIES = 4096
 _MAX_METADATA = 1024 * 1024
 _MAX_TOTAL_METADATA = 16 * _MAX_METADATA
@@ -26,6 +29,11 @@ def _never_cancel() -> bool:
     return False
 
 
+def _is_unc(value: str) -> bool:
+    drive, _ = ntpath.splitdrive(value)
+    return drive.startswith(("\\\\", "//"))
+
+
 def _check(cancelled: Cancel) -> None:
     if cancelled():
         raise DiscoveryCancelled
@@ -35,12 +43,25 @@ def _check(cancelled: Cancel) -> None:
 class DiscoveryContext:
     cancelled: Cancel
     os: OperatingSystem = CURRENT_OS
+    allow_network: bool = False
     candidates: list[Candidate] = field(default_factory=list)
     issues: list[str] = field(default_factory=list)
     identities: dict[str, int] = field(default_factory=dict)
     entries: int = 0
     bytes_read: int = 0
     truncated: bool = False
+
+    def allows_location(self, path: Path) -> bool:
+        if self.allow_network or os.name != "nt":
+            return True
+        value = str(path)
+        drive, _ = ntpath.splitdrive(value)
+        if _is_unc(value) or (drive and windows_drives.is_network_drive(drive + "\\")):
+            self.issue(
+                path, "refused as a network location; use manual folder selection"
+            )
+            return False
+        return True
 
     def step(self) -> None:
         _check(self.cancelled)
@@ -59,6 +80,8 @@ class DiscoveryContext:
         path = Path(location)
         if not _valid_path(path):
             self.issue(source, "invalid installation path")
+            return
+        if not self.allows_location(path):
             return
         label = path.name
         if isinstance(name, str) and name.strip():

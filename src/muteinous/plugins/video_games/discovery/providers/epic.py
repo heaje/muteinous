@@ -168,6 +168,8 @@ class EpicProvider(InstallationProvider):
         if not context._valid_path(folder):
             state.issue(folder, "invalid Epic data folder")
             return None
+        if not state.allows_location(folder):
+            return None
         try:
             info = folder.lstat()
         except FileNotFoundError, NotADirectoryError:
@@ -219,7 +221,11 @@ class EpicProvider(InstallationProvider):
         default_folder = (
             Path(program_data) / "Epic/EpicGamesLauncher/Data" if program_data else None
         )
-        if default_folder is not None and context._valid_path(default_folder):
+        if (
+            default_folder is not None
+            and context._valid_path(default_folder)
+            and state.allows_location(default_folder)
+        ):
             # Missing legacy default is expected when the launcher is absent.
             try:
                 info = default_folder.lstat()

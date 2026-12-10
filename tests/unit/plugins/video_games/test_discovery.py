@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import builtins
+import io
 import json
 import os
 import stat
@@ -542,6 +544,26 @@ def test_platform_neutral_discovery_uses_selected_providers(
 
 
 @pytest.mark.portable
+def test_discovery_defaults_to_refusing_network_locations(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    state = context.DiscoveryContext(lambda: False)
+    assert state.allow_network is False
+
+    observed: list[bool] = []
+
+    class ObserveNetworkPolicy(InstallationProvider):
+        def discover(self, state: context.DiscoveryContext) -> None:
+            observed.append(state.allow_network)
+
+    monkeypatch.setattr(
+        providers, "built_in_providers", lambda: (ObserveNetworkPolicy(),)
+    )
+    discovery.discover_installations()
+    assert observed == [False]
+
+
+@pytest.mark.portable
 def test_unsupported_platform_reports_discovery_unavailable(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -783,6 +805,150 @@ def test_traversal_and_invalid_encoding(tmp_path: Path) -> None:
     )
     assert not result.candidates
     assert len(result.issues) == 3
+
+
+@pytest.mark.portable
+def test_unc_classifier_is_portable() -> None:
+    assert context._is_unc(r"\\server\share\x")
+    assert context._is_unc("//server/share/x")
+    assert not context._is_unc(r"C:\games")
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows drive API")
+def test_mapped_network_drive_is_refused_before_candidate_io(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from muteinous.infrastructure.platform import windows_drives
+
+    game = tmp_path / "game"
+    game.mkdir()
+    roots: list[str] = []
+
+    def remote(root: str) -> bool:
+        roots.append(root)
+        return True
+
+    monkeypatch.setattr(windows_drives, "is_network_drive", remote)
+    refused = _discover(gog=((str(game), "GOG"),))
+    assert not refused.candidates
+    assert len(refused.issues) == 1
+    assert roots == [game.drive + "\\"]
+
+    monkeypatch.setattr(windows_drives, "is_network_drive", lambda root: False)
+    allowed = _discover(gog=((str(game), "GOG"),))
+    assert [candidate.path for candidate in allowed.candidates] == [game]
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows UNC paths")
+def test_manual_selection_allows_unc_without_network_access(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    path = Path(r"\\synthetic.invalid\share\game")
+    monkeypatch.setattr(
+        context,
+        "_candidate",
+        lambda selected, name, source: (
+            discovery.Candidate(selected, name, (source,), "missing"),
+            None,
+        ),
+    )
+
+    result = discovery.select_folder(path)
+
+    assert result.candidates == (
+        discovery.Candidate(path, "game", ("manual",), "missing"),
+    )
+    assert not result.issues
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows network locations")
+@pytest.mark.parametrize(
+    "source",
+    (
+        "gog",
+        "epic-manifest",
+        "epic-log",
+        "steam-library",
+        "steam-root",
+        "epic-data",
+        "programdata",
+    ),
+)
+def test_automatic_discovery_refuses_unc_without_filesystem_access(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, source: str
+) -> None:
+    unc = r"\\synthetic.invalid\share\game"
+    local = tmp_path / "metadata"
+    local.mkdir()
+    provider: InstallationProvider
+    if source == "gog":
+        provider = GOGProvider(lambda state: ((unc, "GOG"),))
+    elif source == "epic-manifest":
+        _epic_manifest(local, Path(unc))
+        provider = EpicProvider(lambda state: local)
+    elif source == "epic-log":
+        (local / "installations.jsonl").write_text(
+            json.dumps({"installationId": "x", "dir": unc, "complete": True}),
+            encoding="utf-8",
+        )
+        provider = EpicProvider(data_folders=lambda state: (local,))
+    elif source == "steam-library":
+        (local / "steamapps").mkdir()
+        (local / "config").mkdir()
+        (local / "config/libraryfolders.vdf").write_text(
+            f'"libraryfolders" {{ "1" "{_vdf_path(Path(unc))}" }}',
+            encoding="utf-8",
+        )
+        provider = SteamProvider(lambda state: (local,))
+    elif source == "steam-root":
+        provider = SteamProvider(lambda state: (Path(unc),))
+    elif source == "programdata":
+        monkeypatch.setenv("ProgramData", r"\\synthetic.invalid\share\data")
+        monkeypatch.setattr(epic, "_windows_registry_values", lambda state: iter(()))
+        provider = EpicProvider()
+    else:
+        provider = EpicProvider(data_folders=lambda state: (Path(unc),))
+
+    def check_path(value: object) -> None:
+        assert not str(value).startswith("\\\\"), f"filesystem access: {value}"
+
+    for name in ("stat", "lstat", "scandir"):
+        original = getattr(os, name)
+
+        def guarded(
+            value: object,
+            *args: Any,
+            _original: Any = original,
+            **kwargs: Any,
+        ) -> Any:
+            check_path(value)
+            return _original(value, *args, **kwargs)
+
+        monkeypatch.setattr(os, name, guarded)
+    original_realpath = os.path.realpath
+
+    def guarded_realpath(value: str | os.PathLike[str], *, strict: bool = False) -> str:
+        check_path(value)
+        return original_realpath(value, strict=strict)
+
+    monkeypatch.setattr(os.path, "realpath", guarded_realpath)
+    original_builtin_open = builtins.open
+    original_io_open = io.open
+
+    def guarded_builtin_open(file: Any, *args: Any, **kwargs: Any) -> Any:
+        check_path(file)
+        return original_builtin_open(file, *args, **kwargs)
+
+    def guarded_io_open(file: Any, *args: Any, **kwargs: Any) -> Any:
+        check_path(file)
+        return original_io_open(file, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "open", guarded_builtin_open)
+    monkeypatch.setattr(io, "open", guarded_io_open)
+    result = service._discover(context.DiscoveryContext(lambda: False), (provider,))
+    assert not result.candidates
+    assert len(result.issues) == 1
+    assert "refused as a network location" in result.issues[0]
 
 
 @pytest.mark.portable
