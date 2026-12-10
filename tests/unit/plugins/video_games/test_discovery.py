@@ -22,6 +22,7 @@ from muteinous.plugins.video_games.discovery import (
     providers,
     service,
 )
+from muteinous.plugins.video_games.discovery.providers import epic
 from muteinous.plugins.video_games.discovery.providers.base import InstallationProvider
 from muteinous.plugins.video_games.discovery.providers.epic import EpicProvider
 from muteinous.plugins.video_games.discovery.providers.gog import GOGProvider
@@ -212,6 +213,310 @@ def test_epic_incomplete_install_is_reported_but_candidate_is_listed(
         candidate.path == installation and candidate.availability == "available"
         for candidate in result.candidates
     )
+
+
+@pytest.mark.portable
+def test_epic_current_installation_log_uses_latest_non_child_records(
+    tmp_path: Path,
+) -> None:
+    data = tmp_path / "epic-data"
+    data.mkdir()
+    replaced = tmp_path / "superseded"
+    game_a = tmp_path / "Game A"
+    game_b = tmp_path / "Game B"
+    child = tmp_path / "Child"
+    for path in (replaced, game_a, game_b, child):
+        path.mkdir()
+    _epic_manifest(data / "Manifests", game_a, name=game_a.name)
+    lines = [
+        {"version": 1, "entries": 0},
+        {"installationId": "a", "dir": str(replaced), "complete": False},
+        {"installationId": "a", "dir": str(game_a), "complete": True},
+        {"installationId": "b", "dir": str(game_b), "complete": False},
+        {
+            "installationId": "child",
+            "parentInstallationId": "a",
+            "dir": str(child),
+        },
+    ]
+    (data / "installations.jsonl").write_text(
+        "\n".join(json.dumps(line) for line in lines), encoding="utf-8"
+    )
+
+    result = service._discover(
+        context.DiscoveryContext(lambda: False),
+        (EpicProvider(data_folders=lambda state: (data,)),),
+    )
+
+    assert [
+        (candidate.path, candidate.name, candidate.sources)
+        for candidate in result.candidates
+    ] == [
+        (game_a, game_a.name, ("epic",)),
+        (game_b, game_b.name, ("epic",)),
+    ]
+    assert len(result.issues) == 1
+    assert "incomplete installation" in result.issues[0]
+
+
+@pytest.mark.portable
+def test_epic_installation_log_reports_bad_lines_and_limits(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    data = tmp_path / "epic-data"
+    data.mkdir()
+    valid = tmp_path / "valid"
+    invalid_dir = tmp_path / "not-a-dir"
+    valid.mkdir()
+    invalid_dir.mkdir()
+    log = data / "installations.jsonl"
+    log.write_text(
+        "\n".join(
+            (
+                json.dumps(
+                    {"installationId": "ok", "dir": str(valid), "complete": True}
+                ),
+                "{",
+                '{"installationId":"dup","dir":"x","dir":"y"}',
+                json.dumps({"installationId": "bad-dir", "dir": 42}),
+            )
+        ),
+        encoding="utf-8",
+    )
+    provider = EpicProvider(data_folders=lambda state: (data,))
+    result = service._discover(context.DiscoveryContext(lambda: False), (provider,))
+    assert [candidate.path for candidate in result.candidates] == [valid]
+    assert len(result.issues) == 3
+    assert all(log.name in issue for issue in result.issues)
+    assert all("line" in issue for issue in result.issues)
+
+    log.write_bytes(b"x" * 33)
+    monkeypatch.setattr(context, "_MAX_METADATA", 32)
+    oversize = service._discover(context.DiscoveryContext(lambda: False), (provider,))
+    assert oversize.truncated
+    assert any("read limit" in issue for issue in oversize.issues)
+
+    log.write_text(
+        "\n".join(
+            (
+                json.dumps(
+                    {"installationId": "ok", "dir": str(valid), "complete": True}
+                ),
+                "{}",
+                "{}",
+                "{}",
+            )
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(context, "_MAX_METADATA", 1024)
+    monkeypatch.setattr(context, "_MAX_ENTRIES", 3)
+    limited = service._discover(context.DiscoveryContext(lambda: False), (provider,))
+    assert limited.truncated
+    assert any("budget exhausted" in issue for issue in limited.issues)
+    assert [candidate.path for candidate in limited.candidates] == [valid]
+
+
+@pytest.mark.portable
+def test_epic_registered_data_folder_validation_and_default_fallback(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first = tmp_path / "preferred"
+    second = tmp_path / "other"
+    first.mkdir()
+    second.mkdir()
+    (first / "installations.jsonl").write_text("{", encoding="utf-8")
+    game = tmp_path / "second-game"
+    game.mkdir()
+    (second / "installations.jsonl").write_text(
+        json.dumps({"installationId": "second", "dir": str(game), "complete": True}),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(
+        epic,
+        "_windows_registry_values",
+        lambda state: iter((str(first), str(first), str(second))),
+    )
+    state = context.DiscoveryContext(lambda: False, os=OperatingSystem.WINDOWS)
+    result = service._discover(state, (EpicProvider(),))
+    assert [candidate.path for candidate in result.candidates] == [game]
+    assert len(result.issues) == 1
+    assert "line 1" in result.issues[0]
+    assert str(first / "installations.jsonl") in result.issues[0]
+
+    missing = tmp_path / "missing"
+    non_directory = tmp_path / "not-a-folder"
+    non_directory.write_text("not a directory", encoding="utf-8")
+    for registered in (missing, non_directory):
+        monkeypatch.setattr(
+            epic,
+            "_windows_registry_values",
+            lambda state, path=registered: iter((str(path),)),
+        )
+        invalid = service._discover(
+            context.DiscoveryContext(lambda: False, os=OperatingSystem.WINDOWS),
+            (EpicProvider(),),
+        )
+        assert not invalid.candidates
+        assert len(invalid.issues) == 1
+
+    monkeypatch.setattr(
+        epic,
+        "_windows_registry_values",
+        lambda state: iter(("%SOMEVAR%\\Epic",)),
+    )
+    unexpanded = service._discover(
+        context.DiscoveryContext(lambda: False, os=OperatingSystem.WINDOWS),
+        (EpicProvider(),),
+    )
+    assert not unexpanded.candidates
+    assert len(unexpanded.issues) == 1
+
+    monkeypatch.setattr(epic, "_windows_registry_values", lambda state: iter(()))
+    monkeypatch.setenv("ProgramData", str(tmp_path / "absent-program-data"))
+    fallback = service._discover(
+        context.DiscoveryContext(lambda: False, os=OperatingSystem.WINDOWS),
+        (EpicProvider(),),
+    )
+    assert not fallback.candidates
+    assert not fallback.issues
+
+
+@pytest.mark.portable
+def test_epic_default_folder_permission_error_is_reported(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    program_data = tmp_path / "program-data"
+    default = program_data / "Epic/EpicGamesLauncher/Data"
+    monkeypatch.setenv("ProgramData", str(program_data))
+    monkeypatch.setattr(epic, "_windows_registry_values", lambda state: iter(()))
+    original_lstat = Path.lstat
+
+    def guarded_lstat(path: Path) -> os.stat_result:
+        if path == default:
+            raise PermissionError("synthetic denied")
+        return original_lstat(path)
+
+    monkeypatch.setattr(Path, "lstat", guarded_lstat)
+    result = service._discover(
+        context.DiscoveryContext(lambda: False, os=OperatingSystem.WINDOWS),
+        (EpicProvider(),),
+    )
+
+    assert not result.candidates
+    assert len(result.issues) == 1
+    assert "synthetic denied" in result.issues[0]
+
+
+@pytest.mark.portable
+def test_epic_installation_log_reparse_point_is_not_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    data = tmp_path / "epic-data"
+    data.mkdir()
+    game = tmp_path / "game"
+    game.mkdir()
+    log = data / "installations.jsonl"
+    log.write_text(
+        json.dumps({"installationId": "linked", "dir": str(game), "complete": True}),
+        encoding="utf-8",
+    )
+    original_lstat = Path.lstat
+    original_open = Path.open
+
+    def reparse_lstat(path: Path) -> os.stat_result:
+        info = original_lstat(path)
+        if path == log:
+            return cast(
+                os.stat_result,
+                SimpleNamespace(st_mode=info.st_mode, st_file_attributes=0x400),
+            )
+        return info
+
+    def guarded_open(path: Path, *args: Any, **kwargs: Any) -> Any:
+        assert path != log
+        return original_open(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "lstat", reparse_lstat)
+    monkeypatch.setattr(Path, "open", guarded_open)
+
+    result = service._discover(
+        context.DiscoveryContext(lambda: False),
+        (EpicProvider(data_folders=lambda state: (data,)),),
+    )
+
+    assert not result.candidates
+    assert result.issues
+
+
+@pytest.mark.portable
+def test_epic_installation_log_keeps_unicode_line_separator_inside_json_string(
+    tmp_path: Path,
+) -> None:
+    data = tmp_path / "epic-data"
+    data.mkdir()
+    game = tmp_path / "game"
+    game.mkdir()
+    line = (
+        '{"installationId":"unicode","dir":'
+        + json.dumps(str(game))
+        + ',"tags":["a\u2028b"],"complete":true}'
+    )
+    (data / "installations.jsonl").write_text(line, encoding="utf-8")
+
+    result = service._discover(
+        context.DiscoveryContext(lambda: False),
+        (EpicProvider(data_folders=lambda state: (data,)),),
+    )
+
+    assert [candidate.path for candidate in result.candidates] == [game]
+    assert not result.issues
+
+
+@pytest.mark.portable
+def test_epic_registry_lookup_order_and_windows_fallback(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[tuple[object, str, int]] = []
+    winreg = SimpleNamespace(
+        HKEY_CURRENT_USER="HKCU",
+        HKEY_LOCAL_MACHINE="HKLM",
+        KEY_READ=0x20019,
+        KEY_WOW64_32KEY=0x0200,
+        KEY_WOW64_64KEY=0x0100,
+    )
+
+    class Key:
+        def __enter__(self) -> Key:
+            return self
+
+        def __exit__(self, *args: Any) -> None:
+            return None
+
+    def open_key(hive: object, path: str, reserved: int, access: int) -> Key:
+        calls.append(
+            (hive, path, access & (winreg.KEY_WOW64_32KEY | winreg.KEY_WOW64_64KEY))
+        )
+        if hive == "HKCU" and access & winreg.KEY_WOW64_32KEY:
+            return Key()
+        raise FileNotFoundError
+
+    monkeypatch.setitem(sys.modules, "winreg", winreg)
+    monkeypatch.setattr(
+        _registry, "_registry_text", lambda state, key, name: str(tmp_path)
+    )
+    monkeypatch.setattr(winreg, "OpenKey", open_key, raising=False)
+    values = list(
+        epic._windows_registry_values(context.DiscoveryContext(lambda: False))
+    )
+    assert values == [str(tmp_path)]
+    assert [(hive, view) for hive, _, view in calls] == [
+        ("HKCU", winreg.KEY_WOW64_32KEY),
+        ("HKCU", winreg.KEY_WOW64_64KEY),
+        ("HKLM", winreg.KEY_WOW64_32KEY),
+        ("HKLM", winreg.KEY_WOW64_64KEY),
+    ]
+    assert all(path == r"Software\Epic Games\EpicGamesLauncher" for _, path, _ in calls)
 
 
 @pytest.mark.portable
