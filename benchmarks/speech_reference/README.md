@@ -129,23 +129,49 @@ non-uncertain reference word is timed; clips otherwise increment
 states `no human timing reference annotated`. This optional report is not the
 primary timing-quality assessment.
 
-### 5. Assess cut usability by listening (planned; not implemented)
+### 5. Assess cut usability by listening
 
-After running the pipeline, a separate planned listening stage will present
-chosen target words from English clips and their cuts. It is not blind to model
-output: for each target, the maintainer will judge whether any of the target
-word remains audible (`none`, `start`, `end`, `both`, `most`) and whether
-neighboring words were damaged (`no`, `before`, `after`, `both`). The cut
-silences/removes the model word span with configured fixed margins (default
-zero); those margins will be recorded in the output. The stage will report
-clean-cut rate (target not audible and no neighbor damage), residual-word rate,
-and neighbor-damage rate by duration bucket, separately for model-recognized
-transcripts and reference-transcript alignment.
+After running `run_hypotheses.py`, prepare a private listening set outside the
+repository. The prepare command creates silenced-cut and original WAVs plus
+`items.json`; optional `--head-ms` and `--tail-ms` are plain nonnegative
+parameters, both defaulting to zero. They are recorded in the private output;
+they are not margin recommendations. For ASR mode:
 
-These listening judgments assess whether cuts are usable for censorship, not
-boundary accuracy in milliseconds. This overlaps the #124 listening protocol;
-#124 owns margin/cap choices and edit policy. This planned stage does not set
-margins, caps, or edit policy.
+```powershell
+.venv\Scripts\python.exe benchmarks\speech_reference\listen_cuts.py prepare --manifest <private-root>\pilot\manifest.json --clips-dir <private-root>\pilot\clips --hypotheses <private-root>\pilot\asr\hypotheses.jsonl --mode asr --out <private-root>\pilot\asr\cuts --seed 1
+```
+
+For reference-aligned mode, supply the annotations and that run's hypotheses:
+
+```powershell
+.venv\Scripts\python.exe benchmarks\speech_reference\listen_cuts.py prepare --manifest <private-root>\pilot\manifest.json --clips-dir <private-root>\pilot\clips --hypotheses <private-root>\pilot\reference-aligned\hypotheses.jsonl --annotations <private-root>\pilot\annotations --mode reference-aligned --out <private-root>\pilot\reference-aligned\cuts --seed 1
+```
+
+Judge the prepared items in the localhost-only browser page. It is not blind to
+model output. For each target, judge whether any of the target word remains
+audible (`none`, `start`, `end`, `both`, `most`) and whether neighboring words
+were damaged (`no`, `before`, `after`, `both`). Judgments are saved under
+`<items-dir>\judgments\<item>.json`.
+
+```powershell
+.venv\Scripts\python.exe benchmarks\speech_reference\judge.py --items-dir <private-root>\pilot\asr\cuts
+```
+
+Then emit the privacy-preserving aggregate:
+
+```powershell
+.venv\Scripts\python.exe benchmarks\speech_reference\listen_cuts.py summarize --items-dir <private-root>\pilot\asr\cuts --label pilot --protocol-revision <revision> --out <private-root>\pilot\asr\cut-aggregate.json
+```
+
+Summarize the reference-aligned set the same way, using its items directory and
+output path. Summaries report clean-cut rate (target not audible and no neighbor
+damage), residual-word rate, and neighbor-damage rate overall and by target-span
+duration and clip-duration bucket, with `small_n` flags. Aggregates contain no
+words, IDs, or paths. These listening judgments assess whether cuts are usable
+for censorship, not boundary accuracy in milliseconds. The tool is not blind
+to model output; judgments are provisional from one annotator. This overlaps
+the #124 listening protocol; #124 owns margin/cap choices and edit policy. The
+tool does not set margins, caps, or edit policy.
 
 ### Scoring scope and interpretation
 
@@ -195,7 +221,7 @@ This is a single-annotator protocol with no retest. Optional manually entered
 word times, if collected, are report-only and provisional; listening judgments
 are also from one annotator. SAPI fixtures are not human reference.
 
-Run unit tests with:
+Run the 51 harness unit tests with:
 
 ```powershell
 .venv\Scripts\python.exe -m unittest discover -s benchmarks/speech_reference
@@ -204,6 +230,12 @@ Run unit tests with:
 ## Unverified
 
 The annotation JavaScript has no automated tests. The coordinator exercised it manually in one embedded browser panel (Chromium-based) against synthetic tone clips, after two independent-review/fix rounds, and observed: transcript entry and word rows; start/end typing; Mark complete with server validation errors shown; non-speech completion; autosave ordering (a later autosave no longer overwrites 'complete'); uncertain/filler flags, +/- ms nudges and 'Start = playhead' persisting after an autosave; draft autosave with a half-set word (the lone edge stays on screen and is omitted from the saved draft, with a footer note) while Mark complete still reports unpaired timings. Not exercised: actual audio output/playback, waveform marker dragging, loop/zoom, the transcript re-split (LCS) behavior, the non-speech confirmation dialog, overlap-span editing, keyboard shortcuts, other browsers, narrow windows, and real (non-synthetic) audio. The page is not claimed verified beyond that.
+
+The listening judging page was exercised in an embedded browser panel on
+synthetic tone clips only (item display, radio selection, Save and next, and
+summarize). Audio playback/looping, keyboard shortcuts, other browsers, and
+real audio are not verified. `prepare`, `judge`, and `summarize` have never been
+run on real data or real pipeline output.
 
 For a browser panel that reroutes localhost through a preview proxy, the server's Host check (127.0.0.1:<port> or localhost:<port>) will reject proxied Host headers by design; use a normal browser at the printed URL.
 - `run_hypotheses.py` has never been run against real models or audio.

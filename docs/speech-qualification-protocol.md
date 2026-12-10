@@ -12,7 +12,7 @@ SAPI/synthetic fixtures from [`scripts/qualify_speech.py`](../scripts/qualify_sp
 
 The primary corpus may use privately recorded voice lines from any currently installed titles the maintainer authorizes. Record privately; never name titles publicly. No audio downloads or external data access are authorized by this protocol.
 
-An optional open-corpus candidate is AlignBench from the [FuseAlign preprint](https://arxiv.org/abs/2609.33650), described in the paper as CC BY 4.0 and using audio from People's Speech, VoxPopuli, and AMI. Its release and exact terms have **not** been verified; do not acquire or use it until verified and separately authorized. TED-LIUM 3 is rejected (CC BY-NC-ND; segment-level only). LibriSpeech and MLS are recognition-only and do not supply the required word-boundary reference.
+An optional open-corpus candidate is AlignBench from the [FuseAlign preprint](https://arxiv.org/abs/2609.33650), described in the paper as CC BY 4.0 and using audio from People's Speech, VoxPopuli, and AMI. The paper's Appendix E.1 lists 73 clips (0.83 h, median 53 s) from People's Speech (CC BY only), VoxPopuli (CC0), and AMI (CC BY 4.0); the audio is not relicensed. The paper says “We will release,” but no actual release was found, so availability and terms remain unverified; it must not be used until verified and authorized. TED-LIUM 3 is rejected (CC BY-NC-ND; segment-level only). LibriSpeech and MLS are recognition-only and do not supply the required word-boundary reference.
 
 Use seeded stratified sampling across:
 
@@ -76,9 +76,9 @@ There is no second annotator and no retest: the maintainer chose neither in 2026
 
 ## Phases and evidence
 
-1. **Pilot (~60 clips across strata):** test annotation spec, tooling, scorer, and held-out-set size. Run the pipeline, then exercise the planned cut-usability listening stage on chosen English targets in both ASR-transcript and reference-transcript alignment modes. Pilot data is burned and not reused for held-out scoring. Pilot-labeled aggregates are reported separately.
+1. **Pilot (~60 clips across strata):** test annotation spec, tooling, scorer, and held-out-set size. Run `run_hypotheses.py`, then use `listen_cuts.py prepare` to create private cut/original WAVs and `items.json`, `judge.py --items-dir ...` to record target-residue and neighbor-damage judgments, and `listen_cuts.py summarize` to produce privacy-preserving aggregates for chosen English targets in both ASR-transcript and reference-transcript alignment modes. `--head-ms` and `--tail-ms` are plain parameters (default 0), not recommendations; #124 owns margin choices. Pilot data is burned and not reused for held-out scoring. Pilot-labeled aggregates are reported separately.
 2. **Criteria freeze:** date and commit a revision of this document, including numeric gates, before inspecting held-out model output.
-3. **Held-out scoring and listening:** score once against the frozen criteria. After pipeline runs, conduct the planned listening stage on chosen English targets for both model-recognized transcripts and reference-transcript alignment. Record privately the exact protocol revision, model hashes, preparation identity (`numpy-kaiser-polyphase v2`), device, worker/thread settings, and configured cut margins.
+3. **Held-out scoring and listening:** score once against the frozen criteria. After pipeline runs, use the implemented prepare, judgment, and summarize workflow on chosen English targets for both model-recognized transcripts and reference-transcript alignment. Record privately the exact protocol revision, model hashes, preparation identity (`numpy-kaiser-polyphase v2`), device, worker/thread settings, and configured cut margins.
 4. **Publication:** publish aggregates only after maintainer approval. Describe failure examples by category only; do not publish transcripts, clip IDs, or paths.
 
 ## Metrics and decision rules
@@ -117,7 +117,7 @@ extension may be needed before selecting/finalizing the held-out set.
 | Dimension | Report |
 | --- | --- |
 | Recognition | WER with substitutions/deletions/insertions from edit-distance alignment, by stratum; proper-noun error rate; exact-line rate; fully-missed lines; uncertain-word total and matched counts (uncertain words are excluded from the WER denominator and have no separate error rate). |
-| Timing / cut usability | Primary timing-quality assessment is the planned listening stage, not millisecond boundary accuracy. For chosen English targets, judge target residue (`none`, `start`, `end`, `both`, `most`) and neighbor damage (`no`, `before`, `after`, `both`); report clean-cut rate (target not audible and no neighbor damage), residual-word rate, and neighbor-damage rate by duration bucket, separately for model-recognized transcripts and reference-transcript alignment. Cuts use configured fixed margins (default 0), recorded in the output. This is not blind to model output and measures censorship cut usability, not boundary accuracy. The scorer's optional word-boundary metrics are reported only when every non-uncertain reference word on a clip has a time; otherwise count the clip under `timing_not_annotated`. If no clips are eligible, the timing section says “no human timing reference annotated.” |
+| Timing / cut usability | Primary timing-quality assessment is the implemented listening tool, not millisecond boundary accuracy. For chosen English targets, judge target residue (`none`, `start`, `end`, `both`, `most`) and neighbor damage (`no`, `before`, `after`, `both`); report clean-cut rate (target not audible and no neighbor damage), residual-word rate, and neighbor-damage rate overall and by target-span duration and clip-duration bucket, with `small_n` flags, separately for model-recognized transcripts and reference-transcript alignment. Cuts use configured fixed margins (default 0), recorded in the output; the parameters are not recommendations. This is not blind to model output and measures censorship cut usability, not boundary accuracy. Judgments are provisional from one annotator. The scorer's optional word-boundary metrics are reported only when every non-uncertain reference word on a clip has a time; otherwise count the clip under `timing_not_annotated`. If no clips are eligible, the timing section says “no human timing reference annotated.” |
 | Alignment mode | Report listening cut-usability results for both model-recognized transcripts and reference-transcript forced alignment. The latter isolates the aligner and enables apples-to-apples comparison for #120. |
 | Difficult audio | Report overlap/multi-speaker behavior separately. For unsupported language, report the rate of speech-recognized output (expected to be high); a coverage warning is input per D51/D52, not an ASR defect. |
 | Non-speech | False-positive rate by kind under the default no-op gate, filler counts, and silence recall. |
@@ -132,11 +132,11 @@ Issue #104 and 120-D03 call for human-reference transcripts and boundaries/timin
 
 The listening stage overlaps the #124 listening protocol but does not set margins, caps, or edit policy; #124 owns those.
 
-## Privacy and planned tools
+## Privacy and tools
 
 All audio, source paths, manifests, annotations, transcripts, and per-clip outputs remain private and outside the repository. Retain only approved aggregates, with no transcripts, clip IDs, or paths.
 
-The sampler, annotation tool, hypotheses runner, and scorer are implemented under [`benchmarks/speech_reference/`](../benchmarks/speech_reference/README.md); see the harness instructions for their current workflow. They have never been run on real data. The cut-usability listening tool is planned, not implemented.
+The sampler, annotation tool, hypotheses runner, scorer, and cut-usability listening tool are implemented under [`benchmarks/speech_reference/`](../benchmarks/speech_reference/README.md); see the harness instructions for their workflow. None have been run on real data.
 
 | Tool | Responsibility |
 | --- | --- |
@@ -144,13 +144,13 @@ The sampler, annotation tool, hypotheses runner, and scorer are implemented unde
 | Annotation tool | Blind capture of reference labels and verbatim transcript rows; optional word times, no model prefill. |
 | Hypothesis runner | ASR or reference-aligned mode using installed models; per-clip output stays private. |
 | Scorer | Scores annotations and hypotheses and emits aggregate JSON/optional Markdown reports. |
-| Cut-usability listening tool | Planned, not implemented: present configured cuts for English target words after pipeline runs; capture residue and neighbor-damage judgments and aggregate by duration bucket and hypothesis mode. |
+| Cut-usability listening tool | `listen_cuts.py prepare` creates private cut/original WAVs and `items.json`; `judge.py` serves a localhost judging page and saves judgments under `<items-dir>/judgments/<item>.json`; `listen_cuts.py summarize` reports aggregate clean-cut, residual, and neighbor-damage rates by target-span duration and clip-duration bucket, with `small_n` flags and no words, IDs, or paths. |
 
 ## Open items for maintainer
 
 - The scorer and tooling have had one independent review round with fixes; a re-review is required before any real-data scoring. Thresholds remain TBD.
 - Confirm with the maintainer that replacing hand-placed boundaries with listening cut-usability judgments satisfies Issue #104, and confirm the deviation with #120 reviewers.
-- Implement and qualify the planned cut-usability listening tool before pilot use; predeclare target selection, configured margins, output fields, and aggregation.
+- Exercise and qualify the implemented cut-usability listening workflow on synthetic fixtures before pilot use; agree target selection and configured margins with #124 (margins are parameters, not recommendations). Thresholds remain TBD.
 - Verify AlignBench release and exact terms before any use.
 - Confirm the privately authorized installed-title list.
 - Confirm pilot sizing and held-out-set size.

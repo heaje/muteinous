@@ -1,0 +1,491 @@
+"""Prepare private listening cuts and emit privacy-preserving aggregates."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+import random
+import re
+import shutil
+import sys
+import tempfile
+import wave
+from collections import Counter
+from pathlib import Path
+from typing import Any
+
+from schema import load_annotation, load_manifest
+from score import FILLERS, tokens
+
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+_RESIDUE = ("none", "start", "end", "both", "most")
+_DAMAGE = ("no", "before", "after", "both")
+_WIDTHS = {1, 2, 3, 4}
+_ID = re.compile(r"i\d{4,}\Z")
+
+
+def _inside(path: Path, root: Path) -> bool:
+    try:
+        path.resolve().relative_to(root.resolve())
+        return True
+    except ValueError:
+        return False
+
+
+def _json(path: Path) -> Any:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as error:
+        raise ValueError("invalid JSON input") from error
+
+
+def _atomic_json(path: Path, value: Any) -> None:
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            "w", encoding="utf-8", dir=path.parent, suffix=".tmp", delete=False
+        ) as output:
+            temporary = output.name
+            json.dump(value, output, ensure_ascii=False, allow_nan=False, indent=2)
+            output.write("\n")
+        os.replace(temporary, path)
+    finally:
+        if temporary and os.path.exists(temporary):
+            os.unlink(temporary)
+
+
+def _pcm(path: Path) -> tuple[bytes, int, int, int, int]:
+    with wave.open(str(path), "rb") as source:
+        channels, rate, width, frames = (
+            source.getnchannels(),
+            source.getframerate(),
+            source.getsampwidth(),
+            source.getnframes(),
+        )
+        if source.getcomptype() != "NONE" or width not in _WIDTHS:
+            raise ValueError("unsupported WAV format")
+        data = source.readframes(frames)
+        if len(data) != frames * channels * width:
+            raise ValueError("truncated WAV")
+    return data, channels, rate, width, frames
+
+
+def _decode(sample: bytes, width: int) -> int:
+    if width == 1:
+        return sample[0] - 128
+    if width == 3:
+        value = int.from_bytes(sample, "little", signed=False)
+        return value - (1 << 24) if value & (1 << 23) else value
+    return int.from_bytes(sample, "little", signed=True)
+
+
+def _encode(value: int, width: int) -> bytes:
+    if width == 1:
+        return bytes((max(-128, min(127, value)) + 128,))
+    return max(
+        -(1 << (width * 8 - 1)), min((1 << (width * 8 - 1)) - 1, value)
+    ).to_bytes(width, "little", signed=True)
+
+
+def _cut_wav(
+    source: Path,
+    destination: Path,
+    start: float,
+    end: float,
+    head_ms: int,
+    tail_ms: int,
+) -> tuple[float, float, float]:
+    raw, channels, rate, width, frames = _pcm(source)
+    duration = frames / rate
+    cut_start = max(0.0, start - head_ms / 1000)
+    cut_end = min(duration, end + tail_ms / 1000)
+    first = max(0, min(frames, round(cut_start * rate)))
+    last = max(first, min(frames, round(cut_end * rate)))
+    samples = [raw[i : i + width] for i in range(0, len(raw), width)]
+    frame_samples = channels
+    fade = round(rate * 0.005)
+    # The five-ms ramps are outside the silenced interval; the interval itself
+    # is exactly zero and unaffected audio is byte-identical.
+    for frame in range(first, last):
+        for channel in range(channels):
+            samples[frame * frame_samples + channel] = (
+                b"\x80" if width == 1 else b"\0" * width
+            )
+    for frame in range(max(0, first - fade), first):
+        gain = (frame - max(0, first - fade)) / max(1, min(fade, first))
+        for channel in range(channels):
+            i = frame * channels + channel
+            samples[i] = _encode(round(_decode(samples[i], width) * gain), width)
+    for frame in range(last, min(frames, last + fade)):
+        gain = (frame - last) / max(1, min(fade, frames - last))
+        for channel in range(channels):
+            i = frame * channels + channel
+            samples[i] = _encode(round(_decode(samples[i], width) * gain), width)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with wave.open(str(destination), "wb") as output:
+        output.setnchannels(channels)
+        output.setsampwidth(width)
+        output.setframerate(rate)
+        output.writeframes(b"".join(samples))
+    return cut_start, cut_end, duration
+
+
+def prepare(args: argparse.Namespace) -> dict[str, Any]:
+    output = args.out.resolve()
+    clips_dir = args.clips_dir.resolve()
+    if _inside(output, _REPO_ROOT) or _inside(output, clips_dir):
+        raise ValueError("output must resolve outside repository and clips")
+    if (output / "items.json").exists():
+        raise ValueError("items.json already exists")
+    if (
+        args.targets_per_clip < 0
+        or args.min_letters < 0
+        or args.limit_clips is not None
+        and args.limit_clips < 0
+    ):
+        raise ValueError("counts must be nonnegative")
+    if args.head_ms < 0 or args.tail_ms < 0:
+        raise ValueError("margins must be nonnegative")
+    manifest = load_manifest(args.manifest)
+    clips = manifest["clips"]
+    if args.limit_clips is not None:
+        clips = clips[: args.limit_clips]
+    hypotheses: dict[str, Any] = {}
+    with args.hypotheses.open(encoding="utf-8") as stream:
+        for line in stream:
+            if line.strip():
+                record = json.loads(line)
+                cid = record.get("clip_id")
+                if cid in hypotheses:
+                    raise ValueError("duplicate hypothesis clip")
+                hypotheses[cid] = record
+    rng = random.Random(args.seed)
+    selected: list[dict[str, Any]] = []
+    eligible_total = 0
+    skipped: Counter[str] = Counter()
+    for clip in clips:
+        cid = clip["clip_id"]
+        hyp = hypotheses.get(cid)
+        if hyp is None or hyp.get("mode") != args.mode:
+            skipped["missing or wrong mode"] += 1
+            continue
+        try:
+            source = clips_dir / f"{cid}.wav"
+            _, _, _, _, frames = _pcm(source)
+            duration = frames / _pcm(source)[2]
+        except OSError, ValueError, wave.Error:
+            skipped["unreadable clip"] += 1
+            continue
+        annotation = None
+        if args.annotations is not None:
+            try:
+                annotation = load_annotation(args.annotations / f"{cid}.json", duration)
+                if (
+                    annotation["clip_id"] != cid
+                    or annotation["status"] != "complete"
+                    or annotation["content"] != "speech"
+                    or annotation["language"] != "english"
+                ):
+                    skipped["incomplete or non-English annotation"] += 1
+                    continue
+            except OSError, ValueError:
+                skipped["missing or invalid annotation"] += 1
+                continue
+        words = hyp.get("words")
+        if not isinstance(words, list):
+            skipped["no hypothesis words"] += 1
+            continue
+        choices = []
+        for index, word in enumerate(words):
+            start, end = word.get("start"), word.get("end")
+            if (
+                not isinstance(start, (int, float))
+                or isinstance(start, bool)
+                or not isinstance(end, (int, float))
+                or isinstance(end, bool)
+                or not math.isfinite(start)
+                or not math.isfinite(end)
+                or not 0 <= start < end <= duration
+            ):
+                continue
+            if args.mode == "reference-aligned":
+                if annotation is None or index >= len(annotation["words"]):
+                    continue
+                text = annotation["words"][index]["text"]
+            else:
+                text = word.get("word")
+            if not isinstance(text, str):
+                continue
+            normalized = tokens(text)
+            if (
+                sum(character.isalpha() for token in normalized for character in token)
+                < args.min_letters
+            ):
+                continue
+            if any(token in FILLERS for token in normalized):
+                continue
+            choices.append((index, text, float(start), float(end)))
+        eligible_total += len(choices)
+        rng.shuffle(choices)
+        choices = choices[: args.targets_per_clip]
+        choices.sort(key=lambda item: item[2])
+        for index, text, start, end in choices:
+            selected.append(
+                {
+                    "clip_id": cid,
+                    "word_index": index,
+                    "word": text,
+                    "start": start,
+                    "end": end,
+                    "clip_duration": duration,
+                    "source": clips_dir / f"{cid}.wav",
+                }
+            )
+    rng.shuffle(selected)
+    output.mkdir(parents=True, exist_ok=True)
+    (output / "audio").mkdir(exist_ok=True)
+    items = []
+    for number, target in enumerate(selected, 1):
+        item_id = f"i{number:04d}"
+        cut_start, cut_end, duration = _cut_wav(
+            target["source"],
+            output / "audio" / f"{item_id}_cut.wav",
+            target["start"],
+            target["end"],
+            args.head_ms,
+            args.tail_ms,
+        )
+        shutil.copyfile(target["source"], output / "audio" / f"{item_id}_orig.wav")
+        items.append(
+            {
+                "item_id": item_id,
+                "clip_id": target["clip_id"],
+                "word_index": target["word_index"],
+                "word": target["word"],
+                "start": target["start"],
+                "end": target["end"],
+                "cut_start": cut_start,
+                "cut_end": cut_end,
+                "clip_duration": duration,
+            }
+        )
+    result = {
+        "schema": 1,
+        "mode": args.mode,
+        "head_ms": args.head_ms,
+        "tail_ms": args.tail_ms,
+        "seed": args.seed,
+        "min_letters": args.min_letters,
+        "items": items,
+    }
+    _atomic_json(output / "items.json", result)
+    print(
+        json.dumps(
+            {
+                "clips_considered": len(clips),
+                "eligible_words": eligible_total,
+                "items_created": len(items),
+                "skipped_clips": dict(skipped),
+            },
+            sort_keys=True,
+        )
+    )
+    return result
+
+
+def _cell(records: list[tuple[dict[str, Any], dict[str, Any]]]) -> dict[str, Any]:
+    n = len(records)
+    residue = Counter(j["residue"] for _, j in records)
+    damage = Counter(j["neighbor_damage"] for _, j in records)
+    return {
+        "n": n,
+        "clean_cut_rate": sum(
+            j["residue"] == "none" and j["neighbor_damage"] == "no" for _, j in records
+        )
+        / n
+        if n
+        else None,
+        "residual_rate": sum(j["residue"] != "none" for _, j in records) / n
+        if n
+        else None,
+        "neighbor_damage_rate": sum(j["neighbor_damage"] != "no" for _, j in records)
+        / n
+        if n
+        else None,
+        "residue": {key: residue[key] for key in _RESIDUE},
+        "neighbor_damage": {key: damage[key] for key in _DAMAGE},
+        "small_n": n < 5,
+    }
+
+
+def _bucket(value: float, boundaries: tuple[float, ...], names: tuple[str, ...]) -> str:
+    for boundary, name in zip(boundaries, names):
+        if value < boundary:
+            return name
+    return names[-1]
+
+
+def summarize(args: argparse.Namespace) -> dict[str, Any]:
+    output_paths = [args.out] + ([args.markdown] if args.markdown else [])
+    if any(_inside(path, _REPO_ROOT) for path in output_paths):
+        raise ValueError("aggregate outputs must resolve outside repository")
+    items_file = _json(args.items_dir / "items.json")
+    if items_file.get("schema") != 1 or items_file.get("mode") not in {
+        "asr",
+        "reference-aligned",
+    }:
+        raise ValueError("invalid items file")
+    items = items_file.get("items")
+    if not isinstance(items, list):
+        raise ValueError("invalid items")
+    by_id = {}
+    for item in items:
+        item_id = item.get("item_id")
+        if (
+            not isinstance(item_id, str)
+            or not _ID.fullmatch(item_id)
+            or item_id in by_id
+        ):
+            raise ValueError("invalid item id")
+        by_id[item_id] = item
+    judgments = {}
+    directory = args.items_dir / "judgments"
+    for path in directory.glob("*.json") if directory.exists() else ():
+        judgment = _json(path)
+        item_id = judgment.get("item_id")
+        if item_id not in by_id or item_id in judgments or path.stem != item_id:
+            raise ValueError("unknown or duplicate judgment id")
+        if (
+            judgment.get("schema") != 1
+            or judgment.get("residue") not in _RESIDUE
+            or judgment.get("neighbor_damage") not in _DAMAGE
+        ):
+            raise ValueError("invalid judgment")
+        if (
+            not isinstance(judgment.get("note"), str)
+            or len(judgment["note"]) > 300
+            or not isinstance(judgment.get("judged_at"), str)
+        ):
+            raise ValueError("invalid judgment fields")
+        judgments[item_id] = judgment
+    pairs = [
+        (item, judgments[item["item_id"]])
+        for item in items
+        if item["item_id"] in judgments
+    ]
+
+    def make_groups(keyfn: Any, keys: tuple[str, ...]) -> dict[str, Any]:
+        return {
+            key: _cell([pair for pair in pairs if keyfn(pair[0]) == key])
+            for key in keys
+        }
+
+    aggregate = {
+        "schema": 1,
+        "label": args.label,
+        "protocol_revision": args.protocol_revision,
+        "n_items": len(items),
+        "n_judged": len(pairs),
+        "n_unjudged": len(items) - len(pairs),
+        "mode": items_file["mode"],
+        "head_ms": items_file["head_ms"],
+        "tail_ms": items_file["tail_ms"],
+        "seed": items_file["seed"],
+        "overall": _cell(pairs),
+        "target_span_duration": make_groups(
+            lambda item: _bucket(
+                item["end"] - item["start"], (0.2, 0.5), ("<0.2", "0.2-0.5", ">=0.5")
+            ),
+            ("<0.2", "0.2-0.5", ">=0.5"),
+        ),
+        "clip_duration": make_groups(
+            lambda item: _bucket(
+                item["clip_duration"], (1, 3, 10), ("<1", "1-3", "3-10", ">=10")
+            ),
+            ("<1", "1-3", "3-10", ">=10"),
+        ),
+        "markers": {
+            "not_blind_to_model_output": True,
+            "measures": "cut usability, not boundary accuracy in ms",
+            "single_annotator_provisional": True,
+        },
+    }
+    _privacy_check(aggregate)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    _atomic_json(args.out, aggregate)
+    if args.markdown:
+        args.markdown.parent.mkdir(parents=True, exist_ok=True)
+        args.markdown.write_text(
+            "# Listening cut aggregate\n\n```json\n"
+            + json.dumps(aggregate, indent=2)
+            + "\n```\n",
+            encoding="utf-8",
+        )
+    print(
+        json.dumps(
+            {
+                "n_items": len(items),
+                "n_judged": len(pairs),
+                "n_unjudged": len(items) - len(pairs),
+            }
+        )
+    )
+    return aggregate
+
+
+def _privacy_check(value: Any, key: str = "") -> None:
+    if isinstance(value, dict):
+        for child_key, child in value.items():
+            _privacy_check(child, str(child_key))
+    elif isinstance(value, list):
+        for child in value:
+            _privacy_check(child, key)
+    elif isinstance(value, str) and key not in {
+        "label",
+        "protocol_revision",
+        "measures",
+    }:
+        if (
+            re.fullmatch(r"c\d{4,}", value)
+            or re.fullmatch(r"i\d{4,}", value)
+            or "/" in value
+            or "\\" in value
+        ):
+            raise ValueError("privacy backstop rejected aggregate string")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    prep = commands.add_parser("prepare")
+    prep.add_argument("--manifest", required=True, type=Path)
+    prep.add_argument("--clips-dir", required=True, type=Path)
+    prep.add_argument("--hypotheses", required=True, type=Path)
+    prep.add_argument("--annotations", type=Path)
+    prep.add_argument("--mode", required=True, choices=("asr", "reference-aligned"))
+    prep.add_argument("--out", required=True, type=Path)
+    prep.add_argument("--targets-per-clip", type=int, default=2)
+    prep.add_argument("--seed", required=True, type=int)
+    prep.add_argument("--head-ms", type=int, default=0)
+    prep.add_argument("--tail-ms", type=int, default=0)
+    prep.add_argument("--min-letters", type=int, default=3)
+    prep.add_argument("--limit-clips", type=int)
+    summary = commands.add_parser("summarize")
+    summary.add_argument("--items-dir", required=True, type=Path)
+    summary.add_argument("--out", required=True, type=Path)
+    summary.add_argument("--markdown", type=Path)
+    summary.add_argument("--label", required=True, choices=("pilot", "held-out"))
+    summary.add_argument("--protocol-revision", required=True)
+    args = parser.parse_args(argv)
+    try:
+        prepare(args) if args.command == "prepare" else summarize(args)
+        return 0
+    except (OSError, ValueError, wave.Error, json.JSONDecodeError) as error:
+        print(f"listen cuts failed: {type(error).__name__}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

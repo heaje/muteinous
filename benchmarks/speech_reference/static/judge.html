@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cut-usability judgment</title><link rel="stylesheet" href="/static/judge.css"></head>
+<body>
+<header><strong>Cut-usability judgment</strong><span id="position">Loading…</span><span id="count"></span><button id="prev" type="button">Previous</button><button id="next" type="button">Next</button><button id="unjudged" type="button">Next unjudged</button></header>
+<main>
+<aside>You will hear the clip with ONE word cut out (silence). Judge whether the cut is clean enough to censor that word.</aside>
+<section><div id="word"></div><div id="span"></div><div class="controls"><button id="cut" type="button">Play cut version</button><button id="original" type="button">Play original</button></div>
+<p class="help">Keyboard: 1 = cut, 2 = original, Space = replay last.</p></section>
+<section class="choices">
+<fieldset><legend>Is any of the target word still audible in the cut version?</legend>
+<label><input type="radio" name="residue" value="none"> none</label>
+<label><input type="radio" name="residue" value="start"> start of the word</label>
+<label><input type="radio" name="residue" value="end"> end of the word</label>
+<label><input type="radio" name="residue" value="both"> both ends</label>
+<label><input type="radio" name="residue" value="most"> most of it</label></fieldset>
+<fieldset><legend>Were neighbouring words damaged by the cut?</legend>
+<label><input type="radio" name="neighbor_damage" value="no"> no</label>
+<label><input type="radio" name="neighbor_damage" value="before"> the word before</label>
+<label><input type="radio" name="neighbor_damage" value="after"> the word after</label>
+<label><input type="radio" name="neighbor_damage" value="both"> both</label></fieldset>
+<label class="note">Optional note <textarea id="note" maxlength="300" rows="3"></textarea></label>
+<p id="error" role="alert"></p></section>
+<footer><span id="saved" aria-live="polite">Not saved</span><button id="saveNext" type="button">Save and next</button></footer>
+</main><script src="/static/judge.js"></script></body></html>
