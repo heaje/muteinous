@@ -15,7 +15,7 @@ Research snapshot: 2026-12-10 UTC. Supports [#140](https://github.com/heaje/mute
 
 This is the coordinator's recommendation for the maintainer to decide; nothing is selected or adopted.
 
-PyInstaller has an explicit bootloader exception, supports Python 3.14, needs no compiler, and offers documented reproducibility controls. Its bundle-directory behavior and existing NumPy/ONNX Runtime collection support give useful control for the separate frozen-layout work; an earlier minimal blake3 smoke build is recorded in [source-validity evidence](source-validity.md#dependency-license-and-packaging-evidence). Inno Setup has a software license that permits use subject to notice conditions (its order page also asks commercial users to purchase licenses; see the Inno Setup section below), a built-in HTTPS download function that accepts an expected SHA-256 and signing capabilities for later #141 work. python.org is the first-party CPython source and publishes per-file hashes, Sigstore artifacts and SBOM links. The VC++ install-time flow follows Microsoft's recommendation to install its redistributable as a prerequisite and avoids shipping the redistributable package.
+PyInstaller has an explicit bootloader exception, supports Python 3.14, needs no compiler, and offers documented reproducibility controls. Its default dependency-analysis exclusions omit VC14 runtime DLL names, matching the prerequisite approach; the differently named NumPy `msvcp140-<hash>.dll` does not match those exclusions and would still be collected if NumPy's `numpy.libs` directory is collected (source reading/inference; frozen-build behavior UNVERIFIED). Its bundle-directory behavior and existing NumPy/ONNX Runtime collection support give useful control for the separate frozen-layout work; an earlier minimal blake3 smoke build is recorded in [source-validity evidence](source-validity.md#dependency-license-and-packaging-evidence). Inno Setup has a software license that permits use subject to notice conditions (its order page also asks commercial users to purchase licenses; see the Inno Setup section below), a built-in HTTPS download function that accepts an expected SHA-256 and signing capabilities for later #141 work. python.org is the first-party CPython source and publishes per-file hashes, Sigstore artifacts and SBOM links. The VC++ install-time flow follows Microsoft's recommended prerequisite model without Muteinous shipping the redistributable package.
 
 What would change the recommendation:
 
@@ -29,7 +29,7 @@ What would change the recommendation:
 
 The maintainer-stated initial scope is a frozen Windows x64 / CPython 3.14 app plus standalone installer bundling the runtime dependencies locked in `uv.lock`: blake3, NumPy 2.5.5, ONNX Runtime 1.32.0, sherpa-onnx 2.0.3 and sherpa-onnx-core 2.0.3, protobuf, flatbuffers and packaging, together with CPython. Models are fetched on demand under D144, not bundled. The VC++ v14 runtime is an install-time prerequisite that Muteinous does not ship. The maintainer holds no Visual Studio license, and this research does not rely on that grant. UI toolkit remains undecided; legal review is by the maintainer with the AI coordinator and is not clearance.
 
-CPython 3.14 support and the decision not to ship Microsoft's redistributable drive the comparison. The repository's [development guide](development.md#local-python-bootstrap) says `.python-version` pins managed Python 3.14.10. On 2026-12-10 the python.org Windows page listed 3.14.11 (released 2026-12-08) as the newest 3.14 patch, and its 3.14.10 release page says 3.14.10 is superseded. This is an observation, not an instruction to change the pin; a patch bump is a deliberate maintainer action.
+CPython 3.14 support and the decision not to ship Microsoft's redistributable drive the comparison. The repository's [development guide](development.md#local-python-bootstrap) says `.python-version` pins managed Python 3.14.10. On 2026-12-10 the python.org Windows page listed 3.14.11 (released 2026-12-08) as the newest 3.14 patch, and its 3.14.10 release page says 3.14.10 is superseded. This is an observation, not an instruction to change the pin; a patch bump is a deliberate maintainer action. The pin question is tracked separately in [#145](https://github.com/heaje/muteinous/issues/145).
 
 The tool comparison concerns candidate capabilities, not exact configured outputs. No binary, installer, toolchain or candidate runtime was obtained or executed in this pass.
 
@@ -38,7 +38,7 @@ The tool comparison concerns candidate capabilities, not exact configured output
 | Criterion | PyInstaller | Nuitka | cx_Freeze | Briefcase |
 | --- | --- | --- | --- | --- |
 | Own license | GPL-2.0-or-later | AGPL-3.0 | PSF-2.0-derived | BSD-3-Clause |
-| Injected output code and license | Bootloader exception allows bootloader/related files in combinations without restriction from those files; hooks Apache-2.0, isolated module MIT | Runtime Library Exception applies to marked runtime material; no general compiler exception | Copied launcher/base terms unclear (UNVERIFIED) | Windows stub license not researched (UNVERIFIED) |
+| Injected output code and license | Per the exception text, the authors grant permission to link or embed compiled bootloader and related files into combinations and distribute them without restriction from those files; hooks Apache-2.0, isolated module MIT | Runtime Library Exception applies to marked runtime material; no general compiler exception | Copied launcher/base terms unclear (UNVERIFIED) | Windows stub license not researched (UNVERIFIED) |
 | Native DLL / ORT relevance | Preserves site-packages-relative binary directory; contrib hook collects onnxruntime package DLLs; no sherpa hook observed | DLLs need package configuration; DLL handling for this set not tested | `include-msvcr` controls runtime copying; duplicate DLL behavior UNVERIFIED | DLL behavior UNVERIFIED |
 | CPython 3.14 support | First documented in 6.15.0 (2025-08-03); latest observed 6.22.3 (2026-09-12) | README says 3.4–3.15; latest 4.4.2 (2026-12-08) | 8.5 (2025-11-24); latest 8.7.4 (2026-10-27) | Classifier includes 3.14; latest 0.4.8 (2026-12-09) |
 | Signing capability | No Windows Authenticode integration found in pages read; completeness UNVERIFIED | No Authenticode option found; completeness UNVERIFIED | Windows signing integration not found (UNVERIFIED) | Windows signing options documented; #141 owns route |
@@ -50,11 +50,38 @@ The tool comparison concerns candidate capabilities, not exact configured output
 
 **PyInstaller notes.** PyPI's license description identifies GPLv2-or-later with a special exception. The source exception covers `bootloader/` and `PyInstaller/loader`; it does not make the PyInstaller tool itself permissively licensed. Runtime hooks and fake modules have Apache-2.0 terms; `PyInstaller.isolated` is MIT. PyInstaller's hook documentation lists a helper `collect_delvewheel_libs_directory` for the `.libs` directory of delvewheel-enabled wheels, and its core `hook-numpy.py` calls `collect_dynamic_libs("numpy")` and mentions delvewheel for NumPy 1.26+ Windows wheels ([PyInstaller hooks documentation](https://pyinstaller.org/en/stable/hooks.html) and [`hook-numpy.py`](https://raw.githubusercontent.com/pyinstaller/pyinstaller/develop/PyInstaller/hooks/hook-numpy.py)); whether these collect the locked wheel's `numpy.libs` correctly in a frozen build is UNVERIFIED (task 1). Windows Authenticode integration was not found in the documentation read; external post-build signing is an inference and belongs to #141. No sherpa hook was found in the hooks-contrib tree. How the frozen loader resolves sherpa's by-name `onnxruntime.dll` import is UNVERIFIED and deferred to task 1. AV false-positive reputation and funding/bus factor were not researched.
 
+Further source reading of PyInstaller's default dependency-analysis lists shows `vcruntime140.dll` and `vcruntime140_1.dll` are excluded by basename; the Windows-specific re-inclusion list contains only older VC runtime names, and libraries under the Windows directory are excluded. The matching is case-insensitive against the basename. This implies PyInstaller would normally omit CPython's VC14 DLLs when found by dependency analysis, consistent with the prerequisite design; confirm on the frozen build. NumPy's renamed `msvcp140-<hash>.dll` does not match those exact patterns and would still be collected if NumPy's `numpy.libs` directory is collected; confirm on the frozen build. PyInstaller changelog notes about bundled VCRUNTIME copies concern some onefile+splash configurations and do not establish this bundle's behavior. No Windows code-signing or antivirus statement was found on the PyInstaller pages searched; signing remains external under #141 and AV reputation remains UNVERIFIED.
+
 **Nuitka notes.** It compiles Python sources to C, so application `.py`/`.pyc` files are not shipped. Its runtime exception does not create a general exception for the compiler. Windows 3.14 requires MSVC/Visual Studio or zig; Visual Studio Build Tools terms were not read, and the maintainer holds no Visual Studio license. The zig route was not evaluated. Commercial-edition terms were not studied.
 
 **cx_Freeze notes.** Its FAQ states Python 3.10–3.15 on Windows requires the Microsoft Visual C++ Redistributable and that cx_Freeze does not automatically copy it by default. It offers `include-msvcr` options; its docs place responsibility on the packager to check DLL terms. Application of its PSF-derived terms to launcher/base files in output is UNVERIFIED.
 
 **Briefcase notes.** Briefcase's model uses a stub, Python runtime and app subfolders, and by default creates MSI using WiX. WiX version resolution, stub license, DLL behavior and reproducibility were not researched. This option ties freezer and installer selection together and appears less aligned with freezing this repository's uv.lock set.
+
+### Pros and cons by freezer
+
+**PyInstaller**
+- **Pros:** Explicit bootloader exception for combination output; Apache-2.0 runtime hooks; Python 3.14 since 6.15.0 and current 6.22.3; no compiler; onedir default; preserves site-packages-relative DLL directories (source reading); ONNX Runtime and NumPy collection hooks/helpers exist; default VC14 exclusions fit prerequisite approach (source reading; frozen-build behavior UNVERIFIED); documented reproducibility knobs; prior blake3 smoke build.
+- **Cons:** Tool itself GPL-2.0-or-later (exception applies to bootloader/related files); no sherpa hook, so custom hook/spec needed; ONNX Runtime hook collects `capi\onnxruntime.dll` (omission requires untested exclusion); frozen by-name DLL resolution unproven; no Windows Authenticode integration found (external signing, #141); AV reputation UNVERIFIED; produces no installer (no installer feature found in the pages read).
+
+**Nuitka**
+- **Pros:** Compiled output means application `.py`/`.pyc` files are not shipped; very frequent releases; explicit runtime-library exception for marked runtime material (not a general exception for the compiler).
+- **Cons:** AGPL-3.0 compiler; exception is limited to runtime library/Target Code and is not a general compiler exception; Windows 3.14 needs Visual Studio 2022+/clang-cl from Visual Studio or zig (MinGW64 unsupported for 3.13+; maintainer holds no Visual Studio license, Build Tools terms unread, zig untested); DLLs need package configuration; toolchain and compile time add build cost (inference); signing/reproducibility guarantees UNVERIFIED; one main maintainer is an inference.
+
+**cx_Freeze**
+- **Pros:** PSF-derived tool license; Python 3.14 since 8.5; built-in `bdist_msi`; `include-msvcr` is opt-in and default does not copy the redistributable.
+- **Cons:** Application of terms to copied launcher/base files UNVERIFIED; Windows signing, reproducibility and DLL-collision behavior UNVERIFIED; Windows built-in installer command found is `bdist_msi` (MSI); prerequisite chaining not established; split into `cx_Freeze` and `freeze-core`.
+
+**Briefcase**
+- **Pros:** BSD-3-Clause; recent 0.4.8 release (2026-12-09); MSI via WiX or ZIP; documented signing options for digest, timestamp URL and local machine store.
+- **Cons:** Couples freezer and installer (WiX/MSI); `[tool.briefcase]` project model likely replaces this repository's uv.lock-based freeze path (inference, UNVERIFIED); stub license, WiX version, DLL behavior and reproducibility UNVERIFIED; signing requires certificate in a Windows certificate store.
+
+### Choosing between the freezers
+
+- Choose PyInstaller if onedir, no compiler, and the explicit bootloader exception are acceptable, and task 1 can verify custom sherpa handling and DLL resolution.
+- Choose Nuitka if compiled output is required and maintainers identify a compiler route and terms they can use; accept added toolchain/build work.
+- Choose cx_Freeze if its tool license and MSI path fit, after resolving copied-launcher terms and prerequisite chaining.
+- Choose Briefcase if its WiX/MSI-or-ZIP project model and certificate-based signing fit better than a direct uv.lock-driven freeze.
 
 ### Not shortlisted
 
@@ -68,30 +95,52 @@ The tool comparison concerns candidate capabilities, not exact configured output
 | --- | --- | --- | --- |
 | Own license and injected stub code | Software license permits use including commercial use subject to notice conditions; other stub components UNVERIFIED | zlib/libpng except compression modules; LZMA exception text and third-party plugins UNVERIFIED | MS-RL source license; engine/bundle terms and fee regime need maintainer review |
 | Installer type | EXE | EXE (UNVERIFIED: not researched in this pass) | MSI; Burn bootstrapper supports EXE packages |
-| Per-user/per-machine/elevation | `PrivilegesRequired=lowest` or `admin` (default) | UNVERIFIED | Burn `PerMachine` documented |
-| Prerequisite download + hash | HTTPS download function; optional required SHA-256 | Built-in facilities not researched (UNVERIFIED) | Burn `DownloadUrl` and detection conditions; hash requirements UNVERIFIED |
-| Signing capability | Setup, uninstaller, temporary copies and flagged files via SignTool; #141 | UNVERIFIED | Bundle signing details UNVERIFIED; #141 |
+| Per-user/per-machine/elevation | `PrivilegesRequired=lowest` or `admin` (default) | `RequestExecutionLevel` none/user/highest/admin (default admin) | Burn `PerMachine` documented |
+| Prerequisite download + hash | HTTPS download function; optional required SHA-256 | NScurl/inetc download plugins; hash verification UNVERIFIED | Burn `DownloadUrl`; remote payload requires SHA-512 hash and metadata |
+| Signing capability | Setup, uninstaller, temporary copies and flagged files via SignTool; #141 | `!finalize`/`!uninstfinalize` command hooks documented for Authenticode signing; #141 | Bundle signing details UNVERIFIED; #141 |
 | Maintenance | Inno Setup 7.1.1 dated 2026-10-28; two named copyright holders | 3.13 released 2026-09-27; earlier releases listed | v7.0.1 published 2026-10-26 |
-| Reproducibility | UNVERIFIED | UNVERIFIED | UNVERIFIED |
-| GitHub-hosted runner availability | UNVERIFIED; not researched | UNVERIFIED; not researched | UNVERIFIED; not researched |
+| Reproducibility | `notimestamp` helps reproducible builds; exact reproducibility UNVERIFIED | UNVERIFIED | UNVERIFIED |
+| GitHub-hosted runner availability | Inno Setup 6.7.1 listed on `windows-2025`; Inno 7 acquisition UNVERIFIED | Not listed in `windows-2025` image README; package-manager availability UNVERIFIED | WiX 3.14.1.8722 listed; WiX 7 not listed |
 
 Inno Setup's license text grants use “for any purpose, including commercial applications,” subject to notice and other conditions. Its order page says: “we request that all commercial users of Inno Setup purchase licenses, regardless of the version being used.” The maintainer must decide whether Muteinous is a “commercial user”; this record does not conclude that it is revenue-generating. Nothing is purchased or authorized here. Licenses of other components embedded in the Setup stub are UNVERIFIED.
 
-WiX's README states: “if you use this project to generate revenue, the Maintenance Fee is required.” Its OSMFEULA says the fee applies to revenue-generating use with annual gross revenue at least US$10,000; users below that threshold are exempt. Whether Muteinous's use is revenue-generating is for the maintainer, not this research. OSMFEULA states that the fee “is not a license fee”, that it applies to the “Binary Release” only, and that a user “may independently compile binaries from the Software's source code without this Agreement, subject to OSI License terms” (WiX OSMFEULA row in Sources); how this applies to Muteinous is for the maintainer and legal review. WiX's README also lists Visual Studio 2026 among prerequisites for building WiX itself; whether using the released CLI needs Visual Studio was not established (UNVERIFIED). Burn download/hash behavior, engine license and signing details remain UNVERIFIED.
+WiX's README states: “if you use this project to generate revenue, the Maintenance Fee is required.” Its OSMFEULA says the fee applies to revenue-generating use with annual gross revenue at least US$10,000; the EULA sets a US$10,000 annual-gross-revenue threshold below which the fee does not apply by its terms; applicability to Muteinous is for the maintainer and legal review. Whether Muteinous's use is revenue-generating is for the maintainer, not this research. OSMFEULA states that the fee “is not a license fee”, that it applies to the “Binary Release” only, and that a user “may independently compile binaries from the Software's source code without this Agreement, subject to OSI License terms” (WiX OSMFEULA row in Sources); how this applies to Muteinous is for the maintainer and legal review. WiX's README also lists Visual Studio 2026 among prerequisites for building WiX itself; whether using the released CLI needs Visual Studio was not established (UNVERIFIED). Burn's remote ExePackagePayload documentation requires SHA-512 `Hash`, `Name`, `DownloadUrl` and `Size`; relying on a hash alone is discouraged in favor of optional certificate properties. A floating Microsoft “latest” URL cannot be used as-is with a fixed SHA-512 (inference: the pin would go stale when the payload changes). Engine license, bundle signing procedure and reproducibility remain UNVERIFIED.
+
+### Pros and cons by installer builder
+
+**Inno Setup 7/6**
+- **Pros:** License permits use for any purpose including commercial applications, subject to notice retention (its order page also asks commercial users to purchase licenses; see Cons); EXE; HTTPS download with optional SHA-256 and TLS 1.3 when available since 6.6.0; Pascal registry/API scripting; SignTool covers Setup, uninstaller and temporary self-copies; admin/lowest modes; `notimestamp` helps reproducible builds; Inno 6.7.1 preinstalled on `windows-2025`.
+- **Cons:** Order page asks commercial users to purchase licenses (applicability is for maintainer); embedded component licenses unenumerated; no built-in Authenticode verification helper found; child elevation from non-elevated Setup UNVERIFIED; EXE only; Pascal scripting to maintain; obtaining Inno 7 in CI UNVERIFIED.
+
+**NSIS**
+- **Pros:** Core under zlib/libpng; `RequestExecutionLevel` supports none/user/highest/admin (default admin); `!finalize` and `!uninstfinalize` can run Authenticode signing commands; download plugins exist (NScurl uses libcurl/OpenSSL with TLS 1.3 and HTTP/2; inetc uses WinInet).
+- **Cons:** LZMA module is CPL-1.0 with a special exception whose text was not read; plugin licenses differ (NScurl lists OpenSSL dual license, libcurl MIT/X-inspired, nghttp2 and zlib); download hash verification UNVERIFIED; not listed in the runner image README; low-level scripting; fewer capabilities were verified.
+
+**WiX Toolset**
+- **Pros:** MSI plus Burn bundles; Burn supports detection conditions, download URLs, per-machine packages, permanence and exit-code mapping; remote payload may carry optional certificate thumbprint/public-key properties; source is MS-RL.
+- **Cons:** Open Source Maintenance Fee regime for binary releases (US$10,000 revenue threshold; applicability for maintainer); remote payload requires SHA-512 hash, name, URL and size, so floating “latest” cannot be used as-is (inference; see the WiX paragraph); only WiX 3.14.1 is preinstalled on the cited runner image; heavier toolchain; signing and reproducibility UNVERIFIED.
+
+### Choosing between the installer builders
+
+- Choose Inno Setup when an EXE, scripted prerequisite detection and download flow, and per-user/per-machine modes are preferred; decide the order-page request and Inno 7 CI acquisition.
+- Choose WiX when MSI servicing/managed deployment or Burn bundling is required, after resolving fee applicability and pinning remote payload metadata.
+- Choose NSIS when its script/plugin model and execution-level choices fit; first establish download hash verification and exact plugin licensing.
+- The runner image lists Inno 6 and WiX 3, not the recommended Inno 7 or WiX 7; runner availability alone does not settle version choice.
 
 ## Recommendation and trade-offs (task 2)
 
-Firm recommendation for maintainer decision: PyInstaller `--onedir` plus Inno Setup 7 EXE. The tool licensing evidence for PyInstaller includes an explicit bootloader exception, which is relevant to the D167 proprietary-derivative goal (whether it satisfies that goal is for legal review); it does not settle all tool or output component obligations. Apache-2.0 runtime hooks, 3.14 support since 6.15.0, and no application compiler requirement fit the scope. PyInstaller documents `PYTHONHASHSEED` and `SOURCE_DATE_EPOCH` reproducibility controls, although D166 does not require bit-identical rebuilds. Relative package directories, the onnxruntime collection hook and documented hook helper (see PyInstaller notes) provide useful controls for the separate DLL-layout investigation. The earlier repository smoke test covered only a minimal Windows PyInstaller one-file blake3 build, not this bundle or installer.
+Coordinator recommendation for the maintainer to decide: PyInstaller `--onedir` plus Inno Setup 7 EXE. The tool licensing evidence for PyInstaller includes an explicit bootloader exception, which is relevant to the D167 proprietary-derivative goal (whether it satisfies that goal is for legal review); it does not settle all tool or output component obligations. Apache-2.0 runtime hooks, 3.14 support since 6.15.0, and no application compiler requirement fit the scope. PyInstaller documents `PYTHONHASHSEED` and `SOURCE_DATE_EPOCH` reproducibility controls, although D166 does not require bit-identical rebuilds. Relative package directories, the onnxruntime collection hook and documented hook helper (see PyInstaller notes) provide useful controls for the separate DLL-layout investigation. The earlier repository smoke test covered only a minimal Windows PyInstaller one-file blake3 build, not this bundle or installer.
 
 Inno Setup supplies an EXE installer, per-user or elevated installation modes, Pascal scripting for registry detection, HTTPS download and optional SHA-256 verification, plus SignTool capabilities for #141. WiX is a viable MSI/Burn alternative but has a fee regime whose applicability the maintainer must decide. NSIS remains viable, but fewer relevant capabilities were verified.
 
 Risks and unknowns tied to the evidence:
 
 - PyInstaller's own GPL-2.0-or-later license and the precise scope of exception-bearing output need review; the exception does not apply to every component in the output and whether it satisfies the D167 proprietary-derivative goal is for legal review.
+- PyInstaller source suggests its default analysis omits CPython VC14 DLLs but not NumPy's renamed `msvcp140-<hash>.dll`; exact collection in this bundle remains UNVERIFIED.
 - No sherpa hook was found, and by-name DLL resolution in a frozen layout is UNVERIFIED.
 - PyInstaller's Windows Authenticode integration was not found; signing is external post-build work (inference), under #141.
 - Inno Setup component notices in its stub are UNVERIFIED; its order page's commercial-license request needs a maintainer disposition.
-- AV false-positive reputation, reproducibility of installers and runner availability were not researched.
+- AV false-positive reputation remains UNVERIFIED; PyInstaller pages searched do not discuss it. Installer reproducibility and exact runner/version acquisition remain open.
 - The installer cannot pin a SHA-256 for a floating “latest” permalink. Microsoft documents the permalink as a current v14 package URL, but its version changes; `RequiredSHA256OfFile` therefore cannot be fixed to one hash for that floating URL. Options are to check Authenticode signer/publisher and file version, or use a specific-version URL if available; specific-version URL availability is UNVERIFIED.
 
 Would change the recommendation if maintainers reject the PyInstaller exception model (cx_Freeze alternative after stub review), require MSI (WiX after fee review), require compiled output (Nuitka only with an acceptable compiler route and rights), or choose a different Python runtime / prerequisite approach.
@@ -106,7 +155,32 @@ Would change the recommendation if maintainers reject the PyInstaller exception 
 | nuget.org Python package | Python docs describe reduced-size environment for CI/build systems | UNVERIFIED | UNVERIFIED | UNVERIFIED | Build-system oriented; freezer fit not tested |
 | ActivePython, Anaconda, Enthought, WinPython | Alternative bundles listed by Python docs | UNVERIFIED | UNVERIFIED | UNVERIFIED | Not shortlisted; not researched individually |
 
-Recommendation (for the maintainer to decide): python.org CPython 3.14.x Windows x64 as the interpreter used to build and collected into the freeze. Reasons: first-party source; release-page SHA-256, Sigstore and SBOM links; `LICENSE.txt` in CPython's layout source; and an embeddable package explicitly documented for embedding. This is a runtime-source recommendation, not a patch-pin change. The build interpreter is what PyInstaller bundles, so the choice is also a CI/development-workflow decision. CI would need to obtain python.org CPython instead of, or in addition to, the uv-managed interpreter; this was not tested.
+### Pros and cons by runtime source
+
+**python.org**
+- **Pros:** First-party; release page publishes per-file SHA-256, Sigstore and SPDX SBOM; embeddable ZIP documented for embedding; supports Windows 10+; CPython layout adds `LICENSE.txt`.
+- **Cons:** Windows binary Authenticode status UNVERIFIED; ZIP/installer contents and third-party notices not inspected; full installer marked deprecated in favor of install manager; source layout gets `vcruntime*.dll` from a Visual Studio redistributable directory; switching from the current uv-managed interpreter is a workflow change (uv's expected PBS provenance UNVERIFIED); the runner image README lists cached Python 3.14.10 with origin UNVERIFIED, not 3.14.11.
+
+**python-build-standalone**
+- **Pros:** Expected to match uv-managed workflow; Astral-maintained; frequent releases, with tag 20261208 carrying 3.14.11; archives carry license texts; per PBS docs, GPL-3 components are avoided (`libedit`; `_gdbm` disabled).
+- **Cons:** No signing/attestation found on pages read; CRT linkage and `vcruntime140.dll` inclusion not inspected; third-party CPython build rather than PSF build; longer provenance chain is an inference.
+
+**nuget.org Python package**
+- **Pros:** Small and CI-oriented.
+- **Cons:** Python docs describe it for CI/build systems, not distribution; authenticity and notices UNVERIFIED.
+
+**Alternative bundles (ActivePython, Anaconda, Enthought, WinPython)**
+- **Pros:** Alternative distributions are listed in Python's documentation.
+- **Cons:** Python docs say they may not include the latest versions and are not maintained or supported by the core Python team; individual bundle facts not researched.
+
+### Choosing between runtime sources
+
+- Choose python.org if first-party provenance, published file hashes/Sigstore/SBOM links and the documented embeddable package outweigh the CI workflow change and open binary-content questions.
+- Choose PBS if preserving the uv-managed workflow is more important, after confirming CRT metadata, runtime contents and artifact authenticity.
+- Choose NuGet for a CI/build-system role, not as the recommended end-user distribution runtime based on the pages reviewed.
+- Consider an alternative bundle only after individually reviewing version currency, notices and distribution fit.
+
+Recommendation (for the maintainer to decide): python.org CPython 3.14.x (release-page evidence was read for 3.14.10; 3.14.11's page was not separately examined for files) Windows x64 as the interpreter used to build and collected into the freeze. Reasons: first-party source; release-page SHA-256, Sigstore and SBOM links; `LICENSE.txt` in CPython's layout source; and an embeddable package explicitly documented for embedding. This is a runtime-source recommendation, not a patch-pin change. The build interpreter is what PyInstaller bundles, so the choice is also a CI/development-workflow decision. CI would need to obtain python.org CPython instead of, or in addition to, the uv-managed interpreter; this was not tested.
 
 Open items: published embeddable ZIP contents and third-party notices are UNVERIFIED; whether `python314.dll` imports `vcruntime140.dll` is UNVERIFIED; the release page's mention of compromised eMudhra intermediate CA keys does not establish Windows Authenticode status or relevance; python-build-standalone's CRT linkage and signatures are UNVERIFIED; uv's managed interpreter being PBS is an expectation to confirm. The separate patch pin is 3.14.10 in `.python-version`; python.org listed 3.14.11 current on 2026-12-10. Change only deliberately.
 
@@ -124,13 +198,13 @@ Proposed detection uses the installed runtime registry data and version: `Instal
 
 ### Obtaining the redistributable
 
-1. **Bundle it:** not chosen. Distribution rights are limited to licensed Visual Studio users; maintainer has no such license, so no reliance on that grant.
+1. **Bundle it:** not chosen. Microsoft's page states distribution is limited to licensed Visual Studio users (see Facts from Microsoft); the maintainer holds no such license, and this record does not rely on that grant.
 2. **Download from Microsoft at install time:** proposed. Use `https://aka.ms/vc14/vc_redist.x64.exe`, which Microsoft documents as a floating permalink. Inno Setup supports HTTPS download and optional SHA-256, but a fixed hash cannot be pinned to a changing “latest” target.
 3. **Instruct the user:** fallback when download is unavailable or verification/install fails; offer the Microsoft download page and retry.
 
 ### Running it and exit codes
 
-Microsoft documents `/install`, `/passive`, `/quiet`, `/norestart`, `/log`; an unelevated caller requires a UAC prompt. Proposed command is `/install /quiet /norestart /log <path>` (or `/passive` to show progress). Microsoft's pages do not document specific `vc_redist.x64.exe` exit codes. The installer codes 0, 3010, 1641 and 1638 treatment below is a proposed expectation to verify; that the redistributable Burn bundle returns these exact codes is UNVERIFIED.
+Microsoft documents `/install`, `/passive`, `/quiet`, `/norestart`, `/log`; an unelevated caller requires a UAC prompt. Proposed command is `/install /quiet /norestart /log <path>` (or `/passive` to show progress). The Microsoft pages read do not document specific `vc_redist.x64.exe` exit codes. The installer codes 0, 3010, 1641 and 1638 treatment below is a proposed expectation to verify; that the redistributable's installer returns these exact codes is UNVERIFIED.
 
 Treat 0 as success; 3010 as success with restart advice; 1641 as success with restart initiated; 1638 as a possible newer product already present, followed by re-detection. Any other result is failure unless re-detection verifies the floor. Log exit code and log path. Microsoft's troubleshooting page lists codes including 5, 32, 1603, 1620, 1714, 0x80091007 and 0x80070654.
 
@@ -146,7 +220,7 @@ Treat 0 as success; 3010 as success with restart advice; 1641 as success with re
 
 ### Verification of downloaded file
 
-The floating aka.ms URL means a fixed SHA-256 cannot be pinned for “latest.” Inno's documented download function can enforce a supplied hash, but that is useful only when the expected artifact is fixed. Proposed options: check Authenticode signature, expected publisher and file version; or pin a specific version URL if one is available. How to implement the signature/publisher/version checks inside Inno is UNVERIFIED and needs a test. Specific-version URL availability is UNVERIFIED. Do not treat TLS alone as binary identity evidence.
+The floating aka.ms URL means a fixed SHA-256 cannot be pinned for “latest.” Microsoft Learn pages read document no version-specific URL for the v14 x64 redistributable; community-posted URL patterns exist but were not fetched or relied on, so specific-version URL availability is UNVERIFIED. Inno's documented download function can enforce a supplied hash, but that is useful only when the expected artifact is fixed. Proposed options: check Authenticode signature, expected publisher and file version; or pin a specific version URL if one becomes documented. Inno Pascal can import Windows API functions via `external`, so a signature check is feasible in principle but UNTESTED; no ready-made helper was found. `GetVersionNumbers` reads file version numbers. `RegQueryDWordValue` takes a root key, but using the 64-bit registry view requires 64-bit install mode; that behavior is UNVERIFIED. `ShellExec` runs using Setup's credentials and accepts a `Verb`; whether its elevation behavior can safely launch the redistributable from non-elevated Setup is UNVERIFIED. Do not treat TLS alone as binary identity evidence.
 
 ### Launch-time safeguard options
 
@@ -154,80 +228,115 @@ Options: (1) a small pre-check launcher that reports the prerequisite state; (2)
 
 ### Minimum version proposal
 
-Proposed engineering floor to test: version corresponding to NumPy's Microsoft-signed vendored `msvcp140` FileVersion 14.40.33810.0, because NumPy's renamed DLL and ORT's imports establish a relevant runtime dependency. This is not Microsoft's guidance, and python.org's required floor was not established. Validate on a clean Windows machine and have the maintainer decide the release floor.
+Proposed engineering floor to test: version corresponding to NumPy's vendored `msvcp140` (signature per U12) FileVersion 14.40.33810.0, because NumPy's renamed DLL and ONNX Runtime 1.32.0's imports (the sherpa-core 1.28.2 build imports no VC runtime DLL per the evidence record) establish a relevant runtime dependency. This is not Microsoft's guidance, and python.org's required floor was not established. Validate on a clean Windows machine and have the maintainer decide the release floor.
 
 ### Open DLL question: NumPy renamed `msvcp140-<hash>.dll`
 
 | Option | Evidence still needed | For legal review |
 | --- | --- | --- |
-| Keep the wheel's renamed DLL unchanged (default proposal: record and keep in legal-review queue; do not alter wheel) | Exact frozen import/layout verification; U12 reports valid Microsoft signature on content | Whether redistribution grant covers this signed DLL under a new filename; do not rely on Visual Studio grant |
+| Keep the wheel's renamed DLL unchanged (default proposal: record and keep in legal-review queue; do not alter wheel) | Source reading indicates its renamed basename does not match PyInstaller's VC14 exclusions and would be collected if NumPy's `numpy.libs` directory is collected; confirm actual frozen layout | Whether redistribution grant covers this signed DLL under a new filename; do not rely on Visual Studio grant |
 | Omit it | NumPy `.pyd` imports the mangled filename; omission is expected to break NumPy unless build differs | Whether any alternative arrangement changes rights analysis |
 | Use another NumPy build | Would change locked dependency and is outside this pass | Review exact alternative artifact and rights |
 | Ask Microsoft for a statement | No contact authorized in this task | Maintainer authorization required before contact |
 
-NumPy's public Windows repair script invokes delvewheel (source observation: the NumPy pyproject and `repair_windows.sh` rows in Sources); whether the locked 2.5.5 wheel was built that way is UNVERIFIED (see U10). delvewheel's README says it vendors external DLLs into a `.libs` directory and name-mangles them by default. The evidence record observes the renamed DLL still imports `VCRUNTIME140.dll` and `VCRUNTIME140_1.dll`; presence of the renamed file does not settle the separate runtime prerequisite. The reason `vcruntime140.dll` is not vendored is UNVERIFIED.
+NumPy's public Windows repair script invokes delvewheel (source observation: the NumPy pyproject and `repair_windows.sh` rows in Sources); whether the locked 2.5.5 wheel was built that way is UNVERIFIED (see U10). delvewheel's README says it vendors external DLLs into a `.libs` directory and name-mangles them by default. The [U12 signature check](speech-runtime-provenance-evidence.md#u12-authenticode-signature-check-2026-12-10-utc) reports a Valid Microsoft Authenticode signature for the renamed file (content verifies; the file name is not covered). The evidence record observes the renamed DLL still imports `VCRUNTIME140.dll` and `VCRUNTIME140_1.dll`; presence of the renamed file does not settle the separate runtime prerequisite. The reason `vcruntime140.dll` is not vendored is UNVERIFIED.
 
 ### Open DLL question: CPython/python.org `vcruntime140.dll`
 
 | Option | Evidence still needed | For legal review |
 | --- | --- | --- |
-| Bundle the interpreter's `vcruntime140*.dll` copies | Published embeddable ZIP/installer contents not inspected; PyInstaller collection behavior and exclusion method UNVERIFIED | Whether CPython's runtime copy may be redistributed; python.org docs read are silent |
-| Omit from freeze and rely on installed VC++ prerequisite | Test frozen app on a machine with only prerequisite installed; not authorized/performed | Confirm exact runtime acquisition/redistribution flow |
+| Bundle the interpreter's `vcruntime140*.dll` copies | Published embeddable ZIP/installer contents not inspected; default PyInstaller dependency analysis excludes the VC14 basenames (source reading), so bundling these copies would need an explicit include; confirm on the exact build | Whether CPython's runtime copy may be redistributed; python.org docs read are silent |
+| Omit from freeze and rely on installed VC++ prerequisite | Expected default behavior of recommended PyInstaller based on source reading: VC14 basenames are excluded; confirm collection and startup in frozen build (not authorized/performed) | Confirm exact runtime acquisition/redistribution flow |
 | Both interpreter copy and prerequisite | Establish actual versions and loader choice; risk of two versions is an inference | Resolve rights for bundled copy |
 
 The CPython source layout locates runtime DLLs under a Visual Studio redistributable directory and places `vcruntime*.dll` in its layout (source observation). This does not establish published ZIP contents or redistribution rights.
+
+### Pros and cons of the prerequisite approaches
+
+- **Bundle the redistributable (not chosen):** No separate download logic; Microsoft Learn limits redistribution to licensed Visual Studio users and the maintainer holds no such license; servicing burden remains.
+- **Download from Microsoft at install time (proposed):** Matches Microsoft's recommended prerequisite model and automatic servicing; avoids Muteinous redistributing the package, keeps installer smaller, obtains current v14. Needs network, floating permalink cannot be hash-pinned, requires elevation and installer logic; permission for automated download is for legal review.
+- **Instruct the user only:** Simplest and no automated acquisition; worse first-run experience, user must act before app starts, and support burden (inference).
+- **App-local runtime DLLs (not recommended by Microsoft):** Microsoft says “For servicing reasons, we don't recommend that you use this installation location”; redistribution question remains the same as bundling individual runtime DLLs.
+
+**Detection methods.** Microsoft documents registry detection and version values, so that is the proposed method, with the correct 64-bit view still to test. Checking the file version of a system `vcruntime140.dll` is an alternative, not documented by Microsoft in the pages read and may miss side-by-side copies (inference).
+
+### Choosing between them
+
+- Choose the install-time Microsoft download if the maintainer accepts its unresolved legal-review question and the user may have network access or use the instruct-and-retry fallback.
+- Choose instruct-only if automated acquisition is not acceptable; explain clearly that the app will not start until the prerequisite is installed.
+- Do not choose bundling without a rights basis that does not rely on the maintainer's absent Visual Studio license.
+- Do not choose app-local DLLs over the system prerequisite; Microsoft advises against that location for servicing reasons.
+- Prefer registry/version detection because Microsoft documents it; test the 64-bit registry view before implementation.
 
 ### Proposed installer flow
 
 1. Check the 64-bit VC++ registry view and compare installed version with the proposed floor.
 2. If sufficient, continue.
 3. If absent/older and online, download the x64 package from Microsoft's permalink.
-4. Verify signature/publisher/file version (proposed option; Inno implementation UNVERIFIED), then launch elevated with `/install /quiet /norestart /log`.
+4. Verify signature/publisher/file version (proposed option; Inno implementation UNVERIFIED), then launch elevated with `/install /quiet /norestart /log` (child elevation from a non-elevated installer UNVERIFIED; see open items).
 5. Interpret result conservatively, re-detect, and treat only a verified installed floor as success.
 6. On failure/offline state, offer retry, Microsoft download page, warned continue, or cancel; never silently skip.
 7. Record detection result, installer result and exact log path for release evidence.
 
 ## Effects on tasks 1, 5 and 7
 
-- **Task 1 — frozen DLL layout:** PyInstaller source preserves site-packages-relative directories, implying `sherpa_onnx\lib\onnxruntime.dll` and `onnxruntime\capi\onnxruntime.dll` occupy distinct subdirectories. This is source reading, not a build result. The hooks-contrib ONNX Runtime hook collects `capi\onnxruntime.dll`, so omission requires an explicit exclusion. By-name import resolution needs a separate test and maintainer authorization.
-- **Task 5 — notices:** assess PyInstaller bootloader exception and Apache-2.0 hooks, Inno Setup copyright notice retention in the setup stub, Python runtime `LICENSE.txt` and third-party notices, and delvewheel-vendored DLL notices. Bootloader and installer-stub notices belong in notices/package documentation as appropriate; exact obligations remain for legal review.
+- **Task 1 — frozen DLL layout:** PyInstaller source preserves site-packages-relative directories, implying `sherpa_onnx\lib\onnxruntime.dll` and `onnxruntime\capi\onnxruntime.dll` occupy distinct subdirectories. Its default exclusions imply CPython VC14 DLLs are omitted while the renamed NumPy `msvcp140` can still be collected with `numpy.libs`; these are source-based expectations, not build results. The hooks-contrib ONNX Runtime hook collects `capi\onnxruntime.dll`, so omission requires an explicit exclusion. By-name import resolution needs a separate test and maintainer authorization.
+- **Task 5 — notices:** assess PyInstaller bootloader exception and Apache-2.0 hooks, Inno Setup copyright notice retention in the setup stub, Python runtime `LICENSE.txt` and third-party notices, and delvewheel-vendored DLL notices. PyInstaller's default behavior suggests the CPython VC14 DLLs may be omitted but NumPy's renamed file may remain; confirm exact contents. Open notice items from the evidence record that apply to the bundle regardless of tool choice: U5 (sherpa-core ORT 1.28.2 notices), U7 (compiled-in sherpa component notices), U9 (missing flatbuffers/sherpa-onnx-core license texts, blake3 crate notices) and U14 (MPL-2.0 components in the ORT notices); see [the register](speech-runtime-provenance-evidence.md#unresolved-items-and-restrictions). Bootloader and installer-stub notices belong in notices/package documentation as appropriate; exact obligations remain for legal review.
 - **Task 7 — release-time record:** record exact PyInstaller, hooks-contrib, Inno Setup and interpreter versions and SHA-256 values, installer hash, VC++ floor and detection outcome, and maintainer decisions. Signing is tracked in [#141](https://github.com/heaje/muteinous/issues/141).
 
 ## Maintainer decisions and proposed defaults
 
-| Question | Options | Proposed default | Reason |
-| --- | --- | --- | --- |
-| Freezer | PyInstaller, Nuitka, cx_Freeze, Briefcase | PyInstaller onedir | 3.14 support, bootloader exception, DLL directory control, no compiler |
-| Installer builder | Inno Setup, NSIS, WiX | Inno Setup 7 | EXE, download/hash capability, signing capability, per-user/admin modes |
-| EXE vs MSI | EXE or MSI | EXE | Simpler standalone installer path; MSI not required by stated scope |
-| Per-user vs per-machine | Per-user or per-machine | Per-user app location; request elevation only for redistributable | Avoid app-wide elevation. Launching an elevation-requesting child from a non-elevated Inno installer is UNVERIFIED and needs a test; fallback is per-machine install |
-| Python interpreter source | python.org, PBS, NuGet, alternative bundles | python.org CPython 3.14.x x64 | First-party source and release-page authenticity artifacts |
-| Redistributable download or instruction only | Download, bundle, instruct | Download at install time; instruct fallback | Matches stated no-shipping scope and Microsoft prerequisite guidance; automated-download terms remain for legal review |
-| NumPy renamed `msvcp140` | Keep, omit, alternative wheel, seek statement | Record and keep in legal-review queue; do not alter wheel | Current locked wheel imports the mangled name; rights remain open |
-| Inno Setup commercial-license request | Treat as applicable or not; purchase or do not purchase | Maintainer decides applicability; record decision; no purchase without maintainer instruction | Order page request does not determine Muteinous status |
-| `.python-version` patch | Keep 3.14.10 or deliberately bump to 3.14.11 | Separate deliberate maintainer action | 3.14.11 observed current; patch pin is an explicit repository workflow choice |
+| Question | Options | Proposed default | Reason | Why (pros/cons in brief) |
+| --- | --- | --- | --- | --- |
+| Freezer | PyInstaller, Nuitka, cx_Freeze, Briefcase | PyInstaller onedir | 3.14 support, bootloader exception, DLL directory control, no compiler | See freezer pros/cons above |
+| Installer builder | Inno Setup, NSIS, WiX | Inno Setup 7 | EXE, download/hash capability, signing capability, per-user/admin modes | See installer-builder pros/cons above |
+| EXE vs MSI | EXE or MSI | EXE | Simpler standalone installer path; MSI not required by stated scope | EXE permits scriptable prerequisite logic without Windows Installer servicing/rollback/enterprise-deployment features (inference); MSI provides those managed-install characteristics (inference) but Briefcase/cx_Freeze/WiX default to or provide MSI tooling and Burn remote payloads need pinned hashes |
+| Per-user vs per-machine | Per-user or per-machine | Per-user app location; request elevation only for redistributable | Avoid app-wide elevation. Child elevation from a non-elevated installer is UNVERIFIED; fallback per-machine install | Per-user app install/updates avoid UAC (`PrivilegesRequired=lowest`); missing runtime still needs elevation/UAC. Per-machine permits one elevation for both (inference), but uses app-wide elevation and Program Files location |
+| Python interpreter source | python.org, PBS, NuGet, alternative bundles | python.org CPython 3.14.x x64 | First-party source and release-page authenticity artifacts | See runtime-source pros/cons above |
+| Redistributable download or instruction only | Download, bundle, instruct | Download at install time; instruct fallback | Matches stated no-shipping scope and Microsoft prerequisite guidance; automated-download terms remain for legal review | See prerequisite-approach pros/cons above |
+| NumPy renamed `msvcp140` | Keep, omit, alternative wheel, seek statement | Record and keep in legal-review queue; do not alter wheel | Current locked wheel imports the mangled name; rights remain open | Preserve locked wheel pending evidence and legal review |
+| Inno Setup commercial-license request | Treat as applicable or not; purchase or do not purchase | Maintainer decides applicability; record decision; no purchase without maintainer instruction | Order page request does not determine Muteinous status | No conclusion on applicability |
+| `.python-version` patch | Keep 3.14.10 or deliberately bump to 3.14.11 | Separate deliberate maintainer action | 3.14.11 observed current; patch pin is an explicit repository workflow choice. Tracked in [#145](https://github.com/heaje/muteinous/issues/145). | Patch changes remain a deliberate action |
+
+EXE vs MSI pros/cons:
+- **EXE:** Simple standalone path and scriptable prerequisite logic; lacks Windows Installer servicing, rollback and enterprise-deployment features (inference).
+- **MSI:** Windows Installer servicing and managed deployment (inference); Briefcase/cx_Freeze/WiX default to or provide MSI tooling, and Burn remote payloads require pinned metadata/hash.
+
+Per-user vs per-machine pros/cons:
+- **Per-user:** App install and updates need no UAC with Inno `PrivilegesRequired=lowest`; a missing runtime still requires elevation/UAC (Microsoft says a UAC prompt is needed unless already elevated), and child elevation from non-elevated Setup is UNVERIFIED.
+- **Per-machine:** One elevation can cover app and prerequisite (inference), simplifying the prerequisite step; app-wide elevation and a Program Files location are trade-offs.
 
 ## Open items and unverified claims
 
-- PyInstaller Authenticode documentation completeness; Windows signing integration is not found in pages read.
-- PyInstaller frozen DLL resolution for sherpa's by-name `onnxruntime.dll`, and explicit exclusion behavior.
-- PyInstaller funding/bus factor and AV false-positive reputation.
+- PyInstaller's actual frozen-build behavior for `vcruntime140*.dll` exclusion and renamed NumPy `msvcp140-<hash>.dll` collection; verify both on the real bundle.
+- PyInstaller frozen DLL resolution for sherpa's by-name `onnxruntime.dll`, and explicit exclusion behavior for the onnxruntime wheel copy.
+- PyInstaller funding/bus factor and AV false-positive reputation (UNVERIFIED; pages searched do not discuss these topics); completeness of signing documentation search remains UNVERIFIED.
 - Nuitka reproducibility report guarantees, DLL placement and VC++ runtime handling for this bundle, signing completeness, zig route and Visual Studio Build Tools terms; commercial edition terms.
 - cx_Freeze launcher/base license application, DLL collision behavior, reproducibility, signing and funding/bus factor.
 - Briefcase stub license, WiX version/dependency resolution, DLL behavior and reproducibility.
 - Not-shortlisted tool capabilities; these were not researched in this pass.
-- Inno embedded component licenses, reproducibility, CI runner availability and AV reputation; NSIS download/hash/signing/plugin behavior, per-user/per-machine and elevation behavior, and installer type; WiX Burn hash, engine license, bundle signing, reproducibility and runner availability.
+- Inno embedded component licenses, CI acquisition of Inno 7 and AV reputation; Inno reproducibility is partly documented by `notimestamp`, but exact reproducibility remains UNVERIFIED. Inno child-elevation behavior remains UNVERIFIED.
+- NSIS download hash verification, plugin license details, installer type and package-manager CI availability (UNVERIFIED); its execution-level and signing hooks are documented, and it is not listed in the runner image README.
+- NSIS reproducibility (UNVERIFIED).
+- WiX engine license, bundle signing, reproducibility and remote-payload behavior; Burn's required SHA-512 hash is documented, but the floating Microsoft URL cannot be used as-is.
 - Python published ZIP contents, third-party notices, Windows binary Authenticode status, `python314.dll` imports, and VC++ runtime floor; python.org install manager authenticity, notices and VC++ handling.
 - PBS CRT feature values, DLL inclusion and signing/attestation; whether uv-managed Python is PBS.
 - NuGet and alternative runtime authenticity, notices, VC++ handling and freezer fit.
 - Whether runtime download through Microsoft's floating URL is permitted by its license; license document not re-opened in this pass.
+- Fixed-version URL for Microsoft's v14 x64 redistributable is not documented on the Learn pages read; community patterns are not relied on (UNVERIFIED).
 - 64-bit registry path interpretation and access from a 32-bit installer process.
 - Whether `vc_redist.x64.exe` returns the proposed exit codes; version-specific behavior must be tested.
-- Inno implementation of Authenticode publisher/file-version checking; fixed-version Microsoft URL availability.
+- Inno implementation of Authenticode publisher/file-version checking and 64-bit registry view behavior.
 - Elevation behavior for a redistributable child process launched by a non-elevated Inno installer.
+- PyInstaller build reproducibility on this bundle; documented knobs are untested here.
+- Whether the released WiX CLI needs Visual Studio.
+- Origin of the runner image's cached Python 3.14.10.
+- Whether the locked NumPy 2.5.5 wheel was built with delvewheel and why `vcruntime140.dll` is not vendored.
 - Launch-time missing-runtime dialog behavior and safeguard choice.
 - Proposed VC++ minimum version and CPython runtime requirement.
 - Rights to redistribute NumPy's renamed Microsoft DLL and CPython's runtime DLL; exact frozen collection/omission behavior.
+- U5, U7, U9 and U14 are carried from the evidence record, unchanged by this research.
+- NSIS hash verification for downloaded files; WiX engine license and bundle signing; Inno 7 CI acquisition.
 - All exact-bundle conclusions, including tasks 1, 5 and 7.
 
 ## Sources
@@ -241,10 +350,14 @@ All web pages below were fetched/read 2026-12-10 UTC. Page observations are snap
 | [PyInstaller license](https://raw.githubusercontent.com/pyinstaller/pyinstaller/develop/COPYING.txt) | 2026-12-10 | GPL and bootloader exception; component licenses |
 | [PyInstaller usage](https://pyinstaller.org/en/stable/usage.html) | 2026-12-10 | Onedir default, collection and signing documentation |
 | [PyInstaller feature notes](https://pyinstaller.org/en/stable/feature-notes.html) | 2026-12-10 | Signing integration scope |
+| [PyInstaller operating mode](https://pyinstaller.org/en/stable/operating-mode.html) | 2026-12-10 | Antivirus/code-signing page-text search |
+| [PyInstaller when things go wrong](https://pyinstaller.org/en/stable/when-things-go-wrong.html) | 2026-12-10 | Antivirus/code-signing page-text search |
+| [PyInstaller common issues](https://pyinstaller.org/en/stable/common-issues-and-pitfalls.html) | 2026-12-10 | Antivirus/code-signing page-text search |
 | [PyInstaller advanced topics](https://pyinstaller.org/en/stable/advanced-topics.html) | 2026-12-10 | Reproducible-build controls |
 | [PyInstaller hooks documentation](https://pyinstaller.org/en/stable/hooks.html) | 2026-12-10 | `collect_delvewheel_libs_directory` helper |
 | [`hook-numpy.py`](https://raw.githubusercontent.com/pyinstaller/pyinstaller/develop/PyInstaller/hooks/hook-numpy.py) | 2026-12-10 | NumPy hook: dynamic libraries and delvewheel note |
 | [PyInstaller bindepend source](https://raw.githubusercontent.com/pyinstaller/pyinstaller/develop/PyInstaller/depend/bindepend.py) | 2026-12-10 | Relative binary destination behavior |
+| [PyInstaller dylib source](https://raw.githubusercontent.com/pyinstaller/pyinstaller/develop/PyInstaller/depend/dylib.py) | 2026-12-10 | Default DLL exclusion/re-inclusion lists and basename matching |
 | [hooks-contrib tree](https://github.com/pyinstaller/pyinstaller-hooks-contrib/tree/master/_pyinstaller_hooks_contrib/stdhooks) | 2026-12-10 | onnxruntime hook observation |
 | [Nuitka PyPI JSON](https://pypi.org/pypi/nuitka/json) | 2026-12-10 | Version and license |
 | [Nuitka README](https://github.com/Nuitka/Nuitka/blob/main/README.rst) | 2026-12-10 | Python/compiler/DLL/output facts |
@@ -252,11 +365,12 @@ All web pages below were fetched/read 2026-12-10 UTC. Page observations are snap
 | [Nuitka runtime exception](https://raw.githubusercontent.com/Nuitka/Nuitka/main/LICENSE-RUNTIME.txt) | 2026-12-10 | Runtime exception scope |
 | [Nuitka commercial edition](https://nuitka.net/doc/commercial.html) | 2026-12-10 | Commercial edition existence |
 | [cx_Freeze PyPI JSON](https://pypi.org/pypi/cx-freeze/json) | 2026-12-10 | Version, classifiers, license |
-| [cx_Freeze changelog](https://raw.githubusercontent.com/marcelotduarte/cx_Freeze/main/CHANGELOG.md) | 2026-12-10 | Python 3.14 support and release history |
+| [cx_Freeze changelog](https://raw.githubusercontent.com/marcelotduarte/cx_Freeze/main/CHANGELOG.md) | 2026-12-10 | Python 3.14 support, `bdist_msi` support on 3.13/3.14, `freeze-core` package split, release history |
+| [cx_Freeze setup script docs](https://cx-freeze.readthedocs.io/en/stable/setup_script.html) | 2026-12-10 | `bdist_msi` and other built-in installer commands; `include-msvcr` options |
 | [cx_Freeze license](https://raw.githubusercontent.com/marcelotduarte/cx_Freeze/main/LICENSE.md) | 2026-12-10 | License terms |
 | [cx_Freeze FAQ](https://cx-freeze.readthedocs.io/en/stable/faq.html) | 2026-12-10 | VC++ runtime handling |
 | [Briefcase PyPI JSON](https://pypi.org/pypi/briefcase/json) | 2026-12-10 | Version and license |
-| [Briefcase Windows app docs](https://briefcase.readthedocs.io/en/stable/reference/platforms/windows/app.html) | 2026-12-10 | Windows output, MSI, signing options |
+| [Briefcase Windows app docs](https://briefcase.readthedocs.io/en/stable/reference/platforms/windows/app.html) | 2026-12-10 | Windows output, MSI, signing options (`--file-digest`, `--timestamp-url`, `--use-local-machine-stores`) |
 | [Briefcase Windows signing docs](https://briefcase.readthedocs.io/en/stable/how-to/code-signing/windows.html) | 2026-12-10 | Certificate store signing capability |
 | [Inno Setup download](https://jrsoftware.org/isdl.php) | 2026-12-10 | Recommended version and release date |
 | [Inno Setup license](https://jrsoftware.org/files/is/license.txt) | 2026-12-10 | License and notice conditions |
@@ -264,23 +378,36 @@ All web pages below were fetched/read 2026-12-10 UTC. Page observations are snap
 | [Inno privileges docs](https://jrsoftware.org/ishelp/topic_setup_privilegesrequired.htm) | 2026-12-10 | Elevation modes |
 | [Inno download function](https://jrsoftware.org/ishelp/topic_isxfunc_downloadtemporaryfile.htm) | 2026-12-10 | HTTPS and optional SHA-256 |
 | [Inno SignTool docs](https://jrsoftware.org/ishelp/topic_setup_signtool.htm) | 2026-12-10 | Signing capabilities |
+| [Inno ShellExec docs](https://jrsoftware.org/ishelp/topic_isxfunc_shellexec.htm) | 2026-12-10 | Execution credentials and ShellExec verbs |
+| [Inno script DLL docs](https://jrsoftware.org/ishelp/topic_scriptdll.htm) | 2026-12-10 | Importing Windows API functions with `external` |
+| [Inno GetVersionNumbers docs](https://jrsoftware.org/ishelp/topic_isxfunc_getversionnumbers.htm) | 2026-12-10 | `GetVersionNumbers` reads file version numbers |
+| [Inno RegQueryDWordValue docs](https://jrsoftware.org/ishelp/topic_isxfunc_regquerydwordvalue.htm) | 2026-12-10 | `RegQueryDWordValue` takes a root key |
+| [Inno Setup 6 whats-new](https://jrsoftware.org/files/is6-whatsnew.htm) | 2026-12-10 | TLS 1.3, `notimestamp`, and commercial-license feature history |
+| [Inno Setup 7 whats-new](https://jrsoftware.org/files/is7-whatsnew.htm) | 2026-12-10 | Signing Setup, uninstaller and temporary copies |
 | [NSIS download](https://nsis.sourceforge.io/Download) | 2026-12-10 | Release date |
 | [NSIS releases](https://sourceforge.net/projects/nsis/files/NSIS%203/) | 2026-12-10 | Release history |
 | [NSIS license](https://nsis.sourceforge.io/License) | 2026-12-10 | Core and compression-module licenses |
+| [NSIS Chapter 4 docs](https://nsis.sourceforge.io/Docs/Chapter4.html) | 2026-12-10 | `RequestExecutionLevel` choices and default |
+| [NSIS Chapter 5 docs](https://nsis.sourceforge.io/Docs/Chapter5.html) | 2026-12-10 | `!finalize` and `!uninstfinalize` hooks |
+| [NScurl plugin](https://nsis.sourceforge.io/NScurl_plug-in) | 2026-12-10 | Transport capabilities and listed plugin licenses |
+| [inetc plugin](https://nsis.sourceforge.io/Inetc_plug-in) | 2026-12-10 | WinInet download transport |
 | [WiX releases API](https://api.github.com/repos/wixtoolset/wix/releases) | 2026-12-10 | Release and MSI asset |
 | [WiX repository](https://github.com/wixtoolset/wix) | 2026-12-10 | License, fee notice, build requirements |
 | [WiX OSMFEULA](https://raw.githubusercontent.com/wixtoolset/wix/main/OSMFEULA.txt) | 2026-12-10 | Fee threshold and terms |
-| [WiX Burn ExePackage docs](https://docs.firegiant.com/wix/schema/wxs/exepackage/) | 2026-12-10 | Detection, download and exit-code elements |
+| [WiX Burn ExePackage docs](https://docs.firegiant.com/wix/schema/wxs/exepackage/) | 2026-12-10 | `DetectCondition`, `DownloadUrl`, `PerMachine`, `Permanent`, exit-code elements |
+| [WiX Burn ExePackagePayload docs](https://docs.firegiant.com/wix/schema/wxs/exepackagepayload/) | 2026-12-10 | Required remote payload fields/hash and certificate properties |
+| [GitHub Actions Windows 2025 runner image README](https://raw.githubusercontent.com/actions/runner-images/main/images/windows/Windows2025-Readme.md) | 2026-12-10 | Preinstalled Inno Setup, WiX, cached Python 3.14.10 listing and absent NSIS listing |
 | [python.org Windows downloads](https://www.python.org/downloads/windows/) | 2026-12-10 | Current CPython patches and Windows files |
-| [Python 3.14.10 release](https://www.python.org/downloads/release/python-31410/) | 2026-12-10 | Superseded status, hashes, Sigstore, SBOM |
-| [Python Windows usage docs](https://docs.python.org/3.14/using/windows.html) | 2026-12-10 | Embeddable, manager, NuGet, alternatives |
+| [Python 3.14.10 release](https://www.python.org/downloads/release/python-31410/) | 2026-12-10 | Superseded status, hashes, Sigstore, SBOM, eMudhra intermediate CA statement |
+| [Python Windows usage docs](https://docs.python.org/3.14/using/windows.html) | 2026-12-10 | Embeddable, manager, NuGet, alternatives; Windows 10+ support (section 4.5); full installer marked deprecated (section 4.11 heading) |
 | [CPython 3.14 layout source](https://raw.githubusercontent.com/python/cpython/3.14/PC/layout/main.py) | 2026-12-10 | Runtime DLL layout and LICENSE.txt |
 | [CPython 3.14 pyproject.props](https://raw.githubusercontent.com/python/cpython/3.14/PCbuild/pyproject.props) | 2026-12-10 | Runtime DLL discovery source |
 | [python-build-standalone README](https://github.com/astral-sh/python-build-standalone) | 2026-12-10 | Maintainer and distributions |
 | [python-build-standalone releases API](https://api.github.com/repos/astral-sh/python-build-standalone/releases) | 2026-12-10 | 3.14.11 release assets |
-| [PBS running docs](https://gregoryszorc.com/docs/python-build-standalone/main/running.html) | 2026-12-10 | Platform and license metadata |
+| [PBS running docs](https://gregoryszorc.com/docs/python-build-standalone/main/running.html) | 2026-12-10 | Platform and license metadata; licensing notes (`libedit` instead of readline; `_gdbm` disabled; GPL-3 components noted) |
 | [PBS distributions docs](https://gregoryszorc.com/docs/python-build-standalone/main/distributions.html) | 2026-12-10 | CRT feature metadata |
-| [Microsoft latest supported VC Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-170) | 2026-12-10 | Architecture, version and permalinks |
+| [Microsoft latest supported VC Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-170) | 2026-12-10 | Architecture, version and permalinks; Visual Studio 2015 end of support (2025-10-15) |
+| [Microsoft x64 VC Redistributable permalink](https://aka.ms/vc14/vc_redist.x64.exe) | 2026-12-10 | Documented as the floating x64 permalink on the Microsoft latest-supported page; the URL itself was not fetched |
 | [Microsoft redistributing Visual C++ files](https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files?view=msvc-170) | 2026-12-10 | Prerequisite guidance, registry, command line, redistribution terms |
 | [Windows Installer error codes](https://learn.microsoft.com/en-us/windows/win32/msi/error-codes) | 2026-12-10 | 1638, 1641, 3010 meanings |
 | [Microsoft VC Redistributable troubleshooting](https://learn.microsoft.com/en-us/cpp/windows/troubleshoot-vc-redistributable-installation-issues?view=msvc-170) | 2026-12-10 | Reported failure codes |
