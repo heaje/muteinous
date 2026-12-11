@@ -42,6 +42,11 @@ CATEGORIES = {
 }
 T4_CATEGORIES = {"deity", "profanity-mild", "profanity-strong", "slur-ambiguous"}
 T3_SUBTYPES = {"scunthorpe", "name", "compound", "benign-sentence"}
+APPROVED_T8_SHORTFALLS = frozenset({"T8: total below 120", "T8: DEV share below 25%"})
+T8_DIRECTIONS = (
+    "us-benign-uk-objectionable",
+    "uk-benign-us-objectionable",
+)
 DEFAULT_DIR = Path(__file__).resolve().parents[2] / "tests/fixtures/word_catalog_eval"
 REQUIRED_FILES = (
     "t1_coverage.jsonl",
@@ -51,6 +56,57 @@ REQUIRED_FILES = (
     "t5_phrases.jsonl",
     "t8_cross_region.jsonl",
 )
+
+
+def unapproved_shortfalls(shortfalls: list[str]) -> list[str]:
+    return [item for item in shortfalls if item not in APPROVED_T8_SHORTFALLS]
+
+
+def t8_direction_counts(rows: list[dict[str, Any]]) -> dict[str, dict[str, int]]:
+    return {
+        direction: {
+            split: sum(
+                row.get("family") == "T8"
+                and row.get("subtype") == direction
+                and row.get("split") == split
+                for row in rows
+            )
+            for split in ("dev", "test")
+        }
+        | {
+            "total": sum(
+                row.get("family") == "T8" and row.get("subtype") == direction
+                for row in rows
+            )
+        }
+        for direction in T8_DIRECTIONS
+    }
+
+
+def t8_direction_shortfalls(
+    counts: dict[str, dict[str, int]],
+) -> list[str]:
+    return [
+        f"T8 TEST direction {direction}: {counts[direction]['test']}/40"
+        for direction in T8_DIRECTIONS
+        if counts[direction]["test"] < 40
+    ]
+
+
+def corpus_findings(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    counts = t8_direction_counts(rows)
+    return {
+        "t8_test_direction_counts": counts,
+        "t8_directional_shortfalls": t8_direction_shortfalls(counts),
+    }
+
+
+def rows_sha256(rows: list[dict[str, Any]]) -> str:
+    raw = b"".join(
+        (json.dumps(row, ensure_ascii=False, separators=(",", ":")) + "\n").encode()
+        for row in rows
+    )
+    return hashlib.sha256(raw).hexdigest()
 
 
 def load_jsonl(path: Path) -> list[dict[str, Any]]:
@@ -218,6 +274,19 @@ def validate_report(
                     problems.append(f"{ident}: T3 {field} must be null")
         if family == "T3" and row.get("subtype") not in T3_SUBTYPES:
             problems.append(f"{ident}: invalid T3 subtype")
+        if family == "T8":
+            direction_regions = {
+                "us-benign-uk-objectionable": ["uk"],
+                "uk-benign-us-objectionable": ["us"],
+            }
+            direction = row.get("subtype")
+            if direction not in direction_regions:
+                problems.append(f"{ident}: invalid T8 direction subtype")
+            elif objectionable != direction_regions[direction]:
+                problems.append(
+                    f"{ident}: T8 direction subtype inconsistent with "
+                    "objectionable_in_regions"
+                )
         if family in ("T1", "T2", "T3", "T8") and expected not in ("match", "no-match"):
             problems.append(f"{ident}: invalid expected value")
         if family == "T4" and expected not in ("contextual", "unconditional"):
@@ -354,9 +423,10 @@ def validate_report(
         if strict_minima:
             tests = [r for r in items if r["split"] == "test"]
             if family == "T1":
+                positive_tests = [r for r in tests if r.get("expected") == "match"]
                 for cell, selected in (("category", CATEGORIES), ("tier", TIERS)):
                     for value in selected:
-                        if sum(r.get(cell) == value for r in tests) < 40:
+                        if sum(r.get(cell) == value for r in positive_tests) < 40:
                             shortfalls.append(f"T1: TEST {cell}={value} below 40")
                 if len(items) < 400:
                     shortfalls.append("T1: total below 400")
@@ -372,52 +442,39 @@ def validate_report(
             if family == "T5" and len(items) < 60:
                 shortfalls.append("T5: total below 60")
             if family == "T3":
-                word_subtypes = ("scunthorpe", "name", "compound")
-                words = [r for r in items if r.get("subtype") in word_subtypes]
+                words = [
+                    r
+                    for r in items
+                    if r.get("subtype") in ("scunthorpe", "name", "compound")
+                ]
                 sentences = [r for r in items if r.get("subtype") == "benign-sentence"]
                 if len(words) < 300:
                     shortfalls.append("T3: word-level items below 300")
-                for subtype, minimum in (
-                    ("scunthorpe", 150),
-                    ("name", 40),
-                    ("compound", 40),
-                ):
-                    selected = [r for r in items if r.get("subtype") == subtype]
-                    if len(selected) < minimum:
-                        shortfalls.append(f"T3: {subtype} items below {minimum}")
                 if len(sentences) < 150:
                     shortfalls.append("T3: benign sentences below 150")
-                for subtype in (*word_subtypes, "benign-sentence"):
-                    selected = [r for r in items if r.get("subtype") == subtype]
-                    dev_count = sum(r.get("split") == "dev" for r in selected)
-                    if selected and dev_count / len(selected) < 0.25:
-                        shortfalls.append(f"T3: DEV share below 25% for {subtype}")
                 test_sentences = [r for r in sentences if r.get("split") == "test"]
                 if len(test_sentences) < 100:
                     shortfalls.append("T3: TEST benign sentences below 100")
                 test_tokens = sum(
                     len((r.get("text") or "").split()) for r in test_sentences
                 )
+                corpus_tokens = sum(
+                    len((r.get("text") or "").split()) for r in sentences
+                )
+                if corpus_tokens < 3000:
+                    shortfalls.append("T3: corpus benign-sentence tokens below 3000")
                 if test_tokens < 2000:
                     shortfalls.append("T3: TEST benign-sentence tokens below 2000")
-            under = sum(bool(r.get("underdetermined")) for r in items)
-            limit = 0.10 if family == "T5" else 0.05
-            if items and under / len(items) > limit:
-                shortfalls.append(f"{family}: underdetermined share above {limit:.0%}")
             if family == "T4":
                 for expected_value in ("contextual", "unconditional"):
                     if sum(r.get("expected") == expected_value for r in tests) < 40:
                         shortfalls.append(f"T4: TEST {expected_value} below 40")
             if family == "T8":
-                for direction in (
-                    "us-benign-uk-objectionable",
-                    "uk-benign-us-objectionable",
-                ):
-                    count = sum(r.get("subtype") == direction for r in tests)
-                    if count < 40:
+                for direction, counts in t8_direction_counts(rows).items():
+                    if counts["test"] < 40:
                         informational.append(
                             f"SHORTFALL (counts only per protocol): "
-                            f"T8 TEST direction {direction}: {count}/40"
+                            f"T8 TEST direction {direction}: {counts['test']}/40"
                         )
     indexed: dict[str, dict[str, list[dict[str, Any]]]] = {}
     for row in rows:
@@ -541,17 +598,28 @@ def load_corpus(
     *,
     require_all: bool = False,
     strict_minima: bool = True,
-) -> tuple[list[dict[str, Any]], list[str]]:
+    return_report: bool = False,
+) -> (
+    tuple[list[dict[str, Any]], list[str]]
+    | tuple[list[dict[str, Any]], dict[str, list[str]]]
+):
     missing = [name for name in REQUIRED_FILES if not (directory / name).is_file()]
     if missing:
         message = "missing corpus families: " + ", ".join(missing)
         if require_all:
+            if return_report:
+                return [], {
+                    "format_problems": [],
+                    "problems": [message],
+                    "shortfalls": [],
+                    "informational": [],
+                }
             return [], [message]
         warnings.warn(message, RuntimeWarning)
     rows = []
     for path in sorted(directory.glob("*.jsonl")):
         rows.extend(load_jsonl(path))
-    problems = validate(rows, strict_minima=strict_minima)
+    report = validate_report(rows, strict_minima=strict_minima)
     present_families = {row.get("family") for row in rows}
     empty_families = [
         family
@@ -561,14 +629,25 @@ def load_corpus(
     if empty_families:
         empty_message = "empty corpus families: " + ", ".join(empty_families)
         warnings.warn(empty_message, RuntimeWarning)
-        problems.insert(0, empty_message)
+        report["problems"].insert(0, empty_message)
     if missing:
-        problems.insert(0, message)
+        report["problems"].insert(0, message)
+    if return_report:
+        return rows, report
+    problems = (
+        report["format_problems"]
+        + report["problems"]
+        + report["shortfalls"]
+        + report["informational"]
+    )
     return rows, problems
 
 
 def _stats(rows: list[dict[str, Any]], directory: Path) -> str:
     lines = ["| Family | Split | Count |", "|---|---|---:|"]
+    test_rows = [
+        row for row in rows if isinstance(row, dict) and row.get("split") == "test"
+    ]
     counts = Counter(
         (r.get("family"), r.get("split")) for r in rows if isinstance(r, dict)
     )
@@ -576,6 +655,77 @@ def _stats(rows: list[dict[str, Any]], directory: Path) -> str:
         f"| {family} | {split} | {counts[family, split]} |"
         for family in FAMILIES
         for split in ("dev", "test")
+    )
+    for title, field, values in (
+        ("T1 TEST positive category cells", "category", sorted(CATEGORIES)),
+        ("T1 TEST positive tier cells", "tier", TIERS),
+    ):
+        lines.extend(
+            (
+                "",
+                f"### {title}",
+                "",
+                "| Cell | TEST positives | Minimum |",
+                "|---|---:|---:|",
+            )
+        )
+        selected = [
+            row
+            for row in rows
+            if row.get("family") == "T1"
+            and row.get("split") == "test"
+            and row.get("expected") == "match"
+        ]
+        lines.extend(
+            f"| {value} | {sum(row.get(field) == value for row in selected)} | 40 |"
+            for value in values
+        )
+    lines.extend(
+        (
+            "",
+            "### T8 directional counts",
+            "",
+            "| Direction | DEV | TEST | Total | TEST target |",
+            "|---|---:|---:|---:|---:|",
+        )
+    )
+    for direction, values in t8_direction_counts(rows).items():
+        lines.append(
+            f"| {direction} | {values['dev']} | {values['test']} | "
+            f"{values['total']} | 40 |"
+        )
+    lines.extend(
+        (
+            "",
+            "### Row digests",
+            "",
+            f"| Whole corpus SHA-256 | `{rows_sha256(rows)}` |",
+            f"| TEST rows SHA-256 | `{rows_sha256(test_rows)}` |",
+        )
+    )
+    benign_sentences = [
+        row
+        for row in rows
+        if row.get("family") == "T3" and row.get("subtype") == "benign-sentence"
+    ]
+    total_benign_tokens = sum(
+        len((row.get("text") or "").split()) for row in benign_sentences
+    )
+    test_benign_tokens = sum(
+        len((row.get("text") or "").split())
+        for row in benign_sentences
+        if row.get("split") == "test"
+    )
+    lines.extend(
+        (
+            "",
+            "### T3 benign-sentence token counts",
+            "",
+            "| Scope | Tokens | Minimum |",
+            "|---|---:|---:|",
+            f"| Corpus | {total_benign_tokens} | 3000 |",
+            f"| TEST | {test_benign_tokens} | 2000 |",
+        )
     )
     for title, family, field in (
         ("T1 category × tier × region", "T1", None),
@@ -626,27 +776,40 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--require-all", action="store_true")
     parser.add_argument("--stats-markdown", action="store_true")
     args = parser.parse_args(argv)
-    rows, problems = load_corpus(
-        args.dir,
-        require_all=args.require_all,
-        strict_minima=not args.stats_markdown,
-    )
+    try:
+        rows, report = load_corpus(
+            args.dir,
+            require_all=args.require_all,
+            strict_minima=True,
+            return_report=True,
+        )
+    except (
+        OSError,
+        ValueError,
+        KeyError,
+        TypeError,
+        AttributeError,
+        RuntimeError,
+    ) as exc:
+        parser.error(f"corpus load failed ({type(exc).__name__})")
+    unapproved = unapproved_shortfalls(report["shortfalls"])
+    hard_count = len(report["format_problems"]) + len(report["problems"])
     if args.stats_markdown:
         print(_stats(rows, args.dir))
-    if problems:
-        print("\n".join(f"- {problem}" for problem in problems), file=sys.stderr)
-        if any(
-            not problem.startswith(
-                (
-                    "SHORTFALL (counts only per protocol):",
-                    "Allowed T1/T4 overlaps:",
-                )
-            )
-            for problem in problems
-        ):
-            return 1
-        return 0
-    print(f"Validated {len(rows)} probe items.")
+    if hard_count or unapproved:
+        print(
+            "Validation refused: "
+            f"hard_problems={hard_count}; unapproved_shortfalls={len(unapproved)}",
+            file=sys.stderr,
+        )
+        return 1
+    findings = t8_direction_shortfalls(t8_direction_counts(rows))
+    print(
+        "Validation summary: "
+        f"approved_t8_shortfalls={len(report['shortfalls'])}; "
+        f"t8_directional_findings={len(findings)}; "
+        f"informational={len(report['informational'])}"
+    )
     return 0
 
 

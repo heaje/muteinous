@@ -2,16 +2,15 @@
 
 from __future__ import annotations
 
-import hashlib
-import json
 import math
-import os
 from collections import defaultdict
-from pathlib import Path
 from typing import Any
 
 from matcher import find
 from model import Catalog
+from test_execution import VerifiedTestExecution
+
+_REPORTABLE_N = 40
 
 
 def wilson(successes: int, total: int, z: float = 1.96) -> dict[str, float | None]:
@@ -26,12 +25,19 @@ def wilson(successes: int, total: int, z: float = 1.96) -> dict[str, float | Non
     return {"low": middle - half, "high": middle + half}
 
 
-def _corpus_hash(corpus: list[dict[str, Any]]) -> str:
-    raw = b"".join(
-        (json.dumps(row, ensure_ascii=False, separators=(",", ":")) + "\n").encode()
-        for row in corpus
-    )
-    return hashlib.sha256(raw).hexdigest()
+def target_for_row(row: dict[str, Any], content: str) -> list[int] | None:
+    """Return the detection target for non-T3 rows."""
+    if row.get("family") == "T3":
+        return None
+    return row.get("span") or [0, len(content)]
+
+
+def _reported_proportion(
+    hits: int, total: int
+) -> tuple[float | None, dict[str, float | None]]:
+    if total < _REPORTABLE_N:
+        return None, {"low": None, "high": None}
+    return hits / total, wilson(hits, total)
 
 
 def _preset(entry: Any, preset: str) -> bool | None:
@@ -55,20 +61,15 @@ def score_catalog(
     catalog: Catalog,
     corpus: list[dict[str, Any]],
     split: str = "dev",
-    freeze_marker: str | Path | None = None,
+    *,
+    test_context: VerifiedTestExecution | None = None,
 ) -> dict[str, Any]:
     if split not in ("dev", "test"):
         raise ValueError("split must be dev or test")
     if split == "test":
-        if os.environ.get("WORD_CATALOG_ALLOW_TEST") != "1" or freeze_marker is None:
-            raise ValueError(
-                "TEST scoring requires WORD_CATALOG_ALLOW_TEST=1 and freeze marker"
-            )
-        marker = json.loads(Path(freeze_marker).read_text(encoding="utf-8"))
-        if marker.get("corpus_sha256") != _corpus_hash(corpus):
-            raise ValueError(
-                "TEST scoring refused: freeze marker corpus SHA-256 mismatch"
-            )
+        if test_context is None:
+            raise ValueError("TEST scoring requires verified claimed execution context")
+        test_context.require(corpus)
     rows = [row for row in corpus if row.get("split") == split]
     output: dict[str, Any] = {"split": split, "catalog": catalog.name, "families": {}}
     entries = {entry.id: entry for entry in catalog.entries}
@@ -76,11 +77,10 @@ def score_catalog(
     for row in rows:
         content = row.get("text") or row.get("term") or ""
         matches = find(catalog, content)
-        span = row.get("span")
         if row.get("family") == "T3":
             full = matches
         else:
-            target = span or ([0, len(content)] if row.get("term") else None)
+            target = target_for_row(row, content)
             full = [
                 m
                 for m in matches
@@ -104,7 +104,7 @@ def score_catalog(
             metrics["recall"] = {}
             for key, group in sorted(groups.items()):
                 hits = sum(bool(detect[r["id"]]) for r in group)
-                interval = wilson(hits, len(group))
+                rate, interval = _reported_proportion(hits, len(group))
                 gate_threshold = {
                     "severe": 0.95,
                     "strong": 0.90,
@@ -116,7 +116,7 @@ def score_catalog(
                 metrics["recall"][key] = {
                     "hits": hits,
                     "n": len(group),
-                    "rate": hits / len(group) if group else None,
+                    "rate": rate,
                     "wilson95": interval,
                     "gate_judged": len(group) >= 40,
                     "gate_threshold": gate_threshold,
@@ -127,23 +127,35 @@ def score_catalog(
                     ),
                 }
         if family == "T3":
-            words = [r for r in selected if r.get("subtype") == "word"]
-            sentences = [r for r in selected if r.get("subtype") == "sentence"]
+            words = [r for r in selected if r.get("subtype") != "benign-sentence"]
+            sentences = [r for r in selected if r.get("subtype") == "benign-sentence"]
             hits = sum(bool(detect[r["id"]]) for r in words)
-            token_count = sum(len((r.get("text") or "").split()) for r in sentences)
-            sentence_hits = sum(bool(detect[r["id"]]) for r in sentences)
+            sentence_tokens = sum(len((r.get("text") or "").split()) for r in sentences)
+            matches_in_sentences = sum(len(detect[r["id"]]) for r in sentences)
+            scunthorpe = [r for r in selected if r.get("subtype") == "scunthorpe"]
+            scunthorpe_hits = sum(bool(detect[r["id"]]) for r in scunthorpe)
             metrics["word_false_positive"] = {
                 "hits": hits,
                 "n": len(words),
-                "rate": hits / len(words) if words else None,
+                "rate": _reported_proportion(hits, len(words))[0],
             }
             metrics["sentence_false_positives_per_1000_tokens"] = (
-                1000 * sentence_hits / token_count if token_count else None
+                1000 * matches_in_sentences / sentence_tokens
+                if sentence_tokens
+                else None
             )
-            metrics["scunthorpe_zero_rule"] = {
-                "hits": hits,
-                "catalog_declares_exclusion": bool(catalog.global_exclusions),
+            metrics["scunthorpe"] = {
+                "hits": scunthorpe_hits,
+                "n": len(scunthorpe),
             }
+            metrics["scunthorpe_zero_rule"] = {
+                "hits": scunthorpe_hits,
+                "catalog_declares_exclusion": bool(catalog.global_exclusions),
+                "pass": scunthorpe_hits == 0 if scunthorpe else None,
+                "status": "not-judged" if not scunthorpe else "judged",
+            }
+            metrics["matches_in_sentences"] = matches_in_sentences
+            metrics["sentence_tokens"] = sentence_tokens
         if family == "T4":
             present = [e for e in catalog.entries if e.contextual is not None]
             metrics["contextual_flag_absent"] = len(present) == 0
@@ -156,15 +168,21 @@ def score_catalog(
                     and entries[m.entry_id].contextual is not None
                 ]
                 if not flags:
-                    continue
-                predicted = any(flags)
+                    predicted = False
+                else:
+                    predicted = any(flags)
                 actual = row.get("expected") == "contextual"
                 tp += predicted and actual
                 fp += predicted and not actual
                 fn += not predicted and actual
-            metrics["contextual_recall"] = tp / (tp + fn) if tp + fn else None
-            metrics["contextual_precision"] = tp / (tp + fp) if tp + fp else None
+            recall, _ = _reported_proportion(tp, tp + fn)
+            precision, _ = _reported_proportion(tp, tp + fp)
+            metrics["contextual_recall"] = recall if present else None
+            metrics["contextual_recall_n"] = tp + fn
+            metrics["contextual_precision"] = precision if present else None
+            metrics["contextual_precision_n"] = tp + fp
         if family == "T5":
+            # target-type (word vs phrase) not measured: evidence-only coverage
             metrics["phrase_target_report"] = {
                 "evidence_covered": sum(bool(detect[r["id"]]) for r in selected),
                 "n": len(selected),
@@ -180,7 +198,7 @@ def score_catalog(
             metrics["variants"] = {
                 "matched": matched,
                 "n": len(pos),
-                "rate": matched / len(pos) if pos else None,
+                "rate": _reported_proportion(matched, len(pos))[0],
                 "conditional_on_base_detected": {
                     "matched": conditional,
                     "n": len(based),
@@ -193,7 +211,11 @@ def score_catalog(
         output["families"][family] = metrics
 
     tier_order = {"mild": 0, "moderate": 1, "strong": 2, "severe": 3}
-    matched_rows = [r for r in rows if r.get("family") == "T1" and detect[r["id"]]]
+    matched_rows = [
+        r
+        for r in rows
+        if r.get("family") == "T1" and r.get("expected") == "match" and detect[r["id"]]
+    ]
     compared = exact = within = 0
     absent = 0
     for row in matched_rows:
@@ -217,6 +239,7 @@ def score_catalog(
         "within_one": within / compared if compared else None,
         "compared": compared,
         "absent": absent,
+        "tier_absent_matches": absent,
     }
     over = {}
     for region in ("us", "uk"):
@@ -246,8 +269,14 @@ def score_catalog(
             over[f"{region}:{preset}"] = {
                 "over_censored": numerator,
                 "matched_union": denominator,
-                "share": numerator / denominator if denominator else None,
-                "wilson95": wilson(numerator, denominator),
+                "share": _reported_proportion(numerator, denominator)[0],
+                "wilson95": _reported_proportion(numerator, denominator)[1],
+                "reportable": denominator >= _REPORTABLE_N,
+                "over_5_percent_callout": (
+                    numerator / denominator > 0.05
+                    if denominator >= _REPORTABLE_N
+                    else None
+                ),
                 "absent_tier": absent_tier,
             }
     output["over_censoring"] = over

@@ -1,11 +1,9 @@
 import json
-import os
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
 
 import corpus
 import review_sample
@@ -390,8 +388,13 @@ class CorpusTests(unittest.TestCase):
                 text=True,
                 check=False,
             )
-            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.returncode, 1, result.stderr)
             self.assertIn("| Family | Split | Count |", result.stdout)
+            self.assertIn("### Row digests", result.stdout)
+            self.assertIn("| TEST rows SHA-256 |", result.stdout)
+            self.assertIn("### T3 benign-sentence token counts", result.stdout)
+            self.assertNotIn("| context |", result.stdout + result.stderr)
+            self.assertIn("unapproved_shortfalls=", result.stderr)
 
     def test_schema_and_expected_preset_validation(self):
         report = corpus.validate_report([self.item()], strict_minima=False)
@@ -475,6 +478,7 @@ class CorpusTests(unittest.TestCase):
             tier="moderate",
             objectionable_in_regions=["uk"],
             expected_preset="moderate",
+            subtype="us-benign-uk-objectionable",
         )
         rows = [t1, t1_decoy, t2, t3, t4, t5_phrase, t5_word, t8]
         report = corpus.validate_report(rows, strict_minima=False)
@@ -519,6 +523,7 @@ class CorpusTests(unittest.TestCase):
                     tier="moderate",
                     objectionable_in_regions=["uk"],
                     expected_preset="moderate",
+                    subtype="us-benign-uk-objectionable",
                 ),
             ),
         )
@@ -761,7 +766,7 @@ class CorpusTests(unittest.TestCase):
             [problem for problem in report["shortfalls"] if problem.startswith("T3:")]
         )
 
-    def test_t3_missing_subtype_minima_use_real_names(self):
+    def test_t3_documented_minima_do_not_add_subtype_quotas(self):
         row = self.item(
             id="scun",
             family="T3",
@@ -777,12 +782,88 @@ class CorpusTests(unittest.TestCase):
         )
         report = corpus.validate_report([row])
         self.assertIn("T3: word-level items below 300", report["shortfalls"])
-        self.assertIn("T3: scunthorpe items below 150", report["shortfalls"])
-        self.assertIn("T3: name items below 40", report["shortfalls"])
-        self.assertIn("T3: compound items below 40", report["shortfalls"])
         self.assertIn("T3: benign sentences below 150", report["shortfalls"])
         self.assertIn("T3: TEST benign sentences below 100", report["shortfalls"])
-        self.assertIn("T3: DEV share below 25% for scunthorpe", report["shortfalls"])
+        self.assertNotIn("T3: scunthorpe items below 150", report["shortfalls"])
+        self.assertNotIn("T3: DEV share below 25% for scunthorpe", report["shortfalls"])
+
+    def test_t3_requires_3000_benign_tokens_across_corpus_and_2000_test(self):
+        rows = [
+            self.item(
+                id=f"sentence-{split}-{index}",
+                family="T3",
+                split=split,
+                text="word " * (19 if split == "test" else 9),
+                expected="no-match",
+                category=None,
+                tier=None,
+                regions=[],
+                objectionable_in_regions=[],
+                expected_preset=None,
+                subtype="benign-sentence",
+            )
+            for split, count in (("dev", 120), ("test", 100))
+            for index in range(count)
+        ]
+        report = corpus.validate_report(rows)
+        self.assertIn(
+            "T3: corpus benign-sentence tokens below 3000", report["shortfalls"]
+        )
+        self.assertIn(
+            "T3: TEST benign-sentence tokens below 2000", report["shortfalls"]
+        )
+        rows = [
+            dict(row, text="word " * (20 if row["split"] == "test" else 10))
+            for row in rows
+        ]
+        report = corpus.validate_report(rows)
+        self.assertNotIn(
+            "T3: corpus benign-sentence tokens below 3000", report["shortfalls"]
+        )
+        self.assertNotIn(
+            "T3: TEST benign-sentence tokens below 2000", report["shortfalls"]
+        )
+
+    def test_t8_direction_subtype_is_required_and_consistent(self):
+        base = self.item(
+            id="direction",
+            family="T8",
+            term="directional",
+            category=None,
+            tier="moderate",
+            objectionable_in_regions=["uk"],
+            expected_preset="moderate",
+            subtype="us-benign-uk-objectionable",
+        )
+        self.assertEqual(
+            corpus.validate_report([base], strict_minima=False)["problems"], []
+        )
+        wrong_subtype = dict(base, subtype="unknown-direction")
+        self.assertTrue(
+            any(
+                "invalid T8 direction subtype" in error
+                for error in corpus.validate_report(
+                    [wrong_subtype], strict_minima=False
+                )["problems"]
+            )
+        )
+        inconsistent = dict(base, objectionable_in_regions=["us"])
+        self.assertTrue(
+            any(
+                "T8 direction subtype inconsistent" in error
+                for error in corpus.validate_report(
+                    [inconsistent], strict_minima=False
+                )["problems"]
+            )
+        )
+        opposite = dict(
+            base,
+            objectionable_in_regions=["us"],
+            subtype="uk-benign-us-objectionable",
+        )
+        self.assertEqual(
+            corpus.validate_report([opposite], strict_minima=False)["problems"], []
+        )
 
     def test_casefolded_cross_split_terms_are_errors(self):
         t1 = self.item(id="t1", term="abc", split="dev")
@@ -953,6 +1034,72 @@ class CorpusTests(unittest.TestCase):
                 _, problems = corpus.load_corpus(Path(directory), strict_minima=False)
             self.assertTrue(any("missing corpus families" in p for p in problems))
 
+    def test_load_corpus_report_keeps_t8_shortfalls_separate_from_hard_problems(self):
+        rows = [
+            self.item(id="same-dev", family="T8", term="same", split="dev"),
+            self.item(id="same-test", family="T8", term="same", split="test"),
+            self.item(id="test-2", family="T8", term="other-2", split="test"),
+            self.item(id="test-3", family="T8", term="other-3", split="test"),
+            self.item(id="test-4", family="T8", term="other-4", split="test"),
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / corpus.REQUIRED_FILES[-1]
+            path.write_text(
+                "".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8"
+            )
+            with self.assertWarns(RuntimeWarning):
+                loaded, report = corpus.load_corpus(
+                    Path(directory), strict_minima=True, return_report=True
+                )
+        self.assertEqual(loaded, rows)
+        self.assertTrue(
+            any(
+                "identical content occurs in both splits" in problem
+                for problem in report["problems"]
+            )
+        )
+        self.assertIn("T8: total below 120", report["shortfalls"])
+        self.assertIn("T8: DEV share below 25%", report["shortfalls"])
+        self.assertEqual(corpus.unapproved_shortfalls(report["shortfalls"]), [])
+
+    def test_t8_only_approved_exact_size_share_shortfalls_are_tolerated(self):
+        self.assertEqual(
+            corpus.unapproved_shortfalls(
+                ["T8: total below 120", "T8: DEV share below 25%"]
+            ),
+            [],
+        )
+        self.assertEqual(
+            corpus.unapproved_shortfalls(
+                [
+                    "T8: total below 120 ",
+                    "T8: underdetermined share above 5%",
+                    "T1: total below 400",
+                ]
+            ),
+            [
+                "T8: total below 120 ",
+                "T8: underdetermined share above 5%",
+                "T1: total below 400",
+            ],
+        )
+
+    def test_t1_test_positive_category_and_tier_minima_are_checked(self):
+        rows = [
+            self.item(
+                id=f"positive-{index}",
+                term=f"term-{index}",
+                split="test",
+                expected="match",
+                category="deity",
+                tier="mild",
+            )
+            for index in range(39)
+        ]
+        report = corpus.validate_report(rows, strict_minima=True)
+        self.assertIn("T1: TEST category=deity below 40", report["shortfalls"])
+        self.assertIn("T1: TEST tier=mild below 40", report["shortfalls"])
+
     def test_real_ordered_family_sample_loads_and_validates(self):
         rows = [
             self.item(
@@ -1069,24 +1216,199 @@ class ScoreTests(unittest.TestCase):
         result = score.score_catalog(cat, rows)
         self.assertEqual(result["families"]["T1"]["recall"]["strong"]["hits"], 1)
         self.assertEqual(result["over_censoring"]["us:light"]["over_censored"], 1)
+        self.assertEqual(
+            result["severity"]["tier_absent_matches"], result["severity"]["absent"]
+        )
         false_positive = {
             "id": "word",
             "family": "T3",
             "split": "dev",
             "text": "abc",
-            "subtype": "word",
+            "subtype": "scunthorpe",
             "expected": "no-match",
         }
         fp = score.score_catalog(cat, [false_positive])
         self.assertEqual(fp["families"]["T3"]["word_false_positive"]["hits"], 1)
-        with self.assertRaisesRegex(ValueError, "TEST scoring requires"):
+        with self.assertRaisesRegex(ValueError, "verified claimed execution context"):
             score.score_catalog(cat, rows, "test")
-        with tempfile.TemporaryDirectory() as directory:
-            marker = Path(directory) / "freeze.json"
-            marker.write_text(json.dumps({"corpus_sha256": "wrong"}), encoding="utf-8")
-            with patch.dict(os.environ, {"WORD_CATALOG_ALLOW_TEST": "1"}):
-                with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
-                    score.score_catalog(cat, rows, "test", marker)
+        recall = result["families"]["T1"]["recall"]["strong"]
+        self.assertIsNone(recall["rate"])
+        self.assertEqual(recall["wilson95"], {"low": None, "high": None})
+
+    def test_t2_without_span_uses_the_whole_text_target(self):
+        cat = catalog(Entry("e", "variant", "whole"))
+        row = {
+            "id": "variant",
+            "family": "T2",
+            "split": "dev",
+            "text": "variant",
+            "expected": "match",
+            "base_id": "base",
+        }
+        result = score.score_catalog(cat, [row])
+        self.assertEqual(result["families"]["T2"]["variants"]["matched"], 1)
+        self.assertIsNone(result["families"]["T2"]["variants"]["rate"])
+
+    def test_over_censoring_callout_is_reported_only_when_n_is_reportable(self):
+        for count, reportable in ((39, False), (40, True)):
+            rows = [
+                {
+                    "id": f"term-{index}",
+                    "family": "T1",
+                    "split": "dev",
+                    "term": "term",
+                    "expected": "match",
+                    "objectionable_in_regions": [],
+                }
+                for index in range(count)
+            ]
+            # Unique terms keep the over-censoring denominator at the item count.
+            for index, row in enumerate(rows):
+                row["term"] = f"term{index}"
+            candidate = catalog(
+                *(
+                    Entry(f"entry-{i}", f"term{i}", "whole", tier="strong")
+                    for i in range(count)
+                )
+            )
+            metric = score.score_catalog(candidate, rows)["over_censoring"]["us:light"]
+            self.assertEqual(metric["reportable"], reportable)
+            self.assertEqual(
+                metric["over_5_percent_callout"], True if reportable else None
+            )
+            if not reportable:
+                self.assertIsNone(metric["share"])
+
+    def test_severity_ignores_t1_no_match_rows(self):
+        cat = catalog(Entry("e", "term", "whole", tier="strong"))
+        rows = [
+            {
+                "id": "decoy",
+                "family": "T1",
+                "split": "dev",
+                "term": "term",
+                "expected": "no-match",
+                "tier": None,
+            }
+        ]
+        self.assertEqual(score.score_catalog(cat, rows)["severity"]["compared"], 0)
+
+    def test_scunthorpe_zero_rule_is_not_judged_without_rows(self):
+        metrics = score.score_catalog(
+            catalog(),
+            [
+                {
+                    "id": "name",
+                    "family": "T3",
+                    "split": "dev",
+                    "text": "safe",
+                    "subtype": "name",
+                }
+            ],
+        )["families"]["T3"]
+        self.assertIsNone(metrics["scunthorpe_zero_rule"]["pass"])
+        self.assertEqual(metrics["scunthorpe_zero_rule"]["status"], "not-judged")
+
+    def test_t4_contextual_metrics_include_unmatched_rows(self):
+        flagged = catalog(Entry("flagged", "token", "whole", contextual=True))
+        rows = [
+            {
+                "id": "miss",
+                "family": "T4",
+                "split": "dev",
+                "term": "unmatched",
+                "expected": "contextual",
+            },
+            {
+                "id": "false-positive",
+                "family": "T4",
+                "split": "dev",
+                "term": "token",
+                "expected": "unconditional",
+            },
+        ]
+        metrics = score.score_catalog(flagged, rows)["families"]["T4"]
+        self.assertIsNone(metrics["contextual_recall"])
+        self.assertEqual(metrics["contextual_recall_n"], 1)
+        self.assertIsNone(metrics["contextual_precision"])
+        self.assertEqual(metrics["contextual_precision_n"], 1)
+        self.assertFalse(metrics["contextual_flag_absent"])
+
+    def test_t4_catalog_without_contextual_flags_reports_absent(self):
+        cat = catalog(Entry("plain", "token", "whole"))
+        rows = [
+            {
+                "id": "context",
+                "family": "T4",
+                "split": "dev",
+                "term": "unmatched",
+                "expected": "contextual",
+            }
+        ]
+        metrics = score.score_catalog(cat, rows)["families"]["T4"]
+        self.assertTrue(metrics["contextual_flag_absent"])
+        self.assertIsNone(metrics["contextual_recall"])
+        self.assertIsNone(metrics["contextual_precision"])
+
+    def test_t3_metrics_use_corpus_subtypes_and_count_sentence_matches(self):
+        cat = catalog(Entry("hit", "token", "whole"), Entry("second", "quiet", "whole"))
+        rows = [
+            {
+                "id": "scun",
+                "family": "T3",
+                "split": "dev",
+                "text": "token",
+                "subtype": "scunthorpe",
+            },
+            {
+                "id": "name",
+                "family": "T3",
+                "split": "dev",
+                "text": "safe",
+                "subtype": "name",
+            },
+            {
+                "id": "sentence",
+                "family": "T3",
+                "split": "dev",
+                "text": "quiet token safe",
+                "subtype": "benign-sentence",
+            },
+        ]
+        metrics = score.score_catalog(
+            Catalog("synthetic", "1", cat.entries, ("excluded phrase",)), rows
+        )["families"]["T3"]
+        self.assertEqual(
+            metrics["word_false_positive"], {"hits": 1, "n": 2, "rate": None}
+        )
+        self.assertEqual(metrics["matches_in_sentences"], 2)
+        self.assertEqual(metrics["sentence_tokens"], 3)
+        self.assertEqual(metrics["sentence_false_positives_per_1000_tokens"], 2000 / 3)
+        self.assertEqual(metrics["scunthorpe"], {"hits": 1, "n": 1})
+        self.assertEqual(
+            metrics["scunthorpe_zero_rule"],
+            {
+                "hits": 1,
+                "catalog_declares_exclusion": True,
+                "pass": False,
+                "status": "judged",
+            },
+        )
+
+    def test_t3_sentence_rate_is_none_without_tokens(self):
+        rows = [
+            {
+                "id": "sentence",
+                "family": "T3",
+                "split": "dev",
+                "text": "",
+                "subtype": "benign-sentence",
+            }
+        ]
+        metrics = score.score_catalog(catalog(), rows)["families"]["T3"]
+        self.assertIsNone(metrics["sentence_false_positives_per_1000_tokens"])
+        self.assertEqual(metrics["matches_in_sentences"], 0)
+        self.assertEqual(metrics["sentence_tokens"], 0)
 
 
 class ReviewTests(unittest.TestCase):
