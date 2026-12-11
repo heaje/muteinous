@@ -108,6 +108,8 @@ class SteamProvider(InstallationProvider):
             if not context._valid_path(root):
                 state.issue("Steam root", "invalid library path")
                 continue
+            if not state.allows_location(root):
+                continue
             try:
                 root.stat()
             except FileNotFoundError, NotADirectoryError:
@@ -141,6 +143,8 @@ class SteamProvider(InstallationProvider):
                         Path(location)
                     ):
                         library = Path(location)
+                        if not state.allows_location(library):
+                            continue
                         libraries[_directory_key(library)] = library
                     else:
                         state.issue(manifest, "invalid Steam library path")

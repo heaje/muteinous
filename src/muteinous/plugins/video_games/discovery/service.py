@@ -42,7 +42,7 @@ def select_folder(
     path: Path, *, cancelled: Cancel = context._never_cancel
 ) -> DiscoveryResult:
     """Manual folder intake remains available without any launcher."""
-    state = context.DiscoveryContext(cancelled)
+    state = context.DiscoveryContext(cancelled, allow_network=True)
     state.add(path, path.name, "manual")
     context._check(cancelled)
     return DiscoveryResult(tuple(state.candidates), tuple(state.issues), False)

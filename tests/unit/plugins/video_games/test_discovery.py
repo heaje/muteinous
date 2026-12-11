@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import builtins
+import io
 import json
+import ntpath
 import os
 import stat
 import sys
@@ -542,6 +545,26 @@ def test_platform_neutral_discovery_uses_selected_providers(
 
 
 @pytest.mark.portable
+def test_discovery_defaults_to_refusing_network_locations(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    state = context.DiscoveryContext(lambda: False)
+    assert state.allow_network is False
+
+    observed: list[bool] = []
+
+    class ObserveNetworkPolicy(InstallationProvider):
+        def discover(self, state: context.DiscoveryContext) -> None:
+            observed.append(state.allow_network)
+
+    monkeypatch.setattr(
+        providers, "built_in_providers", lambda: (ObserveNetworkPolicy(),)
+    )
+    discovery.discover_installations()
+    assert observed == [False]
+
+
+@pytest.mark.portable
 def test_unsupported_platform_reports_discovery_unavailable(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -783,6 +806,709 @@ def test_traversal_and_invalid_encoding(tmp_path: Path) -> None:
     )
     assert not result.candidates
     assert len(result.issues) == 3
+
+
+@pytest.mark.portable
+def test_unc_classifier_is_portable() -> None:
+    assert context._is_unc(r"\\server\share\x")
+    assert context._is_unc("//server/share/x")
+    assert context._is_unc(r"\\?\GLOBALROOT\Device\Mup\srv\share")
+    assert context._is_unc("//?/GLOBALROOT/Device/Mup/srv/share")
+    assert not context._is_unc(r"\\.\C:\x")
+    assert not context._is_unc(r"\\?\C:\x")
+    assert not context._is_unc("//?/Z:/a")
+    assert not context._is_unc(r"\\?\Volume{x}\a")
+    assert context._is_unc(r"\\server\share\x")
+    assert not context._is_unc(r"C:\games")
+    assert not context._is_unc(r"\\?\Volume{x}\a")
+    assert not context._is_unc(r"\\?\C:\a")
+    assert not context._is_unc(r"\??\Volume{x}\a")
+
+
+@pytest.mark.portable
+def test_link_target_normalization_is_portable() -> None:
+    parent = Path(r"C:\games\link")
+    assert context._normalize_link_target(r"..\other", parent) == r"C:\games\other"
+    assert (
+        context._normalize_link_target(r"\\?\UNC\server\share\game", parent)
+        == r"\\server\share\game"
+    )
+    assert (
+        context._normalize_link_target(r"\??\UNC\srv\share\x", parent)
+        == r"\\srv\share\x"
+    )
+    assert context._normalize_link_target(r"\??\D:\a", parent) == r"D:\a"
+    assert context._normalize_link_target(r"\\?\C:\a", parent) == r"C:\a"
+    volume = context._normalize_link_target(r"\\?\Volume{x}\a", parent)
+    assert volume == r"\\?\Volume{x}\a"
+    assert context._normalize_link_target(r"\\.\Z:\a", parent) == r"Z:\a"
+    assert context._normalize_link_target(r"\??\Volume{xx}\a", parent) == (
+        r"\\?\Volume{xx}\a"
+    )
+    assert context._normalize_link_target("//?/Z:/a", parent) == r"Z:\a"
+    assert (
+        context._normalize_link_target("/??/UNC/srv/share/x", parent)
+        == r"\\srv\share\x"
+    )
+    assert (
+        context._normalize_link_target("//?/GLOBALROOT/Device/Mup/srv/share/x", parent)
+        == r"\\?\GLOBALROOT\Device\Mup\srv\share\x"
+    )
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows reparse points")
+def test_automatic_discovery_refuses_simulated_link_to_unc(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    link = tmp_path / "link"
+    candidate = link / "game"
+    candidate.mkdir(parents=True)
+    unc = r"\\synthetic.invalid\share\game"
+    original_lstat = os.lstat
+
+    def guarded_lstat(path: Any, *args: Any, **kwargs: Any) -> os.stat_result:
+        assert not str(path).startswith("\\\\"), f"filesystem access: {path}"
+        info = original_lstat(path, *args, **kwargs)
+        if Path(path) == link:
+            return cast(
+                os.stat_result,
+                SimpleNamespace(st_mode=info.st_mode, st_file_attributes=0x400),
+            )
+        return info
+
+    monkeypatch.setattr(os, "lstat", guarded_lstat)
+    monkeypatch.setattr(
+        context, "_link_target", lambda path: unc if path == link else None
+    )
+    original_stat = os.stat
+    original_scandir = os.scandir
+    original_realpath = os.path.realpath
+    original_builtin_open = builtins.open
+    original_io_open = io.open
+
+    def guard(value: Any) -> None:
+        assert not str(value).startswith("\\\\"), f"filesystem access: {value}"
+
+    def guarded_stat(path: Any, *args: Any, **kwargs: Any) -> os.stat_result:
+        guard(path)
+        return original_stat(path, *args, **kwargs)
+
+    def guarded_scandir(path: Any) -> Any:
+        guard(path)
+        return original_scandir(path)
+
+    def guarded_realpath(path: str | os.PathLike[str], *, strict: bool = False) -> str:
+        guard(path)
+        return original_realpath(path, strict=strict)
+
+    def guarded_builtin_open(file: Any, *args: Any, **kwargs: Any) -> Any:
+        guard(file)
+        return original_builtin_open(file, *args, **kwargs)
+
+    def guarded_io_open(file: Any, *args: Any, **kwargs: Any) -> Any:
+        guard(file)
+        return original_io_open(file, *args, **kwargs)
+
+    monkeypatch.setattr(os, "stat", guarded_stat)
+    monkeypatch.setattr(os, "scandir", guarded_scandir)
+    monkeypatch.setattr(os.path, "realpath", guarded_realpath)
+    monkeypatch.setattr(builtins, "open", guarded_builtin_open)
+    monkeypatch.setattr(io, "open", guarded_io_open)
+
+    result = _discover(gog=((str(candidate), "Synthetic"),))
+
+    assert not result.candidates
+    assert len(result.issues) == 1
+    assert "refused as a network location" in result.issues[0]
+    assert "use manual folder selection" in result.issues[0]
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows reparse points")
+@pytest.mark.parametrize(
+    "target",
+    (
+        "//?/Z:/a",
+        "/??/UNC/synthetic.invalid/share/x",
+        "//?/GLOBALROOT/Device/Mup/synthetic.invalid/share",
+    ),
+)
+def test_automatic_discovery_refuses_forward_slash_network_link_targets_before_io(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, target: str
+) -> None:
+    link = tmp_path / "link"
+    candidate = link / "game"
+    candidate.mkdir(parents=True)
+    original_lstat = os.lstat
+    original_stat = os.stat
+
+    def guard(path: Any) -> None:
+        normalized = str(path).replace("/", "\\").casefold()
+        assert not (
+            normalized.startswith("\\\\")
+            or normalized.startswith("\\??\\")
+            or normalized.startswith("\\\\?\\")
+            or normalized.startswith("z:\\")
+        ), f"network-target filesystem access: {path}"
+
+    def guarded_lstat(path: Any, *args: Any, **kwargs: Any) -> os.stat_result:
+        guard(path)
+        info = original_lstat(path, *args, **kwargs)
+        if Path(path) == link:
+            return cast(
+                os.stat_result,
+                SimpleNamespace(st_mode=info.st_mode, st_file_attributes=0x400),
+            )
+        return info
+
+    def guarded_stat(path: Any, *args: Any, **kwargs: Any) -> os.stat_result:
+        guard(path)
+        return original_stat(path, *args, **kwargs)
+
+    from muteinous.infrastructure.platform import windows_drives
+
+    monkeypatch.setattr(
+        windows_drives,
+        "is_network_drive",
+        lambda root: root == "Z:\\",
+    )
+    monkeypatch.setattr(os, "lstat", guarded_lstat)
+    monkeypatch.setattr(os, "stat", guarded_stat)
+    monkeypatch.setattr(
+        context,
+        "_link_target",
+        lambda path: target if path == link else None,
+    )
+
+    result = _discover(gog=((str(candidate), "Synthetic"),))
+
+    assert not result.candidates
+    assert len(result.issues) == 1
+    assert "refused as a network location" in result.issues[0]
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows reparse points")
+def test_device_namespace_mapped_drive_link_is_refused_before_io(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from muteinous.infrastructure.platform import windows_drives
+
+    link = tmp_path / "link"
+    candidate = link / "game"
+    candidate.mkdir(parents=True)
+    original_lstat = os.lstat
+    original_stat = os.stat
+
+    def guard(path: Any) -> None:
+        assert not str(path).startswith("\\\\.\\"), f"filesystem access: {path}"
+
+    def guarded_lstat(path: Any, *args: Any, **kwargs: Any) -> os.stat_result:
+        guard(path)
+        info = original_lstat(path, *args, **kwargs)
+        if Path(path) == link:
+            return cast(
+                os.stat_result,
+                SimpleNamespace(st_mode=info.st_mode, st_file_attributes=0x400),
+            )
+        return info
+
+    def guarded_stat(path: Any, *args: Any, **kwargs: Any) -> os.stat_result:
+        guard(path)
+        return original_stat(path, *args, **kwargs)
+
+    monkeypatch.setattr(os, "lstat", guarded_lstat)
+    monkeypatch.setattr(os, "stat", guarded_stat)
+    monkeypatch.setattr(windows_drives, "is_network_drive", lambda root: root == "Z:\\")
+    monkeypatch.setattr(
+        context,
+        "_link_target",
+        lambda path: r"\\.\Z:\games" if path == link else None,
+    )
+
+    result = _discover(gog=((str(candidate), "Synthetic"),))
+
+    assert not result.candidates
+    assert len(result.issues) == 1
+    assert "refused as a network location" in result.issues[0]
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows reparse points")
+def test_link_to_network_drive_is_refused_but_local_target_is_allowed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from muteinous.infrastructure.platform import windows_drives
+
+    link = tmp_path / "link"
+    candidate = link / "game"
+    candidate.mkdir(parents=True)
+    local_target = tmp_path / "local-target"
+    (local_target / "game").mkdir(parents=True)
+    original_lstat = os.lstat
+
+    def guarded_lstat(path: Any, *args: Any, **kwargs: Any) -> os.stat_result:
+        info = original_lstat(path, *args, **kwargs)
+        if Path(path) == link:
+            return cast(
+                os.stat_result,
+                SimpleNamespace(st_mode=info.st_mode, st_file_attributes=0x400),
+            )
+        return info
+
+    monkeypatch.setattr(os, "lstat", guarded_lstat)
+    monkeypatch.setattr(
+        context,
+        "_link_target",
+        lambda path: r"Z:\games" if path == link else None,
+    )
+    monkeypatch.setattr(windows_drives, "is_network_drive", lambda root: root == "Z:\\")
+
+    refused = _discover(gog=((str(candidate), "Synthetic"),))
+    assert not refused.candidates
+    assert len(refused.issues) == 1
+    assert "refused as a network location" in refused.issues[0]
+
+    monkeypatch.setattr(
+        context,
+        "_link_target",
+        lambda path: str(local_target) if path == link else None,
+    )
+    allowed = _discover(gog=((str(candidate), "Synthetic"),))
+    assert [item.availability for item in allowed.candidates] == ["available"]
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows reparse points")
+def test_link_redirect_chain_is_bounded(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    link = tmp_path / "link"
+    candidate = link / "game"
+    candidate.mkdir(parents=True)
+    original_lstat = os.lstat
+
+    def lstat_with_links(path: Any, *args: Any, **kwargs: Any) -> os.stat_result:
+        if Path(path).name.startswith("redirect-"):
+            return cast(
+                os.stat_result,
+                SimpleNamespace(st_mode=stat.S_IFDIR, st_file_attributes=0x400),
+            )
+        info = original_lstat(path, *args, **kwargs)
+        if Path(path) == link:
+            return cast(
+                os.stat_result,
+                SimpleNamespace(st_mode=info.st_mode, st_file_attributes=0x400),
+            )
+        return info
+
+    def next_link(path: Path) -> str | None:
+        if path == link:
+            return str(tmp_path / "redirect-0")
+        name = path.name
+        if name.startswith("redirect-"):
+            return str(tmp_path / f"redirect-{int(name.removeprefix('redirect-')) + 1}")
+        return None
+
+    monkeypatch.setattr(os, "lstat", lstat_with_links)
+    monkeypatch.setattr(context, "_link_target", next_link)
+
+    result = _discover(gog=((str(candidate), "Synthetic"),))
+
+    assert not result.candidates
+    assert len(result.issues) == 1
+    assert "too many links" in result.issues[0]
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows reparse points")
+def test_drive_form_link_redirect_rechecks_second_hop_before_network_io(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    link = tmp_path / "link"
+    candidate = link / "one" / "two" / "game"
+    candidate.mkdir(parents=True)
+    second_link = Path(r"D:\synthetic\root\one")
+    unc = r"\\synthetic.invalid\share\x"
+    original_lstat = os.lstat
+
+    def guarded_lstat(path: Any, *args: Any, **kwargs: Any) -> os.stat_result:
+        assert not str(path).startswith("\\\\"), f"filesystem access: {path}"
+        if Path(path) == link or Path(path) == second_link:
+            return cast(
+                os.stat_result,
+                SimpleNamespace(st_mode=stat.S_IFDIR, st_file_attributes=0x400),
+            )
+        if str(path).startswith(r"D:\synthetic"):
+            return cast(
+                os.stat_result,
+                SimpleNamespace(st_mode=stat.S_IFDIR, st_file_attributes=0),
+            )
+        return original_lstat(path, *args, **kwargs)
+
+    from muteinous.infrastructure.platform import windows_drives
+
+    monkeypatch.setattr(windows_drives, "is_network_drive", lambda root: False)
+    monkeypatch.setattr(os, "lstat", guarded_lstat)
+
+    def target(path: Path) -> str | None:
+        if path == link:
+            return r"\??\D:\synthetic\root"
+        if path == second_link:
+            return unc
+        return None
+
+    monkeypatch.setattr(context, "_link_target", target)
+    result = _discover(gog=((str(candidate), "Synthetic"),))
+
+    assert not result.candidates
+    assert len(result.issues) == 1
+    assert "refused as a network location" in result.issues[0]
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows reparse points")
+def test_unreadable_ancestor_link_does_not_hide_deeper_network_link(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ancestor = tmp_path / "ancestor"
+    deeper = ancestor / "deeper"
+    candidate = deeper / "game"
+    candidate.mkdir(parents=True)
+    original_lstat = os.lstat
+
+    def lstat_with_link(path: Any, *args: Any, **kwargs: Any) -> os.stat_result:
+        if Path(path) in (ancestor, deeper):
+            info = original_lstat(path, *args, **kwargs)
+            return cast(
+                os.stat_result,
+                SimpleNamespace(st_mode=info.st_mode, st_file_attributes=0x400),
+            )
+        return original_lstat(path, *args, **kwargs)
+
+    monkeypatch.setattr(os, "lstat", lstat_with_link)
+    monkeypatch.setattr(
+        context,
+        "_link_target",
+        lambda path: (
+            None
+            if path == ancestor
+            else r"\\synthetic.invalid\share\x"
+            if path == deeper
+            else None
+        ),
+    )
+    result = _discover(gog=((str(candidate), "Synthetic"),))
+
+    assert not result.candidates
+    assert len(result.issues) == 1
+    assert "refused as a network location" in result.issues[0]
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows reparse points")
+def test_ancestor_lstat_error_refuses_without_traversing_deeper(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ancestor = tmp_path / "ancestor"
+    deeper = ancestor / "deeper"
+    candidate = deeper / "game"
+    candidate.mkdir(parents=True)
+    original_lstat = os.lstat
+    traversed_below_ancestor: list[Path] = []
+
+    def lstat_with_error_and_link(
+        path: Any, *args: Any, **kwargs: Any
+    ) -> os.stat_result:
+        checked = Path(path)
+        if checked == ancestor:
+            raise PermissionError("synthetic inaccessible ancestor")
+        if checked.is_relative_to(ancestor):
+            traversed_below_ancestor.append(checked)
+        if checked == deeper:
+            info = original_lstat(path, *args, **kwargs)
+            return cast(
+                os.stat_result,
+                SimpleNamespace(st_mode=info.st_mode, st_file_attributes=0x400),
+            )
+        return original_lstat(path, *args, **kwargs)
+
+    monkeypatch.setattr(os, "lstat", lstat_with_error_and_link)
+    monkeypatch.setattr(
+        context,
+        "_link_target",
+        lambda path: r"\\synthetic.invalid\share\x" if path == deeper else None,
+    )
+    result = _discover(gog=((str(candidate), "Synthetic"),))
+
+    assert not result.candidates
+    assert len(result.issues) == 1
+    assert "could not safely inspect" in result.issues[0]
+    assert "inaccessible ancestor" in result.issues[0]
+    assert traversed_below_ancestor == []
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows reparse points")
+@pytest.mark.parametrize(
+    ("extended_target", "walked_target"),
+    (
+        (r"\\?\Volume{x}\root", r"\\?\Volume{x}\root"),
+        (r"\\?\C:\root", r"C:\root"),
+    ),
+)
+def test_local_extended_target_and_deeper_relative_link_are_allowed(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    extended_target: str,
+    walked_target: str,
+) -> None:
+    link = tmp_path / "link"
+    deeper = link / "one"
+    candidate = deeper / "two" / "game"
+    candidate.mkdir(parents=True)
+    original_lstat = os.lstat
+    deeper_prefix = ntpath.join(walked_target, "one")
+    reached_deeper: list[Path] = []
+
+    def lstat_with_links(path: Any, *args: Any, **kwargs: Any) -> os.stat_result:
+        value = str(path)
+        if Path(path) == link or value == deeper_prefix:
+            return cast(
+                os.stat_result,
+                SimpleNamespace(st_mode=stat.S_IFDIR, st_file_attributes=0x400),
+            )
+        if value.startswith("\\\\?\\") or value.startswith("C:\\root"):
+            return cast(
+                os.stat_result,
+                SimpleNamespace(st_mode=stat.S_IFDIR, st_file_attributes=0),
+            )
+        return original_lstat(path, *args, **kwargs)
+
+    monkeypatch.setattr(os, "lstat", lstat_with_links)
+
+    def link_target(path: Path) -> str | None:
+        if path == link:
+            return extended_target
+        if str(path) == deeper_prefix:
+            reached_deeper.append(path)
+            return r"relative\child"
+        return None
+
+    monkeypatch.setattr(context, "_link_target", link_target)
+    result = _discover(gog=((str(candidate), "Synthetic"),))
+
+    assert [item.availability for item in result.candidates] == ["available"]
+    assert not result.issues
+    assert reached_deeper == [Path(deeper_prefix)]
+
+
+@pytest.mark.portable
+@pytest.mark.parametrize("drive", ("C:", "Z:"))
+def test_root_relative_link_target_uses_parent_drive(drive: str) -> None:
+    parent = Path(f"{drive}\\games\\link")
+
+    assert context._normalize_link_target(r"\games\x", parent) == (f"{drive}\\games\\x")
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows reparse points")
+def test_redirect_preserves_two_component_remainder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    link = tmp_path / "link"
+    candidate = link / "one" / "two" / "game"
+    candidate.mkdir(parents=True)
+    target = tmp_path / "redirect-target"
+    second_link = target / "one"
+    (second_link / "two").mkdir(parents=True)
+    original_lstat = os.lstat
+
+    def guarded_lstat(path: Any, *args: Any, **kwargs: Any) -> os.stat_result:
+        assert not str(path).startswith("\\\\"), f"filesystem access: {path}"
+        if Path(path) in (link, second_link):
+            info = original_lstat(path, *args, **kwargs)
+            return cast(
+                os.stat_result,
+                SimpleNamespace(st_mode=info.st_mode, st_file_attributes=0x400),
+            )
+        return original_lstat(path, *args, **kwargs)
+
+    monkeypatch.setattr(os, "lstat", guarded_lstat)
+    monkeypatch.setattr(
+        context,
+        "_link_target",
+        lambda path: (
+            str(target)
+            if path == link
+            else r"\\synthetic.invalid\share\x"
+            if path == second_link
+            else None
+        ),
+    )
+    result = _discover(gog=((str(candidate), "Synthetic"),))
+
+    assert not result.candidates
+    assert len(result.issues) == 1
+    assert "refused as a network location" in result.issues[0]
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows manual selection")
+def test_manual_selection_does_not_walk_simulated_link(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    link = tmp_path / "link"
+    link.mkdir()
+    original_lstat = os.lstat
+
+    def lstat_as_reparse(path: Any, *args: Any, **kwargs: Any) -> os.stat_result:
+        info = original_lstat(path, *args, **kwargs)
+        if Path(path) == link:
+            return cast(
+                os.stat_result,
+                SimpleNamespace(st_mode=info.st_mode, st_file_attributes=0x400),
+            )
+        return info
+
+    monkeypatch.setattr(os, "lstat", lstat_as_reparse)
+
+    def forbidden_link_target(path: Path) -> str:
+        raise AssertionError(f"unexpected link walk: {path}")
+
+    monkeypatch.setattr(context, "_link_target", forbidden_link_target)
+
+    result = discovery.select_folder(link)
+
+    assert result.candidates[0].availability == "available"
+    assert not result.issues
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows drive API")
+def test_mapped_network_drive_is_refused_before_candidate_io(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from muteinous.infrastructure.platform import windows_drives
+
+    game = tmp_path / "game"
+    game.mkdir()
+    roots: list[str] = []
+
+    def remote(root: str) -> bool:
+        roots.append(root)
+        return True
+
+    monkeypatch.setattr(windows_drives, "is_network_drive", remote)
+    refused = _discover(gog=((str(game), "GOG"),))
+    assert not refused.candidates
+    assert len(refused.issues) == 1
+    assert roots == [game.drive + "\\"]
+
+    monkeypatch.setattr(windows_drives, "is_network_drive", lambda root: False)
+    allowed = _discover(gog=((str(game), "GOG"),))
+    assert [candidate.path for candidate in allowed.candidates] == [game]
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows UNC paths")
+def test_manual_selection_allows_unc_without_network_access(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    path = Path(r"\\synthetic.invalid\share\game")
+    monkeypatch.setattr(
+        context,
+        "_candidate",
+        lambda selected, name, source: (
+            discovery.Candidate(selected, name, (source,), "missing"),
+            None,
+        ),
+    )
+
+    result = discovery.select_folder(path)
+
+    assert result.candidates == (
+        discovery.Candidate(path, "game", ("manual",), "missing"),
+    )
+    assert not result.issues
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows network locations")
+@pytest.mark.parametrize(
+    "source",
+    (
+        "gog",
+        "epic-manifest",
+        "epic-log",
+        "steam-library",
+        "steam-root",
+        "epic-data",
+        "programdata",
+    ),
+)
+def test_automatic_discovery_refuses_unc_without_filesystem_access(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, source: str
+) -> None:
+    unc = r"\\synthetic.invalid\share\game"
+    local = tmp_path / "metadata"
+    local.mkdir()
+    provider: InstallationProvider
+    if source == "gog":
+        provider = GOGProvider(lambda state: ((unc, "GOG"),))
+    elif source == "epic-manifest":
+        _epic_manifest(local, Path(unc))
+        provider = EpicProvider(lambda state: local)
+    elif source == "epic-log":
+        (local / "installations.jsonl").write_text(
+            json.dumps({"installationId": "x", "dir": unc, "complete": True}),
+            encoding="utf-8",
+        )
+        provider = EpicProvider(data_folders=lambda state: (local,))
+    elif source == "steam-library":
+        (local / "steamapps").mkdir()
+        (local / "config").mkdir()
+        (local / "config/libraryfolders.vdf").write_text(
+            f'"libraryfolders" {{ "1" "{_vdf_path(Path(unc))}" }}',
+            encoding="utf-8",
+        )
+        provider = SteamProvider(lambda state: (local,))
+    elif source == "steam-root":
+        provider = SteamProvider(lambda state: (Path(unc),))
+    elif source == "programdata":
+        monkeypatch.setenv("ProgramData", r"\\synthetic.invalid\share\data")
+        monkeypatch.setattr(epic, "_windows_registry_values", lambda state: iter(()))
+        provider = EpicProvider()
+    else:
+        provider = EpicProvider(data_folders=lambda state: (Path(unc),))
+
+    def check_path(value: object) -> None:
+        assert not str(value).startswith("\\\\"), f"filesystem access: {value}"
+
+    for name in ("stat", "lstat", "scandir"):
+        original = getattr(os, name)
+
+        def guarded(
+            value: object,
+            *args: Any,
+            _original: Any = original,
+            **kwargs: Any,
+        ) -> Any:
+            check_path(value)
+            return _original(value, *args, **kwargs)
+
+        monkeypatch.setattr(os, name, guarded)
+    original_realpath = os.path.realpath
+
+    def guarded_realpath(value: str | os.PathLike[str], *, strict: bool = False) -> str:
+        check_path(value)
+        return original_realpath(value, strict=strict)
+
+    monkeypatch.setattr(os.path, "realpath", guarded_realpath)
+    original_builtin_open = builtins.open
+    original_io_open = io.open
+
+    def guarded_builtin_open(file: Any, *args: Any, **kwargs: Any) -> Any:
+        check_path(file)
+        return original_builtin_open(file, *args, **kwargs)
+
+    def guarded_io_open(file: Any, *args: Any, **kwargs: Any) -> Any:
+        check_path(file)
+        return original_io_open(file, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "open", guarded_builtin_open)
+    monkeypatch.setattr(io, "open", guarded_io_open)
+    result = service._discover(context.DiscoveryContext(lambda: False), (provider,))
+    assert not result.candidates
+    assert len(result.issues) == 1
+    assert "refused as a network location" in result.issues[0]
 
 
 @pytest.mark.portable

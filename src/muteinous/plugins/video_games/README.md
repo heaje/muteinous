@@ -13,7 +13,7 @@ Today, this package implements installation discovery, a small optional file-for
 | GOG | Implemented | Not yet | Not yet |
 | Manually selected folder | Implemented | Implemented | Implemented |
 
-The table describes implemented discovery methods, not verified game compatibility. Automatic discovery has simulated-launcher coverage. During [#79's limited real Windows validation](../../../../docs/wav-scanning.md#real-installation-validation-2026-11-30-local-only), discovery matched four maintainer-confirmed original roots in one Steam library to launcher records (0.02 s). A later read-only validation on one Windows machine (2026-12-09, [#103 evidence](https://github.com/heaje/muteinous/issues/103#issuecomment-7574858101)) found Steam (43), GOG (2) and, after the current-launcher support in [#137](https://github.com/heaje/muteinous/issues/137), Epic (2) candidates from actual registry and launcher records with no issues. Other machines, launcher versions and layouts remain unverified; UNC and network-path handling is tracked in [#139](https://github.com/heaje/muteinous/issues/139).
+The table describes implemented discovery methods, not verified game compatibility. Automatic discovery has simulated-launcher coverage. During [#79's limited real Windows validation](../../../../docs/wav-scanning.md#real-installation-validation-2026-11-30-local-only), discovery matched four maintainer-confirmed original roots in one Steam library to launcher records (0.02 s). A later read-only validation on one Windows machine (2026-12-09, [#103 evidence](https://github.com/heaje/muteinous/issues/103#issuecomment-7574858101)) found Steam (43), GOG (2) and, after the current-launcher support in [#137](https://github.com/heaje/muteinous/issues/137), Epic (2) candidates from actual registry and launcher records with no issues. Other machines, launcher versions and layouts remain unverified. Automatic discovery refuses UNC paths and mapped network drives under [#139](https://github.com/heaje/muteinous/issues/139); manual selection remains available.
 
 Manual folder selection works without a launcher, so users can locate games that automatic discovery misses.
 
@@ -21,14 +21,14 @@ Manual folder selection works without a launcher, so users can locate games that
 
 1. Ask each built-in store provider for installation locations using the current operating system's launcher information.
 2. Check the reported directories and collect their names, locations and sources.
-3. Combine installation candidates when their resolved directories match. Steam library folders are also matched by resolved directory, so different spellings of the same library are recognized as one. If a folder cannot be resolved, compare its recorded spelling exactly, without case folding; an unresolvable stale entry stays a separate candidate.
+3. Refuse UNC paths, mapped network drives and candidate paths whose links target network locations, then combine remaining installation candidates when their resolved directories match. Link targets are read without following links and checked before walking farther. Steam library folders are also matched by resolved directory, so different spellings of the same library are recognized as one. If a folder cannot be resolved, compare its recorded spelling exactly, without case folding; an unresolvable stale entry stays a separate candidate.
 4. Return the candidates along with any problems encountered.
 
-A **candidate** is a possible game installation. An available candidate has an existing directory; it is not necessarily complete, playable or compatible with Muteinous. A recorded installation folder that is missing or inaccessible is still returned as a candidate with `missing` or `inaccessible` availability, rather than being silently discarded or turned into an issue.
+A **candidate** is a possible game installation. An available candidate has an existing directory; it is not necessarily complete, playable or compatible with Muteinous. A recorded installation folder that is missing or inaccessible may be returned as a candidate with `missing` or `inaccessible` availability. However, automatic discovery reports an issue and omits the candidate if it cannot safely inspect a path component before resolving the folder.
 
 Not having a launcher installed is normal for supported (currently Windows) automatic sources and does not add a discovery issue. For example, an absent Epic Manifests directory, GOG registry key, or Steam root or library list produces no issue. A stale Steam registry value pointing to a missing root is treated the same way. On a platform where a store's automatic discovery is not implemented, that store reports a single “unavailable” issue; manual folder selection still works.
 
-An issue means discovery found launcher data that needs attention: unreadable or malformed metadata, invalid paths, or oversized values. This includes a Steam library listed in Steam's library list whose folder is gone (for example, on an unplugged drive). An Epic installation marked incomplete by its launcher is also reported.
+An issue means discovery found launcher data that needs attention: unreadable or malformed metadata, invalid paths, oversized values, or a refused network location. This includes a Steam library listed in Steam's library list whose folder is gone (for example, on an unplugged local drive). An Epic installation marked incomplete by its launcher is also reported.
 
 Discovery reads launcher information, not game content. It does not start the launcher or change any files. A separate, explicit user action is needed for scanning; it is documented in [installation scanning](../../../../docs/scanning.md).
 
@@ -92,7 +92,7 @@ A result's `issues` describes problems encountered. A true `truncated` flag indi
 | [`discovery/probe.py`](discovery/probe.py) | Performs the optional, store-independent file check. |
 | [`discovery/_registry.py`](discovery/_registry.py) | Tracks registry reads against the discovery operation's limits. |
 
-Two reusable modules live outside the plugin: [`environment.py`](../../infrastructure/platform/environment.py) identifies the current OS, and [`windows_registry.py`](../../infrastructure/platform/windows_registry.py) reads bounded text values from the Windows Registry. The latter is imported only on Windows by the discovery adapter.
+Two reusable modules live outside the plugin: [`environment.py`](../../infrastructure/platform/environment.py) identifies the current OS, [`windows_registry.py`](../../infrastructure/platform/windows_registry.py) reads bounded text values from the Windows Registry, and [`windows_drives.py`](../../infrastructure/platform/windows_drives.py) identifies mapped network drives. Windows-only adapters are imported only on Windows by discovery.
 
 ### Adding another store
 
@@ -106,7 +106,7 @@ Providers can accept alternate metadata sources for testing. Split platform-spec
 
 ## Safety and responsiveness
 
-Finding games should be inexpensive and should leave the original installation untouched. Neither discovery nor the probe writes to games or launcher metadata, hashes or decodes game content, or runs speech recognition.
+Finding games should be inexpensive and should leave the original installation untouched. Neither discovery nor the probe writes to games or launcher metadata, hashes or decodes game content, or runs speech recognition. Automatic launcher-derived discovery refuses UNC and mapped network locations before filesystem probes, including best-effort checks of link targets along candidate paths; users may still manually select a network folder. On one machine, read-only verification on 2026-12-10 found mapped Z: reported DRIVE_REMOTE (4) and fixed C: reported 3. The maintainer mapped Z:; network traffic was not captured, so this is not proof of no server contact.
 
 The following are provisional limits, chosen to keep browsing lightweight rather than to define game compatibility. They will be revisited using measurements from real installations.
 
@@ -128,6 +128,8 @@ The two discovery entry points, `discover_installations()` and `select_folder()`
 ## Known limitations
 
 - Nonstandard launcher locations may be missed, including Epic's relocated PCB-mode metadata.
+- Link-target checks are best-effort and do not eliminate check/open races; Linux/macOS network mounts are not detected, and automatic discovery is not implemented on those platforms.
+- Unreadable reparse points, such as cloud-file placeholders, are not classified as links.
 - The file checks do not guarantee protection against every ancestor link or a file changing between inspection and opening. Operating-system read-ahead is outside the application's byte limits.
 - Broader real launcher integration, probe coverage and responsiveness still need verification beyond #79's limited Windows Steam evidence.
 - Native Linux and macOS launcher discovery and definitive game compatibility checks are future work. Explicit installation scanning (currently standalone AST and PCM WAV) is documented in [installation scanning](../../../../docs/scanning.md); local real WAV scans and CPU speech runs provide limited evidence, not broad game coverage or human-verified recognition/timing; see [#103](https://github.com/heaje/muteinous/issues/103) and [#104](https://github.com/heaje/muteinous/issues/104). The browsing limits above do not apply to separately requested scanning.
@@ -136,7 +138,7 @@ The two discovery entry points, `discover_installations()` and `select_folder()`
 
 The [discovery tests](../../../../tests/unit/plugins/video_games/test_discovery.py) create small synthetic launcher records and game directories instead of relying on actual games. They cover parsing, path checks, duplicate candidates, cancellation, read-only behavior, limits and probing.
 
-Windows tests simulate registry views and the responses of the native Windows Registry API, including Steam's conventional Program Files fallback. The bounded reader is tested with in-memory data, including missing, oversized and malformed values. Tests must never create, modify or delete actual Windows Registry keys or values, even temporarily.
+Windows tests simulate registry views, drive-type responses and the responses of the native Windows Registry API, including Steam's conventional Program Files fallback. UNC and mapped-drive refusal is tested without accessing network locations. The bounded reader is tested with in-memory data, including missing, oversized and malformed values. Tests must never create, modify or delete actual Windows Registry keys or values, even temporarily.
 
 From the repository root, after following the [development setup](../../../../docs/development.md):
 
