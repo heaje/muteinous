@@ -1,8 +1,8 @@
 # Aligner replacement research - Issue #116
 
-> **2026-12-08:** The CPU-only decision supersedes the GPU recognizer, Whisper and Vulkan requirements below; they are historical ([Amendment](architecture/decisions.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu)).
+> **2026-12-08:** The CPU-only decision supersedes the GPU recognizer, Whisper and Vulkan requirements below; they are historical ([Amendment](architecture/decisions-amendments-december.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu)).
 
-> **Later decision (2026-12-07):** This is the retained #116 research evidence. The completed maintainer interview supersedes conflicting plan/status statements; see the [current adoption plan](aligner-adoption-proposal.md) and [canonical amendment](architecture/decisions.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120). Research/verification first, no implementation or admission; #104 required, strict boundary policy and retirement on successful adoption approved as design. No new evidence is claimed here.
+> **Later decision (2026-12-07):** This is the retained #116 research evidence. The completed maintainer interview supersedes conflicting plan/status statements; see the [current adoption plan](aligner-adoption-proposal.md) and [canonical amendment](architecture/decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120). Research/verification first, no implementation or admission; #104 required, strict boundary policy and retirement on successful adoption approved as design. No new evidence is claimed here.
 
 ## 1. Status and scope
 
@@ -317,7 +317,7 @@ exempt from the length rule; only two profanity targets were available.
 Selection required at least 250 ms of baseline span, except profanity targets
 needed only 150 ms. These thresholds slightly favored the baseline.
 Each aligner's exact span was replaced by a beep or silence. No
-[D34](architecture/decisions.md#d34--user-configurable-beforeafter-censorship-safety-margins)
+[D34](architecture/decisions-audio-editing.md#d34--user-configurable-beforeafter-censorship-safety-margins)
 safety margins were used. The three versions were current wav2vec2, raw NeMo INT8,
 and a research-only NeMo INT8 trial with a 104 ms end extension capped at the
 next word's start; the trial is not in production source.
@@ -359,9 +359,9 @@ than raw NeMo: NeMo left most of the word on 13 lines, while the current
 aligner did so on none. The end extension helped NeMo (better on eight lines
 and worse on none compared with raw NeMo), but did not close the gap with the
 current aligner. This agrees with the hand marks in section 5H. No
-[D34](architecture/decisions.md#d34--user-configurable-beforeafter-censorship-safety-margins)
+[D34](architecture/decisions-audio-editing.md#d34--user-configurable-beforeafter-censorship-safety-margins)
 safety margins were used, so this does not test the product behavior as
-designed. [D35](architecture/decisions.md#d35--limit-audio-censorship-safety-margins-to-segment-boundaries)
+designed. [D35](architecture/decisions-audio-editing.md#d35--limit-audio-censorship-safety-margins-to-segment-boundaries)
 limits margins at segment boundaries. Neighbor-word damage was rare with bare
 spans; damage after applying margins remains unmeasured. The comparison is
 limited and is not the hand-marked reference required before switching;
@@ -522,7 +522,7 @@ from earlier data limit the result.
   CPU/GPU agreement not applicable to the aligner, not waived. The production
   construction check must reject non-CPU placement with `PlacementError` on
   AMD, Intel, and NVIDIA machines (the vendor-specific wording is historical).
-  The subsequent [CPU-only amendment](architecture/decisions.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu) supersedes the GPU recognizer and #78 vendor qualification; retain the CPU placement/refusal safeguard. Memory and speed are measurements
+  The subsequent [CPU-only amendment](architecture/decisions-amendments-december.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu) supersedes the GPU recognizer and #78 vendor qualification; retain the CPU placement/refusal safeguard. Memory and speed are measurements
   in section 5, not cross-platform guarantees.
 - **Invented names:** Both NeMo variants and baseline timed all synthetic
   invented names. MFA withheld all such timings because its lexicon maps
@@ -567,7 +567,7 @@ from earlier data limit the result.
    manifest's `int8` label for the FP32 baseline file together with the
    replacement signature change, so those two changes cause one invalidation.
    Its coordination with #82 `PREPARATION_IDENTITY` was superseded by the
-   [later amendment](architecture/decisions.md#amendment-2026-12-06-speech-analysis-worker-cap-performance-settings-and-resampler-activation):
+   [later amendment](architecture/decisions-amendments-december.md#amendment-2026-12-06-speech-analysis-worker-cap-performance-settings-and-resampler-activation):
    preparation version 2 shipped in PR #119, and the maintainer accepts that a
    replacement invalidates results again. Both replacement-related changes
    remain for a separately approved adoption step; this research changes
@@ -663,7 +663,7 @@ Research was done against base
 rebased onto main at `f12aeae`, including [#118](https://github.com/heaje/muteinous/pull/118)
 and [#119](https://github.com/heaje/muteinous/pull/119). Measurements were not
 rerun after the rebase; they used audio preparation version 1, which PR #119
-replaced with version 2. As the [2026-12-06 amendment](architecture/decisions.md#amendment-2026-12-06-speech-analysis-worker-cap-performance-settings-and-resampler-activation)
+replaced with version 2. As the [2026-12-06 amendment](architecture/decisions-amendments-december.md#amendment-2026-12-06-speech-analysis-worker-cap-performance-settings-and-resampler-activation)
 records, tested outputs were bit-identical at 48, 24 and 16 kHz (16 kHz
 evidence is synthetic noise only); at 44.1 and 22.05 kHz the maximum observed
 float32 difference was 1.49e-8. See [PR #117](https://github.com/heaje/muteinous/pull/117).

@@ -1,6 +1,6 @@
 # Context-model evaluation results
 
-> **2026-12-08:** context judgment is planned for CPU execution only ([decision](architecture/decisions.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu)). GPU material here is historical.
+> **2026-12-08:** context judgment is planned for CPU execution only ([decision](architecture/decisions-amendments-december.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu)). GPU material here is historical.
 
 Status: completed research measurement for Issue #93, including the Wave 2 addendum and an aggregate-only real-dialogue spot check. Phi-4-mini plain ORT with prefix reuse is the recommended starting point for a separate adoption decision; this report does not adopt a model or approve production integration.
 

@@ -1,6 +1,6 @@
 # Native AST format — Issue #53
 
-This AST format slice follows the [approved decisions](architecture/decisions.md#approved-issue-53-implementation-decisions-2026-11-29). The [installation scanning guide](scanning.md) describes the scheduled scan, provisional namespace and results.
+This AST format slice follows the [approved decisions](architecture/decisions-amendments-m1-m2.md#approved-issue-53-implementation-decisions-2026-11-29). The [installation scanning guide](scanning.md) describes the scheduled scan, provisional namespace and results.
 
 ## Supported native structure
 
