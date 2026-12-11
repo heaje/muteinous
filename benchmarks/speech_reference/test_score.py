@@ -564,6 +564,41 @@ class ScoreContracts(unittest.TestCase):
             {"not-assessed": 1, "speech-recognized": 1, "failed": 1},
         )
 
+    def test_reference_aligned_exclusions_remain_in_duration_coverage_only(self):
+        annotations = {
+            "c0001": self.annotation("c0001", [self.word("long")]),
+            "c0002": self.annotation("c0002", [self.word("short")]),
+        }
+        not_assessed = self.hypothesis(
+            "c0001",
+            [],
+            assessment="not-assessed",
+            mode="reference-aligned",
+            duration=121,
+        )
+        not_assessed["alignment_seconds"] = None
+        failed = self.hypothesis(
+            "c0002", [], assessment="failed", mode="reference-aligned", duration=0.5
+        )
+        failed["alignment_seconds"] = None
+        result = self.run_score(
+            annotations,
+            [not_assessed, failed],
+            clips=[self.manifest_clip("c0001", 121), self.manifest_clip("c0002", 0.5)],
+        )
+
+        self.assertEqual(result["counts"]["over_120_s"], 1)
+        self.assertEqual(result["counts"]["over_120_s_not_assessed"], 1)
+        self.assertEqual(result["counts"]["under_1_s"], 1)
+        self.assertEqual(result["metrics"]["wer"]["reference_words"], 0)
+        self.assertNotIn("reference-aligned", result["metrics"]["timing"])
+        resources = result["metrics"]["resources"]
+        self.assertEqual(resources["rtf"]["overall"]["max"], 1)
+        self.assertAlmostEqual(
+            resources["recognition_rtf_median"], (0.2 / 121 + 0.2 / 0.5) / 2
+        )
+        self.assertIsNone(resources["alignment_rtf_median"])
+
     def test_empty_timing_section_reports_no_human_reference(self):
         result = self.run_score({}, [])
         self.assertEqual(

@@ -4,7 +4,12 @@ Local tools for Issue #104; application code must not import this directory.
 All audio, manifests, annotations, transcripts, hypotheses, and per-clip outputs
 must stay outside the repository. Only maintainer-approved aggregates may be
 published. The sampler, annotation page, hypothesis runner, and scorer have been
-run once on a private pilot; its aggregates are unpublished.
+run once on a private pilot; its aggregates are unpublished. Two private
+listening pilot sets were prepared and judged; their aggregate summaries remain
+private and unpublished. Review found an inverted pre-cut fade in generated
+pilot cuts, capable of producing clicks and potentially affecting judgments.
+The code fix was reviewed, but impact on existing judgments is unknown; they
+remain provisional and have not been rerun.
 
 The workflow below assumes private directories outside the repository and
 already-installed models. Replace `<private-root>` and other placeholders with
@@ -159,7 +164,9 @@ Judge the prepared items in the localhost-only browser page. It is not blind to
 model output. For each target, judge whether any of the target word remains
 audible (`none`, `start`, `end`, `both`, `most`) and whether neighboring words
 were damaged (`no`, `before`, `after`, `both`). Judgments are saved under
-`<items-dir>\judgments\<item>.json`.
+`<items-dir>\judgments\<item>.json`. The page labels the target word and offers
+separate **Play cut version** and **Play original** buttons; each plays once,
+and Space replays the last version.
 
 ```powershell
 .venv\Scripts\python.exe benchmarks\speech_reference\judge.py --items-dir <private-root>\pilot\asr\cuts
@@ -231,7 +238,7 @@ This is a single-annotator protocol with no retest. Optional manually entered
 word times, if collected, are report-only and provisional; listening judgments
 are also from one annotator. SAPI fixtures are not human reference.
 
-Run the 62 harness unit tests with:
+Run the 64 harness unit tests with:
 
 ```powershell
 .venv\Scripts\python.exe -m unittest discover -s benchmarks/speech_reference
@@ -243,12 +250,15 @@ The annotation JavaScript has no automated tests. The coordinator exercised it m
 
 The listening judging page was exercised in an embedded browser panel on
 synthetic tone clips only (item display, radio selection, Save and next, and
-summarize). Playback replay/loop handling in both pages was fixed after review,
-but has not been exercised with real audio output. Keyboard shortcuts, other
-browsers, and real audio are not verified. `prepare`, `judge`, and `summarize`
-have not yet been run on real pipeline output. The sampler, annotation page,
-hypothesis runner, and scorer have been run once on the private pilot; its
-aggregates remain unpublished.
+summarize). A further independent review of the post-third-review scorer and
+listening fixes found bugs; the fixes were reviewed, but the entire harness has
+not been validated in-browser. Playback behavior has not been validated with
+real audio output. Keyboard shortcuts, other browsers, and real audio are not
+verified. Two private listening pilot sets were prepared and judged, but
+aggregate summaries remain private and unpublished. A reviewed fix corrected
+an inverted pre-cut fade capable of producing clicks and potentially affecting
+judgments; impact on existing judgments is unknown, and they remain provisional
+and have not been rerun. No held-out qualification has occurred.
 
 For a browser panel that reroutes localhost through a preview proxy, the server's Host check (127.0.0.1:<port> or localhost:<port>) will reject proxied Host headers by design; use a normal browser at the printed URL.
 - `run_hypotheses.py` has been run once against installed models and private

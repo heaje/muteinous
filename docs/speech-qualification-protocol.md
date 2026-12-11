@@ -76,7 +76,7 @@ There is no second annotator and no retest: the maintainer chose neither in 2026
 
 ## Phases and evidence
 
-1. **Pilot (~60 clips across strata):** the sampler, annotation page, hypothesis runner, and scorer have been run once on a private pilot (unpublished). The listening workflow remains to be run on real pipeline output: use `listen_cuts.py prepare` to create private cut/original WAVs and `items.json`, `judge.py --items-dir ...` to record target-residue and neighbor-damage judgments, and `listen_cuts.py summarize` to produce privacy-preserving aggregates for chosen English targets in both ASR-transcript and reference-transcript alignment modes. `--head-ms` and `--tail-ms` are plain parameters (default 0), not recommendations; #124 owns margin choices. Pilot data is burned and not reused for held-out scoring. Pilot-labeled aggregates are reported separately.
+1. **Pilot (~60 clips across strata):** the sampler, annotation page, hypothesis runner, and scorer have been run once on a private pilot (unpublished). Two private listening pilot sets have also been prepared and judged; their aggregate summaries remain private and unpublished. A later independent review found an inverted pre-cut fade in generated pilot cuts, capable of producing clicks and potentially affecting judgments. The code fix was reviewed, but the impact on existing judgments is unknown; they remain provisional and have not been rerun. This does not establish validation on real audio or significance, and does not select a retest. `--head-ms` and `--tail-ms` are plain parameters (default 0), not recommendations; #124 owns margin choices. Pilot data is burned and not reused for held-out scoring.
 2. **Criteria freeze:** date and commit a revision of this document, including numeric gates, before inspecting held-out model output.
 3. **Held-out scoring and listening:** score once against the frozen criteria. After pipeline runs, use the implemented prepare, judgment, and summarize workflow on chosen English targets for both model-recognized transcripts and reference-transcript alignment. Record privately the exact protocol revision, model hashes (recorded manually by the maintainer because `run.json` omits file hashes), preparation identity (`numpy-kaiser-polyphase v2`), device, worker/thread settings, and configured cut margins.
 4. **Publication:** publish aggregates only after maintainer approval. Describe failure examples by category only; do not publish transcripts, clip IDs, or paths.
@@ -143,7 +143,7 @@ The listening stage overlaps the #124 listening protocol but does not set margin
 
 All audio, source paths, manifests, annotations, transcripts, and per-clip outputs remain private and outside the repository. Retain only approved aggregates, with no transcripts, clip IDs, or paths.
 
-The sampler, annotation tool, hypotheses runner, scorer, and cut-usability listening tool are implemented under [`benchmarks/speech_reference/`](../benchmarks/speech_reference/README.md); see the harness instructions for their workflow. The sampler, annotation page, hypothesis runner, and scorer have been run once on a private pilot (unpublished). The listening tool has not yet been run on real pipeline output.
+The sampler, annotation tool, hypotheses runner, scorer, and cut-usability listening tool are implemented under [`benchmarks/speech_reference/`](../benchmarks/speech_reference/README.md); see the harness instructions for their workflow. The sampler, annotation page, hypothesis runner, and scorer have been run once on a private pilot (unpublished). Two private listening sets were prepared and judged; aggregate summaries remain private and unpublished. A review found and fixed an inverted pre-cut fade that could cause clicks and potentially affect judgments; impact on existing judgments is unknown, and they remain provisional. No rerun or real-audio validation is claimed.
 
 | Tool | Responsibility |
 | --- | --- |
@@ -155,10 +155,10 @@ The sampler, annotation tool, hypotheses runner, scorer, and cut-usability liste
 
 ## Open items for maintainer
 
-- The harness has had three independent review rounds with fixes; the fixes made since the third review (including a scorer per-stratum count fix found on the pilot) have not been independently reviewed, and a re-review is required before held-out scoring. Thresholds remain TBD.
+- A further independent review of the post-third-review scorer and listening fixes found bugs; the fixes were reviewed, but the entire harness has not been validated in-browser. No held-out qualification has occurred. Thresholds remain TBD.
 - Confirm with the maintainer that replacing hand-placed boundaries with listening cut-usability judgments satisfies Issue #104, and confirm the deviation with #120 reviewers.
 - Decide before criteria freeze whether to report a sensitivity figure counting English speech excluded from headline WER because the gate skipped it or analysis returned silent/failed.
-- Run and qualify the implemented cut-usability listening workflow on real pipeline output; agree target selection and configured margins with #124 (margins are parameters, not recommendations). Thresholds remain TBD.
+- Existing listening judgments are provisional after the fade fix; impact is unknown. Any decision about retesting, real-audio validation, and target selection remains open; agree configured margins with #124 (parameters, not recommendations). Thresholds remain TBD.
 - Verify AlignBench release and exact terms before any use.
 - Confirm the privately authorized installed-title list.
 - Confirm held-out-set size.

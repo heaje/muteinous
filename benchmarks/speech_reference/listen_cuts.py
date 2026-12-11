@@ -129,15 +129,16 @@ def _write_cut(
     last = max(first, min(frames, round(cut_end * rate)))
     samples = bytearray(raw)
     fade = round(rate * 0.005)
-    # The five-ms ramps are outside the silenced interval; the interval itself
-    # is exactly zero and unaffected audio is byte-identical.
+    # The five-ms ramps border the exactly silent interval; other audio is
+    # byte-identical.
     for frame in range(first, last):
         start_byte = frame * channels * width
         samples[start_byte : start_byte + channels * width] = (
             b"\x80" * channels if width == 1 else b"\0" * (channels * width)
         )
-    for frame in range(max(0, first - fade), first):
-        gain = (frame - max(0, first - fade)) / max(1, min(fade, first))
+    fade_start = max(0, first - fade)
+    for frame in range(fade_start, first):
+        gain = (first - frame) / (first - fade_start)
         for channel in range(channels):
             i = (frame * channels + channel) * width
             samples[i : i + width] = _encode(

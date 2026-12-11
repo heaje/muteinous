@@ -8,7 +8,9 @@ aside{border-left:5px solid #3987a8}
 button,input,textarea{font:inherit;padding:8px;max-width:100%}
 button{cursor:pointer}
 .controls{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
-#word{font-size:1.6rem;font-weight:700;overflow-wrap:anywhere}
+.target-word{margin:0 0 12px;padding:12px;border-left:5px solid #b45309;background:#fff7ed}
+.target-word dt{font-weight:700;color:#713f12}
+#word{font-size:1.8rem;font-weight:750;overflow-wrap:anywhere;margin:4px 0 0}
 #span,.help{color:#505861}
 fieldset{border:0;border-top:1px solid #ccd1d7;padding:12px 0;margin:0}
 legend{font-weight:650;padding:0 5px}

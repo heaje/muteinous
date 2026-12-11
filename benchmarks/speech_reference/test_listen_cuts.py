@@ -118,6 +118,60 @@ def fixture(root: Path, width: int = 2) -> tuple[Path, Path, Path, Path]:
 
 
 class ListenCutsTests(unittest.TestCase):
+    def test_cut_fades_toward_silence_and_restores_audio(self) -> None:
+        rate, frames, channels, width = 1000, 20, 2, 2
+        source = b"".join(
+            (10000).to_bytes(width, "little", signed=True)
+            for _ in range(frames * channels)
+        )
+        for first, last in ((8, 12), (2, 5)):
+            with self.subTest(first=first), tempfile.TemporaryDirectory() as temp:
+                destination = Path(temp) / "cut.wav"
+                listen_cuts._write_cut(
+                    source,
+                    channels,
+                    rate,
+                    width,
+                    frames,
+                    destination,
+                    first / rate,
+                    last / rate,
+                    0,
+                    0,
+                )
+                with wave.open(str(destination), "rb") as stream:
+                    result = stream.readframes(frames)
+                values = [
+                    listen_cuts._decode(
+                        result[
+                            (frame * channels) * width : (frame * channels + 1) * width
+                        ],
+                        width,
+                    )
+                    for frame in range(frames)
+                ]
+                fade_start = max(0, first - 5)
+                self.assertEqual(values[:fade_start], [10000] * fade_start)
+                self.assertEqual(values[first:last], [0] * (last - first))
+                self.assertTrue(
+                    all(
+                        a > b > 0
+                        for a, b in zip(
+                            values[fade_start : first - 1],
+                            values[fade_start + 1 : first],
+                        )
+                    )
+                )
+                self.assertTrue(
+                    all(
+                        a < b
+                        for a, b in zip(
+                            values[last : last + 4], values[last + 1 : last + 5]
+                        )
+                    )
+                )
+                self.assertEqual(values[last + 5 :], [10000] * (frames - last - 5))
+
     def run_prepare(
         self,
         manifest: Path,
@@ -193,9 +247,10 @@ class ListenCutsTests(unittest.TestCase):
                         (b"\x80" if width == 1 else b"\0") * (2 * width),
                     )
                 fade_start = max(0, first - 5)
+                fade_end = first - 1
                 self.assertNotEqual(
-                    raw[fade_start * 2 * width : (fade_start + 1) * 2 * width],
-                    source[fade_start * 2 * width : (fade_start + 1) * 2 * width],
+                    raw[fade_end * 2 * width : (fade_end + 1) * 2 * width],
+                    source[fade_end * 2 * width : (fade_end + 1) * 2 * width],
                 )
                 self.assertEqual(
                     raw[: fade_start * 2 * width], source[: fade_start * 2 * width]

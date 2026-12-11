@@ -13,6 +13,11 @@ rates sum error/word counts rather than averaging clip rates. Uncertain
 reference words are zero-cost wildcards and excluded from the WER denominator.
 Timing summaries use matched words only and are provisional differences from
 one annotator's marks.
+
+Duration coverage includes every scored record, including reference-aligned
+not-assessed and failed records. Resource timing includes only measured elapsed
+and stage durations supplied by records; excluded records do not contribute
+WER or word-timing errors, and absent stage measurements are not inferred.
 """
 
 from __future__ import annotations
@@ -541,49 +546,50 @@ def score(
                 )
         elif english_speech and hyp["mode"] == "reference-aligned":
             if hyp["assessment_kind"] in {"not-assessed", "failed"}:
-                continue
-            if len(ref) == len(hs):
-                timing_pairs = [
-                    (i, hs[i]["_original_index"])
-                    for i, word in enumerate(ref)
+                pass
+            else:
+                if len(ref) == len(hs):
+                    timing_pairs = [
+                        (i, hs[i]["_original_index"])
+                        for i, word in enumerate(ref)
+                        if not word["uncertain"]
+                    ]
+                else:
+                    timing_pairs = []
+                timing_complete = bool(
+                    [word for word in ref if not word["uncertain"]]
+                ) and all(
+                    word["start"] is not None and word["end"] is not None
+                    for word in ref
                     if not word["uncertain"]
-                ]
-            else:
-                timing_pairs = []
-            timing_complete = bool(
-                [word for word in ref if not word["uncertain"]]
-            ) and all(
-                word["start"] is not None and word["end"] is not None
-                for word in ref
-                if not word["uncertain"]
-            )
-            if timing_complete:
-                timing["reference-aligned"].append(
-                    _summary(
-                        ref,
-                        raw_hs,
-                        timing_pairs,
-                        "reference-aligned",
-                        dur,
-                        aligned_hypothesis_count=len(hs),
+                )
+                if timing_complete:
+                    timing["reference-aligned"].append(
+                        _summary(
+                            ref,
+                            raw_hs,
+                            timing_pairs,
+                            "reference-aligned",
+                            dur,
+                            aligned_hypothesis_count=len(hs),
+                        )
                     )
-                )
-            else:
-                timing_not_annotated["reference-aligned"] += 1
-                timing["reference-aligned"].append(
-                    {
-                        "mode_error": len(ref) != len(hs),
-                        "timing_eligible": False,
-                        "_unaligned_hypothesis_words": sum(
-                            item.get("start") is None or item.get("end") is None
-                            for item in hs
-                        ),
-                        "_hypothesis_words": len(hs),
-                        "out_of_order_timed_words": 0,
-                        "_unplaced_words": 0,
-                        "_matched_words": 0,
-                    }
-                )
+                else:
+                    timing_not_annotated["reference-aligned"] += 1
+                    timing["reference-aligned"].append(
+                        {
+                            "mode_error": len(ref) != len(hs),
+                            "timing_eligible": False,
+                            "_unaligned_hypothesis_words": sum(
+                                item.get("start") is None or item.get("end") is None
+                                for item in hs
+                            ),
+                            "_hypothesis_words": len(hs),
+                            "out_of_order_timed_words": 0,
+                            "_unplaced_words": 0,
+                            "_matched_words": 0,
+                        }
+                    )
         if (
             hyp["mode"] == "asr"
             and ann["content"] == "speech"
@@ -620,7 +626,11 @@ def score(
             durations["over_120_not_assessed"] += (
                 hyp["assessment_kind"] == "not-assessed"
             )
-        rtf = float(hyp["elapsed_seconds"]) / dur if dur else None
+        rtf = (
+            float(hyp["elapsed_seconds"]) / dur
+            if dur and hyp["elapsed_seconds"] is not None
+            else None
+        )
         if rtf is not None:
             resources["overall"].append(rtf)
             bucket = (
@@ -633,8 +643,10 @@ def score(
                 else "10-plus"
             )
             buckets[bucket].append(rtf)
-            resources["recognition"].append(float(hyp["recognition_seconds"]) / dur)
-            resources["alignment"].append(float(hyp["alignment_seconds"]) / dur)
+            for stage in ("recognition", "alignment"):
+                seconds = hyp.get(stage + "_seconds")
+                if seconds is not None:
+                    resources[stage].append(float(seconds) / dur)
     for cell in stratum_data.values():
         _wer_cell(cell)
     language_stats["speech_recognized_rate"] = (
