@@ -66,9 +66,14 @@ scan processing reports bytes and candidate counts, and speech reports occurrenc
 counts with a known denominator. These are adapters, not UI polling or broad
 qualification. [Result persistence](../../../../docs/scanning.md#explicit-persistence-and-restart-55)
 is separate from queue/job persistence.
-Other provider adapters, broader configuration/source validation, provider/model
-safety limits and operation-level performance defaults (D90), persistent settings and
-alignment-specific budgets,
+Speech-specific persistent performance settings and bounded worker execution are implemented
+in [PR #119](https://github.com/heaje/muteinous/pull/119), with revised physical-core defaults
+and audio-in-flight limits in [PR #131](https://github.com/heaje/muteinous/pull/131).
+See the current [speech contract](../../../../docs/speech-recognition.md#scheduled-speech-analysis-job).
+Application entry-point wiring ([#122](https://github.com/heaje/muteinous/issues/122)) and
+settings UI ([#121](https://github.com/heaje/muteinous/issues/121)) remain outstanding.
+Other provider adapters, broader configuration/source validation, applicable provider/model
+safety limits and performance settings for other operations (D90), alignment-specific budgets,
 retry and stale-result coordination (D77–D86/D102), stall warnings (D94), UI
 polling and user-facing status/actions, and application shutdown policy
 (D103–D104) remain separate work. Persistence, restart recovery, distributed

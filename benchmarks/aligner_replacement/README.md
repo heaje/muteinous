@@ -22,7 +22,10 @@ numerals and silence/noise negative controls.
 `truth.jsonl` contains local words and clip file names; it is private raw data.
 The evaluator requires the already-installed offline model store and already
 available research artifacts. It never downloads models. CPU provider evidence
-comes from ONNX Runtime; unsupported GPU execution is reported as not available.
+comes from ONNX Runtime. Any retained GPU availability reporting is historical
+research behavior, not a qualification requirement under the 2026-12-08
+CPU-only amendment. The accepted backend seam and candidate adapters remain
+research-only; #120 controls admission.
 For a local WAV root use `--root <root> --sample 150 --seed 1`. No real-audio
 accuracy claim is made. The standard WAV decoder and
 `prepare_analysis_audio` implement production audio preparation. Do not combine

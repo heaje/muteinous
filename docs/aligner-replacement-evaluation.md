@@ -521,8 +521,8 @@ from earlier data limit the result.
   is satisfied by verified CPU-only placement on all vendors, making
   CPU/GPU agreement not applicable to the aligner, not waived. The production
   construction check must reject non-CPU placement with `PlacementError` on
-  AMD, Intel, and NVIDIA machines. The GPU recognizer path remains required;
-  its vendor qualification stays with #78. Memory and speed are measurements
+  AMD, Intel, and NVIDIA machines (the vendor-specific wording is historical).
+  The subsequent [CPU-only amendment](architecture/decisions.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu) supersedes the GPU recognizer and #78 vendor qualification; retain the CPU placement/refusal safeguard. Memory and speed are measurements
   in section 5, not cross-platform guarantees.
 - **Invented names:** Both NeMo variants and baseline timed all synthetic
   invented names. MFA withheld all such timings because its lexicon maps
@@ -575,6 +575,8 @@ from earlier data limit the result.
 
 ## 7. Limitations and open gates
 
+The following paragraphs retain the original study limitations and December 6–7 planning record as **historical evidence**, not a current action list. The current gates are listed below and in the [adoption proposal](aligner-adoption-proposal.md). In particular, the GPU/Whisper/vendor requirements, discretionary end clamp, automatic FP32 fallback and potential waiver of #104 do not apply under the recorded maintainer amendments.
+
 Hand-marked boundaries and confirmation listening are available for 30
 selected targets each, but both checks used one listener and the cutting rule
 was selected using earlier data. The confirmation test found damage to the
@@ -613,7 +615,7 @@ scope is English-only. Research is
 complete for #116, and the muting-rule head start is follow-up outside that
 scope. MFA is not pursued.
 
-Maintainer decisions needed next:
+Historical proposed questions at the time of the study (superseded where answered or retired):
 
 1. Decide whether to accept the adapter's end-time clamp as a documented
    boundary rule or replace it with D68-strict rejection.
@@ -631,6 +633,14 @@ Maintainer decisions needed next:
    to test a quiet-gap start, whether to cap run-on length, and whether ending
    at the next word start becomes a muting design decision. Maintainer approval
    and a decision-log entry are required for that design decision.
+
+### Current remaining gates
+
+- NeMo INT8 remains a candidate; wav2vec2 remains the production baseline. Strict D68 validation rejects out-of-range timing; arbitrary end-time clamping is not approved. FP32 is a separately qualified and approved alternative, not automatic fallback.
+- Complete #104 with authorized held-out human-reference transcripts and timing/boundaries under 120-D03 C. Existing marks and listening do not satisfy that gate. [PR #136](https://github.com/heaje/muteinous/pull/136) merged the [protocol](speech-qualification-protocol.md) and offline tools, not the human-task interface or qualification results. The maintainer confirmed listening cut usability in place of hand-placed boundaries for #104; it does not establish millisecond accuracy, and [#120 reviewer confirmation](https://github.com/heaje/muteinous/issues/120#issuecomment-7625978571) is outstanding. Held-out evaluation is blocked by [#162](https://github.com/heaje/muteinous/issues/162); verify NeMo runner support and freeze criteria first. The single-annotator, unblinded pilot remains provisional after the fade fix; no retest was chosen.
+- Qualify overlapping windows, timing geometry, bounded memory, deterministic sequential/concurrent CPU execution, supported OS/hardware and CPU provider placement/refusal safeguards. No GPU path, vendor gate, Whisper, Vulkan or WebGPU acquisition/integration remains required.
+- Complete applicable artifact provenance, notices and independent legal review; obtain separate research/verification readiness and explicit implementation authorization, then separate admission, acquisition and activation approval. #125 is completed without runtime consolidation; #110 remains separate.
+- #124 owns bounded censorship-boundary research, not a replacement for alignment accuracy or approval of a production edit policy. Preserve material adverse findings and coordinate #99/#108.
 
 ## 8. Reproduction
 

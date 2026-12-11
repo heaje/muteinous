@@ -21,6 +21,9 @@ shared with this repository.
 Create a Python 3.14 virtual environment in the workspace and install
 [`requirements.txt`](requirements.txt). WebGPU and GenAI are optional. The
 versions reflect the measurement environment; WebGPU sampling is Windows-only.
+WebGPU/GPU and GenAI variants below are retained reproduction routes, not active
+production-admission or GPU-qualification requirements. The 2026-12-08 CPU-only
+amendment governs context judgment; no judge is admitted.
 The workspace's pinned `manifest.json` identifies every model file by model
 revision, relative path, byte size and SHA-256. Download only the approved
 revisions recorded by the evaluation protocol. Before scoring, verify every

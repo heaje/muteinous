@@ -140,6 +140,8 @@ Additional observations:
 
 ## Unresolved items and restrictions
 
+**Tracking after #105 closure:** U1–U4 and replacement-specific admission remain with [#120](https://github.com/heaje/muteinous/issues/120). [#160](https://github.com/heaje/muteinous/issues/160) owns retained runtime and recognizer provenance (U5–U7, remaining non-frozen U8, U9, U12–U14 and U16); U10, U15, frozen U8, exact-bundle notices/authenticity and release-time disposition remain with [#140](https://github.com/heaje/muteinous/issues/140). [#161](https://github.com/heaje/muteinous/issues/161) tracks applicable later-platform U11 and native CPU inference without expanding first-release scope. [#141](https://github.com/heaje/muteinous/issues/141) tracks signing, not provenance clearance. U13 independent legal review remains unresolved; the maintainer's planned residual-risk record is not independent review, legal clearance or a waiver. All restrictions below remain controlling, and issue closure is not an admission decision.
+
 Nothing below is resolved, waived or cleared by this document. Admission of the wav2vec2 artifact for production use, redistribution of the sherpa-onnx-core ONNX Runtime build, and any bundled/frozen distribution of the wheel set remain **blocked** until the maintainer resolves them. The Parakeet model artifact is also unreviewed for license and provenance under U16.
 
 Maintainer decisions of 2026-12-05 are recorded in U1, U4, U5 and U8 and in the [#105 comment](https://github.com/heaje/muteinous/issues/105#issuecomment-7449834035). They narrow the next steps; they do not resolve any item.

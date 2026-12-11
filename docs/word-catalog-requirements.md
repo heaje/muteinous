@@ -4,7 +4,7 @@ Status: requirements derived from approved decisions; research input, not an int
 
 ## Purpose and traceability
 
-This document records catalog data needs relevant to the merged #94 presets/configuration work and the still-outstanding #95 matcher work. It does not prescribe a storage format or implementation, and #94's merge does not constitute catalog adoption.
+This document records catalog data needs relevant to the merged #94 presets/configuration work and the still-outstanding #95 matcher work. It does not prescribe a storage format or implementation for the admitted catalog, and #94's merge does not constitute catalog adoption. The accepted [configuration contract](censorship-configuration.md) already defines lowercase stable entry IDs, the reserved custom-entry namespace, explicit preset membership and catalog ID plus version identity. The fuller catalog's content hash, variant IDs and migration/storage format are still research or design questions.
 
 | Requirement area | Source decisions | Consumer |
 | --- | --- | --- |
@@ -12,9 +12,9 @@ This document records catalog data needs relevant to the merged #94 presets/conf
 | Matching strategies, Unicode boundaries, deterministic behavior and contextual routing | D173 | #95 |
 | Evidence versus target identity | D177 | #95 |
 | Catalog identity/version in filtering-input validity | D180 | #94, #95 |
-| Durable settings and stale overrides | D181 | #94 |
+| Durable settings and stale overrides | D181 | #94, #98, #100 |
 | Entry/occurrence identity distinctions | D175 | #95 |
-| User override binding | D176 | #94, #95 |
+| User override binding | D176 | #98 |
 
 ## Entry model needs
 
@@ -36,7 +36,7 @@ Built-in Light, Moderate and Strict presets need stable preset IDs and version i
 - Rules over tiers are compact, but tier changes can silently change membership and must change the signature.
 - Explicit membership is stable but verbose.
 
-Recommendation for evaluation only: rules are evaluated at load, with resolved membership included in the catalog/preset version hash. This is a data need, not an approved design.
+Recommendation for evaluation only: source rules could be evaluated at load, with resolved membership included in the catalog/preset version hash. This is not an approved design. The accepted configuration interface uses explicit resolved membership; the admitted catalog's source representation remains undecided.
 
 Preference resolution follows D172: effective preset, then global explicit entry preferences, then per-content preferences. Each preference is tri-state (`inherit`, `enable`, `disable`). Custom user entries need a namespace that cannot collide with built-in IDs and the minimum same fields; text, strategy and contextual flag are required, with a documented default for contextual classification.
 
@@ -46,7 +46,7 @@ Provide a global and per-content setting listing selected regions. The default i
 
 ### Proposed D172 amendment (for maintainer decision; not recorded in the decision log)
 
-Add selectable regions to effective filtering, defaulting to the user's region, with global and per-content region selection layered independently from global and per-content entry preferences. Preset evaluation uses selected regions before applying explicit entry preferences. Open questions for #94: how the user's region is determined (OS locale or explicit choice); initial region enumeration (US and UK/Commonwealth, and whether finer regions); per-content override semantics; how mixed-region content is handled; and how a missing entry region mapping behaves (treat as all regions, while reporting region data as absent).
+Add selectable regions to effective filtering, defaulting to the user's region, with global and per-content region selection layered independently from global and per-content entry preferences. Preset evaluation uses selected regions before applying explicit entry preferences. Open questions for a separately approved region-selection change: how the user's region is determined (OS locale or explicit choice); initial region enumeration (US and UK/Commonwealth, and whether finer regions); per-content override semantics; how mixed-region content is handled; and how a missing entry region mapping behaves (treat as all regions, while reporting region data as absent).
 
 Persist entry IDs and tri-state values, never surface text. When an entry is deprecated or removed, its stored choice becomes inactive and is reported, not silently dropped, consistent with D176 and D181.
 
@@ -66,11 +66,11 @@ The judge receives the category label and exact occurrence identity used by [con
 
 Catalogs are data-driven. Bundled data must not contain per-game/title rows, consistent with D132–D133. Keep generic reusable data separate from title-specific evidence.
 
-## Open questions for #94/#95 owners
+## Open questions for catalog admission and matcher owners
 
 Do not decide these here:
 
-- Entry and variant ID format.
+- Variant ID format and stable entry-ID assignment/migration within the accepted interface.
 - Storage format (for example TOML or JSON).
 - Content-hash definition and canonicalization.
 - Alias/tombstone mechanism.
@@ -78,4 +78,4 @@ Do not decide these here:
 - Initial region enumeration (US and UK/Commonwealth, and whether finer regions).
 - Per-content region override semantics and handling mixed-region content.
 - How a missing entry region mapping behaves (treat as all regions, report region data as absent).
-- Whether presets are rules or explicit lists.
+- Whether admitted catalog source data encodes presets as rules or explicit lists (the current interface consumes explicit membership).
