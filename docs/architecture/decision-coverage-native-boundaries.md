@@ -1,0 +1,198 @@
+# Native content, installation and source boundaries — implementation and verification coverage
+
+[Decision index](decisions.md) · [Coverage index](decision-coverage.md)
+
+[Coverage rules](decision-coverage.md#updating-this-tracker) · [Canonical decisions](decisions-native-boundaries.md) · [Shared evidence](decision-coverage-evidence.md)
+
+## D01
+
+[Canonical definition](decisions-native-boundaries.md#d01--simpler-installation-recovery)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D01 | Initial / as applicable | No implementation evidence | — | — |
+
+## D02
+
+[Canonical definition](decisions-native-boundaries.md#d02--shared-installation-authority)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D02 | Initial / as applicable | No implementation evidence | — | — |
+
+## D03
+
+[Canonical definition](decisions-native-boundaries.md#d03--minimal-plugin-contract-with-optional-capabilities)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D03 | Initial / as applicable | In progress | [#53](https://github.com/heaje/muteinous/issues/53) / [PR #67](https://github.com/heaje/muteinous/pull/67); [#79](https://github.com/heaje/muteinous/issues/79) / [PR #80](https://github.com/heaje/muteinous/pull/80) | Maintainer-approved M2 planning decision (2026-11-26): define the minimal scan contract with the first real reader, not up front. PR #67 grows content-neutral scan types and an internal audio-format contract; PR #80 adds WAV to the explicit built-in reader list without creating a public plugin SDK. Synthetic AST/WAV reader and scan tests: [AST](../../tests/unit/plugins/video_games/formats/audio/test_ast.py), [WAV](../../tests/unit/plugins/video_games/formats/audio/test_wav_reader.py), [scan integration](../../tests/integration/plugins/video_games/scanning/test_scan.py). Real WAV scan evidence and limits: [PR #80 evidence](decision-coverage-evidence.md#issue-79-pr-80-evidence). |
+
+## D04
+
+[Canonical definition](decisions-native-boundaries.md#d04--content-neutral-segment)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D04 | Initial / as applicable | In progress | [#16](https://github.com/heaje/muteinous/issues/16) / [PR #24](https://github.com/heaje/muteinous/pull/24) | Content-neutral Segment and models stdlib dependency boundary; no discovery/adapter capability. [Model tests](../../tests/unit/models/); Earlier local results are historical. Current M1 CI evidence and limits: see note above; see [current evidence and limits](../../.agents/current-state.md#deferred-verification). |
+
+## D05
+
+[Canonical definition](decisions-native-boundaries.md#d05--strict-audio-fidelity-and-engine-compatibility)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D05 | Initial / as applicable | In progress | [#19](https://github.com/heaje/muteinous/issues/19) / [PR #27](https://github.com/heaje/muteinous/pull/27) | Shared PCM editor preserves supported representations and unaffected frames; native integration/compatibility not established. [PCM tests](../../tests/unit/core/audio/), [scratch tests](../../tests/integration/test_audio_scratch.py); Earlier Windows/WSL results are historical. Current M1 CI evidence and limits: see note above; nonportable Linux/macOS tests remain unrun ([evidence and limits](../../.agents/current-state.md#deferred-verification)).  [#20](https://github.com/heaje/muteinous/issues/20) / [retained branch checkpoint `ccaf315`](https://github.com/heaje/muteinous/tree/ccaf315096509037e3784f1d73dca0d25841fdda): Shared PCM and canonical AST exact unaffected native bytes; loose Ogg bounded decoded fidelity, not bit-exact. Both independently decoded. Production native compatibility/fidelity remains open. [AST](../../.agents/findings/ast-pcm-roundtrip.md), [Vorbis](../../.agents/findings/vorbis-lossy-roundtrip.md), [verification handoff](https://github.com/heaje/muteinous/blob/ccaf315096509037e3784f1d73dca0d25841fdda/.agents/handoffs/issue-20.md). The 2026-11-28 locked Windows and native hosted Windows/Linux/macOS reruns reconfirmed canonical synthetic AST byte-preservation and independent-decode results; [verification PR](https://github.com/heaje/muteinous/pull/61). |
+
+## D06
+
+[Canonical definition](decisions-native-boundaries.md#d06--bounded-temporary-wav-workflow)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D06 | Initial / as applicable | In progress | [#19](https://github.com/heaje/muteinous/issues/19) / [PR #27](https://github.com/heaje/muteinous/pull/27) | Narrow replaceable storage protocol, bounded WAV scratch and [benchmark](../audio-storage.md); broader job integration and native tool capability not established. [PCM tests](../../tests/unit/core/audio/), [scratch tests](../../tests/integration/test_audio_scratch.py); Earlier Windows/WSL results are historical. Current M1 CI evidence and limits: see note above; nonportable Linux/macOS tests remain unrun ([evidence and limits](../../.agents/current-state.md#deferred-verification)).  [#20](https://github.com/heaje/muteinous/issues/20) / [retained branch checkpoint `ccaf315`](https://github.com/heaje/muteinous/tree/ccaf315096509037e3784f1d73dca0d25841fdda): Real lossless WAVE working storage used in both isolated specimens; no production native integration or additional backend claim. [AST](../../.agents/findings/ast-pcm-roundtrip.md), [Vorbis](../../.agents/findings/vorbis-lossy-roundtrip.md), [verification handoff](https://github.com/heaje/muteinous/blob/ccaf315096509037e3784f1d73dca0d25841fdda/.agents/handoffs/issue-20.md). Native hosted AST reruns on 2026-11-28 again exercised isolated real WAVE scratch/storage; [verification PR](https://github.com/heaje/muteinous/pull/61). |
+
+## D07
+
+[Canonical definition](decisions-native-boundaries.md#d07--plugin-owned-native-asset-grouping)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D07 | Initial / as applicable | No implementation evidence | [#20](https://github.com/heaje/muteinous/issues/20) / [retained branch checkpoint `ccaf315`](https://github.com/heaje/muteinous/tree/ccaf315096509037e3784f1d73dca0d25841fdda) | Synthetic grouping, one rebuild per affected asset and untouched exclusion demonstrated; production adapter grouping not implemented. [AST](../../.agents/findings/ast-pcm-roundtrip.md), [Vorbis](../../.agents/findings/vorbis-lossy-roundtrip.md), [verification handoff](https://github.com/heaje/muteinous/blob/ccaf315096509037e3784f1d73dca0d25841fdda/.agents/handoffs/issue-20.md). Native hosted AST reruns on 2026-11-28 reconfirmed this synthetic behavior; [verification PR](https://github.com/heaje/muteinous/pull/61). |
+
+## D08
+
+[Canonical definition](decisions-native-boundaries.md#d08--plugin-coordinates-reconstruction-shared-audio-functions-perform-censorship)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D08 | Initial / as applicable | In progress | [#19](https://github.com/heaje/muteinous/issues/19) / [PR #27](https://github.com/heaje/muteinous/pull/27) | Shared segment-relative PCM editing only; native and other consumer integration remains open. [PCM tests](../../tests/unit/core/audio/), [scratch tests](../../tests/integration/test_audio_scratch.py); Earlier Windows/WSL results are historical. Current M1 CI evidence and limits: see note above; nonportable Linux/macOS tests remain unrun ([evidence and limits](../../.agents/current-state.md#deferred-verification)).  [#20](https://github.com/heaje/muteinous/issues/20) / [retained branch checkpoint `ccaf315`](https://github.com/heaje/muteinous/tree/ccaf315096509037e3784f1d73dca0d25841fdda): Both isolated shared-PCM extraction/edit/rebuild/validation demonstrations; production consumers and plugin contract remain open. [AST](../../.agents/findings/ast-pcm-roundtrip.md), [Vorbis](../../.agents/findings/vorbis-lossy-roundtrip.md), [verification handoff](https://github.com/heaje/muteinous/blob/ccaf315096509037e3784f1d73dca0d25841fdda/.agents/handoffs/issue-20.md). Native hosted AST reruns on 2026-11-28 reconfirmed the isolated shared-editor demonstration; [verification PR](https://github.com/heaje/muteinous/pull/61). |
+
+## D09
+
+[Canonical definition](decisions-native-boundaries.md#d09--core-passes-concrete-editing-instructions)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D09 | Initial / as applicable | No implementation evidence | — | D176 narrows D159's review deferral; D177 specifies separate concrete audio/native-text instructions. |
+
+## D10
+
+[Canonical definition](decisions-native-boundaries.md#d10--reject-edits-when-scanned-source-content-changes)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D10 | Initial / as applicable | In progress | [#17](https://github.com/heaje/muteinous/issues/17) / [PR #38](https://github.com/heaje/muteinous/pull/38); [#52](https://github.com/heaje/muteinous/issues/52) / [PR #59](https://github.com/heaje/muteinous/pull/59) (merged 2026-11-28); [#55](https://github.com/heaje/muteinous/issues/55) / [PR #85](https://github.com/heaje/muteinous/pull/85) | Deterministic BLAKE3 content fingerprints and `require_source_validity` stale-source refusal, as a shared foundation: the caller must already have established unmodified originals (D14-D15 deferred to M4), and edit-preparation and installation integration do not exist yet. [Source validity](../source-validity.md); [fingerprint](../../tests/unit/infrastructure/sources/test_fingerprints.py), [validity](../../tests/unit/infrastructure/sources/test_validity.py) and [integration](../../tests/integration/test_source_validity.py) tests. Windows `task check` and tests re-run on main `6f057f5` (570 full / 524 portable passed, CPython 3.14.10, locked); PR #43 CI ran full Windows and marked Linux/macOS subsets on a tree-equivalent synthetic merge. Four exact-main release preflights also ran full Windows (574) and portable Linux/macOS (530 each), but not as PR-event required checks. Linux/macOS ran one marked fingerprint determinism/algorithm-distinction test and one marked validity test; remaining fingerprint/validity tests ran only on Windows. Merged PR #46 records warm-cache Windows/WSL2 chunk sweeps and a clean advisory recheck; cold-cache/native Linux/macOS benchmark work remains open ([evidence](../../.agents/current-state.md#deferred-verification)). [Approved amendment](decisions-amendments-m1-m2.md#amendment-2026-11-25-source-validity); BLAKE3 approved 2026-11-25 on [PR #34](https://github.com/heaje/muteinous/pull/34) benchmark evidence. [#52 approved scheduling amendment](decisions-amendments-m1-m2.md#amendment-2026-11-27-scheduled-source-verification-and-resource-aware-hashing); Merged [#52](https://github.com/heaje/muteinous/issues/52) / [PR #59](https://github.com/heaje/muteinous/pull/59) adds sequential scheduled verification using bounded BLAKE3 fingerprints and source-validity comparison in [scheduled.py](../../src/muteinous/infrastructure/sources/scheduled.py) and [fingerprints.py](../../src/muteinous/infrastructure/sources/fingerprints.py). [Scheduled integration tests](../../tests/integration/test_scheduled_source_verification.py) cover positive-only retention, changes/missing assets, cancellation and reused buffers; [fingerprint tests](../../tests/unit/infrastructure/sources/test_fingerprints.py) cover bounded deterministic reads and stability. The harness now exercises production fingerprinting but adds no performance evidence. [accepted CI evidence](decision-coverage-evidence.md#issue-52-pr-59-accepted-evidence). Explicit scans and speech jobs independently verify original content before restart-loaded reuse; verified-original resolution and edit/Apply integration remain open. |
+
+## D11
+
+[Canonical definition](decisions-native-boundaries.md#d11--invalidate-scan-results-by-affected-source-asset)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D11 | Initial / as applicable | In progress | [#17](https://github.com/heaje/muteinous/issues/17) / [PR #38](https://github.com/heaje/muteinous/pull/38); [#52](https://github.com/heaje/muteinous/issues/52) / [PR #59](https://github.com/heaje/muteinous/pull/59) (merged 2026-11-28); [#55](https://github.com/heaje/muteinous/issues/55) / [PR #85](https://github.com/heaje/muteinous/pull/85) | `compare_source_evidence` retains only results whose prior and current dependency sets match and whose every dependency fingerprint is equal; changed or missing fingerprints invalidate the segment, absent dependency records invalidate every supplied result, and files that cannot be read raise during hashing instead of producing evidence. Explicit scans and speech jobs compare source evidence and verify actual content before reusing restart-loaded historical results. Automatic rescan at startup and optional historical cache remain unimplemented. [Source validity](../source-validity.md); [validity](../../tests/unit/infrastructure/sources/test_validity.py), [integration](../../tests/integration/test_source_validity.py), and [persistence](../../tests/integration/plugins/video_games/scanning/test_persistence.py) tests. Linux/macOS ran only the marked `test_changed_dependency_identity_invalidates_only_dependent_result` and fingerprint determinism/algorithm-distinction test; remaining validity/fingerprint tests ran on Windows. Exact-main release preflights also ran these portable scopes; PR-event required-check context did not execute at exact main ([evidence](../../.agents/current-state.md#deferred-verification)). [Approved amendment](decisions-amendments-m1-m2.md#amendment-2026-11-25-source-validity). [#52 approved scheduling amendment](decisions-amendments-m1-m2.md#amendment-2026-11-27-scheduled-source-verification-and-resource-aware-hashing); Merged [#52](https://github.com/heaje/muteinous/issues/52) / [PR #59](https://github.com/heaje/muteinous/pull/59) runs `compare_source_evidence` in scheduled work over caller-supplied prior/current dependency maps; [scheduled integration tests](../../tests/integration/test_scheduled_source_verification.py) exercise changed/missing assets, changed associations, isolated asset failures and rejection after source context becomes unavailable. [accepted CI evidence](decision-coverage-evidence.md#issue-52-pr-59-accepted-evidence). |
+
+## D12
+
+[Canonical definition](decisions-native-boundaries.md#d12--plugins-identify-and-fingerprint-source-assets)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D12 | Initial / as applicable | In progress | [#16](https://github.com/heaje/muteinous/issues/16) / [PR #24](https://github.com/heaje/muteinous/pull/24); [#17](https://github.com/heaje/muteinous/issues/17) / [PR #38](https://github.com/heaje/muteinous/pull/38); [#52](https://github.com/heaje/muteinous/issues/52) / [PR #59](https://github.com/heaje/muteinous/pull/59) (merged 2026-11-28); [#53](https://github.com/heaje/muteinous/issues/53) / [PR #67](https://github.com/heaje/muteinous/pull/67); [#79](https://github.com/heaje/muteinous/issues/79) / [PR #80](https://github.com/heaje/muteinous/pull/80); [#55](https://github.com/heaje/muteinous/issues/55) / [PR #85](https://github.com/heaje/muteinous/pull/85) | Opaque asset IDs, fingerprint types and scan-scoped maps (#16), plus BLAKE3 `fingerprint_file` / `fingerprint_assets` over plugin-selected paths (#17); scheduled verification uses caller-selected paths and associations (#59). PR #67 supplies relative AST asset IDs, physical-file fingerprints and segment-to-asset associations; PR #80 registers WAV in that format-neutral scan path, with `wav:<relative path>` occurrences and the same fingerprint/metadata contract. [WAV reader](../../src/muteinous/plugins/video_games/formats/audio/wav.py), [scan tests](../../tests/integration/plugins/video_games/scanning/test_scan.py), [WAV speech-job test](../../tests/integration/plugins/video_games/scanning/test_speech.py). WAV scope is only standalone supported integer PCM; [real-installation evidence](decision-coverage-evidence.md#issue-79-pr-80-evidence) does not verify all producers/codecs or atomic snapshots. Persistence of scan results is implemented by #55; automatic rescanning, historical cache, logical inner-asset boundaries and D15 original/backup resolution remain open. Existing evidence and limits: [M1 register](../../.agents/current-state.md#deferred-verification). |
+
+## D13
+
+[Canonical definition](decisions-native-boundaries.md#d13--plugins-assign-stable-opaque-segment-ids)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D13 | Initial / as applicable | In progress | [#16](https://github.com/heaje/muteinous/issues/16) / [PR #24](https://github.com/heaje/muteinous/pull/24); [#53](https://github.com/heaje/muteinous/issues/53) / [PR #67](https://github.com/heaje/muteinous/pull/67); [#79](https://github.com/heaje/muteinous/issues/79) / [PR #80](https://github.com/heaje/muteinous/pull/80); [#55](https://github.com/heaje/muteinous/issues/55) / [PR #85](https://github.com/heaje/muteinous/pull/85) | Opaque Segment identity and content-scoped SegmentKey; standalone occurrence IDs are implemented; broader native/container identity and cross-context compatibility remain open. PR #67 assigns IDs as `<format id>:<relative asset path>` from directory-entry spellings; WAV uses `wav:<relative path>` via the same scan implementation. Synthetic identity/scan evidence: [scan tests](../../tests/integration/plugins/video_games/scanning/test_scan.py), [WAV registration and reader tests](../../tests/unit/plugins/video_games/formats/audio/test_wav_reader.py). Renames are not remapped; namespace compatibility across contexts remains open; #55 durably restores the provisional allocation for a caller-verified same context. [PR #80 evidence](decision-coverage-evidence.md#issue-79-pr-80-evidence). |
+
+## D14
+
+[Canonical definition](decisions-native-boundaries.md#d14--scan-original-content-not-installed-censored-replacements)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D14 | Initial / as applicable | No implementation evidence | [#52](https://github.com/heaje/muteinous/issues/52) / [PR #59](https://github.com/heaje/muteinous/pull/59) (merged 2026-11-28) | [#52 approved scheduling amendment](decisions-amendments-m1-m2.md#amendment-2026-11-27-scheduled-source-verification-and-resource-aware-hashing); Merged [#52](https://github.com/heaje/muteinous/issues/52) / [PR #59](https://github.com/heaje/muteinous/pull/59) provides only a caller-supplied read-only `OriginalCheck` precondition in [scheduled.py](../../src/muteinous/infrastructure/sources/scheduled.py); [the refusal test](../../tests/integration/test_scheduled_source_verification.py) confirms hashing is blocked when that callback rejects. It does not discover originals/backups or resolve provenance; verified-original and backup resolution remain deferred to M4. D14 remains without implementation evidence. [accepted CI evidence](decision-coverage-evidence.md#issue-52-pr-59-accepted-evidence). |
+
+## D15
+
+[Canonical definition](decisions-native-boundaries.md#d15--shared-infrastructure-resolves-verified-originals-for-plugins)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D15 | Initial / as applicable | No implementation evidence | [#52](https://github.com/heaje/muteinous/issues/52) / [PR #59](https://github.com/heaje/muteinous/pull/59) (merged 2026-11-28) | [#52 approved scheduling amendment](decisions-amendments-m1-m2.md#amendment-2026-11-27-scheduled-source-verification-and-resource-aware-hashing); Merged [#52](https://github.com/heaje/muteinous/issues/52) / [PR #59](https://github.com/heaje/muteinous/pull/59) provides only a caller-supplied read-only `OriginalCheck` precondition in [scheduled.py](../../src/muteinous/infrastructure/sources/scheduled.py); [the refusal test](../../tests/integration/test_scheduled_source_verification.py) confirms hashing is blocked when that callback rejects. It does not discover originals/backups or resolve provenance; verified-original and backup resolution remain deferred to M4. D15 remains without implementation evidence. [accepted CI evidence](decision-coverage-evidence.md#issue-52-pr-59-accepted-evidence). |
+
+## D16
+
+[Canonical definition](decisions-native-boundaries.md#d16--one-video-game-content-plugin-with-internal-engine-adapters)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D16 | Initial / as applicable | In progress | [#20](https://github.com/heaje/muteinous/issues/20) / [retained branch checkpoint `ccaf315`](https://github.com/heaje/muteinous/tree/ccaf315096509037e3784f1d73dca0d25841fdda); [#53](https://github.com/heaje/muteinous/issues/53) / [PR #67](https://github.com/heaje/muteinous/pull/67); [#79](https://github.com/heaje/muteinous/issues/79) / [PR #80](https://github.com/heaje/muteinous/pull/80) | PR #67 implements internal AST format handling; merged PR #80 adds standalone PCM WAV as a second built-in audio reader in `formats/audio/`, selected by suffix/head evidence through the explicit `AUDIO_FORMATS` list. This is not a public plugin SDK or evidence for other formats. Synthetic tests: [WAV reader](../../tests/unit/plugins/video_games/formats/audio/test_wav_reader.py), [scan integration](../../tests/integration/plugins/video_games/scanning/test_scan.py). Real-installation evidence covers WAV only and is bounded by [PR #80 evidence](decision-coverage-evidence.md#issue-79-pr-80-evidence); loader acceptance, reconstruction and arbitrary variants remain unverified. |
+
+## D17
+
+[Canonical definition](decisions-native-boundaries.md#d17--plugins-propose-destinations-shared-installation-infrastructure-validates-and-writes)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D17 | Initial / as applicable | No implementation evidence | — | — |
+
+## D18
+
+[Canonical definition](decisions-native-boundaries.md#d18--plugin-returns-small-declarative-installation-plan)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D18 | Initial / as applicable | No implementation evidence | — | — |
+
+## D19
+
+[Canonical definition](decisions-native-boundaries.md#d19--small-per-installation-manifest-for-ownership-and-recovery)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D19 | Initial / as applicable | No implementation evidence | — | D180 distinguishes actual required edit outcomes from filtering-input identities; independent manifest checks remain required. |
+
+## D20
+
+[Canonical definition](decisions-native-boundaries.md#d20--keep-segment-content-neutral-store-source-dependencies-in-scanning-metadata)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D20 | Initial / as applicable | In progress | [#16](https://github.com/heaje/muteinous/issues/16) / [PR #24](https://github.com/heaje/muteinous/pull/24); [#17](https://github.com/heaje/muteinous/issues/17) / [PR #38](https://github.com/heaje/muteinous/pull/38); [#52](https://github.com/heaje/muteinous/issues/52) / [PR #59](https://github.com/heaje/muteinous/pull/59) (merged 2026-11-28); [#53](https://github.com/heaje/muteinous/issues/53) / [PR #67](https://github.com/heaje/muteinous/pull/67); [#79](https://github.com/heaje/muteinous/issues/79) / [PR #80](https://github.com/heaje/muteinous/pull/80); [#55](https://github.com/heaje/muteinous/issues/55) / [PR #85](https://github.com/heaje/muteinous/pull/85) | Identity-only Segment and separate dependency maps (#16), with targeted invalidation in scheduled verification (#17/#59). PR #67 adds separate dependency maps and physical-file fingerprints to scan results; PR #80 exercises the format-neutral path with WAV occurrences and speech analysis, retaining metadata/dependencies separately from Segment ([scan](../../tests/integration/plugins/video_games/scanning/test_scan.py), [speech job](../../tests/integration/plugins/video_games/scanning/test_speech.py)). #55 adds separate immutable scan/speech bundles and explicit inventory refresh plus actual content-hash verification before reuse in [scan job](../../src/muteinous/plugins/video_games/scanning/job.py) and [speech job](../../src/muteinous/plugins/video_games/scanning/speech.py); the scan worker checks singleton dependencies and fingerprints directly, while the speech worker uses `compare_source_evidence` followed by native source re-verification; missing or uncertain dependency evidence broadens invalidation. Synthetic speech-persistence evidence; no atomic source snapshot. Real-installation WAV evidence is not loader or edit-safety evidence; [PR #80 evidence](decision-coverage-evidence.md#issue-79-pr-80-evidence). [PR #135](https://github.com/heaje/muteinous/pull/135) / [#103](https://github.com/heaje/muteinous/issues/103) verified scan-only restart/reuse on seven caller-asserted original Steam installs, on one Windows/NTFS machine; all unchanged successful assets were rehashed and no successful asset was decoded again. Speech reuse remains #159. |
+
+## D21
+
+[Canonical definition](decisions-native-boundaries.md#d21--keep-asr-transcripts-and-word-timings-in-separate-scan-results)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D21 | Initial / as applicable | In progress | [#16](https://github.com/heaje/muteinous/issues/16) / [PR #24](https://github.com/heaje/muteinous/pull/24); [#18](https://github.com/heaje/muteinous/issues/18) / [PR #33](https://github.com/heaje/muteinous/pull/33); [#54](https://github.com/heaje/muteinous/issues/54) / [PR #76](https://github.com/heaje/muteinous/pull/76); [#55](https://github.com/heaje/muteinous/issues/55) / [PR #85](https://github.com/heaje/muteinous/pull/85) | Immutable recognition result distinct from source-backed text (#16 / [PR #24](https://github.com/heaje/muteinous/pull/24)); downstream filtering/annotation integration not established. [speech model](../../src/muteinous/models/speech.py); [speech tests](../../tests/unit/models/test_speech.py); [final independent re-review](https://github.com/heaje/muteinous/pull/33#issuecomment-7180968665). Reported locked Windows 559 full / 521 portable tests; independently reproduced 38 focused tests in an unlocked Linux subset. Current M1 CI evidence and limits: see note above; nonportable platform tests and downstream filtering integration remain open ([evidence and limits](../../.agents/current-state.md#deferred-verification)). Separate scheduled ASR and immutable speech-bundle persistence are integrated; inferred text remains distinct from source-backed text. |
+
+## D22
+
+[Canonical definition](decisions-native-boundaries.md#d22--audio-instructions-use-time-ranges-shared-pcm-editor-resolves-sample-frames)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D22 | Initial / as applicable | In progress | [#19](https://github.com/heaje/muteinous/issues/19) / [PR #27](https://github.com/heaje/muteinous/pull/27) | Segment-relative ranges resolved by shared PCM editor; upstream instruction/segment integration remains open. [PCM tests](../../tests/unit/core/audio/), [scratch tests](../../tests/integration/test_audio_scratch.py); Earlier Windows/WSL results are historical. Current M1 CI evidence and limits: see note above; nonportable Linux/macOS tests remain unrun ([evidence and limits](../../.agents/current-state.md#deferred-verification)). |
+
+## D23
+
+[Canonical definition](decisions-native-boundaries.md#d23--text-edit-ranges-use-python-unicode-string-indices-into-exact-source-text)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D23 | Initial / as applicable | No implementation evidence | — | — |
+
+## D24
+
+[Canonical definition](decisions-native-boundaries.md#d24--native-reconstruction-and-validation-must-all-succeed-before-installation)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D24 | Initial / as applicable | No implementation evidence | [#20](https://github.com/heaje/muteinous/issues/20) / [retained branch checkpoint `ccaf315`](https://github.com/heaje/muteinous/tree/ccaf315096509037e3784f1d73dca0d25841fdda) | Synthetic all-or-nothing preparation, requested edit validation and failure/cleanup demonstrated; no production Apply/installation plan gate implemented. [AST](../../.agents/findings/ast-pcm-roundtrip.md), [Vorbis](../../.agents/findings/vorbis-lossy-roundtrip.md), [verification handoff](https://github.com/heaje/muteinous/blob/ccaf315096509037e3784f1d73dca0d25841fdda/.agents/handoffs/issue-20.md). The 2026-11-28 locked Windows/native hosted reruns reconfirmed synthetic preparation/refusal/cleanup only; [verification PR](https://github.com/heaje/muteinous/pull/61). |
+

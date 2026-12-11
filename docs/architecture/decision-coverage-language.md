@@ -1,0 +1,126 @@
+# Language evidence and edit isolation — implementation and verification coverage
+
+[Decision index](decisions.md) · [Coverage index](decision-coverage.md)
+
+[Coverage rules](decision-coverage.md#updating-this-tracker) · [Canonical decisions](decisions-language.md) · [Shared evidence](decision-coverage-evidence.md)
+
+## D51
+
+[Canonical definition](decisions-language.md#d51--english-only-initial-filtering-with-language-extensible-foundations)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D51 | Initial / as applicable | In progress | [#96](https://github.com/heaje/muteinous/issues/96) / [PR #148](https://github.com/heaje/muteinous/pull/148) | Assessment distinguishes English from unsupported and marks known unsupported occurrences skipped; assessment-level eligibility only, with no filtering pipeline integration. See the [guide](../language-assessment.md). |
+
+## D52
+
+[Canonical definition](decisions-language.md#d52--attempt-english-filtering-for-unknown-language-content-with-coverage-warning)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D52 | Initial / as applicable | In progress | [#96](https://github.com/heaje/muteinous/issues/96) / [PR #148](https://github.com/heaje/muteinous/pull/148) | Unknown-language occurrences are assessed as attempted with unverified coverage and are never reported as verified English; synthetic tests only ([tests](../../tests/unit/core/filtering/language/test_language_assessment.py)). |
+
+## D53
+
+[Canonical definition](decisions-language.md#d53--mixed-language-content-language-handling-per-independently-filterable-occurrence)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D53 | Initial / as applicable | In progress | [#96](https://github.com/heaje/muteinous/issues/96) / [PR #148](https://github.com/heaje/muteinous/pull/148) | Assessment is per occurrence (segment); other occurrences in the same asset are assessed independently ([code](../../src/muteinous/core/filtering/language/outcome.py)). |
+
+## D54
+
+[Canonical definition](decisions-language.md#d54--establish-content-language-from-reliable-metadata-plus-cautious-heuristics)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D54 | Initial / as applicable | In progress | [#96](https://github.com/heaje/muteinous/issues/96) / [PR #148](https://github.com/heaje/muteinous/pull/148) | D174 clarifies metadata hierarchy and unknown/conflicting evidence. Explicit segment and asset metadata first, then generic path and source-text script heuristics; weak or conflicting evidence stays unknown; segment-scoped evidence overrides asset-scoped by maintainer decision ([2026-12-10 amendment](decisions-amendments-december.md#amendment-2026-12-10-language-evidence-precedence-and-tag-classification-96)). Heuristics are qualified only on synthetic fixtures, not real installations ([guide](../language-assessment.md)); follow-up [#153](https://github.com/heaje/muteinous/issues/153). |
+
+## D55
+
+[Canonical definition](decisions-language.md#d55--safely-isolate-english-portions-within-a-known-mixed-language-occurrence)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D55 | Initial / as applicable | In progress | [#96](https://github.com/heaje/muteinous/issues/96) / [PR #148](https://github.com/heaje/muteinous/pull/148) | D174 requires mixed-language isolation across the entire actual edit including padding, fades and sample rounding. Only explicitly tagged English portions are eligible; the guard covers padding, fades and outward frame rounding; a required target that cannot be isolated skips the whole occurrence. Checked against the real PCM editor ([integration test](../../tests/integration/filtering/test_language_isolation_edit.py)); the final planned-edit boundary check remains with M3.8. |
+
+## D56
+
+[Canonical definition](decisions-language.md#d56--per-content-language-coverage-summary-with-optional-occurrence-details)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D56 | Initial / as applicable | In progress | [#96](https://github.com/heaje/muteinous/issues/96) / [PR #148](https://github.com/heaje/muteinous/pull/148) | Per-status coverage counts with optional per-segment identifiers and no source text ([code](../../src/muteinous/core/filtering/language/outcome.py)); no persistence or presentation. |
+
+## D57
+
+[Canonical definition](decisions-language.md#d57--language-coverage-warnings-do-not-block-otherwise-safe-installation)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D57 | Initial / as applicable | No implementation evidence | — | — |
+
+## D58
+
+[Canonical definition](decisions-language.md#d58--shared-language-interpretation-with-optional-content-plugin-evidence)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D58 | Initial / as applicable | In progress | [#96](https://github.com/heaje/muteinous/issues/96) / [PR #148](https://github.com/heaje/muteinous/pull/148) | Shared interpretation lives in core; plugin evidence enters only as caller-supplied mappings and no plugin currently produces hints ([guide](../language-assessment.md)). |
+
+## D59
+
+[Canonical definition](decisions-language.md#d59--outdate-installed-filtering-when-effective-language-assessment-alters-coverage-or-edits)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D59 | Initial / as applicable | No implementation evidence | — | — |
+
+## D60
+
+[Canonical definition](decisions-language.md#d60--reject-prepared-installation-outputs-with-stale-effective-language-assessments)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D60 | Initial / as applicable | No implementation evidence | — | — |
+
+## D61
+
+[Canonical definition](decisions-language.md#d61--existing-scan-metadata-and-compact-effective-language-outcome-fingerprints)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D61 | Initial / as applicable | In progress | [#96](https://github.com/heaje/muteinous/issues/96) / [PR #148](https://github.com/heaje/muteinous/pull/148) | An outcome fingerprint is computed per assessment; it is not yet persisted or compared with prepared or installed outputs. |
+
+## D62
+
+[Canonical definition](decisions-language.md#d62--reassess-affected-language-outcomes-when-evidence-or-interpretation-rules-change)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D62 | Initial / as applicable | No implementation evidence | — | — |
+
+## D63
+
+[Canonical definition](decisions-language.md#d63--small-effective-language-interpretation-rules-signature-for-reassessment)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D63 | Initial / as applicable | In progress | [#96](https://github.com/heaje/muteinous/issues/96) / [PR #148](https://github.com/heaje/muteinous/pull/148) | A rules signature is computed and kept separate from the outcome fingerprint; it is not yet persisted or used to trigger reassessment. |
+
+## D64
+
+[Canonical definition](decisions-language.md#d64--optional-language-hints-as-small-asset--or-segment-scoped-scan-mappings)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D64 | Initial / as applicable | In progress | [#96](https://github.com/heaje/muteinous/issues/96) / [PR #148](https://github.com/heaje/muteinous/pull/148) | Evidence is accepted as plain asset- and segment-scoped mappings, with `LanguagePortion` as the single value type for portions; it is not persisted in scan metadata. Hint precedence, the portion value type and tag classification are recorded in the [2026-12-10 amendment](decisions-amendments-december.md#amendment-2026-12-10-language-evidence-precedence-and-tag-classification-96). |
+
+## D65
+
+[Canonical definition](decisions-language.md#d65--deterministic-per-segment-effective-language-outcome-fingerprints)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D65 | Initial / as applicable | In progress | [#96](https://github.com/heaje/muteinous/issues/96) / [PR #148](https://github.com/heaje/muteinous/pull/148) | Canonical JSON with integer coordinates and string status fields, sorted by segment identifier and hashed with SHA-256: audio ranges as frames plus sample rate, text ranges as code points. Encoding choices await maintainer review ([guide](../language-assessment.md)). |
+

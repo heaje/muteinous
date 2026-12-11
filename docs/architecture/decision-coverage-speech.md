@@ -1,0 +1,230 @@
+# Speech recognition, alignment and model lifecycle — implementation and verification coverage
+
+[Decision index](decisions.md) · [Coverage index](decision-coverage.md)
+
+[Coverage rules](decision-coverage.md#updating-this-tracker) · [Canonical decisions](decisions-speech.md) · [Shared evidence](decision-coverage-evidence.md)
+
+## D46
+
+[Canonical definition](decisions-speech.md#d46--track-relevant-speech-analysis-inputs-for-cached-result-validity)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D46 | Initial / as applicable | In progress | [#54](https://github.com/heaje/muteinous/issues/54) / [PR #76](https://github.com/heaje/muteinous/pull/76); [#55](https://github.com/heaje/muteinous/issues/55) / [PR #85](https://github.com/heaje/muteinous/pull/85); [#105](https://github.com/heaje/muteinous/issues/105) / [PR #113](https://github.com/heaje/muteinous/pull/113); [#82](https://github.com/heaje/muteinous/issues/82) / [PR #119](https://github.com/heaje/muteinous/pull/119) | Canonical deterministic signature binds recognition, aligner, gate, output limits, audio preparation and effective language; see [provider identity code](../../src/muteinous/infrastructure/inference/identities.py), [analysis signature](../../src/muteinous/core/speech/signature.py), [signature tests](../../tests/unit/core/speech/test_contracts.py), and [speech guide](../speech-recognition.md#bounded-analysis-and-validity). #55 binds speech reuse to the effective signature and scan configuration, keeping speech-signature changes from invalidating otherwise-valid native scan evidence ([persistence](../../src/muteinous/plugins/video_games/scanning/persistence.py)). Synthetic speech-persistence evidence only. Local CPU qualification and real-audio evaluation are partial single-machine evidence; natural-speech timing ([#104](https://github.com/heaje/muteinous/issues/104)), other supported platforms, CPU throughput/memory ([#123](https://github.com/heaje/muteinous/issues/123)) and license/binary review remain open. GPU qualification was superseded by the [2026-12-08 CPU-only amendment](decisions-amendments-december.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu) / [PR #129](https://github.com/heaje/muteinous/pull/129); the CPU signature remains unchanged. [PR #76 evidence](decision-coverage-evidence.md#issue-54-pr-76-evidence); [#55 evidence](decision-coverage-evidence.md#issue-55-pr-85-evidence). The aligner manifest's `precision="int8"` label feeds this signature while the pinned file is FP32 (label unchanged); see the [#105 evidence record](../speech-runtime-provenance-evidence.md). [2026-12-05 amendment](decisions-amendments-december.md#amendment-2026-12-05-speech-analysis-throughput-resource-declaration-and-preparation-identity) and [2026-12-06 amendment](decisions-amendments-december.md#amendment-2026-12-06-speech-analysis-worker-cap-performance-settings-and-resampler-activation): preparation identity version 2 is active; speech results invalidate once while scan evidence stays valid ([resampler](../../src/muteinous/core/audio/resample.py), [resampler tests](../../tests/unit/core/audio/test_resample.py), [identity tests](../../tests/unit/core/speech/test_contracts.py)). Implemented in [PR #119](https://github.com/heaje/muteinous/pull/119); independent review and the three CI jobs passed at d5f29dc. Real-installation evidence and limits are in the [speech guide](../speech-recognition.md#real-installation-throughput-2026-12-07-installation-a). 2026-12-07 [interview amendment](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120): [#120](https://github.com/heaje/muteinous/issues/120) research/verification pending, no new implementation or verification evidence. Real speech restart/reuse is tracked separately in [#159](https://github.com/heaje/muteinous/issues/159); scan-only or synthetic evidence is not a pass for that obligation. |
+
+## D47
+
+[Canonical definition](decisions-speech.md#d47--application-managed-speech-recognition-model-selection)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D47 | Initial / as applicable | In progress | [#54](https://github.com/heaje/muteinous/issues/54) / [PR #76](https://github.com/heaje/muteinous/pull/76); [#125](https://github.com/heaje/muteinous/issues/125) | One CPU engine: Parakeet through sherpa-onnx; separate CPU wav2vec2 aligner. [Planning](../../src/muteinous/infrastructure/inference/pipeline.py), [tests](../../tests/unit/infrastructure/inference/test_pipeline.py), [speech guide](../speech-recognition.md#engines-and-gate). CPU-only code removal committed in `0257053`; `task check` passed locally with 862 tests. See [Amendment 2026-12-08](decisions-amendments-december.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu). [PR #117](https://github.com/heaje/muteinous/pull/117) added the explicit aligner composition seam and research-only candidate adapters; the default and saved signature format were unchanged by that PR. #129 removed GPU recognition; #120 owns separate candidate admission. |
+
+## D48
+
+[Canonical definition](decisions-speech.md#d48--automatic-gpu-preferred-inference-with-explicit-device-overrides)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D48 | Superseded | Superseded by Amendment 2026-12-08 | [#125](https://github.com/heaje/muteinous/issues/125) | Device/GPU selection code removed in `0257053`; [Amendment 2026-12-08](decisions-amendments-december.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu). `task check` passed locally with 862 tests. |
+
+## D49
+
+[Canonical definition](decisions-speech.md#d49--no-silent-fallback-for-explicitly-selected-gpu)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D49 | Superseded | Superseded by Amendment 2026-12-08 | [#125](https://github.com/heaje/muteinous/issues/125) | GPU refusal/fallback behavior no longer applies; device-selection code removed in `0257053`. [Amendment 2026-12-08](decisions-amendments-december.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu); `task check` passed locally with 862 tests. |
+
+## D50
+
+[Canonical definition](decisions-speech.md#d50--reuse-speech-analysis-across-equivalent-cpugpu-execution)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D50 | Superseded | Superseded by Amendment 2026-12-08 | [#125](https://github.com/heaje/muteinous/issues/125) | CPU/GPU reuse is no longer applicable; the D46 signature is unchanged and remains responsible for materially different analysis inputs. Signature identical before and after code removal committed in `0257053`; at head `de8500c`, the default analysis signature (canonical JSON, 597 bytes, SHA-256 `9c8e6a62c859b3060792055f86349a70dec4813a2b008c3405b6cbaae51122de`) was compared with the same plan built from `origin/main` `70c4813` with the pinned models and found byte-identical (one-time local comparison, not a pinned test). `task check` passed locally with 862 tests. [Amendment 2026-12-08](decisions-amendments-december.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu). |
+
+## D66
+
+[Canonical definition](decisions-speech.md#d66--small-immutable-recognized-word-timing-objects)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D66 | Initial / as applicable | Implemented / unverified | [#18](https://github.com/heaje/muteinous/issues/18) / [PR #33](https://github.com/heaje/muteinous/pull/33); [#54](https://github.com/heaje/muteinous/issues/54) / [PR #76](https://github.com/heaje/muteinous/pull/76) | Immutable word values preserve text and optional paired times; production CPU alignment uses wav2vec2 CTC with vocabulary lookup, separated words, and retained unaligned words ([aligner](../../src/muteinous/infrastructure/inference/wav2vec2.py), [tests](../../tests/unit/infrastructure/inference/test_speech.py)). Synthetic qualification and local real audio are partial evidence; natural-speech word timing was not human-verified. [PR #76 evidence](decision-coverage-evidence.md#issue-54-pr-76-evidence). [PR #136](https://github.com/heaje/muteinous/pull/136) merged offline human-reference qualification tooling/protocol, not completed qualification. #104 remains open, awaiting #162's interface and frozen criteria; the private pilot is provisional. |
+
+## D67
+
+[Canonical definition](decisions-speech.md#d67--optional-word-level-alignment-score-separate-match-decision-confidence)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D67 | Initial / as applicable | In progress | [#18](https://github.com/heaje/muteinous/issues/18) / [PR #33](https://github.com/heaje/muteinous/pull/33); [#54](https://github.com/heaje/muteinous/issues/54) / [PR #76](https://github.com/heaje/muteinous/pull/76) | Optional provider-specific alignment score is produced by the wav2vec2 aligner; no universal normalization or filtering confidence is implied. [Word timing model](../../src/muteinous/models/speech.py), [aligner](../../src/muteinous/infrastructure/inference/wav2vec2.py), [tests](../../tests/unit/infrastructure/inference/test_speech.py). Quality policy and natural-speech timing remain unverified; [PR #76 evidence](decision-coverage-evidence.md#issue-54-pr-76-evidence). D173/D175 preserve separate classification confidence and alignment quality. [PR #136](https://github.com/heaje/muteinous/pull/136) merged offline human-reference qualification tooling/protocol, not completed qualification. #104 remains open, awaiting #162's interface and frozen criteria; the private pilot is provisional. |
+
+## D68
+
+[Canonical definition](decisions-speech.md#d68--validate-word-timings-and-speech-results-without-imposing-perfect-alignment)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D68 | Initial / as applicable | Implemented / unverified | [#18](https://github.com/heaje/muteinous/issues/18) / [PR #33](https://github.com/heaje/muteinous/pull/33); [#54](https://github.com/heaje/muteinous/issues/54) / [PR #76](https://github.com/heaje/muteinous/pull/76) | Intrinsic validation, positive construction-only duration, nondecreasing timed starts, overlaps and unaligned entries preserved, no repairs. Caller duration provenance and downstream edit validation remain separate. [Speech word/result model](../../src/muteinous/models/speech.py), [unit tests](../../tests/unit/infrastructure/inference/test_speech.py). Local CPU qualification does not verify natural-speech timing (#104). GPU behavior is historical, not a current gate; strict rejection/no arbitrary clamping remains controlling for #120; [PR #76 evidence](decision-coverage-evidence.md#issue-54-pr-76-evidence). 2026-12-07 [interview amendment](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120): [#120](https://github.com/heaje/muteinous/issues/120) research/verification pending, no new implementation or verification evidence. [PR #114](https://github.com/heaje/muteinous/pull/114) corrected wav2vec2 frame-stride mismatch to fail the individual clip, with a regression test in `test_speech.py`. [PR #136](https://github.com/heaje/muteinous/pull/136) merged offline human-reference qualification tooling/protocol, not completed qualification. #104 remains open, awaiting #162's interface and frozen criteria; the private pilot is provisional. |
+
+## D69
+
+[Canonical definition](decisions-speech.md#d69--preserve-partial-speech-analysis-and-track-unaligned-words-without-unsafe-edits)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D69 | Initial / as applicable | In progress | [#18](https://github.com/heaje/muteinous/issues/18) / [PR #33](https://github.com/heaje/muteinous/pull/33); [#54](https://github.com/heaje/muteinous/issues/54) / [PR #76](https://github.com/heaje/muteinous/pull/76); [#55](https://github.com/heaje/muteinous/issues/55) / [PR #85](https://github.com/heaje/muteinous/pull/85) | Partial analysis preserves unaligned words (paired absent times), and no edit authority is granted; #55 persists partial alignment and unaligned words rather than treating them as failure or fabricating timings ([payload validation](../../src/muteinous/infrastructure/storage/scan_payloads.py), [persistence tests](../../tests/integration/plugins/video_games/scanning/test_persistence.py)). Required-edit refusal/fallback awaits matching/filtering (D24/D72). [Aligner and analysis](../../src/muteinous/infrastructure/inference/wav2vec2.py), [tests](../../tests/unit/infrastructure/inference/test_speech.py). Synthetic tests and one-machine local evaluations do not verify natural-speech timing; [PR #76 evidence](decision-coverage-evidence.md#issue-54-pr-76-evidence); [#55 evidence](decision-coverage-evidence.md#issue-55-pr-85-evidence). 2026-12-07 [interview amendment](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120): [#120](https://github.com/heaje/muteinous/issues/120) research/verification pending, no new implementation or verification evidence. Real speech restart/reuse is tracked separately in [#159](https://github.com/heaje/muteinous/issues/159); scan-only or synthetic evidence is not a pass for that obligation. [PR #136](https://github.com/heaje/muteinous/pull/136) merged offline human-reference qualification tooling/protocol, not completed qualification. #104 remains open, awaiting #162's interface and frozen criteria; the private pilot is provisional. |
+
+## D70
+
+[Canonical definition](decisions-speech.md#d70--store-unaligned-words-as-a-small-mapping-within-speechanalysisresult)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D70 | Superseded | Superseded by D71 | [#54](https://github.com/heaje/muteinous/issues/54) / [PR #76](https://github.com/heaje/muteinous/pull/76) | Superseded requirement for a separate unaligned-word map is not implemented; PR #76 retains words in D71's single ordered result with absent timings instead ([aligner](../../src/muteinous/infrastructure/inference/wav2vec2.py), [tests](../../tests/unit/infrastructure/inference/test_speech.py)). See [PR #76 evidence](decision-coverage-evidence.md#issue-54-pr-76-evidence); natural-speech timing remains unverified. |
+
+## D71
+
+[Canonical definition](decisions-speech.md#d71--use-one-ordered-recognized-word-sequence-with-paired-optional-timestamps)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D71 | Initial / as applicable | Implemented / unverified | [#18](https://github.com/heaje/muteinous/issues/18) / [PR #33](https://github.com/heaje/muteinous/pull/33); [#54](https://github.com/heaje/muteinous/issues/54) / [PR #76](https://github.com/heaje/muteinous/pull/76); [#55](https://github.com/heaje/muteinous/issues/55) / [PR #85](https://github.com/heaje/muteinous/pull/85) | Single ordered result retains repetitions and unaligned words without D70 mapping; the aligner preserves missing timings rather than fabricating/clamping them. [Pipeline](../../src/muteinous/infrastructure/inference/wav2vec2.py), [tests](../../tests/unit/infrastructure/inference/test_speech.py). CPU synthetic/local runs are partial evidence; natural-speech timing remains unverified. [PR #76 evidence](decision-coverage-evidence.md#issue-54-pr-76-evidence). Validated speech payloads preserve ordered words including absent timings; real speech restart/reuse is unverified (scan-only restart/reuse was verified on seven Steam originals; see [#103 evidence](https://github.com/heaje/muteinous/issues/103#issuecomment-7575735733)). 2026-12-07 [interview amendment](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120): [#120](https://github.com/heaje/muteinous/issues/120) research/verification pending, no new implementation or verification evidence. Real speech restart/reuse is tracked separately in [#159](https://github.com/heaje/muteinous/issues/159); scan-only or synthetic evidence is not a pass for that obligation. [PR #136](https://github.com/heaje/muteinous/pull/136) merged offline human-reference qualification tooling/protocol, not completed qualification. #104 remains open, awaiting #162's interface and frozen criteria; the private pilot is provisional. |
+
+## D72
+
+[Canonical definition](decisions-speech.md#d72--explicit-whole-segment-fallback-for-required-unaligned-audio-censorship)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D72 | Initial: refuse-only; approval UI deferred (D159) | No implementation evidence | [#54](https://github.com/heaje/muteinous/issues/54) / [PR #76](https://github.com/heaje/muteinous/pull/76) | PR #76 does not implement whole-segment fallback or edit authority; speech analysis alone cannot authorize censorship. Matching/filtering and the required-edit handling remain outside this PR. [PR #76 evidence](decision-coverage-evidence.md#issue-54-pr-76-evidence). |
+
+## D73
+
+[Canonical definition](decisions-speech.md#d73--bind-whole-segment-censorship-approval-to-source-audio-and-scope)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D73 | Initial: refuse-only; approval UI deferred (D159) | No implementation evidence | — | — |
+
+## D74
+
+[Canonical definition](decisions-speech.md#d74--present-unresolved-required-censorship-edits-in-normal-review)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D74 | Initial / as applicable | No implementation evidence | — | — |
+
+## D75
+
+[Canonical definition](decisions-speech.md#d75--prefer-validated-precise-word-level-censorship-over-whole-segment-fallback)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D75 | Initial / as applicable | No implementation evidence | — | — |
+
+## D76
+
+[Canonical definition](decisions-speech.md#d76--consolidate-required-unaligned-words-into-one-segment-level-fallback)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D76 | Initial: refuse-only; approval UI deferred (D159) | No implementation evidence | — | — |
+
+## D77
+
+[Canonical definition](decisions-speech.md#d77--permit-one-bounded-optional-speech-alignment-retry)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D77 | Initial / as applicable; recovery conditional (D178) | No implementation evidence | — | D178 requires detection/reporting; integration of bounded recovery is conditional on qualification. |
+
+## D78
+
+[Canonical definition](decisions-speech.md#d78--preserve-valid-initial-word-timings-and-fill-only-reliable-gaps)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D78 | Initial / as applicable; recovery conditional (D178) | No implementation evidence | — | — |
+
+## D79
+
+[Canonical definition](decisions-speech.md#d79--trigger-alignment-retry-only-for-required-unaligned-censorship-edits)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D79 | Initial / as applicable; recovery conditional (D178) | No implementation evidence | — | — |
+
+## D80
+
+[Canonical definition](decisions-speech.md#d80--cache-alignment-retry-outcomes-by-source-and-effective-configuration)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D80 | Initial / as applicable; recovery conditional (D178) | No implementation evidence | — | — |
+
+## D81
+
+[Canonical definition](decisions-speech.md#d81--bound-optional-alignment-retries-and-preserve-valid-analysis-on-timeout)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D81 | Initial / as applicable; recovery conditional (D178) | No implementation evidence | — | — |
+
+## D82
+
+[Canonical definition](decisions-speech.md#d82--allow-explicit-bounded-manual-alignment-retry-after-timeout)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D82 | Initial / as applicable; recovery conditional (D178) | No implementation evidence | — | — |
+
+## D83
+
+[Canonical definition](decisions-speech.md#d83--keep-manual-timeout-retries-user-driven-and-nonconcurrent-without-a-count-cap)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D83 | Initial / as applicable; recovery conditional (D178) | No implementation evidence | — | — |
+
+## D84
+
+[Canonical definition](decisions-speech.md#d84--treat-user-cancellation-of-alignment-retry-as-a-distinct-nonfailure-outcome)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D84 | Initial / as applicable; recovery conditional (D178) | No implementation evidence | — | — |
+
+## D85
+
+[Canonical definition](decisions-speech.md#d85--separate-logical-cancellation-from-physical-provider-concurrency)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D85 | Initial / as applicable; recovery conditional (D178) | In progress | [#21](https://github.com/heaje/muteinous/issues/21) / [PR #26](https://github.com/heaje/muteinous/pull/26); [#53](https://github.com/heaje/muteinous/issues/53) / [PR #67](https://github.com/heaje/muteinous/pull/67); [#54](https://github.com/heaje/muteinous/issues/54) / [PR #76](https://github.com/heaje/muteinous/pull/76); [#82](https://github.com/heaje/muteinous/issues/82) / [PR #119](https://github.com/heaje/muteinous/pull/119) | Queue-level only: under the serial queue, a cancelled running job holds the single physical gate until the worker returns (the earlier slot-era claim that it "keeps its slots" is historical and superseded), and late results/reports are rejected ([cancellation tests](../../tests/integration/jobs/test_job_queue_cancellation.py)). Alignment-specific retry policy remains unimplemented; scheduled scan and speech cancellation use the queue. Speech worker cancellation and provider failure join in-flight workers before return ([speech tests](../../tests/integration/plugins/video_games/scanning/test_speech.py)); implemented in [PR #119](https://github.com/heaje/muteinous/pull/119), with independent review and the three CI jobs passed at d5f29dc. Current M1 CI evidence and limits: see note above; nonportable tests and broader provider integration remains open ([evidence and limits](../../.agents/current-state.md#deferred-verification); originating [#4](https://github.com/heaje/muteinous/issues/4)). Native/OS blocking may delay physical termination. [Serial job amendment](decisions-amendments-december.md#amendment-2026-12-05-serial-application-job-execution): approved. Earlier slot-based scheduling evidence is historical; serial queue/consumer migration merged in [PR #118](https://github.com/heaje/muteinous/pull/118); independent review and three CI jobs passed on its final head b7cd395 (see the PR record). Operation-specific remaining work is unchanged. |
+
+## D86
+
+[Canonical definition](decisions-speech.md#d86--allow-one-cancellable-pending-explicit-alignment-retry-while-resources-are-unavailable)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D86 | Initial / as applicable; recovery conditional (D178) | No implementation evidence | — | [Serial job amendment](decisions-amendments-december.md#amendment-2026-12-05-serial-application-job-execution): approved. Earlier slot-based scheduling evidence is historical; serial queue/consumer migration merged in [PR #118](https://github.com/heaje/muteinous/pull/118); independent review and three CI jobs passed on its final head b7cd395 (see the PR record). Operation-specific remaining work is unchanged. |
+
+## D144
+
+[Canonical definition](decisions-speech.md#d144--require-approved-verified-on-demand-speech-model-downloads-with-offline-reuse)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D144 | Initial / as applicable | In progress | [#54](https://github.com/heaje/muteinous/issues/54) / [PR #76](https://github.com/heaje/muteinous/pull/76); [#105](https://github.com/heaje/muteinous/issues/105) / [PR #113](https://github.com/heaje/muteinous/pull/113) | Pinned model manifest and `ModelStore` implement artifact identity, HTTPS host restriction, exact-set download approval, staged size/SHA-256 verification, offline resolution and separate activation approval ([manifest](../../src/muteinous/infrastructure/inference/manifest.py), [store tests](../../tests/unit/infrastructure/inference/test_inference.py), [guide](../speech-recognition.md#pinned-model-artifacts-and-provenance)). Development assets were verified locally. The [#105 evidence record](../speech-runtime-provenance-evidence.md) ([PR #113](https://github.com/heaje/muteinous/pull/113), 2026-12-05) recomputed the wav2vec2 pin and found the file is FP32 despite the manifest `int8` precision label (label unchanged); converted wav2vec2 license/converter terms, native-binary/notice review and the end-user workflow remain outstanding. [PR #76 evidence](decision-coverage-evidence.md#issue-54-pr-76-evidence). D176 extends mandatory verified availability to the context judge; context-model admission and integration remain open. Issue #93 / [PR #107](https://github.com/heaje/muteinous/pull/107) adds research-only context-model evaluation evidence, not implementation or adoption. The #105 [Model delivery note](../speech-runtime-provenance-evidence.md#maintainer-stated-release-scope-and-vc-redistribution-terms-2026-12-10) records the unbundled D144 flow and open Parakeet artifact license/provenance U16; no D144 status change is implied. 2026-12-07 [interview amendment](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120): [#120](https://github.com/heaje/muteinous/issues/120) research/verification pending, no new implementation or verification evidence. [#120](https://github.com/heaje/muteinous/issues/120) owns U1–U4 and replacement-specific admission; [#160](https://github.com/heaje/muteinous/issues/160) owns retained CPU runtime/recognizer provenance, including applicable independent legal review; [#140](https://github.com/heaje/muteinous/issues/140) owns exact frozen-bundle, notices and packaging checks; [#161](https://github.com/heaje/muteinous/issues/161) owns deferred native Linux/macOS CPU and applicable platform-artifact review. #105 is closed evidence, not clearance. |
+
+## D145
+
+[Canonical definition](decisions-speech.md#d145--require-explicit-approval-for-speech-model-updates-and-user-initiated-reassessment)
+
+| Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
+| --- | --- | --- | --- | --- |
+| D145 | Initial / as applicable | In progress | [#54](https://github.com/heaje/muteinous/issues/54) / [PR #76](https://github.com/heaje/muteinous/pull/76) | Download approval is distinct from activation; no automatic downloads/updates, offline validation and preservation of existing valid models are implemented ([ModelStore](../../src/muteinous/infrastructure/inference/models.py), [tests](../../tests/unit/infrastructure/inference/test_inference.py)). No user-facing update notification/reassessment workflow or complete production dependency audit; [PR #76 evidence](decision-coverage-evidence.md#issue-54-pr-76-evidence). D176/D180 require explicit approval and separate filtering-input reassessment; context judge remains unimplemented. 2026-12-07 [interview amendment](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120): [#120](https://github.com/heaje/muteinous/issues/120) research/verification pending, no new implementation or verification evidence. [#120](https://github.com/heaje/muteinous/issues/120) owns U1–U4 and replacement-specific admission; [#160](https://github.com/heaje/muteinous/issues/160) owns retained CPU runtime/recognizer provenance, including applicable independent legal review; [#140](https://github.com/heaje/muteinous/issues/140) owns exact frozen-bundle, notices and packaging checks; [#161](https://github.com/heaje/muteinous/issues/161) owns deferred native Linux/macOS CPU and applicable platform-artifact review. #105 is closed evidence, not clearance. |
+
