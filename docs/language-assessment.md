@@ -80,7 +80,7 @@ The outcome fingerprint is compact sorted JSON with separators `(",", ":")`, ASC
 The following are **proposals pending the owner's confirmation**, not implemented cross-work-unit wiring:
 
 - **#95 (M3.4):** supply matched targets as segment-relative seconds for audio and D23 code-point ranges for text, then pass them to `resolve_targets` / `classify_*`.
-- **#94 (M3.3) / #99 (M3.8):** supply effective padding/fade as `EditGuard`; M3.8 performs the final planned-extent check against the actual edit. Final integration is deferred to M3.8. This package imports no matcher, settings, or planner.
+- **#94 (M3.3) / #99 (M3.8):** the merged effective configuration (`EffectiveConfiguration.audio` in [`effective.py`](../src/muteinous/core/filtering/effective.py), an `AudioSettings` from [`settings.py`](../src/muteinous/core/filtering/settings.py); see the [censorship configuration guide](censorship-configuration.md)) exposes `before_seconds`, `after_seconds` and `fade_seconds`, which map directly to `EditGuard(before, after, fade)`. This package does not import it; M3.8 performs that wiring and the final planned-extent check against the actual edit. Final integration is deferred to M3.8.
 - **#100 (M3.9):** persist and compare the outcome fingerprint and rules signature.
 - **#101 / #102:** consume `LanguageCoverage`.
 
