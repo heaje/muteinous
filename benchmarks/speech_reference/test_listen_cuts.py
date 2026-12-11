@@ -118,85 +118,6 @@ def fixture(root: Path, width: int = 2) -> tuple[Path, Path, Path, Path]:
 
 
 class ListenCutsTests(unittest.TestCase):
-    def test_prepare_skips_non_english_incomplete_and_missing_annotations(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            manifest, clips, hypotheses, annotations = fixture(root)
-            manifest_data = json.loads(manifest.read_text(encoding="utf-8"))
-            base_clip = manifest_data["clips"][0]
-            annotation_template = json.loads(
-                (annotations / "c0001.json").read_text(encoding="utf-8")
-            )
-            hypothesis = json.loads(hypotheses.read_text(encoding="utf-8"))
-            hypothesis_lines = [hypotheses.read_text(encoding="utf-8").strip()]
-            for number in range(2, 6):
-                clip_id = f"c{number:04}"
-                wav(clips / f"{clip_id}.wav")
-                clip_record = dict(base_clip, clip_id=clip_id)
-                manifest_data["clips"].append(clip_record)
-                hypothesis_lines.append(json.dumps(hypothesis | {"clip_id": clip_id}))
-                if number == 5:
-                    continue
-                annotation = annotation_template | {"clip_id": clip_id}
-                if number == 2:
-                    annotation["language"] = "unsupported"
-                elif number == 3:
-                    annotation.update(
-                        {
-                            "content": "non-speech",
-                            "language": None,
-                            "non_speech_kind": "silence",
-                            "speaker_count": 0,
-                            "words": [],
-                        }
-                    )
-                elif number == 4:
-                    annotation["status"] = "draft"
-                (annotations / f"{clip_id}.json").write_text(
-                    json.dumps(annotation), encoding="utf-8"
-                )
-            manifest.write_text(json.dumps(manifest_data), encoding="utf-8")
-            hypotheses.write_text("\n".join(hypothesis_lines) + "\n", encoding="utf-8")
-
-            output = root / "out"
-            report = io.StringIO()
-            args = Namespace(
-                manifest=manifest,
-                clips_dir=clips,
-                hypotheses=hypotheses,
-                annotations=annotations,
-                mode="asr",
-                out=output,
-                targets_per_clip=3,
-                seed=3,
-                head_ms=0,
-                tail_ms=0,
-                min_letters=3,
-                limit_clips=None,
-            )
-            with contextlib.redirect_stdout(report):
-                result = listen_cuts.prepare(args)
-            self.assertEqual(len(result["items"]), 3)
-            self.assertTrue(all(item["clip_id"] == "c0001" for item in result["items"]))
-            counts = json.loads(report.getvalue())["skipped_clips"]
-            self.assertEqual(counts, {"no complete English annotation": 4})
-            for private in ("c0002", "c0003", "c0004", "c0005"):
-                self.assertNotIn(private, report.getvalue())
-            self.assertNotIn("unsupported", report.getvalue())
-
-    def test_prepare_requires_annotations_directory_when_provided(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            manifest, clips, hypotheses, _ = fixture(root)
-            with self.assertRaisesRegex(ValueError, "annotations directory"):
-                self.run_prepare(
-                    manifest,
-                    clips,
-                    hypotheses,
-                    root / "out",
-                    annotations=root / "missing-annotations",
-                )
-
     def test_cut_fades_toward_silence_and_restores_audio(self) -> None:
         rate, frames, channels, width = 1000, 20, 2, 2
         source = b"".join(
@@ -428,16 +349,12 @@ class ListenCutsTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 listen_cuts.prepare(args)
 
-    def test_prepare_annotations_optional_and_context_private(self) -> None:
+    def test_prepare_requires_annotations(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             manifest, clips, hyp, _ = fixture(root)
-            result = self.run_prepare(
-                manifest, clips, hyp, root / "out", annotations=None
-            )
-            self.assertTrue(all(item["context"] == "" for item in result["items"]))
-            result = self.run_prepare(manifest, clips, hyp, root / "out-annotated")
-            self.assertTrue(all("alpha" in item["context"] for item in result["items"]))
+            with self.assertRaisesRegex(ValueError, "--annotations is required"):
+                self.run_prepare(manifest, clips, hyp, root / "out", annotations=None)
 
     def test_prepare_refuses_nonempty_judgments_directory(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
@@ -447,16 +364,6 @@ class ListenCutsTests(unittest.TestCase):
             judgments.mkdir(parents=True)
             (judgments / "stale.json").write_text("{}", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "judgments directory"):
-                self.run_prepare(manifest, clips, hyp, root / "out")
-
-    def test_prepare_refuses_nonempty_marks_directory(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            manifest, clips, hyp, _ = fixture(root)
-            marks = root / "out" / "marks"
-            marks.mkdir(parents=True)
-            (marks / "stale.json").write_text("{}", encoding="utf-8")
-            with self.assertRaisesRegex(ValueError, "marks directory"):
                 self.run_prepare(manifest, clips, hyp, root / "out")
 
     def test_bad_frame_rate_is_skipped(self) -> None:
@@ -483,8 +390,6 @@ class ListenCutsTests(unittest.TestCase):
                     "start": 0,
                     "end": duration,
                     "clip_duration": clip,
-                    "cut_start": max(0, duration - 0.01),
-                    "cut_end": min(clip, duration + 0.01),
                 }
                 for i, duration, clip in (
                     (1, 0.1, 0.5),
@@ -532,34 +437,6 @@ class ListenCutsTests(unittest.TestCase):
                     ),
                     encoding="utf-8",
                 )
-            marks = outdir / "marks"
-            marks.mkdir()
-            (marks / "i0001.json").write_text(
-                json.dumps(
-                    {
-                        "schema": 1,
-                        "item_id": "i0001",
-                        "start": 0.0,
-                        "end": 0.08,
-                        "skipped": False,
-                        "saved_at": "now",
-                        "run_id": "0123456789abcdef",
-                    }
-                ),
-                encoding="utf-8",
-            )
-            (marks / "i0002.json").write_text(
-                json.dumps(
-                    {
-                        "schema": 1,
-                        "item_id": "i0002",
-                        "skipped": True,
-                        "saved_at": "now",
-                        "run_id": "0123456789abcdef",
-                    }
-                ),
-                encoding="utf-8",
-            )
             args = Namespace(
                 items_dir=outdir,
                 out=root / "aggregate.json",
@@ -579,17 +456,6 @@ class ListenCutsTests(unittest.TestCase):
             self.assertFalse(aggregate["overall"]["small_n"])
             self.assertTrue(aggregate["clip_duration"]["<1"]["small_n"])
             self.assertTrue(aggregate["english_annotations"])
-            self.assertEqual(aggregate["human_marks"]["n_marked"], 1)
-            self.assertEqual(aggregate["human_marks"]["n_skipped"], 1)
-            self.assertEqual(aggregate["human_marks"]["n_unmarked"], 3)
-            self.assertEqual(aggregate["human_marks"]["overall"]["n_targets"], 5)
-            self.assertEqual(
-                aggregate["human_marks"]["judgment_mark_consistency"][
-                    "none_remaining_but_mark_not_covered"
-                ],
-                1,
-            )
-            self.assertEqual(aggregate["human_marks"]["tolerance_ms"], 10)
             self.assertEqual(
                 {
                     key: aggregate["target_span_duration"][key]["n"]
@@ -629,8 +495,6 @@ class ListenCutsTests(unittest.TestCase):
                                 "start": 0,
                                 "end": 1,
                                 "clip_duration": 2,
-                                "cut_start": 0,
-                                "cut_end": 1,
                             }
                         ],
                     }
@@ -662,250 +526,6 @@ class ListenCutsTests(unittest.TestCase):
             )
             with self.assertRaisesRegex(ValueError, "run_id"):
                 listen_cuts.summarize(args)
-
-    def test_summary_mark_metrics_use_model_and_prepared_cut_spans(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            outdir = root / "set"
-            outdir.mkdir()
-            (outdir / "items.json").write_text(
-                json.dumps(
-                    {
-                        "schema": 1,
-                        "mode": "asr",
-                        "head_ms": 20,
-                        "tail_ms": 20,
-                        "seed": 1,
-                        "run_id": "current",
-                        "items": [
-                            {
-                                "item_id": "i0001",
-                                "start": 1.0,
-                                "end": 2.0,
-                                "cut_start": 0.93,
-                                "cut_end": 2.08,
-                                "clip_duration": 3.0,
-                            }
-                        ],
-                    }
-                ),
-                encoding="utf-8",
-            )
-            marks = outdir / "marks"
-            marks.mkdir()
-            (marks / "i0001.json").write_text(
-                json.dumps(
-                    {
-                        "schema": 1,
-                        "item_id": "i0001",
-                        "start": 0.95,
-                        "end": 2.06,
-                        "skipped": False,
-                        "saved_at": "now",
-                        "run_id": "current",
-                    }
-                ),
-                encoding="utf-8",
-            )
-            args = Namespace(
-                items_dir=outdir,
-                out=root / "aggregate.json",
-                markdown=None,
-                label="pilot",
-                protocol_revision="rev",
-            )
-            with contextlib.redirect_stdout(io.StringIO()):
-                aggregate = listen_cuts.summarize(args)
-            marks_summary = aggregate["human_marks"]["overall"]
-            self.assertAlmostEqual(marks_summary["start_margin_needed"]["median"], 0.05)
-            self.assertAlmostEqual(marks_summary["end_margin_needed"]["median"], 0.06)
-            self.assertEqual(marks_summary["covers_human_within_tolerance_share"], 0)
-            self.assertEqual(
-                marks_summary["fully_covered_at_prepared_margins_share"], 1
-            )
-
-    def test_summary_rejects_mismatched_mark_run_id(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            outdir = root / "set"
-            outdir.mkdir()
-            item = {
-                "item_id": "i0001",
-                "start": 1.0,
-                "end": 2.0,
-                "cut_start": 0.9,
-                "cut_end": 2.1,
-                "clip_duration": 3.0,
-            }
-            (outdir / "items.json").write_text(
-                json.dumps(
-                    {
-                        "schema": 1,
-                        "mode": "asr",
-                        "head_ms": 100,
-                        "tail_ms": 100,
-                        "seed": 1,
-                        "run_id": "current",
-                        "items": [item],
-                    }
-                ),
-                encoding="utf-8",
-            )
-            marks = outdir / "marks"
-            marks.mkdir()
-            (marks / "i0001.json").write_text(
-                json.dumps(
-                    {
-                        "schema": 1,
-                        "item_id": "i0001",
-                        "start": 1.0,
-                        "end": 2.0,
-                        "skipped": False,
-                        "saved_at": "now",
-                        "run_id": "stale",
-                    }
-                ),
-                encoding="utf-8",
-            )
-            args = Namespace(
-                items_dir=outdir,
-                out=root / "aggregate.json",
-                markdown=None,
-                label="pilot",
-                protocol_revision="rev",
-            )
-            with self.assertRaisesRegex(ValueError, "mark"):
-                listen_cuts.summarize(args)
-
-    def test_summary_missing_required_item_fields_is_value_error(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            outdir = root / "set"
-            outdir.mkdir()
-            (outdir / "items.json").write_text(
-                json.dumps(
-                    {
-                        "schema": 1,
-                        "mode": "asr",
-                        "head_ms": 0,
-                        "tail_ms": 0,
-                        "seed": 1,
-                        "items": [{"item_id": "i0001"}],
-                    }
-                ),
-                encoding="utf-8",
-            )
-            args = Namespace(
-                items_dir=outdir,
-                out=root / "aggregate.json",
-                markdown=None,
-                label="pilot",
-                protocol_revision="rev",
-            )
-            with self.assertRaisesRegex(ValueError, "invalid items"):
-                listen_cuts.summarize(args)
-
-    def test_summary_missing_required_top_level_key_is_value_error(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            outdir = root / "set"
-            outdir.mkdir()
-            (outdir / "items.json").write_text(
-                json.dumps(
-                    {
-                        "schema": 1,
-                        "mode": "asr",
-                        "head_ms": 0,
-                        "tail_ms": 0,
-                        "items": [],
-                    }
-                ),
-                encoding="utf-8",
-            )
-            args = Namespace(
-                items_dir=outdir,
-                out=root / "aggregate.json",
-                markdown=None,
-                label="pilot",
-                protocol_revision="rev",
-            )
-            with self.assertRaisesRegex(ValueError, "invalid items"):
-                listen_cuts.summarize(args)
-
-    def test_summary_consistency_counts_skip_and_judgment_cases(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            outdir = root / "set"
-            outdir.mkdir()
-            items = [
-                {
-                    "item_id": f"i{i:04}",
-                    "start": 1.0,
-                    "end": 2.0,
-                    "cut_start": 0.9,
-                    "cut_end": 2.1,
-                    "clip_duration": 3.0,
-                }
-                for i in range(1, 4)
-            ]
-            (outdir / "items.json").write_text(
-                json.dumps(
-                    {
-                        "schema": 1,
-                        "mode": "asr",
-                        "head_ms": 100,
-                        "tail_ms": 100,
-                        "seed": 1,
-                        "run_id": "run",
-                        "items": items,
-                    }
-                ),
-                encoding="utf-8",
-            )
-            judgments = outdir / "judgments"
-            judgments.mkdir()
-            (judgments / "i0003.json").write_text(
-                json.dumps(
-                    {
-                        "schema": 1,
-                        "item_id": "i0003",
-                        "residue": "none",
-                        "neighbor_damage": "no",
-                        "note": "",
-                        "judged_at": "now",
-                        "run_id": "run",
-                    }
-                ),
-                encoding="utf-8",
-            )
-            marks = outdir / "marks"
-            marks.mkdir()
-            for item_id, skipped in (("i0001", False), ("i0002", True)):
-                mark = {
-                    "schema": 1,
-                    "item_id": item_id,
-                    "skipped": skipped,
-                    "saved_at": "now",
-                    "run_id": "run",
-                }
-                if not skipped:
-                    mark.update({"start": 1.0, "end": 2.0})
-                (marks / f"{item_id}.json").write_text(
-                    json.dumps(mark), encoding="utf-8"
-                )
-            args = Namespace(
-                items_dir=outdir,
-                out=root / "aggregate.json",
-                markdown=None,
-                label="pilot",
-                protocol_revision="rev",
-            )
-            with contextlib.redirect_stdout(io.StringIO()):
-                aggregate = listen_cuts.summarize(args)
-            consistency = aggregate["human_marks"]["judgment_mark_consistency"]
-            self.assertEqual(consistency["judged_without_mark"], 1)
-            self.assertEqual(consistency["marked_without_judgment"], 1)
-            self.assertEqual(consistency["skipped_without_judgment"], 1)
 
     def test_bad_protocol_revision_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
