@@ -152,9 +152,10 @@ they are not margin recommendations. For ASR mode:
 ```
 
 Only completed English speech targets are eligible. `--annotations` is optional;
-when supplied it must contain a complete annotation for each considered clip
-and supplies the private human transcript shown as context. In reference-aligned
-mode, reference words also provide human text. Without annotations, only the
+when supplied it must name an existing directory and supplies the private human
+transcript shown as context for eligible clips. Clips with a missing, invalid,
+draft, non-speech, or non-English annotation are skipped and counted, not fatal.
+In reference-aligned mode, reference words also provide human text. Without annotations, only the
 target word is shown and repeated words can be ambiguous. `items.json` records the run ID, and prepare refuses to
 reuse a directory containing judgments, preventing stale judgments from being
 carried into a new run. For reference-aligned mode, use that run's hypotheses:

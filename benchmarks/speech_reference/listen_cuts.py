@@ -170,6 +170,10 @@ def prepare(args: argparse.Namespace) -> dict[str, Any]:
     output = args.out.resolve()
     clips_dir = args.clips_dir.resolve()
     annotations_dir = getattr(args, "annotations", None)
+    if annotations_dir is not None:
+        annotations_dir = Path(annotations_dir)
+        if not annotations_dir.is_dir():
+            raise ValueError("annotations directory must exist and be a directory")
     if _inside(output, _REPO_ROOT) or _inside(output, clips_dir):
         raise ValueError("output must resolve outside repository and clips")
     if (output / "items.json").exists():
@@ -232,10 +236,11 @@ def prepare(args: argparse.Namespace) -> dict[str, Any]:
                     or annotation["content"] != "speech"
                     or annotation["language"] != "english"
                 ):
-                    raise ValueError(f"clip {cid} has no complete English annotation")
+                    raise ValueError
                 annotations_by_clip[cid] = annotation
-            except (OSError, ValueError) as error:
-                raise ValueError(f"clip {cid} has no complete annotation") from error
+            except OSError, ValueError, RecursionError, OverflowError:
+                skipped["no complete English annotation"] += 1
+                continue
         words = hyp.get("words")
         if not isinstance(words, list):
             skipped["no hypothesis words"] += 1

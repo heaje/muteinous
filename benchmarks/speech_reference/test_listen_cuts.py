@@ -118,6 +118,85 @@ def fixture(root: Path, width: int = 2) -> tuple[Path, Path, Path, Path]:
 
 
 class ListenCutsTests(unittest.TestCase):
+    def test_prepare_skips_non_english_incomplete_and_missing_annotations(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            manifest, clips, hypotheses, annotations = fixture(root)
+            manifest_data = json.loads(manifest.read_text(encoding="utf-8"))
+            base_clip = manifest_data["clips"][0]
+            annotation_template = json.loads(
+                (annotations / "c0001.json").read_text(encoding="utf-8")
+            )
+            hypothesis = json.loads(hypotheses.read_text(encoding="utf-8"))
+            hypothesis_lines = [hypotheses.read_text(encoding="utf-8").strip()]
+            for number in range(2, 6):
+                clip_id = f"c{number:04}"
+                wav(clips / f"{clip_id}.wav")
+                clip_record = dict(base_clip, clip_id=clip_id)
+                manifest_data["clips"].append(clip_record)
+                hypothesis_lines.append(json.dumps(hypothesis | {"clip_id": clip_id}))
+                if number == 5:
+                    continue
+                annotation = annotation_template | {"clip_id": clip_id}
+                if number == 2:
+                    annotation["language"] = "unsupported"
+                elif number == 3:
+                    annotation.update(
+                        {
+                            "content": "non-speech",
+                            "language": None,
+                            "non_speech_kind": "silence",
+                            "speaker_count": 0,
+                            "words": [],
+                        }
+                    )
+                elif number == 4:
+                    annotation["status"] = "draft"
+                (annotations / f"{clip_id}.json").write_text(
+                    json.dumps(annotation), encoding="utf-8"
+                )
+            manifest.write_text(json.dumps(manifest_data), encoding="utf-8")
+            hypotheses.write_text("\n".join(hypothesis_lines) + "\n", encoding="utf-8")
+
+            output = root / "out"
+            report = io.StringIO()
+            args = Namespace(
+                manifest=manifest,
+                clips_dir=clips,
+                hypotheses=hypotheses,
+                annotations=annotations,
+                mode="asr",
+                out=output,
+                targets_per_clip=3,
+                seed=3,
+                head_ms=0,
+                tail_ms=0,
+                min_letters=3,
+                limit_clips=None,
+            )
+            with contextlib.redirect_stdout(report):
+                result = listen_cuts.prepare(args)
+            self.assertEqual(len(result["items"]), 3)
+            self.assertTrue(all(item["clip_id"] == "c0001" for item in result["items"]))
+            counts = json.loads(report.getvalue())["skipped_clips"]
+            self.assertEqual(counts, {"no complete English annotation": 4})
+            for private in ("c0002", "c0003", "c0004", "c0005"):
+                self.assertNotIn(private, report.getvalue())
+            self.assertNotIn("unsupported", report.getvalue())
+
+    def test_prepare_requires_annotations_directory_when_provided(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            manifest, clips, hypotheses, _ = fixture(root)
+            with self.assertRaisesRegex(ValueError, "annotations directory"):
+                self.run_prepare(
+                    manifest,
+                    clips,
+                    hypotheses,
+                    root / "out",
+                    annotations=root / "missing-annotations",
+                )
+
     def test_cut_fades_toward_silence_and_restores_audio(self) -> None:
         rate, frames, channels, width = 1000, 20, 2, 2
         source = b"".join(
