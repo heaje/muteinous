@@ -1,6 +1,6 @@
 # Licensing and contribution guidance
 
-[Apache-2.0](../LICENSE) applies to Muteinous project software that its licensors have authority to license. See [D167](architecture/decisions.md#d167--license-muteinous-under-apache-20) for the approved policy and [brand usage](brand-usage.md) for the separate branding policy. Third-party materials retain their own terms; the project does not grant rights to proprietary game data or third-party models, tools or trademarks.
+[Apache-2.0](../LICENSE) applies to Muteinous project software that its licensors have authority to license. See [D167](architecture/decisions-governance.md#d167--license-muteinous-under-apache-20) for the approved policy and [brand usage](brand-usage.md) for the separate branding policy. Third-party materials retain their own terms; the project does not grant rights to proprietary game data or third-party models, tools or trademarks.
 
 ## Contributions
 
