@@ -202,7 +202,9 @@ def validate_indexed(decisions: Path, coverage: Path) -> list[str]:
     if DECISION_INDEX_MARKER not in log or COVERAGE_INDEX_MARKER not in ledger:
         return ["Both canonical indexes must use the indexed structure"]
     if DECISION_CANDIDATE.search(log) or COVERAGE_CANDIDATE.search(ledger):
-        errors.append("Canonical definitions or coverage rows must not occur in indexes")
+        errors.append(
+            "Canonical definitions or coverage rows must not occur in indexes"
+        )
     decision_pages = {
         path.resolve(): path.read_text(encoding="utf-8")
         for path in sorted(decisions.parent.glob("decisions-*.md"))
@@ -237,10 +239,9 @@ def validate_indexed(decisions: Path, coverage: Path) -> list[str]:
         coverage_numbers.append(n)
         if _target(coverage, link) != rows.get(n):
             errors.append(f"Incorrect coverage target: D{n:02d}")
-        if (
-            int(decision_number) != n
-            or _target(coverage, decision_link) != definitions.get(n)
-        ):
+        if int(decision_number) != n or _target(
+            coverage, decision_link
+        ) != definitions.get(n):
             errors.append(f"Incorrect coverage-to-decision mapping: D{n:02d}")
     if len(DECISION_INDEX_CANDIDATE.findall(log)) != len(decision_numbers):
         errors.append("Malformed decision index entry")
