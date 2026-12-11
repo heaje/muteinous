@@ -151,8 +151,11 @@ they are not margin recommendations. For ASR mode:
 .venv\Scripts\python.exe benchmarks\speech_reference\listen_cuts.py prepare --manifest <private-root>\pilot\manifest.json --clips-dir <private-root>\pilot\clips --hypotheses <private-root>\pilot\asr\hypotheses.jsonl --annotations <private-root>\pilot\annotations --mode asr --out <private-root>\pilot\asr\cuts --seed 1
 ```
 
-Annotations are required in both modes and only completed English speech
-targets are eligible. `items.json` records the run ID, and prepare refuses to
+Only completed English speech targets are eligible. `--annotations` is optional;
+when supplied it must contain a complete annotation for each considered clip
+and supplies the private human transcript shown as context. In reference-aligned
+mode, reference words also provide human text. Without annotations, only the
+target word is shown and repeated words can be ambiguous. `items.json` records the run ID, and prepare refuses to
 reuse a directory containing judgments, preventing stale judgments from being
 carried into a new run. For reference-aligned mode, use that run's hypotheses:
 
@@ -160,13 +163,25 @@ carried into a new run. For reference-aligned mode, use that run's hypotheses:
 .venv\Scripts\python.exe benchmarks\speech_reference\listen_cuts.py prepare --manifest <private-root>\pilot\manifest.json --clips-dir <private-root>\pilot\clips --hypotheses <private-root>\pilot\reference-aligned\hypotheses.jsonl --annotations <private-root>\pilot\annotations --mode reference-aligned --out <private-root>\pilot\reference-aligned\cuts --seed 1
 ```
 
-Judge the prepared items in the localhost-only browser page. It is not blind to
-model output. For each target, judge whether any of the target word remains
-audible (`none`, `start`, `end`, `both`, `most`) and whether neighboring words
-were damaged (`no`, `before`, `after`, `both`). Judgments are saved under
-`<items-dir>\judgments\<item>.json`. The page labels the target word and offers
-separate **Play cut version** and **Play original** buttons; each plays once,
-and Space replays the last version.
+Judge the prepared items in the localhost-only browser page. First mark the
+target's start and end on an original-clip waveform (markers begin unset); the
+human transcript context is shown without positioning/highlighting the target.
+Use zoom buttons or the wheel, **Pan left/right** buttons or Shift+wheel to pan,
+click to set the playhead, drag markers, play the whole original or selection,
+and optionally loop the selection. `[` and `]` set start/end to the playhead;
+Left/Right nudge the selected marker by 1 ms (Shift: 10 ms). Space replays the
+last playback, including a marked selection. The cut version
+and judgment radios stay locked until saving a mark or choosing **Can't tell /
+skip**; original playback remains available. Choose skip when a mark is not
+possible.
+Marks save atomically under `<items-dir>\marks\<item>.json`; judgments save under
+`<items-dir>\judgments\<item>.json`. Both remain private and include run
+identity. The server withholds model/cut times from item API responses and blocks
+cut-audio requests until a mark or skip is saved. The WAV files themselves remain
+on disk in the private directory, so blinding is partly procedural. Then judge
+target residue (`none`, `start`, `end`, `both`, `most`) and
+neighbor damage (`no`, `before`, `after`, `both`). **Play cut version** and
+**Play original** each play once; 1=cut and 2=original.
 
 ```powershell
 .venv\Scripts\python.exe benchmarks\speech_reference\judge.py --items-dir <private-root>\pilot\asr\cuts
@@ -179,14 +194,21 @@ Then emit the privacy-preserving aggregate:
 ```
 
 Summarize the reference-aligned set the same way, using its items directory and
-output path. Summaries report clean-cut rate (target not audible and no neighbor
-damage), residual-word rate, and neighbor-damage rate overall and by target-span
-duration and clip-duration bucket, with `small_n` flags. Aggregates contain no
-words, IDs, or paths. These listening judgments assess whether cuts are usable
-for censorship, not boundary accuracy in milliseconds. The tool is not blind
-to model output; judgments are provisional from one annotator. This overlaps
+output path. Summaries report clean-cut, residual-word, and neighbor-damage
+rates, plus marked/skipped/unmarked counts and by-bucket median/p90 start margin
+needed, end margin needed, extra cut audio, coverage shares, and `small_n` flags.
+Extra cut audio is the silenced cut interval outside the human mark. “Covers human
+within tolerance” compares the bare model span to the mark; “fully covered at
+prepared margins” compares the actual prepared cut interval (clipped to the clip)
+to the mark. `--tolerance-ms` sets the coverage tolerance (default 10 ms).
+Judgment/mark consistency counts distinguish judgments without marks, non-skipped
+marks without judgments, and skipped marks without judgments. Aggregates contain
+no words, IDs, clip names, paths, or per-item values. Judgments remain provisional
+from one annotator. This overlaps
 the #124 listening protocol; #124 owns margin/cap choices and edit policy. The
 tool does not set margins, caps, or edit policy.
+With very few marked targets the median/p90 equals individual values; publish
+such aggregates only with the maintainer's approval.
 
 ### Scoring scope and interpretation
 
@@ -238,7 +260,7 @@ This is a single-annotator protocol with no retest. Optional manually entered
 word times, if collected, are report-only and provisional; listening judgments
 are also from one annotator. SAPI fixtures are not human reference.
 
-Run the 64 harness unit tests with:
+Run the harness unit tests with:
 
 ```powershell
 .venv\Scripts\python.exe -m unittest discover -s benchmarks/speech_reference
@@ -248,13 +270,14 @@ Run the 64 harness unit tests with:
 
 The annotation JavaScript has no automated tests. The coordinator exercised it manually in one embedded browser panel (Chromium-based) against synthetic tone clips, after two independent-review/fix rounds, and observed: transcript entry and word rows; start/end typing; Mark complete with server validation errors shown; non-speech completion; autosave ordering (a later autosave no longer overwrites 'complete'); uncertain/filler flags, +/- ms nudges and 'Start = playhead' persisting after an autosave; draft autosave with a half-set word (the lone edge stays on screen and is omitted from the saved draft, with a footer note) while Mark complete still reports unpaired timings. Not exercised: actual audio output/playback, waveform marker dragging, loop/zoom, the transcript re-split (LCS) behavior, the non-speech confirmation dialog, overlap-span editing, keyboard shortcuts, other browsers, narrow windows, and real (non-synthetic) audio. The page is not claimed verified beyond that.
 
-The listening judging page was exercised in an embedded browser panel on
-synthetic tone clips only (item display, radio selection, Save and next, and
-summarize). A further independent review of the post-third-review scorer and
-listening fixes found bugs; the fixes were reviewed, but the entire harness has
-not been validated in-browser. Playback behavior has not been validated with
-real audio output. Keyboard shortcuts, other browsers, and real audio are not
-verified. Two private listening pilot sets were prepared and judged, but
+The listening judging page's JavaScript is not covered by automated tests. The
+coordinator exercised it in one embedded Chromium panel with synthetic tones:
+click to set playhead, `[` and `]`, 1 ms and 10 ms nudges, marker drag, zoom,
+pan, save mark, skip, cut-playback and judgment unlock, save-and-next through
+the last item, and summarize numbers hand-checked against ground truth. Not
+exercised: real audio playback, any real clips, touch/pen, other browsers, loop
+and Play selection output audibility, Space replay after a selection, or narrow
+windows. Two private listening pilot sets were prepared and judged, but
 aggregate summaries remain private and unpublished. A reviewed fix corrected
 an inverted pre-cut fade capable of producing clicks and potentially affecting
 judgments; impact on existing judgments is unknown, and they remain provisional

@@ -226,6 +226,33 @@ def load_annotation(path: str | Path, duration_seconds: float) -> dict[str, Any]
     )
 
 
+def validate_mark(
+    value: Any, item_id: str, run_id: str | None, clip_duration: float
+) -> dict[str, Any]:
+    """Validate one private listening mark against its item and set identity."""
+    if (
+        not _mapping(value)
+        or type(value.get("schema")) is not int
+        or value.get("schema") != 1
+        or value.get("item_id") != item_id
+        or value.get("run_id") != run_id
+        or not isinstance(value.get("saved_at"), str)
+        or not isinstance(value.get("skipped"), bool)
+    ):
+        raise ValueError("invalid mark")
+    if value["skipped"]:
+        if "start" in value or "end" in value:
+            raise ValueError("invalid mark")
+    elif (
+        not _finite_number(value.get("start"))
+        or not _finite_number(value.get("end"))
+        or not _finite_number(clip_duration)
+        or not 0 <= value["start"] < value["end"] <= clip_duration
+    ):
+        raise ValueError("invalid mark")
+    return value
+
+
 def write_annotation_atomic(directory: str | Path, obj: dict[str, Any]) -> Path:
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)

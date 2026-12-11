@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 import secrets
 import sys
@@ -12,6 +13,8 @@ from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
+
+from schema import validate_mark
 
 MAX_BODY = 1024 * 1024
 ITEM_ID = re.compile(r"i\d{4,}\Z")
@@ -67,6 +70,8 @@ def create_server(items_dir: Path, port: int = 0) -> ThreadingHTTPServer:
     metadata, items = load_items(directory)
     judgments = directory / "judgments"
     judgments.mkdir(parents=True, exist_ok=True)
+    marks = directory / "marks"
+    marks.mkdir(parents=True, exist_ok=True)
     token = secrets.token_urlsafe(32)
 
     def judgment(item_id: str) -> dict | None:
@@ -88,6 +93,27 @@ def create_server(items_dir: Path, port: int = 0) -> ThreadingHTTPServer:
             ):
                 return value
         except OSError, UnicodeError, json.JSONDecodeError:
+            pass
+        return None
+
+    def mark(item_id: str) -> dict | None:
+        try:
+            value = json.loads((marks / f"{item_id}.json").read_text(encoding="utf-8"))
+            return validate_mark(
+                value,
+                item_id,
+                metadata.get("run_id"),
+                items[item_id].get("clip_duration"),
+            )
+        except (
+            OSError,
+            UnicodeError,
+            json.JSONDecodeError,
+            AttributeError,
+            ValueError,
+            RecursionError,
+            OverflowError,
+        ):
             pass
         return None
 
@@ -190,12 +216,21 @@ def create_server(items_dir: Path, port: int = 0) -> ThreadingHTTPServer:
                     for key in (
                         "item_id",
                         "word",
-                        "start",
-                        "end",
-                        "cut_start",
-                        "cut_end",
+                        "context",
+                        "occurrence",
+                        "clip_duration",
                     )
+                    if key in item
                 }
+                saved_mark = mark(item_id)
+                if saved_mark is not None:
+                    result.update(
+                        {
+                            key: item[key]
+                            for key in ("start", "end", "cut_start", "cut_end")
+                            if key in item
+                        }
+                    )
                 result.update(
                     {
                         "index": list(items).index(item_id) + 1,
@@ -203,6 +238,7 @@ def create_server(items_dir: Path, port: int = 0) -> ThreadingHTTPServer:
                         "head_ms": metadata["head_ms"],
                         "tail_ms": metadata["tail_ms"],
                         "judgment": judgment(item_id),
+                        "mark": saved_mark,
                     }
                 )
                 self.json_reply(200, result)
@@ -211,6 +247,9 @@ def create_server(items_dir: Path, port: int = 0) -> ThreadingHTTPServer:
                 item_id = match.group(1) if match else ""
                 if not match or item_id not in items:
                     self.send_error(404)
+                    return
+                if match.group(2) == "cut" and mark(item_id) is None:
+                    self.send_error(403)
                     return
                 try:
                     data = (
@@ -238,16 +277,65 @@ def create_server(items_dir: Path, port: int = 0) -> ThreadingHTTPServer:
                 self.send_error(413)
                 return
             parsed = urlsplit(self.path)
+            is_mark = parsed.path.startswith("/api/mark/")
+            prefix = "/api/mark/" if is_mark else "/api/judgment/"
             item_id = (
-                parsed.path[len("/api/judgment/") :]
-                if parsed.path.startswith("/api/judgment/")
-                else ""
+                parsed.path[len(prefix) :] if parsed.path.startswith(prefix) else ""
             )
             if not ITEM_ID.fullmatch(item_id) or item_id not in items:
                 self.send_error(404)
                 return
+            if not is_mark and mark(item_id) is None:
+                self.send_error(409)
+                return
             try:
                 value = json.loads(self.rfile.read(length))
+                if is_mark:
+                    if (
+                        not isinstance(value, dict)
+                        or type(value.get("schema")) is not int
+                        or value.get("schema") != 1
+                    ):
+                        raise ValueError
+                    if not isinstance(value.get("skipped"), bool):
+                        raise ValueError
+                    skipped = value["skipped"]
+                    start, end = value.get("start"), value.get("end")
+                    duration = items[item_id].get("clip_duration")
+                    if skipped:
+                        if "start" in value or "end" in value:
+                            raise ValueError
+                    elif (
+                        not isinstance(start, (int, float))
+                        or isinstance(start, bool)
+                        or not isinstance(end, (int, float))
+                        or isinstance(end, bool)
+                        or not math.isfinite(start)
+                        or not math.isfinite(end)
+                        or not isinstance(duration, (int, float))
+                        or not 0 <= start < end <= duration
+                    ):
+                        raise ValueError
+                    saved = {"schema": 1, "item_id": item_id, "skipped": skipped}
+                    if not skipped:
+                        saved.update({"start": start, "end": end})
+                    saved["saved_at"] = datetime.now(timezone.utc).isoformat()
+                    saved["run_id"] = metadata.get("run_id")
+                    validate_mark(
+                        saved,
+                        item_id,
+                        metadata.get("run_id"),
+                        duration,
+                    )
+                    destination = marks / f"{item_id}.json"
+                    temporary = marks / f".{item_id}.{secrets.token_hex(8)}.tmp"
+                    try:
+                        temporary.write_text(json.dumps(saved), encoding="utf-8")
+                        temporary.replace(destination)
+                    finally:
+                        temporary.unlink(missing_ok=True)
+                    self.json_reply(200, saved)
+                    return
                 if (
                     not isinstance(value, dict)
                     or type(value.get("schema")) is not int
@@ -278,7 +366,14 @@ def create_server(items_dir: Path, port: int = 0) -> ThreadingHTTPServer:
                     temporary.replace(judgments / f"{item_id}.json")
                 finally:
                     temporary.unlink(missing_ok=True)
-            except ValueError, UnicodeError, json.JSONDecodeError, OSError:
+            except (
+                ValueError,
+                UnicodeError,
+                json.JSONDecodeError,
+                OSError,
+                RecursionError,
+                OverflowError,
+            ):
                 self.send_error(400)
                 return
             self.json_reply(200, saved)
