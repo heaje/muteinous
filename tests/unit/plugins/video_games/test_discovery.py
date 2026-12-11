@@ -920,6 +920,7 @@ def test_automatic_discovery_refuses_simulated_link_to_unc(
     assert not result.candidates
     assert len(result.issues) == 1
     assert "refused as a network location" in result.issues[0]
+    assert "use manual folder selection" in result.issues[0]
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows reparse points")
@@ -1199,7 +1200,7 @@ def test_unreadable_ancestor_link_does_not_hide_deeper_network_link(
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows reparse points")
-def test_ancestor_lstat_error_does_not_hide_deeper_network_link(
+def test_ancestor_lstat_error_refuses_without_traversing_deeper(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     ancestor = tmp_path / "ancestor"
@@ -1207,13 +1208,17 @@ def test_ancestor_lstat_error_does_not_hide_deeper_network_link(
     candidate = deeper / "game"
     candidate.mkdir(parents=True)
     original_lstat = os.lstat
+    traversed_below_ancestor: list[Path] = []
 
     def lstat_with_error_and_link(
         path: Any, *args: Any, **kwargs: Any
     ) -> os.stat_result:
-        if Path(path) == ancestor:
+        checked = Path(path)
+        if checked == ancestor:
             raise PermissionError("synthetic inaccessible ancestor")
-        if Path(path) == deeper:
+        if checked.is_relative_to(ancestor):
+            traversed_below_ancestor.append(checked)
+        if checked == deeper:
             info = original_lstat(path, *args, **kwargs)
             return cast(
                 os.stat_result,
@@ -1231,7 +1236,9 @@ def test_ancestor_lstat_error_does_not_hide_deeper_network_link(
 
     assert not result.candidates
     assert len(result.issues) == 1
-    assert "refused as a network location" in result.issues[0]
+    assert "could not safely inspect" in result.issues[0]
+    assert "inaccessible ancestor" in result.issues[0]
+    assert traversed_below_ancestor == []
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows reparse points")

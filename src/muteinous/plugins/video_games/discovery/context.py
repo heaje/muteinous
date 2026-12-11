@@ -132,8 +132,12 @@ class DiscoveryContext:
                     info = os.lstat(prefix)
                 except FileNotFoundError, NotADirectoryError:
                     return True
-                except OSError:
-                    continue
+                except OSError as error:
+                    self.issue(
+                        path,
+                        f"could not safely inspect path ancestor {prefix}: {error}",
+                    )
+                    return False
                 if not (
                     stat.S_ISLNK(info.st_mode)
                     or getattr(info, "st_file_attributes", 0) & 0x400
@@ -144,7 +148,11 @@ class DiscoveryContext:
                     continue
                 normalized = _normalize_link_target(target, prefix.parent)
                 if _network_location(normalized):
-                    self.issue(path, "refused as a network location (link target)")
+                    self.issue(
+                        path,
+                        "refused as a network location (link target); "
+                        "use manual folder selection",
+                    )
                     return False
                 redirects += 1
                 if redirects > _MAX_LINK_REDIRECTS:
