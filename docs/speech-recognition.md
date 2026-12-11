@@ -27,7 +27,7 @@ Active models resolve offline. Inventory and sizes are checked each time; conten
 
 ## Adding another recognizer engine
 
-A new engine, GPU or otherwise, provides two things:
+A separately approved CPU recognizer engine provides two things:
 
 1. A class satisfying the `Recognizer` protocol in [`stages.py`](../src/muteinous/core/speech/stages.py): `identity`, `max_clip_seconds` and `recognize(samples, cancelled)`.
 2. A `RecognizerBackend` in [`pipeline.py`](../src/muteinous/infrastructure/inference/pipeline.py) naming the engine, its pinned model manifest, its identity function and its constructor. Pass it to `plan_speech_analysis` and `build_speech_pipeline`; job execution and cache validity then work unchanged.
