@@ -31,6 +31,7 @@ def _never_cancel() -> bool:
 
 
 def _is_unc(value: str) -> bool:
+    value = value.replace("/", "\\")
     if value.startswith(("\\\\?\\", "\\\\.\\")):
         inner = value[4:]
         return not (
@@ -54,6 +55,7 @@ def _network_location(value: str) -> bool:
 
 
 def _normalize_link_target(target: str, parent: Path) -> str:
+    target = target.replace("/", "\\")
     lowered = target.casefold()
     if lowered.startswith("\\\\?\\unc\\"):
         target = "\\\\" + target[8:]
