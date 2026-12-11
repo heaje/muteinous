@@ -20,7 +20,6 @@ Reference-based navigation, not a determination of amendment scope. Read the [fu
 - [Amendment 2026-11-29: video-game plugin format and scanning layout](decisions-amendments-m1-m2.md#amendment-2026-11-29-video-game-plugin-format-and-scanning-layout)
 - [Amendment 2026-11-30: standalone PCM WAV as the next native audio format](decisions-amendments-m1-m2.md#amendment-2026-11-30-standalone-pcm-wav-as-the-next-native-audio-format)
 - [Approved Issue #55 implementation decisions (2026-12-01)](decisions-amendments-m1-m2.md#approved-issue-55-implementation-decisions-2026-12-01)
-- [Amendment 2026-12-07: Replacement aligner maintainer interview (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120)
 
 ## Numbered decisions
 

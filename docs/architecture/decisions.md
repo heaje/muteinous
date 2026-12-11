@@ -38,7 +38,6 @@ Coverage: [D01](decision-coverage-native-boundaries.md#d01).
 
 Coverage: [D02](decision-coverage-native-boundaries.md#d02).
 
-Related records: [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120).
 
 ### [D03 — Minimal plugin contract with optional capabilities](decisions-native-boundaries.md#d03--minimal-plugin-contract-with-optional-capabilities)
 
@@ -54,13 +53,13 @@ Coverage: [D04](decision-coverage-native-boundaries.md#d04).
 
 Coverage: [D05](decision-coverage-native-boundaries.md#d05).
 
-Related records: [11-24 replaceable lossless intermediate encoding](decisions-native-boundaries.md#amendment-2026-11-24-replaceable-lossless-intermediate-encoding) · [11-25 Native reconstruction fidelity](decisions-amendments-m1-m2.md#amendment-2026-11-25-native-reconstruction-fidelity) · [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120).
+Related records: [11-24 replaceable lossless intermediate encoding](decisions-native-boundaries.md#amendment-2026-11-24-replaceable-lossless-intermediate-encoding) · [11-25 Native reconstruction fidelity](decisions-amendments-m1-m2.md#amendment-2026-11-25-native-reconstruction-fidelity).
 
 ### [D06 — Bounded temporary WAV workflow](decisions-native-boundaries.md#d06--bounded-temporary-wav-workflow)
 
 Coverage: [D06](decision-coverage-native-boundaries.md#d06).
 
-Related records: [11-24 replaceable lossless intermediate encoding](decisions-native-boundaries.md#amendment-2026-11-24-replaceable-lossless-intermediate-encoding) · [11-25 Native reconstruction fidelity](decisions-amendments-m1-m2.md#amendment-2026-11-25-native-reconstruction-fidelity) · [11-29 Issue #53](decisions-amendments-m1-m2.md#approved-issue-53-implementation-decisions-2026-11-29) · [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120).
+Related records: [11-24 replaceable lossless intermediate encoding](decisions-native-boundaries.md#amendment-2026-11-24-replaceable-lossless-intermediate-encoding) · [11-25 Native reconstruction fidelity](decisions-amendments-m1-m2.md#amendment-2026-11-25-native-reconstruction-fidelity) · [11-29 Issue #53](decisions-amendments-m1-m2.md#approved-issue-53-implementation-decisions-2026-11-29).
 
 #### [Amendment (2026-11-24): replaceable lossless intermediate encoding](decisions-native-boundaries.md#amendment-2026-11-24-replaceable-lossless-intermediate-encoding)
 
@@ -74,7 +73,7 @@ Related records: [11-25 Native reconstruction fidelity](decisions-amendments-m1-
 
 Coverage: [D08](decision-coverage-native-boundaries.md#d08).
 
-Related records: [11-24 replaceable lossless intermediate encoding](decisions-native-boundaries.md#amendment-2026-11-24-replaceable-lossless-intermediate-encoding) · [11-25 Native reconstruction fidelity](decisions-amendments-m1-m2.md#amendment-2026-11-25-native-reconstruction-fidelity) · [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120).
+Related records: [11-24 replaceable lossless intermediate encoding](decisions-native-boundaries.md#amendment-2026-11-24-replaceable-lossless-intermediate-encoding) · [11-25 Native reconstruction fidelity](decisions-amendments-m1-m2.md#amendment-2026-11-25-native-reconstruction-fidelity).
 
 ## [Working boundaries (not independently finalized)](decisions-history.md#working-boundaries-not-independently-finalized)
 
@@ -86,7 +85,7 @@ Coverage: [D09](decision-coverage-native-boundaries.md#d09).
 
 Coverage: [D10](decision-coverage-native-boundaries.md#d10).
 
-Related records: [11-25 Source validity](decisions-amendments-m1-m2.md#amendment-2026-11-25-source-validity) · [11-25 Speech analysis results](decisions-amendments-m1-m2.md#amendment-2026-11-25-speech-analysis-results) · [11-27 Scheduled source verification and resource-aware hashing](decisions-amendments-m1-m2.md#amendment-2026-11-27-scheduled-source-verification-and-resource-aware-hashing) · [11-29 Issue #53](decisions-amendments-m1-m2.md#approved-issue-53-implementation-decisions-2026-11-29) · [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120).
+Related records: [11-25 Source validity](decisions-amendments-m1-m2.md#amendment-2026-11-25-source-validity) · [11-25 Speech analysis results](decisions-amendments-m1-m2.md#amendment-2026-11-25-speech-analysis-results) · [11-27 Scheduled source verification and resource-aware hashing](decisions-amendments-m1-m2.md#amendment-2026-11-27-scheduled-source-verification-and-resource-aware-hashing) · [11-29 Issue #53](decisions-amendments-m1-m2.md#approved-issue-53-implementation-decisions-2026-11-29).
 
 ## [D11 — Invalidate scan results by affected source asset](decisions-native-boundaries.md#d11--invalidate-scan-results-by-affected-source-asset)
 
@@ -104,7 +103,7 @@ Related records: [11-25 Source validity](decisions-amendments-m1-m2.md#amendment
 
 Coverage: [D13](decision-coverage-native-boundaries.md#d13).
 
-Related records: [11-25 Source validity](decisions-amendments-m1-m2.md#amendment-2026-11-25-source-validity) · [11-25 Speech analysis results](decisions-amendments-m1-m2.md#amendment-2026-11-25-speech-analysis-results) · [11-27 Scheduled source verification and resource-aware hashing](decisions-amendments-m1-m2.md#amendment-2026-11-27-scheduled-source-verification-and-resource-aware-hashing) · [11-29 Issue #53](decisions-amendments-m1-m2.md#approved-issue-53-implementation-decisions-2026-11-29) · [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120).
+Related records: [11-25 Source validity](decisions-amendments-m1-m2.md#amendment-2026-11-25-source-validity) · [11-25 Speech analysis results](decisions-amendments-m1-m2.md#amendment-2026-11-25-speech-analysis-results) · [11-27 Scheduled source verification and resource-aware hashing](decisions-amendments-m1-m2.md#amendment-2026-11-27-scheduled-source-verification-and-resource-aware-hashing) · [11-29 Issue #53](decisions-amendments-m1-m2.md#approved-issue-53-implementation-decisions-2026-11-29).
 
 ## [D14 — Scan original content, not installed censored replacements](decisions-native-boundaries.md#d14--scan-original-content-not-installed-censored-replacements)
 
@@ -122,7 +121,7 @@ Related records: [11-25 Source validity](decisions-amendments-m1-m2.md#amendment
 
 Coverage: [D16](decision-coverage-native-boundaries.md#d16).
 
-Related records: [11-26 Scan contract and first native format](decisions-amendments-m1-m2.md#amendment-2026-11-26-scan-contract-and-first-native-format) · [11-29 Issue #53](decisions-amendments-m1-m2.md#approved-issue-53-implementation-decisions-2026-11-29) · [11-29 video-game plugin format and scanning layout](decisions-amendments-m1-m2.md#amendment-2026-11-29-video-game-plugin-format-and-scanning-layout) · [11-30 standalone PCM WAV as the next native audio format](decisions-amendments-m1-m2.md#amendment-2026-11-30-standalone-pcm-wav-as-the-next-native-audio-format) · [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120).
+Related records: [11-26 Scan contract and first native format](decisions-amendments-m1-m2.md#amendment-2026-11-26-scan-contract-and-first-native-format) · [11-29 Issue #53](decisions-amendments-m1-m2.md#approved-issue-53-implementation-decisions-2026-11-29) · [11-29 video-game plugin format and scanning layout](decisions-amendments-m1-m2.md#amendment-2026-11-29-video-game-plugin-format-and-scanning-layout) · [11-30 standalone PCM WAV as the next native audio format](decisions-amendments-m1-m2.md#amendment-2026-11-30-standalone-pcm-wav-as-the-next-native-audio-format).
 
 ## [D17 — Plugins propose destinations; shared installation infrastructure validates and writes](decisions-native-boundaries.md#d17--plugins-propose-destinations-shared-installation-infrastructure-validates-and-writes)
 
@@ -288,7 +287,7 @@ Related records: [11-27 Supporting models and replaceability](decisions-amendmen
 
 Coverage: [D46](decision-coverage-speech.md#d46).
 
-Related records: [11-25 Speech analysis results](decisions-amendments-m1-m2.md#amendment-2026-11-25-speech-analysis-results) · [11-27 Speech-recognition engine selection by device](decisions-amendments-m1-m2.md#amendment-2026-11-27-speech-recognition-engine-selection-by-device) · [11-27 Supporting models and replaceability](decisions-amendments-m1-m2.md#amendment-2026-11-27-supporting-models-and-replaceability) · [11-29 Issue #54](decisions-amendments-m1-m2.md#approved-issue-54-implementation-decisions-2026-11-29) · [12-01 Issue #55](decisions-amendments-m1-m2.md#approved-issue-55-implementation-decisions-2026-12-01) · [12-05 speech throughput/preparation](decisions-amendments-december.md#amendment-2026-12-05-speech-analysis-throughput-resource-declaration-and-preparation-identity) · [12-06 worker cap/resampler](decisions-amendments-december.md#amendment-2026-12-06-speech-analysis-worker-cap-performance-settings-and-resampler-activation) · [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120) · [12-08 CPU-only](decisions-amendments-december.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu).
+Related records: [11-25 Speech analysis results](decisions-amendments-m1-m2.md#amendment-2026-11-25-speech-analysis-results) · [11-27 Speech-recognition engine selection by device](decisions-amendments-m1-m2.md#amendment-2026-11-27-speech-recognition-engine-selection-by-device) · [11-27 Supporting models and replaceability](decisions-amendments-m1-m2.md#amendment-2026-11-27-supporting-models-and-replaceability) · [11-29 Issue #54](decisions-amendments-m1-m2.md#approved-issue-54-implementation-decisions-2026-11-29) · [12-01 Issue #55](decisions-amendments-m1-m2.md#approved-issue-55-implementation-decisions-2026-12-01) · [12-05 speech throughput/preparation](decisions-amendments-december.md#amendment-2026-12-05-speech-analysis-throughput-resource-declaration-and-preparation-identity) · [12-05 serial application job execution](decisions-amendments-december.md#amendment-2026-12-05-serial-application-job-execution) · [12-06 worker cap/resampler](decisions-amendments-december.md#amendment-2026-12-06-speech-analysis-worker-cap-performance-settings-and-resampler-activation) · [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120) · [12-08 CPU-only](decisions-amendments-december.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu) · [12-08 audio limit/worker default](decisions-amendments-december.md#amendment-2026-12-08-audio-limit-and-per-core-worker-default).
 
 ## [D47 — Application-managed speech-recognition model selection](decisions-speech.md#d47--application-managed-speech-recognition-model-selection)
 
@@ -312,7 +311,7 @@ Related records: [11-26 Speech model/runtime comparison remains open](decisions-
 
 Coverage: [D50](decision-coverage-speech.md#d50).
 
-Related records: [11-27 Speech-recognition engine selection by device](decisions-amendments-m1-m2.md#amendment-2026-11-27-speech-recognition-engine-selection-by-device) · [11-29 Issue #54](decisions-amendments-m1-m2.md#approved-issue-54-implementation-decisions-2026-11-29) · [12-05 speech throughput/preparation](decisions-amendments-december.md#amendment-2026-12-05-speech-analysis-throughput-resource-declaration-and-preparation-identity) · [12-06 worker cap/resampler](decisions-amendments-december.md#amendment-2026-12-06-speech-analysis-worker-cap-performance-settings-and-resampler-activation) · [12-08 CPU-only](decisions-amendments-december.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu).
+Related records: [11-27 Speech-recognition engine selection by device](decisions-amendments-m1-m2.md#amendment-2026-11-27-speech-recognition-engine-selection-by-device) · [11-29 Issue #54](decisions-amendments-m1-m2.md#approved-issue-54-implementation-decisions-2026-11-29) · [12-05 speech throughput/preparation](decisions-amendments-december.md#amendment-2026-12-05-speech-analysis-throughput-resource-declaration-and-preparation-identity) · [12-05 serial application job execution](decisions-amendments-december.md#amendment-2026-12-05-serial-application-job-execution) · [12-06 worker cap/resampler](decisions-amendments-december.md#amendment-2026-12-06-speech-analysis-worker-cap-performance-settings-and-resampler-activation) · [12-08 CPU-only](decisions-amendments-december.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu) · [12-08 audio limit/worker default](decisions-amendments-december.md#amendment-2026-12-08-audio-limit-and-per-core-worker-default).
 
 ## [D51 — English-only initial filtering with language-extensible foundations](decisions-language.md#d51--english-only-initial-filtering-with-language-extensible-foundations)
 
