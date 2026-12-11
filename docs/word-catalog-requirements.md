@@ -1,10 +1,10 @@
 # Word-catalog data and identity requirements
 
-Status: requirements derived from approved decisions; research input, not an interface/schema decision. No catalog has been admitted.
+Status: requirements derived from approved decisions; research input, not an interface/schema decision. The #94 configuration work is merged, but no catalog has been admitted; #95 matcher work remains separate.
 
 ## Purpose and traceability
 
-This document records data needs for #94 presets/configuration and #95 matcher work. It does not prescribe a storage format or implementation.
+This document records catalog data needs relevant to the merged #94 presets/configuration work and the still-outstanding #95 matcher work. It does not prescribe a storage format or implementation, and #94's merge does not constitute catalog adoption.
 
 | Requirement area | Source decisions | Consumer |
 | --- | --- | --- |
