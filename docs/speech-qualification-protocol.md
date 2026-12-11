@@ -72,7 +72,7 @@ Each clip receives content, language (`english`, `unsupported`, `mixed`, or `unk
 
 ### Annotator limitation
 
-There is no second annotator and no retest: the maintainer chose neither in 2026-12. Annotator noise is therefore unmeasured. Optional manually entered timing results are provisional differences from one annotator's marks, not human consensus. Listening judgments are also from one annotator. No numeric timing acceptance threshold is justified. This is weaker than what #120's “predeclared criteria” may expect and must be confirmed with its reviewers.
+There is no second annotator and no retest: the maintainer chose neither in 2026-12. Annotator noise is therefore unmeasured. Optional manually entered timing results are provisional differences from one annotator's marks, not human consensus. Listening judgments are also from one annotator. No numeric timing acceptance threshold is justified. On 2026-12-11, the maintainer confirmed that listening judgments replace hand-placed boundaries for #104; this deviation from 120-D03 wording remains to be confirmed with #120 reviewers. The single-annotator caveat still applies.
 
 ## Phases and evidence
 
@@ -135,7 +135,7 @@ Recognition, coverage, non-speech, unsupported-language, and listening cut-usabi
 
 ### Deviation from issue wording
 
-Issue #104 and 120-D03 call for human-reference transcripts and boundaries/timing. This maintainer decision replaces hand-placed boundaries with listening judgments of cuts. It needs confirmation by the maintainer for #104 acceptance and with #120 reviewers; the single-annotator caveat still applies.
+Issue #104 and 120-D03 call for human-reference transcripts and boundaries/timing. On 2026-12-11, the maintainer confirmed that listening judgments replace hand-placed boundaries for #104. This deviation from 120-D03 wording remains to be confirmed with #120 reviewers; the single-annotator caveat still applies.
 
 The listening stage overlaps the #124 listening protocol but does not set margins, caps, or edit policy; #124 owns those.
 
@@ -156,12 +156,11 @@ The sampler, annotation tool, hypotheses runner, scorer, and cut-usability liste
 ## Open items for maintainer
 
 - A further independent review of the post-third-review scorer and listening fixes found bugs; the fixes were reviewed, but the entire harness has not been validated in-browser. No held-out qualification has occurred. Thresholds remain TBD.
-- Confirm with the maintainer that replacing hand-placed boundaries with listening cut-usability judgments satisfies Issue #104, and confirm the deviation with #120 reviewers.
+- Confirm with #120 reviewers that replacing hand-placed boundaries with listening cut-usability judgments is acceptable as a deviation from 120-D03 wording; the maintainer confirmed this approach for #104 on 2026-12-11.
 - Decide before criteria freeze whether to report a sensitivity figure counting English speech excluded from headline WER because the gate skipped it or analysis returned silent/failed.
 - Existing listening judgments are provisional after the fade fix; impact is unknown. Any decision about retesting, real-audio validation, and target selection remains open; agree configured margins with #124 (parameters, not recommendations). Thresholds remain TBD.
 - Verify AlignBench release and exact terms before any use.
 - Confirm the privately authorized installed-title list.
 - Confirm held-out-set size.
-- Confirm with #120 reviewers that the single-annotator listening judgments and the deviation from boundary annotation are acceptable.
 - Native Linux/macOS inference and other hardware remain unverified.
 - Silero is not covered.
