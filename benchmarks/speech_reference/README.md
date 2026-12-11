@@ -1,0 +1,226 @@
+# Human-reference speech qualification harness
+
+Local tools for Issue #104; application code must not import this directory.
+All audio, manifests, annotations, transcripts, hypotheses, and per-clip outputs
+must stay outside the repository. Only maintainer-approved aggregates may be
+published. The sampler, runner, scorer, and listening-cut preparation/summary
+tools have been used on private pilot data; aggregates remain unpublished and
+pilot listening judgments are provisional because an inverted pre-cut fade
+defect could have affected them. Impact on existing judgments is unknown.
+No annotation or judging interface is included; interface work is tracked in
+[issue #162](https://github.com/heaje/muteinous/issues/162).
+
+The workflow below assumes private directories outside the repository and
+already-installed models. Replace placeholders with authorized paths; do not
+put private paths in published material. Any run on private audio requires
+explicit maintainer authorization.
+
+## PowerShell workflow
+
+### 1. Build a private sample
+
+Run the sampler on one or more labeled WAV roots. Labels are opaque identifiers,
+not public title names. `--group-depth` (default `1`) uses that many directory
+components below each root as the folder group; `0` groups the whole root.
+Sampling stratifies by folder group and duration bucket only; content strata
+come from annotation labels.
+
+```powershell
+.venv\Scripts\python.exe benchmarks\speech_reference\sample.py --root A=<private-root>\audio-a --root B=<private-root>\audio-b --out <private-root>\pilot --count <count> --seed <seed> --group-depth 1
+```
+
+To construct a pilot disjoint from a separately selected held-out set, pass its
+manifest with `--exclude-manifest`; exclusions apply by source path and content
+hash. The sampler writes a private manifest and copied clips.
+
+### 2. Annotation files
+
+There is no bundled annotation interface. An external tool may create one
+`<clip_id>.json` file per clip in a private annotations directory. The loader
+requires `schema`, `clip_id`, `status`, `content`, `speaker_count`, `overlap`,
+`quality_note`, `annotated_at`, `overlap_spans`, and `words`. `language` and
+`non_speech_kind` may be omitted or null subject to complete-annotation rules.
+
+```json
+{
+  "schema": 1,
+  "clip_id": "c0001",
+  "status": "complete",
+  "content": "speech",
+  "language": "english",
+  "non_speech_kind": null,
+  "speaker_count": 1,
+  "overlap": false,
+  "overlap_spans": [],
+  "quality_note": "",
+  "words": [
+    {
+      "text": "example",
+      "start": null,
+      "end": null,
+      "uncertain": false,
+      "filler": false,
+      "alternatives": []
+    }
+  ],
+  "annotated_at": "2026-12-11T12:00:00Z"
+}
+```
+
+`schema` is integer `1`; IDs match `c` followed by at least four digits and
+must match the manifest. `status` is `draft` or `complete`; `content` is
+`speech` or `non-speech`; `language` is null or `english`, `unsupported`,
+`mixed`, or `unknown`; `non_speech_kind` is null or `silence`, `effect`,
+`music`, `vocal-effort`, `ambience`, or `other`. `speaker_count` is null or a
+positive integer. `overlap` is boolean; each overlap span has finite,
+non-boolean `start` and `end` values satisfying `0 <= start < end <= clip
+duration`, plus boolean `intelligible`. `words` is a list of objects with
+nonempty string `text`, boolean `uncertain` and `filler`, and string-list
+`alternatives`. `start` and `end` may both be omitted or null; otherwise they
+must be finite non-boolean numbers satisfying `0 <= start < end <= clip
+duration`. `annotated_at` is a nonempty string and `quality_note` is a string.
+Complete English speech annotations require at least one transcript word;
+complete non-speech annotations require a non-speech kind. See
+[`schema.py`](schema.py) for the authoritative validation contract. Times are
+clip-relative seconds. Keep annotation files and the source manifest private.
+
+### 3. Run hypotheses only when authorized
+
+Both modes use installed local models; the runner does not download models.
+`--annotations` is required in both modes.
+
+```powershell
+.venv\Scripts\python.exe benchmarks\speech_reference\run_hypotheses.py --models-root <installed-models> --manifest <private-root>\pilot\manifest.json --clips-dir <private-root>\pilot\clips --annotations <private-root>\pilot\annotations --out <private-root>\pilot\asr --mode asr --threads 1 --workers 1
+```
+
+Reference-aligned mode aligns completed English reference transcripts rather
+than recognizing audio:
+
+```powershell
+.venv\Scripts\python.exe benchmarks\speech_reference\run_hypotheses.py --models-root <installed-models> --manifest <private-root>\pilot\manifest.json --clips-dir <private-root>\pilot\clips --annotations <private-root>\pilot\annotations --out <private-root>\pilot\reference-aligned --mode reference-aligned --threads 1 --workers 1
+```
+
+Keep `hypotheses.jsonl` and `run.json` private.
+
+### 4. Score and inspect aggregates
+
+Scoring reads completed annotations and hypotheses and emits aggregate JSON and
+optional Markdown. Use `pilot` or `held-out` for `--label`.
+
+```powershell
+.venv\Scripts\python.exe benchmarks\speech_reference\score.py --manifest <private-root>\pilot\manifest.json --annotations <private-root>\pilot\annotations --hypotheses <private-root>\pilot\asr\hypotheses.jsonl --label pilot --protocol-revision <revision> --out <private-root>\pilot\aggregate.json
+```
+
+The privacy backstop is deliberately narrow, not a comprehensive scanner.
+Inspect aggregates before publication and publish only with maintainer
+approval. Optional word-boundary timing is reported only for clips where every
+non-uncertain reference word is timed; otherwise clips increment
+`timing_not_annotated`.
+
+### 5. Prepare and summarize listening cuts
+
+`listen_cuts.py prepare` creates private original/cut audio and `items.json`.
+An external judging interface consumes those prepared items/audio and must save
+judgment JSON files under `<items-dir>/judgments/<item>.json`. The bundled
+`listen_cuts.py summarize` reads those files and emits aggregate-only rates;
+it does not serve an interface or create judgments.
+
+```powershell
+.venv\Scripts\python.exe benchmarks\speech_reference\listen_cuts.py prepare --manifest <private-root>\pilot\manifest.json --clips-dir <private-root>\pilot\clips --hypotheses <private-root>\pilot\asr\hypotheses.jsonl --annotations <private-root>\pilot\annotations --mode asr --out <private-root>\pilot\asr\cuts --seed <seed>
+```
+
+`items.json` has top-level fields `schema` (integer `1`), `run_id` (a generated
+run identifier), `mode` (`asr` or `reference-aligned`), `head_ms` and `tail_ms`
+(integer cut margins in milliseconds), `seed` (integer sampling seed),
+`min_letters` (integer target-selection threshold), `english_annotations`
+(boolean, written as `true`), and `items` (a list). Each item has `item_id`
+(generated ID), `clip_id` (source manifest clip ID), `word_index` (integer
+index in the hypothesis word list), `word` (target text), `start` and `end`
+(target times in seconds), `cut_start` and `cut_end` (actual silenced interval
+in seconds after margins are applied), and `clip_duration` (audio duration in
+seconds).
+
+Each item has audio files `audio/<item_id>_cut.wav` and
+`audio/<item_id>_orig.wav`. The interface chooses what it shows; if the
+maintainer wants the judge not to learn where the model placed the cut, the
+interface must not display `start`, `end`, `cut_start` or `cut_end`. The
+position of the silence in the cut audio is inherently audible. Neither these
+files nor `summarize` enforce any of this.
+
+For example, one complete synthetic `items.json` item and its top-level
+container could be:
+
+```json
+{
+  "schema": 1,
+  "run_id": "synthetic-run-001",
+  "mode": "asr",
+  "head_ms": 0,
+  "tail_ms": 0,
+  "seed": 7,
+  "min_letters": 3,
+  "english_annotations": true,
+  "items": [
+    {
+      "item_id": "i0001",
+      "clip_id": "c0001",
+      "word_index": 0,
+      "word": "quux",
+      "start": 0.5,
+      "end": 0.9,
+      "cut_start": 0.5,
+      "cut_end": 0.9,
+      "clip_duration": 2.0
+    }
+  ]
+}
+```
+
+Save a judgment as `<items-dir>/judgments/<item_id>.json`. Required fields are
+`schema` (integer `1`), `item_id` (must name an item and match the filename),
+`residue` (`none`, `start`, `end`, `both`, or `most`), `neighbor_damage`
+(`no`, `before`, `after`, or `both`), `note` (string of at most 300 characters),
+and `judged_at` (string; no timestamp format is enforced). `run_id` is optional;
+if present it may be null or must equal the `run_id` in `items.json`. Other
+fields are accepted and ignored.
+
+Example synthetic judgment:
+
+```json
+{
+  "schema": 1,
+  "item_id": "i0001",
+  "residue": "none",
+  "neighbor_damage": "no",
+  "note": "",
+  "judged_at": "synthetic-time",
+  "run_id": "synthetic-run-001"
+}
+```
+
+Invalid JSON, invalid fields, unknown or duplicate item IDs, filename/ID
+mismatches, or a nonmatching `run_id` make `summarize` fail closed; it does not
+skip the bad judgment. A judgment may omit `run_id`, but any stale value fails
+the run. Items without judgments are counted as unjudged; unrelated files that
+do not end in `.json` are not read. Prepare reference-aligned items similarly,
+using that run's hypotheses and output directory. Summarize:
+
+```powershell
+.venv\Scripts\python.exe benchmarks\speech_reference\listen_cuts.py summarize --items-dir <private-root>\pilot\asr\cuts --label pilot --protocol-revision <revision> --out <private-root>\pilot\asr\cut-aggregate.json
+```
+
+Summaries report clean-cut, residual-word, and neighbor-damage rates by
+target-span duration and clip-duration bucket, with `small_n` flags and no
+words, IDs, or paths. Listening judgments are from one annotator, are not blind
+to model output, and assess cut usability rather than boundary accuracy.
+`--head-ms` and `--tail-ms` are plain parameters, defaulting to zero; they are
+not margin recommendations. Issue #124 owns margin policy.
+
+## Limits and status
+
+Held-out qualification has not occurred and no thresholds are frozen. Recorded
+held-out design preferences are documented in the
+[protocol](../../docs/speech-qualification-protocol.md); they are preferences,
+not approved criteria. Verify NeMo runner support before any held-out run and
+commit the criteria freeze before inspecting held-out output. Pilot data is not
+reused. Linux and macOS behavior and any external interface are unverified.
