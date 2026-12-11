@@ -133,7 +133,7 @@ Install any runtime package only in an isolated throwaway environment **outside 
 
 The evaluation harness lives outside the repository during research. Retain its scripts with the results; commit or archive them only on maintainer instruction.
 
-The “can one ORT serve ASR, aligner and judge?” question is an input to [Issue #105](https://github.com/heaje/muteinous/issues/105), not decided here. Do not run ASR or the aligner during this protocol.
+The “can one ORT serve ASR, aligner and judge?” question was an input to the historical [Issue #105](https://github.com/heaje/muteinous/issues/105) evidence task, not decided here. Current disposition: [#125](https://github.com/heaje/muteinous/issues/125) closed without consolidation, retaining both published CPU speech runtimes. [#110](https://github.com/heaje/muteinous/issues/110) owns combined CPU memory/latency; [#160](https://github.com/heaje/muteinous/issues/160) and [#140](https://github.com/heaje/muteinous/issues/140) own the applicable retained runtime and frozen-bundle admission checks. Judge admission remains separate. Do not run ASR or the aligner during this protocol.
 
 ## Corpus protocol
 
@@ -205,7 +205,7 @@ The later results document must retain exact model revisions, per-file sizes and
 6. Resolve Qwen3.5-2B and Qwen3.5-4B conversion licensing; research measurements do not clear adoption.
 7. Runtime package approvals are recorded as granted only after this protocol is committed; obtain exact isolated-install evidence.
 8. Granite 4.2 remains skipped pending separate conversion approval.
-9. Coordinate the ORT-sharing question with #105; post a coordination note only if the maintainer approves.
+9. Historical protocol coordination: coordinate the ORT-sharing question with #105; post a coordination note only if the maintainer approves. The research is complete; see the current disposition above.
 10. Real-line labelled accuracy, multilingual behavior, other hardware/platforms, and ASR/aligner coexistence remain outside this protocol.
 
 ## Approval ledger

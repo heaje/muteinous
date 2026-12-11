@@ -48,6 +48,8 @@ comparisons; TEST reruns require the documented freeze gate.
 
 ## Recommendation
 
+The [2026-12-08 CPU-only decision](../../docs/architecture/decisions.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu) governs further qualification and adoption; earlier GPU measurements above are historical only. #93 research is complete, while #97/#108–#110 remain separate adoption/qualification work.
+
 Treat Phi-4-mini plain ORT with prefix reuse as the recommended starting point
 for a separate adoption decision only. Rerun with representative data and
 compare against always-censor and the intended judge use; do not generalize
