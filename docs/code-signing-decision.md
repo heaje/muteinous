@@ -1,6 +1,6 @@
 # Windows code signing: decision brief
 
-Status: **maintainer answers to the eight questions are recorded below (2026-12-10 UTC chat form) and recorded for review as the [2026-12-10 decision-log amendment](architecture/decisions.md#amendment-2026-12-10-windows-code-signing-route-141).** Prepared for [#141](https://github.com/heaje/muteinous/issues/141). Sources were read on 2026-12-10 and are listed with a verified/unverified flag in [Sources](#sources). Packaging tool, installer builder, Python runtime and VC++ prerequisite comparisons (including each tool's signing *capabilities*) belong to [#140](https://github.com/heaje/muteinous/issues/140); this brief does not duplicate them; the per-tool comparison is in [Windows packaging research](windows-packaging-research.md).
+Status: **maintainer answers to the eight questions are recorded below (2026-12-10 UTC chat form) and recorded in the decision log as the [2026-12-10 amendment](architecture/decisions.md#amendment-2026-12-10-windows-code-signing-route-141).** All signing work is tracked in [#141](https://github.com/heaje/muteinous/issues/141); Microsoft Store/MSIX research is tracked separately in [#150](https://github.com/heaje/muteinous/issues/150). Sources were read on 2026-12-10 and are listed with a verified/unverified flag in [Sources](#sources). Packaging tool, installer builder, Python runtime and VC++ prerequisite comparisons (including each tool's signing *capabilities*) belong to [#140](https://github.com/heaje/muteinous/issues/140); this brief does not duplicate them; the per-tool comparison is in [Windows packaging research](windows-packaging-research.md).
 
 ## Limits
 
@@ -37,7 +37,7 @@ Consequence: whatever route is chosen, a Muteinous bundle will contain Microsoft
 | Route to free signing later | Yes: SignPath requires the project to be "already released in the form that should be signed" (verified), so an unsigned first installer release is what makes a later application possible (interpretation that an unsigned prerelease satisfies this: **unverified**) | Not available for free |
 | User-facing risk | Higher friction and some blocked installs for first users. Release-note guidance and published SHA-256 checksums help with the SmartScreen "Run anyway" path but not with a Smart App Control block, which offers no such path | Lower friction after reputation builds, but not zero |
 
-Microsoft states EV certificates "no longer bypass SmartScreen" and that paying for EV solely to avoid warnings "is no longer justified" (verified). A self-signed certificate behaves like no signature (verified). Publishing through the Microsoft Store avoids SmartScreen (verified) but D166 designates GitHub Releases the sole official channel for wheels and sdists and defers installer packaging, so a Store channel would need a D166 amendment; it is out of scope here.
+Microsoft states EV certificates "no longer bypass SmartScreen" and that paying for EV solely to avoid warnings "is no longer justified" (verified). A self-signed certificate behaves like no signature (verified). Publishing through the Microsoft Store avoids SmartScreen (verified) but D166 designates GitHub Releases the sole official channel for wheels and sdists and defers installer packaging, so a Store channel would need a D166 amendment; it is out of scope here and is researched separately in [#150](https://github.com/heaje/muteinous/issues/150).
 
 ## Decision 2: route comparison
 
@@ -125,7 +125,7 @@ Other implications:
 
 ## Recommendation
 
-Recommendation only; the maintainer decides.
+Recommendation as written before the maintainer's answers; the answers in [Maintainer answers](#maintainer-answers-chat-form-2026-12-10-utc) govern where they differ (item 3).
 
 For a free-only budget, an individual maintainer in the US or Canada, and a first release that is already gated on the #120 replacement and the open provenance/notice items:
 
@@ -138,6 +138,8 @@ For a free-only budget, an individual maintainer in the US or Canada, and a firs
 What would change this: a requirement that stable releases be signed (then pay for Azure now), SignPath rejecting the unsigned-DLL bundle, or evidence that unsigned installers are blocked for a material share of users, including by Smart App Control.
 
 ## Questions only the maintainer can answer
+
+Answered in [Maintainer answers](#maintainer-answers-chat-form-2026-12-10-utc); kept as asked.
 
 1. Is an unsigned first release acceptable for all channels, or only alpha/beta with stable required to be signed?
 2. Is spending about $120 per year acceptable as a fallback if SignPath declines? If not, is "unsigned indefinitely" acceptable?
@@ -157,13 +159,13 @@ What would change this: a requirement that stable releases be signed (then pay f
 | 3 | SignPath Foundation as publisher is acceptable | Users would see "SignPath Foundation" rather than the maintainer's name |
 | 4 | Need to know whether SignPath accepts a one-person team first | Open. Published sources do not answer it; learning it requires an inquiry to SignPath, which answer 5 does not yet authorize. It blocks only the application step |
 | 5 | Not authorized yet; revisit after an unsigned installer release exists | No application or inquiry to SignPath may be made now |
-| 6 | Worth evaluating the Microsoft Store/MSIX channel (needs a D166 amendment) | Not researched in this brief. It would need its own evaluation, and any adoption a D166 amendment; no work is started by this answer |
+| 6 | Worth evaluating the Microsoft Store/MSIX channel (needs a D166 amendment) | Not researched in this brief. Tracked as research-only issue [#150](https://github.com/heaje/muteinous/issues/150); any adoption needs a separate decision and a D166 amendment |
 | 7 | Accept the risk that SignPath later requires signed third-party DLLs; fall back then | Fallback is answer 2 (unsigned), not a paid route |
-| 8 | Record the route now; amend D166 and the workflow later | The route is recorded as the 2026-12-10 amendment in the decision log, pending maintainer review of its PR. Workflow changes are not written |
+| 8 | Record the route now; amend D166 and the workflow later | The route is recorded as the 2026-12-10 amendment in the decision log. Workflow changes are not written; they are tracked in [#141](https://github.com/heaje/muteinous/issues/141) |
 
 ## Draft decision record (superseded by the decision-log amendment; kept for history)
 
-> **Draft decision: Windows code signing route (number assigned on adoption).** The first Windows release, including stable, may ship unsigned and is labeled as such; the SHA-256 checksums are the integrity evidence, and release notes explain the SmartScreen and Smart App Control behavior. The maintainer's intended route for later signed releases is SignPath Foundation (publisher shown: SignPath Foundation), pursued only after an unsigned installer release exists and only with separate explicit authorization to apply or inquire; no paid route is adopted, and if SignPath declines or later requires signed third-party binaries, releases stay unsigned. Only first-party binaries would be signed; third-party binaries are left unmodified. Signing, if adopted, happens in CI after the installer build and before the draft release is created, is approved by a human, and does not replace the D166 human publication gate. Checksums are computed over signed artifacts. Signing is orthogonal to license, notice and provenance obligations (U5–U15). A signed artifact remains subject to the release-time verification in docs/licensing.md: unresolved obligations for that artifact still block redistribution. Adopting this requires amending D166 and the release workflow; no purchase, application, inquiry or signing is authorized by this record. Open: whether SignPath accepts a one-person team, and whether to evaluate a Microsoft Store/MSIX channel.
+> **Draft decision: Windows code signing route (number assigned on adoption).** The first Windows release, including stable, may ship unsigned and is labeled as such; the SHA-256 checksums are the integrity evidence, and release notes explain the SmartScreen and Smart App Control behavior. The maintainer's intended route for later signed releases is SignPath Foundation (publisher shown: SignPath Foundation), pursued only after an unsigned installer release exists and only with separate explicit authorization to apply or inquire; no paid route is adopted, and if SignPath declines or later requires signed third-party binaries, releases stay unsigned. Only first-party binaries would be signed; third-party binaries are left unmodified. Signing, if adopted, happens in CI after the installer build and before the draft release is created, is approved by a human, and does not replace the D166 human publication gate. Checksums are computed over signed artifacts. Signing is orthogonal to license, notice and provenance obligations (U5–U15). A signed artifact remains subject to the release-time verification in docs/licensing.md: unresolved obligations for that artifact still block redistribution. Adopting this requires amending D166 and the release workflow; no purchase, application, inquiry or signing is authorized by this record. Open: whether SignPath accepts a one-person team, and whether to evaluate a Microsoft Store/MSIX channel (now [#150](https://github.com/heaje/muteinous/issues/150)).
 
 ## Sources
 
