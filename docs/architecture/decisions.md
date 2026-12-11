@@ -984,6 +984,8 @@ These maintainer-approved amendments settle outstanding M2 planning questions. T
 
 ### Amendment 2026-11-27: Supporting models and replaceability
 
+> **Current interpretation:** The [2026-12-08 CPU-only amendment](#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu) supersedes CPU/GPU agreement and the context judge's former CPU-by-default wording. Qualify speech recognition, alignment and context judgment on the CPU with applicable placement/refusal safeguards; retain the other model admission requirements. Original text is retained.
+
 **Status: Approved by the maintainer.** Refines D03, D46, D47, D67, D144 and D145 and reaffirms D03's rule that an abstraction needs a real consumer and a justified variation.
 
 - **Scope:** D47, D144 and D145 apply to the supporting models the application chooses and manages as well as the speech-recognition model: the word-alignment model, the speech-presence gate model and the context judge. There is no user model selection and no model-management UI.
