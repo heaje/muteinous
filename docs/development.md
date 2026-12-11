@@ -118,6 +118,8 @@ The version-controlled [architecture decision log](architecture/decisions.md) is
 
 [Decision coverage](architecture/decision-coverage.md) tracks implementation **and verification**, not merely documentation or work started. Implementation PRs carry current Issue/PR/test evidence; the merger/coordinator reconciles the ledger from accepted evidence rather than asking parallel agents to edit shared rows.
 
+Architecture decisions and coverage now use indexed topic pages. Edit the one detailed definition and corresponding detailed coverage row, not the compatibility headings or lookup references. Keep both indexes and original heading fragments synchronized; record approved amendments in their chronological record and link them from affected definitions/index entries. Run `task decisions` when changing any of these pages.
+
 ## Agent continuity
 
 Follow [`AGENTS.md`](../AGENTS.md) and [temporary-knowledge instructions](../.agents/README.md): unfinished branch handoffs in Issues/PRs (with a committed branch-local note for repo-only agents), cross-task verified findings under [`.agents/findings/`](../.agents/findings/README.md), and enduring knowledge in permanent docs. Reconcile [`.agents/current-state.md`](../.agents/current-state.md) periodically, not per commit. Never commit proprietary game assets, keys, or unreviewed game-specific compatibility assumptions.
