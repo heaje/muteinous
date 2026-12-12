@@ -77,6 +77,12 @@ class ProjectCatalogTests(unittest.TestCase):
             hits = ResearchMatcher(catalog, frozenset(), "strict").find(text)
             self.assertEqual({(m.target_start, m.target_end) for m in hits},
                              {(0, 5), (0, 11), (6, 11)})
+            # Compatible unconditional targets coexist without forcing judging.
+            self.assertTrue(all(not m.contextual and not m.conflict for m in hits))
+            raw["entries"][1]["variants"][0]["profiles"] = [dict(profile, contextual=True)]
+            path.write_text(json.dumps(raw), encoding="utf-8")
+            catalog = load_project_catalog(path)
+            hits = ResearchMatcher(catalog, frozenset(), "strict").find(text)
             self.assertTrue(all(m.contextual and m.conflict for m in hits))
             first = next(m for m in hits if (m.target_start, m.target_end) == (0, 5))
             self.assertIn(("e0", "v1"), first.equivalent_identities)
