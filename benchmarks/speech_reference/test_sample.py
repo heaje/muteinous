@@ -24,6 +24,43 @@ def write_wav(path: Path, frames: int = 16000, value: int = 0) -> None:
 
 
 class SampleTests(unittest.TestCase):
+    def test_exclusive_manifest_publication_rejects_race_and_interruption(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            target = Path(temporary) / "manifest.json"
+            real_link = __import__("sample").os.link
+
+            def create_racer(source, destination):
+                Path(destination).write_bytes(b"racer")
+                return real_link(source, destination)
+
+            with patch("sample.os.link", side_effect=create_racer):
+                with self.assertRaises(FileExistsError):
+                    __import__("sample")._write_json_atomic(target, {"ok": True})
+            self.assertEqual(target.read_bytes(), b"racer")
+            target.unlink()
+            with patch("sample.json.dump", side_effect=OSError("interrupted")):
+                with self.assertRaises(OSError):
+                    __import__("sample")._write_json_atomic(target, {"ok": True})
+            self.assertFalse(target.exists())
+
+    def test_nonempty_output_is_refused_and_hardlinked_data_is_preserved(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary)
+            root = self.make_root(base)
+            output = base / "output"
+            output.mkdir()
+            sentinel = output / "sentinel"
+            sentinel.write_bytes(b"keep")
+            with self.assertRaisesRegex(ValueError, "new or empty"):
+                sample({"voice": root}, output, 1, 1)
+            self.assertEqual(sentinel.read_bytes(), b"keep")
+            linked = base / "linked"
+            try:
+                linked.hardlink_to(sentinel)
+            except OSError:
+                return
+            self.assertEqual(linked.read_bytes(), b"keep")
+
     def make_root(self, directory: Path) -> Path:
         root = directory / "private-input"
         for index in range(6):
@@ -148,6 +185,20 @@ class SampleTests(unittest.TestCase):
                 self.assertEqual(main(), 2)
             self.assertNotIn(private_path, stderr.getvalue())
             self.assertEqual(stderr.getvalue(), "sampling failed: FileNotFoundError\n")
+
+    def test_multiple_roots_do_not_weight_games_by_collection_size(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary)
+            large, small = base / "a", base / "b"
+            for index in range(12):
+                write_wav(large / f"{index}.wav", value=index + 1)
+            for index in range(4):
+                write_wav(small / f"{index}.wav", value=index + 101)
+            with contextlib.redirect_stdout(io.StringIO()):
+                manifest = sample({"A": large, "B": small}, base / "out", 6, 5)
+            counts = {label: sum(item["root"] == label for item in manifest["clips"])
+                      for label in ("A", "B")}
+            self.assertEqual(counts, {"A": 3, "B": 3})
 
     def test_requested_count_shortfall_is_reported(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

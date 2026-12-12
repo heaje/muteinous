@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Speech qualification</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div>
+      <h1>Speech qualification</h1>
+      <p>Local research workspace</p>
+    </div>
+    <button id="dashboard-button" type="button" hidden>Progress and sessions</button>
+  </header>
+  <main>
+    <div id="global-error" role="alert" class="error" hidden></div>
+    <section id="dashboard" aria-label="Progress and sessions">
+      <h2 tabindex="-1">Progress and sessions</h2>
+      <div id="session-list" aria-live="polite"></div>
+    </section>
+    <section id="workspace" hidden aria-label="Current item">
+      <div class="workspace-bar">
+        <div>
+          <h2 id="item-heading" tabindex="-1"></h2>
+          <p id="item-status"></p>
+        </div>
+        <div class="actions">
+          <button id="previous" type="button">Previous</button>
+          <button id="next" type="button">Next</button>
+        </div>
+      </div>
+      <div class="columns">
+        <section class="panel" aria-label="Audio playback">
+          <h3 id="target-heading" hidden></h3>
+          <div id="comparison-controls" class="actions" hidden>
+            <button id="original" type="button" aria-pressed="true">Original</button>
+            <button id="censored" type="button" aria-pressed="false">Censored</button>
+            <button id="compare" type="button">Play both in sequence</button>
+          </div>
+          <p id="audio-label">Original audio</p>
+          <div id="audio-error" class="error" role="alert" hidden></div>
+          <canvas id="wave" width="1000" height="150" aria-label="Original waveform. Click to seek or drag to select a region."></canvas>
+          <div class="time-row">
+            <output id="position">0:00.000</output>
+            <input id="seek" type="range" min="0" max="1" step="0.001" value="0" aria-label="Playback position">
+            <output id="duration">0:00.000</output>
+          </div>
+          <div class="actions">
+            <button id="play" type="button" class="primary">Play</button>
+            <button id="restart" type="button">Restart</button>
+            <button id="back" type="button">−2 s</button>
+            <button id="forward" type="button">+2 s</button>
+          </div>
+          <div class="settings">
+            <label>Volume <input id="volume" type="range" min="0" max="1" step="0.05" value="1"></label>
+            <label>Speed
+              <select id="speed">
+                <option value="0.5">0.5×</option>
+                <option value="0.75">0.75×</option>
+                <option value="1" selected>1×</option>
+                <option value="1.25">1.25×</option>
+                <option value="1.5">1.5×</option>
+                <option value="2">2×</option>
+              </select>
+            </label>
+          </div>
+          <div class="actions">
+            <button id="zoom-in" type="button">Zoom in</button>
+            <button id="zoom-out" type="button">Zoom out</button>
+            <button id="fit" type="button">Fit clip</button>
+          </div>
+          <label id="pan-label" hidden>Waveform position
+            <input id="pan" type="range" min="0" max="1" step="0.001" value="0">
+          </label>
+          <div class="region">
+            <p id="selection-label">Drag across the original waveform to select a region.</p>
+            <div class="actions">
+              <button id="region-play" type="button" disabled>Play selection</button>
+              <button id="region-loop" type="button" disabled aria-pressed="false">Loop selection</button>
+              <button id="region-clear" type="button" disabled>Clear selection</button>
+            </div>
+          </div>
+          <section id="boundary-section" hidden>
+            <button id="boundary-toggle" type="button" aria-expanded="false">Optional: mark target boundaries</button>
+            <div id="boundary-controls" hidden>
+              <p>On the original waveform, drag to select the target word. Use the selection as your estimate, or drag the two markers to adjust it. Marking is optional.</p>
+              <output id="boundary-label">No human marks</output>
+              <div class="actions">
+                <button id="boundary-use" type="button" disabled>Use selection</button>
+                <button id="boundary-play" type="button" disabled>Replay marked region</button>
+                <button id="boundary-reset" type="button" disabled>Reset markers</button>
+                <button id="boundary-remove" type="button" disabled>Remove markers</button>
+              </div>
+            </div>
+          </section>
+        </section>
+        <section class="panel" aria-label="Answers">
+          <div id="fields"></div>
+          <div id="validation-error" class="error" role="alert" hidden></div>
+          <div id="recover-draft" role="status" aria-live="polite"></div>
+          <p id="save-status" role="status" aria-live="polite"></p>
+          <div class="actions save-actions">
+            <button id="edit-completed" type="button" hidden>Edit completed item</button>
+          <button id="copy-draft" hidden>Copy unsaved draft</button>
+          <button id="reload-item" hidden>Reload saved item</button>
+            <button id="save" type="button">Save draft</button>
+            <button id="skip" type="button">Save draft and skip</button>
+            <button id="complete" type="button" class="primary">Complete item</button>
+          </div>
+        </section>
+      </div>
+      <details class="shortcuts">
+        <summary>Keyboard shortcuts (optional)</summary>
+        <p>Outside text fields and controls: Space play/pause; left/right arrows jump two seconds; [ and ] previous/next; S save draft; Enter complete. Listening: O original, V censored, 1–6 target residue; A–E neighbor damage.</p>
+      </details>
+    </section>
+  </main>
+</body>
+</html>

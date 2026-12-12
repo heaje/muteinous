@@ -7,13 +7,21 @@ published. The sampler, runner, scorer, and listening-cut preparation/summary
 tools have been used on private pilot data; aggregates remain unpublished and
 pilot listening judgments are provisional because an inverted pre-cut fade
 defect could have affected them. Impact on existing judgments is unknown.
-No annotation or judging interface is included; interface work is tracked in
-[issue #162](https://github.com/heaje/muteinous/issues/162).
+The #162 local interface is described in the [usage guide](interface-usage.md); implementation and acceptance evidence are tracked in [PR #166](https://github.com/heaje/muteinous/pull/166).
 
 The workflow below assumes private directories outside the repository and
 already-installed models. Replace placeholders with authorized paths; do not
 put private paths in published material. Any run on private audio requires
 explicit maintainer authorization.
+
+Interface-managed annotation/judgment paths are coordinated with their
+state root's `.writer.lock`; standalone historical directories are not. A
+standalone input may be read-only and does not acquire or create a lockfile.
+Standalone inputs are not coordinated with external writers that do not use
+this interface lock; no universal locking guarantee is implied. Replay `prepare` (with `--annotations`
+and `--paired-with`) and held-out `summarize` of a replayed sample also lock the
+managed annotation roots of the predecessor and its recorded replay ancestors;
+standalone ancestor directories are not locked.
 
 ## PowerShell workflow
 
@@ -22,8 +30,7 @@ explicit maintainer authorization.
 Run the sampler on one or more labeled WAV roots. Labels are opaque identifiers,
 not public title names. `--group-depth` (default `1`) uses that many directory
 components below each root as the folder group; `0` groups the whole root.
-Sampling stratifies by folder group and duration bucket only; content strata
-come from annotation labels.
+Allocation balances root representation subject to availability, then stratifies by folder and duration. Use multiple separately authorized games with opaque root labels. Review game-level and acoustic/content diversity privately; no quotas or numerical thresholds are selected.
 
 ```powershell
 .venv\Scripts\python.exe benchmarks\speech_reference\sample.py --root A=<private-root>\audio-a --root B=<private-root>\audio-b --out <private-root>\pilot --count <count> --seed <seed> --group-depth 1
@@ -35,11 +42,7 @@ hash. The sampler writes a private manifest and copied clips.
 
 ### 2. Annotation files
 
-There is no bundled annotation interface. An external tool may create one
-`<clip_id>.json` file per clip in a private annotations directory. The loader
-requires `schema`, `clip_id`, `status`, `content`, `speaker_count`, `overlap`,
-`quality_note`, `annotated_at`, `overlap_spans`, and `words`. `language` and
-`non_speech_kind` may be omitted or null subject to complete-annotation rules.
+Use the local interface to create one schema 2 `<clip_id>.json` file per clip in the private session annotations directory. The example and fields below describe historical schema 1, still accepted by the loader. Schema 2 replaces integer `speaker_count` with `speaker` (`one`, `multiple`, `unknown`, or null) and boolean overlap with `yes`, `no`, `unknown`, or null. For completed speech both classifications and language are required; for non-speech these are null and a sound kind is required. Drafts may have unanswered fields. The UI adds natural `transcript` and `ui_skipped` fields; skipped records are drafts.
 
 ```json
 {
@@ -67,12 +70,11 @@ requires `schema`, `clip_id`, `status`, `content`, `speaker_count`, `overlap`,
 }
 ```
 
-`schema` is integer `1`; IDs match `c` followed by at least four digits and
+For historical schema 1, `schema` is integer `1`; IDs match `c` followed by at least four digits and
 must match the manifest. `status` is `draft` or `complete`; `content` is
 `speech` or `non-speech`; `language` is null or `english`, `unsupported`,
 `mixed`, or `unknown`; `non_speech_kind` is null or `silence`, `effect`,
-`music`, `vocal-effort`, `ambience`, or `other`. `speaker_count` is null or a
-positive integer. `overlap` is boolean; each overlap span has finite,
+`music`, `vocal-effort`, `ambience`, or `other`. `speaker_count` is a nonnegative integer (zero for non-speech and positive for speech). `overlap` is boolean; each overlap span has finite,
 non-boolean `start` and `end` values satisfying `0 <= start < end <= clip
 duration`, plus boolean `intelligible`. `words` is a list of objects with
 nonempty string `text`, boolean `uncertain` and `filler`, and string-list
@@ -87,7 +89,8 @@ clip-relative seconds. Keep annotation files and the source manifest private.
 ### 3. Run hypotheses only when authorized
 
 Both modes use installed local models; the runner does not download models.
-`--annotations` is required in both modes.
+`--annotations` is required only in reference-aligned mode. When supplied in
+ASR mode, it is used to bind the run to the current annotations.
 
 ```powershell
 .venv\Scripts\python.exe benchmarks\speech_reference\run_hypotheses.py --models-root <installed-models> --manifest <private-root>\pilot\manifest.json --clips-dir <private-root>\pilot\clips --annotations <private-root>\pilot\annotations --out <private-root>\pilot\asr --mode asr --threads 1 --workers 1
@@ -101,6 +104,21 @@ than recognizing audio:
 ```
 
 Keep `hypotheses.jsonl` and `run.json` private.
+
+Before writing any run output, the runner hashes every manifest clip in
+`--clips-dir` and aborts on any mismatch with the manifest's `source_sha256`;
+a failed preflight writes no `hypotheses.jsonl` or `run.json`. Each clip is also
+hashed again before it is decoded; a clip whose audio differs from the manifest
+at that check is written as an unbound `failed` record with
+`source-identity-mismatch`. This recheck is not a guarantee: a modification
+between that hash and the separate decode is not guaranteed to be caught, and
+standalone inputs are not coordinated with external writers (see the top of this
+README). Stage timings (`recognition_seconds`,
+`alignment_seconds`) sum only completed stage calls within a clip. A stage that
+did not run, or whose only call raised, is `null`, not zero. A failed record
+keeps any stage time from calls that completed before the failure. Scoring
+counts failed records in resource timing, so those kept durations can enter the
+stage medians; the medians skip `null` values.
 
 ### 4. Score and inspect aggregates
 
@@ -117,19 +135,30 @@ approval. Optional word-boundary timing is reported only for clips where every
 non-uncertain reference word is timed; otherwise clips increment
 `timing_not_annotated`.
 
+Scorer aggregates carry `schema: 2`. Schema 2 corrects the meaning of some
+fields: `insertions` is alignment-only, and `not-assessed` records are excluded
+from the non-speech, unsupported-language, and silence-recall denominators. Schema
+1 and schema 2 values for those corrected fields are not field-for-field
+comparable without re-scoring; distinguish aggregates by their `schema` value and
+do not re-label historical schema 1 files. Other fields are not covered by this
+note.
+
 ### 5. Prepare and summarize listening cuts
 
 `listen_cuts.py prepare` creates private original/cut audio and `items.json`.
-An external judging interface consumes those prepared items/audio and must save
-judgment JSON files under `<items-dir>/judgments/<item>.json`. The bundled
-`listen_cuts.py summarize` reads those files and emits aggregate-only rates;
-it does not serve an interface or create judgments.
+`prepare` refuses an output directory that already contains any entry, including
+`items.json`, a `judgments` directory, `audio`, unrelated files, and empty
+subdirectories. A missing output directory is created; an existing empty one is
+accepted.
+Use a new empty hypothesis output directory for each run and new, distinct scorer aggregate files for each calculation. The scorer refuses paths inside its inputs or existing output files.
+
+The local interface consumes prepared items/audio and writes judgment files in separate session output directories. `listen_cuts.py summarize` reads these using `--judgments-dir` and emits aggregate-only rates.
 
 ```powershell
 .venv\Scripts\python.exe benchmarks\speech_reference\listen_cuts.py prepare --manifest <private-root>\pilot\manifest.json --clips-dir <private-root>\pilot\clips --hypotheses <private-root>\pilot\asr\hypotheses.jsonl --annotations <private-root>\pilot\annotations --mode asr --out <private-root>\pilot\asr\cuts --seed <seed>
 ```
 
-`items.json` has top-level fields `schema` (integer `1`), `run_id` (a generated
+New `items.json` uses schema 2 and includes `dataset_id`, `hypotheses_id`, `run_metadata_id` (SHA-256 fingerprints, the last null if absent), and per-target `sequence_id`, `original_sha256` and `cut_sha256` content fingerprints. The historical schema 1 fields are `run_id` (a generated
 run identifier), `mode` (`asr` or `reference-aligned`), `head_ms` and `tail_ms`
 (integer cut margins in milliseconds), `seed` (integer sampling seed),
 `min_letters` (integer target-selection threshold), `english_annotations`
@@ -141,11 +170,7 @@ in seconds after margins are applied), and `clip_duration` (audio duration in
 seconds).
 
 Each item has audio files `audio/<item_id>_cut.wav` and
-`audio/<item_id>_orig.wav`. The interface chooses what it shows; if the
-maintainer wants the judge not to learn where the model placed the cut, the
-interface must not display `start`, `end`, `cut_start` or `cut_end`. The
-position of the silence in the cut audio is inherently audible. Neither these
-files nor `summarize` enforce any of this.
+`audio/<item_id>_orig.wav`. The local interface shows the original waveform only, not predicted or actual cut intervals, and conceals model identities. Silence itself is inherently audible. Do not inspect underlying private run mappings while judging.
 
 For example, one complete synthetic `items.json` item and its top-level
 container could be:
@@ -176,13 +201,12 @@ container could be:
 }
 ```
 
-Save a judgment as `<items-dir>/judgments/<item_id>.json`. Required fields are
+Historical schema 1 judgments may reside at `<items-dir>/judgments/<item_id>.json`. Required fields are
 `schema` (integer `1`), `item_id` (must name an item and match the filename),
 `residue` (`none`, `start`, `end`, `both`, or `most`), `neighbor_damage`
 (`no`, `before`, `after`, or `both`), `note` (string of at most 300 characters),
 and `judged_at` (string; no timestamp format is enforced). `run_id` is optional;
-if present it may be null or must equal the `run_id` in `items.json`. Other
-fields are accepted and ignored.
+if present it may be null or must equal the `run_id` in `items.json`. Schema 2 requires a matching nonempty run ID, `status` (`draft` or `complete`), allows `unknown` independently for each answer and null in drafts. `human_boundary` is null or an ordered finite start/end pair within the clip, not model-derived.
 
 Example synthetic judgment:
 
@@ -198,10 +222,9 @@ Example synthetic judgment:
 }
 ```
 
-Invalid JSON, invalid fields, unknown or duplicate item IDs, filename/ID
+Held-out summaries require current prepared-item identities and run-bound schema 2 judgments. Supply `--manifest`, `--hypotheses`, and `--annotations` to revalidate all preparation inputs at consumption; repeat `--paired-hypotheses` in the original argument order when applicable. Aggregate output files must be disjoint from input and judgment directories. Invalid JSON, invalid fields, unknown or duplicate item IDs, filename/ID
 mismatches, or a nonmatching `run_id` make `summarize` fail closed; it does not
-skip the bad judgment. A judgment may omit `run_id`, but any stale value fails
-the run. Items without judgments are counted as unjudged; unrelated files that
+skip the bad judgment. A historical schema 1 judgment may omit `run_id`, but any stale value fails the run. Drafts are unjudged and counted separately as `n_drafts`; unrelated files that
 do not end in `.json` are not read. Prepare reference-aligned items similarly,
 using that run's hypotheses and output directory. Summarize:
 
@@ -209,10 +232,8 @@ using that run's hypotheses and output directory. Summarize:
 .venv\Scripts\python.exe benchmarks\speech_reference\listen_cuts.py summarize --items-dir <private-root>\pilot\asr\cuts --label pilot --protocol-revision <revision> --out <private-root>\pilot\asr\cut-aggregate.json
 ```
 
-Summaries report clean-cut, residual-word, and neighbor-damage rates by
-target-span duration and clip-duration bucket, with `small_n` flags and no
-words, IDs, or paths. Listening judgments are from one annotator, are not blind
-to model output, and assess cut usability rather than boundary accuracy.
+Summaries report rates by target and clip-duration bucket with explicit denominators, uncertainty counts and small-denominator flags. Clean-cut uses completed judgments with both answers known; residue and damage use their own known-answer denominators. Empty denominators are null. Optional boundary counts are supplementary only; no private words, IDs, timings or paths are published. Listening measures cut usability, not boundary accuracy.
+`markers.paired_selection_conditions_sample` is `true`, `false`, or `null`; `null` means unknown rather than false, and pilot values come from recorded, unverified provenance. See the [usage guide](interface-usage.md#existing-harness-interoperability).
 `--head-ms` and `--tail-ms` are plain parameters, defaulting to zero; they are
 not margin recommendations. Issue #124 owns margin policy.
 
@@ -223,4 +244,4 @@ held-out design preferences are documented in the
 [protocol](../../docs/speech-qualification-protocol.md); they are preferences,
 not approved criteria. Verify NeMo runner support before any held-out run and
 commit the criteria freeze before inspecting held-out output. Pilot data is not
-reused. Linux and macOS behavior and any external interface are unverified.
+reused. See PR #166 for interface verification and limitations.

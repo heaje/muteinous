@@ -11,6 +11,10 @@ Fillers (``filler=true``) are ordinary scored reference words.
 Edit distance is word-level Levenshtein with deterministic backtrace; corpus
 rates sum error/word counts rather than averaging clip rates. Uncertain
 reference words are zero-cost wildcards and excluded from the WER denominator.
+WER substitutions, deletions and insertions come only from recognition-eligible
+English speech alignments; hypothesis words from non-speech or non-English clips
+are reported separately as ``nonrecognition_insertions`` and never enter the WER
+numerator or denominator.
 Timing summaries use matched words only and are provisional differences from
 one annotator's marks.
 
@@ -23,6 +27,7 @@ WER or word-timing errors, and absent stage measurements are not inferred.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import re
@@ -33,14 +38,30 @@ from pathlib import Path
 from statistics import mean
 from typing import Any
 
-from schema import load_annotation, load_manifest
+from schema import (
+    clip_binding,
+    fingerprint,
+    load_annotation,
+    load_manifest,
+    overlap_classification,
+    reference_binding,
+    run_binding,
+    speaker_classification,
+)
+from record_lock import record_lock
 
+# Version of the aggregate output only (not annotation or run records). Schema 2
+# reports alignment insertions separately from nonrecognition insertions, excludes
+# legacy non-speech overlap flags from overlap strata, and refuses non-applicable
+# successful reference-aligned records. Schema 1 aggregates on disk are not comparable.
+AGGREGATE_SCHEMA = 2
 TOKEN_RE = re.compile(r"[^\W_]+(?:['’][^\W_]+)?", re.UNICODE)
 CLIP_ID_RE = re.compile(r"^c\d{4,}$")
 FILLERS = frozenset(
     {"mm", "mhm", "hmm", "uh", "um", "yeah", "yes", "okay", "ok", "ah", "oh", "huh"}
 )
 FILLER_TOKENS = frozenset((filler,) for filler in FILLERS)
+RUN_MODES = frozenset({"asr", "reference-aligned"})
 RUN_FIELDS = (
     "peak_working_set_bytes",
     "total_wall_seconds",
@@ -317,16 +338,52 @@ def _cell() -> dict[str, Any]:
 
 def _wer_cell(cell: dict[str, Any]) -> None:
     errors = sum(cell["counts"].values())
-    cell["insertions"] = (
-        cell["counts"]["insertions"] + cell["nonrecognition_insertions"]
-    )
+    # Matches the WER numerator: alignment insertions only. Non-recognition
+    # hypothesis words stay in ``nonrecognition_insertions``.
+    cell["insertions"] = cell["counts"]["insertions"]
     cell["wer"] = (
         errors / cell["n_words"] if cell["wer_applicable"] and cell["n_words"] else None
     )
     cell["small_n"] = cell["n_clips"] < 5
 
 
-def score(
+def _bound_run_mode(metadata: dict[str, Any] | None, bound: bool) -> str | None:
+    """Mode stated by run metadata bound to its hypotheses file.
+
+    Unbound metadata is ignored. An absent ``mode`` key keeps the historical
+    record-derived behavior. An explicit value must be a known mode string, so
+    null, lists and unknown strings are refused.
+    """
+    if not bound or metadata is None or "mode" not in metadata:
+        return None
+    mode = metadata["mode"]
+    if not isinstance(mode, str) or mode not in RUN_MODES:
+        raise ValueError("invalid run mode")
+    return mode
+
+
+def _read_hypothesis_records(path: Path) -> list[dict[str, Any]]:
+    """Parse hypothesis JSONL. Errors name no input content."""
+    try:
+        with path.open(encoding="utf-8") as source:
+            lines = list(source)
+    except UnicodeError:
+        raise ValueError("invalid hypothesis file") from None
+    records = []
+    for line in lines:
+        if not line.strip():
+            continue
+        try:
+            record = json.loads(line)
+        except json.JSONDecodeError:
+            raise ValueError("invalid hypothesis record") from None
+        if not isinstance(record, dict) or not isinstance(record.get("clip_id"), str):
+            raise ValueError("invalid hypothesis record")
+        records.append(record)
+    return records
+
+
+def _score_unlocked(
     manifest: dict[str, Any],
     annotations_dir: Path,
     hypotheses_path: Path,
@@ -335,19 +392,38 @@ def score(
     run_metadata: dict[str, Any] | None = None,
     hypotheses_b: Path | None = None,
 ) -> dict[str, Any]:
+    dataset = fingerprint(manifest)
+    required = label == "held-out"
+    run_bound = run_binding(
+        run_metadata, dataset, hashlib.sha256(hypotheses_path.read_bytes()).hexdigest(),
+        required=required,
+    )
+    verified = run_bound
+    # A run.json bound to this exact hypotheses file states the mode of the whole file,
+    # including an empty file that has no records to inspect.
+    run_mode = _bound_run_mode(run_metadata, run_bound)
+    clips_by_id = {clip["clip_id"]: clip for clip in manifest["clips"]}
     hyps = {}
-    with hypotheses_path.open(encoding="utf-8") as source:
-        for line in source:
-            if line.strip():
-                obj = json.loads(line)
-                if obj.get("schema") != 1 or obj.get("mode") not in {
-                    "asr",
-                    "reference-aligned",
-                }:
-                    raise ValueError("invalid hypothesis record")
-                if obj.get("clip_id") in hyps:
-                    raise ValueError("duplicate hypothesis clip")
-                hyps[obj["clip_id"]] = obj
+    for obj in _read_hypothesis_records(hypotheses_path):
+        mode = obj.get("mode")
+        if obj.get("schema") != 1 or not isinstance(mode, str) or mode not in RUN_MODES:
+            raise ValueError("invalid hypothesis record")
+        # A bound run.json fixes the mode of every record in its hypotheses file.
+        if run_mode is not None and mode != run_mode:
+            raise ValueError("hypothesis mode does not match bound run")
+        # The runner writes failed records without words; any words are invalid.
+        if obj.get("assessment_kind") == "failed" and obj.get("words"):
+            raise ValueError("invalid failed hypothesis record")
+        if obj["clip_id"] in hyps:
+            raise ValueError("duplicate hypothesis clip")
+        clip = clips_by_id.get(obj["clip_id"])
+        if clip is None:
+            if required or "dataset_fingerprint" in obj or "source_sha256" in obj:
+                raise ValueError("hypothesis clip not in manifest")
+            verified = False
+        else:
+            verified &= clip_binding(obj, clip, dataset, required=required)
+        hyps[obj["clip_id"]] = obj
     annotation_records = {}
     counts: Counter[str] = Counter()
     for clip in manifest["clips"]:
@@ -361,19 +437,42 @@ def score(
         if annotation["status"] != "complete":
             counts["draft_annotations"] += 1
             continue
+        # Only complete annotations are scored, so only they must be schema 2 when held-out.
+        if required and annotation["schema"] != 2:
+            raise ValueError("held-out scoring requires schema 2 annotations")
+        verified &= clip_binding(annotation, clip, dataset, required=required)
         annotation_records[clip["clip_id"]] = (clip, annotation)
     scored = []
     hypothesis_modes = {record["mode"] for record in hyps.values()}
+    reference_only = (
+        run_mode == "reference-aligned"
+        if run_mode is not None
+        else hypothesis_modes == {"reference-aligned"}
+    )
     for clip_id, (clip, ann) in annotation_records.items():
         if clip_id not in hyps:
-            if hypothesis_modes == {"reference-aligned"} and (
+            if reference_only and (
                 ann["content"] != "speech" or ann["language"] != "english"
             ):
                 counts["not_applicable"] += 1
             else:
                 counts["missing_hypothesis"] += 1
             continue
-        scored.append((clip, ann, hyps[clip_id]))
+        hypothesis = hyps[clip_id]
+        non_applicable = ann["content"] != "speech" or ann["language"] != "english"
+        if hypothesis["mode"] == "reference-aligned" and non_applicable:
+            # The runner emits reference-aligned records only for complete English speech.
+            # Its one exception is a failed record, written when audio fails to decode before
+            # eligibility is checked: that is coverage, not a recognition result. Failed
+            # records carry no words (refused at load), so they add no metrics.
+            if hypothesis["assessment_kind"] != "failed":
+                raise ValueError("reference-aligned hypothesis for non-applicable clip")
+        if hypothesis["mode"] == "reference-aligned":
+            verified &= reference_binding(
+                hypothesis, ann,
+                required=required and hypothesis["assessment_kind"] != "failed",
+            )
+        scored.append((clip, ann, hypothesis))
     # Annotation-complete clips are the scored universe; missing hypotheses
     # are covered explicitly, and only available hypotheses contribute metrics.
     scored_ids = {clip["clip_id"] for clip, _, _ in scored}
@@ -385,6 +484,7 @@ def score(
     wer_counts = Counter()
     uncertain_count = uncertain_matched = exact = fully_missed = 0
     wer_reference_words = recognition_clips = 0
+    nonrecognition_insertions_total = 0
     recognition_excluded: Counter[str] = Counter()
     non_speech_records = unsupported_language_records = reference_aligned_records = 0
     stratum_data: dict[str, dict[str, Any]] = defaultdict(_cell)
@@ -415,8 +515,8 @@ def score(
                     "tokens": ts,
                     "alternatives": alternatives,
                     "uncertain": word["uncertain"],
-                    "start": word["start"],
-                    "end": word["end"],
+                    "start": word.get("start"),
+                    "end": word.get("end"),
                     "has_alternatives": bool(word["alternatives"]),
                 }
             )
@@ -457,6 +557,8 @@ def score(
                 fully_missed += 1
         else:
             count_words = 0
+        if not english_speech:
+            nonrecognition_insertions_total += len(hs)
         clip_strata = ["all-scored"]
         content_language = (
             ("non-speech:" + str(ann["non_speech_kind"]))
@@ -468,10 +570,16 @@ def score(
             )
         )
         clip_strata.append(content_language)
-        if ann["overlap"]:
+        speaker = speaker_classification(ann)
+        overlap = overlap_classification(ann)
+        if overlap == "yes":
             clip_strata.append("overlap")
-        if ann["speaker_count"] > 1:
+        elif overlap == "unknown":
+            clip_strata.append("unknown-overlap")
+        if speaker == "multiple":
             clip_strata.append("multi-speaker")
+        elif speaker == "unknown":
+            clip_strata.append("unknown-speaker")
         if dur < 1:
             clip_strata.append("bark")
         if dur >= 10:
@@ -480,7 +588,7 @@ def score(
             clip_strata.append("over-120-s")
         if any(w["has_alternatives"] for w in ref):
             clip_strata.append("has-alternatives")
-        if english_speech and ann["speaker_count"] == 1 and not ann["overlap"]:
+        if english_speech and speaker == "one" and overlap == "no":
             clip_strata.append("clean-single-speaker")
         for name in clip_strata:
             cell = stratum_data[name]
@@ -510,7 +618,7 @@ def score(
             timing_complete = bool(
                 [word for word in ref if not word["uncertain"]]
             ) and all(
-                word["start"] is not None and word["end"] is not None
+                word.get("start") is not None and word.get("end") is not None
                 for word in ref
                 if not word["uncertain"]
             )
@@ -559,7 +667,7 @@ def score(
                 timing_complete = bool(
                     [word for word in ref if not word["uncertain"]]
                 ) and all(
-                    word["start"] is not None and word["end"] is not None
+                    word.get("start") is not None and word.get("end") is not None
                     for word in ref
                     if not word["uncertain"]
                 )
@@ -599,13 +707,18 @@ def score(
                 "mixed",
                 "unknown",
             }
+            and hyp["assessment_kind"] != "not-assessed"
         ):
             language_stats["unsupported_speech_clips"] += 1
             language_stats["speech_recognized"] += (
                 hyp["assessment_kind"] == "speech-recognized"
             )
             unsupported_words.append(len(hs))
-        if hyp["mode"] == "asr" and ann["content"] == "non-speech":
+        if (
+            hyp["mode"] == "asr"
+            and ann["content"] == "non-speech"
+            and hyp["assessment_kind"] != "not-assessed"
+        ):
             kind = str(ann["non_speech_kind"])
             cell = nonspeech[kind]
             cell["clips"] += 1
@@ -734,17 +847,55 @@ def score(
         timing_out["status"] = "no human timing reference annotated"
     determinism = None
     if hypotheses_b:
+        second_metadata_path = hypotheses_b.parent / "run.json"
+        second_metadata = None
+        if second_metadata_path.is_file():
+            second_metadata = json.loads(second_metadata_path.read_text(encoding="utf-8"))
+            if not isinstance(second_metadata, dict):
+                raise ValueError("invalid comparison run metadata")
+        second_bound = run_binding(
+            second_metadata,
+            dataset,
+            hashlib.sha256(hypotheses_b.read_bytes()).hexdigest(),
+            required=required,
+        )
+        verified &= second_bound
+        second_mode = _bound_run_mode(second_metadata, second_bound)
+        # Determinism compares like with like: two bound runs must share a mode.
+        if run_mode is not None and second_mode is not None and run_mode != second_mode:
+            raise ValueError("comparison run mode does not match")
         second = {}
-        with hypotheses_b.open(encoding="utf-8") as source:
-            for line in source:
-                if line.strip():
-                    record = json.loads(line)
-                    second[record["clip_id"]] = record
+        for record in _read_hypothesis_records(hypotheses_b):
+            cid = record["clip_id"]
+            mode = record.get("mode")
+            if not isinstance(mode, str) or mode not in RUN_MODES:
+                raise ValueError("invalid hypothesis record")
+            if second_mode is not None and mode != second_mode:
+                raise ValueError("comparison hypothesis mode does not match bound run")
+            if cid in second:
+                raise ValueError("duplicate comparison hypothesis clip")
+            clip = clips_by_id.get(cid)
+            if clip is None:
+                if required or "dataset_fingerprint" in record or "source_sha256" in record:
+                    raise ValueError("comparison hypothesis clip not in manifest")
+                verified = False
+            else:
+                verified &= clip_binding(record, clip, dataset, required=required)
+            if record.get("mode") == "reference-aligned" and cid in annotation_records:
+                verified &= reference_binding(
+                    record, annotation_records[cid][1],
+                    required=required and record["assessment_kind"] != "failed",
+                )
+            second[cid] = record
         common = scored_ids & second.keys()
         identical = 0
         max_diff = 0.0
         for cid in common:
             a, b = hyps[cid], second[cid]
+            # Determinism compares like with like. Modes are checked per compared clip
+            # whether or not the runs are bound, so ASR is never compared with reference-aligned.
+            if a["mode"] != b["mode"]:
+                raise ValueError("comparison hypothesis mode does not match primary")
             identical += a.get("transcript") == b.get("transcript") and a.get(
                 "words"
             ) == b.get("words")
@@ -758,10 +909,11 @@ def score(
             "max_absolute_word_timing_difference_ms": max_diff,
         }
     output = {
-        "schema": 1,
+        "schema": AGGREGATE_SCHEMA,
         "label": label,
         "protocol_revision": protocol_revision,
         "single_annotator_provisional_timing": True,
+        "source_identities_verified": verified,
         "counts": {
             "complete_annotations": len(annotation_records),
             "draft_annotations": counts["draft_annotations"],
@@ -791,6 +943,7 @@ def score(
                 "substitutions": wer_counts["substitutions"],
                 "deletions": wer_counts["deletions"],
                 "insertions": wer_counts["insertions"],
+                "nonrecognition_insertions": nonrecognition_insertions_total,
                 "reference_words": wer_reference_words,
                 "rate": sum(wer_counts.values()) / wer_reference_words
                 if wer_reference_words
@@ -825,12 +978,24 @@ def score(
                 },
                 "recognition_rtf_median": _percentile(resources["recognition"], 50),
                 "alignment_rtf_median": _percentile(resources["alignment"], 50),
-                **(run_metadata or {}),
+                **{key: run_metadata[key] for key in RUN_FIELDS if run_metadata and key in run_metadata},
             },
             "determinism": determinism,
         },
     }
     return output
+
+
+def score(
+    manifest: dict[str, Any], annotations_dir: Path, hypotheses_path: Path,
+    label: str, protocol_revision: str, run_metadata: dict[str, Any] | None = None,
+    hypotheses_b: Path | None = None,
+) -> dict[str, Any]:
+    with record_lock(annotations_dir):
+        return _score_unlocked(
+            manifest, annotations_dir, hypotheses_path, label, protocol_revision,
+            run_metadata, hypotheses_b,
+        )
 
 
 def _privacy_check(value: Any, key: str = "") -> None:
@@ -900,11 +1065,23 @@ def main(argv: list[str] | None = None) -> int:
     outputs = [args.out] + ([args.markdown] if args.markdown else [])
     if any(_inside(path, root) for path in outputs for root in roots):
         parser.error("output paths must be outside the repository root")
+    protected = [args.manifest, args.annotations, args.hypotheses]
+    protected.extend(path for path in (args.run_json, args.hypotheses_b) if path)
+    resolved = [path.resolve() for path in outputs]
+    if len(set(resolved)) != len(resolved):
+        parser.error("aggregate outputs must be distinct")
+    if any(_inside(path, root.resolve()) or _inside(root, path.resolve())
+           for path in outputs for root in protected):
+        parser.error("aggregate outputs must be disjoint from inputs")
+    if any(path.exists() or path.is_symlink() for path in outputs):
+        parser.error("use new aggregate output files")
     manifest = load_manifest(args.manifest)
     run_meta = None
     if args.run_json:
         raw = json.loads(args.run_json.read_text(encoding="utf-8"))
-        run_meta = {key: raw[key] for key in RUN_FIELDS if key in raw}
+        if not isinstance(raw, dict):
+            raise ValueError("invalid run metadata")
+        run_meta = raw
         for name in ("platform", "preparation_identity"):
             value = run_meta.get(name)
             if isinstance(value, str):
@@ -912,28 +1089,28 @@ def main(argv: list[str] | None = None) -> int:
                     _validate_free_text(value, name.replace("_", "-"))
                 except ValueError as error:
                     parser.error(str(error))
-    aggregate = score(
-        manifest,
-        args.annotations,
-        args.hypotheses,
-        args.label,
-        args.protocol_revision,
-        run_meta,
-        args.hypotheses_b,
-    )
-    _privacy_check(aggregate)
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(
-        json.dumps(aggregate, indent=2, allow_nan=False) + "\n", encoding="utf-8"
-    )
-    if args.markdown:
-        args.markdown.parent.mkdir(parents=True, exist_ok=True)
-        args.markdown.write_text(
-            "# Speech qualification aggregate\n\nTiming values are differences from one annotator's marks, report-only and provisional.\n\n```json\n"
-            + json.dumps(aggregate, indent=2, allow_nan=False)
-            + "\n```\n",
-            encoding="utf-8",
+    with record_lock(args.annotations):
+        aggregate = _score_unlocked(
+            manifest,
+            args.annotations,
+            args.hypotheses,
+            args.label,
+            args.protocol_revision,
+            run_meta,
+            args.hypotheses_b,
         )
+        _privacy_check(aggregate)
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        with args.out.open("x", encoding="utf-8") as destination:
+            destination.write(json.dumps(aggregate, indent=2, allow_nan=False) + "\n")
+        if args.markdown:
+            args.markdown.parent.mkdir(parents=True, exist_ok=True)
+            with args.markdown.open("x", encoding="utf-8") as destination:
+                destination.write(
+                    "# Speech qualification aggregate\n\nTiming values are differences from one annotator's marks, report-only and provisional.\n\n```json\n"
+                    + json.dumps(aggregate, indent=2, allow_nan=False)
+                    + "\n```\n"
+                )
     print(json.dumps({"counts": aggregate["counts"]}, sort_keys=True))
     return 0
 

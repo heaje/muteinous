@@ -1,12 +1,43 @@
+import contextlib
+import hashlib
+import io
 import json
 import subprocess
 import sys
 import tempfile
 import unittest
+import wave
+from argparse import Namespace
 from pathlib import Path
 
 import score
-from schema import write_annotation_atomic
+from run_hypotheses import run
+from schema import fingerprint, write_annotation_atomic
+
+
+class _RunnerRecognizer:
+    identity = {"model": "fake-recognizer"}
+
+
+class _RunnerAligner:
+    identity = {"model": "fake-aligner"}
+    max_clip_seconds = 1.0
+
+    def align(self, samples, words, cancelled):
+        raise AssertionError("non-applicable clips must not reach the aligner")
+
+
+class _RunnerPipeline:
+    recognizer = _RunnerRecognizer()
+    aligner = _RunnerAligner()
+
+
+def _write_wav(path, frames=8000):
+    with wave.open(str(path), "wb") as output:
+        output.setnchannels(1)
+        output.setsampwidth(2)
+        output.setframerate(16000)
+        output.writeframes(b"\x64\x00" * frames)
 
 
 class ScoreContracts(unittest.TestCase):
@@ -116,6 +147,166 @@ class ScoreContracts(unittest.TestCase):
             "test-revision",
             hypotheses_b=second,
         )
+
+    def test_heldout_refuses_foreign_or_unbound_source_and_stale_reference(self):
+        clip = self.manifest_clip("c0001")
+        manifest = {"clips": [clip]}
+        binding = {"dataset_fingerprint": fingerprint(manifest), "source_sha256": clip["source_sha256"]}
+        annotation = self.annotation("c0001", [self.word("hello")])
+        annotation.update(schema=2, speaker="one", speaker_count=None, overlap="no")
+        annotation.pop("speaker_count")
+        annotation.pop("overlap")
+        annotation.update(speaker="one", overlap="no")
+        annotation.update(binding)
+        write_annotation_atomic(self.annotations, annotation)
+        hypothesis = self.hypothesis("c0001", [{"word": "hello", "start": 0.1, "end": 0.3}], mode="reference-aligned")
+        hypothesis.update(binding, reference_fingerprint=fingerprint(annotation))
+        source = self.root / "hypotheses.jsonl"
+        metadata = {"dataset_fingerprint": binding["dataset_fingerprint"]}
+        def evaluate():
+            source.write_text(json.dumps(hypothesis) + "\n", encoding="utf-8")
+            metadata["hypotheses_id"] = hashlib.sha256(source.read_bytes()).hexdigest()
+            return score.score(manifest, self.annotations, source, "held-out", "test", metadata)
+        self.assertTrue(evaluate()["source_identities_verified"])
+        metadata["dataset_fingerprint"] = "1" * 64
+        with self.assertRaisesRegex(ValueError, "hypothesis run identity mismatch"):
+            evaluate()
+        metadata["dataset_fingerprint"] = binding["dataset_fingerprint"]
+        hypothesis["source_sha256"] = "1" * 64
+        with self.assertRaisesRegex(ValueError, "dataset/audio identity mismatch"):
+            evaluate()
+        hypothesis.update(binding)
+        hypothesis["reference_fingerprint"] = "1" * 64
+        with self.assertRaisesRegex(ValueError, "reference annotation identity mismatch"):
+            evaluate()
+        hypothesis.pop("dataset_fingerprint")
+        hypothesis.pop("source_sha256")
+        with self.assertRaisesRegex(ValueError, "missing dataset/audio identity"):
+            evaluate()
+
+    def test_heldout_requires_schema2_and_second_run_binding(self):
+        clip = self.manifest_clip("c0001")
+        manifest = {"clips": [clip]}
+        binding = {"dataset_fingerprint": fingerprint(manifest), "source_sha256": clip["source_sha256"]}
+        annotation = self.annotation("c0001", [self.word("hello")])
+        annotation.update(binding)
+        write_annotation_atomic(self.annotations, annotation)
+        hypothesis = self.hypothesis("c0001", [{"word": "hello"}])
+        hypothesis.update(binding)
+        source = self.root / "hypotheses.jsonl"
+        source.write_text(json.dumps(hypothesis) + "\n")
+        metadata = {
+            "dataset_fingerprint": binding["dataset_fingerprint"],
+            "hypotheses_id": hashlib.sha256(source.read_bytes()).hexdigest(),
+        }
+        with self.assertRaisesRegex(ValueError, "schema 2 annotations"):
+            score.score(manifest, self.annotations, source, "held-out", "test", metadata)
+
+        annotation.update(schema=2, speaker="one", overlap="no")
+        annotation.pop("speaker_count")
+        annotation["overlap"] = "no"
+        write_annotation_atomic(self.annotations, annotation)
+        second = self.root / "second.jsonl"
+        second.write_text(json.dumps(hypothesis) + "\n")
+        with self.assertRaisesRegex(ValueError, "missing hypothesis run identity"):
+            score.score(
+                manifest, self.annotations, source, "held-out", "test", metadata,
+                hypotheses_b=second,
+            )
+
+    def test_heldout_skips_legacy_draft_without_schema_or_identity_checks(self):
+        clips = [self.manifest_clip("c0001"), self.manifest_clip("c0002")]
+        manifest = {"clips": clips}
+        dataset = fingerprint(manifest)
+        binding = {"dataset_fingerprint": dataset, "source_sha256": "0" * 64}
+        complete = self.annotation("c0001", [self.word("hello")])
+        complete.update(schema=2, speaker="one", overlap="no", **binding)
+        complete.pop("speaker_count")
+        write_annotation_atomic(self.annotations, complete)
+        # Realistic historical schema 1 draft: unaligned words and no identity fields.
+        draft = self.annotation(
+            "c0002", [self.word("draft", start=None, end=None)], status="draft"
+        )
+        write_annotation_atomic(self.annotations, draft)
+        source = self.root / "hypotheses.jsonl"
+        source.write_text(
+            json.dumps(
+                self.hypothesis("c0001", [{"word": "hello", "start": 0.1, "end": 0.3}])
+                | binding
+            )
+            + "\n"
+            + json.dumps(self.hypothesis("c0002", [{"word": "junk"}]) | binding)
+            + "\n",
+            encoding="utf-8",
+        )
+        metadata = {
+            "dataset_fingerprint": dataset,
+            "hypotheses_id": hashlib.sha256(source.read_bytes()).hexdigest(),
+        }
+        result = score.score(manifest, self.annotations, source, "held-out", "test", metadata)
+        self.assertTrue(result["source_identities_verified"])
+        self.assertEqual(result["counts"]["draft_annotations"], 1)
+        self.assertEqual(result["counts"]["scored"], 1)
+        self.assertEqual(result["metrics"]["wer"]["reference_words"], 1)
+        self.assertEqual(result["metrics"]["wer"]["insertions"], 0)
+
+        # Skipping the draft must not relax identity checks on complete records.
+        complete.update(dataset_fingerprint="1" * 64)
+        write_annotation_atomic(self.annotations, complete)
+        with self.assertRaisesRegex(ValueError, "dataset/audio identity mismatch"):
+            score.score(manifest, self.annotations, source, "held-out", "test", metadata)
+
+    def test_reference_aligned_hypothesis_for_non_applicable_clip_is_rejected(self):
+        annotations = {
+            "c0001": self.annotation(
+                "c0001", content="non-speech", language=None, kind="silence", speakers=0
+            ),
+            "c0002": self.annotation("c0002", [self.word("bonjour")], language="unsupported"),
+        }
+        for clip_id in annotations:
+            with self.subTest(clip=clip_id), self.assertRaises(ValueError):
+                self.run_score(
+                    {clip_id: annotations[clip_id]},
+                    [
+                        self.hypothesis(
+                            clip_id,
+                            [{"word": "uh", "start": None, "end": None}],
+                            mode="reference-aligned",
+                        )
+                    ],
+                )
+
+    def test_unsupported_language_words_are_nonrecognition_insertions_outside_wer(self):
+        annotations = {
+            "c0001": self.annotation("c0001", [self.word("hello")]),
+            "c0002": self.annotation(
+                "c0002", [self.word("bonjour")], language="unsupported"
+            ),
+        }
+        result = self.run_score(
+            annotations,
+            [
+                self.hypothesis("c0001", [{"word": "goodbye"}]),
+                self.hypothesis("c0002", [{"word": "hello"}, {"word": "there"}]),
+            ],
+        )
+        wer = result["metrics"]["wer"]
+        self.assertEqual(
+            (wer["substitutions"], wer["deletions"], wer["insertions"]), (1, 0, 0)
+        )
+        self.assertEqual(wer["reference_words"], 1)
+        self.assertEqual(wer["rate"], 1)
+        self.assertEqual(wer["nonrecognition_insertions"], 2)
+        unsupported = result["metrics"]["strata"]["unsupported"]
+        self.assertEqual(unsupported["n_words"], 0)
+        self.assertIsNone(unsupported["wer"])
+        self.assertEqual(
+            unsupported["counts"], {"substitutions": 0, "deletions": 0, "insertions": 0}
+        )
+        self.assertEqual(unsupported["insertions"], 0)
+        self.assertEqual(unsupported["nonrecognition_insertions"], 2)
+        self.assertEqual(result["metrics"]["strata"]["all-scored"]["nonrecognition_insertions"], 2)
+        self.assertEqual(result["metrics"]["unsupported_language"]["mean_words"], 2)
 
     def test_wer_edit_counts_uncertain_wildcard_and_alternative_match(self):
         annotations = {
@@ -323,6 +514,284 @@ class ScoreContracts(unittest.TestCase):
             + english_speech["counts"]["insertions"],
         )
 
+    def test_nonrecognition_insertions_stay_out_of_wer_numerator_and_denominator(self):
+        annotations = {
+            "c0001": self.annotation("c0001", [self.word("hello")]),
+            "c0002": self.annotation(
+                "c0002", content="non-speech", language=None, kind="silence", speakers=0
+            ),
+        }
+        result = self.run_score(
+            annotations,
+            [
+                self.hypothesis("c0001", [{"word": "goodbye"}]),
+                self.hypothesis("c0002", [{"word": "uh"}, {"word": "there"}]),
+            ],
+        )
+        wer = result["metrics"]["wer"]
+        self.assertEqual(
+            (wer["substitutions"], wer["deletions"], wer["insertions"]), (1, 0, 0)
+        )
+        self.assertEqual(wer["reference_words"], 1)
+        self.assertEqual(wer["rate"], 1)
+        self.assertEqual(wer["nonrecognition_insertions"], 2)
+
+        all_scored = result["metrics"]["strata"]["all-scored"]
+        self.assertEqual(all_scored["n_words"], 1)
+        self.assertEqual(
+            all_scored["counts"], {"substitutions": 1, "deletions": 0, "insertions": 0}
+        )
+        self.assertEqual(all_scored["insertions"], wer["insertions"])
+        self.assertEqual(all_scored["nonrecognition_insertions"], 2)
+        self.assertEqual(all_scored["wer"], wer["rate"])
+
+        silence = result["metrics"]["strata"]["non-speech:silence"]
+        self.assertEqual(silence["n_words"], 0)
+        self.assertIsNone(silence["wer"])
+        self.assertEqual(silence["hypothesis_words"], 2)
+        self.assertEqual(silence["insertions"], 0)
+        self.assertEqual(silence["nonrecognition_insertions"], 2)
+
+    def test_legacy_non_speech_overlap_flag_does_not_create_speech_overlap_stratum(self):
+        result = self.run_score(
+            {
+                "c0001": self.annotation(
+                    "c0001",
+                    content="non-speech",
+                    language=None,
+                    kind="effect",
+                    speakers=0,
+                    overlap=True,
+                )
+            },
+            [self.hypothesis("c0001", [{"word": "uh"}], assessment="not-assessed")],
+        )
+        strata = result["metrics"]["strata"]
+        self.assertIn("non-speech:effect", strata)
+        self.assertNotIn("overlap", strata)
+        self.assertNotIn("unknown-overlap", strata)
+
+    def test_runner_failed_reference_aligned_records_are_coverage_for_non_applicable_clips(self):
+        clips_dir = self.root / "clips"
+        clips_dir.mkdir()
+        annotations = {
+            "c0001": self.annotation(
+                "c0001", content="non-speech", language=None, kind="silence", speakers=0
+            ),
+            "c0002": self.annotation(
+                "c0002", [self.word("bonjour")], language="unsupported"
+            ),
+            "c0003": self.annotation(
+                "c0003", content="non-speech", language=None, kind="effect", speakers=0
+            ),
+        }
+        for annotation in annotations.values():
+            write_annotation_atomic(self.annotations, annotation)
+        clips = []
+        for clip_id in annotations:
+            path = clips_dir / f"{clip_id}.wav"
+            _write_wav(path)
+            if clip_id != "c0003":
+                # Hash matches the manifest, but the file is truncated: a real decode failure
+                # that the runner records before checking annotation eligibility.
+                data = path.read_bytes()
+                path.write_bytes(data[: len(data) // 2])
+            clip = self.manifest_clip(clip_id, 0.5)
+            clip["source_sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+            clips.append(clip)
+        manifest = self.root / "e2e-manifest.json"
+        manifest.write_text(
+            json.dumps(
+                {
+                    "schema": 1,
+                    "seed": 1,
+                    "created": "2026-01-01T00:00:00Z",
+                    "roots": {"synthetic": str(self.root)},
+                    "clips": clips,
+                }
+            ),
+            encoding="utf8",
+        )
+        output = self.root / "runner-output"
+        args = Namespace(
+            models_root=self.root,
+            manifest=manifest,
+            clips_dir=clips_dir,
+            out=output,
+            mode="reference-aligned",
+            annotations=self.annotations,
+            threads=1,
+            workers=1,
+        )
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(run(args, lambda _: _RunnerPipeline()), 0)
+        hypotheses = output / "hypotheses.jsonl"
+        self.assertEqual(
+            sorted(json.loads(line)["clip_id"] for line in hypotheses.read_text().splitlines()),
+            ["c0001", "c0002"],
+        )
+
+        aggregate_path = self.root / "e2e-aggregate.json"
+        self.assertEqual(
+            score.main(
+                [
+                    "--manifest", str(manifest),
+                    "--annotations", str(self.annotations),
+                    "--hypotheses", str(hypotheses),
+                    "--run-json", str(output / "run.json"),
+                    "--label", "pilot",
+                    "--protocol-revision", "test",
+                    "--out", str(aggregate_path),
+                ]
+            ),
+            0,
+        )
+        aggregate = json.loads(aggregate_path.read_text(encoding="utf8"))
+        counts = aggregate["counts"]
+        self.assertEqual(aggregate["schema"], 2)
+        self.assertEqual(counts["assessment_kinds"], {"failed": 2})
+        self.assertEqual(counts["assessment_kinds_by_mode"], {"reference-aligned": {"failed": 2}})
+        self.assertEqual(counts["reference_aligned_records"], 2)
+        self.assertEqual(counts["scored"], 2)
+        self.assertEqual(counts["not_applicable"], 1)
+        metrics = aggregate["metrics"]
+        self.assertIsNone(metrics["wer"]["rate"])
+        self.assertEqual(metrics["wer"]["reference_words"], 0)
+        self.assertEqual(metrics["wer"]["nonrecognition_insertions"], 0)
+        self.assertNotIn("reference-aligned", metrics["timing"])
+        self.assertEqual(metrics["strata"]["all-scored"]["n_clips"], 2)
+        self.assertEqual(metrics["strata"]["all-scored"]["hypothesis_words"], 0)
+        self.assertEqual(metrics["strata"]["unsupported"]["n_clips"], 1)
+        self.assertEqual(metrics["strata"]["unsupported"]["nonrecognition_insertions"], 0)
+
+        # A successful reference-aligned record for a non-applicable clip is still refused.
+        successful = self.root / "successful-hypotheses.jsonl"
+        successful.write_text(
+            hypotheses.read_text()
+            + json.dumps(
+                self.hypothesis(
+                    "c0003",
+                    [{"word": "uh", "start": None, "end": None}],
+                    mode="reference-aligned",
+                )
+            )
+            + "\n",
+            encoding="utf8",
+        )
+        with self.assertRaises(ValueError):
+            score.main(
+                [
+                    "--manifest", str(manifest),
+                    "--annotations", str(self.annotations),
+                    "--hypotheses", str(successful),
+                    "--label", "pilot",
+                    "--protocol-revision", "test",
+                    "--out", str(self.root / "refused-aggregate.json"),
+                ]
+            )
+
+    def test_failed_records_never_carry_words_or_foreign_identity(self):
+        annotation = self.annotation("c0001", [self.word("hello")])
+        with self.assertRaises(ValueError):
+            self.run_score(
+                {"c0001": annotation},
+                [self.hypothesis("c0001", [{"word": "hello"}], assessment="failed")],
+            )
+        foreign = self.hypothesis("c0001", [], assessment="failed")
+        foreign.update(dataset_fingerprint="1" * 64, source_sha256="0" * 64)
+        with self.assertRaisesRegex(ValueError, "dataset/audio identity mismatch"):
+            self.run_score({"c0001": annotation}, [foreign])
+
+    def test_malformed_hypothesis_input_is_refused_without_publication(self):
+        """Malformed primary or comparison JSONL raises ValueError that names no input
+        content, and no aggregate is published."""
+        write_annotation_atomic(
+            self.annotations, self.annotation("c0001", [self.word("hello")])
+        )
+        manifest = self.root / "manifest.json"
+        manifest.write_text(
+            json.dumps(
+                {
+                    "schema": 1,
+                    "seed": 1,
+                    "created": "2026-01-01T00:00:00Z",
+                    "roots": {"synthetic": str(self.root)},
+                    "clips": [self.manifest_clip("c0001")],
+                }
+            ),
+            encoding="utf8",
+        )
+        good = self.root / "good.jsonl"
+        good.write_text(
+            json.dumps(self.hypothesis("c0001", [{"word": "hello", "start": 0.1, "end": 0.3}]))
+            + "\n",
+            encoding="utf8",
+        )
+        marker = "SECRET-TRANSCRIPT"
+        malformed = (
+            "[1, 2]",
+            '"text"',
+            json.dumps({"schema": 1, "mode": "asr", "words": [{"word": marker}]}),
+            json.dumps(
+                {"schema": 1, "clip_id": ["c0001"], "mode": "asr", "words": [{"word": marker}]}
+            ),
+            '{"schema": 1, "clip_id": "c0001", "words": [{"word": "' + marker,
+        )
+
+        def refuse(hypotheses, hypotheses_b, name):
+            aggregate = self.root / f"{name}.json"
+            argv = [
+                "--manifest", str(manifest), "--annotations", str(self.annotations),
+                "--hypotheses", str(hypotheses), "--label", "pilot",
+                "--protocol-revision", "test", "--out", str(aggregate),
+            ]
+            if hypotheses_b is not None:
+                argv += ["--hypotheses-b", str(hypotheses_b)]
+            with self.assertRaises(ValueError) as caught:
+                score.main(argv)
+            self.assertNotIn(marker, str(caught.exception))
+            self.assertFalse(aggregate.exists())
+
+        for index, line in enumerate(malformed):
+            with self.subTest(primary=index):
+                primary = self.root / f"primary-{index}.jsonl"
+                primary.write_text(good.read_text(encoding="utf8") + line + "\n", encoding="utf8")
+                refuse(primary, None, f"primary-{index}")
+            with self.subTest(comparison=index):
+                comparison = self.root / f"comparison-{index}.jsonl"
+                comparison.write_text(good.read_text(encoding="utf8") + line + "\n", encoding="utf8")
+                refuse(good, comparison, f"comparison-{index}")
+
+    def test_aggregate_schema_2_marks_current_insertion_and_overlap_semantics(self):
+        result = self.run_score(
+            {
+                "c0001": self.annotation("c0001", [self.word("hello")]),
+                "c0002": self.annotation(
+                    "c0002",
+                    content="non-speech",
+                    language=None,
+                    kind="effect",
+                    speakers=0,
+                    overlap=True,
+                ),
+            },
+            [
+                self.hypothesis("c0001", [{"word": "goodbye"}]),
+                self.hypothesis("c0002", [{"word": "uh"}, {"word": "there"}]),
+            ],
+        )
+        self.assertEqual(result["schema"], 2)
+        wer = result["metrics"]["wer"]
+        self.assertEqual(
+            (wer["substitutions"], wer["deletions"], wer["insertions"]), (1, 0, 0)
+        )
+        self.assertEqual(wer["nonrecognition_insertions"], 2)
+        self.assertEqual(result["metrics"]["strata"]["all-scored"]["insertions"], 0)
+        self.assertEqual(
+            result["metrics"]["strata"]["all-scored"]["nonrecognition_insertions"], 2
+        )
+        self.assertNotIn("overlap", result["metrics"]["strata"])
+
     def test_proper_noun_error_rate_excludes_uncertain_words(self):
         result = self.run_score(
             {
@@ -380,6 +849,29 @@ class ScoreContracts(unittest.TestCase):
                 )
         finally:
             score._repository_root = original
+
+    def test_cli_refuses_input_collision_and_existing_evidence(self):
+        manifest = self.root / "manifest.json"
+        manifest.write_text("untouched")
+        hypotheses = self.root / "hypotheses.jsonl"
+        hypotheses.write_text("also untouched")
+        aggregate = self.root / "aggregate.json"
+        aggregate.write_text("previous evidence")
+        base = [
+            "--manifest", str(manifest), "--annotations", str(self.annotations),
+            "--hypotheses", str(hypotheses), "--label", "pilot",
+            "--protocol-revision", "test",
+        ]
+        for path in (manifest, hypotheses, self.annotations / "c0001.json", aggregate):
+            with self.subTest(path=path), self.assertRaises(SystemExit):
+                score.main(base + ["--out", str(path)])
+        fresh = self.root / "fresh.json"
+        with self.assertRaises(SystemExit):
+            score.main(base + ["--out", str(fresh), "--markdown", str(fresh)])
+        self.assertEqual(manifest.read_text(), "untouched")
+        self.assertEqual(hypotheses.read_text(), "also untouched")
+        self.assertEqual(aggregate.read_text(), "previous evidence")
+        self.assertFalse(fresh.exists())
 
     def test_aggregate_contains_no_clip_ids(self):
         result = self.run_score(
@@ -530,7 +1022,8 @@ class ScoreContracts(unittest.TestCase):
         silence = result["metrics"]["strata"]["non-speech:silence"]
         self.assertEqual(silence["n_clips"], 1)
         self.assertEqual(silence["hypothesis_words"], 1)
-        self.assertEqual(silence["insertions"], 1)
+        self.assertEqual(silence["insertions"], 0)
+        self.assertEqual(silence["nonrecognition_insertions"], 1)
         self.assertIsNone(silence["wer"])
 
     def test_reference_aligned_unassessed_and_failed_are_coverage_not_mode_errors(self):
@@ -797,6 +1290,52 @@ class ScoreContracts(unittest.TestCase):
         self.assertEqual(
             result["metrics"]["determinism"]["identical_transcripts_and_words"], 1
         )
+
+    def test_not_assessed_long_clips_remain_coverage_not_scored_rate_samples(self):
+        annotations = {
+            "c0001": self.annotation(
+                "c0001", content="non-speech", language=None, kind="silence", speakers=0
+            ),
+            "c0002": self.annotation(
+                "c0002", content="non-speech", language=None, kind="other", speakers=0
+            ),
+            "c0003": self.annotation(
+                "c0003", [self.word("words")], language="unsupported"
+            ),
+            "c0004": self.annotation(
+                "c0004", content="non-speech", language=None, kind="silence", speakers=0
+            ),
+            "c0005": self.annotation(
+                "c0005", [self.word("words")], language="unsupported"
+            ),
+        }
+        hypotheses = [
+            self.hypothesis("c0001", [{"word": "speech"}], assessment="not-assessed", duration=121),
+            self.hypothesis("c0002", [{"word": "speech"}], assessment="not-assessed", duration=121),
+            self.hypothesis("c0003", [{"word": "words"}], assessment="not-assessed", duration=121),
+            self.hypothesis("c0004", [{"word": "speech"}], assessment="speech-recognized", duration=2),
+            self.hypothesis("c0005", [{"word": "words"}], assessment="speech-recognized", duration=2),
+        ]
+        result = self.run_score(
+            annotations,
+            hypotheses,
+            clips=[
+                self.manifest_clip("c0001", 121),
+                self.manifest_clip("c0002", 121),
+                self.manifest_clip("c0003", 121),
+                self.manifest_clip("c0004", 2),
+                self.manifest_clip("c0005", 2),
+            ],
+        )
+        metrics = result["metrics"]
+        self.assertEqual(result["counts"]["assessment_kinds"]["not-assessed"], 3)
+        self.assertEqual(result["counts"]["over_120_s_not_assessed"], 3)
+        self.assertEqual(metrics["non_speech"]["silence"]["clips"], 1)
+        self.assertEqual(metrics["non_speech"]["silence"]["false_positive_rate"], 1)
+        self.assertNotIn("other", metrics["non_speech"])
+        self.assertEqual(metrics["silence_recall"], 0)
+        self.assertEqual(metrics["unsupported_language"]["unsupported_speech_clips"], 1)
+        self.assertEqual(metrics["unsupported_language"]["speech_recognized_rate"], 1)
 
 
 if __name__ == "__main__":
