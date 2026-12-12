@@ -98,3 +98,18 @@ Three new stable entries have provisional regional profiles; existing IDs and va
 - [Cambridge abo](https://dictionary.cambridge.org/dictionary/english/abo): existing Australian slur profile source supplemented, with specific benign blood-group contexts excluded.
 
 These are development decisions, not independently reviewed labels. The Canada cell is still sparse; no distinctive regional adequacy or qualification claim. No thresholds changed.
+
+## 0.4.0-draft development expansion
+
+Continues the gap audit, ordinary-vocabulary and explicit inflection expansion, Hushpatch-derived idiom concepts, and contextual controls. Stable existing IDs are preserved; new IDs are appended. The project does not reuse predecessor unrestricted substring matching, ambiguous universal idiom rules, harmless minced oaths or full compiled arrangements. The original fixtures are unchanged. Additional clearly non-objectionable historical T4/T2 cases (ordinary anatomy, literal substances, names and tired/injured senses) are relabeled only in the development view; disputed lexical senses remain flagged. The audit is not complete.
+
+Individual research references consulted on 2026-12-11 (not imported dictionary definitions or severity ratings):
+
+- [Cambridge feck](https://dictionary.cambridge.org/dictionary/english/feck) and [fecking](https://dictionary.cambridge.org/dictionary/english/fecking): Irish coarse usage; distinguish literal/historical senses, and do not count as severe profanity or assert universal offensiveness.
+- [Cambridge pillock](https://dictionary.cambridge.org/dictionary/english/pillock): UK insult, provisionally mild.
+- [DCHP peasouper](https://dchp.arts.ubc.ca/entries/peasouper): Canadian historical ethnic abuse and separate Australian use; contextual, literal food sense is not a target. The source documents historical evidence, not present-day frequency.
+- [DCHP chug](https://dchp.arts.ubc.ca/entries/chug): Canadian ethnic insult, but also ordinary movement/drinking verb; context and narrow exclusions. [DCHP usage guidance](https://dchp.arts.ubc.ca/how-to-use) distinguishes Canadianism types and copyright restrictions. No dictionary compilation, quotations or definitions imported.
+- [DSAE befok](https://dsae.co.za/entry/befok/e00685), [bosbefok](https://www.dsae.co.za/entry/bosbefok/e01129), [poephol](https://dsae.co.za/entry/poephol/e05702), [gat](https://dsae.co.za/entry/gat/e02567), [poep](https://dsae.co.za/entry/poep/e05701): individually attested South African vernacular; severity and contemporary applicability remain provisional. Some sources describe older or military use. Keep regional and contextual distinctions; do not assume a literal Afrikaans translation is enough.
+- [Te Ara, Bugger](https://teara.govt.nz/en/video/40317/bugger-offensive-no-more): evidence of semantic weakening in NZ; existing profile remains contextual and provisional rather than treating it as always objectionable.
+
+Catalog version 0.4.0-draft: 240 entries, 834 forms. The broader expansion is self-authored and provisional; further label/provenance review is necessary. Prior 0.3.0 development measurements and CI remain historical. No new external compiled list or severity data was imported. No new independent qualification data was created. No admission, threshold change or production behavior change.

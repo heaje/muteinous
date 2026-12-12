@@ -94,3 +94,16 @@ class ProjectCatalogTests(unittest.TestCase):
         self.assertTrue(ResearchMatcher(self.catalog, frozenset({"ca"}), "strict").find("square head")[0].contextual)
         self.assertFalse(ResearchMatcher(self.catalog, frozenset({"za"}), "strict").find("moer koffie"))
         self.assertFalse(ResearchMatcher(self.catalog, frozenset({"au-nz"}), "strict").find("ABO blood group"))
+
+    def test_shared_idiom_preference_and_regional_research_controls(self):
+        core = ResearchMatcher(self.catalog, frozenset(), "strict")
+        hit = core.find("hell no")[0]
+        self.assertEqual(hit.entry_id, "e0016")
+        self.assertEqual((hit.target_start, hit.target_end), (0, 4))
+        self.assertFalse(ResearchMatcher(self.catalog, frozenset(), "strict", {"e0016": False}).find("hell no"))
+        self.assertTrue(core.find("thank God")[0].contextual)
+        self.assertFalse(core.find("summa cum laude"))
+        for region, term in (("ca", "pea-souper"), ("za", "befok"), ("uk-ie", "fecking")):
+            self.assertTrue(ResearchMatcher(self.catalog, frozenset({region}), "strict").find(term))
+            self.assertFalse(core.find(term))
+        self.assertFalse(ResearchMatcher(self.catalog, frozenset({"ca"}), "strict").find("chug along"))

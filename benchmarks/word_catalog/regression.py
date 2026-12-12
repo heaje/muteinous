@@ -65,19 +65,28 @@ _BENIGN_T1 = frozenset({
     "fudge", "fudge-it", "son-of-a-gun", "gosh-darn", "gee-whillikers",
     "cor-blimey", "by-golly", "goodness-me", "for-heavens-sake", "cripes-alive",
     "good-golly", "heck", "heckuva", "sodden", "feckless", "dongle",
+    "knackered",
 })
 # Explicitly reviewed sentences, not automatically inherited base labels.
 _BENIGN_T2 = frozenset({
     "t2-test-081", "t2-test-082", "t2-test-083", "t2-dev-029",
     "t2-dev-069", "t2-test-221", "t2-test-222",
+    "t2-test-026", "t2-dev-040",
 })
 _BENIGN_OTHER = frozenset({
     "t4-test-031", "t4-test-069", "t5-test-002", "t5-test-019",
     "t5-dev-011", "t5-test-030", "t5-test-039",
+    "t4-dev-014", "t4-dev-015", "t4-dev-017", "t4-dev-018",
+    "t4-dev-019", "t4-dev-021", "t4-dev-022", "t4-dev-023",
+    "t4-dev-032", "t4-dev-034", "t4-dev-037", "t4-test-073",
 })
 _AMBIGUOUS_RELIGIOUS = frozenset({
     "jehovah", "yahweh", "allah", "jove", "by-jove", "lordy", "dear god",
     "holy moses", "mary-mother-of-god", "holy-mother",
+})
+_AMBIGUOUS_LEXICAL = frozenset({
+    "retardation", "crippled-up", "boob-tube", "muffin-top", "barmy",
+    "screwball", "sucker", "buddha", "messiah", "zeus",
 })
 _AMBIGUOUS_PHRASES = frozenset({
     "t5-dev-004", "t5-dev-008", "t5-dev-010", "t5-test-029", "t5-test-034",
@@ -112,7 +121,10 @@ def load_regression(directory: Path = HISTORICAL_DIRECTORY) -> list[dict[str, An
                 if term == "heavenly" else
                 "Development review: ordinary language/minced oath; original label retained in historical fixture."
             )
-        elif (family == "T1" and term in _AMBIGUOUS_RELIGIOUS) or row["id"] in _AMBIGUOUS_PHRASES:
+        elif (
+            (family in ("T1", "T4") and term in _AMBIGUOUS_RELIGIOUS | _AMBIGUOUS_LEXICAL)
+            or row["id"] in _AMBIGUOUS_PHRASES
+        ):
             row["historical_underdetermined"] = row["underdetermined"]
             row["underdetermined"] = True
             row["review_disposition"] = "needs-context-or-maintainer-review"

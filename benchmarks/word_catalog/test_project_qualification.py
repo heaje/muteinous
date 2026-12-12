@@ -51,6 +51,8 @@ class QualificationGateTests(unittest.TestCase):
             reject_historical_test([dict(original[-1], id="new-identity", split="test")])
         with self.assertRaisesRegex(ValueError, "historical"):
             reject_historical_test([converted[0]])
+        self.assertEqual(next(r for r in converted if r["id"] == "t4-dev-014")["expected"], "no-match")
+        self.assertEqual(next(r for r in converted if r["id"] == "t2-test-026")["expected"], "no-match")
         reject_historical_test([{"id": "fresh", "text": "a synthetic unmatched nonce probe 8317"}])
 
     def test_public_domain_development_never_becomes_test(self):
