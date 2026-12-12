@@ -132,7 +132,7 @@ def _variant(raw: dict[str, Any]) -> Variant:
         or not tokens
         or not norm[0].isalnum()
         or not (
-            norm[-1].isalnum()
+            unicodedata.category(norm[-1])[0] in "LNM"
             or (strategy == "whole" and norm[-1] in ("'", "\u2019")
                 and len(norm) > 1 and norm[-2].isalnum())
         )
@@ -186,7 +186,7 @@ def load_project_catalog(path: Path) -> ProjectCatalog:
             raise ValueError("invalid retired IDs")
         entries = []
         ids = set(retired)
-        surfaces: set[tuple[str, str]] = set()
+        surfaces: set[str] = set()
         for entry in raw["entries"]:
             if set(entry) != {"id", "variants"}:
                 raise ValueError("invalid entry fields")
@@ -198,11 +198,9 @@ def load_project_catalog(path: Path) -> ProjectCatalog:
             if not variants or len({v.id for v in variants}) != len(variants):
                 raise ValueError("missing or duplicate variant ID")
             for v in variants:
-                key = (
-                    v.strategy,
-                    " ".join(_canonical_text(v.text).split())
-                    if v.strategy == "phrase" else _canonical_text(v.text),
-                )
+                # The same normalized lexical form cannot have multiple
+                # stable identities merely because its strategies differ.
+                key = " ".join(_canonical_text(v.text).split())
                 if key in surfaces:
                     raise ValueError("duplicate matching form; use one stable variant")
                 surfaces.add(key)

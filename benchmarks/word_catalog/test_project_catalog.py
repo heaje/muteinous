@@ -189,3 +189,45 @@ class ProjectCatalogTests(unittest.TestCase):
         self.assertFalse(core.find("shatter"))
         self.assertFalse(core.find("quim"))
         self.assertTrue(ResearchMatcher(self.catalog, frozenset({"uk-ie"}), "strict").find("quim")[0].contextual)
+
+    def test_unicode_coordinates_repeated_forms_and_explicit_stem(self):
+        profile = {"scope": "core", "presets": ["strict"], "tier": "mild",
+                   "category": "profanity", "contextual": False,
+                   "exclusions": [], "source": "controlled-fixture"}
+        forms = [("café", "whole", None), ("straße plan", "phrase", 0),
+                 ("blorf", "stem", None), ("q\u0307", "whole", None)]
+        raw = {
+            "catalog_id": "fixture", "version": "1", "retired_entry_ids": [],
+            "retired_variant_ids": [], "entry_aliases": {}, "variant_aliases": {},
+            "entries": [
+                {"id": f"e{i}", "variants": [
+                    {"id": "v1", "text": text, "strategy": strategy,
+                     "target_token": target, "profiles": [profile]}
+                ]} for i, (text, strategy, target) in enumerate(forms)
+            ],
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "fixture.json"
+            path.write_text(json.dumps(raw), encoding="utf-8")
+            matcher = ResearchMatcher(load_project_catalog(path), frozenset(), "strict")
+            text = "Café cafe\u0301 caféine CAFÉ"
+            self.assertEqual([text[m.start:m.end] for m in matcher.find(text)],
+                             ["Café", "cafe\u0301", "CAFÉ"])
+            text = "STRASSE plan, Straße plan"
+            self.assertEqual([text[m.target_start:m.target_end] for m in matcher.find(text)],
+                             ["STRASSE", "Straße"])
+            text = "blorfing unblorfing q\u0307"
+            self.assertEqual([text[m.start:m.end] for m in matcher.find(text)],
+                             ["blorfing", "q\u0307"])
+
+    def test_duplicate_surface_with_different_strategy_refused(self):
+        raw = json.loads(DATA.read_text(encoding="utf-8"))
+        original = raw["entries"][0]["variants"][0]
+        raw["entries"].append({"id": "fixture-entry", "variants": [
+            dict(original, id="v1", strategy="stem")
+        ]})
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "fixture.json"
+            path.write_text(json.dumps(raw), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "duplicate matching form"):
+                load_project_catalog(path)

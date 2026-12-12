@@ -19,6 +19,7 @@ if __name__ == "__main__":
 from project_catalog import load_project_catalog
 from project_holdout import load_holdout
 from project_provenance import NOTICE, PROVENANCE, inventory
+from project_predecessor_audit import SNAPSHOT
 from project_score import _authorize_claimed_execution, evaluate
 from regression import (HISTORICAL_DIRECTORY, PUBLIC_DOMAIN_DEVELOPMENT, SYNTHETIC_DEVELOPMENT,
                         load_regression, load_public_domain_development, load_synthetic_development, row_fingerprint)
@@ -29,7 +30,7 @@ BINDINGS = (
     "project_catalog.py", "project_holdout.py", "project_score.py",
     "project_evaluate.py", "qualification_metrics.py", "regression.py",
     "model.py", "matcher.py", "score.py", "test_execution.py", "marker.py", "corpus.py",
-    "project_provenance.py",
+    "project_provenance.py", "project_predecessor_audit.py",
 )
 CRITERIA = (
     "docs/word-catalog-qualification.md",
@@ -65,6 +66,7 @@ def _bindings(catalog_path: Path, dataset: Path) -> dict[str, Any]:
         "git_commit": _git("rev-parse", "HEAD"),
         "catalog_file": _sha(catalog_path),
         "provenance": _sha(PROVENANCE),
+        "predecessor_review": _sha(SNAPSHOT),
         "upstream_notice": _sha(NOTICE),
         "holdout": {name: _sha(dataset / name) for name in ("manifest.json", "cases.json")},
         "harness": {name: _sha(Path(__file__).with_name(name)) for name in BINDINGS},
