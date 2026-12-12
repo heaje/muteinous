@@ -100,6 +100,7 @@ def false_positive_gates(
     return {
         "words": {
             "hits": words.hits, "n": words.total, "rate": word_rate,
+            "wilson95": wilson(words.hits, words.total) if word_rate is not None else {"low": None, "high": None},
             "status": "insufficient" if word_rate is None else "pass" if word_rate <= 0.01 else "fail",
         },
         "sentences": {

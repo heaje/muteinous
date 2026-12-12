@@ -6,6 +6,10 @@ This brief is intended for a genuinely separate author who has not received any 
 
 Independently create new English lexical, variant, benign, contextual, phrase-target and regional cases. Use the shared English core and US, Canada, UK/Ireland, Australia/New Zealand, South Africa regions. Research individual meanings using authoritative linguistic sources; record references, distinguish benign senses, establish regional distinctiveness rather than padding with common English terms, and document uncertainty. Do not derive cases from any candidate catalog, old evaluation data or a copied compiled profanity/severity list. Separate authors, label reviewers, catalog authors and evaluators; record actual isolation and review evidence. No native-regional reviewer requirement, but unresolved linguistic claims are not qualified evidence.
 
+## Approved label policy (requirements only)
+
+Include profanity, vulgarity, slurs and demonstrably coarse expressions; exclude ordinary insults and harmless euphemisms. Distinguish contextually objectionable uses from legitimate literal, religious, clinical, historical or reclaimed uses. Label ambiguity for contextual evaluation; narrow verified deterministic exclusions are permitted. Every applicable positive built-in form is included in Strict; Light and Moderate membership remains explicit. Do not use catalog or development material to select examples.
+
 ## Required minimum coverage
 
 - T1 positives: at least 73 each severe, strong and moderate, 40 mild; at least 73 deity and 73 slur positives; at least 40 in each category deity, profanity-mild, profanity-strong, sexual-anatomical, slur-ethnic, slur-other. Categories and tiers may overlap legitimately.

@@ -100,8 +100,9 @@ def evaluate(
 
     Recall and severity denominators follow the retained comparative scorer.
     Overall lexical detection uses the all-regions strict configuration.
-    Region recall uses each distinctive region independently. G3 counts lexical
-    candidates (including contextual candidates), not eventual judge decisions.
+    Region recall uses each distinctive region independently. G3a applies limits
+    to unconditional candidates except that all substring traps count; original
+    all-candidate G3 remains diagnostic, not eventual judge decisions.
     """
     if any(r.get("split") == "test" for r in rows):
         if execution is None or any(r.get("split") != "test" for r in rows):
@@ -223,13 +224,23 @@ def evaluate(
         paragraphs = [r for r in negatives if r["subtype"] == "benign-paragraph"]
         traps = [r for r in words if r["subtype"] == "scunthorpe"]
         sentence_tokens = sum(len(_content(r).split()) for r in sentences)
-        source_results[source] = false_positive_gates(
+        legacy = false_positive_gates(
             counts(words), sum(len(detections[r["id"]]) for r in sentences),
             sentence_tokens, counts(traps),
         )
-        source_results[source]["sentence_rows"] = len(sentences)
-        if len(sentences) < 100 or sentence_tokens < 2000:
-            source_results[source]["sentences"]["status"] = "insufficient"
+        unconditional_words = Counts(sum(
+            any(not m.contextual for m in detections[r["id"]]) for r in words
+        ), len(words))
+        source_results[source] = false_positive_gates(
+            unconditional_words,
+            sum(not m.contextual for r in sentences for m in detections[r["id"]]),
+            sentence_tokens, counts(traps),
+        )
+        for report in (source_results[source], legacy):
+            report["sentence_rows"] = len(sentences)
+            if len(sentences) < 100 or sentence_tokens < 2000:
+                report["sentences"]["status"] = "insufficient"
+        source_results[source]["original_all_candidate_G3"] = legacy
         # Exposed development paragraphs can reveal useful candidate failures,
         # but must not count as independent sentences or as innocent words.
         paragraph_hits = sum(len(detections[r["id"]]) for r in paragraphs)
@@ -240,7 +251,7 @@ def evaluate(
         }
         # Keep the different observational units separate. In particular, an
         # exposed sentence excerpt and its parent paragraph are not independent.
-        # These diagnostics do not modify the retained all-candidate G3 gate.
+        # Report contextual workload separately from the stage-1 gate.
         source_results[source]["candidate_routing_by_unit"] = {}
         for unit, group in (("words", words), ("sentences", sentences), ("development_paragraphs", paragraphs)):
             unit_matches = [m for r in group for m in detections[r["id"]]]
@@ -257,7 +268,7 @@ def evaluate(
                 "n": len(group),
             }
         # Legacy total is a diagnostic across all observational units, not a
-        # count of independent cases. Contextual candidates still count against G3.
+        # count of independent cases. All-candidate G3 is retained separately.
         source_results[source]["contextual_candidate_hits"] = sum(
             m.contextual for r in negatives for m in detections[r["id"]]
         )

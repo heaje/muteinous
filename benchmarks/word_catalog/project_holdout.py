@@ -45,6 +45,8 @@ def _validate_scope_presets(row: dict[str, Any], regions: set[str]) -> None:
     memberships = {key: _strings(value, "scope presets") for key, value in values.items()}
     if any(not value <= PRESETS for value in memberships.values()):
         raise ValueError("unknown scope preset")
+    if any(value and "strict" not in value for value in memberships.values()):
+        raise ValueError("positive scope requires strict membership")
     if bool(memberships["core"]) != row["core_applicable"]:
         raise ValueError("core preset applicability mismatch")
     if any(bool(memberships[region]) != (region in regions) for region in REGIONS):

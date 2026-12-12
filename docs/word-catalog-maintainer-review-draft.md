@@ -19,7 +19,9 @@ Regional labels: authoritative dictionary/corpus research is required for distin
 3. **Reclaimed, historical and clinical senses.** Preserve contextual routing for words that can be neutral identity terms or used in clinical/historical discussion. Recommend explicit slur profiles only for reliably documented abusive meanings, not unconditional classification of neutral use. A native regional reviewer is not requested.
 4. **Phrase preference identity.** Evidence-only phrase variants should inherit the base entry preference; a truly independent whole-phrase target may have a separate ID. Current draft has overlapping standalone and phrase IDs that still need consolidation/identity review before adoption. The current exact-target diagnostic is 51/69, not the older 2/74; exact evidence spans are separately reported.
 
-## Consolidated maintainer decisions — pending, 2026-12-11 local
+## Historical proposals — 2026-12-11 local (superseded by approved answers)
+
+**Resolution 2026-12-12:** [All eight answers](https://github.com/heaje/muteinous/issues/92#issuecomment-7655158942) approved A1, B1, C1, D1, E1, F1b, F2a, F3a. F1b expressly rejects the earlier region-limited recommendation. See [controlling amendment](architecture/decisions-amendments-december.md#amendment-2026-12-12-catalog-policy-and-staged-qualification-92). The proposals below are retained history, not open decisions; individual source/label review and independent evidence remain required.
 
 The existing WC-D01–WC-D18 are binding. These proposals do not amend any gate until explicitly approved. No examples or results in this packet may be supplied to independent authors.
 

@@ -73,3 +73,7 @@ Do not decide these here:
 - Content-hash definition and canonicalization.
 - Alias/tombstone mechanism.
 - Whether admitted catalog source data encodes presets as rules or explicit lists (the current interface consumes explicit membership).
+
+## Maintainer-approved refinements (2026-12-12)
+
+The [canonical amendment](architecture/decisions-amendments-december.md#amendment-2026-12-12-catalog-policy-and-staged-qualification-92) supersedes conflicting provisional interpretations above. Strict includes all built-in qualifying profiles explicitly. An individual-only baseline selects no preset; explicit global and then content overrides can enable any built-in entry regardless of regions, or disable every form. Keep exact mappings, specific same-target evidence and distinct independent targets, and route incompatible target/classification conflicts. This does not authorize production implementation in #92. Stage-specific qualification is defined in [the protocol](word-catalog-qualification.md).

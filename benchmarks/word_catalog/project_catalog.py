@@ -6,7 +6,7 @@ import hashlib
 import json
 import re
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -75,10 +75,12 @@ class ProjectMatch:
     target_start: int
     target_end: int
     profiles: tuple[Profile, ...]
+    conflict: bool = False
+    equivalent_identities: tuple[tuple[str, str], ...] = ()
 
     @property
     def contextual(self) -> bool:
-        return any(p.contextual for p in self.profiles) or len(
+        return self.conflict or any(p.contextual for p in self.profiles) or len(
             {(p.category, p.tier) for p in self.profiles}
         ) > 1
 
@@ -97,6 +99,7 @@ def _profile(raw: dict[str, Any]) -> Profile:
         or not presets
         or len(set(presets)) != len(presets)
         or not set(presets) <= PRESETS
+        or "strict" not in presets
     ):
         raise ValueError("invalid explicit preset memberships")
     if raw["tier"] not in TIERS or raw["category"] not in CATEGORIES:
@@ -260,11 +263,11 @@ class ResearchMatcher:
         self,
         catalog: ProjectCatalog,
         regions: frozenset[str],
-        preset: str,
+        preset: str | None,
         global_preferences: dict[str, bool] | None = None,
         content_preferences: dict[str, bool] | None = None,
     ):
-        if not regions <= REGIONS or preset not in PRESETS:
+        if not regions <= REGIONS or (preset is not None and preset not in PRESETS):
             raise ValueError("unknown region or preset")
         def migrated(values: dict[str, bool]) -> dict[str, bool]:
             result = dict(values)
@@ -283,7 +286,7 @@ class ResearchMatcher:
             for variant in entry.variants:
                 active = [p for p in variant.profiles if p.scope in regions | {"core"}]
                 # Explicit enable of an otherwise inactive entry also enables its
-                # declared forms; this is a draft research-only resolution rule.
+                # declared forms under approved F1b, even without a preset.
                 if override is True and not active:
                     active = list(variant.profiles)
                 for profile in active:
@@ -311,12 +314,35 @@ class ResearchMatcher:
         )
         selected: list[ProjectMatch] = []
         for (eid, vid, start, end), (variant, profiles) in ordered:
-            if any(start < old.end and old.start < end for old in selected):
-                continue
             a, b = start, end
             if variant.target_token is not None:
                 normalized, starts, ends = _normalized(text[start:end])
                 _, token_start, token_end = _tokens(normalized)[variant.target_token]
                 a, b = start + starts[token_start], start + ends[token_end - 1]
-            selected.append(ProjectMatch(eid, vid, start, end, a, b, tuple(profiles)))
-        return sorted(selected, key=lambda m: (m.start, m.entry_id, m.variant_id))
+            candidate = ProjectMatch(eid, vid, start, end, a, b, tuple(profiles))
+            same_target = next((i for i, old in enumerate(selected)
+                                if (old.target_start, old.target_end) == (a, b)), None)
+            if same_target is None:
+                selected.append(candidate)
+                continue
+            old = selected[same_target]
+            # Longer evidence for the same entry and target is the specific rule.
+            # Equal-span/different-entry evidence must not erase its identity.
+            conflict = old.conflict or (
+                (old.entry_id != eid or old.end - old.start == end - start)
+                and {(p.category, p.tier, p.contextual) for p in old.profiles}
+                != {(p.category, p.tier, p.contextual) for p in profiles}
+            )
+            selected[same_target] = replace(
+                old, conflict=conflict,
+                equivalent_identities=old.equivalent_identities + ((eid, vid),),
+            )
+        # Distinct exact targets survive, even when their evidence overlaps.
+        # Incompatible overlapping target ranges need contextual resolution.
+        return sorted(
+            (replace(m, conflict=True) if any(
+                other is not m and m.target_start < other.target_end
+                and other.target_start < m.target_end for other in selected
+            ) else m for m in selected),
+            key=lambda m: (m.start, m.entry_id, m.variant_id),
+        )

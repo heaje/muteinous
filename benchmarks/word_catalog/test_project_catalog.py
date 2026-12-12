@@ -43,6 +43,25 @@ class ProjectCatalogTests(unittest.TestCase):
         self.assertFalse(ResearchMatcher(self.catalog, frozenset({"uk-ie"}), "strict", {eid: True}, {eid: False}).find("bollocks"))
         self.assertTrue(ResearchMatcher(self.catalog, frozenset(), "light", {eid: True, "missing": True}).find("bollocks"))
 
+    def test_individual_only_configuration_and_content_precedence(self):
+        matcher = ResearchMatcher(self.catalog, frozenset({"uk-ie"}), None)
+        self.assertFalse(matcher.find("fuck bollocks"))
+        enabled = ResearchMatcher(self.catalog, frozenset(), None, {"e0001": True})
+        self.assertTrue(enabled.find("fuck"))
+        self.assertFalse(enabled.find("shit bollocks"))
+        eid = ResearchMatcher(self.catalog, frozenset({"uk-ie"}), "strict").find("bollocks")[0].entry_id
+        self.assertTrue(ResearchMatcher(self.catalog, frozenset(), None, {}, {eid: True}).find("bollocks"))
+        self.assertFalse(ResearchMatcher(self.catalog, frozenset({"uk-ie"}), "strict", {eid: True}, {eid: False}).find("bollocks"))
+
+    def test_strict_membership_required(self):
+        raw = json.loads(DATA.read_text(encoding="utf-8"))
+        raw["entries"][0]["variants"][0]["profiles"][0]["presets"] = ["light"]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "bad.json"
+            path.write_text(json.dumps(raw), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "preset"):
+                load_project_catalog(path)
+
     def test_target_span_and_context(self):
         matcher = ResearchMatcher(self.catalog, frozenset(), "strict")
         text = "What  the HELL!"
@@ -145,6 +164,9 @@ class ProjectCatalogTests(unittest.TestCase):
         self.assertEqual(hit.entry_id, "e0056")
         self.assertEqual(text[hit.start:hit.end], "Bloody hell")
         self.assertEqual(text[hit.target_start:hit.target_end], "Bloody")
+        hits = matcher.find(text)
+        self.assertEqual({text[m.target_start:m.target_end] for m in hits}, {"Bloody", "hell"})
+        self.assertEqual(len(hits), 2)
 
     def test_south_african_intensifier_variants_share_preference(self):
         za = ResearchMatcher(self.catalog, frozenset({"za"}), "strict")
