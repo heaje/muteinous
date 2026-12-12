@@ -6,7 +6,11 @@ candidate approvals, gates, and measured interpretation are in
 [`docs/context-model-evaluation.md`](../../docs/context-model-evaluation.md)
 and [`docs/context-model-evaluation-results.md`](../../docs/context-model-evaluation-results.md).
 The harness retains the experiment mechanics and compact reproducibility
-artifacts; the decision documents remain authoritative.
+artifacts; the decision documents remain authoritative. The commands and
+candidate approvals document the completed #93 research, not standing
+permission to repeat it. Obtain applicable maintainer authorization before
+new downloads, package installation, model execution, private-data access or
+publication; preserve the original pinned identities and CPU-only policy.
 
 ## Workspace and setup
 

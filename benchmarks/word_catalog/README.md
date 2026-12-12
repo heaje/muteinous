@@ -5,6 +5,14 @@ It is isolated from `src/`; application code must not import it. The protocol
 and requirements are in [`docs/word-catalog-evaluation.md`](../../docs/word-catalog-evaluation.md)
 and [`docs/word-catalog-requirements.md`](../../docs/word-catalog-requirements.md).
 
+The commands retain the research method, not permission to acquire or access
+candidate data, use Hushpatch or run new scoring experiments. The exposed v1
+T1 TEST and later exploratory decoy run are not final qualification; the
+replacement T1 draft/authoring is blocked and the current v2 corpus and harness
+remain unfrozen. Do not freeze or score a final TEST set until the protocol's
+independent authorship, review and other gates are met and the maintainer
+authorizes the applicable work.
+
 ## Inputs and commands
 
 Keep candidate files and outputs outside the checkout; never commit candidate

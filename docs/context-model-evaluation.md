@@ -4,6 +4,8 @@
 
 Status: measurements and TEST scoring are complete, including the Wave 2 addendum; see the [results](context-model-evaluation-results.md). No candidate has been adopted.
 
+The approval ledger and instructions below preserve the completed #93 research session, not standing permission to repeat it. Obtain separate applicable maintainer authorization before further model acquisition, runtime installation, model execution, access to private data or external publication. Current context-model qualification is CPU-only and remains separate from research reproduction and production admission.
+
 This is research only. It supports D175, D176, D168–D171, D183, D144–D145, and D180; see the [decision log](architecture/decisions.md). It is not production admission, integration approval, or a substitute for the decisions recorded there.
 
 ## Purpose, boundaries, and approvals

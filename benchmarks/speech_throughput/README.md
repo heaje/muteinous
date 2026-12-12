@@ -11,10 +11,14 @@ Use the repository's locked `.venv` (Python 3.14 with numpy, onnxruntime and
 sherpa-onnx) and an existing offline model root. `psutil` is not a runtime
 dependency; the locked environment provides it only through the dev dependency
 group's `pytest-xdist[psutil]` extra. Corpus synthesis requires Windows SAPI. Do
-not install dependencies or download models for this experiment. Real-installation runs pass `--root` to any scanned root; never
-access or modify an installation. All raw output must live outside both the
+not install dependencies or download models for this experiment. The commands
+retain the #82 research methodology, not authorization for new runs. Obtain
+applicable maintainer approval for real-model execution and real-installation
+access; pass `--root` only to a separately authorized read-only input root and
+never modify an installation. All raw output must live outside both the
 repository and input installation. Raw files may contain paths and transcripts
-and must remain local. Only `aggregate.py` output may be published. Never commit
+and must remain local. Only privacy-checked aggregate results may be published,
+and real-installation aggregates require maintainer approval. Never commit
 paths, names, clip IDs, transcripts, or per-clip results.
 
 ## Commands
