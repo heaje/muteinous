@@ -1,6 +1,6 @@
 {
   "catalog_id": "muteinous-english-research",
-  "version": "0.6.2-draft",
+  "version": "0.6.3-draft",
   "entries": [
     {
       "id": "e0001",
@@ -2514,6 +2514,166 @@
             }
           ],
           "target_token": null
+        },
+        {
+          "id": "v017",
+          "text": "piss about",
+          "strategy": "phrase",
+          "target_token": 0,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "crude",
+              "contextual": true,
+              "exclusions": [],
+              "source": "collins-piss-around"
+            }
+          ]
+        },
+        {
+          "id": "v018",
+          "text": "pissing about",
+          "strategy": "phrase",
+          "target_token": 0,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "crude",
+              "contextual": true,
+              "exclusions": [],
+              "source": "collins-piss-around"
+            }
+          ]
+        },
+        {
+          "id": "v019",
+          "text": "pissed about",
+          "strategy": "phrase",
+          "target_token": 0,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "crude",
+              "contextual": true,
+              "exclusions": [],
+              "source": "collins-piss-around"
+            }
+          ]
+        },
+        {
+          "id": "v020",
+          "text": "pisses about",
+          "strategy": "phrase",
+          "target_token": 0,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "crude",
+              "contextual": true,
+              "exclusions": [],
+              "source": "collins-piss-around"
+            }
+          ]
+        },
+        {
+          "id": "v021",
+          "text": "piss around",
+          "strategy": "phrase",
+          "target_token": 0,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "crude",
+              "contextual": true,
+              "exclusions": [],
+              "source": "collins-piss-around"
+            }
+          ]
+        },
+        {
+          "id": "v022",
+          "text": "pissing around",
+          "strategy": "phrase",
+          "target_token": 0,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "crude",
+              "contextual": true,
+              "exclusions": [],
+              "source": "collins-piss-around"
+            }
+          ]
+        },
+        {
+          "id": "v023",
+          "text": "pissed around",
+          "strategy": "phrase",
+          "target_token": 0,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "crude",
+              "contextual": true,
+              "exclusions": [],
+              "source": "collins-piss-around"
+            }
+          ]
+        },
+        {
+          "id": "v024",
+          "text": "pisses around",
+          "strategy": "phrase",
+          "target_token": 0,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "crude",
+              "contextual": true,
+              "exclusions": [],
+              "source": "collins-piss-around"
+            }
+          ]
         }
       ]
     },
@@ -2796,6 +2956,86 @@
             }
           ],
           "target_token": null
+        },
+        {
+          "id": "v009",
+          "text": "dick around",
+          "strategy": "phrase",
+          "target_token": 0,
+          "profiles": [
+            {
+              "scope": "us",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "collins-dick-around"
+            }
+          ]
+        },
+        {
+          "id": "v010",
+          "text": "dicking around",
+          "strategy": "phrase",
+          "target_token": 0,
+          "profiles": [
+            {
+              "scope": "us",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "collins-dick-around"
+            }
+          ]
+        },
+        {
+          "id": "v011",
+          "text": "dicked around",
+          "strategy": "phrase",
+          "target_token": 0,
+          "profiles": [
+            {
+              "scope": "us",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "collins-dick-around"
+            }
+          ]
+        },
+        {
+          "id": "v012",
+          "text": "dicks around",
+          "strategy": "phrase",
+          "target_token": 0,
+          "profiles": [
+            {
+              "scope": "us",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "collins-dick-around"
+            }
+          ]
         }
       ]
     },
@@ -8091,6 +8331,66 @@
             }
           ],
           "target_token": null
+        },
+        {
+          "id": "v013",
+          "text": "bollocksed up",
+          "strategy": "phrase",
+          "target_token": 0,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "cambridge-bollocks-up"
+            }
+          ]
+        },
+        {
+          "id": "v014",
+          "text": "bollocksing up",
+          "strategy": "phrase",
+          "target_token": 0,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "cambridge-bollocks-up"
+            }
+          ]
+        },
+        {
+          "id": "v015",
+          "text": "bollockses up",
+          "strategy": "phrase",
+          "target_token": 0,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "cambridge-bollocks-up"
+            }
+          ]
         }
       ]
     },
@@ -15604,6 +15904,166 @@
               "source": "original-lexical-judgment"
             }
           ]
+        },
+        {
+          "id": "v005",
+          "text": "arse about",
+          "strategy": "phrase",
+          "target_token": 0,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "collins-arse-about"
+            }
+          ]
+        },
+        {
+          "id": "v006",
+          "text": "arsing about",
+          "strategy": "phrase",
+          "target_token": 0,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "collins-arse-about"
+            }
+          ]
+        },
+        {
+          "id": "v007",
+          "text": "arsed about",
+          "strategy": "phrase",
+          "target_token": 0,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "collins-arse-about"
+            }
+          ]
+        },
+        {
+          "id": "v008",
+          "text": "arses about",
+          "strategy": "phrase",
+          "target_token": 0,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "collins-arse-about"
+            }
+          ]
+        },
+        {
+          "id": "v009",
+          "text": "arse around",
+          "strategy": "phrase",
+          "target_token": 0,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "collins-arse-about"
+            }
+          ]
+        },
+        {
+          "id": "v010",
+          "text": "arsing around",
+          "strategy": "phrase",
+          "target_token": 0,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "collins-arse-about"
+            }
+          ]
+        },
+        {
+          "id": "v011",
+          "text": "arsed around",
+          "strategy": "phrase",
+          "target_token": 0,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "collins-arse-about"
+            }
+          ]
+        },
+        {
+          "id": "v012",
+          "text": "arses around",
+          "strategy": "phrase",
+          "target_token": 0,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "collins-arse-about"
+            }
+          ]
         }
       ]
     },
@@ -19452,6 +19912,66 @@
                 "exercise balls"
               ],
               "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v004",
+          "text": "balls up",
+          "strategy": "phrase",
+          "target_token": 0,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "cambridge-balls-up"
+            }
+          ]
+        },
+        {
+          "id": "v005",
+          "text": "ballsed up",
+          "strategy": "phrase",
+          "target_token": 0,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "cambridge-balls-up"
+            }
+          ]
+        },
+        {
+          "id": "v006",
+          "text": "ballsing up",
+          "strategy": "phrase",
+          "target_token": 0,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "cambridge-balls-up"
             }
           ]
         }
@@ -24709,6 +25229,51 @@
               "contextual": true,
               "source": "npr-white-trash",
               "exclusions": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0280",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "nork",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "au-nz",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "contextual": true,
+              "exclusions": [],
+              "source": "collins-nork"
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "norks",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "au-nz",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "contextual": true,
+              "exclusions": [],
+              "source": "collins-nork"
             }
           ]
         }

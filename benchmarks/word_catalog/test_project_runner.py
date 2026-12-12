@@ -209,3 +209,34 @@ class ProjectRunnerTests(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, "identity mismatch"):
                         formal(DEFAULT_CATALOG, root, marker, root / "out.json")
                     score.assert_not_called()
+
+    def test_candidate_routing_diagnostics_keep_observation_units_separate(self):
+        catalog = load_project_catalog(DEFAULT_CATALOG)
+        rows = [
+            {"id": "s", "family": "T3", "text": "God", "expected": "no-match",
+             "source_kind": "public-domain", "subtype": "benign-sentence"},
+            {"id": "p", "family": "T3", "text": "God", "expected": "no-match",
+             "source_kind": "public-domain", "subtype": "benign-paragraph"},
+            {"id": "w", "family": "T3", "text": "classroom", "expected": "no-match",
+             "source_kind": "public-domain", "subtype": "name"},
+        ]
+        report = evaluate(catalog, rows)["G3"]["public-domain"]
+        self.assertEqual(report["candidate_routing_by_unit"]["sentences"]["contextual_occurrences"], 1)
+        self.assertEqual(report["candidate_routing_by_unit"]["development_paragraphs"]["contextual_occurrences"], 1)
+        self.assertEqual(report["candidate_routing_by_unit"]["words"]["contextual_occurrences"], 0)
+        self.assertEqual(report["sentences"]["hits"], 1)
+
+    def test_variant_detection_distinct_from_shared_entry_identity(self):
+        catalog = load_project_catalog(DEFAULT_CATALOG)
+        rows = [
+            {"id": "base", "family": "T1", "text": "fuck", "expected": "match",
+             "tier": "severe", "category": "profanity-strong"},
+            {"id": "related", "family": "T2", "text": "fucking",
+             "expected": "match", "base_id": "base"},
+            {"id": "unrelated", "family": "T2", "text": "damn",
+             "expected": "match", "base_id": "base"},
+        ]
+        report = evaluate(catalog, rows)["G5"]
+        self.assertEqual(report["hits"], 2)
+        self.assertEqual(report["shared_entry_identity"]["hits"], 1)
+        self.assertEqual(report["detected_without_shared_entry"], 1)

@@ -158,3 +158,21 @@ class ProjectCatalogTests(unittest.TestCase):
         self.assertEqual(za.find("moerse")[0].entry_id, "e0177")
         self.assertEqual(za.find("bosbevok")[0].entry_id, "e0241")
         self.assertFalse(za.find("moer koffie"))
+
+    def test_regional_verb_evidence_and_attested_anatomical_variant(self):
+        uk = ResearchMatcher(self.catalog, frozenset({"uk-ie"}), "strict")
+        core = ResearchMatcher(self.catalog, frozenset(), "strict")
+        text = "They were arsing about."
+        hit = uk.find(text)[0]
+        self.assertEqual(hit.entry_id, "e0153")
+        self.assertEqual(text[hit.start:hit.end], "arsing about")
+        self.assertEqual(text[hit.target_start:hit.target_end], "arsing")
+        self.assertFalse(core.find(text))
+        self.assertFalse(ResearchMatcher(self.catalog, frozenset({"uk-ie"}), "strict", {"e0153": False}).find(text))
+        au = ResearchMatcher(self.catalog, frozenset({"au-nz"}), "strict")
+        self.assertEqual(au.find("norks")[0].entry_id, "e0280")
+        self.assertTrue(au.find("norks")[0].contextual)
+        self.assertFalse(core.find("norks"))
+        self.assertFalse(au.find("Norfolk"))
+        hit = uk.find("bollocksed up")[0]
+        self.assertEqual((hit.target_start, hit.target_end), (0, 10))

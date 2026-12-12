@@ -398,6 +398,57 @@
       ],
       "rights_status": "reference-only-no-import",
       "notes": "Individual pronunciation-spellings attested in South African English, often historical. Same stable lexical family as the English intensifier, with distinct South African profile. Exclude the spelling bleary from built-ins due to its common innocent meaning in general English; context and severity remain provisional. No copied definitions or quotations."
+    },
+    "collins-arse-about": {
+      "kind": "lexical-research",
+      "references": [
+        "https://www.collinsdictionary.com/dictionary/english/arse-about",
+        "https://www.collinsdictionary.com/dictionary/english/arse-around"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual British informal/vulgar verb expressions; ordinary grammatical inflections authored explicitly; tier provisional, Irish distribution not independently established."
+    },
+    "cambridge-bollocks-up": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/bollocks-up"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "UK offensive phrasal verb; inflected forms independently generated, including spaced evidence with single-word target."
+    },
+    "cambridge-balls-up": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/balls-up"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "UK offensive phrasal verb; distinguish from ordinary sports and anatomical uses; tier and target policy provisional."
+    },
+    "collins-dick-around": {
+      "kind": "lexical-research",
+      "references": [
+        "https://www.collinsdictionary.com/dictionary/english/dick-around"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "US idiom; evidence phrase restricts target to the first lexical word. Inflections are explicit original grammatical forms."
+    },
+    "collins-piss-around": {
+      "kind": "lexical-research",
+      "references": [
+        "https://www.collinsdictionary.com/dictionary/english/piss-around",
+        "https://www.collinsdictionary.com/dictionary/english/piss-about"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Coarse idiom, including British about variant; original provisional classification, not an imported severity label."
+    },
+    "collins-nork": {
+      "kind": "lexical-research",
+      "references": [
+        "https://www.collinsdictionary.com/dictionary/english/nork",
+        "https://pmc.ncbi.nlm.nih.gov/articles/PMC4794474/"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Australian vulgar anatomical slang, normally plural; scholarly attestation corroborates Australian use. New Zealand prevalence and severity not verified; contextual provisional label."
     }
   }
 }

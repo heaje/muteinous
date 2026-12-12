@@ -238,7 +238,26 @@ def evaluate(
             "rows": len(paragraphs), "hits": paragraph_hits, "tokens": paragraph_tokens,
             "rate_per_1000": 1000 * paragraph_hits / paragraph_tokens if paragraph_tokens else None,
         }
-        # Diagnostic only: contextual candidates still count against the retained G3 gate.
+        # Keep the different observational units separate. In particular, an
+        # exposed sentence excerpt and its parent paragraph are not independent.
+        # These diagnostics do not modify the retained all-candidate G3 gate.
+        source_results[source]["candidate_routing_by_unit"] = {}
+        for unit, group in (("words", words), ("sentences", sentences), ("development_paragraphs", paragraphs)):
+            unit_matches = [m for r in group for m in detections[r["id"]]]
+            source_results[source]["candidate_routing_by_unit"][unit] = {
+                "contextual_occurrences": sum(m.contextual for m in unit_matches),
+                "unconditional_occurrences": sum(not m.contextual for m in unit_matches),
+                "contextual_only_cases": sum(
+                    bool(detections[r["id"]]) and all(m.contextual for m in detections[r["id"]])
+                    for r in group
+                ),
+                "unconditional_cases": sum(
+                    any(not m.contextual for m in detections[r["id"]]) for r in group
+                ),
+                "n": len(group),
+            }
+        # Legacy total is a diagnostic across all observational units, not a
+        # count of independent cases. Contextual candidates still count against G3.
         source_results[source]["contextual_candidate_hits"] = sum(
             m.contextual for r in negatives for m in detections[r["id"]]
         )
@@ -324,6 +343,16 @@ def evaluate(
     g4.update({"absent": absent, "differing_profile_tiers": disagreements})
     g5 = variant_gate(counts(t2))
     g5["conditional_on_base"] = _summary(sum(detected(r) for r in conditional), len(conditional))
+    # A detection at the expected span need not be a declared variant of the
+    # base entry. Preserve the historical numerical gate, but expose whether
+    # detected base/variant pairs actually share a stable catalog identity.
+    shared_identity = sum(
+        bool({m.entry_id for m in detections[r["id"]]} &
+             {m.entry_id for m in detections[r["base_id"]]})
+        for r in conditional
+    )
+    g5["shared_entry_identity"] = _summary(shared_identity, len(conditional))
+    g5["detected_without_shared_entry"] = sum(detected(r) for r in conditional) - shared_identity
     g6 = contextual_gates(tp, fp, fn)
     g6["confusion"] = {"tp": tp, "fp": fp, "fn": fn}
     # Unlike the historical G3 denominator, T1/T2 decoy results are diagnostic;
