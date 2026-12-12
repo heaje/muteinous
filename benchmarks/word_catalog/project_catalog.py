@@ -61,6 +61,7 @@ class ProjectCatalog:
     sha256: str
     entries: tuple[ProjectEntry, ...]
     retired_entry_ids: frozenset[str]
+    retired_variant_ids: frozenset[str]
     entry_aliases: tuple[tuple[str, str], ...]
     variant_aliases: tuple[tuple[str, str], ...]
 
@@ -173,7 +174,7 @@ def load_project_catalog(path: Path) -> ProjectCatalog:
         return result
     try:
         raw = json.loads(data, object_pairs_hook=unique)
-        if set(raw) != {"catalog_id", "version", "entries", "retired_entry_ids", "entry_aliases", "variant_aliases"}:
+        if set(raw) != {"catalog_id", "version", "entries", "retired_entry_ids", "retired_variant_ids", "entry_aliases", "variant_aliases"}:
             raise ValueError("invalid catalog fields")
         cid, version = raw["catalog_id"], raw["version"]
         if not isinstance(cid, str) or not _id(cid) or not isinstance(version, str) or not version:
@@ -210,6 +211,14 @@ def load_project_catalog(path: Path) -> ProjectCatalog:
             raise ValueError("empty catalog")
         active_ids = {e.id for e in entries}
         active_variants = {f"{e.id}/{v.id}" for e in entries for v in e.variants}
+        retired_variants = raw["retired_variant_ids"]
+        if not isinstance(retired_variants, list) or len(set(retired_variants)) != len(retired_variants) or any(
+            not isinstance(v, str) or len(v.split("/")) != 2
+            or not all(_id(part) for part in v.split("/"))
+            or v.split("/")[0] not in ids or v in active_variants
+            for v in retired_variants
+        ):
+            raise ValueError("invalid or reused retired variant ID")
         aliases = raw["entry_aliases"]
         variant_aliases = raw["variant_aliases"]
         if not isinstance(aliases, dict) or any(
@@ -227,7 +236,7 @@ def load_project_catalog(path: Path) -> ProjectCatalog:
             raise ValueError("invalid variant aliases")
     except (KeyError, TypeError, AttributeError) as exc:
         raise ValueError("invalid catalog structure") from exc
-    return ProjectCatalog(cid, version, hashlib.sha256(data).hexdigest(), tuple(entries), frozenset(retired), tuple(sorted(aliases.items())), tuple(sorted(variant_aliases.items())))
+    return ProjectCatalog(cid, version, hashlib.sha256(data).hexdigest(), tuple(entries), frozenset(retired), frozenset(retired_variants), tuple(sorted(aliases.items())), tuple(sorted(variant_aliases.items())))
 
 
 def effective_regions(

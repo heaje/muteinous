@@ -1,6 +1,6 @@
 {
   "catalog_id": "muteinous-english-research",
-  "version": "0.4.0-draft",
+  "version": "0.5.0-draft",
   "entries": [
     {
       "id": "e0001",
@@ -426,48 +426,6 @@
           ]
         },
         {
-          "id": "v021",
-          "text": "fuckin's",
-          "strategy": "whole",
-          "target_token": null,
-          "profiles": [
-            {
-              "scope": "core",
-              "presets": [
-                "light",
-                "moderate",
-                "strict"
-              ],
-              "tier": "severe",
-              "category": "profanity",
-              "contextual": false,
-              "exclusions": [],
-              "source": "original-lexical-judgment"
-            }
-          ]
-        },
-        {
-          "id": "v022",
-          "text": "fucking's",
-          "strategy": "whole",
-          "target_token": null,
-          "profiles": [
-            {
-              "scope": "core",
-              "presets": [
-                "light",
-                "moderate",
-                "strict"
-              ],
-              "tier": "severe",
-              "category": "profanity",
-              "contextual": false,
-              "exclusions": [],
-              "source": "original-lexical-judgment"
-            }
-          ]
-        },
-        {
           "id": "v023",
           "text": "what the fuck",
           "strategy": "phrase",
@@ -577,6 +535,27 @@
           "text": "for fuck’s sake",
           "strategy": "phrase",
           "target_token": 1,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "severe",
+              "category": "profanity",
+              "contextual": false,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v029",
+          "text": "fuck up",
+          "strategy": "phrase",
+          "target_token": null,
           "profiles": [
             {
               "scope": "core",
@@ -921,6 +900,69 @@
         {
           "id": "v005",
           "text": "cunty",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "severe",
+              "category": "sexual-anatomical",
+              "contextual": false,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v006",
+          "text": "cunting",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "severe",
+              "category": "sexual-anatomical",
+              "contextual": false,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v007",
+          "text": "cuntin'",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "severe",
+              "category": "sexual-anatomical",
+              "contextual": false,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v008",
+          "text": "cuntin’",
           "strategy": "whole",
           "target_token": null,
           "profiles": [
@@ -2435,7 +2477,12 @@
               "contextual": true,
               "exclusions": [
                 "prick your finger",
-                "prick of a needle"
+                "prick of a needle",
+                "prick from the needle",
+                "prick of the needle",
+                "pin prick",
+                "needle prick",
+                "finger prick"
               ],
               "source": "hushpatch-ordinary-vocabulary"
             }
@@ -2458,7 +2505,12 @@
               "contextual": true,
               "exclusions": [
                 "prick your finger",
-                "prick of a needle"
+                "prick of a needle",
+                "prick from the needle",
+                "prick of the needle",
+                "pin prick",
+                "needle prick",
+                "finger prick"
               ],
               "source": "hushpatch-ordinary-vocabulary"
             }
@@ -2481,7 +2533,12 @@
               "contextual": true,
               "exclusions": [
                 "prick your finger",
-                "prick of a needle"
+                "prick of a needle",
+                "prick from the needle",
+                "prick of the needle",
+                "pin prick",
+                "needle prick",
+                "finger prick"
               ],
               "source": "hushpatch-ordinary-vocabulary"
             }
@@ -2504,7 +2561,12 @@
               "contextual": true,
               "exclusions": [
                 "prick your finger",
-                "prick of a needle"
+                "prick of a needle",
+                "prick from the needle",
+                "prick of the needle",
+                "pin prick",
+                "needle prick",
+                "finger prick"
               ],
               "source": "hushpatch-ordinary-vocabulary"
             }
@@ -2983,44 +3045,6 @@
         {
           "id": "v012",
           "text": "dammnit",
-          "strategy": "whole",
-          "target_token": null,
-          "profiles": [
-            {
-              "scope": "core",
-              "presets": [
-                "strict"
-              ],
-              "tier": "mild",
-              "category": "profanity",
-              "contextual": true,
-              "exclusions": [],
-              "source": "original-lexical-judgment"
-            }
-          ]
-        },
-        {
-          "id": "v013",
-          "text": "damn's",
-          "strategy": "whole",
-          "target_token": null,
-          "profiles": [
-            {
-              "scope": "core",
-              "presets": [
-                "strict"
-              ],
-              "tier": "mild",
-              "category": "profanity",
-              "contextual": true,
-              "exclusions": [],
-              "source": "original-lexical-judgment"
-            }
-          ]
-        },
-        {
-          "id": "v014",
-          "text": "damn’s",
           "strategy": "whole",
           "target_token": null,
           "profiles": [
@@ -3604,6 +3628,44 @@
               "source": "original-lexical-judgment"
             }
           ]
+        },
+        {
+          "id": "v003",
+          "text": "scumbag's",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "strict"
+              ],
+              "tier": "mild",
+              "category": "profanity",
+              "contextual": false,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v004",
+          "text": "scumbag’s",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "strict"
+              ],
+              "tier": "mild",
+              "category": "profanity",
+              "contextual": false,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
         }
       ]
     },
@@ -3627,7 +3689,14 @@
               "exclusions": [
                 "church of god",
                 "god of thunder",
-                "god of the sea"
+                "god of the sea",
+                "pray to god",
+                "prays to god",
+                "prayed to god",
+                "praying to god",
+                "worship god",
+                "worshipping god",
+                "worshiping god"
               ],
               "source": "hushpatch-ordinary-vocabulary"
             }
@@ -3650,7 +3719,14 @@
               "exclusions": [
                 "church of god",
                 "god of thunder",
-                "god of the sea"
+                "god of the sea",
+                "pray to god",
+                "prays to god",
+                "prayed to god",
+                "praying to god",
+                "worship god",
+                "worshipping god",
+                "worshiping god"
               ],
               "source": "hushpatch-ordinary-vocabulary"
             }
@@ -3673,7 +3749,14 @@
               "exclusions": [
                 "church of god",
                 "god of thunder",
-                "god of the sea"
+                "god of the sea",
+                "pray to god",
+                "prays to god",
+                "prayed to god",
+                "praying to god",
+                "worship god",
+                "worshipping god",
+                "worshiping god"
               ],
               "source": "hushpatch-ordinary-vocabulary"
             }
@@ -3696,7 +3779,14 @@
               "exclusions": [
                 "church of god",
                 "god of thunder",
-                "god of the sea"
+                "god of the sea",
+                "pray to god",
+                "prays to god",
+                "prayed to god",
+                "praying to god",
+                "worship god",
+                "worshipping god",
+                "worshiping god"
               ],
               "source": "hushpatch-ordinary-vocabulary"
             }
@@ -3716,7 +3806,15 @@
               "tier": "moderate",
               "category": "deity",
               "contextual": true,
-              "exclusions": [],
+              "exclusions": [
+                "pray to god",
+                "prays to god",
+                "prayed to god",
+                "praying to god",
+                "worship god",
+                "worshipping god",
+                "worshiping god"
+              ],
               "source": "hushpatch-ordinary-vocabulary"
             }
           ]
@@ -3735,7 +3833,15 @@
               "tier": "moderate",
               "category": "deity",
               "contextual": true,
-              "exclusions": [],
+              "exclusions": [
+                "pray to god",
+                "prays to god",
+                "prayed to god",
+                "praying to god",
+                "worship god",
+                "worshipping god",
+                "worshiping god"
+              ],
               "source": "hushpatch-ordinary-vocabulary"
             }
           ]
@@ -3754,7 +3860,15 @@
               "tier": "moderate",
               "category": "deity",
               "contextual": true,
-              "exclusions": [],
+              "exclusions": [
+                "pray to god",
+                "prays to god",
+                "prayed to god",
+                "praying to god",
+                "worship god",
+                "worshipping god",
+                "worshiping god"
+              ],
               "source": "hushpatch-ordinary-vocabulary"
             }
           ]
@@ -3773,7 +3887,15 @@
               "tier": "moderate",
               "category": "deity",
               "contextual": true,
-              "exclusions": [],
+              "exclusions": [
+                "pray to god",
+                "prays to god",
+                "prayed to god",
+                "praying to god",
+                "worship god",
+                "worshipping god",
+                "worshiping god"
+              ],
               "source": "hushpatch-ordinary-vocabulary"
             }
           ]
@@ -3792,7 +3914,15 @@
               "tier": "moderate",
               "category": "deity",
               "contextual": true,
-              "exclusions": [],
+              "exclusions": [
+                "pray to god",
+                "prays to god",
+                "prayed to god",
+                "praying to god",
+                "worship god",
+                "worshipping god",
+                "worshiping god"
+              ],
               "source": "hushpatch-ordinary-vocabulary"
             }
           ]
@@ -3811,7 +3941,15 @@
               "tier": "moderate",
               "category": "deity",
               "contextual": true,
-              "exclusions": [],
+              "exclusions": [
+                "pray to god",
+                "prays to god",
+                "prayed to god",
+                "praying to god",
+                "worship god",
+                "worshipping god",
+                "worshiping god"
+              ],
               "source": "hushpatch-ordinary-vocabulary"
             }
           ]
@@ -3830,7 +3968,15 @@
               "tier": "moderate",
               "category": "deity",
               "contextual": true,
-              "exclusions": [],
+              "exclusions": [
+                "pray to god",
+                "prays to god",
+                "prayed to god",
+                "praying to god",
+                "worship god",
+                "worshipping god",
+                "worshiping god"
+              ],
               "source": "hushpatch-ordinary-vocabulary"
             }
           ]
@@ -3849,7 +3995,15 @@
               "tier": "moderate",
               "category": "deity",
               "contextual": true,
-              "exclusions": [],
+              "exclusions": [
+                "pray to god",
+                "prays to god",
+                "prayed to god",
+                "praying to god",
+                "worship god",
+                "worshipping god",
+                "worshiping god"
+              ],
               "source": "hushpatch-ordinary-vocabulary"
             }
           ]
@@ -3868,7 +4022,15 @@
               "tier": "moderate",
               "category": "deity",
               "contextual": true,
-              "exclusions": [],
+              "exclusions": [
+                "pray to god",
+                "prays to god",
+                "prayed to god",
+                "praying to god",
+                "worship god",
+                "worshipping god",
+                "worshiping god"
+              ],
               "source": "hushpatch-ordinary-vocabulary"
             }
           ]
@@ -3887,7 +4049,15 @@
               "tier": "moderate",
               "category": "deity",
               "contextual": true,
-              "exclusions": [],
+              "exclusions": [
+                "pray to god",
+                "prays to god",
+                "prayed to god",
+                "praying to god",
+                "worship god",
+                "worshipping god",
+                "worshiping god"
+              ],
               "source": "hushpatch-ordinary-vocabulary"
             }
           ]
@@ -3906,7 +4076,15 @@
               "tier": "moderate",
               "category": "deity",
               "contextual": true,
-              "exclusions": [],
+              "exclusions": [
+                "pray to god",
+                "prays to god",
+                "prayed to god",
+                "praying to god",
+                "worship god",
+                "worshipping god",
+                "worshiping god"
+              ],
               "source": "hushpatch-ordinary-vocabulary"
             }
           ]
@@ -3925,8 +4103,76 @@
               "tier": "moderate",
               "category": "deity",
               "contextual": true,
-              "exclusions": [],
+              "exclusions": [
+                "pray to god",
+                "prays to god",
+                "prayed to god",
+                "praying to god",
+                "worship god",
+                "worshipping god",
+                "worshiping god"
+              ],
               "source": "hushpatch-ordinary-vocabulary"
+            }
+          ]
+        },
+        {
+          "id": "v017",
+          "text": "for gods sake",
+          "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "deity",
+              "contextual": true,
+              "exclusions": [
+                "church of god",
+                "god of thunder",
+                "god of the sea",
+                "pray to god",
+                "prays to god",
+                "prayed to god",
+                "praying to god",
+                "worship god",
+                "worshipping god",
+                "worshiping god"
+              ],
+              "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v018",
+          "text": "for-gods-sake",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "deity",
+              "contextual": true,
+              "exclusions": [
+                "church of god",
+                "god of thunder",
+                "god of the sea",
+                "pray to god",
+                "prays to god",
+                "prayed to god",
+                "praying to god",
+                "worship god",
+                "worshipping god",
+                "worshiping god"
+              ],
+              "source": "original-lexical-judgment"
             }
           ]
         }
@@ -4164,7 +4410,12 @@
               "tier": "moderate",
               "category": "deity",
               "contextual": true,
-              "exclusions": [],
+              "exclusions": [
+                "story of jesus",
+                "life of jesus",
+                "teachings of jesus",
+                "followers of jesus"
+              ],
               "source": "hushpatch-ordinary-vocabulary"
             }
           ]
@@ -4183,7 +4434,12 @@
               "tier": "moderate",
               "category": "deity",
               "contextual": true,
-              "exclusions": [],
+              "exclusions": [
+                "story of jesus",
+                "life of jesus",
+                "teachings of jesus",
+                "followers of jesus"
+              ],
               "source": "hushpatch-ordinary-vocabulary"
             }
           ]
@@ -4269,7 +4525,12 @@
               "tier": "mild",
               "category": "deity",
               "contextual": true,
-              "exclusions": [],
+              "exclusions": [
+                "praising the lord",
+                "praise the lord",
+                "lord's prayer",
+                "lord’s prayer"
+              ],
               "source": "hushpatch-ordinary-vocabulary"
             }
           ]
@@ -4288,7 +4549,12 @@
               "tier": "mild",
               "category": "deity",
               "contextual": true,
-              "exclusions": [],
+              "exclusions": [
+                "praising the lord",
+                "praise the lord",
+                "lord's prayer",
+                "lord’s prayer"
+              ],
               "source": "original-lexical-judgment"
             }
           ]
@@ -4307,7 +4573,12 @@
               "tier": "mild",
               "category": "deity",
               "contextual": true,
-              "exclusions": [],
+              "exclusions": [
+                "praising the lord",
+                "praise the lord",
+                "lord's prayer",
+                "lord’s prayer"
+              ],
               "source": "original-lexical-judgment"
             }
           ]
@@ -4326,7 +4597,36 @@
               "tier": "mild",
               "category": "deity",
               "contextual": true,
-              "exclusions": [],
+              "exclusions": [
+                "praising the lord",
+                "praise the lord",
+                "lord's prayer",
+                "lord’s prayer"
+              ],
+              "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v005",
+          "text": "good-lord",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "strict"
+              ],
+              "tier": "mild",
+              "category": "deity",
+              "contextual": true,
+              "exclusions": [
+                "praising the lord",
+                "praise the lord",
+                "lord's prayer",
+                "lord’s prayer"
+              ],
               "source": "original-lexical-judgment"
             }
           ]
@@ -4927,6 +5227,90 @@
               "source": "hushpatch-ordinary-vocabulary"
             }
           ]
+        },
+        {
+          "id": "v003",
+          "text": "cocksucker's",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "sexual-anatomical",
+              "contextual": false,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v004",
+          "text": "cocksucker’s",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "sexual-anatomical",
+              "contextual": false,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v005",
+          "text": "cocksuckin'",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "sexual-anatomical",
+              "contextual": false,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v006",
+          "text": "cocksuckin’",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "sexual-anatomical",
+              "contextual": false,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
         }
       ]
     },
@@ -5008,7 +5392,15 @@
               "tier": "moderate",
               "category": "sexual-anatomical",
               "contextual": true,
-              "exclusions": [],
+              "exclusions": [
+                "blue tit",
+                "great tit",
+                "coal tit",
+                "crested tit",
+                "marsh tit",
+                "willow tit",
+                "long tailed tit"
+              ],
               "source": "original-lexical-judgment"
             }
           ]
@@ -5053,7 +5445,12 @@
               "tier": "moderate",
               "category": "sexual-anatomical",
               "contextual": true,
-              "exclusions": [],
+              "exclusions": [
+                "booby trap",
+                "booby traps",
+                "blue footed booby",
+                "red footed booby"
+              ],
               "source": "hushpatch-ordinary-vocabulary"
             }
           ]
@@ -5073,7 +5470,12 @@
               "tier": "moderate",
               "category": "sexual-anatomical",
               "contextual": true,
-              "exclusions": [],
+              "exclusions": [
+                "booby trap",
+                "booby traps",
+                "blue footed booby",
+                "red footed booby"
+              ],
               "source": "hushpatch-ordinary-vocabulary"
             }
           ]
@@ -5093,7 +5495,12 @@
               "tier": "moderate",
               "category": "sexual-anatomical",
               "contextual": true,
-              "exclusions": [],
+              "exclusions": [
+                "booby trap",
+                "booby traps",
+                "blue footed booby",
+                "red footed booby"
+              ],
               "source": "hushpatch-ordinary-vocabulary"
             }
           ]
@@ -5113,7 +5520,12 @@
               "tier": "moderate",
               "category": "sexual-anatomical",
               "contextual": true,
-              "exclusions": [],
+              "exclusions": [
+                "booby trap",
+                "booby traps",
+                "blue footed booby",
+                "red footed booby"
+              ],
               "source": "original-lexical-judgment"
             }
           ]
@@ -5426,6 +5838,48 @@
               "source": "original-lexical-judgment"
             }
           ]
+        },
+        {
+          "id": "v005",
+          "text": "twatted",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "sexual-anatomical",
+              "contextual": false,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v006",
+          "text": "twatting",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "sexual-anatomical",
+              "contextual": false,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
         }
       ]
     },
@@ -5498,6 +5952,48 @@
         {
           "id": "v004",
           "text": "wanked",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "sexual-anatomical",
+              "contextual": false,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v005",
+          "text": "wankin'",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "sexual-anatomical",
+              "contextual": false,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v006",
+          "text": "wankin’",
           "strategy": "whole",
           "target_token": null,
           "profiles": [
@@ -5951,7 +6447,12 @@
               "tier": "strong",
               "category": "slur",
               "contextual": true,
-              "exclusions": [],
+              "exclusions": [
+                "sea dyke",
+                "sea dykes",
+                "flood dyke",
+                "flood dykes"
+              ],
               "source": "hushpatch-ordinary-vocabulary"
             }
           ]
@@ -5972,7 +6473,12 @@
               "tier": "strong",
               "category": "slur",
               "contextual": true,
-              "exclusions": [],
+              "exclusions": [
+                "sea dyke",
+                "sea dykes",
+                "flood dyke",
+                "flood dykes"
+              ],
               "source": "hushpatch-ordinary-vocabulary"
             }
           ]
@@ -5993,7 +6499,12 @@
               "tier": "strong",
               "category": "slur",
               "contextual": true,
-              "exclusions": [],
+              "exclusions": [
+                "sea dyke",
+                "sea dykes",
+                "flood dyke",
+                "flood dykes"
+              ],
               "source": "original-lexical-judgment"
             }
           ]
@@ -6014,7 +6525,12 @@
               "tier": "strong",
               "category": "slur",
               "contextual": true,
-              "exclusions": [],
+              "exclusions": [
+                "sea dyke",
+                "sea dykes",
+                "flood dyke",
+                "flood dykes"
+              ],
               "source": "original-lexical-judgment"
             }
           ]
@@ -6344,6 +6860,48 @@
               "source": "hushpatch-ordinary-vocabulary"
             }
           ]
+        },
+        {
+          "id": "v003",
+          "text": "spic's",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "severe",
+              "category": "slur",
+              "contextual": false,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v004",
+          "text": "spic’s",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "severe",
+              "category": "slur",
+              "contextual": false,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
         }
       ]
     },
@@ -6436,6 +6994,48 @@
               "contextual": false,
               "exclusions": [],
               "source": "hushpatch-ordinary-vocabulary"
+            }
+          ]
+        },
+        {
+          "id": "v003",
+          "text": "wetback's",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "severe",
+              "category": "slur",
+              "contextual": false,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v004",
+          "text": "wetback’s",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "severe",
+              "category": "slur",
+              "contextual": false,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
             }
           ]
         }
@@ -7250,6 +7850,86 @@
               "source": "original-lexical-judgment"
             }
           ]
+        },
+        {
+          "id": "v007",
+          "text": "bollockin'",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v008",
+          "text": "bollockin’",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v009",
+          "text": "bollocksed",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v010",
+          "text": "bollocksing",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
         }
       ]
     },
@@ -7270,7 +7950,12 @@
               "tier": "mild",
               "category": "profanity",
               "contextual": true,
-              "exclusions": [],
+              "exclusions": [
+                "bloody bandage",
+                "bloody bandages",
+                "bloody wound",
+                "bloody wounds"
+              ],
               "source": "anu-australian-swearing"
             },
             {
@@ -7281,7 +7966,12 @@
               "tier": "mild",
               "category": "profanity",
               "contextual": true,
-              "exclusions": [],
+              "exclusions": [
+                "bloody bandage",
+                "bloody bandages",
+                "bloody wound",
+                "bloody wounds"
+              ],
               "source": "anu-australian-swearing"
             }
           ]
@@ -8338,6 +9028,46 @@
               "source": "original-lexical-judgment"
             }
           ]
+        },
+        {
+          "id": "v005",
+          "text": "asshat's",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "profanity",
+              "contextual": false,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v006",
+          "text": "asshat’s",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "profanity",
+              "contextual": false,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
         }
       ]
     },
@@ -9357,6 +10087,27 @@
               "source": "original-lexical-judgment"
             }
           ]
+        },
+        {
+          "id": "v004",
+          "text": "shit storm",
+          "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "profanity",
+              "contextual": false,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
         }
       ]
     },
@@ -9751,6 +10502,48 @@
         {
           "id": "v002",
           "text": "cuntbags",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "severe",
+              "category": "profanity",
+              "contextual": false,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v003",
+          "text": "cuntbag's",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "severe",
+              "category": "profanity",
+              "contextual": false,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v004",
+          "text": "cuntbag’s",
           "strategy": "whole",
           "target_token": null,
           "profiles": [
@@ -10300,6 +11093,26 @@
               "source": "original-lexical-judgment"
             }
           ]
+        },
+        {
+          "id": "v002",
+          "text": "gashed",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "contextual": true,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
         }
       ]
     },
@@ -10659,6 +11472,46 @@
               "source": "original-lexical-judgment"
             }
           ]
+        },
+        {
+          "id": "v002",
+          "text": "muffed",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "contextual": true,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v003",
+          "text": "muffing",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "contextual": true,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
         }
       ]
     },
@@ -10837,6 +11690,48 @@
               "source": "original-lexical-judgment"
             }
           ]
+        },
+        {
+          "id": "v003",
+          "text": "prickteasing",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "sexual-anatomical",
+              "contextual": false,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v004",
+          "text": "prickteasers",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "sexual-anatomical",
+              "contextual": false,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
         }
       ]
     },
@@ -10866,6 +11761,25 @@
           "id": "v002",
           "text": "god-awful",
           "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "strict"
+              ],
+              "tier": "mild",
+              "category": "deity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v003",
+          "text": "god awful",
+          "strategy": "phrase",
           "target_token": null,
           "profiles": [
             {
@@ -11071,6 +11985,25 @@
           "id": "v006",
           "text": "for chrissake",
           "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "deity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v007",
+          "text": "chrissakes",
+          "strategy": "whole",
           "target_token": null,
           "profiles": [
             {
@@ -11549,6 +12482,48 @@
               "source": "original-lexical-judgment"
             }
           ]
+        },
+        {
+          "id": "v003",
+          "text": "midget's",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v004",
+          "text": "midget’s",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
         }
       ]
     },
@@ -11626,6 +12601,48 @@
         {
           "id": "v002",
           "text": "lesbos",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v003",
+          "text": "lesbo's",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v004",
+          "text": "lesbo’s",
           "strategy": "whole",
           "target_token": null,
           "profiles": [
@@ -11847,6 +12864,48 @@
               "source": "original-lexical-judgment"
             }
           ]
+        },
+        {
+          "id": "v004",
+          "text": "fudgepacker's",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v005",
+          "text": "fudgepacker’s",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
         }
       ]
     },
@@ -11966,6 +13025,48 @@
         {
           "id": "v003",
           "text": "towel-head",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "severe",
+              "category": "slur",
+              "contextual": false,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v004",
+          "text": "towelhead's",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "severe",
+              "category": "slur",
+              "contextual": false,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v005",
+          "text": "towelhead’s",
           "strategy": "whole",
           "target_token": null,
           "profiles": [
@@ -12166,6 +13267,48 @@
               "source": "original-lexical-judgment"
             }
           ]
+        },
+        {
+          "id": "v004",
+          "text": "dago's",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": false,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v005",
+          "text": "dago’s",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": false,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
         }
       ]
     },
@@ -12196,6 +13339,48 @@
         {
           "id": "v002",
           "text": "polacks",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": false,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v003",
+          "text": "polack's",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": false,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v004",
+          "text": "polack’s",
           "strategy": "whole",
           "target_token": null,
           "profiles": [
@@ -12699,6 +13884,27 @@
               "source": "original-lexical-judgment"
             }
           ]
+        },
+        {
+          "id": "v004",
+          "text": "porch-monkeys",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "severe",
+              "category": "slur",
+              "contextual": false,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
         }
       ]
     },
@@ -12729,6 +13935,48 @@
         {
           "id": "v002",
           "text": "squaws",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "severe",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v003",
+          "text": "squaw's",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "severe",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v004",
+          "text": "squaw’s",
           "strategy": "whole",
           "target_token": null,
           "profiles": [
@@ -12793,6 +14041,48 @@
               "source": "original-lexical-judgment"
             }
           ]
+        },
+        {
+          "id": "v003",
+          "text": "honkey",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v004",
+          "text": "honkie",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
         }
       ]
     },
@@ -12815,8 +14105,35 @@
               "tier": "moderate",
               "category": "slur",
               "contextual": true,
-              "exclusions": [],
+              "exclusions": [
+                "cheese and crackers",
+                "crackers with cheese",
+                "saltine crackers",
+                "graham crackers",
+                "rice crackers",
+                "fire cracker"
+              ],
               "source": "original-lexical-judgment"
+            },
+            {
+              "scope": "us",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [
+                "cheese and crackers",
+                "crackers with cheese",
+                "saltine crackers",
+                "graham crackers",
+                "rice crackers",
+                "fire cracker"
+              ],
+              "source": "cambridge-cracker"
             }
           ]
         },
@@ -12836,8 +14153,35 @@
               "tier": "moderate",
               "category": "slur",
               "contextual": true,
-              "exclusions": [],
+              "exclusions": [
+                "cheese and crackers",
+                "crackers with cheese",
+                "saltine crackers",
+                "graham crackers",
+                "rice crackers",
+                "fire cracker"
+              ],
               "source": "original-lexical-judgment"
+            },
+            {
+              "scope": "us",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [
+                "cheese and crackers",
+                "crackers with cheese",
+                "saltine crackers",
+                "graham crackers",
+                "rice crackers",
+                "fire cracker"
+              ],
+              "source": "cambridge-cracker"
             }
           ]
         }
@@ -13112,6 +14456,48 @@
               "source": "original-lexical-judgment"
             }
           ]
+        },
+        {
+          "id": "v005",
+          "text": "gypo's",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v006",
+          "text": "gypo’s",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
         }
       ]
     },
@@ -13189,6 +14575,48 @@
         {
           "id": "v002",
           "text": "mongoloids",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "severe",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v003",
+          "text": "mongoloid's",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "severe",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v004",
+          "text": "mongoloid’s",
           "strategy": "whole",
           "target_token": null,
           "profiles": [
@@ -14049,6 +15477,48 @@
               "source": "cambridge-bellend"
             }
           ]
+        },
+        {
+          "id": "v005",
+          "text": "bellend's",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "profanity",
+              "contextual": false,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v006",
+          "text": "bellend’s",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "profanity",
+              "contextual": false,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
         }
       ]
     },
@@ -14382,7 +15852,12 @@
               "tier": "moderate",
               "category": "sexual-anatomical",
               "contextual": true,
-              "exclusions": [],
+              "exclusions": [
+                "shag rug",
+                "shag rugs",
+                "shag carpet",
+                "shag carpets"
+              ],
               "source": "original-lexical-judgment"
             },
             {
@@ -14394,7 +15869,12 @@
               "tier": "moderate",
               "category": "sexual-anatomical",
               "contextual": true,
-              "exclusions": [],
+              "exclusions": [
+                "shag rug",
+                "shag rugs",
+                "shag carpet",
+                "shag carpets"
+              ],
               "source": "original-lexical-judgment"
             }
           ]
@@ -14414,7 +15894,12 @@
               "tier": "moderate",
               "category": "sexual-anatomical",
               "contextual": true,
-              "exclusions": [],
+              "exclusions": [
+                "shag rug",
+                "shag rugs",
+                "shag carpet",
+                "shag carpets"
+              ],
               "source": "original-lexical-judgment"
             },
             {
@@ -14426,7 +15911,12 @@
               "tier": "moderate",
               "category": "sexual-anatomical",
               "contextual": true,
-              "exclusions": [],
+              "exclusions": [
+                "shag rug",
+                "shag rugs",
+                "shag carpet",
+                "shag carpets"
+              ],
               "source": "original-lexical-judgment"
             }
           ]
@@ -14446,7 +15936,12 @@
               "tier": "moderate",
               "category": "sexual-anatomical",
               "contextual": true,
-              "exclusions": [],
+              "exclusions": [
+                "shag rug",
+                "shag rugs",
+                "shag carpet",
+                "shag carpets"
+              ],
               "source": "original-lexical-judgment"
             },
             {
@@ -14458,7 +15953,12 @@
               "tier": "moderate",
               "category": "sexual-anatomical",
               "contextual": true,
-              "exclusions": [],
+              "exclusions": [
+                "shag rug",
+                "shag rugs",
+                "shag carpet",
+                "shag carpets"
+              ],
               "source": "original-lexical-judgment"
             }
           ]
@@ -14478,7 +15978,12 @@
               "tier": "moderate",
               "category": "sexual-anatomical",
               "contextual": true,
-              "exclusions": [],
+              "exclusions": [
+                "shag rug",
+                "shag rugs",
+                "shag carpet",
+                "shag carpets"
+              ],
               "source": "original-lexical-judgment"
             },
             {
@@ -14490,7 +15995,180 @@
               "tier": "moderate",
               "category": "sexual-anatomical",
               "contextual": true,
-              "exclusions": [],
+              "exclusions": [
+                "shag rug",
+                "shag rugs",
+                "shag carpet",
+                "shag carpets"
+              ],
+              "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v005",
+          "text": "shaggin'",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "contextual": true,
+              "exclusions": [
+                "shag rug",
+                "shag rugs",
+                "shag carpet",
+                "shag carpets"
+              ],
+              "source": "original-lexical-judgment"
+            },
+            {
+              "scope": "au-nz",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "contextual": true,
+              "exclusions": [
+                "shag rug",
+                "shag rugs",
+                "shag carpet",
+                "shag carpets"
+              ],
+              "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v006",
+          "text": "shaggin’",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "contextual": true,
+              "exclusions": [
+                "shag rug",
+                "shag rugs",
+                "shag carpet",
+                "shag carpets"
+              ],
+              "source": "original-lexical-judgment"
+            },
+            {
+              "scope": "au-nz",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "contextual": true,
+              "exclusions": [
+                "shag rug",
+                "shag rugs",
+                "shag carpet",
+                "shag carpets"
+              ],
+              "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v007",
+          "text": "shagger",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "contextual": true,
+              "exclusions": [
+                "shag rug",
+                "shag rugs",
+                "shag carpet",
+                "shag carpets"
+              ],
+              "source": "original-lexical-judgment"
+            },
+            {
+              "scope": "au-nz",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "contextual": true,
+              "exclusions": [
+                "shag rug",
+                "shag rugs",
+                "shag carpet",
+                "shag carpets"
+              ],
+              "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v008",
+          "text": "shaggers",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "contextual": true,
+              "exclusions": [
+                "shag rug",
+                "shag rugs",
+                "shag carpet",
+                "shag carpets"
+              ],
+              "source": "original-lexical-judgment"
+            },
+            {
+              "scope": "au-nz",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "contextual": true,
+              "exclusions": [
+                "shag rug",
+                "shag rugs",
+                "shag carpet",
+                "shag carpets"
+              ],
               "source": "original-lexical-judgment"
             }
           ]
@@ -14724,6 +16402,74 @@
               "source": "cambridge-wog"
             }
           ]
+        },
+        {
+          "id": "v003",
+          "text": "wog's",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "severe",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            },
+            {
+              "scope": "au-nz",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "severe",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v004",
+          "text": "wog’s",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "severe",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            },
+            {
+              "scope": "au-nz",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "severe",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
         }
       ]
     },
@@ -14819,6 +16565,54 @@
               "contextual": true,
               "exclusions": [],
               "source": "cambridge-abo"
+            }
+          ]
+        },
+        {
+          "id": "v003",
+          "text": "abo's",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "au-nz",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "severe",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [
+                "abo blood group",
+                "abo blood type"
+              ],
+              "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v004",
+          "text": "abo’s",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "au-nz",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "severe",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [
+                "abo blood group",
+                "abo blood type"
+              ],
+              "source": "original-lexical-judgment"
             }
           ]
         }
@@ -16127,6 +17921,27 @@
               "source": "original-lexical-judgment"
             }
           ]
+        },
+        {
+          "id": "v005",
+          "text": "cock up",
+          "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "profanity",
+              "contextual": false,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
         }
       ]
     },
@@ -17054,47 +18869,15 @@
               "tier": "moderate",
               "category": "sexual-anatomical",
               "contextual": true,
-              "exclusions": [],
-              "source": "original-lexical-judgment"
-            }
-          ]
-        },
-        {
-          "id": "v002",
-          "text": "ball's",
-          "strategy": "whole",
-          "target_token": null,
-          "profiles": [
-            {
-              "scope": "core",
-              "presets": [
-                "moderate",
-                "strict"
+              "exclusions": [
+                "tennis balls",
+                "golf balls",
+                "soccer balls",
+                "baseballs",
+                "basketballs",
+                "medicine balls",
+                "exercise balls"
               ],
-              "tier": "moderate",
-              "category": "sexual-anatomical",
-              "contextual": true,
-              "exclusions": [],
-              "source": "original-lexical-judgment"
-            }
-          ]
-        },
-        {
-          "id": "v003",
-          "text": "ball’s",
-          "strategy": "whole",
-          "target_token": null,
-          "profiles": [
-            {
-              "scope": "core",
-              "presets": [
-                "moderate",
-                "strict"
-              ],
-              "tier": "moderate",
-              "category": "sexual-anatomical",
-              "contextual": true,
-              "exclusions": [],
               "source": "original-lexical-judgment"
             }
           ]
@@ -17595,7 +19378,11 @@
               "tier": "strong",
               "category": "slur",
               "contextual": true,
-              "exclusions": [],
+              "exclusions": [
+                "fruitcake recipe",
+                "slice of fruitcake",
+                "fruitcake with tea"
+              ],
               "source": "original-lexical-judgment"
             }
           ]
@@ -17616,7 +19403,11 @@
               "tier": "strong",
               "category": "slur",
               "contextual": true,
-              "exclusions": [],
+              "exclusions": [
+                "fruitcake recipe",
+                "slice of fruitcake",
+                "fruitcake with tea"
+              ],
               "source": "original-lexical-judgment"
             }
           ]
@@ -17689,7 +19480,11 @@
               "tier": "strong",
               "category": "slur",
               "contextual": true,
-              "exclusions": [],
+              "exclusions": [
+                "gypsy moth",
+                "gypsy moths",
+                "gypsy jazz"
+              ],
               "source": "original-lexical-judgment"
             }
           ]
@@ -17710,7 +19505,11 @@
               "tier": "strong",
               "category": "slur",
               "contextual": true,
-              "exclusions": [],
+              "exclusions": [
+                "gypsy moth",
+                "gypsy moths",
+                "gypsy jazz"
+              ],
               "source": "original-lexical-judgment"
             }
           ]
@@ -17761,6 +19560,48 @@
               "source": "original-lexical-judgment"
             }
           ]
+        },
+        {
+          "id": "v003",
+          "text": "mick's",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v004",
+          "text": "mick’s",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
         }
       ]
     },
@@ -17791,6 +19632,48 @@
         {
           "id": "v002",
           "text": "paddies",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v003",
+          "text": "paddy's",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v004",
+          "text": "paddy’s",
           "strategy": "whole",
           "target_token": null,
           "profiles": [
@@ -17877,7 +19760,14 @@
               "tier": "strong",
               "category": "slur",
               "contextual": true,
-              "exclusions": [],
+              "exclusions": [
+                "garden spade",
+                "gardening spade",
+                "spade shovel",
+                "ace of spades",
+                "queen of spades",
+                "king of spades"
+              ],
               "source": "original-lexical-judgment"
             }
           ]
@@ -17898,7 +19788,14 @@
               "tier": "strong",
               "category": "slur",
               "contextual": true,
-              "exclusions": [],
+              "exclusions": [
+                "garden spade",
+                "gardening spade",
+                "spade shovel",
+                "ace of spades",
+                "queen of spades",
+                "king of spades"
+              ],
               "source": "original-lexical-judgment"
             }
           ]
@@ -18399,6 +20296,48 @@
               "source": "original-lexical-judgment"
             }
           ]
+        },
+        {
+          "id": "v005",
+          "text": "curry-muncher's",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "severe",
+              "category": "slur",
+              "contextual": false,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v006",
+          "text": "curry-muncher’s",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "severe",
+              "category": "slur",
+              "contextual": false,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
         }
       ]
     },
@@ -18534,6 +20473,44 @@
               "contextual": true,
               "exclusions": [],
               "source": "cambridge-feck"
+            }
+          ]
+        },
+        {
+          "id": "v003",
+          "text": "feckin'",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "strict"
+              ],
+              "tier": "mild",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v004",
+          "text": "feckin’",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "strict"
+              ],
+              "tier": "mild",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
             }
           ]
         }
@@ -18836,7 +20813,11 @@
               "contextual": true,
               "exclusions": [
                 "chug a beer",
-                "chug along"
+                "chug along",
+                "chug the drink",
+                "chug a drink",
+                "chug a glass",
+                "chug water"
               ],
               "source": "dchp-chug"
             }
@@ -18860,7 +20841,11 @@
               "contextual": true,
               "exclusions": [
                 "chug a beer",
-                "chug along"
+                "chug along",
+                "chug the drink",
+                "chug a drink",
+                "chug a glass",
+                "chug water"
               ],
               "source": "dchp-chug"
             }
@@ -19076,6 +21061,2435 @@
           ]
         }
       ]
+    },
+    {
+      "id": "e0242",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "bollockhead",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "profanity",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": false,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "bollockheads",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "profanity",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": false,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0243",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "fucknuckle",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "profanity",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": false,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "fucknuckles",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "profanity",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": false,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0244",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "cockknocker",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "profanity",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": false,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "cockknockers",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "profanity",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": false,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0245",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "shitweasel",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "profanity",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": false,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "shitweasels",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "profanity",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": false,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0246",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "twatwaffle",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "profanity",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": false,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "twatwaffles",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "profanity",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": false,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0247",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "cuntbucket",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "profanity",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": false,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "cuntbuckets",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "profanity",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": false,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0248",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "ladygarden",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "ladygardens",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v003",
+          "text": "ladygarden's",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v004",
+          "text": "ladygarden’s",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0249",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "todger",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "todgers",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0250",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "knob-end",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "knob-ends",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v003",
+          "text": "knob end",
+          "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0251",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "tallywhacker",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "tallywhackers",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0252",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "vajayjay",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "vajayjays",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0253",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "wedding tackle",
+          "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "wedding-tackle",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0254",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "ladybits",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "lady bits",
+          "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0255",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "hooters",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0256",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "lezzo",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "lezzos",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v003",
+          "text": "lezzo's",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v004",
+          "text": "lezzo’s",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v005",
+          "text": "lezzie",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v006",
+          "text": "lezzies",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v007",
+          "text": "lezzie's",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v008",
+          "text": "lezzie’s",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0257",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "window licker",
+          "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "window-licker",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v003",
+          "text": "windowlicker",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v004",
+          "text": "window lickers",
+          "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0258",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "bender",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "benders",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0259",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "nancy boy",
+          "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "nancy-boy",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v003",
+          "text": "nancy boys",
+          "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v004",
+          "text": "nancy-boys",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0260",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "spacker",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "spackers",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0261",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "ladyboy",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "ladyboys",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0262",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "bull dyke",
+          "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "bull-dyke",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v003",
+          "text": "bull dykes",
+          "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v004",
+          "text": "bull-dykes",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0263",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "fag hag",
+          "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "fag-hag",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v003",
+          "text": "fag hags",
+          "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v004",
+          "text": "fag-hags",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0264",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "greaser",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "greasers",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0265",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "limey",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "limeys",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0266",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "bohunk",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "bohunks",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0267",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "golliwog",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "golliwogs",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0268",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "rice eater",
+          "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "rice-eater",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v003",
+          "text": "rice eaters",
+          "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v004",
+          "text": "rice-eaters",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0269",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "frog eater",
+          "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "frog-eater",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v003",
+          "text": "frog eaters",
+          "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v004",
+          "text": "frog-eaters",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0270",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "moolie",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "moolies",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0271",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "sandnigger",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "severe",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "sandniggers",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "severe",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0272",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "nigger lover",
+          "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "severe",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "nigger-lover",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "severe",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v003",
+          "text": "nigger lovers",
+          "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "severe",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0273",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "camel fucker",
+          "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "severe",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "camel-fucker",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "severe",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v003",
+          "text": "camel fuckers",
+          "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "severe",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0274",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "slag",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "tier": "strong",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "cambridge-slag",
+              "exclusions": [
+                "blast furnace slag",
+                "steel slag",
+                "slag heap",
+                "slag heaps"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "slags",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "tier": "strong",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "cambridge-slag",
+              "exclusions": [
+                "blast furnace slag",
+                "steel slag",
+                "slag heap",
+                "slag heaps"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0275",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "piss-take",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "tier": "moderate",
+              "category": "profanity",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "contextual": false,
+              "source": "cambridge-piss-take",
+              "exclusions": []
+            },
+            {
+              "scope": "au-nz",
+              "tier": "moderate",
+              "category": "profanity",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "contextual": false,
+              "source": "cambridge-piss-take",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "piss take",
+          "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "tier": "moderate",
+              "category": "profanity",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "contextual": false,
+              "source": "cambridge-piss-take",
+              "exclusions": []
+            },
+            {
+              "scope": "au-nz",
+              "tier": "moderate",
+              "category": "profanity",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "contextual": false,
+              "source": "cambridge-piss-take",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v003",
+          "text": "piss-taking",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "tier": "moderate",
+              "category": "profanity",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "contextual": false,
+              "source": "cambridge-piss-take",
+              "exclusions": []
+            },
+            {
+              "scope": "au-nz",
+              "tier": "moderate",
+              "category": "profanity",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "contextual": false,
+              "source": "cambridge-piss-take",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v004",
+          "text": "piss taking",
+          "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "tier": "moderate",
+              "category": "profanity",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "contextual": false,
+              "source": "cambridge-piss-take",
+              "exclusions": []
+            },
+            {
+              "scope": "au-nz",
+              "tier": "moderate",
+              "category": "profanity",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "contextual": false,
+              "source": "cambridge-piss-take",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v005",
+          "text": "take the piss",
+          "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "tier": "moderate",
+              "category": "profanity",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "contextual": false,
+              "source": "cambridge-piss-take",
+              "exclusions": []
+            },
+            {
+              "scope": "au-nz",
+              "tier": "moderate",
+              "category": "profanity",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "contextual": false,
+              "source": "cambridge-piss-take",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v006",
+          "text": "taking the piss",
+          "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "tier": "moderate",
+              "category": "profanity",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "contextual": false,
+              "source": "cambridge-piss-take",
+              "exclusions": []
+            },
+            {
+              "scope": "au-nz",
+              "tier": "moderate",
+              "category": "profanity",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "contextual": false,
+              "source": "cambridge-piss-take",
+              "exclusions": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0276",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "mangia-cake",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "ca",
+              "tier": "moderate",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "dchp-mangia-cake",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "mangia cake",
+          "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "ca",
+              "tier": "moderate",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "dchp-mangia-cake",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v003",
+          "text": "mangiacake",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "ca",
+              "tier": "moderate",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "dchp-mangia-cake",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v004",
+          "text": "mangia-cakes",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "ca",
+              "tier": "moderate",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "dchp-mangia-cake",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v005",
+          "text": "mangiacakes",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "ca",
+              "tier": "moderate",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "dchp-mangia-cake",
+              "exclusions": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0277",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "get rooted",
+          "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "au-nz",
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "oxford-root",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "root rat",
+          "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "au-nz",
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "oxford-root",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v003",
+          "text": "root rats",
+          "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "au-nz",
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "oxford-root",
+              "exclusions": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0278",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "trailer trash",
+          "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "us",
+              "tier": "strong",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "cambridge-trailer-trash",
+              "exclusions": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0279",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "white trash",
+          "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "us",
+              "tier": "strong",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "npr-white-trash",
+              "exclusions": []
+            }
+          ]
+        }
+      ]
     }
   ],
   "retired_entry_ids": [
@@ -19086,5 +23500,13 @@
   },
   "variant_aliases": {
     "e0024/v001": "e0016/v002"
-  }
+  },
+  "retired_variant_ids": [
+    "e0001/v021",
+    "e0001/v022",
+    "e0015/v013",
+    "e0015/v014",
+    "e0207/v002",
+    "e0207/v003"
+  ]
 }

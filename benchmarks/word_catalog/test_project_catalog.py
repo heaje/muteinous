@@ -107,3 +107,21 @@ class ProjectCatalogTests(unittest.TestCase):
             self.assertTrue(ResearchMatcher(self.catalog, frozenset({region}), "strict").find(term))
             self.assertFalse(core.find(term))
         self.assertFalse(ResearchMatcher(self.catalog, frozenset({"ca"}), "strict").find("chug along"))
+
+    def test_retired_variant_ids_cannot_be_reused(self):
+        raw = json.loads(DATA.read_text(encoding="utf-8"))
+        raw["retired_variant_ids"].append("e0001/v001")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "bad.json"
+            path.write_text(json.dumps(raw), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "retired variant"):
+                load_project_catalog(path)
+
+    def test_specific_benign_contexts_and_researched_regions(self):
+        core = ResearchMatcher(self.catalog, frozenset(), "strict")
+        for text in ("blue tit", "cheese and crackers", "pray to God", "tennis balls"):
+            self.assertFalse(core.find(text), text)
+        self.assertTrue(core.find("God")[0].contextual)
+        for region, text in (("ca", "mangia-cake"), ("us", "trailer trash"),
+                             ("au-nz", "get rooted"), ("uk-ie", "slag")):
+            self.assertTrue(ResearchMatcher(self.catalog, frozenset({region}), "strict").find(text))
