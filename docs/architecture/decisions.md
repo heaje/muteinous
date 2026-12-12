@@ -1173,4 +1173,4 @@ Related amendments: [2026-12-11 word-catalog amendment](decisions-amendments-dec
 
 ## [Process rules](decisions-history.md#process-rules)
 
-## [2026-12-12 catalog policy amendment](decisions-amendments-december.md#amendment-2026-12-12-catalog-policy-and-staged-qualification-92)
+## [Amendment 2026-12-12: catalog policy and staged qualification (#92)](decisions-amendments-december.md#amendment-2026-12-12-catalog-policy-and-staged-qualification-92)
