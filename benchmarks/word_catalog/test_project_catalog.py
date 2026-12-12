@@ -79,3 +79,18 @@ class ProjectCatalogTests(unittest.TestCase):
         old = next(old for old, new in self.catalog.entry_aliases if new == base)
         disabled = ResearchMatcher(self.catalog, frozenset(), "strict", {old: False})
         self.assertFalse(disabled.find("what the hell"))
+
+    def test_additional_regional_profiles_and_contextual_exclusion(self):
+        for region, term, eid in (
+            ("uk-ie", "gobshite", "e0175"),
+            ("ca", "square head", "e0176"),
+            ("za", "moer", "e0177"),
+        ):
+            self.assertEqual(
+                ResearchMatcher(self.catalog, frozenset({region}), "strict").find(term)[0].entry_id,
+                eid,
+            )
+            self.assertFalse(ResearchMatcher(self.catalog, frozenset(), "strict").find(term))
+        self.assertTrue(ResearchMatcher(self.catalog, frozenset({"ca"}), "strict").find("square head")[0].contextual)
+        self.assertFalse(ResearchMatcher(self.catalog, frozenset({"za"}), "strict").find("moer koffie"))
+        self.assertFalse(ResearchMatcher(self.catalog, frozenset({"au-nz"}), "strict").find("ABO blood group"))

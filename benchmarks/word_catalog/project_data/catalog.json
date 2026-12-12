@@ -1,6 +1,6 @@
 {
   "catalog_id": "muteinous-english-research",
-  "version": "0.2.0-draft",
+  "version": "0.3.0-draft",
   "entries": [
     {
       "id": "e0001",
@@ -11440,8 +11440,11 @@
               "tier": "severe",
               "category": "slur",
               "contextual": true,
-              "exclusions": [],
-              "source": "original-lexical-judgment"
+              "exclusions": [
+                "abo blood group",
+                "abo blood type"
+              ],
+              "source": "cambridge-abo"
             }
           ]
         },
@@ -11462,7 +11465,7 @@
               "category": "slur",
               "contextual": true,
               "exclusions": [],
-              "source": "original-lexical-judgment"
+              "source": "cambridge-abo"
             }
           ]
         }
@@ -11742,6 +11745,167 @@
               "contextual": true,
               "exclusions": [],
               "source": "dsae-donder"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0175",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "gobshite",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "profanity",
+              "contextual": false,
+              "exclusions": [],
+              "source": "cambridge-gobshite"
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "gobshites",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "profanity",
+              "contextual": false,
+              "exclusions": [],
+              "source": "cambridge-gobshite"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0176",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "squarehead",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "ca",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "dchp-square-head"
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "squareheads",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "ca",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "dchp-square-head"
+            }
+          ]
+        },
+        {
+          "id": "v003",
+          "text": "square head",
+          "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "ca",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "dchp-square-head"
+            }
+          ]
+        },
+        {
+          "id": "v004",
+          "text": "square heads",
+          "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "ca",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "dchp-square-head"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0177",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "moer",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "za",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [
+                "moer koffie"
+              ],
+              "source": "dsae-moer"
             }
           ]
         }

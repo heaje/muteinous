@@ -85,3 +85,16 @@ Historical-only development run [48926748016](https://github.com/heaje/muteinous
 Targeted policy review preparation: [maintainer review draft](word-catalog-maintainer-review-draft.md). No new maintainer judgment is represented as approved; this is not independent test material.
 
 Combined development-only run [48926991317](https://github.com/heaje/muteinous/actions/runs/48926991317) at `1c99d1ecbe8950fce42c8d50cde91b5f45384dba`: 1,682 cases, unchanged catalog digest. Public-domain controls: 0 hits / 3,148 tokens in 77 paragraphs; 0/24 word/name controls (insufficient for word gate); 0/8 substring traps. Synthetic results unchanged. No formal gate result. The prior Windows CI failed only at Conventional Commits due to a nonconforming message on the public-domain-control commit. The two author-owned tip commits are consolidated with a compliant message, preserving content and these exact run references; the one-off measurement workflow is removed. Final exact-head CI must be checked.
+
+## Further development correction (0.3.0-draft)
+
+The prior 0.2.0-draft measurements above remain unchanged evidence. At `a16144bdbf4efd9444752051f4f91a58bf1eee5e`, required [CI 48927254994](https://github.com/heaje/muteinous/actions/runs/48927254994) passed after correcting historical regression-only labels and separating exact phrase target scoring from evidence coverage. Original fixtures remain unchanged; corrected negatives and uncertain cases are reported separately. The old label corrections are author judgments, not independent adjudication.
+
+Three new stable entries have provisional regional profiles; existing IDs and variants are retained. Individual lexical sources, not imported lists:
+
+- [Cambridge gobshite](https://dictionary.cambridge.org/dictionary/english/gobshite): offensive UK usage, provisionally UK/Ireland moderate; distribution and severity need further evidence.
+- [DCHP square head](https://dchp.arts.ubc.ca/entries/square%20head): derogatory Canadian sense; contextual because literal or other senses are possible. Distinctiveness and severity remain provisional.
+- [DSAE moer](https://www.dsae.co.za/entry/moer/e04825) and [moer koffie](https://www.dsae.co.za/entry/moer-koffie/e04827): contextual South African usage, with a specific benign coffee exclusion.
+- [Cambridge abo](https://dictionary.cambridge.org/dictionary/english/abo): existing Australian slur profile source supplemented, with specific benign blood-group contexts excluded.
+
+These are development decisions, not independently reviewed labels. The Canada cell is still sparse; no distinctive regional adequacy or qualification claim. No thresholds changed.
