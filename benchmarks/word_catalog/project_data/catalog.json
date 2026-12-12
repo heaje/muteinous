@@ -1,6 +1,6 @@
 {
   "catalog_id": "muteinous-english-research",
-  "version": "0.6.14-draft",
+  "version": "0.6.15-draft",
   "entries": [
     {
       "id": "e0001",
@@ -7972,6 +7972,90 @@
               "contextual": true,
               "exclusions": [],
               "source": "cambridge-jack-off"
+            }
+          ]
+        },
+        {
+          "id": "v004",
+          "text": "jack-off",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "us",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "sexual-anatomical",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-jack-off-noun"
+            }
+          ]
+        },
+        {
+          "id": "v005",
+          "text": "jackoff",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "us",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "sexual-anatomical",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-jack-off-noun"
+            }
+          ]
+        },
+        {
+          "id": "v006",
+          "text": "jackoffs",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "us",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "sexual-anatomical",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-jack-off-noun"
+            }
+          ]
+        },
+        {
+          "id": "v007",
+          "text": "jack-offs",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "us",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "sexual-anatomical",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-jack-off-noun"
             }
           ]
         }
@@ -26447,6 +26531,91 @@
               "contextual": true,
               "exclusions": [],
               "source": "lexical-review-newfie"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0299",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "toss off",
+          "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-toss-off"
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "tossed off",
+          "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-toss-off"
+            }
+          ]
+        },
+        {
+          "id": "v003",
+          "text": "tossing off",
+          "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-toss-off"
+            }
+          ]
+        },
+        {
+          "id": "v004",
+          "text": "tosses off",
+          "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-toss-off"
             }
           ]
         }

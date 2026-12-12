@@ -1384,6 +1384,25 @@
       ],
       "rights_status": "reference-only-no-import",
       "notes": "Evidence specifically supports the plural vulgar US anatomical sense, not singular hooter. British horn/nose senses are not intrinsically coarse. Retain the existing core profile pending broader regional review rather than infer exclusion outside the US from a single regional label. Route to context. Project-authored provisional classifications; no definitions or examples imported. Independent linguistic and regional review required."
+    },
+    "lexical-review-jack-off-noun": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.dictionary.com/browse/jackoff",
+        "https://ahdictionary.com/word/search.html?q=jack+off",
+        "https://www.collinsdictionary.com/us/dictionary/english/jack-off"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual noun and verb usage references support coarse American forms; dictionary.com records the solid noun spelling. Hyphenated spelling and regular noun plurals are project-authored morphological/orthographic variants. Preserve contextual routing and existing US scope; no imported definitions or examples."
+    },
+    "lexical-review-toss-off": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/toss-off",
+        "https://www.collinsdictionary.com/dictionary/english/toss-off"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "British coarse phrasal verb has ordinary non-objectionable meanings; preserve contextual routing. Regular contiguous verb inflections are project-authored. Separate lexical identity from the related insulting noun; do not infer a coarse label for every use of toss or the informal give-a-toss idiom."
     }
   }
 }

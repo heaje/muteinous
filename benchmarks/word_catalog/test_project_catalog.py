@@ -430,3 +430,22 @@ class ProjectCatalogTests(unittest.TestCase):
             self.assertEqual(text[hit.target_start:hit.target_end], target)
             self.assertTrue(hit.contextual)
             self.assertFalse(hit.conflict)
+
+    def test_researched_american_noun_and_uk_phrasal_verb(self):
+        core = ResearchMatcher(self.catalog, frozenset(), "strict")
+        us = ResearchMatcher(self.catalog, frozenset({"us"}), "strict")
+        uk = ResearchMatcher(self.catalog, frozenset({"uk-ie"}), "strict")
+        for word in ("jack-off", "jackoff", "jackoffs", "jack-offs"):
+            hits = us.find(word)
+            self.assertEqual([m.entry_id for m in hits], ["e0053"])
+            self.assertTrue(hits[0].contextual)
+            self.assertFalse(core.find(word))
+        for phrase in ("toss off", "tossed off", "tossing off", "tosses off"):
+            hits = uk.find(phrase)
+            self.assertEqual([m.entry_id for m in hits], ["e0299"])
+            self.assertEqual(phrase[hits[0].target_start:hits[0].target_end], phrase)
+            self.assertTrue(hits[0].contextual)
+            self.assertFalse(core.find(phrase))
+        self.assertFalse(uk.find("a coin toss"))
+        self.assertFalse(uk.find("give a toss"))
+        self.assertTrue(uk.find("She tossed off a quick note.")[0].contextual)
