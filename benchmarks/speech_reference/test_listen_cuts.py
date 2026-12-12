@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import io
 import json
 import tempfile
@@ -53,7 +54,7 @@ def fixture(root: Path, width: int = 2) -> tuple[Path, Path, Path, Path]:
                         "clip_id": "c0001",
                         "root": "A",
                         "source_relative_path": "a.wav",
-                        "source_sha256": "a" * 64,
+                        "source_sha256": hashlib.sha256((clips / "c0001.wav").read_bytes()).hexdigest(),
                         "duration_seconds": 1.0,
                         "sample_rate": 1000,
                         "channels": 2,

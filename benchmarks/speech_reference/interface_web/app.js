@@ -121,6 +121,9 @@ function recoverBackups() {
         dirty = true;
         changes++;
         storeBackup(current);
+        player.boundary = current.values.human_boundary ?? null;
+        player.update();
+        renderFields();
         if (await persist("draft", true)) {
           try { localStorage.removeItem(key); } catch {}
           player.boundary = current.values.human_boundary ?? null;

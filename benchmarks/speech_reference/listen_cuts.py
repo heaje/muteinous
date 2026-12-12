@@ -164,13 +164,55 @@ def _write_cut(
     return cut_start, cut_end, duration
 
 
+def _hypotheses(path: Path) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    with path.open(encoding="utf-8") as stream:
+        for line in stream:
+            if line.strip():
+                record = json.loads(line)
+                if not isinstance(record, dict):
+                    raise ValueError("invalid hypothesis record")
+                cid = record.get("clip_id")
+                if not isinstance(cid, str) or not re.fullmatch(r"c\d{4,}", cid):
+                    raise ValueError("invalid hypothesis clip")
+                if cid in result:
+                    raise ValueError("duplicate hypothesis clip")
+                result[cid] = record
+    return result
+
+
+def _sequence(words: list[dict[str, Any]]) -> str:
+    return hashlib.sha256(
+        json.dumps(
+            [tokens(str(word.get("word", ""))) for word in words],
+            ensure_ascii=False,
+        ).encode("utf-8")
+    ).hexdigest()
+
+
+def _valid_interval(word: dict[str, Any], duration: float) -> bool:
+    start, end = word.get("start"), word.get("end")
+    return (
+        all(
+            isinstance(t, (int, float)) and not isinstance(t, bool) and math.isfinite(t)
+            for t in (start, end)
+        )
+        and 0 <= start < end <= duration
+    )
+
+
 def prepare(args: argparse.Namespace) -> dict[str, Any]:
     output = args.out.resolve()
     clips_dir = args.clips_dir.resolve()
     if args.annotations is None:
         raise ValueError("--annotations is required")
-    if _inside(output, _REPO_ROOT) or _inside(output, clips_dir):
-        raise ValueError("output must resolve outside repository and clips")
+    protected = [_REPO_ROOT, clips_dir, args.annotations.resolve(), args.manifest.resolve(), args.hypotheses.resolve()]
+    paired_sources = getattr(args, "paired_hypotheses", None) or []
+    protected.extend(path.resolve() for path in paired_sources)
+    if getattr(args, "paired_with", None):
+        protected.append(args.paired_with.resolve())
+    if any(_inside(output, path) or _inside(path, output) for path in protected):
+        raise ValueError("output must be disjoint from the repository and inputs")
     if (output / "items.json").exists():
         raise ValueError("items.json already exists")
     judgments_dir = output / "judgments"
@@ -189,6 +231,8 @@ def prepare(args: argparse.Namespace) -> dict[str, Any]:
     manifest = load_manifest(args.manifest)
     dataset_id = hashlib.sha256(args.manifest.read_bytes()).hexdigest()
     paired_path = getattr(args, "paired_with", None)
+    if paired_path and paired_sources:
+        raise ValueError("choose paired selection or replay of an existing selection, not both")
     paired = load_items(paired_path) if paired_path else None
     if paired and (
         paired["schema"] != 2
@@ -203,15 +247,8 @@ def prepare(args: argparse.Namespace) -> dict[str, Any]:
     clips = manifest["clips"]
     if args.limit_clips is not None:
         clips = clips[: args.limit_clips]
-    hypotheses: dict[str, Any] = {}
-    with args.hypotheses.open(encoding="utf-8") as stream:
-        for line in stream:
-            if line.strip():
-                record = json.loads(line)
-                cid = record.get("clip_id")
-                if cid in hypotheses:
-                    raise ValueError("duplicate hypothesis clip")
-                hypotheses[cid] = record
+    hypotheses = _hypotheses(args.hypotheses)
+    counterparts = [_hypotheses(path) for path in paired_sources]
     rng = random.Random(args.seed)
     selected: list[dict[str, Any]] = []
     audio_by_clip: dict[str, tuple[bytes, bytes, int, int, int, int]] = {}
@@ -250,23 +287,31 @@ def prepare(args: argparse.Namespace) -> dict[str, Any]:
         if not isinstance(words, list):
             skipped["no hypothesis words"] += 1
             continue
-        sequence_id = hashlib.sha256(
-            json.dumps(
-                [tokens(str(word.get("word", ""))) for word in words],
-                ensure_ascii=False,
-            ).encode("utf-8")
-        ).hexdigest()
+        if any(not isinstance(word, dict) for word in words):
+            raise ValueError("invalid hypothesis word")
+        sequence_id = _sequence(words)
+        original_sha256 = hashlib.sha256(original).hexdigest()
+        comparison_words = []
+        for other in counterparts:
+            comparison = other.get(cid, {})
+            other_words = comparison.get("words")
+            if (
+                comparison.get("mode") != args.mode
+                or not isinstance(other_words, list)
+                or any(not isinstance(word, dict) for word in other_words)
+                or _sequence(other_words) != sequence_id
+            ):
+                break
+            comparison_words.append(other_words)
+        if len(comparison_words) != len(counterparts):
+            skipped["no equivalent comparison sequence"] += 1
+            continue
         choices = []
         for index, word in enumerate(words):
             start, end = word.get("start"), word.get("end")
-            if (
-                not isinstance(start, (int, float))
-                or isinstance(start, bool)
-                or not isinstance(end, (int, float))
-                or isinstance(end, bool)
-                or not math.isfinite(start)
-                or not math.isfinite(end)
-                or not 0 <= start < end <= duration
+            if not _valid_interval(word, duration) or any(
+                index >= len(other) or not _valid_interval(other[index], duration)
+                for other in comparison_words
             ):
                 continue
             if args.mode == "reference-aligned":
@@ -293,6 +338,7 @@ def prepare(args: argparse.Namespace) -> dict[str, Any]:
                 if (
                     counterpart is None
                     or counterpart["sequence_id"] != sequence_id
+                    or counterpart["original_sha256"] != original_sha256
                     or tokens(counterpart["word"]) != normalized
                 ):
                     continue
@@ -311,6 +357,7 @@ def prepare(args: argparse.Namespace) -> dict[str, Any]:
                     "word_index": index,
                     "word": text,
                     "sequence_id": sequence_id,
+                    "original_sha256": original_sha256,
                     "start": start,
                     "end": end,
                     "clip_duration": duration,
@@ -319,8 +366,10 @@ def prepare(args: argparse.Namespace) -> dict[str, Any]:
     if paired and len(selected) != len(requested):
         raise ValueError("paired targets unavailable or not equivalent")
     rng.shuffle(selected)
+    if output.exists() and any(output.iterdir()):
+        raise ValueError("use a new empty listening output directory")
     output.mkdir(parents=True, exist_ok=True)
-    (output / "audio").mkdir(exist_ok=True)
+    (output / "audio").mkdir()
     items = []
     for number, target in enumerate(selected, 1):
         item_id = f"i{number:04d}"
@@ -345,6 +394,10 @@ def prepare(args: argparse.Namespace) -> dict[str, Any]:
                 "word_index": target["word_index"],
                 "word": target["word"],
                 "sequence_id": target["sequence_id"],
+                "original_sha256": target["original_sha256"],
+                "cut_sha256": hashlib.sha256(
+                    (output / "audio" / f"{item_id}_cut.wav").read_bytes()
+                ).hexdigest(),
                 "start": target["start"],
                 "end": target["end"],
                 "cut_start": cut_start,
@@ -436,11 +489,12 @@ def load_items(directory: Path) -> dict[str, Any]:
             and item["end"] <= item["cut_end"] <= item["clip_duration"]
         ):
             raise ValueError("invalid listening interval")
-        if data["schema"] == 2 and (
-            not isinstance(item.get("sequence_id"), str)
-            or not re.fullmatch(r"[0-9a-f]{64}", item["sequence_id"])
-        ):
-            raise ValueError("invalid target identity")
+        if data["schema"] == 2:
+            for key in ("sequence_id", "original_sha256", "cut_sha256"):
+                if not isinstance(item.get(key), str) or not re.fullmatch(
+                    r"[0-9a-f]{64}", item[key]
+                ):
+                    raise ValueError("invalid target identity")
     return data
 
 
@@ -546,6 +600,8 @@ def summarize(args: argparse.Namespace) -> dict[str, Any]:
         "reference-aligned",
     }:
         raise ValueError("invalid items file")
+    if args.label == "held-out" and items_file["schema"] != 2:
+        raise ValueError("held-out summaries require current prepared-item identities")
     if items_file["schema"] == 2:
         items_file = load_items(args.items_dir)
     run_id = items_file.get("run_id")
@@ -687,6 +743,7 @@ def main(argv: list[str] | None = None) -> int:
     prep.add_argument("--min-letters", type=int, default=3)
     prep.add_argument("--limit-clips", type=int)
     prep.add_argument("--paired-with", type=Path)
+    prep.add_argument("--paired-hypotheses", type=Path, action="append")
     summary = commands.add_parser("summarize")
     summary.add_argument("--items-dir", required=True, type=Path)
     summary.add_argument("--judgments-dir", type=Path)

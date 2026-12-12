@@ -95,7 +95,10 @@ export class Player {
       this.update();
     };
     $("boundary-use").onclick = () => {
-      if (this.selection && this.editable) this.changeBoundary({...this.selection});
+      if (this.selection && this.editable) {
+        this.initialBoundary = {...this.selection};
+        this.changeBoundary({...this.selection});
+      }
     };
     $("boundary-play").onclick = () => {
       if (this.boundary) {
@@ -106,11 +109,14 @@ export class Player {
     $("boundary-reset").onclick = () => {
       if (this.boundary && this.editable) {
         this.selection = null;
-        this.changeBoundary(null);
+        this.changeBoundary(this.initialBoundary ? {...this.initialBoundary} : null);
       }
     };
     $("boundary-remove").onclick = () => {
-      if (this.editable) this.changeBoundary(null);
+      if (this.editable) {
+        this.initialBoundary = null;
+        this.changeBoundary(null);
+      }
     };
     this.canvas.onpointerdown = event => this.pointerDown(event);
     this.canvas.onpointermove = event => this.pointerMove(event);
@@ -157,6 +163,7 @@ export class Player {
     this.start = 0; this.end = duration;
     this.selection = null;
     this.boundary = boundary ? {...boundary} : null;
+    this.initialBoundary = boundary ? {...boundary} : null;
     this.boundaryVisible = false;
     this.drag = null;
     this.data = [];

@@ -26,11 +26,10 @@ run must contain `items.json` and `audio/`. Configure only separately authorized
 already prepared inputs. Annotation-only and single-run listening configurations
 are supported. Different modes use separate listening sessions.
 
-To prepare paired listening runs, first prepare cuts using the harness README.
+To prepare paired listening runs, first prepare cuts using the harness README; add repeated `--paired-hypotheses` paths for the other candidate runs to restrict initial selection to the intersection of equivalent sequences with valid target intervals.
 Prepare the second run using its own hypotheses, same dataset/mode and
 minimum-letter setting, and `--paired-with C:/private-evaluation/cuts-a`.
-Preparation refuses if selected occurrences are unavailable or normalized
-sequences/targets differ. This conservative rule may refuse a comparison when
+Preparation refuses if selected occurrences are unavailable, original audio differs, or normalized sequences/targets differ. This conservative rule may refuse a comparison when
 recognition differs; resolve target-equivalence under #104/#120 before making
 paired claims. The minimum is three letters in either mode; digits and
 punctuation do not count. #124 owns margin policy.
@@ -90,8 +89,7 @@ For the first configured annotation session, pass
 to the runner and scorer. Historical schema 1 records remain readable by
 the scorer/runner and old schema 1 judgments by the summarizer. They are
 not automatically imported or overwritten by a new interface session.
-Single-run legacy listening requires a complete valid manifest satisfying
-the minimum letters; mixed runs require schema 2 identity and paired targets.
+Single-run legacy listening requires a complete valid manifest satisfying the minimum letters; mixed runs and held-out summaries require schema 2 identity and paired targets where applicable. Current copied audio is checked against content fingerprints on access. Historical schema 1 pilot summary remains supported; no historical records are rewritten.
 
 The second configured session routes judgments by original run order.
 Summarize each separately, for example:

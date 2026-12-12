@@ -17,6 +17,8 @@ from pathlib import Path
 from interface_state import Conflict, Sessions, preflight
 from interface import Server
 from listen_cuts import prepare, summarize
+from schema import load_manifest
+from score import score
 from test_listen_cuts import fixture
 
 
@@ -50,6 +52,28 @@ class SessionTests(unittest.TestCase):
                 "revision": view["revision"], "status": "complete", "values": values,
             })
             self.assertEqual(session.status(0)["status"], "complete")
+            hypothesis = {
+                "schema": 1, "clip_id": "c0001", "mode": "asr",
+                "assessment_kind": "speech-recognized", "transcript": "Hello",
+                "words": [{"word": "Hello", "start": 0.1, "end": 0.2}],
+                "bounded_output": False, "duration_seconds": 1.0,
+                "recognition_seconds": 0.1, "alignment_seconds": 0.1,
+                "elapsed_seconds": 0.2,
+            }
+            hypotheses = root / "hypotheses.jsonl"
+            hypotheses.write_text(json.dumps(hypothesis) + "\n", encoding="utf-8")
+            def aggregate():
+                return score(
+                    load_manifest(dataset / "manifest.json"),
+                    state / "session-1" / "annotations",
+                    hypotheses, "pilot", "synthetic",
+                )
+            result = aggregate()
+            self.assertEqual(result["counts"]["complete_annotations"], 1)
+            strata = result["metrics"]["strata"]
+            self.assertEqual(strata["unknown-speaker"]["n_clips"], 1)
+            self.assertEqual(strata["unknown-overlap"]["n_clips"], 1)
+            self.assertNotIn("clean-single-speaker", strata)
             with self.assertRaises(Conflict):
                 session.save(0, {
                     "revision": "", "status": "draft", "values": values,
@@ -63,6 +87,9 @@ class SessionTests(unittest.TestCase):
             record, _ = reopened.record(0)
             self.assertEqual(record["status"], "draft")
             self.assertEqual(reopened.cursor(), 0)
+            result = aggregate()
+            self.assertEqual(result["counts"]["complete_annotations"], 0)
+            self.assertEqual(result["counts"]["draft_annotations"], 1)
 
     def test_startup_boundaries_and_http(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
@@ -125,6 +152,12 @@ class SessionTests(unittest.TestCase):
                         urllib.request.urlopen(origin + "/api/session/0/audio/999/original")
                     with urllib.request.urlopen(origin + "/api/session/0/wave/0?bins=10") as response:
                         self.assertEqual(len(json.load(response)), 10)
+                    source = dataset / "clips" / "c0001.wav"
+                    source.write_bytes(source.read_bytes() + b"changed")
+                    with self.assertRaises(urllib.error.HTTPError) as caught:
+                        urllib.request.urlopen(audio)
+                    self.assertEqual(caught.exception.code, 400)
+                    caught.exception.close()
                 finally:
                     server.shutdown()
                     worker.join()

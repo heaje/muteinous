@@ -24,7 +24,8 @@ class Conflict(ValueError):
 
 
 def digest(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
 def timestamp() -> str:
@@ -63,7 +64,7 @@ def publish(path: Path, record: dict[str, Any]) -> None:
 
 def _pair_keys(data: dict[str, Any]) -> set[tuple[Any, ...]]:
     return {
-        (item["clip_id"], item["word_index"], item["sequence_id"], tuple(tokens(item["word"])))
+        (item["clip_id"], item["word_index"], item["sequence_id"], item["original_sha256"], tuple(tokens(item["word"])))
         for item in data["items"]
     }
 
@@ -151,6 +152,7 @@ class Session:
                 random.Random(seed).shuffle(queue)
             publish(queue_file, {"identity": identity, "queue": queue})
         self.queue = queue
+        self.audio_fingerprints: dict[Path, tuple[int, int, str]] = {}
         self.cursor_file = child(directory, "cursor.json")
         # Validate all existing state before allowing any editing.
         for item in range(len(queue)):
@@ -175,11 +177,23 @@ class Session:
         run, item = self.item(index)
         source = self.sources[run]
         if self.kind == "annotation" and variant == "original":
-            return child(source, "clips", item["clip_id"] + ".wav")
-        if self.kind == "listening" and variant in ("original", "censored"):
+            path = child(source, "clips", item["clip_id"] + ".wav")
+            expected = item["source_sha256"].lower()
+        elif self.kind == "listening" and variant in ("original", "censored"):
             suffix = "_orig.wav" if variant == "original" else "_cut.wav"
-            return child(source, "audio", item["item_id"] + suffix)
-        raise ValueError("invalid audio variant")
+            path = child(source, "audio", item["item_id"] + suffix)
+            expected = item.get("original_sha256" if variant == "original" else "cut_sha256")
+        else:
+            raise ValueError("invalid audio variant")
+        if expected is not None:
+            info = path.stat()
+            cached = self.audio_fingerprints.get(path)
+            signature = (info.st_size, info.st_mtime_ns, expected)
+            if cached != signature:
+                if digest(path) != expected:
+                    raise ValueError("audio no longer matches its prepared identity")
+                self.audio_fingerprints[path] = signature
+        return path
 
     def duration(self, index: int) -> float:
         _, item = self.item(index)
