@@ -1,6 +1,6 @@
 {
   "catalog_id": "muteinous-english-research",
-  "version": "0.6.0-draft",
+  "version": "0.6.1-draft",
   "entries": [
     {
       "id": "e0001",
@@ -8175,7 +8175,7 @@
               "source": "cambridge-bloody-usage"
             }
           ],
-          "target_token": null
+          "target_token": 0
         },
         {
           "id": "v003",

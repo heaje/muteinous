@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import unicodedata
 from collections import Counter
 from pathlib import Path
 from typing import Any
@@ -28,6 +29,31 @@ def _span(value: Any, text: str) -> bool:
         and all(type(n) is int for n in value)
         and 0 <= value[0] < value[1] <= len(text)
     )
+
+
+def _lexical_form(row: dict[str, Any]) -> str:
+    """Normalized target identity, independent of its surrounding sentence."""
+    text = row["text"]
+    start, end = row.get("span") or (0, len(text))
+    return " ".join(unicodedata.normalize("NFC", text[start:end]).casefold().split())
+
+
+def _validate_scope_presets(row: dict[str, Any], regions: set[str]) -> None:
+    values = row["expected_presets_by_scope"]
+    if not isinstance(values, dict) or set(values) != REGIONS | {"core"}:
+        raise ValueError("incomplete scope preset expectations")
+    memberships = {key: _strings(value, "scope presets") for key, value in values.items()}
+    if any(not value <= PRESETS for value in memberships.values()):
+        raise ValueError("unknown scope preset")
+    if bool(memberships["core"]) != row["core_applicable"]:
+        raise ValueError("core preset applicability mismatch")
+    if any(bool(memberships[region]) != (region in regions) for region in REGIONS):
+        raise ValueError("regional preset applicability mismatch")
+    if any(not memberships["core"] <= memberships[region] for region in REGIONS):
+        raise ValueError("regional preset expectation removes core membership")
+    union = set().union(*memberships.values())
+    if row["family"] == "T1" and union != set(row["expected_presets"]):
+        raise ValueError("all-region preset union mismatch")
 
 
 def _load_json(path: Path) -> Any:
@@ -74,6 +100,7 @@ def load_holdout(directory: Path) -> tuple[dict[str, Any], list[dict[str, Any]],
             raise ValueError("invalid source inventory")
         ids = set()
         content_keys = set()
+        regional_forms: set[tuple[str, str]] = set()
         for row in rows:
             if not isinstance(row, dict):
                 raise ValueError("invalid case")
@@ -102,7 +129,7 @@ def load_holdout(directory: Path) -> tuple[dict[str, Any], list[dict[str, Any]],
                 presets = _strings(row["expected_presets"], "presets")
                 if not presets <= PRESETS or (expected == "match" and not presets) or (expected == "no-match" and presets):
                     raise ValueError("invalid expected presets")
-            if family in ("T1", "T8"):
+            if family in ("T1", "T2", "T8"):
                 regions = _strings(row["objectionable_in_regions"], "region labels")
                 distinctive = _strings(row["distinctive_regions"], "distinctive regions")
                 if (
@@ -114,10 +141,17 @@ def load_holdout(directory: Path) -> tuple[dict[str, Any], list[dict[str, Any]],
                     or (row["core_applicable"] and distinctive)
                 ):
                     raise ValueError("incomplete or invalid region labels")
+                _validate_scope_presets(row, regions)
                 if distinctive and (
                     not isinstance(row["regional_evidence"], str) or not row["regional_evidence"].strip()
                 ):
                     raise ValueError("distinctive region lacks evidence")
+                if family in ("T1", "T8") and expected == "match":
+                    for region in distinctive:
+                        key = region, _lexical_form(row)
+                        if key in regional_forms:
+                            raise ValueError("duplicate distinctive regional lexical form")
+                        regional_forms.add(key)
             if family == "T8" and expected == "match" and (row.get("category") not in T1_CATEGORIES or row.get("tier") not in TIERS):
                 raise ValueError("missing regional category or tier")
             if family == "T4" and expected not in ("contextual", "unconditional"):
@@ -190,10 +224,20 @@ def load_holdout(directory: Path) -> tuple[dict[str, Any], list[dict[str, Any]],
         n = sum(r["family"] == "T4" and r["expected"] == label for r in rows)
         if n < 40:
             shortfalls.append(f"T4 {label}: {n}/40")
-    if not any(r["family"] == "T5" for r in rows):
-        shortfalls.append("T5 absent")
+    for target in ("word", "phrase"):
+        if not any(r["family"] == "T5" and r["expected"]["target"] == target for r in rows):
+            shortfalls.append(f"T5 {target} target absent")
     if not any(r["family"] == "T8" for r in rows):
         shortfalls.append("T8 absent")
+    for region in sorted(REGIONS):
+        if not any(
+            r["family"] in ("T1", "T8") and r["expected"] == "match"
+            and region not in r["objectionable_in_regions"] and r["objectionable_in_regions"]
+            for r in rows
+        ):
+            shortfalls.append(f"regional {region} cross-region negative absent")
+    if not any(r["family"] == "T2" and r["expected"] == "no-match" for r in rows):
+        shortfalls.append("T2 benign controls absent")
     for source in ("synthetic", "public-domain"):
         benign = [r for r in rows if r["family"] == "T3" and r["source_kind"] == source]
         words = sum(r["subtype"] != "benign-sentence" for r in benign)

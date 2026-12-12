@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from project_catalog import load_project_catalog
 from project_evaluate import DEFAULT_CATALOG, _claim, formal
-from project_holdout import load_holdout
+from project_holdout import load_holdout, _lexical_form, _validate_scope_presets
 from project_score import _authorize_claimed_execution, evaluate
 
 
@@ -53,6 +53,40 @@ class ProjectRunnerTests(unittest.TestCase):
         self.assertEqual(result["core_activation"], {"correct": 2, "n": 2})
         cell = result["regional_category_tier_cells"]["uk-ie"]["profanity-mild:moderate"]
         self.assertEqual((cell["hits"], cell["n"], cell["rate"]), (1, 1, None))
+
+    def test_scope_preset_reports_distinguish_core_regional_and_variant_cases(self):
+        catalog = load_project_catalog(DEFAULT_CATALOG)
+        membership = {scope: [] for scope in ("core", "us", "ca", "uk-ie", "au-nz", "za")}
+        membership["uk-ie"] = ["moderate", "strict"]
+        row = {
+            "id": "regional-variant", "family": "T2", "text": "bollocks",
+            "expected": "match", "region_labels_complete": True,
+            "objectionable_in_regions": ["uk-ie"], "distinctive_regions": ["uk-ie"],
+            "core_applicable": False, "expected_presets_by_scope": membership,
+        }
+        result = evaluate(catalog, [row])
+        self.assertEqual(result["scope_presets"]["uk-ie"]["strict"], {"correct": 1, "n": 1})
+        self.assertEqual(result["scope_presets"]["uk-ie"]["light"], {"correct": 1, "n": 1})
+        self.assertEqual(result["scope_presets"]["core"]["strict"], {"correct": 1, "n": 1})
+        self.assertEqual(result["scope_variants"]["uk-ie"]["hits"], 1)
+        self.assertEqual(result["scope_variants"]["core"]["n"], 0)
+        _validate_scope_presets(row, {"uk-ie"})
+        with self.assertRaisesRegex(ValueError, "applicability mismatch"):
+            _validate_scope_presets(row, {"ca"})
+
+    def test_normalized_lexical_form_not_sentence_identity(self):
+        self.assertEqual(_lexical_form({"text": "a Café", "span": [2, 6]}),
+                         _lexical_form({"text": "CAFE\u0301 is open", "span": [0, 5]}))
+
+    def test_scope_union_cannot_remove_core_membership(self):
+        membership = {scope: ["strict"] for scope in ("core", "us", "ca", "uk-ie", "au-nz", "za")}
+        row = {"family": "T1", "core_applicable": True, "expected_presets": ["strict"],
+               "expected_presets_by_scope": membership}
+        regions = {"us", "ca", "uk-ie", "au-nz", "za"}
+        _validate_scope_presets(row, regions)
+        membership["ca"] = ["moderate"]
+        with self.assertRaisesRegex(ValueError, "removes core"):
+            _validate_scope_presets(row, regions)
 
     def test_partial_negative_span_is_not_a_correct_rejection(self):
         catalog = load_project_catalog(DEFAULT_CATALOG)

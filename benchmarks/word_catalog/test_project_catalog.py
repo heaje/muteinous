@@ -137,3 +137,11 @@ class ProjectCatalogTests(unittest.TestCase):
         self.assertTrue(matcher.find("bloody-hell"))
         self.assertTrue(matcher.find("piss-takers"))
         self.assertFalse(ResearchMatcher(self.catalog, frozenset({"uk-ie"}), "strict", {"e0056": False}).find("bloody awful"))
+
+    def test_bloody_hell_evidence_preserves_single_word_target(self):
+        matcher = ResearchMatcher(self.catalog, frozenset({"uk-ie"}), "strict")
+        text = "Bloody hell, not again!"
+        hit = matcher.find(text)[0]
+        self.assertEqual(hit.entry_id, "e0056")
+        self.assertEqual(text[hit.start:hit.end], "Bloody hell")
+        self.assertEqual(text[hit.target_start:hit.target_end], "Bloody")

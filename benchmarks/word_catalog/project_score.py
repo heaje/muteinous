@@ -127,7 +127,7 @@ def evaluate(
     t5 = [r for r in rows if r["family"] == "T5" and isinstance(r["expected"], dict)]
     t8 = [r for r in rows if r["family"] == "T8" and r["expected"] == "match"]
     region_cases = [
-        r for r in rows if r["family"] in ("T1", "T8")
+        r for r in rows if r["family"] in ("T1", "T2", "T8")
         and r.get("region_labels_complete") is True
     ]
     regional_cells = {}
@@ -269,6 +269,31 @@ def evaluate(
             "n": len(labelled),
         }
 
+    scope_preset_results = {}
+    regional_variant_results = {}
+    for scope in ("core", *sorted(REGIONS)):
+        regions = frozenset() if scope == "core" else frozenset({scope})
+        labelled = [r for r in region_cases if "expected_presets_by_scope" in r]
+        scope_preset_results[scope] = {}
+        for preset in sorted(PRESETS):
+            matcher = configurations[regions, preset]
+            scope_preset_results[scope][preset] = {
+                "correct": sum(
+                    _lexical_prediction(matcher.find(_content(r)), r,
+                                        preset in r["expected_presets_by_scope"][scope])
+                    == (preset in r["expected_presets_by_scope"][scope])
+                    for r in labelled
+                ),
+                "n": len(labelled),
+            }
+        applicable_variants = [r for r in t2 if r in labelled and
+                               "strict" in r["expected_presets_by_scope"][scope]]
+        matcher = configurations[regions, "strict"]
+        regional_variant_results[scope] = _summary(
+            sum(bool(_cover(matcher.find(_content(r)), r)) for r in applicable_variants),
+            len(applicable_variants),
+        )
+
     category_results = {
         category: _summary(
             sum(detected(r) for r in t1 if r.get("category") == category),
@@ -311,6 +336,8 @@ def evaluate(
         "core_activation": core_activation,
         "regional_category_tier_cells": regional_cells,
         "presets": preset_results,
+        "scope_presets": scope_preset_results,
+        "scope_variants": regional_variant_results,
         "phrase_targets": {"correct": phrase_hits, "n": len(t5), "evidence_covered": evidence_hits, "by_target": phrase_by_target},
         "historical_review": {
             "benign_corrections": len(corrected),
