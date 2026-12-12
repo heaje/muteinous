@@ -1,6 +1,6 @@
 {
   "catalog_id": "muteinous-english-research",
-  "version": "0.6.17-draft",
+  "version": "0.6.18-draft",
   "entries": [
     {
       "id": "e0001",
@@ -2454,7 +2454,7 @@
           "id": "v007",
           "text": "piss off",
           "strategy": "phrase",
-          "target_token": null,
+          "target_token": 0,
           "profiles": [
             {
               "scope": "core",
@@ -2466,7 +2466,7 @@
               "category": "crude",
               "contextual": true,
               "exclusions": [],
-              "source": "original-lexical-judgment"
+              "source": "lexical-review-piss-off-target"
             }
           ]
         },
@@ -2474,7 +2474,7 @@
           "id": "v008",
           "text": "pissed off",
           "strategy": "phrase",
-          "target_token": null,
+          "target_token": 0,
           "profiles": [
             {
               "scope": "core",
@@ -2486,7 +2486,7 @@
               "category": "crude",
               "contextual": true,
               "exclusions": [],
-              "source": "original-lexical-judgment"
+              "source": "lexical-review-piss-off-target"
             }
           ]
         },
@@ -2494,7 +2494,7 @@
           "id": "v009",
           "text": "pissed-off",
           "strategy": "whole",
-          "target_token": null,
+          "target_token": 0,
           "profiles": [
             {
               "scope": "core",
@@ -2506,7 +2506,7 @@
               "category": "crude",
               "contextual": true,
               "exclusions": [],
-              "source": "original-lexical-judgment"
+              "source": "lexical-review-piss-off-target"
             }
           ]
         },
@@ -2514,7 +2514,7 @@
           "id": "v010",
           "text": "piss-off",
           "strategy": "whole",
-          "target_token": null,
+          "target_token": 0,
           "profiles": [
             {
               "scope": "core",
@@ -2526,7 +2526,7 @@
               "category": "crude",
               "contextual": true,
               "exclusions": [],
-              "source": "original-lexical-judgment"
+              "source": "lexical-review-piss-off-target"
             }
           ]
         },
@@ -2554,7 +2554,7 @@
           "id": "v012",
           "text": "pissing off",
           "strategy": "phrase",
-          "target_token": null,
+          "target_token": 0,
           "profiles": [
             {
               "scope": "core",
@@ -2566,7 +2566,7 @@
               "category": "crude",
               "contextual": true,
               "exclusions": [],
-              "source": "original-lexical-judgment"
+              "source": "lexical-review-piss-off-target"
             }
           ]
         },
@@ -2574,7 +2574,7 @@
           "id": "v013",
           "text": "pisses off",
           "strategy": "phrase",
-          "target_token": null,
+          "target_token": 0,
           "profiles": [
             {
               "scope": "core",
@@ -2586,7 +2586,7 @@
               "category": "crude",
               "contextual": true,
               "exclusions": [],
-              "source": "original-lexical-judgment"
+              "source": "lexical-review-piss-off-target"
             }
           ]
         },
@@ -8371,10 +8371,10 @@
               "category": "profanity",
               "contextual": true,
               "exclusions": [],
-              "source": "original-lexical-judgment"
+              "source": "lexical-review-bollocks-up-target"
             }
           ],
-          "target_token": null
+          "target_token": 0
         },
         {
           "id": "v012",
@@ -8391,10 +8391,10 @@
               "category": "profanity",
               "contextual": true,
               "exclusions": [],
-              "source": "original-lexical-judgment"
+              "source": "lexical-review-bollocks-up-target"
             }
           ],
-          "target_token": null
+          "target_token": 0
         },
         {
           "id": "v013",
@@ -10486,7 +10486,7 @@
           "id": "v001",
           "text": "fuck off",
           "strategy": "phrase",
-          "target_token": null,
+          "target_token": 0,
           "profiles": [
             {
               "scope": "core",
@@ -10499,7 +10499,7 @@
               "category": "profanity",
               "contextual": false,
               "exclusions": [],
-              "source": "original-lexical-judgment"
+              "source": "lexical-review-fuck-off-target"
             }
           ]
         },
@@ -10507,7 +10507,7 @@
           "id": "v002",
           "text": "fuck-off",
           "strategy": "whole",
-          "target_token": null,
+          "target_token": 0,
           "profiles": [
             {
               "scope": "core",
@@ -10520,7 +10520,7 @@
               "category": "profanity",
               "contextual": false,
               "exclusions": [],
-              "source": "original-lexical-judgment"
+              "source": "lexical-review-fuck-off-target"
             }
           ]
         },
@@ -10528,7 +10528,7 @@
           "id": "v003",
           "text": "fucked off",
           "strategy": "phrase",
-          "target_token": null,
+          "target_token": 0,
           "profiles": [
             {
               "scope": "core",
@@ -10541,7 +10541,7 @@
               "category": "profanity",
               "contextual": false,
               "exclusions": [],
-              "source": "original-lexical-judgment"
+              "source": "lexical-review-fuck-off-target"
             }
           ]
         },
@@ -10549,7 +10549,7 @@
           "id": "v004",
           "text": "fucking off",
           "strategy": "phrase",
-          "target_token": null,
+          "target_token": 0,
           "profiles": [
             {
               "scope": "core",
@@ -10562,7 +10562,7 @@
               "category": "profanity",
               "contextual": false,
               "exclusions": [],
-              "source": "original-lexical-judgment"
+              "source": "lexical-review-fuck-off-target"
             }
           ]
         }
@@ -16467,7 +16467,7 @@
           "id": "v004",
           "text": "sod off",
           "strategy": "phrase",
-          "target_token": null,
+          "target_token": 0,
           "profiles": [
             {
               "scope": "uk-ie",
@@ -16479,7 +16479,7 @@
               "category": "profanity",
               "contextual": true,
               "exclusions": [],
-              "source": "cambridge-sod"
+              "source": "lexical-review-sod-off-target"
             }
           ]
         },
@@ -16487,7 +16487,7 @@
           "id": "v005",
           "text": "sod-off",
           "strategy": "whole",
-          "target_token": null,
+          "target_token": 0,
           "profiles": [
             {
               "scope": "uk-ie",
@@ -16499,7 +16499,7 @@
               "category": "profanity",
               "contextual": true,
               "exclusions": [],
-              "source": "cambridge-sod"
+              "source": "lexical-review-sod-off-target"
             }
           ]
         },
@@ -17470,11 +17470,11 @@
                 "moderate",
                 "strict"
               ],
-              "tier": "strong",
+              "tier": "moderate",
               "category": "sexual-anatomical",
               "contextual": true,
               "exclusions": [],
-              "source": "original-lexical-judgment"
+              "source": "lexical-review-minge-uk"
             }
           ]
         },
@@ -17491,11 +17491,11 @@
                 "moderate",
                 "strict"
               ],
-              "tier": "strong",
+              "tier": "moderate",
               "category": "sexual-anatomical",
               "contextual": true,
               "exclusions": [],
-              "source": "original-lexical-judgment"
+              "source": "lexical-review-minge-uk"
             }
           ]
         }
@@ -19127,9 +19127,9 @@
               ],
               "tier": "strong",
               "category": "profanity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
-              "source": "original-lexical-judgment"
+              "source": "lexical-review-cockup-ambiguity"
             }
           ]
         },
@@ -19148,9 +19148,9 @@
               ],
               "tier": "strong",
               "category": "profanity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
-              "source": "original-lexical-judgment"
+              "source": "lexical-review-cockup-ambiguity"
             }
           ]
         },
@@ -19169,9 +19169,9 @@
               ],
               "tier": "strong",
               "category": "profanity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
-              "source": "original-lexical-judgment"
+              "source": "lexical-review-cockup-ambiguity"
             }
           ]
         },
@@ -19190,9 +19190,9 @@
               ],
               "tier": "strong",
               "category": "profanity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
-              "source": "original-lexical-judgment"
+              "source": "lexical-review-cockup-ambiguity"
             }
           ]
         },
@@ -19211,9 +19211,9 @@
               ],
               "tier": "strong",
               "category": "profanity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
-              "source": "original-lexical-judgment"
+              "source": "lexical-review-cockup-ambiguity"
             }
           ]
         }
@@ -26635,6 +26635,352 @@
               "contextual": true,
               "exclusions": [],
               "source": "lexical-review-toss-off"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0300",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "jook sing",
+          "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "ca",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "severe",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-ca-jook-sing"
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "jook-sing",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "ca",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "severe",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-ca-jook-sing"
+            }
+          ]
+        },
+        {
+          "id": "v003",
+          "text": "juk sing",
+          "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "ca",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "severe",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-ca-jook-sing"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0301",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "boonga",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "au-nz",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "severe",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-nz-boonga"
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "boongas",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "au-nz",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "severe",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-nz-boonga"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0302",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "pomp",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "za",
+              "presets": [
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-za-pomp"
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "pomps",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "za",
+              "presets": [
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-za-pomp"
+            }
+          ]
+        },
+        {
+          "id": "v003",
+          "text": "pomping",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "za",
+              "presets": [
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-za-pomp"
+            }
+          ]
+        },
+        {
+          "id": "v004",
+          "text": "pomped",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "za",
+              "presets": [
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-za-pomp"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0303",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "shitkicker",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "us",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-us-shitkicker"
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "shitkickers",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "us",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-us-shitkicker"
+            }
+          ]
+        },
+        {
+          "id": "v003",
+          "text": "shit-kicker",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "us",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-us-shitkicker"
+            }
+          ]
+        },
+        {
+          "id": "v004",
+          "text": "shit-kickers",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "us",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-us-shitkicker"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0304",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "wanky",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-uk-wanky"
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "wankier",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-uk-wanky"
+            }
+          ]
+        },
+        {
+          "id": "v003",
+          "text": "wankiest",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-uk-wanky"
             }
           ]
         }

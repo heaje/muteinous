@@ -504,3 +504,55 @@ class ProjectCatalogTests(unittest.TestCase):
             self.assertTrue(all(m.contextual for m in hits))
         for text in ("crappier", "crappiest", "crappily"):
             self.assertFalse(core.find(text)[0].contextual)
+
+    def test_five_region_research_and_explicit_control(self):
+        cases = (
+            ("ca", "e0300", ("jook sing", "jook-sing", "juk sing")),
+            ("au-nz", "e0301", ("boonga", "boongas")),
+            ("za", "e0302", ("pomp", "pomps", "pomping", "pomped")),
+            ("us", "e0303", ("shitkicker", "shitkickers", "shit-kicker", "shit-kickers")),
+            ("uk-ie", "e0304", ("wanky", "wankier", "wankiest")),
+        )
+        core = ResearchMatcher(self.catalog, frozenset(), "strict")
+        for region, eid, forms in cases:
+            regional = ResearchMatcher(self.catalog, frozenset({region}), "strict")
+            enabled = ResearchMatcher(self.catalog, frozenset(), None, {eid: True})
+            disabled = ResearchMatcher(self.catalog, frozenset({region}), "strict", {eid: True}, {eid: False})
+            for word in forms:
+                self.assertFalse(any(m.entry_id == eid for m in core.find(word)))
+                self.assertFalse(any(m.entry_id == eid for m in disabled.find(word)))
+                for matcher in (regional, enabled):
+                    hits = [m for m in matcher.find(word) if m.entry_id == eid]
+                    self.assertEqual(len(hits), 1)
+                    self.assertTrue(hits[0].contextual)
+                    self.assertEqual(word[hits[0].target_start:hits[0].target_end], word)
+            self.assertFalse(any(m.entry_id == eid for m in regional.find("x" + forms[0] + "xyz")))
+        za = ResearchMatcher(self.catalog, frozenset({"za"}), "strict")
+        self.assertTrue(za.find("They arrived with great pomp.")[0].contextual)
+
+    def test_routing_severity_and_particle_target_remediation(self):
+        core = ResearchMatcher(self.catalog, frozenset(), "strict")
+        uk = ResearchMatcher(self.catalog, frozenset({"uk-ie"}), "strict")
+        for word in ("cockup", "cockups", "cock-up", "cock-ups", "cock up"):
+            self.assertTrue(all(m.contextual for m in core.find(word)))
+            self.assertTrue(any(m.entry_id == "e0191" for m in core.find(word)))
+        for preset in ("light", "moderate", "strict"):
+            m = ResearchMatcher(self.catalog, frozenset({"uk-ie"}), preset)
+            hit = m.find("minge")[0]
+            self.assertTrue(hit.contextual)
+            self.assertEqual({p.tier for p in hit.profiles}, {"moderate"})
+        for matcher, text, expected in (
+            (core, "piss off", "piss"), (core, "pissed-off", "pissed"),
+            (core, "fuck off", "fuck"), (core, "fucking off", "fucking"),
+            (uk, "bollocks-up", "bollocks"), (uk, "sod-off", "sod"),
+        ):
+            hits = matcher.find(text)
+            self.assertEqual(len(hits), 1)
+            self.assertEqual(text[hits[0].target_start:hits[0].target_end], expected)
+        hit = core.find("fuck off")[0]
+        self.assertTrue(hit.conflict)
+        self.assertEqual(set(hit.equivalent_identities) | {(hit.entry_id, hit.variant_id)},
+                         {("e0001", "v001"), ("e0077", "v001")})
+        for eid in ("e0001", "e0077"):
+            hits = ResearchMatcher(self.catalog, frozenset(), None, {eid: True}).find("fuck off")
+            self.assertEqual([(m.entry_id, m.target_start, m.target_end) for m in hits], [(eid, 0, 4)])
