@@ -125,3 +125,15 @@ class ProjectCatalogTests(unittest.TestCase):
         for region, text in (("ca", "mangia-cake"), ("us", "trailer trash"),
                              ("au-nz", "get rooted"), ("uk-ie", "slag")):
             self.assertTrue(ResearchMatcher(self.catalog, frozenset({region}), "strict").find(text))
+
+    def test_attested_intensifier_phrase_keeps_ordinary_word_outside_target(self):
+        matcher = ResearchMatcher(self.catalog, frozenset({"uk-ie"}), "strict")
+        hit = matcher.find("bloody awful")[0]
+        self.assertEqual(hit.entry_id, "e0056")
+        self.assertEqual((hit.start, hit.end), (0, 12))
+        self.assertEqual((hit.target_start, hit.target_end), (0, 6))
+        self.assertFalse(matcher.find("bloody bandage"))
+        self.assertFalse(ResearchMatcher(self.catalog, frozenset(), "strict").find("bloody awful"))
+        self.assertTrue(matcher.find("bloody-hell"))
+        self.assertTrue(matcher.find("piss-takers"))
+        self.assertFalse(ResearchMatcher(self.catalog, frozenset({"uk-ie"}), "strict", {"e0056": False}).find("bloody awful"))
