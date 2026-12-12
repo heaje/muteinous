@@ -54,11 +54,17 @@ def inventory(catalog: ProjectCatalog, path: Path = PROVENANCE) -> dict[str, Any
             or any(not isinstance(url, str) or not url.startswith("https://") for url in record["references"])
         ):
             raise ValueError(f"invalid provenance record: {key}")
-    if "hushpatch-ordinary-vocabulary" in usage and not NOTICE.is_file():
+    # Historical review obligations and notices survive source reattribution.
+    if "hushpatch-ordinary-vocabulary" not in sources:
+        raise ValueError("historical predecessor source absent from provenance inventory")
+    if not NOTICE.is_file():
         raise ValueError("missing predecessor upstream license notice")
     return {
         "source_counts": dict(sorted(usage.items())),
         "unresolved_source_keys": sorted(
+            key for key in sources if sources[key]["rights_status"] == "upstream-provenance-unresolved"
+        ),
+        "active_unresolved_source_keys": sorted(
             key for key in usage if sources[key]["rights_status"] == "upstream-provenance-unresolved"
         ),
         "rights_review_required": True,

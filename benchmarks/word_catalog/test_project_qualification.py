@@ -23,6 +23,7 @@ class QualificationGateTests(unittest.TestCase):
         report = inventory(catalog)
         self.assertTrue(report["rights_review_required"])
         self.assertIn("hushpatch-ordinary-vocabulary", report["unresolved_source_keys"])
+        self.assertNotIn("hushpatch-ordinary-vocabulary", report["active_unresolved_source_keys"])
         raw = json.loads(PROVENANCE.read_bytes())
         raw["sources"].pop("hushpatch-ordinary-vocabulary")
         with tempfile.TemporaryDirectory() as tmp:

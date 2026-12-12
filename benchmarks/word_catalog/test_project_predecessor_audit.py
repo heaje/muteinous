@@ -36,5 +36,6 @@ class PredecessorAuditTests(unittest.TestCase):
         self.assertEqual(by_id["e0001/v001"]["exact_lexical_overlap"], ["headword"])
         self.assertEqual(by_id["e0281/v001"]["exact_lexical_overlap"], ["explicit-form"])
         self.assertEqual(by_id["e0281/v001"]["declared_predecessor_profiles"], 0)
-        self.assertEqual(by_id["e0016/v001"]["exact_exclusion_overlap_count"], 1)
+        self.assertNotIn("e0016/v001", by_id)
+        self.assertEqual(result["summary"]["exact_exclusion_overlap_variants"], 0)
         self.assertTrue(result["review_required"])

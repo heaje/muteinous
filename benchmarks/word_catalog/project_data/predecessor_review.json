@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "catalog_version": "0.6.10-draft",
-  "catalog_git_blob": "4070fa2cddfca202216d373b9975f186c78a5804",
+  "catalog_version": "0.6.11-draft",
+  "catalog_git_blob": "e3b08fb3a3f777d87b376803abd82f3718a4248b",
   "predecessor_git_blob": "3d459bc57b90a363f2e01b8a12c8e97e836cd7ed",
   "source_counts": {
     "headwords": 54,
@@ -11,11 +11,11 @@
     "allow": 13
   },
   "summary": {
-    "rows": 150,
-    "tagged_variants": 40,
-    "untagged_exact": 110,
-    "tagged_without_exact": 5,
-    "exact_exclusion_overlap_variants": 1
+    "rows": 145,
+    "tagged_variants": 0,
+    "untagged_exact": 145,
+    "tagged_without_exact": 0,
+    "exact_exclusion_overlap_variants": 0
   },
   "review_required": true,
   "rows": [
@@ -219,16 +219,16 @@
     },
     {
       "id": "e0016/v001",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "headword"
       ],
-      "exact_exclusion_overlap_count": 1,
+      "exact_exclusion_overlap_count": 0,
       "has_target": false
     },
     {
       "id": "e0016/v002",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "idiom"
       ],
@@ -237,7 +237,7 @@
     },
     {
       "id": "e0016/v003",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "idiom"
       ],
@@ -246,7 +246,7 @@
     },
     {
       "id": "e0016/v004",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "idiom"
       ],
@@ -255,7 +255,7 @@
     },
     {
       "id": "e0016/v005",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "idiom"
       ],
@@ -264,7 +264,7 @@
     },
     {
       "id": "e0016/v006",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "idiom"
       ],
@@ -273,7 +273,7 @@
     },
     {
       "id": "e0016/v007",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "idiom"
       ],
@@ -282,7 +282,7 @@
     },
     {
       "id": "e0016/v008",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "idiom"
       ],
@@ -291,7 +291,7 @@
     },
     {
       "id": "e0016/v009",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "idiom"
       ],
@@ -300,7 +300,7 @@
     },
     {
       "id": "e0016/v010",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "idiom"
       ],
@@ -309,7 +309,7 @@
     },
     {
       "id": "e0016/v011",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "idiom"
       ],
@@ -318,7 +318,7 @@
     },
     {
       "id": "e0016/v012",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "idiom"
       ],
@@ -327,7 +327,7 @@
     },
     {
       "id": "e0016/v013",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "idiom"
       ],
@@ -336,7 +336,7 @@
     },
     {
       "id": "e0016/v014",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "idiom"
       ],
@@ -345,7 +345,7 @@
     },
     {
       "id": "e0016/v015",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "idiom"
       ],
@@ -354,7 +354,7 @@
     },
     {
       "id": "e0016/v016",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "idiom"
       ],
@@ -399,7 +399,7 @@
     },
     {
       "id": "e0019/v001",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "headword"
       ],
@@ -408,7 +408,7 @@
     },
     {
       "id": "e0019/v002",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "explicit-form"
       ],
@@ -417,7 +417,7 @@
     },
     {
       "id": "e0019/v003",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "explicit-form"
       ],
@@ -425,15 +425,8 @@
       "has_target": false
     },
     {
-      "id": "e0019/v004",
-      "declared_predecessor_profiles": 1,
-      "exact_lexical_overlap": [],
-      "exact_exclusion_overlap_count": 0,
-      "has_target": false
-    },
-    {
       "id": "e0019/v005",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "explicit-form",
         "idiom"
@@ -443,7 +436,7 @@
     },
     {
       "id": "e0019/v006",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "idiom"
       ],
@@ -452,7 +445,7 @@
     },
     {
       "id": "e0019/v007",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "explicit-form",
         "idiom"
@@ -462,7 +455,7 @@
     },
     {
       "id": "e0019/v008",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "explicit-form",
         "idiom"
@@ -472,7 +465,7 @@
     },
     {
       "id": "e0019/v009",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "explicit-form",
         "idiom"
@@ -481,15 +474,8 @@
       "has_target": false
     },
     {
-      "id": "e0019/v010",
-      "declared_predecessor_profiles": 1,
-      "exact_lexical_overlap": [],
-      "exact_exclusion_overlap_count": 0,
-      "has_target": false
-    },
-    {
       "id": "e0019/v011",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "explicit-form",
         "idiom"
@@ -499,7 +485,7 @@
     },
     {
       "id": "e0019/v012",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "explicit-form",
         "idiom"
@@ -509,31 +495,10 @@
     },
     {
       "id": "e0019/v013",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "idiom"
       ],
-      "exact_exclusion_overlap_count": 0,
-      "has_target": false
-    },
-    {
-      "id": "e0019/v014",
-      "declared_predecessor_profiles": 1,
-      "exact_lexical_overlap": [],
-      "exact_exclusion_overlap_count": 0,
-      "has_target": false
-    },
-    {
-      "id": "e0019/v015",
-      "declared_predecessor_profiles": 1,
-      "exact_lexical_overlap": [],
-      "exact_exclusion_overlap_count": 0,
-      "has_target": false
-    },
-    {
-      "id": "e0019/v016",
-      "declared_predecessor_profiles": 1,
-      "exact_lexical_overlap": [],
       "exact_exclusion_overlap_count": 0,
       "has_target": false
     },
@@ -595,7 +560,7 @@
     },
     {
       "id": "e0021/v001",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "headword"
       ],
@@ -604,7 +569,7 @@
     },
     {
       "id": "e0021/v002",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "headword"
       ],
@@ -613,7 +578,7 @@
     },
     {
       "id": "e0022/v001",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "idiom"
       ],
@@ -622,7 +587,7 @@
     },
     {
       "id": "e0022/v002",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "idiom"
       ],
@@ -631,7 +596,7 @@
     },
     {
       "id": "e0022/v003",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "headword",
         "idiom"
@@ -641,7 +606,7 @@
     },
     {
       "id": "e0023/v001",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "headword"
       ],
@@ -938,7 +903,7 @@
     },
     {
       "id": "e0045/v001",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "headword"
       ],
@@ -947,7 +912,7 @@
     },
     {
       "id": "e0045/v002",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "explicit-form"
       ],

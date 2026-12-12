@@ -1,6 +1,6 @@
 {
   "catalog_id": "muteinous-english-research",
-  "version": "0.6.10-draft",
+  "version": "0.6.11-draft",
   "entries": [
     {
       "id": "e0001",
@@ -3620,10 +3620,8 @@
               "tier": "mild",
               "category": "deity",
               "contextual": true,
-              "exclusions": [
-                "hellenic"
-              ],
-              "source": "hushpatch-ordinary-vocabulary"
+              "exclusions": [],
+              "source": "lexical-review-hell"
             }
           ]
         },
@@ -3642,7 +3640,7 @@
               "category": "deity",
               "contextual": false,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-hell"
             }
           ]
         },
@@ -3661,7 +3659,7 @@
               "category": "deity",
               "contextual": false,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-hell"
             }
           ]
         },
@@ -3678,9 +3676,9 @@
               ],
               "tier": "mild",
               "category": "deity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-hell"
             }
           ]
         },
@@ -3699,7 +3697,7 @@
               "category": "deity",
               "contextual": false,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-hell"
             }
           ]
         },
@@ -3718,7 +3716,7 @@
               "category": "deity",
               "contextual": false,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-hell"
             }
           ]
         },
@@ -3735,9 +3733,9 @@
               ],
               "tier": "mild",
               "category": "deity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-hell"
             }
           ]
         },
@@ -3754,9 +3752,9 @@
               ],
               "tier": "mild",
               "category": "deity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-hell"
             }
           ]
         },
@@ -3773,9 +3771,9 @@
               ],
               "tier": "mild",
               "category": "deity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-hell"
             }
           ]
         },
@@ -3792,9 +3790,9 @@
               ],
               "tier": "mild",
               "category": "deity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-hell"
             }
           ]
         },
@@ -3811,9 +3809,9 @@
               ],
               "tier": "mild",
               "category": "deity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-hell"
             }
           ]
         },
@@ -3830,9 +3828,9 @@
               ],
               "tier": "mild",
               "category": "deity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-hell"
             }
           ]
         },
@@ -3849,9 +3847,9 @@
               ],
               "tier": "mild",
               "category": "deity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-hell"
             }
           ]
         },
@@ -3870,7 +3868,7 @@
               "category": "deity",
               "contextual": false,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-hell"
             }
           ]
         },
@@ -3887,9 +3885,9 @@
               ],
               "tier": "mild",
               "category": "deity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-hell"
             }
           ]
         },
@@ -3906,9 +3904,9 @@
               ],
               "tier": "mild",
               "category": "deity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-hell"
             }
           ]
         }
@@ -4169,19 +4167,8 @@
               "tier": "moderate",
               "category": "deity",
               "contextual": true,
-              "exclusions": [
-                "church of god",
-                "god of thunder",
-                "god of the sea",
-                "pray to god",
-                "prays to god",
-                "prayed to god",
-                "praying to god",
-                "worship god",
-                "worshipping god",
-                "worshiping god"
-              ],
-              "source": "hushpatch-ordinary-vocabulary"
+              "exclusions": [],
+              "source": "lexical-review-god"
             }
           ]
         },
@@ -4199,19 +4186,8 @@
               "tier": "moderate",
               "category": "deity",
               "contextual": true,
-              "exclusions": [
-                "church of god",
-                "god of thunder",
-                "god of the sea",
-                "pray to god",
-                "prays to god",
-                "prayed to god",
-                "praying to god",
-                "worship god",
-                "worshipping god",
-                "worshiping god"
-              ],
-              "source": "hushpatch-ordinary-vocabulary"
+              "exclusions": [],
+              "source": "lexical-review-god"
             }
           ]
         },
@@ -4229,19 +4205,8 @@
               "tier": "moderate",
               "category": "deity",
               "contextual": true,
-              "exclusions": [
-                "church of god",
-                "god of thunder",
-                "god of the sea",
-                "pray to god",
-                "prays to god",
-                "prayed to god",
-                "praying to god",
-                "worship god",
-                "worshipping god",
-                "worshiping god"
-              ],
-              "source": "hushpatch-ordinary-vocabulary"
+              "exclusions": [],
+              "source": "lexical-review-god"
             }
           ]
         },
@@ -4259,19 +4224,8 @@
               "tier": "moderate",
               "category": "deity",
               "contextual": true,
-              "exclusions": [
-                "church of god",
-                "god of thunder",
-                "god of the sea",
-                "pray to god",
-                "prays to god",
-                "prayed to god",
-                "praying to god",
-                "worship god",
-                "worshipping god",
-                "worshiping god"
-              ],
-              "source": "hushpatch-ordinary-vocabulary"
+              "exclusions": [],
+              "source": "lexical-review-god"
             }
           ]
         },
@@ -4289,16 +4243,8 @@
               "tier": "moderate",
               "category": "deity",
               "contextual": true,
-              "exclusions": [
-                "pray to god",
-                "prays to god",
-                "prayed to god",
-                "praying to god",
-                "worship god",
-                "worshipping god",
-                "worshiping god"
-              ],
-              "source": "hushpatch-ordinary-vocabulary"
+              "exclusions": [],
+              "source": "lexical-review-god"
             }
           ]
         },
@@ -4316,16 +4262,8 @@
               "tier": "moderate",
               "category": "deity",
               "contextual": true,
-              "exclusions": [
-                "pray to god",
-                "prays to god",
-                "prayed to god",
-                "praying to god",
-                "worship god",
-                "worshipping god",
-                "worshiping god"
-              ],
-              "source": "hushpatch-ordinary-vocabulary"
+              "exclusions": [],
+              "source": "lexical-review-god"
             }
           ]
         },
@@ -4343,16 +4281,8 @@
               "tier": "moderate",
               "category": "deity",
               "contextual": true,
-              "exclusions": [
-                "pray to god",
-                "prays to god",
-                "prayed to god",
-                "praying to god",
-                "worship god",
-                "worshipping god",
-                "worshiping god"
-              ],
-              "source": "hushpatch-ordinary-vocabulary"
+              "exclusions": [],
+              "source": "lexical-review-god"
             }
           ]
         },
@@ -4370,16 +4300,8 @@
               "tier": "moderate",
               "category": "deity",
               "contextual": true,
-              "exclusions": [
-                "pray to god",
-                "prays to god",
-                "prayed to god",
-                "praying to god",
-                "worship god",
-                "worshipping god",
-                "worshiping god"
-              ],
-              "source": "hushpatch-ordinary-vocabulary"
+              "exclusions": [],
+              "source": "lexical-review-god"
             }
           ]
         },
@@ -4397,16 +4319,8 @@
               "tier": "moderate",
               "category": "deity",
               "contextual": true,
-              "exclusions": [
-                "pray to god",
-                "prays to god",
-                "prayed to god",
-                "praying to god",
-                "worship god",
-                "worshipping god",
-                "worshiping god"
-              ],
-              "source": "hushpatch-ordinary-vocabulary"
+              "exclusions": [],
+              "source": "lexical-review-god"
             }
           ]
         },
@@ -4424,16 +4338,8 @@
               "tier": "moderate",
               "category": "deity",
               "contextual": true,
-              "exclusions": [
-                "pray to god",
-                "prays to god",
-                "prayed to god",
-                "praying to god",
-                "worship god",
-                "worshipping god",
-                "worshiping god"
-              ],
-              "source": "hushpatch-ordinary-vocabulary"
+              "exclusions": [],
+              "source": "lexical-review-god"
             }
           ]
         },
@@ -4451,16 +4357,8 @@
               "tier": "moderate",
               "category": "deity",
               "contextual": true,
-              "exclusions": [
-                "pray to god",
-                "prays to god",
-                "prayed to god",
-                "praying to god",
-                "worship god",
-                "worshipping god",
-                "worshiping god"
-              ],
-              "source": "hushpatch-ordinary-vocabulary"
+              "exclusions": [],
+              "source": "lexical-review-god"
             }
           ]
         },
@@ -4478,16 +4376,8 @@
               "tier": "moderate",
               "category": "deity",
               "contextual": true,
-              "exclusions": [
-                "pray to god",
-                "prays to god",
-                "prayed to god",
-                "praying to god",
-                "worship god",
-                "worshipping god",
-                "worshiping god"
-              ],
-              "source": "hushpatch-ordinary-vocabulary"
+              "exclusions": [],
+              "source": "lexical-review-god"
             }
           ]
         },
@@ -4505,16 +4395,8 @@
               "tier": "moderate",
               "category": "deity",
               "contextual": true,
-              "exclusions": [
-                "pray to god",
-                "prays to god",
-                "prayed to god",
-                "praying to god",
-                "worship god",
-                "worshipping god",
-                "worshiping god"
-              ],
-              "source": "hushpatch-ordinary-vocabulary"
+              "exclusions": [],
+              "source": "lexical-review-god"
             }
           ]
         },
@@ -4532,16 +4414,8 @@
               "tier": "moderate",
               "category": "deity",
               "contextual": true,
-              "exclusions": [
-                "pray to god",
-                "prays to god",
-                "prayed to god",
-                "praying to god",
-                "worship god",
-                "worshipping god",
-                "worshiping god"
-              ],
-              "source": "hushpatch-ordinary-vocabulary"
+              "exclusions": [],
+              "source": "lexical-review-god"
             }
           ]
         },
@@ -4559,16 +4433,8 @@
               "tier": "moderate",
               "category": "deity",
               "contextual": true,
-              "exclusions": [
-                "pray to god",
-                "prays to god",
-                "prayed to god",
-                "praying to god",
-                "worship god",
-                "worshipping god",
-                "worshiping god"
-              ],
-              "source": "hushpatch-ordinary-vocabulary"
+              "exclusions": [],
+              "source": "lexical-review-god"
             }
           ]
         },
@@ -4586,16 +4452,8 @@
               "tier": "moderate",
               "category": "deity",
               "contextual": true,
-              "exclusions": [
-                "pray to god",
-                "prays to god",
-                "prayed to god",
-                "praying to god",
-                "worship god",
-                "worshipping god",
-                "worshiping god"
-              ],
-              "source": "hushpatch-ordinary-vocabulary"
+              "exclusions": [],
+              "source": "lexical-review-god"
             }
           ]
         },
@@ -4893,13 +4751,8 @@
               "tier": "moderate",
               "category": "deity",
               "contextual": true,
-              "exclusions": [
-                "story of jesus",
-                "life of jesus",
-                "teachings of jesus",
-                "followers of jesus"
-              ],
-              "source": "hushpatch-ordinary-vocabulary"
+              "exclusions": [],
+              "source": "lexical-review-jesus-christ-names"
             }
           ]
         },
@@ -4917,13 +4770,8 @@
               "tier": "moderate",
               "category": "deity",
               "contextual": true,
-              "exclusions": [
-                "story of jesus",
-                "life of jesus",
-                "teachings of jesus",
-                "followers of jesus"
-              ],
-              "source": "hushpatch-ordinary-vocabulary"
+              "exclusions": [],
+              "source": "lexical-review-jesus-christ-names"
             }
           ]
         }
@@ -4947,7 +4795,7 @@
               "category": "deity",
               "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-religious-exclamations"
             }
           ]
         },
@@ -4966,7 +4814,7 @@
               "category": "deity",
               "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-religious-exclamations"
             }
           ]
         },
@@ -4985,7 +4833,7 @@
               "category": "deity",
               "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-religious-exclamations"
             }
           ]
         }
@@ -5008,13 +4856,8 @@
               "tier": "mild",
               "category": "deity",
               "contextual": true,
-              "exclusions": [
-                "praising the lord",
-                "praise the lord",
-                "lord's prayer",
-                "lord’s prayer"
-              ],
-              "source": "hushpatch-ordinary-vocabulary"
+              "exclusions": [],
+              "source": "lexical-review-lord"
             }
           ]
         },
@@ -7217,7 +7060,7 @@
                 "chink in the armor",
                 "chink in the armour"
               ],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-chink"
             }
           ]
         },
@@ -7241,7 +7084,7 @@
                 "chink in the armor",
                 "chink in the armour"
               ],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-chink"
             }
           ]
         },
@@ -26009,6 +25852,75 @@
               "contextual": true,
               "exclusions": [],
               "source": "lexical-review-get-stuffed"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0292",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "bint",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-bint"
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "bints",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-bint"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0293",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "baps",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "strict"
+              ],
+              "tier": "mild",
+              "category": "sexual-anatomical",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-baps"
             }
           ]
         }

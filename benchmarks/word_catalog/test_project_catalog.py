@@ -131,7 +131,8 @@ class ProjectCatalogTests(unittest.TestCase):
         self.assertFalse(match.contextual)
         self.assertTrue(matcher.find("God")[0].contextual)
         self.assertFalse(matcher.find("chink in the armour"))
-        self.assertFalse(matcher.find("church of God"))
+        self.assertTrue(matcher.find("church of God"))
+        self.assertTrue(all(m.contextual for m in matcher.find("church of God")))
         self.assertFalse(matcher.find("prickly pear"))
         self.assertFalse(matcher.find("gosh, darn, heavenly"))
 
@@ -158,6 +159,20 @@ class ProjectCatalogTests(unittest.TestCase):
         old = next(old for old, new in self.catalog.entry_aliases if new == base)
         disabled = ResearchMatcher(self.catalog, frozenset(), "strict", {old: False})
         self.assertFalse(disabled.find("what the hell"))
+
+    def test_religious_literal_senses_and_individual_regional_control(self):
+        core = ResearchMatcher(self.catalog, frozenset(), "strict")
+        for text in ("pray to God", "go to hell", "life of Jesus", "praise the Lord"):
+            hits = core.find(text)
+            self.assertTrue(hits, text)
+            self.assertTrue(all(hit.contextual for hit in hits), text)
+        self.assertFalse(core.find("hellenic"))
+        self.assertFalse(core.find("baps and bints"))
+        regional = ResearchMatcher(self.catalog, frozenset({"uk-ie"}), "strict")
+        self.assertTrue(regional.find("fresh baps"))
+        self.assertTrue(all(hit.contextual for hit in regional.find("fresh baps")))
+        individual = ResearchMatcher(self.catalog, frozenset(), None, {"e0292": True})
+        self.assertEqual({hit.entry_id for hit in individual.find("bint and baps")}, {"e0292"})
 
     def test_independently_reconstructed_contextual_rules(self):
         matcher = ResearchMatcher(self.catalog, frozenset(), "strict")
@@ -208,7 +223,7 @@ class ProjectCatalogTests(unittest.TestCase):
 
     def test_specific_benign_contexts_and_researched_regions(self):
         core = ResearchMatcher(self.catalog, frozenset(), "strict")
-        for text in ("blue tit", "cheese and crackers", "pray to God", "tennis balls"):
+        for text in ("blue tit", "cheese and crackers", "tennis balls"):
             self.assertFalse(core.find(text), text)
         self.assertTrue(core.find("God")[0].contextual)
         for region, text in (("ca", "mangia-cake"), ("us", "trailer trash"),

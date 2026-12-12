@@ -1155,6 +1155,142 @@
         "e0042/v002"
       ],
       "predecessor_review_revision": "0237d9b32c112385f674acb6e15e580cfde5be6c"
+    },
+    "lexical-review-hell": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/hell",
+        "https://www.collinsdictionary.com/dictionary/english/hell",
+        "https://www.collinsdictionary.com/us/dictionary/english/hell",
+        "https://en.wiktionary.org/wiki/holy_hell"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "D1 review 2026-12-12: Independently attested common intensifying, interjective, idiomatic and literal senses. Ordinary inflections and phrase variants retained with provisional targets. The holy hell expression has weaker secondary-source attestation and requires independent review. Drop the redundant hellenic exclusion; exact boundaries already prevent its match. Literal-compatible religious expressions route context. Source meaning and ordinary lexical facts separately referenced; matching behavior and provisional severity/preset assignments are project judgments. Original selection, history and compilation-wide rights remain subject to G1; no definitions, examples, external list or rating table copied. Independent review required.",
+      "reviewed_variant_ids": [
+        "e0016/v001",
+        "e0016/v002",
+        "e0016/v003",
+        "e0016/v004",
+        "e0016/v005",
+        "e0016/v006",
+        "e0016/v007",
+        "e0016/v008",
+        "e0016/v009",
+        "e0016/v010",
+        "e0016/v011",
+        "e0016/v012",
+        "e0016/v013",
+        "e0016/v014",
+        "e0016/v015",
+        "e0016/v016"
+      ],
+      "predecessor_review_revision": "a5008a711f6efc50b8fc12baa86fcb47924a3cdf"
+    },
+    "lexical-review-god": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.oxfordlearnersdictionaries.com/definition/english/god",
+        "https://www.collinsdictionary.com/us/dictionary/english/god",
+        "https://www.collinsdictionary.com/dictionary/english/god-help",
+        "https://dictionary.cambridge.org/gu/dictionary/english/god?topic=interjections",
+        "https://www.oxfordlearnersdictionaries.com/definition/english/swear"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "D1 review 2026-12-12: Individual religious, exclamatory and oath uses attested, including common inflections and contractions. Remove inherited carrier-phrase exclusions; prayer and worship can be retained by contextual evaluation without an unconditional censor decision. Source meaning and ordinary lexical facts separately referenced; matching behavior and provisional severity/preset assignments are project judgments. Original selection, history and compilation-wide rights remain subject to G1; no definitions, examples, external list or rating table copied. Independent review required.",
+      "reviewed_variant_ids": [
+        "e0019/v001",
+        "e0019/v002",
+        "e0019/v003",
+        "e0019/v004",
+        "e0019/v005",
+        "e0019/v006",
+        "e0019/v007",
+        "e0019/v008",
+        "e0019/v009",
+        "e0019/v010",
+        "e0019/v011",
+        "e0019/v012",
+        "e0019/v013",
+        "e0019/v014",
+        "e0019/v015",
+        "e0019/v016"
+      ],
+      "predecessor_review_revision": "a5008a711f6efc50b8fc12baa86fcb47924a3cdf"
+    },
+    "lexical-review-jesus-christ-names": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.collinsdictionary.com/dictionary/english/jesus",
+        "https://www.collinsdictionary.com/dictionary/english/christ"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "D1 review 2026-12-12: Religious names and potentially offensive exclamations attested independently. Replace inherited carrier-phrase exclusions with contextual routing. Source meaning and ordinary lexical facts separately referenced; matching behavior and provisional severity/preset assignments are project judgments. Original selection, history and compilation-wide rights remain subject to G1; no definitions, examples, external list or rating table copied. Independent review required.",
+      "reviewed_variant_ids": [
+        "e0021/v001",
+        "e0021/v002"
+      ],
+      "predecessor_review_revision": "a5008a711f6efc50b8fc12baa86fcb47924a3cdf"
+    },
+    "lexical-review-religious-exclamations": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.collinsdictionary.com/dictionary/english/jesus",
+        "https://www.collinsdictionary.com/dictionary/english/almighty",
+        "https://www.dictionary.com/culture/slang/oh-my-god"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "D1 review 2026-12-12: Individual compound expressions attested; distinguish ordinary religious reference and exclamatory use through context. Existing exact whole-expression targets and stable identities retained for independent review. Source meaning and ordinary lexical facts separately referenced; matching behavior and provisional severity/preset assignments are project judgments. Original selection, history and compilation-wide rights remain subject to G1; no definitions, examples, external list or rating table copied. Independent review required.",
+      "reviewed_variant_ids": [
+        "e0022/v001",
+        "e0022/v002",
+        "e0022/v003"
+      ],
+      "predecessor_review_revision": "a5008a711f6efc50b8fc12baa86fcb47924a3cdf"
+    },
+    "lexical-review-lord": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.collinsdictionary.com/dictionary/english/lord",
+        "https://www.collinsdictionary.com/dictionary/english/oh-lord"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "D1 review 2026-12-12: Literal title, religious reference and exclamatory use individually attested; remove inherited carrier-phrase exclusions and route ambiguity. Source meaning and ordinary lexical facts separately referenced; matching behavior and provisional severity/preset assignments are project judgments. Original selection, history and compilation-wide rights remain subject to G1; no definitions, examples, external list or rating table copied. Independent review required.",
+      "reviewed_variant_ids": [
+        "e0023/v001"
+      ],
+      "predecessor_review_revision": "a5008a711f6efc50b8fc12baa86fcb47924a3cdf"
+    },
+    "lexical-review-chink": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.collinsdictionary.com/dictionary/english/chink",
+        "https://www.collinsdictionary.com/us/dictionary/english/chink"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "D1 review 2026-12-12: Distinct innocent aperture/idiom and abusive ethnic senses independently attested. Reconstruct only the exact benign armor/armour idiom exclusion, with no generic exemption; contextual classification elsewhere. Source meaning and ordinary lexical facts separately referenced; matching behavior and provisional severity/preset assignments are project judgments. Original selection, history and compilation-wide rights remain subject to G1; no definitions, examples, external list or rating table copied. Independent review required.",
+      "reviewed_variant_ids": [
+        "e0045/v001",
+        "e0045/v002"
+      ],
+      "predecessor_review_revision": "a5008a711f6efc50b8fc12baa86fcb47924a3cdf"
+    },
+    "lexical-review-bint": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.collinsdictionary.com/dictionary/english/bint",
+        "https://dictionary.cambridge.org/us/dictionary/english/bint"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individually verified British offensive sex-specific term of contempt; provisional slur classification, plural inflection, distinguish English abusive use from other language or neutral mention. Project-authored provisional scope, tier and explicit memberships, no copied definitions or examples. Independent linguistic review required."
+    },
+    "lexical-review-baps": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.collinsdictionary.com/dictionary/english/baps",
+        "https://ahdictionary.com/word/search.html?q=baps"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Vulgar plural anatomical usage in British English, also ordinary food meaning; only attested plural surface, context required. Project-authored provisional scope, tier and explicit memberships, no copied definitions or examples. Independent linguistic review required."
     }
   }
 }
