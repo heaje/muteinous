@@ -4,6 +4,8 @@
 
 Retained detailed research/evidence from the parent record. This relocation establishes no new qualification, adoption, execution or legal authorization. Read the parent record and current canonical decisions for the controlling requirements.
 
+Read the [method and exact candidate provenance](aligner-replacement-evaluation-method-provenance.md) and the [current remaining gates](aligner-replacement-evaluation.md#current-remaining-gates) with these measurements. Whisper/GPU comparisons are historical limitations, not current requirements. The real-audio publication approval applies only to the recorded aggregates; keep per-clip data local and obtain maintainer approval before publishing further aggregates.
+
 ## 5. Results
 
 **A. Synthetic known transcript** (coverage = words with timing; absolute

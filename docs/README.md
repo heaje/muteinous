@@ -7,11 +7,14 @@ This is a navigation aid, not a source of new requirements. Start from the assig
 | Need | Read |
 | --- | --- |
 | Canonical requirements and later amendments | [Architecture decision index](architecture/decisions.md); follow the D-number and applicable amendments in full |
-| Implementation and verification evidence | [Decision coverage index](architecture/decision-coverage.md); [outstanding verification](../.agents/current-state.md); [retained verification evidence](verification-evidence.md) |
 | Initial release and deferrals | [Release scope](release-scope.md) |
 | Code boundaries and contributor workflow | [Code organization](architecture/code-organization.md); [development policy](development.md); [testing policy](testing.md) |
 | Licensing, provenance and notices | [Licensing policy](licensing.md); [licensing inventory](licensing-inventory.md); [brand usage](brand-usage.md) |
 | Agent task-start discovery and handoffs | [AGENTS.md](../AGENTS.md); [agent knowledge](../.agents/README.md); [workflows](../.agents/workflows/README.md) |
+
+## Implementation and verification evidence
+
+The [decision coverage index](architecture/decision-coverage.md) records implementation evidence and gaps; it does not define architecture or establish qualification. The [outstanding verification index](../.agents/current-state.md) tracks cross-task gates and resumption conditions, while [retained verification evidence](verification-evidence.md) preserves historical dispositions and limitations. Live issue/PR records govern current task status. The [agent findings and handoffs](../.agents/README.md) are temporary knowledge, not normative requirements.
 
 ## Implementation guides
 
@@ -31,7 +34,7 @@ Read status and limitations before detailed measurements. Follow the issue and c
 | --- | --- |
 | Speech recognition and natural-speech qualification | [Qualification protocol](speech-qualification-protocol.md), [reference harness](../benchmarks/speech_reference/README.md), [#104](https://github.com/heaje/muteinous/issues/104), [#162](https://github.com/heaje/muteinous/issues/162) |
 | Speech throughput and historical execution research | [Throughput evaluation](speech-throughput-evaluation.md), [harness](../benchmarks/speech_throughput/README.md), [historical GPU evaluation](gpu-speech-evaluation.md) |
-| Aligner research and separate adoption gates | [Replacement evaluation](aligner-replacement-evaluation.md), [adoption proposal](aligner-adoption-proposal.md), [#120](https://github.com/heaje/muteinous/issues/120) |
+| Aligner research and separate adoption gates | [Replacement evaluation](aligner-replacement-evaluation.md), [comparison harness](../benchmarks/aligner_replacement/README.md), [adoption proposal](aligner-adoption-proposal.md), [#120](https://github.com/heaje/muteinous/issues/120) |
 | Runtime and model provenance | [Evidence and unresolved restrictions](speech-runtime-provenance-evidence.md), [#160](https://github.com/heaje/muteinous/issues/160), [#161](https://github.com/heaje/muteinous/issues/161) |
 | Context judgment research | [Evaluation protocol](context-model-evaluation.md), [results](context-model-evaluation-results.md), [harness](../benchmarks/context_model/README.md) |
 | Word catalog research | [Protocol](word-catalog-evaluation.md), [results](word-catalog-results.md), [harness](../benchmarks/word_catalog/README.md) |

@@ -6,7 +6,7 @@
 
 M1 (#16–22) and M2 (#50–55, #79) implementation accepted; qualification and release readiness remain incomplete. M3.0 [#91](https://github.com/heaje/muteinous/issues/91) / [PR #106](https://github.com/heaje/muteinous/pull/106) is the documentation checkpoint; verify live acceptance and exact-head CI/review in GitHub.
 
-This is an index of current cross-task obligations, not a progress log. See the [decision log](architecture/decisions.md), [coverage ledger](architecture/decision-coverage.md), and the [pinned pre-consolidation register](https://github.com/heaje/muteinous/blob/ad312a045fa74b551c2124dd827d11b494a1812f/.agents/current-state.md#deferred-verification) for historical evidence, exact revisions, commands, and limitations. An unchecked obligation is not a pass or waiver.
+The following is the retained Phase 1 snapshot of cross-task obligations, not live coordination or a progress log. Reconcile its historical disposition against the current index and tracking issues before acting. See the [decision log](architecture/decisions.md), [coverage ledger](architecture/decision-coverage.md), and the [pinned pre-consolidation register](https://github.com/heaje/muteinous/blob/ad312a045fa74b551c2124dd827d11b494a1812f/.agents/current-state.md#deferred-verification) for historical evidence, exact revisions, commands, and limitations. An unchecked obligation is not a pass or waiver.
 
 ## Next
 

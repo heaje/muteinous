@@ -4,6 +4,8 @@
 
 Retained detailed research/evidence from the parent record. This relocation establishes no new qualification, adoption, execution or legal authorization. Read the parent record and current canonical decisions for the controlling requirements.
 
+The design options, source review, proposed defaults and implementation follow-ups below describe the original research date, not current implementation status. PR #118 superseded weighted cross-job resource slots; PR #119 implemented bounded in-job workers and preparation identity version 2; PR #131 revised worker/thread defaults and audio-in-flight limits. See the [current speech contract](speech-recognition.md#scheduled-speech-analysis-job) and [2026-12-08 amendment](architecture/decisions-amendments-december.md#amendment-2026-12-08-audio-limit-and-per-core-worker-default). GPU recognition was removed by the [CPU-only decision](architecture/decisions-amendments-december.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu). Retain the original observations and D90 safety limits; do not revive superseded requirements.
+
 ## Design options and shared-state review
 
 ### Option A — separate pipeline per worker

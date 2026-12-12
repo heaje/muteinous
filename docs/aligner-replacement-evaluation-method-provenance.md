@@ -81,7 +81,7 @@ threads 4. The adapters explicitly used CPU. GPU execution was not available.
 Each aligner receives one warm-up pass followed by two measured passes.
 RTF is per-pass wall time divided by audio duration (equivalently, total
 measured wall time divided by audio duration times two); warm-up is excluded.
-Tables below report aggregates only; no clip-level results are included.
+The [results tables](aligner-replacement-evaluation-measurements.md#5-results) report aggregates only; no clip-level results are included.
 
 ## 8. Reproduction
 

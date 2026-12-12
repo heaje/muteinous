@@ -4,6 +4,8 @@
 
 Retained detailed research/evidence from the parent record. This relocation establishes no new qualification, adoption, execution or legal authorization. Read the parent record and current canonical decisions for the controlling requirements.
 
+These are historical benchmark-harness aggregates, not measurements of the PR #119 implementation. See [methods and privacy](speech-throughput-evaluation-methods-provenance.md#scope-methods-and-privacy) and the [parent report](speech-throughput-evaluation.md) for current limits. Do not add installation names, audio paths, identifiers, transcripts or per-clip output. The current worker/thread defaults and audio-in-flight cap are governed by the [2026-12-08 amendment](architecture/decisions-amendments-december.md#amendment-2026-12-08-audio-limit-and-per-core-worker-default).
+
 ## Measurements
 
 ### Cold-cache measurement
