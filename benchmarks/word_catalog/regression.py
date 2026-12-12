@@ -55,17 +55,20 @@ def load_synthetic_development() -> list[dict[str, Any]]:
     return rows
 
 
+def _normalized_content(row: dict[str, Any]) -> str:
+    content = row.get("text") or row.get("term")
+    if not isinstance(content, str) or not content.strip():
+        raise ValueError("row has no content")
+    return " ".join(unicodedata.normalize("NFC", content).casefold().split())
+
+
 def row_fingerprint(row: dict[str, Any]) -> str:
     """Identify exposed content even when a case is copied under a new ID.
 
     Casefold and NFC, then collapse whitespace; conservative exact-content
     comparison only, not proof of independence or a semantic similarity test.
     """
-    content = row.get("text") or row.get("term")
-    if not isinstance(content, str) or not content.strip():
-        raise ValueError("row has no content")
-    normalized = " ".join(unicodedata.normalize("NFC", content).casefold().split())
-    return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+    return hashlib.sha256(_normalized_content(row).encode("utf-8")).hexdigest()
 
 
 def historical_rows(directory: Path = HISTORICAL_DIRECTORY) -> list[dict[str, Any]]:
@@ -160,14 +163,23 @@ def load_regression(directory: Path = HISTORICAL_DIRECTORY) -> list[dict[str, An
 def reject_historical_test(
     rows: list[dict[str, Any]], directory: Path = HISTORICAL_DIRECTORY
 ) -> None:
-    """Refuse all old corpus IDs and exact-content copies in a new holdout."""
-    old = historical_rows(directory) + load_public_domain_development() + load_synthetic_development()
+    """Refuse exposed IDs, exact copies and sentence excerpts of exposed paragraphs."""
+    public_domain = load_public_domain_development()
+    old = historical_rows(directory) + public_domain + load_synthetic_development()
+    paragraphs = [
+        _normalized_content(row) for row in public_domain
+        if row["subtype"] == "benign-paragraph"
+    ]
     ids = {row["id"] for row in old}
     fingerprints = {row_fingerprint(row) for row in old}
     if any(
         row.get("id") in ids
         or row.get("evidence_kind") in ("historical-regression", "public-domain-development", "synthetic-development")
         or row_fingerprint(row) in fingerprints
+        or (
+            row.get("family") == "T3" and row.get("subtype") == "benign-sentence"
+            and any(_normalized_content(row) in paragraph for paragraph in paragraphs)
+        )
         for row in rows
     ):
         raise ValueError("holdout contains historical development/regression evidence")

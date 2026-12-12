@@ -4,6 +4,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from project_catalog import load_project_catalog
 from project_evaluate import DEFAULT_CATALOG
@@ -87,3 +88,24 @@ class QualificationGateTests(unittest.TestCase):
         self.assertTrue(any(row["subtype"] == "scunthorpe" for row in rows))
         with self.assertRaisesRegex(ValueError, "historical"):
             reject_historical_test([dict(rows[0], id="renamed", split="test", evidence_kind="new")])
+
+    def test_exposed_paragraph_sentence_cannot_become_holdout(self):
+        paragraph = {
+            "id": "dev-paragraph", "subtype": "benign-paragraph",
+            "text": "A quiet garden was behind the house. The windows overlooked the lane.",
+        }
+        sentence = {
+            "id": "new-sentence", "family": "T3", "subtype": "benign-sentence",
+            "text": "  THE windows overlooked the lane.  ", "split": "test",
+            "source_kind": "public-domain",
+        }
+        with (
+            patch("regression.load_public_domain_development", return_value=[paragraph]),
+            patch("regression.historical_rows", return_value=[]),
+            patch("regression.load_synthetic_development", return_value=[]),
+        ):
+            with self.assertRaisesRegex(ValueError, "historical"):
+                reject_historical_test([sentence])
+            reject_historical_test([dict(sentence, text="The windows overlooked a different garden.")])
+            # Common isolated words are not subjected to the paragraph-substring rule.
+            reject_historical_test([dict(sentence, subtype="name", text="garden")])
