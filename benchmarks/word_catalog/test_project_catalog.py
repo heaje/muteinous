@@ -84,6 +84,16 @@ class ProjectCatalogTests(unittest.TestCase):
             self.assertEqual({(m.target_start, m.target_end) for m in hits}, {(0, 5), (6, 11)})
             self.assertTrue(all(not m.conflict for m in hits))
 
+    def test_ambiguous_lexical_senses_are_contextual(self):
+        matcher = ResearchMatcher(self.catalog, frozenset(), "strict")
+        for text in ("gook", "gooks", "nigga", "niggas"):
+            hits = matcher.find(text)
+            self.assertEqual(len(hits), 1, text)
+            self.assertTrue(hits[0].contextual, text)
+        hits = matcher.find("Damn it!")
+        self.assertEqual(len(hits), 1)
+        self.assertEqual((hits[0].target_start, hits[0].target_end), (0, 4))
+
     def test_strict_membership_required(self):
         raw = json.loads(DATA.read_text(encoding="utf-8"))
         raw["entries"][0]["variants"][0]["profiles"][0]["presets"] = ["light"]

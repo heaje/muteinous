@@ -1,6 +1,6 @@
 {
   "catalog_id": "muteinous-english-research",
-  "version": "0.6.7-draft",
+  "version": "0.6.8-draft",
   "entries": [
     {
       "id": "e0001",
@@ -5180,7 +5180,7 @@
               "category": "profanity",
               "contextual": false,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-son-of-a-bitch"
             }
           ]
         },
@@ -5201,7 +5201,7 @@
               "category": "profanity",
               "contextual": false,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-son-of-a-bitch"
             }
           ]
         },
@@ -5484,7 +5484,7 @@
               "category": "sexual-anatomical",
               "contextual": false,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-whore-verb"
             }
           ]
         },
@@ -5730,7 +5730,7 @@
               "category": "sexual-anatomical",
               "contextual": false,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-cocksucker"
             }
           ]
         },
@@ -5751,7 +5751,7 @@
               "category": "sexual-anatomical",
               "contextual": false,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-cocksucker"
             }
           ]
         },
@@ -6671,7 +6671,7 @@
               "category": "slur",
               "contextual": false,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-n-word"
             }
           ]
         },
@@ -6692,7 +6692,7 @@
               "category": "slur",
               "contextual": false,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-n-word"
             }
           ]
         },
@@ -6711,9 +6711,9 @@
               ],
               "tier": "severe",
               "category": "slur",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-n-word"
             }
           ]
         },
@@ -6732,9 +6732,9 @@
               ],
               "tier": "severe",
               "category": "slur",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-n-word"
             }
           ]
         },
@@ -6823,7 +6823,7 @@
               "category": "slur",
               "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-fag"
             }
           ]
         },
@@ -6844,7 +6844,7 @@
               "category": "slur",
               "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-fag"
             }
           ]
         },
@@ -6865,7 +6865,7 @@
               "category": "slur",
               "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-fag"
             }
           ]
         },
@@ -6886,7 +6886,7 @@
               "category": "slur",
               "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-fag"
             }
           ]
         },
@@ -7105,7 +7105,7 @@
               "category": "slur",
               "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-retard"
             }
           ]
         },
@@ -7126,7 +7126,7 @@
               "category": "slur",
               "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-retard"
             }
           ]
         },
@@ -7147,7 +7147,7 @@
               "category": "slur",
               "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-retard"
             }
           ]
         },
@@ -7194,7 +7194,7 @@
               "category": "slur",
               "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-tranny"
             }
           ]
         },
@@ -7215,7 +7215,7 @@
               "category": "slur",
               "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-tranny"
             }
           ]
         },
@@ -7384,7 +7384,7 @@
               "category": "slur",
               "contextual": false,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-spic"
             }
           ]
         },
@@ -7405,7 +7405,7 @@
               "category": "slur",
               "contextual": false,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-spic"
             }
           ]
         },
@@ -7473,7 +7473,7 @@
               "category": "slur",
               "contextual": false,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-kike"
             }
           ]
         },
@@ -7494,7 +7494,7 @@
               "category": "slur",
               "contextual": false,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-kike"
             }
           ]
         }
@@ -7520,7 +7520,7 @@
               "category": "slur",
               "contextual": false,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-wetback"
             }
           ]
         },
@@ -7541,7 +7541,7 @@
               "category": "slur",
               "contextual": false,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-wetback"
             }
           ]
         },
@@ -7607,9 +7607,9 @@
               ],
               "tier": "severe",
               "category": "slur",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-gook"
             }
           ]
         },
@@ -7628,9 +7628,9 @@
               ],
               "tier": "severe",
               "category": "slur",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-gook"
             }
           ]
         }
@@ -7656,7 +7656,7 @@
               "category": "slur",
               "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-coon"
             }
           ]
         },
@@ -7677,7 +7677,7 @@
               "category": "slur",
               "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-coon"
             }
           ]
         }
@@ -7989,7 +7989,7 @@
               "category": "profanity",
               "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-ass-expressions"
             },
             {
               "scope": "us",
@@ -8001,7 +8001,7 @@
               "category": "profanity",
               "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-ass-expressions"
             }
           ]
         },
@@ -8021,7 +8021,7 @@
               "category": "profanity",
               "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-ass-expressions"
             },
             {
               "scope": "us",
@@ -8033,7 +8033,7 @@
               "category": "profanity",
               "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-ass-expressions"
             }
           ]
         },
@@ -8053,7 +8053,7 @@
               "category": "profanity",
               "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-ass-expressions"
             },
             {
               "scope": "us",
@@ -8065,7 +8065,7 @@
               "category": "profanity",
               "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-ass-expressions"
             }
           ]
         },
@@ -8085,7 +8085,7 @@
               "category": "profanity",
               "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-ass-expressions"
             },
             {
               "scope": "us",
@@ -8097,7 +8097,7 @@
               "category": "profanity",
               "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-ass-expressions"
             }
           ]
         },
@@ -8117,7 +8117,7 @@
               "category": "profanity",
               "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-ass-expressions"
             },
             {
               "scope": "us",
@@ -8129,7 +8129,7 @@
               "category": "profanity",
               "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-ass-expressions"
             }
           ]
         }

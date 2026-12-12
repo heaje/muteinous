@@ -834,6 +834,185 @@
         "e0039/v002"
       ],
       "predecessor_review_revision": "88be6ced5642d8df99c43e5e4d0d68ec671770e6"
+    },
+    "lexical-review-son-of-a-bitch": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/son-of-a-bitch"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Reviewed 2026-12-12 under D1: individually attested lexical facts, common short grammatical expressions and regular morphology only; no definitions, examples, compiled selection or severity tables copied. Project classifications provisional. Original predecessor history and compilation-wide G1 review retained; not legal clearance.",
+      "reviewed_variant_ids": [
+        "e0025/v001",
+        "e0025/v002"
+      ],
+      "predecessor_review_revision": "b78a4d1715f3e351e856a380f300585fa3d1ca66"
+    },
+    "lexical-review-whore-verb": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.merriam-webster.com/dictionary/whore"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Reviewed 2026-12-12 under D1: individually attested lexical facts, common short grammatical expressions and regular morphology only; no definitions, examples, compiled selection or severity tables copied. Project classifications provisional. Original predecessor history and compilation-wide G1 review retained; not legal clearance.",
+      "reviewed_variant_ids": [
+        "e0027/v003"
+      ],
+      "predecessor_review_revision": "b78a4d1715f3e351e856a380f300585fa3d1ca66"
+    },
+    "lexical-review-cocksucker": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.merriam-webster.com/dictionary/cocksucker"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Reviewed 2026-12-12 under D1: individually attested lexical facts, common short grammatical expressions and regular morphology only; no definitions, examples, compiled selection or severity tables copied. Project classifications provisional. Original predecessor history and compilation-wide G1 review retained; not legal clearance.",
+      "reviewed_variant_ids": [
+        "e0030/v001",
+        "e0030/v002"
+      ],
+      "predecessor_review_revision": "b78a4d1715f3e351e856a380f300585fa3d1ca66"
+    },
+    "lexical-review-n-word": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.merriam-webster.com/dictionary/nigger",
+        "https://www.merriam-webster.com/dictionary/nigga"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Reviewed 2026-12-12 under D1: individually attested lexical facts, common short grammatical expressions and regular morphology only; no definitions, examples, compiled selection or severity tables copied. Project classifications provisional. Original predecessor history and compilation-wide G1 review retained; not legal clearance. B1: source documents distinct neutral/reclaimed usage of the pronunciation spelling; route those two variants for context without treating every use as benign.",
+      "reviewed_variant_ids": [
+        "e0040/v001",
+        "e0040/v002",
+        "e0040/v003",
+        "e0040/v004"
+      ],
+      "predecessor_review_revision": "b78a4d1715f3e351e856a380f300585fa3d1ca66"
+    },
+    "lexical-review-fag": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.merriam-webster.com/dictionary/faggot",
+        "https://www.merriam-webster.com/dictionary/fag"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Reviewed 2026-12-12 under D1: individually attested lexical facts, common short grammatical expressions and regular morphology only; no definitions, examples, compiled selection or severity tables copied. Project classifications provisional. Original predecessor history and compilation-wide G1 review retained; not legal clearance.",
+      "reviewed_variant_ids": [
+        "e0041/v001",
+        "e0041/v002",
+        "e0041/v003",
+        "e0041/v004"
+      ],
+      "predecessor_review_revision": "b78a4d1715f3e351e856a380f300585fa3d1ca66"
+    },
+    "lexical-review-retard": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.merriam-webster.com/dictionary/retard"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Reviewed 2026-12-12 under D1: individually attested lexical facts, common short grammatical expressions and regular morphology only; no definitions, examples, compiled selection or severity tables copied. Project classifications provisional. Original predecessor history and compilation-wide G1 review retained; not legal clearance.",
+      "reviewed_variant_ids": [
+        "e0043/v001",
+        "e0043/v002",
+        "e0043/v003"
+      ],
+      "predecessor_review_revision": "b78a4d1715f3e351e856a380f300585fa3d1ca66"
+    },
+    "lexical-review-tranny": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.merriam-webster.com/dictionary/tranny"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Reviewed 2026-12-12 under D1: individually attested lexical facts, common short grammatical expressions and regular morphology only; no definitions, examples, compiled selection or severity tables copied. Project classifications provisional. Original predecessor history and compilation-wide G1 review retained; not legal clearance.",
+      "reviewed_variant_ids": [
+        "e0044/v001",
+        "e0044/v002"
+      ],
+      "predecessor_review_revision": "b78a4d1715f3e351e856a380f300585fa3d1ca66"
+    },
+    "lexical-review-spic": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.merriam-webster.com/dictionary/spic"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Reviewed 2026-12-12 under D1: individually attested lexical facts, common short grammatical expressions and regular morphology only; no definitions, examples, compiled selection or severity tables copied. Project classifications provisional. Original predecessor history and compilation-wide G1 review retained; not legal clearance.",
+      "reviewed_variant_ids": [
+        "e0046/v001",
+        "e0046/v002"
+      ],
+      "predecessor_review_revision": "b78a4d1715f3e351e856a380f300585fa3d1ca66"
+    },
+    "lexical-review-kike": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.merriam-webster.com/dictionary/kike"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Reviewed 2026-12-12 under D1: individually attested lexical facts, common short grammatical expressions and regular morphology only; no definitions, examples, compiled selection or severity tables copied. Project classifications provisional. Original predecessor history and compilation-wide G1 review retained; not legal clearance.",
+      "reviewed_variant_ids": [
+        "e0047/v001",
+        "e0047/v002"
+      ],
+      "predecessor_review_revision": "b78a4d1715f3e351e856a380f300585fa3d1ca66"
+    },
+    "lexical-review-wetback": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.merriam-webster.com/dictionary/wetback"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Reviewed 2026-12-12 under D1: individually attested lexical facts, common short grammatical expressions and regular morphology only; no definitions, examples, compiled selection or severity tables copied. Project classifications provisional. Original predecessor history and compilation-wide G1 review retained; not legal clearance.",
+      "reviewed_variant_ids": [
+        "e0048/v001",
+        "e0048/v002"
+      ],
+      "predecessor_review_revision": "b78a4d1715f3e351e856a380f300585fa3d1ca66"
+    },
+    "lexical-review-gook": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.merriam-webster.com/dictionary/gook"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Reviewed 2026-12-12 under D1: individually attested lexical facts, common short grammatical expressions and regular morphology only; no definitions, examples, compiled selection or severity tables copied. Project classifications provisional. Original predecessor history and compilation-wide G1 review retained; not legal clearance. B1: source documents a distinct innocuous material sense, so contextual routing required.",
+      "reviewed_variant_ids": [
+        "e0049/v001",
+        "e0049/v002"
+      ],
+      "predecessor_review_revision": "b78a4d1715f3e351e856a380f300585fa3d1ca66"
+    },
+    "lexical-review-coon": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.merriam-webster.com/dictionary/coon"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Reviewed 2026-12-12 under D1: individually attested lexical facts, common short grammatical expressions and regular morphology only; no definitions, examples, compiled selection or severity tables copied. Project classifications provisional. Original predecessor history and compilation-wide G1 review retained; not legal clearance.",
+      "reviewed_variant_ids": [
+        "e0050/v001",
+        "e0050/v002"
+      ],
+      "predecessor_review_revision": "b78a4d1715f3e351e856a380f300585fa3d1ca66"
+    },
+    "lexical-review-ass-expressions": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.merriam-webster.com/dictionary/ass",
+        "https://dictionary.cambridge.org/dictionary/english/pain-in-the-ass-butt?q=pain+in+the+ass"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Reviewed 2026-12-12 under D1: individually attested lexical facts, common short grammatical expressions and regular morphology only; no definitions, examples, compiled selection or severity tables copied. Project classifications provisional. Original predecessor history and compilation-wide G1 review retained; not legal clearance.",
+      "reviewed_variant_ids": [
+        "e0052/v005",
+        "e0052/v006",
+        "e0052/v007",
+        "e0052/v008",
+        "e0052/v009"
+      ],
+      "predecessor_review_revision": "b78a4d1715f3e351e856a380f300585fa3d1ca66"
     }
   }
 }
