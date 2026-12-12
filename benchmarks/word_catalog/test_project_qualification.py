@@ -6,7 +6,7 @@ from qualification_metrics import (
     Counts, contextual_gates, false_positive_gates, recall_gates, severity_gates, variant_gate
 )
 from regression import (historical_rows, load_public_domain_development,
-                        load_regression, reject_historical_test)
+                        load_regression, load_synthetic_development, reject_historical_test)
 
 
 class QualificationGateTests(unittest.TestCase):
