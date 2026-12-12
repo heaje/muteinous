@@ -342,10 +342,17 @@
         "https://github.com/heaje/hushpatch/blob/62c55c4d91fcef3f14a592698acd07e5666fb890/src/muteinous/data/wordlist.toml",
         "https://github.com/heaje/muteinous/issues/92#issuecomment-7643096459",
         "https://github.com/mmguero/monkeyplug/blob/f35546846eed74e9313f92dc08d425ed3a5c5a7a/LICENSE",
-        "https://github.com/mmguero/monkeyplug/commit/2e6e025931ec3bda680ea570520423be595f8f7f"
+        "https://github.com/mmguero/monkeyplug/commit/2e6e025931ec3bda680ea570520423be595f8f7f",
+        "https://github.com/mmguero/cleanvid/commit/fcf0a218548be47d228328c0cf1f7a8bcbdd4a0b",
+        "https://github.com/mmguero/montag/commit/6bc430ef11a2ed80ed17c975a80b6823ada1732c",
+        "https://github.com/mmguero/cleanvid/commit/1c5e8ef3a35794a5b79a2a3f6a625f162b39e016",
+        "https://github.com/mmguero/montag/commit/15a4ef53f853eb1a0e59afde5d1d8a30126b2c57",
+        "https://github.com/mmguero/montag/blob/15a4ef53f853eb1a0e59afde5d1d8a30126b2c57/Dockerfile",
+        "https://github.com/rominf/profanity-filter/blob/master/README.md",
+        "https://github.com/areebbeigh/profanityfilter/blob/ee5d90e92dfb789ae5af9b6e2d5ac8bbe36f888c/LICENSE"
       ],
       "rights_status": "upstream-provenance-unresolved",
-      "notes": "Maintainer authorized reuse of own material; Hushpatch GPL-3.0; predecessor notes monkeyplug and commercial-game-text vocabulary. Monkeyplug BSD-3 notice retained; earlier commit refers to unnamed other projects. No game dialogue, predecessor compilation or third-party list imported as a whole; ordinary words/short expressions independently classified, but actual upstream selection/arrangement rights not cleared. Manual G1 review required."
+      "notes": "Maintainer authorized reuse of own material; Hushpatch GPL-3.0; predecessor notes monkeyplug and commercial-game-text vocabulary. Monkeyplug BSD-3 notice retained; earlier commit refers to unnamed other projects. No game dialogue, predecessor compilation or third-party list imported as a whole; ordinary words/short expressions independently classified, but actual upstream selection/arrangement rights not cleared. Manual G1 review required. The previously unidentified other projects are now strongly evidenced as cleanvid and montag: same-day standardization and identical monkeyplug/cleanvid list blobs, with matching normalized montag list. Historical montag used Apache-2.0 and a custom dictionary with rominf/profanity-filter; that project's public attribution points to areebbeigh/profanityfilter, whose pinned 2018 BSD notice was inspected. Exact historical rominf bytes and remaining original list origins are not verified. See development guide for aggregate-only comparisons. No additional list imported; G1 remains unresolved."
     },
     "npr-white-trash": {
       "kind": "lexical-research",
