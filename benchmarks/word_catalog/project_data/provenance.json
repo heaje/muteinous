@@ -381,6 +381,16 @@
       ],
       "rights_status": "reference-only-no-import",
       "notes": "Individual intensifier and exclamation senses; classifications and regional applicability are original provisional judgments. Literal blood senses remain contextual; ordinary adjective following the intensifier is evidence, not target."
+    },
+    "dsae-bloody-spellings": {
+      "kind": "lexical-research",
+      "references": [
+        "https://www.dsae.co.za/entry/bladdy/e00817",
+        "https://www.dsae.co.za/entry/bleddy/e00833",
+        "https://www.dsae.co.za/entry/blerry/e00836"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual pronunciation-spellings attested in South African English, often historical. Same stable lexical family as the English intensifier, with distinct South African profile. Exclude the spelling bleary from built-ins due to its common innocent meaning in general English; context and severity remain provisional. No copied definitions or quotations."
     }
   }
 }

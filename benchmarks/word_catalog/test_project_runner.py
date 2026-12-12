@@ -78,6 +78,41 @@ class ProjectRunnerTests(unittest.TestCase):
         self.assertEqual(_lexical_form({"text": "a Café", "span": [2, 6]}),
                          _lexical_form({"text": "CAFE\u0301 is open", "span": [0, 5]}))
 
+    def test_holdout_rejects_repeated_distinctive_form_in_new_carrier(self):
+        manifest = {
+            "dataset_id": "unit-fixture-only", "version": "1",
+            "authors": ["fixture-author"], "catalog_authors": ["fixture-catalog"],
+            "label_reviewers": ["fixture-reviewer"], "evaluators": ["fixture-evaluator"],
+            "authors_had_catalog_or_dev_access": False,
+            "independence_evidence": "unit fixture, not evidence",
+            "label_review_evidence": "unit fixture, not evidence", "sources": {},
+        }
+        memberships = {scope: [] for scope in ("core", "us", "ca", "uk-ie", "au-nz", "za")}
+        memberships["ca"] = ["strict"]
+        base = {
+            "id": "nonce-a", "family": "T8", "split": "test",
+            "text": "nonceprobe492 sample", "span": [0, 13],
+            "expected": "match", "tier": "mild", "category": "profanity-mild",
+            "underdetermined": False, "region_labels_complete": True,
+            "objectionable_in_regions": ["ca"], "distinctive_regions": ["ca"],
+            "core_applicable": False, "regional_evidence": "unit fixture",
+            "expected_presets_by_scope": memberships,
+        }
+        other = dict(base, id="nonce-b", text="another nonceprobe492", span=[8, 21])
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)
+            (path / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+            (path / "cases.json").write_text(json.dumps([base]), encoding="utf-8")
+            _, _, shortfalls = load_holdout(path)
+            self.assertIn("regional ca: 1/40", shortfalls)
+            self.assertIn("regional ca cross-region negative absent", shortfalls)
+            self.assertIn("T5 word target absent", shortfalls)
+            self.assertIn("T5 phrase target absent", shortfalls)
+            self.assertIn("T2 benign controls absent", shortfalls)
+            (path / "cases.json").write_text(json.dumps([base, other]), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "duplicate distinctive"):
+                load_holdout(path)
+
     def test_scope_union_cannot_remove_core_membership(self):
         membership = {scope: ["strict"] for scope in ("core", "us", "ca", "uk-ie", "au-nz", "za")}
         row = {"family": "T1", "core_applicable": True, "expected_presets": ["strict"],

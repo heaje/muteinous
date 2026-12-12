@@ -1,6 +1,6 @@
 {
   "catalog_id": "muteinous-english-research",
-  "version": "0.6.1-draft",
+  "version": "0.6.2-draft",
   "entries": [
     {
       "id": "e0001",
@@ -8256,6 +8256,158 @@
             }
           ],
           "target_token": 0
+        },
+        {
+          "id": "v005",
+          "text": "bladdy",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "za",
+              "presets": [
+                "strict"
+              ],
+              "tier": "mild",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "dsae-bloody-spellings"
+            }
+          ]
+        },
+        {
+          "id": "v006",
+          "text": "blady",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "za",
+              "presets": [
+                "strict"
+              ],
+              "tier": "mild",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "dsae-bloody-spellings"
+            }
+          ]
+        },
+        {
+          "id": "v007",
+          "text": "bleddy",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "za",
+              "presets": [
+                "strict"
+              ],
+              "tier": "mild",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "dsae-bloody-spellings"
+            }
+          ]
+        },
+        {
+          "id": "v008",
+          "text": "bleddie",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "za",
+              "presets": [
+                "strict"
+              ],
+              "tier": "mild",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "dsae-bloody-spellings"
+            }
+          ]
+        },
+        {
+          "id": "v009",
+          "text": "blerry",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "za",
+              "presets": [
+                "strict"
+              ],
+              "tier": "mild",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "dsae-bloody-spellings"
+            }
+          ]
+        },
+        {
+          "id": "v010",
+          "text": "blerrie",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "za",
+              "presets": [
+                "strict"
+              ],
+              "tier": "mild",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "dsae-bloody-spellings"
+            }
+          ]
+        },
+        {
+          "id": "v011",
+          "text": "blarry",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "za",
+              "presets": [
+                "strict"
+              ],
+              "tier": "mild",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "dsae-bloody-spellings"
+            }
+          ]
+        },
+        {
+          "id": "v012",
+          "text": "blirry",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "za",
+              "presets": [
+                "strict"
+              ],
+              "tier": "mild",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "dsae-bloody-spellings"
+            }
+          ]
         }
       ]
     },
@@ -17456,6 +17608,66 @@
               "source": "dsae-moer"
             }
           ]
+        },
+        {
+          "id": "v002",
+          "text": "moerse",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "za",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "dsae-moer"
+            }
+          ]
+        },
+        {
+          "id": "v003",
+          "text": "moersa",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "za",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "dsae-moer"
+            }
+          ]
+        },
+        {
+          "id": "v004",
+          "text": "moere",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "za",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "dsae-moer"
+            }
+          ]
         }
       ]
     },
@@ -21530,6 +21742,26 @@
         {
           "id": "v001",
           "text": "bosbefok",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "za",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "dsae-bosbefok"
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "bosbevok",
           "strategy": "whole",
           "target_token": null,
           "profiles": [

@@ -145,3 +145,16 @@ class ProjectCatalogTests(unittest.TestCase):
         self.assertEqual(hit.entry_id, "e0056")
         self.assertEqual(text[hit.start:hit.end], "Bloody hell")
         self.assertEqual(text[hit.target_start:hit.target_end], "Bloody")
+
+    def test_south_african_intensifier_variants_share_preference(self):
+        za = ResearchMatcher(self.catalog, frozenset({"za"}), "strict")
+        core = ResearchMatcher(self.catalog, frozenset(), "strict")
+        disabled = ResearchMatcher(self.catalog, frozenset({"za"}), "strict", {"e0056": False})
+        for word in ("bladdy", "bleddie", "blerrie"):
+            self.assertEqual(za.find(word)[0].entry_id, "e0056")
+            self.assertFalse(core.find(word))
+            self.assertFalse(disabled.find(word))
+        self.assertFalse(za.find("bleary eyes"))
+        self.assertEqual(za.find("moerse")[0].entry_id, "e0177")
+        self.assertEqual(za.find("bosbevok")[0].entry_id, "e0241")
+        self.assertFalse(za.find("moer koffie"))
