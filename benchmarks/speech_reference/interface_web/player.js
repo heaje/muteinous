@@ -82,10 +82,13 @@ export class Player {
     $("region-loop").onclick = () => {
       if (this.region?.loop) {
         this.cancelModes();
-        this.operation++;
-        this.pendingMove = null;
-        this.audio.pause();
-        this.update();
+        if (this.pendingMove) {
+          this.move(this.variant, this.pendingMove.position, false, ++this.operation);
+        } else {
+          this.operation++;
+          this.audio.pause();
+          this.update();
+        }
       } else this.playRegion(true);
     };
     $("region-clear").onclick = () => {
@@ -226,7 +229,7 @@ export class Player {
       this.error();
       this.update();
       const audio = this.audio;
-      if (!await this.ready(audio, operation)) return;
+      if (!await this.ready(audio, operation) || operation !== this.operation) return;
       this.pendingMove = null;
       audio.currentTime = clamp(position, 0, Number.isFinite(audio.duration) ? audio.duration : this.duration);
       if (play) await audio.play();
@@ -251,7 +254,12 @@ export class Player {
 
   async toggle() {
     if (!this.base) return;
-    if (this.pendingMove?.play ?? !this.audio.paused) {
+    if (this.pendingMove?.play) {
+      this.cancelModes();
+      await this.move(this.variant, this.pendingMove.position, false, ++this.operation);
+      return;
+    }
+    if (!this.audio.paused) {
       this.operation++;
       this.pendingMove = null;
       this.audio.pause();

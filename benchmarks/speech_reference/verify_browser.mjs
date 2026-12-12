@@ -168,7 +168,9 @@ try {
   await click("#play");
   await wait("!window.verificationMedia[0].paused && window.verificationMedia[0].currentTime>1.25", "playing before rapid switches");
   await evaluate("document.querySelector('#censored').click();document.querySelector('#original').click()");
-  await wait("!window.verificationMedia[0].paused && window.verificationMedia[0].currentTime>1.3", "rapid switching preserves playback");
+  await wait("!window.verificationMedia[0].paused && window.verificationMedia[1].paused && window.verificationMedia[0].currentTime>1.3", "rapid switching preserves playback without playing stale variant");
+  await delay(150);
+  assert.equal(await evaluate("window.verificationMedia[1].paused"),true,"stale variant must remain paused");
   await click("#play");
   await click("#zoom-in");
   await wait("!document.querySelector('#pan-label').hidden", "waveform zoom");
