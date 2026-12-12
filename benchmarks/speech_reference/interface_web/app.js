@@ -222,15 +222,15 @@ async function dashboard() {
   setControls();
   try {
     if (current && !await flush()) return;
+    const data = await request("/api/sessions");
     player.stop();
     current = null;
-    $("workspace").hidden = true;
-    $("dashboard-button").hidden = true;
-    $("dashboard").hidden = false;
-    const data = await request("/api/sessions");
     stateId = data.state_id;
     sessions = data.sessions;
     renderDashboard();
+    $("workspace").hidden = true;
+    $("dashboard-button").hidden = true;
+    $("dashboard").hidden = false;
     errorAt("global-error");
   } catch (error) {
     errorAt("global-error", error.message);
