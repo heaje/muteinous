@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import argparse
 import contextlib
 import errno
+import http.client
 import io
 import json
 import multiprocessing
@@ -11,13 +13,14 @@ import tempfile
 import threading
 import urllib.request
 import urllib.error
+from typing import Iterator
 from unittest.mock import patch
 import unittest
 from argparse import Namespace
 from pathlib import Path
 
 from interface_state import Conflict, Sessions, preflight
-from interface import Server
+from interface import Server, main as interface_main, preview_origin
 from listen_cuts import prepare, summarize
 from schema import load_manifest
 from score import score
@@ -414,6 +417,180 @@ class SessionTests(unittest.TestCase):
                 ))
             self.assertEqual(aggregate["n_judged"], 0)
             self.assertEqual(aggregate["n_drafts"], 1)
+
+
+PREVIEW = "http://openchamber-preview.localhost:49790"
+
+
+class PreviewOriginTests(unittest.TestCase):
+    """Opt-in preview origin: exact, explicit, and otherwise local-only."""
+
+    def setUp(self) -> None:
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        root = Path(temp.name)
+        dataset = root / "dataset"
+        dataset.mkdir()
+        fixture(dataset)
+        config = root / "config.json"
+        config.write_text(json.dumps({"schema": 1, "sessions": [
+            {"kind": "annotation", "dataset": str(dataset)}
+        ]}), encoding="utf-8")
+        self.sessions = Sessions(config, root / "state")
+        self.session = self.sessions.get(0)
+
+    @contextlib.contextmanager
+    def serve(self, allow_origin: str | None = None) -> Iterator[Server]:
+        with Server(self.sessions, allow_origin=allow_origin) as server:
+            worker = threading.Thread(target=server.serve_forever)
+            worker.start()
+            try:
+                yield server
+            finally:
+                server.shutdown()
+                worker.join()
+
+    def send(self, server: Server, method: str, path: str, host: str,
+             origin: str | None = None, site: str | None = "same-origin",
+             body: bytes | None = None) -> int:
+        headers = {"Host": host}
+        if origin is not None:
+            headers["Origin"] = origin
+        if site is not None:
+            headers["Sec-Fetch-Site"] = site
+        if body is not None:
+            headers["Content-Type"] = "application/json"
+        connection = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=10)
+        try:
+            connection.request(method, path, body=body, headers=headers)
+            response = connection.getresponse()
+            response.read()
+            return response.status
+        finally:
+            connection.close()
+
+    def item_path(self) -> str:
+        return f"/api/state/{self.sessions.state_id}/session/0/item/0"
+
+    def cursor_path(self) -> str:
+        return f"/api/state/{self.sessions.state_id}/session/0/cursor/0"
+
+    def save_body(self) -> bytes:
+        view = self.session.view(0)
+        return json.dumps({
+            "revision": view["revision"], "status": "draft", "values": view["values"],
+        }).encode()
+
+    def test_default_refuses_preview_and_keeps_local_origin(self) -> None:
+        with self.serve() as server:
+            local = f"127.0.0.1:{server.server_port}"
+            self.assertEqual(self.send(server, "GET", "/", "openchamber-preview.localhost:49790", site="none"), 403)
+            self.assertEqual(self.send(server, "POST", self.item_path(),
+                                       "openchamber-preview.localhost:49790", origin=PREVIEW,
+                                       body=self.save_body()), 403)
+            self.assertEqual(self.send(server, "GET", "/", local, site="none"), 200)
+            self.assertEqual(self.send(server, "POST", self.cursor_path(), local,
+                                       origin=server.origin, body=b"{}"), 200)
+
+    def test_opted_in_preview_reads_and_saves_while_local_still_works(self) -> None:
+        with self.serve(PREVIEW) as server:
+            host = "openchamber-preview.localhost:49790"
+            self.assertEqual(self.send(server, "GET", "/", host, site="none"), 200)
+            self.assertEqual(self.send(server, "GET", self.item_path(), host), 200)
+            self.assertEqual(self.send(server, "POST", self.item_path(), host,
+                                       origin=PREVIEW, body=self.save_body()), 200)
+            self.assertEqual(self.session.view(0)["status"], "draft")
+            local = f"127.0.0.1:{server.server_port}"
+            self.assertEqual(self.send(server, "GET", self.item_path(), local), 200)
+            self.assertEqual(self.send(server, "POST", self.cursor_path(), local,
+                                       origin=server.origin, body=b"{}"), 200)
+
+    def test_relay_rewritten_host_or_origin_is_accepted_only_for_approved_pair(self) -> None:
+        with self.serve(PREVIEW) as server:
+            local = f"127.0.0.1:{server.server_port}"
+            # Host rewritten to the local origin, Origin preserved as the preview.
+            self.assertEqual(self.send(server, "POST", self.cursor_path(), local,
+                                       origin=PREVIEW, body=b"{}"), 200)
+            # Origin rewritten to the local origin, Host preserved as the preview.
+            self.assertEqual(self.send(server, "POST", self.cursor_path(),
+                                       "openchamber-preview.localhost:49790",
+                                       origin=server.origin, body=b"{}"), 200)
+
+    def test_unapproved_host_origin_and_fetch_site_are_refused(self) -> None:
+        host = "openchamber-preview.localhost:49790"
+        cases = [
+            ("wrong host", "evil.localhost:49790", PREVIEW, "same-origin"),
+            ("wrong port host", "openchamber-preview.localhost:49791", PREVIEW, "same-origin"),
+            ("wrong origin host", host, "http://evil.localhost:49790", "same-origin"),
+            ("wrong origin port", host, "http://openchamber-preview.localhost:49791", "same-origin"),
+            ("https origin", host, "https://openchamber-preview.localhost:49790", "same-origin"),
+            ("missing origin", host, None, "same-origin"),
+            ("cross-site fetch", host, PREVIEW, "cross-site"),
+        ]
+        with self.serve(PREVIEW) as server:
+            for name, request_host, origin, site in cases:
+                with self.subTest(name):
+                    self.assertEqual(self.send(server, "POST", self.item_path(), request_host,
+                                               origin=origin, site=site,
+                                               body=self.save_body()), 403)
+            self.assertEqual(self.send(server, "GET", self.item_path(), "evil.localhost:49790"), 403)
+            self.assertEqual(self.send(server, "GET", "/", host, site="cross-site"), 403)
+            self.assertEqual(self.session.view(0)["status"], "not-started")
+
+    def test_preview_origin_option_is_exact_loopback_http_origin(self) -> None:
+        for value in (PREVIEW, "http://localhost:3000", "http://127.0.0.1:8080"):
+            with self.subTest(value):
+                self.assertEqual(preview_origin(value), value)
+        for value in (
+            "https://localhost:3000", "http://example.com:3000", "http://localhost",
+            "http://localhost:3000/", "http://localhost:3000/app", "http://localhost:3000?x=1",
+            "http://localhost:3000#x", "http://user@localhost:3000", "http://LOCALHOST:3000",
+            "http://*.localhost:3000", "http://localhost:0", "http://localhost:65536",
+            "http://[::1]:3000", "http://localhost:3000 ", "http://localhost:03000",
+        ):
+            with self.subTest(value), self.assertRaises(argparse.ArgumentTypeError):
+                preview_origin(value)
+
+
+class ServeCliTests(unittest.TestCase):
+    """main() wires --allow-origin into Server; serving itself is mocked out."""
+
+    def run_main(self, *extra: str):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            dataset = root / "dataset"
+            dataset.mkdir()
+            fixture(dataset)
+            config = root / "config.json"
+            config.write_text(json.dumps({"schema": 1, "sessions": [
+                {"kind": "annotation", "dataset": str(dataset)}
+            ]}), encoding="utf-8")
+            argv = ["interface.py", "--config", str(config),
+                    "--state", str(root / "state"), *extra]
+            with patch("sys.argv", argv), patch("interface.Server") as server_class, \
+                    contextlib.redirect_stdout(io.StringIO()):
+                status = interface_main()
+            return status, server_class
+
+    def test_default_serves_without_preview_origin(self) -> None:
+        status, server_class = self.run_main()
+        self.assertEqual(status, 0)
+        self.assertEqual(server_class.call_args.args[1:], (8765, None))
+
+    def test_allow_origin_flag_reaches_server(self) -> None:
+        status, server_class = self.run_main("--allow-origin", PREVIEW)
+        self.assertEqual(status, 0)
+        self.assertEqual(server_class.call_args.args[1:], (8765, PREVIEW))
+
+    def test_invalid_allow_origin_is_rejected_before_serving(self) -> None:
+        argv = ["interface.py", "--config", "config.json", "--state", "state",
+                "--allow-origin", "https://example.com"]
+        with patch("sys.argv", argv), patch("interface.Server") as server_class, \
+                contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit) as caught:
+                interface_main()
+        self.assertEqual(caught.exception.code, 2)
+        server_class.assert_not_called()
 
 
 if __name__ == "__main__":

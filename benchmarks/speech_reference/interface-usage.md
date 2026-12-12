@@ -51,6 +51,26 @@ outside the repository. The configuration and queue are fixed for
 reproducibility; use a new state root to change sessions or inputs. Keep old
 state and original files. No model acquisition, external resources or telemetry.
 
+### Optional preview origin
+
+The server always binds `127.0.0.1` and, by default, accepts only its own
+loopback origin. To use a local preview relay (for example
+`http://openchamber-preview.localhost:49790`), opt in with one exact origin:
+
+```powershell
+.venv\Scripts\python.exe benchmarks\speech_reference\interface.py --config C:/private-evaluation/interface.json --state C:/private-evaluation/ui-state --port 8765 --allow-origin http://openchamber-preview.localhost:49790
+```
+
+The value must be `http://localhost:PORT`, `http://127.0.0.1:PORT`, or
+`http://NAME.localhost:PORT` with an explicit port, and nothing else (no
+path, query, fragment, userinfo, wildcard or uppercase). Only that one origin is
+added; the local origin keeps working, and other Host or Origin values are
+refused. Host and Origin headers may each be the local or the approved origin,
+so a relay that rewrites either one still works; POST saves still require an
+Origin. The Sec-Fetch-Site guard is unchanged. The preview port can change
+when the relay restarts; if it does, restart the server with the new origin.
+Without the flag, no preview origin is accepted.
+
 ## Annotate and listen
 
 Use the dashboard to resume a session, filter by status or uncertainty, or

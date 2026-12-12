@@ -26,6 +26,20 @@ SESSION_PATH = re.compile(
     r"(?:/(original|censored))?"
 )
 MAX_BODY = 1024 * 1024
+PREVIEW_ORIGIN = re.compile(
+    r"http://((?:[a-z0-9-]+\.)*localhost|127\.0\.0\.1):([1-9][0-9]{0,4})"
+)
+
+
+def preview_origin(value: str) -> str:
+    """Accept one exact loopback http origin with an explicit port."""
+    match = PREVIEW_ORIGIN.fullmatch(value)
+    if not match or not 1 <= int(match.group(2)) <= 65535:
+        raise argparse.ArgumentTypeError(
+            "expected an exact http://localhost:PORT, http://127.0.0.1:PORT, "
+            "or http://NAME.localhost:PORT origin"
+        )
+    return value
 
 
 @contextmanager
@@ -105,11 +119,16 @@ class Server(ThreadingHTTPServer):
     def handle_error(self, request: Any, client_address: Any) -> None:
         print("Local request failed.", file=sys.stderr)
 
-    def __init__(self, sessions: Sessions, port: int = 0) -> None:
+    def __init__(
+        self, sessions: Sessions, port: int = 0, allow_origin: str | None = None
+    ) -> None:
         self.sessions = sessions
         self.state_lock = threading.RLock()
         super().__init__(("127.0.0.1", port), Handler)
         self.origin = f"http://127.0.0.1:{self.server_port}"
+        # The local origin always stays accepted; the optional one is an explicit
+        # opt-in for a single preview origin (for example, a relay's port).
+        self.allowed_origins = (self.origin,) + ((allow_origin,) if allow_origin else ())
 
     def server_bind(self) -> None:
         # Windows defaults to SO_REUSEADDR, which can let another listener
@@ -150,10 +169,13 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(raw)
 
     def valid_host(self, write: bool = False) -> bool:
+        origins = self.server.allowed_origins
         origin = self.headers.get("Origin")
+        # Host and Origin are each checked against the same allowed set, so a
+        # relay that rewrites either one to the local origin still works.
         return (
-            self.headers.get("Host") == self.server.origin.removeprefix("http://")
-            and (origin == self.server.origin if write else origin in (None, self.server.origin))
+            self.headers.get("Host") in {value.removeprefix("http://") for value in origins}
+            and (origin in origins if write else origin in (None, *origins))
             and self.headers.get("Sec-Fetch-Site") in (None, "same-origin", "none")
         )
 
@@ -304,13 +326,17 @@ def main() -> int:
     parser.add_argument("--config", required=True, type=Path)
     parser.add_argument("--state", required=True, type=Path)
     parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument(
+        "--allow-origin", type=preview_origin, metavar="ORIGIN",
+        help="also accept this exact loopback preview origin (port may change)",
+    )
     args = parser.parse_args()
     try:
         preflight(args.config.resolve(), args.state.resolve())
         with writer_lock(args.state.resolve()):
             config = preflight(args.config.resolve(), args.state.resolve())
             sessions = Sessions(args.config.resolve(), args.state.resolve())
-            with Server(sessions, args.port) as server:
+            with Server(sessions, args.port, args.allow_origin) as server:
                 print(f"Open {server.origin}.", flush=True)
                 server.serve_forever()
     except KeyboardInterrupt:
