@@ -16,7 +16,7 @@ Retained detailed research/evidence from the parent record. This relocation esta
 | sherpa-onnx wheel (cp314 win_amd64) | [PyPI file](https://files.pythonhosted.org/packages/5b/b7/3e4bb810d0cd2f59be838bcd7ed8241e485d67ce3143596380cfb13318d1/sherpa_onnx-2.0.3-cp314-cp314-win_amd64.whl) | 2,548,384 B | `8fd88f9758ff544095a0eed8a991acbf8ae97b696afcd4de453d1db810c4c733` (uv.lock) |
 | sherpa-onnx-core wheel | [PyPI file](https://files.pythonhosted.org/packages/86/60/267823e104a5856b38601784ae6ca388cd00f219b49c8e78de380ceb63b0/sherpa_onnx_core-2.0.3-py3-none-win_amd64.whl) | 17,216,593 B | `798ba3803b6461bac9eca5a7f3927f04e7a54173155e3f0479e6abd89bb4bc59` (uv.lock) |
 
-The extracted binaries match Appendix B: `sherpa-onnx-c-api.dll`, 4,795,392 B, SHA-256 `7e68a48e07aec932f19193e9a6e11edf3b7de6ee80b5275c61ae2e1a59df99f6`; `sherpa-onnx-cxx-api.dll`, 271,360 B, SHA-256 `d4095d10dd1a170086337d9845276022bcf0a559aec71b3254629a6498baddf4`; `_sherpa_onnx.cp314-win_amd64.pyd`, 6,073,856 B, SHA-256 `3b0763ed9e42456454209e6ff8f431ea117a57acfb155dbbd138245ece18b712`. The `Scripts/` copies are byte-identical to the corresponding files in `sherpa_onnx/lib/`.
+The extracted binaries match [Appendix B](speech-runtime-provenance-evidence-inventory.md#b-every-native-binary-dll-pyd-in-the-eight-wheels): `sherpa-onnx-c-api.dll`, 4,795,392 B, SHA-256 `7e68a48e07aec932f19193e9a6e11edf3b7de6ee80b5275c61ae2e1a59df99f6`; `sherpa-onnx-cxx-api.dll`, 271,360 B, SHA-256 `d4095d10dd1a170086337d9845276022bcf0a559aec71b3254629a6498baddf4`; `_sherpa_onnx.cp314-win_amd64.pyd`, 6,073,856 B, SHA-256 `3b0763ed9e42456454209e6ff8f431ea117a57acfb155dbbd138245ece18b712`. The `Scripts/` copies are byte-identical to the corresponding files in `sherpa_onnx/lib/`.
 
 #### U5 result (observed)
 

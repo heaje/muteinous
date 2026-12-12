@@ -4,6 +4,8 @@
 
 Retained detailed research/evidence from the parent record. This relocation establishes no new qualification, adoption, execution or legal authorization. Read the parent record and current canonical decisions for the controlling requirements.
 
+The options below are the historical comparison preceding the maintainer's answers. The [controlling amendment](architecture/decisions-amendments-december.md#amendment-2026-12-10-windows-code-signing-route-141) permits an unsigned first release and records SignPath as the intended later route, with separate authorization required for any application or inquiry; no paid fallback is approved. See the [parent brief](code-signing-decision.md) for the complete answers and restrictions.
+
 ## Decision 1: sign the first release, or ship unsigned first
 
 | | Unsigned first release | Signed first release |
