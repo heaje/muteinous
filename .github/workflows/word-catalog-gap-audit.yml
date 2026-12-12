@@ -1,0 +1,17 @@
+name: Issue 92 development gap audit
+on:
+  push:
+    branches: [research/92-regression-050-gap-audit]
+permissions:
+  contents: read
+jobs:
+  exposed-development:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python benchmarks/word_catalog/project_development_gaps.py
+      - run: python benchmarks/word_catalog/project_evaluate.py regression
+      - run: python -m unittest discover -s benchmarks/word_catalog -p 'test_project*.py'
