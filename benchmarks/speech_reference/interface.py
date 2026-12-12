@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any, Iterator
 from urllib.parse import parse_qs, urlsplit
 
-from interface_state import Conflict, Sessions, child, private_path
+from interface_state import Conflict, Sessions, child, preflight, private_path
 
 STATIC = Path(__file__).with_name("interface_web")
 SESSION_PATH = re.compile(r"/api/session/(\d+)/(item|audio|wave|cursor)/(\d+)(?:/(original|censored))?")
@@ -96,6 +96,9 @@ def peaks(path: Path, start: float, end: float, bins: int) -> list[list[float]]:
 
 class Server(ThreadingHTTPServer):
     daemon_threads = True
+
+    def handle_error(self, request: Any, client_address: Any) -> None:
+        print("Local request failed.", file=sys.stderr)
 
     def __init__(self, sessions: Sessions, port: int = 0) -> None:
         self.sessions = sessions
@@ -283,6 +286,7 @@ def main() -> int:
     parser.add_argument("--port", type=int, default=8765)
     args = parser.parse_args()
     try:
+        preflight(args.config.resolve(), args.state.resolve())
         with writer_lock(args.state.resolve()):
             sessions = Sessions(args.config.resolve(), args.state.resolve())
             with Server(sessions, args.port) as server:
@@ -290,7 +294,7 @@ def main() -> int:
                 server.serve_forever()
     except KeyboardInterrupt:
         return 0
-    except (OSError, ValueError, KeyError, TypeError):
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
         print(
             "Interface could not start: check private directories, configuration, "
             "session identity, and whether another server is running.",

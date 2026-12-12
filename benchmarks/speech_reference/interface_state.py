@@ -12,6 +12,7 @@ from typing import Any
 
 from listen_cuts import _atomic_json, load_items, validate_judgment
 from schema import load_manifest, validate_annotation
+from score import tokens
 
 REPOSITORY = Path(__file__).resolve().parents[2]
 _WORD = re.compile(r"[^\W_]+(?:['’\-][^\W_]+)*")
@@ -61,7 +62,7 @@ def publish(path: Path, record: dict[str, Any]) -> None:
 
 def _pair_keys(data: dict[str, Any]) -> set[tuple[Any, ...]]:
     return {
-        (item["clip_id"], item["word_index"], item["sequence_id"], item["word"].casefold())
+        (item["clip_id"], item["word_index"], item["sequence_id"], tuple(tokens(item["word"])))
         for item in data["items"]
     }
 
@@ -95,6 +96,7 @@ class Session:
                 raise ValueError("listening sessions need runs and a seed")
             for value in spec["runs"]:
                 source = private_path(value)
+                child(source, "items.json")
                 manifest = load_items(source)
                 self.sources.append(source)
                 self.manifests.append(manifest)
@@ -184,7 +186,7 @@ class Session:
 
     def validate(self, index: int, record: dict[str, Any]) -> None:
         run, item = self.item(index)
-        if record.get("schema") != 2:
+        if not isinstance(record, dict) or record.get("schema") != 2:
             raise ValueError("interface state requires schema 2")
         if type(record.get("ui_skipped")) is not bool or (
             record["ui_skipped"] and record.get("status") != "draft"
@@ -315,30 +317,65 @@ class Session:
         return self.view(index)
 
 
+def preflight(configuration: Path, state: Path) -> dict[str, Any]:
+    """Check every input boundary before creating even the writer lock."""
+    config_path = private_path(str(configuration))
+    root = private_path(str(state))
+    config = read_json(config_path)
+    if (
+        not isinstance(config, dict)
+        or config.get("schema") != 1
+        or not isinstance(config.get("sessions"), list)
+        or not config["sessions"]
+    ):
+        raise ValueError("invalid session configuration")
+    protected = [config_path]
+    for spec in config["sessions"]:
+        if not isinstance(spec, dict):
+            raise ValueError("invalid session configuration")
+        if spec.get("kind") == "annotation":
+            source = private_path(spec["dataset"])
+            manifest = load_manifest(child(source, "manifest.json"))
+            protected.extend([source, *(private_path(p) for p in manifest["roots"].values())])
+        elif spec.get("kind") == "listening":
+            if (
+                not isinstance(spec.get("runs"), list)
+                or not spec["runs"]
+                or type(spec.get("seed")) is not int
+            ):
+                raise ValueError("invalid listening session")
+            for value in spec["runs"]:
+                source = private_path(value)
+                child(source, "items.json")
+                load_items(source)
+                protected.append(source)
+        else:
+            raise ValueError("invalid session kind")
+    if any(root.is_relative_to(p) or p.is_relative_to(root) for p in protected):
+        raise ValueError("state and inputs must be disjoint")
+    if root.exists():
+        permitted = {".writer.lock", "session-count.json"}
+        permitted.update(f"session-{i + 1}" for i in range(len(config["sessions"])))
+        if not root.is_dir() or any(p.name not in permitted for p in root.iterdir()):
+            raise ValueError("use a dedicated state directory")
+        for entry in root.iterdir():
+            child(root, entry.name)
+    return config
+
+
 class Sessions:
     def __init__(self, configuration: Path, state: Path) -> None:
-        config = read_json(private_path(str(configuration)))
-        if (
-            not isinstance(config, dict)
-            or config.get("schema") != 1
-            or not isinstance(config.get("sessions"), list)
-            or not config["sessions"]
-        ):
-            raise ValueError("invalid session configuration")
+        config = preflight(configuration, state)
         self.root = private_path(str(state))
-        if configuration.resolve().is_relative_to(self.root):
-            raise ValueError("configuration must be outside the state directory")
+        count = child(self.root, "session-count.json")
+        if count.exists() and read_json(count)["count"] != len(config["sessions"]):
+            raise ValueError("session configuration changed; use a new state directory")
         self.root.mkdir(parents=True, exist_ok=True)
         self.sessions = [
             Session(i, spec, child(self.root, f"session-{i + 1}"), self.root)
             for i, spec in enumerate(config["sessions"])
         ]
-        # Refuse dropping or renumbering sessions in an existing state root.
-        count = child(self.root, "session-count.json")
-        if count.exists():
-            if read_json(count)["count"] != len(self.sessions):
-                raise ValueError("session configuration changed; use a new state directory")
-        else:
+        if not count.exists():
             publish(count, {"count": len(self.sessions)})
 
     def get(self, index: int) -> Session:

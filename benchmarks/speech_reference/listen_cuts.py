@@ -454,6 +454,8 @@ def validate_judgment(
     if version not in (1, 2) or judgment.get("item_id") != item["item_id"]:
         raise ValueError("invalid judgment identity")
     recorded_run = judgment.get("run_id")
+    if version == 2 and (not isinstance(recorded_run, str) or not recorded_run):
+        raise ValueError("missing judgment run identity")
     if (version == 2 or recorded_run is not None) and recorded_run != run_id:
         raise ValueError("judgment run_id does not match items")
     status = judgment.get("status") if version == 2 else "complete"
@@ -468,7 +470,7 @@ def validate_judgment(
         not isinstance(judgment.get("note"), str)
         or len(judgment["note"]) > 300
         or not isinstance(judgment.get("judged_at"), str)
-        or not judgment["judged_at"]
+        or (version == 2 and not judgment["judged_at"])
     ):
         raise ValueError("invalid judgment fields")
     boundary = judgment.get("human_boundary")
@@ -544,6 +546,8 @@ def summarize(args: argparse.Namespace) -> dict[str, Any]:
         "reference-aligned",
     }:
         raise ValueError("invalid items file")
+    if items_file["schema"] == 2:
+        items_file = load_items(args.items_dir)
     run_id = items_file.get("run_id")
     items = items_file.get("items")
     if not isinstance(items, list):
@@ -559,6 +563,7 @@ def summarize(args: argparse.Namespace) -> dict[str, Any]:
             raise ValueError("invalid item id")
         by_id[item_id] = item
     judgments = {}
+    drafts = 0
     directory = getattr(args, "judgments_dir", None) or args.items_dir / "judgments"
     for path in directory.glob("*.json") if directory.exists() else ():
         judgment = _json(path)
@@ -574,6 +579,7 @@ def summarize(args: argparse.Namespace) -> dict[str, Any]:
             raise ValueError("unknown or duplicate judgment id")
         validate_judgment(judgment, by_id[item_id], run_id)
         if judgment.get("schema") == 2 and judgment["status"] == "draft":
+            drafts += 1
             continue
         judgments[item_id] = judgment
     pairs = [
@@ -594,6 +600,7 @@ def summarize(args: argparse.Namespace) -> dict[str, Any]:
         "protocol_revision": args.protocol_revision,
         "n_items": len(items),
         "n_judged": len(pairs),
+        "n_drafts": drafts,
         "n_unjudged": len(items) - len(pairs),
         "mode": items_file["mode"],
         "english_annotations": items_file.get("english_annotations") is True,

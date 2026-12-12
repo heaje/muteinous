@@ -214,6 +214,8 @@ function setControls() {
   $("edit-completed").disabled = busy;
   player.setEditable(!complete && !busy);
   $("item-status").textContent = STATUS[current.status] + (dirty ? " · Unsaved changes" : "");
+  $("reload-item").hidden = !saveFailure;
+  $("copy-draft").hidden = !saveFailure;
 }
 
 function saveStatus(message = null) {
@@ -238,7 +240,7 @@ function changed() {
 
 async function persist(status, force = false) {
   clearTimeout(timer);
-  if (pending) {
+  while (pending) {
     const result = await pending;
     if (!result) return false;
   }
@@ -268,6 +270,7 @@ async function persist(status, force = false) {
       saveFailure = true;
       saveStatus();
       errorAt("validation-error", error.message);
+      setControls();
       return false;
     } finally {
       pending = null;
@@ -515,6 +518,23 @@ $("save").onclick = () => explicitSave("draft");
 $("skip").onclick = () => explicitSave("skipped", true);
 $("complete").onclick = () => explicitSave("complete", true);
 $("edit-completed").onclick = () => explicitSave("draft");
+$("copy-draft").onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(JSON.stringify(current.values, null, 2));
+    errorAt("validation-error", "Local draft copied. Keep it private.");
+  } catch {
+    errorAt("validation-error", "Could not copy the draft. Keep this tab open and retry saving.");
+  }
+};
+$("reload-item").onclick = async () => {
+  if (busy || pending || !current) return;
+  if (!confirm("Reload the saved version? Unsaved changes in this tab will be discarded. Copy the draft first if needed.")) return;
+  const {session, index} = current;
+  dirty = false;
+  saveFailure = false;
+  clearTimeout(timer);
+  await openItem(session, index);
+};
 window.addEventListener("beforeunload", event => {
   if (dirty || pending) {
     event.preventDefault();
