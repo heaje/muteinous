@@ -17,8 +17,8 @@ applicable maintainer approval for real-model execution and real-installation
 access; pass `--root` only to a separately authorized read-only input root and
 never modify an installation. All raw output must live outside both the
 repository and input installation. Raw files may contain paths and transcripts
-and must remain local. Only privacy-checked aggregate results may be published,
-and real-installation aggregates require maintainer approval. Never commit
+and must remain local. Only `aggregate.py` output may be published, subject to
+privacy checks and maintainer approval for real-installation aggregates. Never commit
 paths, names, clip IDs, transcripts, or per-clip results.
 
 ## Commands
