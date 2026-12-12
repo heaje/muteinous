@@ -7,7 +7,7 @@ This is a navigation aid, not a source of new requirements. Start from the assig
 | Need | Read |
 | --- | --- |
 | Canonical requirements and later amendments | [Architecture decision index](architecture/decisions.md); follow the D-number and applicable amendments in full |
-| Implementation and verification evidence | [Decision coverage index](architecture/decision-coverage.md); [outstanding verification](../.agents/current-state.md) |
+| Implementation and verification evidence | [Decision coverage index](architecture/decision-coverage.md); [outstanding verification](../.agents/current-state.md); [retained verification evidence](verification-evidence.md) |
 | Initial release and deferrals | [Release scope](release-scope.md) |
 | Code boundaries and contributor workflow | [Code organization](architecture/code-organization.md); [development policy](development.md); [testing policy](testing.md) |
 | Licensing, provenance and notices | [Licensing policy](licensing.md); [licensing inventory](licensing-inventory.md); [brand usage](brand-usage.md) |
