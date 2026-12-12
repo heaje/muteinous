@@ -100,6 +100,19 @@ class ProjectCatalogTests(unittest.TestCase):
         self.assertEqual(len(hits), 1)
         self.assertEqual((hits[0].target_start, hits[0].target_end), (0, 4))
 
+    def test_attested_gap_additions_preserve_scope_and_context(self):
+        core = ResearchMatcher(self.catalog, frozenset(), "strict")
+        uk = ResearchMatcher(self.catalog, frozenset({"uk-ie"}), "strict")
+        us = ResearchMatcher(self.catalog, frozenset({"us"}), "strict")
+        for term in ("fruit", "crip", "blackamoor", "jesus-wept"):
+            self.assertTrue(core.find(term)[0].contextual, term)
+        for term in ("knackers", "poxy", "clunge", "get stuffed"):
+            self.assertFalse(core.find(term), term)
+            self.assertTrue(uk.find(term)[0].contextual, term)
+        self.assertTrue(us.find("guinea")[0].contextual)
+        self.assertFalse(core.find("guinea"))
+        self.assertFalse(uk.find("fruitful, transcript, knackered, pox"))
+
     def test_strict_membership_required(self):
         raw = json.loads(DATA.read_text(encoding="utf-8"))
         raw["entries"][0]["variants"][0]["profiles"][0]["presets"] = ["light"]

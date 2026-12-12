@@ -1,6 +1,6 @@
 {
   "catalog_id": "muteinous-english-research",
-  "version": "0.6.8-draft",
+  "version": "0.6.9-draft",
   "entries": [
     {
       "id": "e0001",
@@ -13057,6 +13057,63 @@
               "source": "original-lexical-judgment"
             }
           ]
+        },
+        {
+          "id": "v005",
+          "text": "jesus-wept",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "deity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v006",
+          "text": "lord-almighty",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "deity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v007",
+          "text": "holy-mother-of-god",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "deity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "original-lexical-judgment"
+            }
+          ]
         }
       ]
     },
@@ -25678,6 +25735,349 @@
               "contextual": false,
               "exclusions": [],
               "source": "dchp-enshittification"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0284",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "fruit",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-fruit"
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "fruits",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-fruit"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0285",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "crip",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-crip"
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "crips",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-crip"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0286",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "blackamoor",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-blackamoor"
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "blackamoors",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-blackamoor"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0287",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "guinea",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "us",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-guinea"
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "guineas",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "us",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-guinea"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0288",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "knackers",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-knackers"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0289",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "clunge",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-clunge"
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "clunges",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-clunge"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0290",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "poxy",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "strict"
+              ],
+              "tier": "mild",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-poxy"
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "poxier",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "strict"
+              ],
+              "tier": "mild",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-poxy"
+            }
+          ]
+        },
+        {
+          "id": "v003",
+          "text": "poxiest",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "strict"
+              ],
+              "tier": "mild",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-poxy"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0291",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "get stuffed",
+          "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-get-stuffed"
             }
           ]
         }

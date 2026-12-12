@@ -1013,6 +1013,70 @@
         "e0052/v009"
       ],
       "predecessor_review_revision": "b78a4d1715f3e351e856a380f300585fa3d1ca66"
+    },
+    "lexical-review-fruit": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.merriam-webster.com/dictionary/fruit"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Distinct derogatory sense, ubiquitous benign food/figurative senses; context mandatory. Individual dictionary evidence; original provisional severity and preset assignment, ordinary plural/inflection construction. No source definitions, examples or selection imported. Exposed development research only; independent label review required."
+    },
+    "lexical-review-crip": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.merriam-webster.com/dictionary/crip"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Attested disability-related disparagement; also benign adjective, self-identification and other references; context mandatory. Individual dictionary evidence; original provisional severity and preset assignment, ordinary plural/inflection construction. No source definitions, examples or selection imported. Exposed development research only; independent label review required."
+    },
+    "lexical-review-blackamoor": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.merriam-webster.com/dictionary/blackamoor"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Dated offensive human reference versus historical/art-historical discussion; context mandatory. Individual dictionary evidence; original provisional severity and preset assignment, ordinary plural/inflection construction. No source definitions, examples or selection imported. Exposed development research only; independent label review required."
+    },
+    "lexical-review-guinea": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://ahdictionary.com/word/search.html?q=guineas"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Attested ethnic disparagement in American English; coin, place and animal names require context. Individual dictionary evidence; original provisional severity and preset assignment, ordinary plural/inflection construction. No source definitions, examples or selection imported. Exposed development research only; independent label review required."
+    },
+    "lexical-review-knackers": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.collinsdictionary.com/dictionary/english/knackers"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "British vulgar anatomical use; other occupation and slang senses require context. Individual dictionary evidence; original provisional severity and preset assignment, ordinary plural/inflection construction. No source definitions, examples or selection imported. Exposed development research only; independent label review required."
+    },
+    "lexical-review-clunge": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.dictionary.com/culture/slang/clunge"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Attested vulgar anatomical and abusive uses associated with British English. Individual dictionary evidence; original provisional severity and preset assignment, ordinary plural/inflection construction. No source definitions, examples or selection imported. Exposed development research only; independent label review required."
+    },
+    "lexical-review-poxy": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.collinsdictionary.com/dictionary/english/poxy"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Attested rude British adjective and medical/historical sense; context mandatory. Individual dictionary evidence; original provisional severity and preset assignment, ordinary plural/inflection construction. No source definitions, examples or selection imported. Exposed development research only; independent label review required."
+    },
+    "lexical-review-get-stuffed": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/get-stuffed"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Rude idiom versus literal phrase; contextual whole expression. Scope is provisional. Individual dictionary evidence; original provisional severity and preset assignment, ordinary plural/inflection construction. No source definitions, examples or selection imported. Exposed development research only; independent label review required."
     }
   }
 }
