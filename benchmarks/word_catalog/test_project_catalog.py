@@ -19,7 +19,7 @@ class ProjectCatalogTests(unittest.TestCase):
         matcher = ResearchMatcher(self.catalog, frozenset(), "strict")
         self.assertEqual(matcher.find("classroom, cockpits, heavenly, shellfish"), [])
         self.assertEqual(len(matcher.find("fucking")), 1)
-        self.assertEqual(matcher.find("fuckery"), [])
+        self.assertEqual(len(matcher.find("fuckery")), 1)
 
     def test_region_replacement_and_presets(self):
         self.assertEqual(effective_regions(frozenset({"us"}), frozenset()), frozenset())
@@ -44,6 +44,9 @@ class ProjectCatalogTests(unittest.TestCase):
         self.assertFalse(match.contextual)
         self.assertTrue(matcher.find("God")[0].contextual)
         self.assertFalse(matcher.find("chink in the armour"))
+        self.assertFalse(matcher.find("church of God"))
+        self.assertFalse(matcher.find("prickly pear"))
+        self.assertFalse(matcher.find("gosh, darn, heavenly"))
 
     def test_duplicate_and_retired_id_refused(self):
         raw = json.loads(DATA.read_text(encoding="utf-8"))
@@ -59,3 +62,12 @@ class ProjectCatalogTests(unittest.TestCase):
             p.scope for e in self.catalog.entries for v in e.variants for p in v.profiles
         }
         self.assertEqual(scopes, {"core", "us", "ca", "uk-ie", "au-nz", "za"})
+
+    def test_evidence_phrase_shares_base_preference_and_alias(self):
+        matcher = ResearchMatcher(self.catalog, frozenset(), "strict")
+        base = matcher.find("hell")[0].entry_id
+        phrase = matcher.find("what the hell")[0].entry_id
+        self.assertEqual(base, phrase)
+        old = next(old for old, new in self.catalog.entry_aliases if new == base)
+        disabled = ResearchMatcher(self.catalog, frozenset(), "strict", {old: False})
+        self.assertFalse(disabled.find("what the hell"))

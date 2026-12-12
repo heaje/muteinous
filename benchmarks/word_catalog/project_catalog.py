@@ -61,6 +61,8 @@ class ProjectCatalog:
     sha256: str
     entries: tuple[ProjectEntry, ...]
     retired_entry_ids: frozenset[str]
+    entry_aliases: tuple[tuple[str, str], ...]
+    variant_aliases: tuple[tuple[str, str], ...]
 
 
 @dataclass(frozen=True)
@@ -167,7 +169,7 @@ def load_project_catalog(path: Path) -> ProjectCatalog:
         return result
     try:
         raw = json.loads(data, object_pairs_hook=unique)
-        if set(raw) != {"catalog_id", "version", "entries", "retired_entry_ids"}:
+        if set(raw) != {"catalog_id", "version", "entries", "retired_entry_ids", "entry_aliases", "variant_aliases"}:
             raise ValueError("invalid catalog fields")
         cid, version = raw["catalog_id"], raw["version"]
         if not isinstance(cid, str) or not _id(cid) or not isinstance(version, str) or not version:
@@ -198,9 +200,26 @@ def load_project_catalog(path: Path) -> ProjectCatalog:
             entries.append(ProjectEntry(eid, variants))
         if not entries:
             raise ValueError("empty catalog")
+        active_ids = {e.id for e in entries}
+        active_variants = {f"{e.id}/{v.id}" for e in entries for v in e.variants}
+        aliases = raw["entry_aliases"]
+        variant_aliases = raw["variant_aliases"]
+        if not isinstance(aliases, dict) or any(
+            old not in retired or new not in active_ids for old, new in aliases.items()
+        ):
+            raise ValueError("invalid entry aliases")
+        if not isinstance(variant_aliases, dict) or any(
+            old in active_variants or new not in active_variants
+            or len(old.split("/")) != 2
+            or not all(_id(part) for part in old.split("/"))
+            or old.split("/")[0] not in retired
+            or aliases.get(old.split("/")[0]) != new.split("/")[0]
+            for old, new in variant_aliases.items()
+        ):
+            raise ValueError("invalid variant aliases")
     except (KeyError, TypeError, AttributeError) as exc:
         raise ValueError("invalid catalog structure") from exc
-    return ProjectCatalog(cid, version, hashlib.sha256(data).hexdigest(), tuple(entries), frozenset(retired))
+    return ProjectCatalog(cid, version, hashlib.sha256(data).hexdigest(), tuple(entries), frozenset(retired), tuple(sorted(aliases.items())), tuple(sorted(variant_aliases.items())))
 
 
 def effective_regions(
@@ -232,8 +251,15 @@ class ResearchMatcher:
     ):
         if not regions <= REGIONS or preset not in PRESETS:
             raise ValueError("unknown region or preset")
-        preferences = dict(global_preferences or {})
-        preferences.update(content_preferences or {})
+        def migrated(values: dict[str, bool]) -> dict[str, bool]:
+            result = dict(values)
+            for old, new in catalog.entry_aliases:
+                if old in values and new not in values:
+                    result[new] = values[old]
+            return result
+
+        preferences = migrated(global_preferences or {})
+        preferences.update(migrated(content_preferences or {}))
         self.rules: list[tuple[str, Variant, Profile, Catalog]] = []
         for entry in catalog.entries:
             override = preferences.get(entry.id)
