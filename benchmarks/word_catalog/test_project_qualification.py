@@ -92,6 +92,19 @@ class QualificationGateTests(unittest.TestCase):
             self.assertEqual(row["split"], "regression")
         reject_historical_test([{"id": "fresh", "text": "a synthetic unmatched nonce probe 8317"}])
 
+    def test_a1_regional_ordinary_insults_remain_exposed(self):
+        originals = {r["id"]: r for r in historical_rows()}
+        reviewed = {r["id"]: r for r in load_regression()}
+        for case in ("t8-test-011", "t8-test-014", "t8-test-019", "t8-dev-007",
+                     "t1-test-243", "t2-test-110"):
+            self.assertEqual(originals[case]["expected"], "match")
+            self.assertEqual(reviewed[case]["expected"], "no-match")
+            self.assertEqual(reviewed[case]["historical_notes"], originals[case]["notes"])
+            self.assertEqual(reviewed[case]["split"], "regression")
+        self.assertEqual(reviewed["t8-test-010"]["expected"], "match")
+        with self.assertRaisesRegex(ValueError, "historical"):
+            reject_historical_test([dict(reviewed["t8-test-011"], id="renamed", split="test")])
+
     def test_public_domain_development_never_becomes_test(self):
         rows = load_public_domain_development()
         self.assertTrue(all(row["source_kind"] == "public-domain" for row in rows))

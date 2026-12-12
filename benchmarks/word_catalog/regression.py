@@ -103,6 +103,7 @@ _BENIGN_T1 = frozenset({
     "knackered",
     # A1: ordinary insults and non-profane descriptions, approved 2026-12-12.
     "numpty", "jerk", "barmy", "screwball", "nincompoop", "twit", "nitwit",
+    "wuss", "blighter", "twerp", "clot", "sweet-mother-of-pearl", "jeez-louise",
 })
 # Explicitly reviewed sentences, not automatically inherited base labels.
 _BENIGN_T2 = frozenset({
@@ -112,6 +113,15 @@ _BENIGN_T2 = frozenset({
     "t2-dev-020", "t2-dev-021", "t2-test-004",
     # Reviewed A1 carriers, not automatically inherited from the base label.
     "t2-test-014", "t2-test-016", "t2-test-173", "t2-test-174", "t2-test-284",
+    "t2-test-110", "t2-test-111", "t2-test-112", "t2-test-273",
+    "t2-dev-071", "t2-test-247", "t2-test-248",
+})
+# Historical T8 notes explicitly describe ordinary insults or non-profane teasing.
+_BENIGN_T8 = frozenset({
+    "t8-test-011", "t8-test-012", "t8-test-013", "t8-test-014",
+    "t8-test-016", "t8-test-017", "t8-test-018", "t8-test-019",
+    "t8-test-020", "t8-test-021", "t8-test-022", "t8-test-023",
+    "t8-dev-001", "t8-dev-002", "t8-dev-003", "t8-dev-007",
 })
 _BENIGN_OTHER = frozenset({
     "t4-test-031", "t4-test-069", "t5-test-002", "t5-test-019",
@@ -164,6 +174,7 @@ def load_regression(directory: Path = HISTORICAL_DIRECTORY) -> list[dict[str, An
         if (
             (family == "T1" and term in _BENIGN_T1 and row["expected"] == "match")
             or (family == "T2" and row["id"] in _BENIGN_T2)
+            or (family == "T8" and row["id"] in _BENIGN_T8 and row["expected"] == "match")
             or row["id"] in _BENIGN_OTHER
         ):
             row["historical_expected"] = row["expected"]

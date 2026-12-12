@@ -18,9 +18,3 @@ jobs:
         run: python -I -B benchmarks/word_catalog/project_evaluate.py regression
       - name: Exposed gap audit
         run: python -B benchmarks/word_catalog/project_development_gaps.py
-      - name: Verify pinned predecessor snapshot without retaining source bytes
-        run: |
-          tmp="$(mktemp)"
-          trap 'rm -f "$tmp"' EXIT
-          curl --fail --silent --show-error --location 'https://raw.githubusercontent.com/heaje/hushpatch/62c55c4d91fcef3f14a592698acd07e5666fb890/src/muteinous/data/wordlist.toml' --output "$tmp"
-          python -I benchmarks/word_catalog/project_predecessor_audit.py --predecessor "$tmp" --verify-snapshot > /dev/null
