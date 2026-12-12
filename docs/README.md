@@ -37,7 +37,7 @@ Read status and limitations before detailed measurements. Follow the issue and c
 | Aligner research and separate adoption gates | [Replacement evaluation](aligner-replacement-evaluation.md), [comparison harness](../benchmarks/aligner_replacement/README.md), [adoption proposal](aligner-adoption-proposal.md), [#120](https://github.com/heaje/muteinous/issues/120) |
 | Runtime and model provenance | [Evidence and unresolved restrictions](speech-runtime-provenance-evidence.md), [#160](https://github.com/heaje/muteinous/issues/160), [#161](https://github.com/heaje/muteinous/issues/161) |
 | Context judgment research | [Evaluation protocol](context-model-evaluation.md), [results](context-model-evaluation-results.md), [harness](../benchmarks/context_model/README.md) |
-| Word catalog research | [Protocol](word-catalog-evaluation.md), [results](word-catalog-results.md), [harness](../benchmarks/word_catalog/README.md) |
+| Word catalog research | [Historical protocol](word-catalog-evaluation.md), [new qualification](word-catalog-qualification.md), [project catalog development](word-catalog-development.md), [results](word-catalog-results.md), [harness](../benchmarks/word_catalog/README.md) |
 | Packaging and publication | [Windows packaging research](windows-packaging-research.md), [code-signing brief](code-signing-decision.md), [#140](https://github.com/heaje/muteinous/issues/140), [#141](https://github.com/heaje/muteinous/issues/141) |
 | Fingerprinting and native-format experiments | [Fingerprinting harness](../benchmarks/fingerprinting/README.md), [retained experiments and findings](../.agents/README.md) |
 

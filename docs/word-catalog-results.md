@@ -1,5 +1,7 @@
 # Issue #92 word-catalog research results
 
+> **Current direction (2026-12-11):** The maintainer-approved [regional catalog and qualification amendment](architecture/decisions-amendments-december.md#amendment-2026-12-11-project-owned-regional-word-catalog-and-qualification-92) supersedes the earlier research-only decisions in its stated scope. The original research, exposure history and old measurements remain historical; no formal qualification or catalog admission has occurred.
+
 > **Navigation:** Current status, recommendations and unresolved gates remain here. Detailed methods, measurements, provenance and historical records are preserved in linked pages. Original headings are retained for compatibility; the linked sections contain the full evidence, not new approvals.
 
 ## Status and evidence limits

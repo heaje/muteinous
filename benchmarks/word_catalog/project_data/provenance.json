@@ -1,0 +1,1389 @@
+{
+  "schema": 1,
+  "catalog_id": "muteinous-english-research",
+  "source_policy": "Provenance references, not legal clearance or independent linguistic validation; no copied external compiled lists or severity datasets.",
+  "sources": {
+    "anu-australian-swearing": {
+      "kind": "lexical-research",
+      "references": [
+        "https://reporter.anu.edu.au/all-stories/strewth-are-aussies-the-worlds-most-virulent-swearers",
+        "https://doi.org/10.1080/07268602.2025.2548469",
+        "https://teara.govt.nz/en/video/40317/bugger-offensive-no-more"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Australian research plus contrasting NZ evidence; no universal regional severity claim."
+    },
+    "cambridge-abo": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/abo"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual lexical meaning/usage reference; regional distribution, severity, explicit variants and preset membership are independently authored provisional judgments."
+    },
+    "cambridge-arsehole": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/arsehole"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual lexical meaning/usage reference; regional distribution, severity, explicit variants and preset membership are independently authored provisional judgments."
+    },
+    "cambridge-ass": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/ass"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual lexical meaning/usage reference; regional distribution, severity, explicit variants and preset membership are independently authored provisional judgments."
+    },
+    "cambridge-asshole": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/asshole"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual lexical meaning/usage reference; regional distribution, severity, explicit variants and preset membership are independently authored provisional judgments."
+    },
+    "cambridge-bellend": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/bellend"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual lexical meaning/usage reference; regional distribution, severity, explicit variants and preset membership are independently authored provisional judgments."
+    },
+    "cambridge-bollocks": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/bollocks"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual lexical meaning/usage reference; regional distribution, severity, explicit variants and preset membership are independently authored provisional judgments."
+    },
+    "cambridge-cracker": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/cracker"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual lexical meaning/usage reference; regional distribution, severity, explicit variants and preset membership are independently authored provisional judgments."
+    },
+    "cambridge-feck": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/feck",
+        "https://dictionary.cambridge.org/dictionary/english/fecking"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual lexical meaning/usage reference; regional distribution, severity, explicit variants and preset membership are independently authored provisional judgments."
+    },
+    "cambridge-gobshite": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/gobshite"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual lexical meaning/usage reference; regional distribution, severity, explicit variants and preset membership are independently authored provisional judgments."
+    },
+    "cambridge-jack-off": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/jack-off"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual lexical meaning/usage reference; regional distribution, severity, explicit variants and preset membership are independently authored provisional judgments."
+    },
+    "cambridge-jerk-off": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/jerk-off"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual lexical meaning/usage reference; regional distribution, severity, explicit variants and preset membership are independently authored provisional judgments."
+    },
+    "cambridge-pillock": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/pillock"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual lexical meaning/usage reference; regional distribution, severity, explicit variants and preset membership are independently authored provisional judgments."
+    },
+    "cambridge-piss-take": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/piss-take"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual lexical meaning/usage reference; regional distribution, severity, explicit variants and preset membership are independently authored provisional judgments."
+    },
+    "cambridge-slag": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/slag"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual lexical meaning/usage reference; regional distribution, severity, explicit variants and preset membership are independently authored provisional judgments."
+    },
+    "cambridge-sod": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/sod-off"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual lexical meaning/usage reference; regional distribution, severity, explicit variants and preset membership are independently authored provisional judgments."
+    },
+    "cambridge-trailer-trash": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/trailer-trash"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual lexical meaning/usage reference; regional distribution, severity, explicit variants and preset membership are independently authored provisional judgments."
+    },
+    "cambridge-wog": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/wog"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual lexical meaning/usage reference; regional distribution, severity, explicit variants and preset membership are independently authored provisional judgments."
+    },
+    "collins-hori": {
+      "kind": "lexical-research",
+      "references": [
+        "https://www.collinsdictionary.com/dictionary/english/hori"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "NZ offensive use; neutral name ambiguity; no native reviewer."
+    },
+    "dchp-chug": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dchp.arts.ubc.ca/entries/chug",
+        "https://dchp.arts.ubc.ca/how-to-use"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual Canadian lexical evidence, not copied definitions or compilation. Historical use, distinctiveness and current severity remain provisional."
+    },
+    "dchp-mangia-cake": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dchp.arts.ubc.ca/entries/mangia-cake",
+        "https://dchp.arts.ubc.ca/how-to-use"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual Canadian lexical evidence, not copied definitions or compilation. Historical use, distinctiveness and current severity remain provisional."
+    },
+    "dchp-peasouper": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dchp.arts.ubc.ca/entries/peasouper",
+        "https://dchp.arts.ubc.ca/how-to-use"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual Canadian lexical evidence, not copied definitions or compilation. Historical use, distinctiveness and current severity remain provisional."
+    },
+    "dchp-shit-disturber": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dchp.arts.ubc.ca/entries/shit%20disturber",
+        "https://dchp.arts.ubc.ca/how-to-use"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual Canadian lexical evidence, not copied definitions or compilation. Historical use, distinctiveness and current severity remain provisional."
+    },
+    "dchp-shit-kicking": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dchp.arts.ubc.ca/entries/shit%20kicking",
+        "https://dchp.arts.ubc.ca/how-to-use"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual Canadian lexical evidence, not copied definitions or compilation. Historical use, distinctiveness and current severity remain provisional."
+    },
+    "dchp-square-head": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dchp.arts.ubc.ca/entries/square%20head",
+        "https://dchp.arts.ubc.ca/how-to-use"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual Canadian lexical evidence, not copied definitions or compilation. Historical use, distinctiveness and current severity remain provisional."
+    },
+    "dsae-befok": {
+      "kind": "lexical-research",
+      "references": [
+        "https://www.dsae.co.za/entry/befok/e00685"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual South African lexical attestation; do not treat historical or slang labels as definitive current regional severity."
+    },
+    "dsae-bliksem": {
+      "kind": "lexical-research",
+      "references": [
+        "https://www.dsae.co.za/entry/bliksem/e00852"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual South African lexical attestation; do not treat historical or slang labels as definitive current regional severity."
+    },
+    "dsae-bosbefok": {
+      "kind": "lexical-research",
+      "references": [
+        "https://www.dsae.co.za/entry/bosbefok/e01129"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual South African lexical attestation; do not treat historical or slang labels as definitive current regional severity."
+    },
+    "dsae-donder": {
+      "kind": "lexical-research",
+      "references": [
+        "https://www.dsae.co.za/entry/donder/e02047"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual South African lexical attestation; do not treat historical or slang labels as definitive current regional severity."
+    },
+    "dsae-doos": {
+      "kind": "lexical-research",
+      "references": [
+        "https://www.dsae.co.za/entry/doos/e10057"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual South African lexical attestation; do not treat historical or slang labels as definitive current regional severity."
+    },
+    "dsae-gat": {
+      "kind": "lexical-research",
+      "references": [
+        "https://www.dsae.co.za/entry/gat/e02567"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual South African lexical attestation; do not treat historical or slang labels as definitive current regional severity."
+    },
+    "dsae-kaffir": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dsae.co.za/filter?fl=K"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Existing historical dictionary index reference; individual entry evidence still needs stronger pinpoint verification. Contextual botanical sense excluded."
+    },
+    "dsae-kak": {
+      "kind": "lexical-research",
+      "references": [
+        "https://www.dsae.co.za/entry/kak/e03606"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual South African lexical attestation; do not treat historical or slang labels as definitive current regional severity."
+    },
+    "dsae-moer": {
+      "kind": "lexical-research",
+      "references": [
+        "https://www.dsae.co.za/entry/moer/e04825",
+        "https://www.dsae.co.za/entry/moer/e04824",
+        "https://www.dsae.co.za/entry/moer-koffie/e04827"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual South African lexical attestation; do not treat historical or slang labels as definitive current regional severity."
+    },
+    "dsae-poep": {
+      "kind": "lexical-research",
+      "references": [
+        "https://www.dsae.co.za/entry/poep/e05701"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual South African lexical attestation; do not treat historical or slang labels as definitive current regional severity."
+    },
+    "dsae-poephol": {
+      "kind": "lexical-research",
+      "references": [
+        "https://www.dsae.co.za/entry/poephol/e05702"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual South African lexical attestation; do not treat historical or slang labels as definitive current regional severity."
+    },
+    "dsae-poes": {
+      "kind": "lexical-research",
+      "references": [
+        "https://www.dsae.co.za/entry/poes/e10130"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual South African lexical attestation; do not treat historical or slang labels as definitive current regional severity."
+    },
+    "dsae-soutie": {
+      "kind": "lexical-research",
+      "references": [
+        "https://www.dsae.co.za/entry/soutie/e06731",
+        "https://www.dsae.co.za/entry/soutpiel/e06732"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual South African lexical attestation; do not treat historical or slang labels as definitive current regional severity."
+    },
+    "dsae-tsek": {
+      "kind": "lexical-research",
+      "references": [
+        "https://www.dsae.co.za/entry/tsek/e10071"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual South African lexical attestation; do not treat historical or slang labels as definitive current regional severity."
+    },
+    "dsae-voetsak": {
+      "kind": "lexical-research",
+      "references": [
+        "https://www.dsae.co.za/entry/voetsak/e07721",
+        "https://www.dsae.co.za/entry/footsack/e02443"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual South African lexical attestation; do not treat historical or slang labels as definitive current regional severity."
+    },
+    "hushpatch-ordinary-vocabulary": {
+      "kind": "authorized-predecessor-overlap",
+      "references": [
+        "https://github.com/heaje/hushpatch/blob/62c55c4d91fcef3f14a592698acd07e5666fb890/src/muteinous/data/wordlist.toml",
+        "https://github.com/heaje/muteinous/issues/92#issuecomment-7643096459",
+        "https://github.com/mmguero/monkeyplug/blob/f35546846eed74e9313f92dc08d425ed3a5c5a7a/LICENSE",
+        "https://github.com/mmguero/monkeyplug/commit/2e6e025931ec3bda680ea570520423be595f8f7f",
+        "https://github.com/mmguero/cleanvid/commit/fcf0a218548be47d228328c0cf1f7a8bcbdd4a0b",
+        "https://github.com/mmguero/montag/commit/6bc430ef11a2ed80ed17c975a80b6823ada1732c",
+        "https://github.com/mmguero/cleanvid/commit/1c5e8ef3a35794a5b79a2a3f6a625f162b39e016",
+        "https://github.com/mmguero/montag/commit/15a4ef53f853eb1a0e59afde5d1d8a30126b2c57",
+        "https://github.com/mmguero/montag/blob/15a4ef53f853eb1a0e59afde5d1d8a30126b2c57/Dockerfile",
+        "https://github.com/rominf/profanity-filter/blob/master/README.md",
+        "https://github.com/areebbeigh/profanityfilter/blob/ee5d90e92dfb789ae5af9b6e2d5ac8bbe36f888c/LICENSE"
+      ],
+      "rights_status": "upstream-provenance-unresolved",
+      "notes": "Maintainer authorized reuse of own material; Hushpatch GPL-3.0; predecessor notes monkeyplug and commercial-game-text vocabulary. Monkeyplug BSD-3 notice retained; earlier commit refers to unnamed other projects. No game dialogue, predecessor compilation or third-party list imported as a whole; ordinary words/short expressions independently classified, but actual upstream selection/arrangement rights not cleared. Manual G1 review required. The previously unidentified other projects are now strongly evidenced as cleanvid and montag: same-day standardization and identical monkeyplug/cleanvid list blobs, with matching normalized montag list. Historical montag used Apache-2.0 and a custom dictionary with rominf/profanity-filter; that project's public attribution points to areebbeigh/profanityfilter, whose pinned 2018 BSD notice was inspected. Exact historical rominf bytes and remaining original list origins are not verified. See development guide for aggregate-only comparisons. No additional list imported; G1 remains unresolved."
+    },
+    "npr-white-trash": {
+      "kind": "lexical-research",
+      "references": [
+        "https://www.nhpr.org/2018-07-30/why-its-time-to-retire-the-disparaging-term-white-trash"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Disparaging class/race expression; contextual usage and independent tier/preset judgment."
+    },
+    "original-lexical-judgment": {
+      "kind": "project-authored",
+      "references": [
+        "https://github.com/heaje/muteinous/issues/92#issuecomment-7643096459"
+      ],
+      "rights_status": "original-provisional-classification",
+      "notes": "Self-authored ordinary lexical forms, inflections, classifications and rules; no additional compiled list or severity data imported. Not independent evidence; lexical usage and classification still require review."
+    },
+    "oxford-root": {
+      "kind": "lexical-research",
+      "references": [
+        "https://www.oxfordlearnersdictionaries.com/definition/english/root_2",
+        "https://australiandictionary.org/get-rooted",
+        "https://www.theguardian.com/society/2020/nov/22/strewth-bloody-rooted-is-there-a-quintessentially-australian-swear-word"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "AU/NZ taboo sense and specific expressions; do not add bare root."
+    },
+    "cambridge-bloody-usage": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dictionary.cambridge.org/us/dictionary/english/bloody",
+        "https://dictionary.cambridge.org/us/dictionary/english/bloody-hell"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual intensifier and exclamation senses; classifications and regional applicability are original provisional judgments. Literal blood senses remain contextual; ordinary adjective following the intensifier is evidence, not target."
+    },
+    "dsae-bloody-spellings": {
+      "kind": "lexical-research",
+      "references": [
+        "https://www.dsae.co.za/entry/bladdy/e00817",
+        "https://www.dsae.co.za/entry/bleddy/e00833",
+        "https://www.dsae.co.za/entry/blerry/e00836"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual pronunciation-spellings attested in South African English, often historical. Same stable lexical family as the English intensifier, with distinct South African profile. Exclude the spelling bleary from built-ins due to its common innocent meaning in general English; context and severity remain provisional. No copied definitions or quotations."
+    },
+    "collins-arse-about": {
+      "kind": "lexical-research",
+      "references": [
+        "https://www.collinsdictionary.com/dictionary/english/arse-about",
+        "https://www.collinsdictionary.com/dictionary/english/arse-around"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual British informal/vulgar verb expressions; ordinary grammatical inflections authored explicitly; tier provisional, Irish distribution not independently established."
+    },
+    "cambridge-bollocks-up": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/bollocks-up"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "UK offensive phrasal verb; inflected forms independently generated, including spaced evidence with single-word target. Cambridge indexed entry verified; full page unavailable through the research fetch, so do not claim full-entry review."
+    },
+    "cambridge-balls-up": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/balls-up"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "UK offensive phrasal verb; distinguish from ordinary sports and anatomical uses; tier and target policy provisional. Cambridge indexed entry verified; full page unavailable through the research fetch, so do not claim full-entry review."
+    },
+    "collins-dick-around": {
+      "kind": "lexical-research",
+      "references": [
+        "https://www.collinsdictionary.com/dictionary/english/dick-around"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "US idiom; evidence phrase restricts target to the first lexical word. Inflections are explicit original grammatical forms."
+    },
+    "collins-piss-around": {
+      "kind": "lexical-research",
+      "references": [
+        "https://www.collinsdictionary.com/dictionary/english/piss-around",
+        "https://www.collinsdictionary.com/dictionary/english/piss-about"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Collins describes both senses as mainly British or British and also gives the about variant. Use UK/Ireland provisional profile for both; source does not establish Irish or shared-core applicability. Classification and grammatical inflections original provisional judgments."
+    },
+    "collins-nork": {
+      "kind": "lexical-research",
+      "references": [
+        "https://www.collinsdictionary.com/dictionary/english/nork",
+        "https://pmc.ncbi.nlm.nih.gov/articles/PMC4794474/"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Collins labels the anatomical slang Australian and vulgar, normally plural. Keith Allan, Pragmatics in language change and lexical creativity (2016), DOI 10.1186/s40064-016-1836-y, corroborates Australian usage, not frequency or severity. New Zealand applicability remains provisional. No text or list imported."
+    },
+    "cambridge-shat": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/shat",
+        "https://dictionary.cambridge.org/dictionary/english/shit"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Attested irregular past form of a common coarse verb; independently authored tier/preset retained from its existing family."
+    },
+    "collins-shitless": {
+      "kind": "lexical-research",
+      "references": [
+        "https://www.collinsdictionary.com/dictionary/english/shitless",
+        "https://dictionary.cambridge.org/dictionary/english/scare-shitless"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Coarse derivative; tier/preset provisional."
+    },
+    "collins-shitter": {
+      "kind": "lexical-research",
+      "references": [
+        "https://www.collinsdictionary.com/dictionary/english/shitter"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Coarse comparative form; plural and other noun senses not inferred here."
+    },
+    "cambridge-fuck-up": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/fuck-up",
+        "https://dictionary.cambridge.org/dictionary/english/fucked-up"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Attested verb and adjectival usage; existing family classifications retained, inflected forms explicit. New spaced evidence targets first word only; existing whole-phrase choices remain subject to target-policy review."
+    },
+    "cambridge-piss-poor": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/piss-poor",
+        "https://dictionary.cambridge.org/us/dictionary/english/piss-poor"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Attested coarse expression; spaced evidence targets first word only, tier/preset provisional."
+    },
+    "collins-schlong": {
+      "kind": "lexical-research",
+      "references": [
+        "https://www.collinsdictionary.com/dictionary/english/schlong",
+        "https://dictionary.cambridge.org/dictionary/english/schlong"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "US vulgar anatomical usage; provisional regional scope and contextual classification, no definition imported."
+    },
+    "collins-quim": {
+      "kind": "lexical-research",
+      "references": [
+        "https://www.collinsdictionary.com/dictionary/english/quim"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "British vulgar anatomical usage; also documented American usage. UK/Ireland profile provisional, not a claim of exclusivity."
+    },
+    "dchp-enshittification": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dchp.arts.ubc.ca/entries/enshittification",
+        "https://dchp.arts.ubc.ca/about",
+        "https://dictionary.cambridge.org/us/dictionary/english/enshittification",
+        "https://www.etymonline.com/word/enshittification",
+        "https://scrabble.m-w.com/slang/enshittification"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Canadian-origin neologism now internationally used; shared core, not counted as Canadian-distinctive. Original provisional classification and spelling/grammatical variants."
+    },
+    "lexical-review-fuck": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://dictionary.cambridge.org/us/dictionary/english/fuck",
+        "https://dictionary.cambridge.org/dictionary/english/fucker",
+        "https://dictionary.cambridge.org/dictionary/english/fucked",
+        "https://dictionary.cambridge.org/us/dictionary/english/fucking?q=fucking"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Ordinary lexical headword, regular verb inflections and independently attested agent noun; plural is ordinary morphology. Reviewed 2026-12-12 under D1; only independently attested short lexical facts/ordinary morphology retained, no definitions, examples or severity table copied. Existing project classifications remain provisional; original Hushpatch attribution and compilation-wide G1 review retained. Not legal clearance.",
+      "reviewed_variant_ids": [
+        "e0001/v001",
+        "e0001/v002",
+        "e0001/v003",
+        "e0001/v004",
+        "e0001/v005",
+        "e0001/v006"
+      ],
+      "predecessor_review_revision": "f8a2bda09a98d41f34961fd5265dda68452f8308"
+    },
+    "lexical-review-motherfucker": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/motherfucker",
+        "https://dictionary.cambridge.org/dictionary/english/motherfucking"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individually attested vulgar noun and intensifier; regular noun plural independently constructed. Reviewed 2026-12-12 under D1; only independently attested short lexical facts/ordinary morphology retained, no definitions, examples or severity table copied. Existing project classifications remain provisional; original Hushpatch attribution and compilation-wide G1 review retained. Not legal clearance.",
+      "reviewed_variant_ids": [
+        "e0002/v001",
+        "e0002/v002",
+        "e0002/v003"
+      ],
+      "predecessor_review_revision": "f8a2bda09a98d41f34961fd5265dda68452f8308"
+    },
+    "lexical-review-cunt": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/cunt?q=cunts"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individually attested vulgar noun and regular plural. Reviewed 2026-12-12 under D1; only independently attested short lexical facts/ordinary morphology retained, no definitions, examples or severity table copied. Existing project classifications remain provisional; original Hushpatch attribution and compilation-wide G1 review retained. Not legal clearance.",
+      "reviewed_variant_ids": [
+        "e0003/v001",
+        "e0003/v002"
+      ],
+      "predecessor_review_revision": "f8a2bda09a98d41f34961fd5265dda68452f8308"
+    },
+    "lexical-review-shit": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/shit",
+        "https://dictionary.cambridge.org/us/dictionary/english/shit?q=shit",
+        "https://dictionary.cambridge.org/dictionary/english/shitty"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individually attested noun/verb/adjective; dictionary records irregular and regular past and participle forms; plural/third-person morphology independently derived. Reviewed 2026-12-12 under D1; only independently attested short lexical facts/ordinary morphology retained, no definitions, examples or severity table copied. Existing project classifications remain provisional; original Hushpatch attribution and compilation-wide G1 review retained. Not legal clearance.",
+      "reviewed_variant_ids": [
+        "e0004/v001",
+        "e0004/v002",
+        "e0004/v003",
+        "e0004/v004",
+        "e0004/v005"
+      ],
+      "predecessor_review_revision": "f8a2bda09a98d41f34961fd5265dda68452f8308"
+    },
+    "lexical-review-bullshit": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://dictionary.cambridge.org/us/dictionary/english/bullshit",
+        "https://dictionary.cambridge.org/dictionary/english/bullshitting",
+        "https://dictionary.cambridge.org/dictionary/english/bullshitter"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individually attested vulgar noun/verb and agent noun; no compiled source imported. Reviewed 2026-12-12 under D1; only independently attested short lexical facts/ordinary morphology retained, no definitions, examples or severity table copied. Existing project classifications remain provisional; original Hushpatch attribution and compilation-wide G1 review retained. Not legal clearance.",
+      "reviewed_variant_ids": [
+        "e0005/v001",
+        "e0005/v002",
+        "e0005/v003"
+      ],
+      "predecessor_review_revision": "f8a2bda09a98d41f34961fd5265dda68452f8308"
+    },
+    "lexical-review-crap": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/crap",
+        "https://dictionary.cambridge.org/dictionary/english/crappy",
+        "https://dictionary.cambridge.org/dictionary/english/crapped",
+        "https://dictionary.cambridge.org/dictionary/english/crapping"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individually attested coarse noun/verb and adjective, explicit regular inflections. Reviewed 2026-12-12 under D1; only independently attested short lexical facts/ordinary morphology retained, no definitions, examples or severity table copied. Existing project classifications remain provisional; original Hushpatch attribution and compilation-wide G1 review retained. Not legal clearance.",
+      "reviewed_variant_ids": [
+        "e0017/v001",
+        "e0017/v002",
+        "e0017/v003",
+        "e0017/v004"
+      ],
+      "predecessor_review_revision": "f8a2bda09a98d41f34961fd5265dda68452f8308"
+    },
+    "lexical-review-bastard": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/bastard"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Reviewed 2026-12-12 under D1: individually attested headword, documented derived or compound form where applicable, and independently constructed ordinary inflections. No definitions, examples, compiled selection or severity table copied. Classification remains provisional. Original predecessor history and compilation-wide G1 review retained; not legal clearance.",
+      "reviewed_variant_ids": [
+        "e0010/v001",
+        "e0010/v002"
+      ],
+      "predecessor_review_revision": "88be6ced5642d8df99c43e5e4d0d68ec671770e6"
+    },
+    "lexical-review-piss": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/piss",
+        "https://dictionary.cambridge.org/dictionary/english/pissed",
+        "https://dictionary.cambridge.org/dictionary/english/pissing"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Reviewed 2026-12-12 under D1: individually attested headword, documented derived or compound form where applicable, and independently constructed ordinary inflections. No definitions, examples, compiled selection or severity table copied. Classification remains provisional. Original predecessor history and compilation-wide G1 review retained; not legal clearance.",
+      "reviewed_variant_ids": [
+        "e0011/v001",
+        "e0011/v002",
+        "e0011/v003",
+        "e0011/v004"
+      ],
+      "predecessor_review_revision": "88be6ced5642d8df99c43e5e4d0d68ec671770e6"
+    },
+    "lexical-review-dick": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/dick"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Reviewed 2026-12-12 under D1: individually attested headword, documented derived or compound form where applicable, and independently constructed ordinary inflections. No definitions, examples, compiled selection or severity table copied. Classification remains provisional. Original predecessor history and compilation-wide G1 review retained; not legal clearance.",
+      "reviewed_variant_ids": [
+        "e0013/v001",
+        "e0013/v002"
+      ],
+      "predecessor_review_revision": "88be6ced5642d8df99c43e5e4d0d68ec671770e6"
+    },
+    "lexical-review-dickhead": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/dickhead"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Reviewed 2026-12-12 under D1: individually attested headword, documented derived or compound form where applicable, and independently constructed ordinary inflections. No definitions, examples, compiled selection or severity table copied. Classification remains provisional. Original predecessor history and compilation-wide G1 review retained; not legal clearance.",
+      "reviewed_variant_ids": [
+        "e0014/v001",
+        "e0014/v002"
+      ],
+      "predecessor_review_revision": "88be6ced5642d8df99c43e5e4d0d68ec671770e6"
+    },
+    "lexical-review-damn": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/damn",
+        "https://dictionary.cambridge.org/dictionary/english/damned",
+        "https://dictionary.cambridge.org/dictionary/english/damning",
+        "https://dictionary.cambridge.org/dictionary/english/dammit"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Reviewed 2026-12-12 under D1: individually attested headword, documented derived or compound form where applicable, and independently constructed ordinary inflections. No definitions, examples, compiled selection or severity table copied. Classification remains provisional. Original predecessor history and compilation-wide G1 review retained; not legal clearance.",
+      "reviewed_variant_ids": [
+        "e0015/v001",
+        "e0015/v002",
+        "e0015/v003",
+        "e0015/v004",
+        "e0015/v005",
+        "e0015/v006",
+        "e0015/v007"
+      ],
+      "predecessor_review_revision": "88be6ced5642d8df99c43e5e4d0d68ec671770e6"
+    },
+    "lexical-review-slut": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/slut",
+        "https://dictionary.cambridge.org/dictionary/english/sluttish"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Reviewed 2026-12-12 under D1: individually attested headword, documented derived or compound form where applicable, and independently constructed ordinary inflections. No definitions, examples, compiled selection or severity table copied. Classification remains provisional. Original predecessor history and compilation-wide G1 review retained; not legal clearance.",
+      "reviewed_variant_ids": [
+        "e0026/v001",
+        "e0026/v002",
+        "e0026/v003"
+      ],
+      "predecessor_review_revision": "88be6ced5642d8df99c43e5e4d0d68ec671770e6"
+    },
+    "lexical-review-whore": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/whore"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Reviewed 2026-12-12 under D1: individually attested headword, documented derived or compound form where applicable, and independently constructed ordinary inflections. No definitions, examples, compiled selection or severity table copied. Classification remains provisional. Original predecessor history and compilation-wide G1 review retained; not legal clearance.",
+      "reviewed_variant_ids": [
+        "e0027/v001",
+        "e0027/v002"
+      ],
+      "predecessor_review_revision": "88be6ced5642d8df99c43e5e4d0d68ec671770e6"
+    },
+    "lexical-review-pussy": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/pussy"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Reviewed 2026-12-12 under D1: individually attested headword, documented derived or compound form where applicable, and independently constructed ordinary inflections. No definitions, examples, compiled selection or severity table copied. Classification remains provisional. Original predecessor history and compilation-wide G1 review retained; not legal clearance.",
+      "reviewed_variant_ids": [
+        "e0028/v001",
+        "e0028/v002"
+      ],
+      "predecessor_review_revision": "88be6ced5642d8df99c43e5e4d0d68ec671770e6"
+    },
+    "lexical-review-cock": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/cock"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Reviewed 2026-12-12 under D1: individually attested headword, documented derived or compound form where applicable, and independently constructed ordinary inflections. No definitions, examples, compiled selection or severity table copied. Classification remains provisional. Original predecessor history and compilation-wide G1 review retained; not legal clearance.",
+      "reviewed_variant_ids": [
+        "e0029/v001",
+        "e0029/v002"
+      ],
+      "predecessor_review_revision": "88be6ced5642d8df99c43e5e4d0d68ec671770e6"
+    },
+    "lexical-review-tit": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/tit",
+        "https://dictionary.cambridge.org/dictionary/english/titty"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Reviewed 2026-12-12 under D1: individually attested headword, documented derived or compound form where applicable, and independently constructed ordinary inflections. No definitions, examples, compiled selection or severity table copied. Classification remains provisional. Original predecessor history and compilation-wide G1 review retained; not legal clearance.",
+      "reviewed_variant_ids": [
+        "e0031/v001",
+        "e0031/v002",
+        "e0031/v003"
+      ],
+      "predecessor_review_revision": "88be6ced5642d8df99c43e5e4d0d68ec671770e6"
+    },
+    "lexical-review-horny": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/horny"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Reviewed 2026-12-12 under D1: individually attested headword, documented derived or compound form where applicable, and independently constructed ordinary inflections. No definitions, examples, compiled selection or severity table copied. Classification remains provisional. Original predecessor history and compilation-wide G1 review retained; not legal clearance.",
+      "reviewed_variant_ids": [
+        "e0033/v001"
+      ],
+      "predecessor_review_revision": "88be6ced5642d8df99c43e5e4d0d68ec671770e6"
+    },
+    "lexical-review-douche": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/douche?q=douches"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Reviewed 2026-12-12 under D1: individually attested headword, documented derived or compound form where applicable, and independently constructed ordinary inflections. No definitions, examples, compiled selection or severity table copied. Classification remains provisional. Original predecessor history and compilation-wide G1 review retained; not legal clearance.",
+      "reviewed_variant_ids": [
+        "e0034/v001",
+        "e0034/v002"
+      ],
+      "predecessor_review_revision": "88be6ced5642d8df99c43e5e4d0d68ec671770e6"
+    },
+    "lexical-review-skank": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/skank",
+        "https://dictionary.cambridge.org/dictionary/english/skanky"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Reviewed 2026-12-12 under D1: individually attested headword, documented derived or compound form where applicable, and independently constructed ordinary inflections. No definitions, examples, compiled selection or severity table copied. Classification remains provisional. Original predecessor history and compilation-wide G1 review retained; not legal clearance.",
+      "reviewed_variant_ids": [
+        "e0036/v001",
+        "e0036/v002",
+        "e0036/v003"
+      ],
+      "predecessor_review_revision": "88be6ced5642d8df99c43e5e4d0d68ec671770e6"
+    },
+    "lexical-review-twat": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/twat"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Reviewed 2026-12-12 under D1: individually attested headword, documented derived or compound form where applicable, and independently constructed ordinary inflections. No definitions, examples, compiled selection or severity table copied. Classification remains provisional. Original predecessor history and compilation-wide G1 review retained; not legal clearance.",
+      "reviewed_variant_ids": [
+        "e0037/v001",
+        "e0037/v002"
+      ],
+      "predecessor_review_revision": "88be6ced5642d8df99c43e5e4d0d68ec671770e6"
+    },
+    "lexical-review-wanker": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/wanker"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Reviewed 2026-12-12 under D1: individually attested headword, documented derived or compound form where applicable, and independently constructed ordinary inflections. No definitions, examples, compiled selection or severity table copied. Classification remains provisional. Original predecessor history and compilation-wide G1 review retained; not legal clearance.",
+      "reviewed_variant_ids": [
+        "e0039/v001",
+        "e0039/v002"
+      ],
+      "predecessor_review_revision": "88be6ced5642d8df99c43e5e4d0d68ec671770e6"
+    },
+    "lexical-review-son-of-a-bitch": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/son-of-a-bitch"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Reviewed 2026-12-12 under D1: individually attested lexical facts, common short grammatical expressions and regular morphology only; no definitions, examples, compiled selection or severity tables copied. Project classifications provisional. Original predecessor history and compilation-wide G1 review retained; not legal clearance.",
+      "reviewed_variant_ids": [
+        "e0025/v001",
+        "e0025/v002"
+      ],
+      "predecessor_review_revision": "b78a4d1715f3e351e856a380f300585fa3d1ca66"
+    },
+    "lexical-review-whore-verb": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.merriam-webster.com/dictionary/whore"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Reviewed 2026-12-12 under D1: individually attested lexical facts, common short grammatical expressions and regular morphology only; no definitions, examples, compiled selection or severity tables copied. Project classifications provisional. Original predecessor history and compilation-wide G1 review retained; not legal clearance.",
+      "reviewed_variant_ids": [
+        "e0027/v003"
+      ],
+      "predecessor_review_revision": "b78a4d1715f3e351e856a380f300585fa3d1ca66"
+    },
+    "lexical-review-cocksucker": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.merriam-webster.com/dictionary/cocksucker"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Reviewed 2026-12-12 under D1: individually attested lexical facts, common short grammatical expressions and regular morphology only; no definitions, examples, compiled selection or severity tables copied. Project classifications provisional. Original predecessor history and compilation-wide G1 review retained; not legal clearance.",
+      "reviewed_variant_ids": [
+        "e0030/v001",
+        "e0030/v002"
+      ],
+      "predecessor_review_revision": "b78a4d1715f3e351e856a380f300585fa3d1ca66"
+    },
+    "lexical-review-n-word": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.merriam-webster.com/dictionary/nigger",
+        "https://www.merriam-webster.com/dictionary/nigga"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Reviewed 2026-12-12 under D1: individually attested lexical facts, common short grammatical expressions and regular morphology only; no definitions, examples, compiled selection or severity tables copied. Project classifications provisional. Original predecessor history and compilation-wide G1 review retained; not legal clearance. B1: source documents distinct neutral/reclaimed usage of the pronunciation spelling; route those two variants for context without treating every use as benign.",
+      "reviewed_variant_ids": [
+        "e0040/v001",
+        "e0040/v002",
+        "e0040/v003",
+        "e0040/v004"
+      ],
+      "predecessor_review_revision": "b78a4d1715f3e351e856a380f300585fa3d1ca66"
+    },
+    "lexical-review-fag": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.merriam-webster.com/dictionary/faggot",
+        "https://www.merriam-webster.com/dictionary/fag"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Reviewed 2026-12-12 under D1: individually attested lexical facts, common short grammatical expressions and regular morphology only; no definitions, examples, compiled selection or severity tables copied. Project classifications provisional. Original predecessor history and compilation-wide G1 review retained; not legal clearance.",
+      "reviewed_variant_ids": [
+        "e0041/v001",
+        "e0041/v002",
+        "e0041/v003",
+        "e0041/v004"
+      ],
+      "predecessor_review_revision": "b78a4d1715f3e351e856a380f300585fa3d1ca66"
+    },
+    "lexical-review-retard": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.merriam-webster.com/dictionary/retard"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Reviewed 2026-12-12 under D1: individually attested lexical facts, common short grammatical expressions and regular morphology only; no definitions, examples, compiled selection or severity tables copied. Project classifications provisional. Original predecessor history and compilation-wide G1 review retained; not legal clearance.",
+      "reviewed_variant_ids": [
+        "e0043/v001",
+        "e0043/v002",
+        "e0043/v003"
+      ],
+      "predecessor_review_revision": "b78a4d1715f3e351e856a380f300585fa3d1ca66"
+    },
+    "lexical-review-tranny": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.merriam-webster.com/dictionary/tranny"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Reviewed 2026-12-12 under D1: individually attested lexical facts, common short grammatical expressions and regular morphology only; no definitions, examples, compiled selection or severity tables copied. Project classifications provisional. Original predecessor history and compilation-wide G1 review retained; not legal clearance.",
+      "reviewed_variant_ids": [
+        "e0044/v001",
+        "e0044/v002"
+      ],
+      "predecessor_review_revision": "b78a4d1715f3e351e856a380f300585fa3d1ca66"
+    },
+    "lexical-review-spic": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.merriam-webster.com/dictionary/spic"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Reviewed 2026-12-12 under D1: individually attested lexical facts, common short grammatical expressions and regular morphology only; no definitions, examples, compiled selection or severity tables copied. Project classifications provisional. Original predecessor history and compilation-wide G1 review retained; not legal clearance.",
+      "reviewed_variant_ids": [
+        "e0046/v001",
+        "e0046/v002"
+      ],
+      "predecessor_review_revision": "b78a4d1715f3e351e856a380f300585fa3d1ca66"
+    },
+    "lexical-review-kike": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.merriam-webster.com/dictionary/kike"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Reviewed 2026-12-12 under D1: individually attested lexical facts, common short grammatical expressions and regular morphology only; no definitions, examples, compiled selection or severity tables copied. Project classifications provisional. Original predecessor history and compilation-wide G1 review retained; not legal clearance.",
+      "reviewed_variant_ids": [
+        "e0047/v001",
+        "e0047/v002"
+      ],
+      "predecessor_review_revision": "b78a4d1715f3e351e856a380f300585fa3d1ca66"
+    },
+    "lexical-review-wetback": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.merriam-webster.com/dictionary/wetback"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Reviewed 2026-12-12 under D1: individually attested lexical facts, common short grammatical expressions and regular morphology only; no definitions, examples, compiled selection or severity tables copied. Project classifications provisional. Original predecessor history and compilation-wide G1 review retained; not legal clearance.",
+      "reviewed_variant_ids": [
+        "e0048/v001",
+        "e0048/v002"
+      ],
+      "predecessor_review_revision": "b78a4d1715f3e351e856a380f300585fa3d1ca66"
+    },
+    "lexical-review-gook": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.merriam-webster.com/dictionary/gook"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Reviewed 2026-12-12 under D1: individually attested lexical facts, common short grammatical expressions and regular morphology only; no definitions, examples, compiled selection or severity tables copied. Project classifications provisional. Original predecessor history and compilation-wide G1 review retained; not legal clearance. B1: source documents a distinct innocuous material sense, so contextual routing required.",
+      "reviewed_variant_ids": [
+        "e0049/v001",
+        "e0049/v002"
+      ],
+      "predecessor_review_revision": "b78a4d1715f3e351e856a380f300585fa3d1ca66"
+    },
+    "lexical-review-coon": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.merriam-webster.com/dictionary/coon"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Reviewed 2026-12-12 under D1: individually attested lexical facts, common short grammatical expressions and regular morphology only; no definitions, examples, compiled selection or severity tables copied. Project classifications provisional. Original predecessor history and compilation-wide G1 review retained; not legal clearance.",
+      "reviewed_variant_ids": [
+        "e0050/v001",
+        "e0050/v002"
+      ],
+      "predecessor_review_revision": "b78a4d1715f3e351e856a380f300585fa3d1ca66"
+    },
+    "lexical-review-ass-expressions": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.merriam-webster.com/dictionary/ass",
+        "https://dictionary.cambridge.org/dictionary/english/pain-in-the-ass-butt?q=pain+in+the+ass"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Reviewed 2026-12-12 under D1: individually attested lexical facts, common short grammatical expressions and regular morphology only; no definitions, examples, compiled selection or severity tables copied. Project classifications provisional. Original predecessor history and compilation-wide G1 review retained; not legal clearance.",
+      "reviewed_variant_ids": [
+        "e0052/v005",
+        "e0052/v006",
+        "e0052/v007",
+        "e0052/v008",
+        "e0052/v009"
+      ],
+      "predecessor_review_revision": "b78a4d1715f3e351e856a380f300585fa3d1ca66"
+    },
+    "lexical-review-fruit": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.merriam-webster.com/dictionary/fruit"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Distinct derogatory sense, ubiquitous benign food/figurative senses; context mandatory. Individual dictionary evidence; original provisional severity and preset assignment, ordinary plural/inflection construction. No source definitions, examples or selection imported. Exposed development research only; independent label review required."
+    },
+    "lexical-review-crip": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.merriam-webster.com/dictionary/crip"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Attested disability-related disparagement; also benign adjective, self-identification and other references; context mandatory. Individual dictionary evidence; original provisional severity and preset assignment, ordinary plural/inflection construction. No source definitions, examples or selection imported. Exposed development research only; independent label review required."
+    },
+    "lexical-review-blackamoor": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.merriam-webster.com/dictionary/blackamoor"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Dated offensive human reference versus historical/art-historical discussion; context mandatory. Individual dictionary evidence; original provisional severity and preset assignment, ordinary plural/inflection construction. No source definitions, examples or selection imported. Exposed development research only; independent label review required."
+    },
+    "lexical-review-guinea": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://ahdictionary.com/word/search.html?q=guineas"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Attested ethnic disparagement in American English; coin, place and animal names require context. Individual dictionary evidence; original provisional severity and preset assignment, ordinary plural/inflection construction. No source definitions, examples or selection imported. Exposed development research only; independent label review required."
+    },
+    "lexical-review-knackers": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.collinsdictionary.com/dictionary/english/knackers"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "British vulgar anatomical use; other occupation and slang senses require context. Individual dictionary evidence; original provisional severity and preset assignment, ordinary plural/inflection construction. No source definitions, examples or selection imported. Exposed development research only; independent label review required."
+    },
+    "lexical-review-clunge": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.dictionary.com/culture/slang/clunge"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Attested vulgar anatomical and abusive uses associated with British English. Individual dictionary evidence; original provisional severity and preset assignment, ordinary plural/inflection construction. No source definitions, examples or selection imported. Exposed development research only; independent label review required."
+    },
+    "lexical-review-poxy": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.collinsdictionary.com/dictionary/english/poxy"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Attested rude British adjective and medical/historical sense; context mandatory. Individual dictionary evidence; original provisional severity and preset assignment, ordinary plural/inflection construction. No source definitions, examples or selection imported. Exposed development research only; independent label review required."
+    },
+    "lexical-review-get-stuffed": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/get-stuffed"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Rude idiom versus literal phrase; contextual whole expression. Scope is provisional. Individual dictionary evidence; original provisional severity and preset assignment, ordinary plural/inflection construction. No source definitions, examples or selection imported. Exposed development research only; independent label review required."
+    },
+    "lexical-review-bitch": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/bitch"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "D1 review 2026-12-12: Offensive and neutral animal senses; use contextual classification instead of inherited animal-phrase exclusions. Indexed dictionary evidence inspected; full Cambridge pages unavailable to the web retrieval tool. Ordinary inflections and matching rules are project-authored. No definitions, examples, compiled selection or severity table copied. Original predecessor history and compilation-wide G1 review retained; not legal clearance. Independent linguistic review required.",
+      "reviewed_variant_ids": [
+        "e0009/v001",
+        "e0009/v002",
+        "e0009/v003",
+        "e0009/v004"
+      ],
+      "predecessor_review_revision": "0237d9b32c112385f674acb6e15e580cfde5be6c"
+    },
+    "lexical-review-prick": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://dictionary.cambridge.org/us/dictionary/english/prick"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "D1 review 2026-12-12: Offensive and neutral puncture senses; use contextual classification rather than inherited puncture-phrase exclusions. Indexed dictionary evidence inspected; full Cambridge pages unavailable to the web retrieval tool. Ordinary inflections and matching rules are project-authored. No definitions, examples, compiled selection or severity table copied. Original predecessor history and compilation-wide G1 review retained; not legal clearance. Independent linguistic review required.",
+      "reviewed_variant_ids": [
+        "e0012/v001",
+        "e0012/v002",
+        "e0012/v003",
+        "e0012/v004"
+      ],
+      "predecessor_review_revision": "0237d9b32c112385f674acb6e15e580cfde5be6c"
+    },
+    "lexical-review-goddamn": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.collinsdictionary.com/dictionary/english/goddamn",
+        "https://www.collinsdictionary.com/dictionary/english/goddamned",
+        "https://www.collinsdictionary.com/dictionary/english/goddammit"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "D1 review 2026-12-12: Swear-word and ordinary spelling variants individually attested; retained provisional classification, no inherited exclusions. Indexed dictionary evidence inspected; full Cambridge pages unavailable to the web retrieval tool. Ordinary inflections and matching rules are project-authored. No definitions, examples, compiled selection or severity table copied. Original predecessor history and compilation-wide G1 review retained; not legal clearance. Independent linguistic review required.",
+      "reviewed_variant_ids": [
+        "e0020/v001",
+        "e0020/v002",
+        "e0020/v003",
+        "e0020/v004",
+        "e0020/v005",
+        "e0020/v006"
+      ],
+      "predecessor_review_revision": "0237d9b32c112385f674acb6e15e580cfde5be6c"
+    },
+    "lexical-review-boob": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/boob?topic=the-breast",
+        "https://dictionary.cambridge.org/dictionary/english/booby"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "D1 review 2026-12-12: Informal anatomical senses, ordinary plural inflection; retain contextual evaluation. Remove redundant inherited exclusions for distinct lexical forms, covered by word boundaries. Indexed dictionary evidence inspected; full Cambridge pages unavailable to the web retrieval tool. Ordinary inflections and matching rules are project-authored. No definitions, examples, compiled selection or severity table copied. Original predecessor history and compilation-wide G1 review retained; not legal clearance. Independent linguistic review required.",
+      "reviewed_variant_ids": [
+        "e0032/v001",
+        "e0032/v002",
+        "e0032/v003"
+      ],
+      "predecessor_review_revision": "0237d9b32c112385f674acb6e15e580cfde5be6c"
+    },
+    "lexical-review-dyke": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/dyke",
+        "https://dictionary.cambridge.org/dictionary/english/dyke?topic=ditches-dams-and-tunnels"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "D1 review 2026-12-12: Offensive and engineering senses; retain contextual classification, remove inherited engineering-phrase exclusions. Indexed dictionary evidence inspected; full Cambridge pages unavailable to the web retrieval tool. Ordinary inflections and matching rules are project-authored. No definitions, examples, compiled selection or severity table copied. Original predecessor history and compilation-wide G1 review retained; not legal clearance. Independent linguistic review required.",
+      "reviewed_variant_ids": [
+        "e0042/v001",
+        "e0042/v002"
+      ],
+      "predecessor_review_revision": "0237d9b32c112385f674acb6e15e580cfde5be6c"
+    },
+    "lexical-review-hell": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/hell",
+        "https://www.collinsdictionary.com/dictionary/english/hell",
+        "https://www.collinsdictionary.com/us/dictionary/english/hell",
+        "https://en.wiktionary.org/wiki/holy_hell"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "D1 review 2026-12-12: Independently attested common intensifying, interjective, idiomatic and literal senses. Ordinary inflections and phrase variants retained with provisional targets. The holy hell expression has weaker secondary-source attestation and requires independent review. Drop the redundant hellenic exclusion; exact boundaries already prevent its match. Literal-compatible religious expressions route context. Source meaning and ordinary lexical facts separately referenced; matching behavior and provisional severity/preset assignments are project judgments. Original selection, history and compilation-wide rights remain subject to G1; no definitions, examples, external list or rating table copied. Independent review required.",
+      "reviewed_variant_ids": [
+        "e0016/v001",
+        "e0016/v002",
+        "e0016/v003",
+        "e0016/v004",
+        "e0016/v005",
+        "e0016/v006",
+        "e0016/v007",
+        "e0016/v008",
+        "e0016/v009",
+        "e0016/v010",
+        "e0016/v011",
+        "e0016/v012",
+        "e0016/v013",
+        "e0016/v014",
+        "e0016/v015",
+        "e0016/v016"
+      ],
+      "predecessor_review_revision": "a5008a711f6efc50b8fc12baa86fcb47924a3cdf"
+    },
+    "lexical-review-god": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.oxfordlearnersdictionaries.com/definition/english/god",
+        "https://www.collinsdictionary.com/us/dictionary/english/god",
+        "https://www.collinsdictionary.com/dictionary/english/god-help",
+        "https://dictionary.cambridge.org/gu/dictionary/english/god?topic=interjections",
+        "https://www.oxfordlearnersdictionaries.com/definition/english/swear"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "D1 review 2026-12-12: Individual religious, exclamatory and oath uses attested, including common inflections and contractions. Remove inherited carrier-phrase exclusions; prayer and worship can be retained by contextual evaluation without an unconditional censor decision. Source meaning and ordinary lexical facts separately referenced; matching behavior and provisional severity/preset assignments are project judgments. Original selection, history and compilation-wide rights remain subject to G1; no definitions, examples, external list or rating table copied. Independent review required.",
+      "reviewed_variant_ids": [
+        "e0019/v001",
+        "e0019/v002",
+        "e0019/v003",
+        "e0019/v004",
+        "e0019/v005",
+        "e0019/v006",
+        "e0019/v007",
+        "e0019/v008",
+        "e0019/v009",
+        "e0019/v010",
+        "e0019/v011",
+        "e0019/v012",
+        "e0019/v013",
+        "e0019/v014",
+        "e0019/v015",
+        "e0019/v016"
+      ],
+      "predecessor_review_revision": "a5008a711f6efc50b8fc12baa86fcb47924a3cdf"
+    },
+    "lexical-review-jesus-christ-names": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.collinsdictionary.com/dictionary/english/jesus",
+        "https://www.collinsdictionary.com/dictionary/english/christ"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "D1 review 2026-12-12: Religious names and potentially offensive exclamations attested independently. Replace inherited carrier-phrase exclusions with contextual routing. Source meaning and ordinary lexical facts separately referenced; matching behavior and provisional severity/preset assignments are project judgments. Original selection, history and compilation-wide rights remain subject to G1; no definitions, examples, external list or rating table copied. Independent review required.",
+      "reviewed_variant_ids": [
+        "e0021/v001",
+        "e0021/v002"
+      ],
+      "predecessor_review_revision": "a5008a711f6efc50b8fc12baa86fcb47924a3cdf"
+    },
+    "lexical-review-religious-exclamations": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.collinsdictionary.com/dictionary/english/jesus",
+        "https://www.collinsdictionary.com/dictionary/english/almighty",
+        "https://www.dictionary.com/culture/slang/oh-my-god"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "D1 review 2026-12-12: Individual compound expressions attested; distinguish ordinary religious reference and exclamatory use through context. Existing exact whole-expression targets and stable identities retained for independent review. Source meaning and ordinary lexical facts separately referenced; matching behavior and provisional severity/preset assignments are project judgments. Original selection, history and compilation-wide rights remain subject to G1; no definitions, examples, external list or rating table copied. Independent review required.",
+      "reviewed_variant_ids": [
+        "e0022/v001",
+        "e0022/v002",
+        "e0022/v003"
+      ],
+      "predecessor_review_revision": "a5008a711f6efc50b8fc12baa86fcb47924a3cdf"
+    },
+    "lexical-review-lord": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.collinsdictionary.com/dictionary/english/lord",
+        "https://www.collinsdictionary.com/dictionary/english/oh-lord"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "D1 review 2026-12-12: Literal title, religious reference and exclamatory use individually attested; remove inherited carrier-phrase exclusions and route ambiguity. Source meaning and ordinary lexical facts separately referenced; matching behavior and provisional severity/preset assignments are project judgments. Original selection, history and compilation-wide rights remain subject to G1; no definitions, examples, external list or rating table copied. Independent review required.",
+      "reviewed_variant_ids": [
+        "e0023/v001"
+      ],
+      "predecessor_review_revision": "a5008a711f6efc50b8fc12baa86fcb47924a3cdf"
+    },
+    "lexical-review-chink": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.collinsdictionary.com/dictionary/english/chink",
+        "https://www.collinsdictionary.com/us/dictionary/english/chink"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "D1 review 2026-12-12: Distinct innocent aperture/idiom and abusive ethnic senses independently attested. Reconstruct only the exact benign armor/armour idiom exclusion, with no generic exemption; contextual classification elsewhere. Source meaning and ordinary lexical facts separately referenced; matching behavior and provisional severity/preset assignments are project judgments. Original selection, history and compilation-wide rights remain subject to G1; no definitions, examples, external list or rating table copied. Independent review required.",
+      "reviewed_variant_ids": [
+        "e0045/v001",
+        "e0045/v002"
+      ],
+      "predecessor_review_revision": "a5008a711f6efc50b8fc12baa86fcb47924a3cdf"
+    },
+    "lexical-review-bint": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.collinsdictionary.com/dictionary/english/bint",
+        "https://dictionary.cambridge.org/us/dictionary/english/bint"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individually verified British offensive sex-specific term of contempt; provisional slur classification, plural inflection, distinguish English abusive use from other language or neutral mention. Project-authored provisional scope, tier and explicit memberships, no copied definitions or examples. Independent linguistic review required."
+    },
+    "lexical-review-baps": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.collinsdictionary.com/dictionary/english/baps",
+        "https://ahdictionary.com/word/search.html?q=baps"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Vulgar plural anatomical usage in British English, also ordinary food meaning; only attested plural surface, context required. Project-authored provisional scope, tier and explicit memberships, no copied definitions or examples. Independent linguistic review required."
+    },
+    "lexical-review-arse-inflections": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.collinsdictionary.com/dictionary/english/arse",
+        "https://www.collinsdictionary.com/dictionary/english/arse-around"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Collins attests British vulgar verb forms and the idiom pain in the arse; the phrase supplies evidence for the vulgar word, not a reason to mute the benign carrier words. Project-authored provisional tier, scope, presets and routing; no definitions or examples imported. Independent linguistic review required."
+    },
+    "lexical-review-chuff": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.ahdictionary.com/word/search.html?q=chuff",
+        "https://www.collinsdictionary.com/dictionary/english/chuff"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "American Heritage attests chiefly British vulgar anatomical use; Collins documents unrelated locomotive, ordinary insult and delight senses. Route all occurrences to context. Project-authored provisional tier, scope, presets and routing; no definitions or examples imported. Independent linguistic review required."
+    },
+    "lexical-review-shaft": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.collinsdictionary.com/dictionary/english/shaft",
+        "https://www.collinsdictionary.com/us/dictionary/english/shaft"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Collins attests vulgar sexual verb use and ordinary technical senses. The clinical noun and ordinary figurative senses are not automatically objectionable; use contextual routing. Regular verb inflections. Project-authored provisional tier, scope, presets and routing; no definitions or examples imported. Independent linguistic review required."
+    },
+    "lexical-review-nancy": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.collinsdictionary.com/dictionary/english/nancy",
+        "https://www.collinsdictionary.com/dictionary/english/nancies",
+        "https://www.collinsdictionary.com/dictionary/english/nance",
+        "https://www.ahdictionary.com/word/search.html?q=nancy",
+        "https://ahdictionary.com/word/search.html?q=nances"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "UK and US dictionary evidence for an offensive sex/gender-related slur sense; the personal name and surname senses require context. Preserve the existing lexical family identity and provisional core/strong/preset assignments. Explicit singular and plural forms only; no copied definitions or examples. Independent linguistic and regional review required."
+    },
+    "lexical-review-peen": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.ahdictionary.com/word/search.html?q=peen"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "American Heritage labels the anatomical sense vulgar and separately documents the metalworking homograph. Route to context, retain the literal sense. Project-authored provisional classifications; no definitions or examples imported. Independent linguistic and regional review required."
+    },
+    "lexical-review-gatvol": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.dsae.co.za/entry/gatvol/e10111"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "DSAE labels this South African English borrowing vulgar and records the rare spelling gaatvol. Treat as a moderate coarse expression rather than a generic insult; context routing preserves mentions and names. Project-authored provisional classifications; no definitions or examples imported. Independent linguistic and regional review required."
+    },
+    "lexical-review-newfie": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://dchp.arts.ubc.ca/entries/Newfie",
+        "https://onlinelibrary.wiley.com/doi/10.1111/1467-9481.00200"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "DCHP documents Canadian origin, plural, derogatory outsider use and benign senses; sociolinguistic research confirms contested in-group/out-group usage. Contextual slur sense only; no automatic censorship of identity, self-description or dog references. Severity is provisional. Project-authored provisional classifications; no definitions or examples imported. Independent linguistic and regional review required."
+    },
+    "lexical-review-root": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.collinsdictionary.com/dictionary/english/root",
+        "https://www.oxfordlearnersdictionaries.com/definition/english/root_2",
+        "https://www.theguardian.com/society/2020/nov/22/strewth-bloody-rooted-is-there-a-quintessentially-australian-swear-word"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "AU/NZ vulgar verb and noun, regular inflections and coarse extended rooted sense. Prior standalone omission reconsidered under B1; all forms remain contextual, not automatic mutes of common botanical, computing or sports senses. Preserve existing family; select the coarse token in carrier phrases. Project-authored provisional classifications; no definitions or examples imported. Independent linguistic and regional review required."
+    },
+    "lexical-review-sod-interjections": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.collinsdictionary.com/dictionary/english/sod",
+        "https://www.collinsdictionary.com/dictionary/english/sod-it",
+        "https://www.collinsdictionary.com/dictionary/english-collocations/sod"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "British rude interjections; annotate the coarse token as target, not pronoun or other carrier. Retain contextual routing because of literal lawn and mention uses. Project-authored provisional classifications; no definitions or examples imported. Independent linguistic and regional review required."
+    },
+    "lexical-review-hooters": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.collinsdictionary.com/us/dictionary/english/hooter",
+        "https://www.dictionary.com/browse/hooter"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Evidence specifically supports the plural vulgar US anatomical sense, not singular hooter. British horn/nose senses are not intrinsically coarse. Retain the existing core profile pending broader regional review rather than infer exclusion outside the US from a single regional label. Route to context. Project-authored provisional classifications; no definitions or examples imported. Independent linguistic and regional review required."
+    }
+  }
+}

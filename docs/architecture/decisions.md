@@ -1079,9 +1079,13 @@ Related records: [11-29 Issue #53](decisions-amendments-m1-m2.md#approved-issue-
 
 Coverage: [D172](decision-coverage-filtering.md#d172).
 
+Related amendments: [2026-12-11 word-catalog amendment](decisions-amendments-december.md#amendment-2026-12-11-project-owned-regional-word-catalog-and-qualification-92) · [2026-12-12 catalog policy amendment](decisions-amendments-december.md#amendment-2026-12-12-catalog-policy-and-staged-qualification-92).
+
 ### [D173 — Deterministic matching and contextual classification routing](decisions-filtering.md#d173--deterministic-matching-and-contextual-classification-routing)
 
 Coverage: [D173](decision-coverage-filtering.md#d173).
+
+Related amendments: [2026-12-11 word-catalog amendment](decisions-amendments-december.md#amendment-2026-12-11-project-owned-regional-word-catalog-and-qualification-92) · [2026-12-12 catalog policy amendment](decisions-amendments-december.md#amendment-2026-12-12-catalog-policy-and-staged-qualification-92).
 
 ### [D174 — Language evidence and complete edit isolation](decisions-filtering.md#d174--language-evidence-and-complete-edit-isolation)
 
@@ -1107,6 +1111,8 @@ Coverage: [D177](decision-coverage-filtering.md#d177).
 
 Related records: [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120).
 
+Related amendments: [2026-12-11 word-catalog amendment](decisions-amendments-december.md#amendment-2026-12-11-project-owned-regional-word-catalog-and-qualification-92) · [2026-12-12 catalog policy amendment](decisions-amendments-december.md#amendment-2026-12-12-catalog-policy-and-staged-qualification-92).
+
 ### [D178 — Detect required unaligned edits and qualify bounded recovery](decisions-filtering.md#d178--detect-required-unaligned-edits-and-qualify-bounded-recovery)
 
 Coverage: [D178](decision-coverage-filtering.md#d178).
@@ -1125,11 +1131,15 @@ Coverage: [D180](decision-coverage-filtering.md#d180).
 
 Related records: [11-27 Supporting models and replaceability](decisions-amendments-m1-m2.md#amendment-2026-11-27-supporting-models-and-replaceability).
 
+Related amendments: [2026-12-11 word-catalog amendment](decisions-amendments-december.md#amendment-2026-12-11-project-owned-regional-word-catalog-and-qualification-92) · [2026-12-12 catalog policy amendment](decisions-amendments-december.md#amendment-2026-12-12-catalog-policy-and-staged-qualification-92).
+
 ### [D181 — Durable user decisions and selective reevaluation](decisions-filtering.md#d181--durable-user-decisions-and-selective-reevaluation)
 
 Coverage: [D181](decision-coverage-filtering.md#d181).
 
 Related records: [12-06 worker cap/resampler](decisions-amendments-december.md#amendment-2026-12-06-speech-analysis-worker-cap-performance-settings-and-resampler-activation).
+
+Related amendments: [2026-12-11 word-catalog amendment](decisions-amendments-december.md#amendment-2026-12-11-project-owned-regional-word-catalog-and-qualification-92) · [2026-12-12 catalog policy amendment](decisions-amendments-december.md#amendment-2026-12-12-catalog-policy-and-staged-qualification-92).
 
 ### [D182 — Safe preview service and multidimensional coverage](decisions-filtering.md#d182--safe-preview-service-and-multidimensional-coverage)
 
@@ -1138,6 +1148,8 @@ Coverage: [D182](decision-coverage-filtering.md#d182).
 ### [D183 — M2 exit, M3 scope and separate adoption/acceptance gates](decisions-filtering.md#d183--m2-exit-m3-scope-and-separate-adoptionacceptance-gates)
 
 Coverage: [D183](decision-coverage-filtering.md#d183).
+
+Related amendments: [2026-12-11 word-catalog amendment](decisions-amendments-december.md#amendment-2026-12-11-project-owned-regional-word-catalog-and-qualification-92) · [2026-12-12 catalog policy amendment](decisions-amendments-december.md#amendment-2026-12-12-catalog-policy-and-staged-qualification-92).
 
 ## [Amendment 2026-12-05: speech-analysis throughput resource declaration and preparation identity](decisions-amendments-december.md#amendment-2026-12-05-speech-analysis-throughput-resource-declaration-and-preparation-identity)
 
@@ -1157,5 +1169,8 @@ Coverage: [D183](decision-coverage-filtering.md#d183).
 
 ## [Amendment 2026-12-10: automatic discovery does not use network locations](decisions-amendments-december.md#amendment-2026-12-10-automatic-discovery-does-not-use-network-locations)
 
+## [Amendment 2026-12-11: project-owned regional word catalog and qualification (#92)](decisions-amendments-december.md#amendment-2026-12-11-project-owned-regional-word-catalog-and-qualification-92)
+
 ## [Process rules](decisions-history.md#process-rules)
 
+## [Amendment 2026-12-12: catalog policy and staged qualification (#92)](decisions-amendments-december.md#amendment-2026-12-12-catalog-policy-and-staged-qualification-92)

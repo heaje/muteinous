@@ -1,0 +1,1338 @@
+{
+  "schema": 1,
+  "catalog_version": "0.6.14-draft",
+  "catalog_git_blob": "4144fd2fbc7a850e8c637dde1e473b504afd7df4",
+  "predecessor_git_blob": "3d459bc57b90a363f2e01b8a12c8e97e836cd7ed",
+  "source_counts": {
+    "headwords": 54,
+    "forms": 69,
+    "idioms": 109,
+    "innocent": 25,
+    "allow": 13
+  },
+  "summary": {
+    "rows": 145,
+    "tagged_variants": 0,
+    "untagged_exact": 145,
+    "tagged_without_exact": 0,
+    "exact_exclusion_overlap_variants": 0
+  },
+  "review_required": true,
+  "rows": [
+    {
+      "id": "e0001/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "headword"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0002/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "headword"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0003/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "headword"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0004/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "headword"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0005/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "headword"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0009/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "headword"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0010/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "headword"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0011/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "headword"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0012/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "headword"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0012/v002",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0013/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "headword"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0013/v002",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0014/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0014/v002",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0015/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "headword"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0015/v003",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "headword"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0015/v004",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0015/v005",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "headword"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0015/v006",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0015/v007",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": true
+    },
+    {
+      "id": "e0015/v011",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0015/v012",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0016/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "headword"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0016/v002",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "idiom"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": true
+    },
+    {
+      "id": "e0016/v003",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "idiom"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": true
+    },
+    {
+      "id": "e0016/v004",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "idiom"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": true
+    },
+    {
+      "id": "e0016/v005",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "idiom"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": true
+    },
+    {
+      "id": "e0016/v006",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "idiom"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": true
+    },
+    {
+      "id": "e0016/v007",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "idiom"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": true
+    },
+    {
+      "id": "e0016/v008",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "idiom"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": true
+    },
+    {
+      "id": "e0016/v009",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "idiom"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": true
+    },
+    {
+      "id": "e0016/v010",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "idiom"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": true
+    },
+    {
+      "id": "e0016/v011",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "idiom"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": true
+    },
+    {
+      "id": "e0016/v012",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "idiom"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": true
+    },
+    {
+      "id": "e0016/v013",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "idiom"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": true
+    },
+    {
+      "id": "e0016/v014",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "idiom"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": true
+    },
+    {
+      "id": "e0016/v015",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "idiom"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": true
+    },
+    {
+      "id": "e0016/v016",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "idiom"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": true
+    },
+    {
+      "id": "e0017/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "headword"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0017/v002",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0017/v003",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0017/v008",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0019/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "headword"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0019/v002",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0019/v003",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0019/v005",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form",
+        "idiom"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0019/v006",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "idiom"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0019/v007",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form",
+        "idiom"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0019/v008",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form",
+        "idiom"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0019/v009",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form",
+        "idiom"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0019/v011",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form",
+        "idiom"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0019/v012",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form",
+        "idiom"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0019/v013",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "idiom"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0020/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "headword"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0020/v003",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "headword"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0020/v004",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0020/v005",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form",
+        "idiom"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0020/v006",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0020/v009",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form",
+        "idiom"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0021/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "headword"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0021/v002",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "headword"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0022/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "idiom"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0022/v002",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "idiom"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0022/v003",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "headword",
+        "idiom"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0023/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "headword"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0025/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "idiom"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0025/v002",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "idiom"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0026/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "headword"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0027/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "headword"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0028/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "headword"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0028/v002",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0029/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "headword"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0029/v002",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0030/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0030/v002",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0031/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "headword"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0031/v002",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0031/v003",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0032/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0032/v002",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "headword"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0032/v003",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0032/v004",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0033/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "headword"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0034/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "headword"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0036/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "headword"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0037/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "headword"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0039/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "headword"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0040/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "headword"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0040/v003",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "headword"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0041/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "headword"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0041/v003",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "headword"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0041/v004",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0042/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "headword"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0042/v002",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0043/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "headword"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0044/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "headword"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0044/v002",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0045/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "headword"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0045/v002",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0046/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "headword"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0046/v002",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0047/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "headword"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0047/v002",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0048/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "headword"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0049/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "headword"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0049/v002",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0050/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "headword"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0050/v002",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0051/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "headword"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0052/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "headword"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0052/v002",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0052/v005",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "idiom"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": true
+    },
+    {
+      "id": "e0052/v006",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "idiom"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": true
+    },
+    {
+      "id": "e0052/v007",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "idiom"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": true
+    },
+    {
+      "id": "e0052/v008",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "idiom"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": true
+    },
+    {
+      "id": "e0052/v009",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "idiom"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": true
+    },
+    {
+      "id": "e0055/v002",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "headword"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0056/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "headword"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0064/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0064/v002",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0065/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0065/v002",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0065/v003",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0066/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0066/v003",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0067/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "headword"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0067/v002",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0068/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0071/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0071/v003",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0072/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0072/v002",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0072/v003",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "idiom"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0072/v004",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "idiom"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0072/v005",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "idiom"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0072/v006",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "idiom"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0113/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0113/v005",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0195/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0196/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0197/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form",
+        "idiom"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0198/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0198/v002",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "explicit-form"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0199/v001",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "idiom"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    },
+    {
+      "id": "e0199/v003",
+      "declared_predecessor_profiles": 0,
+      "exact_lexical_overlap": [
+        "idiom"
+      ],
+      "exact_exclusion_overlap_count": 0,
+      "has_target": false
+    }
+  ]
+}

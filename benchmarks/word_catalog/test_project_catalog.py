@@ -1,0 +1,432 @@
+"""Development tests for the project catalog, not qualification evidence."""
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from project_catalog import ResearchMatcher, effective_regions, load_project_catalog
+
+DATA = Path(__file__).with_name("project_data") / "catalog.json"
+
+
+class ProjectCatalogTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.catalog = load_project_catalog(DATA)
+
+    def test_shared_core_and_explicit_boundaries(self):
+        matcher = ResearchMatcher(self.catalog, frozenset(), "strict")
+        self.assertEqual(matcher.find("classroom, cockpits, heavenly, shellfish"), [])
+        self.assertEqual(len(matcher.find("fucking")), 1)
+        self.assertEqual(len(matcher.find("fuckery")), 1)
+
+    def test_explicit_dropped_g_apostrophes_preserve_source_spans(self):
+        matcher = ResearchMatcher(self.catalog, frozenset(), "strict")
+        for text in ("fuckin'", "fuckin’"):
+            hits = matcher.find(text)
+            self.assertEqual(len(hits), 1)
+            self.assertEqual((hits[0].start, hits[0].end), (0, len(text)))
+        self.assertFalse(matcher.find("fuckin'awesome"))
+
+    def test_region_replacement_and_presets(self):
+        self.assertEqual(effective_regions(frozenset({"us"}), frozenset()), frozenset())
+        self.assertEqual(effective_regions(frozenset({"us"}), None), frozenset({"us"}))
+        text = "bollocks"
+        self.assertFalse(ResearchMatcher(self.catalog, frozenset({"us"}), "strict").find(text))
+        self.assertTrue(ResearchMatcher(self.catalog, frozenset({"uk-ie", "us"}), "strict").find(text))
+        self.assertFalse(ResearchMatcher(self.catalog, frozenset({"uk-ie"}), "light").find(text))
+
+    def test_explicit_preferences_override_and_unknown_ids_inert(self):
+        uk = ResearchMatcher(self.catalog, frozenset({"uk-ie"}), "strict")
+        eid = uk.find("bollocks")[0].entry_id
+        self.assertFalse(ResearchMatcher(self.catalog, frozenset({"uk-ie"}), "strict", {eid: True}, {eid: False}).find("bollocks"))
+        self.assertTrue(ResearchMatcher(self.catalog, frozenset(), "light", {eid: True, "missing": True}).find("bollocks"))
+
+    def test_individual_only_configuration_and_content_precedence(self):
+        matcher = ResearchMatcher(self.catalog, frozenset({"uk-ie"}), None)
+        self.assertFalse(matcher.find("fuck bollocks"))
+        enabled = ResearchMatcher(self.catalog, frozenset(), None, {"e0001": True})
+        self.assertTrue(enabled.find("fuck"))
+        self.assertFalse(enabled.find("shit bollocks"))
+        eid = ResearchMatcher(self.catalog, frozenset({"uk-ie"}), "strict").find("bollocks")[0].entry_id
+        self.assertTrue(ResearchMatcher(self.catalog, frozenset(), None, {}, {eid: True}).find("bollocks"))
+        self.assertFalse(ResearchMatcher(self.catalog, frozenset({"uk-ie"}), "strict", {eid: True}, {eid: False}).find("bollocks"))
+
+    def test_overlap_conflicts_and_equivalent_targets(self):
+        profile = {"scope": "core", "presets": ["strict"], "tier": "strong",
+                   "category": "profanity", "contextual": False,
+                   "exclusions": [], "source": "controlled-fixture"}
+        forms = [("blorf", "whole", None), ("blorf plonk", "phrase", None),
+                 ("plonk", "whole", None), ("blorf plonk zap", "phrase", 0)]
+        raw = {
+            "catalog_id": "fixture", "version": "1", "retired_entry_ids": [],
+            "retired_variant_ids": [], "entry_aliases": {}, "variant_aliases": {},
+            "entries": [
+                {"id": f"e{i}", "variants": [
+                    {"id": "v1", "text": word, "strategy": strategy,
+                     "target_token": target, "profiles": [profile]}
+                ]} for i, (word, strategy, target) in enumerate(forms)
+            ],
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "fixture.json"
+            path.write_text(json.dumps(raw), encoding="utf-8")
+            catalog = load_project_catalog(path)
+            text = "blorf plonk zap"
+            hits = ResearchMatcher(catalog, frozenset(), "strict").find(text)
+            self.assertEqual({(m.target_start, m.target_end) for m in hits},
+                             {(0, 5), (0, 11), (6, 11)})
+            # Compatible unconditional targets coexist without forcing judging.
+            self.assertTrue(all(not m.contextual and not m.conflict for m in hits))
+            raw["entries"][1]["variants"][0]["profiles"] = [dict(profile, contextual=True)]
+            path.write_text(json.dumps(raw), encoding="utf-8")
+            catalog = load_project_catalog(path)
+            hits = ResearchMatcher(catalog, frozenset(), "strict").find(text)
+            self.assertTrue(all(m.contextual and m.conflict for m in hits))
+            first = next(m for m in hits if (m.target_start, m.target_end) == (0, 5))
+            self.assertIn(("e0", "v1"), first.equivalent_identities)
+            hits = ResearchMatcher(catalog, frozenset(), "strict", {"e1": False}).find(text)
+            self.assertEqual({(m.target_start, m.target_end) for m in hits}, {(0, 5), (6, 11)})
+            self.assertTrue(all(not m.conflict for m in hits))
+
+    def test_ambiguous_lexical_senses_are_contextual(self):
+        matcher = ResearchMatcher(self.catalog, frozenset(), "strict")
+        for text in ("gook", "gooks", "nigga", "niggas"):
+            hits = matcher.find(text)
+            self.assertEqual(len(hits), 1, text)
+            self.assertTrue(hits[0].contextual, text)
+        hits = matcher.find("Damn it!")
+        self.assertEqual(len(hits), 1)
+        self.assertEqual((hits[0].target_start, hits[0].target_end), (0, 4))
+
+    def test_attested_gap_additions_preserve_scope_and_context(self):
+        core = ResearchMatcher(self.catalog, frozenset(), "strict")
+        uk = ResearchMatcher(self.catalog, frozenset({"uk-ie"}), "strict")
+        us = ResearchMatcher(self.catalog, frozenset({"us"}), "strict")
+        for term in ("fruit", "crip", "blackamoor", "jesus-wept"):
+            self.assertTrue(core.find(term)[0].contextual, term)
+        for term in ("knackers", "poxy", "clunge", "get stuffed"):
+            self.assertFalse(core.find(term), term)
+            self.assertTrue(uk.find(term)[0].contextual, term)
+        self.assertTrue(us.find("guinea")[0].contextual)
+        self.assertFalse(core.find("guinea"))
+        self.assertFalse(uk.find("fruitful, transcript, knackered, pox"))
+
+    def test_strict_membership_required(self):
+        raw = json.loads(DATA.read_text(encoding="utf-8"))
+        raw["entries"][0]["variants"][0]["profiles"][0]["presets"] = ["light"]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "bad.json"
+            path.write_text(json.dumps(raw), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "preset"):
+                load_project_catalog(path)
+
+    def test_target_span_and_context(self):
+        matcher = ResearchMatcher(self.catalog, frozenset(), "strict")
+        text = "What  the HELL!"
+        match = matcher.find(text)[0]
+        self.assertEqual(text[match.start:match.end], "What  the HELL")
+        self.assertEqual(text[match.target_start:match.target_end], "HELL")
+        self.assertFalse(match.contextual)
+        self.assertTrue(matcher.find("God")[0].contextual)
+        self.assertFalse(matcher.find("chink in the armour"))
+        self.assertTrue(matcher.find("church of God"))
+        self.assertTrue(all(m.contextual for m in matcher.find("church of God")))
+        self.assertFalse(matcher.find("prickly pear"))
+        self.assertFalse(matcher.find("gosh, darn, heavenly"))
+
+    def test_duplicate_and_retired_id_refused(self):
+        raw = json.loads(DATA.read_text(encoding="utf-8"))
+        raw["retired_entry_ids"] = [raw["entries"][0]["id"]]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "bad.json"
+            path.write_text(json.dumps(raw), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                load_project_catalog(path)
+
+    def test_regional_catalog_entries_exist(self):
+        scopes = {
+            p.scope for e in self.catalog.entries for v in e.variants for p in v.profiles
+        }
+        self.assertEqual(scopes, {"core", "us", "ca", "uk-ie", "au-nz", "za"})
+
+    def test_evidence_phrase_shares_base_preference_and_alias(self):
+        matcher = ResearchMatcher(self.catalog, frozenset(), "strict")
+        base = matcher.find("hell")[0].entry_id
+        phrase = matcher.find("what the hell")[0].entry_id
+        self.assertEqual(base, phrase)
+        old = next(old for old, new in self.catalog.entry_aliases if new == base)
+        disabled = ResearchMatcher(self.catalog, frozenset(), "strict", {old: False})
+        self.assertFalse(disabled.find("what the hell"))
+
+    def test_religious_literal_senses_and_individual_regional_control(self):
+        core = ResearchMatcher(self.catalog, frozenset(), "strict")
+        for text in ("pray to God", "go to hell", "life of Jesus", "praise the Lord"):
+            hits = core.find(text)
+            self.assertTrue(hits, text)
+            self.assertTrue(all(hit.contextual for hit in hits), text)
+        self.assertFalse(core.find("hellenic"))
+        self.assertFalse(core.find("baps and bints"))
+        regional = ResearchMatcher(self.catalog, frozenset({"uk-ie"}), "strict")
+        self.assertTrue(regional.find("fresh baps"))
+        self.assertTrue(all(hit.contextual for hit in regional.find("fresh baps")))
+        individual = ResearchMatcher(self.catalog, frozenset(), None, {"e0292": True})
+        self.assertEqual({hit.entry_id for hit in individual.find("bint and baps")}, {"e0292"})
+
+    def test_independently_reconstructed_contextual_rules(self):
+        matcher = ResearchMatcher(self.catalog, frozenset(), "strict")
+        for text in ("breeding bitch", "prick your finger", "sea dyke"):
+            with self.subTest(text=text):
+                hits = matcher.find(text)
+                self.assertTrue(hits)
+                self.assertTrue(all(hit.contextual for hit in hits))
+        for text in ("prickly pear", "booby trap"):
+            self.assertFalse(matcher.find(text))
+
+    def test_additional_regional_profiles_and_contextual_exclusion(self):
+        for region, term, eid in (
+            ("uk-ie", "gobshite", "e0175"),
+            ("ca", "square head", "e0176"),
+            ("za", "moer", "e0177"),
+        ):
+            self.assertEqual(
+                ResearchMatcher(self.catalog, frozenset({region}), "strict").find(term)[0].entry_id,
+                eid,
+            )
+            self.assertFalse(ResearchMatcher(self.catalog, frozenset(), "strict").find(term))
+        self.assertTrue(ResearchMatcher(self.catalog, frozenset({"ca"}), "strict").find("square head")[0].contextual)
+        self.assertFalse(ResearchMatcher(self.catalog, frozenset({"za"}), "strict").find("moer koffie"))
+        self.assertFalse(ResearchMatcher(self.catalog, frozenset({"au-nz"}), "strict").find("ABO blood group"))
+
+    def test_shared_idiom_preference_and_regional_research_controls(self):
+        core = ResearchMatcher(self.catalog, frozenset(), "strict")
+        hit = core.find("hell no")[0]
+        self.assertEqual(hit.entry_id, "e0016")
+        self.assertEqual((hit.target_start, hit.target_end), (0, 4))
+        self.assertFalse(ResearchMatcher(self.catalog, frozenset(), "strict", {"e0016": False}).find("hell no"))
+        self.assertTrue(core.find("thank God")[0].contextual)
+        self.assertFalse(core.find("summa cum laude"))
+        for region, term in (("ca", "pea-souper"), ("za", "befok"), ("uk-ie", "fecking")):
+            self.assertTrue(ResearchMatcher(self.catalog, frozenset({region}), "strict").find(term))
+            self.assertFalse(core.find(term))
+        self.assertFalse(ResearchMatcher(self.catalog, frozenset({"ca"}), "strict").find("chug along"))
+
+    def test_retired_variant_ids_cannot_be_reused(self):
+        raw = json.loads(DATA.read_text(encoding="utf-8"))
+        raw["retired_variant_ids"].append("e0001/v001")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "bad.json"
+            path.write_text(json.dumps(raw), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "retired variant"):
+                load_project_catalog(path)
+
+    def test_specific_benign_contexts_and_researched_regions(self):
+        core = ResearchMatcher(self.catalog, frozenset(), "strict")
+        for text in ("blue tit", "cheese and crackers", "tennis balls"):
+            self.assertFalse(core.find(text), text)
+        self.assertTrue(core.find("God")[0].contextual)
+        for region, text in (("ca", "mangia-cake"), ("us", "trailer trash"),
+                             ("au-nz", "get rooted"), ("uk-ie", "slag")):
+            self.assertTrue(ResearchMatcher(self.catalog, frozenset({region}), "strict").find(text))
+
+    def test_attested_intensifier_phrase_keeps_ordinary_word_outside_target(self):
+        matcher = ResearchMatcher(self.catalog, frozenset({"uk-ie"}), "strict")
+        hit = matcher.find("bloody awful")[0]
+        self.assertEqual(hit.entry_id, "e0056")
+        self.assertEqual((hit.start, hit.end), (0, 12))
+        self.assertEqual((hit.target_start, hit.target_end), (0, 6))
+        self.assertFalse(matcher.find("bloody bandage"))
+        self.assertFalse(ResearchMatcher(self.catalog, frozenset(), "strict").find("bloody awful"))
+        self.assertTrue(matcher.find("bloody-hell"))
+        self.assertTrue(matcher.find("piss-takers"))
+        self.assertFalse(ResearchMatcher(self.catalog, frozenset({"uk-ie"}), "strict", {"e0056": False}).find("bloody awful"))
+
+    def test_bloody_hell_evidence_preserves_single_word_target(self):
+        matcher = ResearchMatcher(self.catalog, frozenset({"uk-ie"}), "strict")
+        text = "Bloody hell, not again!"
+        hit = matcher.find(text)[0]
+        self.assertEqual(hit.entry_id, "e0056")
+        self.assertEqual(text[hit.start:hit.end], "Bloody hell")
+        self.assertEqual(text[hit.target_start:hit.target_end], "Bloody")
+        hits = matcher.find(text)
+        self.assertEqual({text[m.target_start:m.target_end] for m in hits}, {"Bloody", "hell"})
+        self.assertEqual(len(hits), 2)
+
+    def test_south_african_intensifier_variants_share_preference(self):
+        za = ResearchMatcher(self.catalog, frozenset({"za"}), "strict")
+        core = ResearchMatcher(self.catalog, frozenset(), "strict")
+        disabled = ResearchMatcher(self.catalog, frozenset({"za"}), "strict", {"e0056": False})
+        for word in ("bladdy", "bleddie", "blerrie"):
+            self.assertEqual(za.find(word)[0].entry_id, "e0056")
+            self.assertFalse(core.find(word))
+            self.assertFalse(disabled.find(word))
+        self.assertFalse(za.find("bleary eyes"))
+        self.assertEqual(za.find("moerse")[0].entry_id, "e0177")
+        self.assertEqual(za.find("bosbevok")[0].entry_id, "e0241")
+        self.assertFalse(za.find("moer koffie"))
+
+    def test_regional_verb_evidence_and_attested_anatomical_variant(self):
+        uk = ResearchMatcher(self.catalog, frozenset({"uk-ie"}), "strict")
+        core = ResearchMatcher(self.catalog, frozenset(), "strict")
+        text = "They were arsing about."
+        hit = uk.find(text)[0]
+        self.assertEqual(hit.entry_id, "e0153")
+        self.assertEqual(text[hit.start:hit.end], "arsing about")
+        self.assertEqual(text[hit.target_start:hit.target_end], "arsing")
+        self.assertFalse(core.find(text))
+        self.assertFalse(ResearchMatcher(self.catalog, frozenset({"uk-ie"}), "strict", {"e0153": False}).find(text))
+        au = ResearchMatcher(self.catalog, frozenset({"au-nz"}), "strict")
+        self.assertEqual(au.find("norks")[0].entry_id, "e0280")
+        self.assertTrue(au.find("norks")[0].contextual)
+        self.assertFalse(core.find("norks"))
+        self.assertFalse(au.find("Norfolk"))
+        hit = uk.find("bollocksed up")[0]
+        self.assertEqual((hit.target_start, hit.target_end), (0, 10))
+
+    def test_common_irregular_and_attested_compound_forms(self):
+        core = ResearchMatcher(self.catalog, frozenset(), "strict")
+        self.assertEqual(core.find("shat")[0].entry_id, "e0004")
+        self.assertEqual(core.find("shitless")[0].entry_id, "e0004")
+        hit = core.find("They fucked up.")[0]
+        self.assertEqual(hit.entry_id, "e0001")
+        self.assertEqual((hit.start, hit.end), (5, 14))
+        self.assertEqual((hit.target_start, hit.target_end), (5, 11))
+        self.assertEqual(core.find("enshittification")[0].entry_id, "e0283")
+        self.assertFalse(core.find("shatter"))
+        self.assertFalse(core.find("quim"))
+        self.assertTrue(ResearchMatcher(self.catalog, frozenset({"uk-ie"}), "strict").find("quim")[0].contextual)
+
+    def test_unicode_coordinates_repeated_forms_and_explicit_stem(self):
+        profile = {"scope": "core", "presets": ["strict"], "tier": "mild",
+                   "category": "profanity", "contextual": False,
+                   "exclusions": [], "source": "controlled-fixture"}
+        forms = [("café", "whole", None), ("straße plan", "phrase", 0),
+                 ("blorf", "stem", None), ("q\u0307", "whole", None)]
+        raw = {
+            "catalog_id": "fixture", "version": "1", "retired_entry_ids": [],
+            "retired_variant_ids": [], "entry_aliases": {}, "variant_aliases": {},
+            "entries": [
+                {"id": f"e{i}", "variants": [
+                    {"id": "v1", "text": text, "strategy": strategy,
+                     "target_token": target, "profiles": [profile]}
+                ]} for i, (text, strategy, target) in enumerate(forms)
+            ],
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "fixture.json"
+            path.write_text(json.dumps(raw), encoding="utf-8")
+            matcher = ResearchMatcher(load_project_catalog(path), frozenset(), "strict")
+            text = "Café cafe\u0301 caféine CAFÉ"
+            self.assertEqual([text[m.start:m.end] for m in matcher.find(text)],
+                             ["Café", "cafe\u0301", "CAFÉ"])
+            text = "STRASSE plan, Straße plan"
+            self.assertEqual([text[m.target_start:m.target_end] for m in matcher.find(text)],
+                             ["STRASSE", "Straße"])
+            text = "blorfing unblorfing q\u0307"
+            self.assertEqual([text[m.start:m.end] for m in matcher.find(text)],
+                             ["blorfing", "q\u0307"])
+
+    def test_duplicate_surface_with_different_strategy_refused(self):
+        raw = json.loads(DATA.read_text(encoding="utf-8"))
+        original = raw["entries"][0]["variants"][0]
+        raw["entries"].append({"id": "fixture-entry", "variants": [
+            dict(original, id="v1", strategy="stem")
+        ]})
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "fixture.json"
+            path.write_text(json.dumps(raw), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "duplicate matching form"):
+                load_project_catalog(path)
+
+    def test_researched_ambiguous_verbs_and_british_anatomical_usage(self):
+        core = ResearchMatcher(self.catalog, frozenset(), "strict")
+        uk = ResearchMatcher(self.catalog, frozenset({"uk-ie"}), "strict")
+        for text in ("shaft", "shafts", "shafted", "shafting"):
+            hits = core.find(text)
+            self.assertEqual([m.entry_id for m in hits], ["e0295"])
+            self.assertTrue(hits[0].contextual)
+        for text in ("A shaft of light crossed the floor.", "The mechanic replaced the shaft."):
+            hits = core.find(text)
+            self.assertTrue(hits)
+            self.assertTrue(all(m.contextual for m in hits))
+        self.assertFalse(core.find("crankshaft"))
+        for text in ("chuff", "chuffs"):
+            hits = uk.find(text)
+            self.assertEqual([m.entry_id for m in hits], ["e0294"])
+            self.assertTrue(hits[0].contextual)
+            self.assertFalse(core.find(text))
+        self.assertFalse(uk.find("chuffing"))
+        enabled = ResearchMatcher(self.catalog, frozenset(), None, {"e0294": True})
+        self.assertTrue(enabled.find("chuff")[0].contextual)
+        self.assertFalse(ResearchMatcher(self.catalog, frozenset({"uk-ie"}), "strict",
+                                         {"e0294": False}).find("chuff"))
+        for text in ("arsed", "arsing"):
+            self.assertEqual(uk.find(text)[0].entry_id, "e0153")
+        text = "That was a pain in the arse."
+        hits = uk.find(text)
+        self.assertEqual(len(hits), 1)
+        self.assertEqual(text[hits[0].start:hits[0].end], "pain in the arse")
+        self.assertEqual(text[hits[0].target_start:hits[0].target_end], "arse")
+        self.assertFalse(core.find(text))
+
+    def test_researched_ambiguous_name_slur_forms(self):
+        core = ResearchMatcher(self.catalog, frozenset(), "strict")
+        for word in ("nancy", "nancies", "nance", "nances"):
+            hits = core.find(word)
+            self.assertEqual([m.entry_id for m in hits], ["e0259"])
+            self.assertTrue(hits[0].contextual)
+        hits = core.find("Nancy signed the form.")
+        self.assertTrue(hits)
+        self.assertTrue(all(m.contextual for m in hits))
+        self.assertFalse(core.find("finance"))
+        self.assertFalse(ResearchMatcher(self.catalog, frozenset(), "strict",
+                                         {"e0259": False}).find("Nancy"))
+        hits = core.find("nancy boy")
+        self.assertTrue(hits)
+        self.assertTrue(all(m.contextual for m in hits))
+
+    def test_regional_lexical_research_and_contextual_carrier_targets(self):
+        core = ResearchMatcher(self.catalog, frozenset(), "strict")
+        for text in ("peen", "ball peen hammer", "hooters"):
+            hits = core.find(text)
+            self.assertTrue(hits)
+            self.assertTrue(all(m.contextual for m in hits))
+        self.assertFalse(core.find("peened"))
+        self.assertFalse(core.find("hooter"))
+        for region, identity, words in (
+            ("za", "e0297", ("gatvol", "gaatvol")),
+            ("ca", "e0298", ("Newfie", "Newfies")),
+            ("au-nz", "e0277", ("root", "roots", "rooted", "rooting")),
+        ):
+            regional = ResearchMatcher(self.catalog, frozenset({region}), "strict")
+            enabled = ResearchMatcher(self.catalog, frozenset(), None, {identity: True})
+            disabled = ResearchMatcher(self.catalog, frozenset({region}), "strict", {identity: False})
+            for word in words:
+                self.assertFalse(core.find(word))
+                self.assertEqual([m.entry_id for m in regional.find(word)], [identity])
+                self.assertTrue(regional.find(word)[0].contextual)
+                self.assertTrue(enabled.find(word)[0].contextual)
+                self.assertFalse(disabled.find(word))
+        ca = ResearchMatcher(self.catalog, frozenset({"ca"}), "strict")
+        self.assertTrue(ca.find("A Newfie dog")[0].contextual)
+        self.assertFalse(ca.find("Newfoundland"))
+        au = ResearchMatcher(self.catalog, frozenset({"au-nz"}), "strict")
+        self.assertTrue(au.find("The tree has deep roots.")[0].contextual)
+        self.assertFalse(au.find("rootstock"))
+        uk = ResearchMatcher(self.catalog, frozenset({"uk-ie"}), "strict")
+        for matcher, text, target in (
+            (au, "Get rooted", "rooted"),
+            (au, "root rat", "root"),
+            (au, "root rats", "root"),
+            (uk, "Sod it", "Sod"),
+            (uk, "sod you", "sod"),
+            (uk, "sod that", "sod"),
+        ):
+            hits = matcher.find(text)
+            self.assertEqual(len(hits), 1)
+            hit = hits[0]
+            self.assertEqual(text[hit.start:hit.end], text)
+            self.assertEqual(text[hit.target_start:hit.target_end], target)
+            self.assertTrue(hit.contextual)
+            self.assertFalse(hit.conflict)
