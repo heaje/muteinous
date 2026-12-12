@@ -13,7 +13,7 @@ from project_provenance import PROVENANCE, inventory
 from qualification_metrics import (
     Counts, contextual_gates, false_positive_gates, recall_gates, severity_gates, variant_gate
 )
-from regression import (historical_rows, load_public_domain_development,
+from regression import (PUBLIC_DOMAIN_DEVELOPMENT, historical_rows, load_public_domain_development,
                         load_regression, load_synthetic_development, reject_historical_test)
 
 
@@ -109,3 +109,21 @@ class QualificationGateTests(unittest.TestCase):
             reject_historical_test([dict(sentence, text="The windows overlooked a different garden.")])
             # Common isolated words are not subjected to the paragraph-substring rule.
             reject_historical_test([dict(sentence, subtype="name", text="garden")])
+
+    def test_public_domain_sentences_bind_exact_exposed_parent(self):
+        rows = load_public_domain_development()
+        sentences = [row for row in rows if row["subtype"] == "benign-sentence"]
+        self.assertGreaterEqual(len(sentences), 100)
+        self.assertGreaterEqual(sum(len(row["text"].split()) for row in sentences), 2000)
+        parents = {row["id"]: row for row in rows if row["subtype"] == "benign-paragraph"}
+        for sentence in sentences:
+            start, end = sentence["parent_span"]
+            self.assertEqual(parents[sentence["parent_id"]]["text"][start:end], sentence["text"])
+        raw = json.loads(PUBLIC_DOMAIN_DEVELOPMENT.read_bytes())
+        next(row for row in raw["rows"] if row["subtype"] == "benign-sentence")["parent_span"] = [0, 1]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "public-domain.json"
+            path.write_text(json.dumps(raw), encoding="utf-8")
+            with patch("regression.PUBLIC_DOMAIN_DEVELOPMENT", path):
+                with self.assertRaisesRegex(ValueError, "parent span"):
+                    load_public_domain_development()

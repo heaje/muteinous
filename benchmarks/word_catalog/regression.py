@@ -30,12 +30,24 @@ def load_public_domain_development() -> list[dict[str, Any]]:
     if not rows or len({row["id"] for row in rows}) != len(rows) or any(
         row["split"] != "regression" or row["family"] != "T3"
         or row["source_kind"] != "public-domain" or row["expected"] != "no-match"
-        or row["subtype"] not in ("benign-paragraph", "scunthorpe", "name", "compound")
+        or row["subtype"] not in ("benign-paragraph", "benign-sentence", "scunthorpe", "name", "compound")
         for row in rows
     ):
         raise ValueError("invalid public-domain development corpus")
     sources = data["sources"]
+    paragraphs = {row["id"]: row for row in rows if row["subtype"] == "benign-paragraph"}
     for row in rows:
+        if row["subtype"] == "benign-sentence":
+            parent = paragraphs.get(row.get("parent_id"))
+            span = row.get("parent_span")
+            if (
+                parent is None or parent["source_id"] != row["source_id"]
+                or not isinstance(span, list) or len(span) != 2
+                or any(type(offset) is not int for offset in span)
+                or not 0 <= span[0] < span[1] <= len(parent["text"])
+                or parent["text"][span[0]:span[1]] != row["text"]
+            ):
+                raise ValueError("public-domain sentence lacks exact development parent span")
         source = sources[row["source_id"]]
         if source["kind"] != "public-domain" or any(not source.get(k) for k in ("reference", "rights_evidence", "edition", "chapter_blobs", "license_blob")):
             raise ValueError("incomplete public-domain development source")
