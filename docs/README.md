@@ -1,0 +1,49 @@
+# Muteinous documentation portal
+
+This is a navigation aid, not a source of new requirements. Start from the assigned issue, the exact accepted revision, and the applicable full canonical decisions. Historical experiments, proposals and implementation evidence do not authorize dependencies, model admission, private-data use, execution, production integration or release.
+
+## Normative architecture, scope and policies
+
+| Need | Read |
+| --- | --- |
+| Canonical requirements and later amendments | [Architecture decision index](architecture/decisions.md); follow the D-number and applicable amendments in full |
+| Implementation and verification evidence | [Decision coverage index](architecture/decision-coverage.md); [outstanding verification](../.agents/current-state.md) |
+| Initial release and deferrals | [Release scope](release-scope.md) |
+| Code boundaries and contributor workflow | [Code organization](architecture/code-organization.md); [development policy](development.md); [testing policy](testing.md) |
+| Licensing, provenance and notices | [Licensing policy](licensing.md); [licensing inventory](licensing-inventory.md); [brand usage](brand-usage.md) |
+| Agent task-start discovery and handoffs | [AGENTS.md](../AGENTS.md); [agent knowledge](../.agents/README.md); [workflows](../.agents/workflows/README.md) |
+
+## Implementation guides
+
+| Area | Guide |
+| --- | --- |
+| Discovery and native scanning | [Scanning](scanning.md), [AST](ast-scanning.md), [WAV](wav-scanning.md), [video-game plugin](../src/muteinous/plugins/video_games/README.md) |
+| Source identity, validity and persistence | [Source validity](source-validity.md), [storage foundation](storage-foundation.md), [audio storage](audio-storage.md) |
+| Speech and job execution | [Speech recognition](speech-recognition.md), [job infrastructure](../src/muteinous/infrastructure/jobs/README.md) |
+| Language and filtering configuration | [Language assessment](language-assessment.md), [censorship configuration](censorship-configuration.md), [word catalog requirements](word-catalog-requirements.md) |
+| Environment and compatibility | [Python compatibility](python-compatibility.md), [development](development.md) |
+
+## Research, qualification and evidence
+
+Read status and limitations before detailed measurements. Follow the issue and canonical amendments for current obligations; do not treat research recommendations as adoption.
+
+| Area | Status, protocol and retained evidence |
+| --- | --- |
+| Speech recognition and natural-speech qualification | [Qualification protocol](speech-qualification-protocol.md), [reference harness](../benchmarks/speech_reference/README.md), [#104](https://github.com/heaje/muteinous/issues/104), [#162](https://github.com/heaje/muteinous/issues/162) |
+| Speech throughput and historical execution research | [Throughput evaluation](speech-throughput-evaluation.md), [harness](../benchmarks/speech_throughput/README.md), [historical GPU evaluation](gpu-speech-evaluation.md) |
+| Aligner research and separate adoption gates | [Replacement evaluation](aligner-replacement-evaluation.md), [adoption proposal](aligner-adoption-proposal.md), [#120](https://github.com/heaje/muteinous/issues/120) |
+| Runtime and model provenance | [Evidence and unresolved restrictions](speech-runtime-provenance-evidence.md), [#160](https://github.com/heaje/muteinous/issues/160), [#161](https://github.com/heaje/muteinous/issues/161) |
+| Context judgment research | [Evaluation protocol](context-model-evaluation.md), [results](context-model-evaluation-results.md), [harness](../benchmarks/context_model/README.md) |
+| Word catalog research | [Protocol](word-catalog-evaluation.md), [results](word-catalog-results.md), [harness](../benchmarks/word_catalog/README.md) |
+| Packaging and publication | [Windows packaging research](windows-packaging-research.md), [code-signing brief](code-signing-decision.md), [#140](https://github.com/heaje/muteinous/issues/140), [#141](https://github.com/heaje/muteinous/issues/141) |
+| Fingerprinting and native-format experiments | [Fingerprinting harness](../benchmarks/fingerprinting/README.md), [retained experiments and findings](../.agents/README.md) |
+
+## Task-oriented reading paths
+
+- **Implement or review an issue:** complete [task-start discovery](../.agents/README.md#task-start-discovery), then applicable full decision definitions, controlling amendments, coverage, affected guides, code and tests. Follow the [independent-review policy](development.md#delegation-and-independent-review).
+- **Speech/aligner/qualification:** start with the [speech guide](speech-recognition.md), [canonical decision index](architecture/decisions.md), [#104 protocol](speech-qualification-protocol.md), [adoption proposal](aligner-adoption-proposal.md) and [provenance limitations](speech-runtime-provenance-evidence.md). Historical GPU evidence is not a current qualification requirement.
+- **Filtering and context:** start with [release scope](release-scope.md), [filtering decisions](architecture/decisions-filtering.md), [configuration](censorship-configuration.md), [language assessment](language-assessment.md), and the relevant catalog/context research status.
+- **Packaging or release:** start with [release scope](release-scope.md), [licensing policy](licensing.md), [licensing inventory](licensing-inventory.md), [Windows research](windows-packaging-research.md), [signing](code-signing-decision.md) and the [outstanding register](../.agents/current-state.md).
+- **Documentation maintenance:** use both canonical indexes, relevant evidence and the [architecture governance](development.md#architecture-documentation-governance) and [work-unit policy](development.md#work-unit-and-review-policy). Preserve exact historical evidence, approvals, outstanding gates and pinned references.
+
+For live status, verify the [open issues](https://github.com/heaje/muteinous/issues) and [pull requests](https://github.com/heaje/muteinous/pulls) rather than treating the portal as a task board.

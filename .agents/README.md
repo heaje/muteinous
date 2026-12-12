@@ -4,6 +4,8 @@ This directory houses [permanent reusable workflows](workflows/README.md) and a 
 
 ## Task-start discovery
 
+The [documentation portal](../docs/README.md) provides task-oriented navigation to full decision records, policy, implementation guidance, research and qualification evidence. It does not supersede this discovery checklist.
+
 Tools do not necessarily discover Markdown files in `.agents/` automatically. On **every new or resumed full task**, after opening [`AGENTS.md`](../AGENTS.md), select the applicable workflow and:
 
 1. Read the [coordination snapshot](current-state.md), then verify potentially stale status against the assigned Issue/PR and checked-out code.
