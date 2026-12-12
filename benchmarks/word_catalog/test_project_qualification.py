@@ -44,6 +44,9 @@ class QualificationGateTests(unittest.TestCase):
         self.assertEqual(len(heavenly), 1)
         self.assertEqual(heavenly[0]["expected"], "no-match")
         self.assertEqual(heavenly[0]["historical_expected"], "match")
+        self.assertEqual(next(r for r in converted if r.get("term") == "gosh")["expected"], "no-match")
+        self.assertEqual(next(r for r in converted if r["id"] == "t5-test-002")["review_disposition"], "benign-correction")
+        self.assertEqual(next(r for r in converted if r["id"] == "t2-test-081")["expected"], "no-match")
         with self.assertRaisesRegex(ValueError, "historical"):
             reject_historical_test([dict(original[-1], id="new-identity", split="test")])
         with self.assertRaisesRegex(ValueError, "historical"):

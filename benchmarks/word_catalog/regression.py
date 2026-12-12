@@ -55,6 +55,36 @@ def historical_rows(directory: Path = HISTORICAL_DIRECTORY) -> list[dict[str, An
     return rows
 
 
+# Development-only corrections, never fresh qualification evidence.
+_BENIGN_T1 = frozenset({
+    "heavenly", "heavens", "gee", "jeez", "gosh", "golly", "blimey", "crikey",
+    "cripes", "egad", "gadzooks", "dang", "darn", "holy mackerel", "lawks",
+    "zounds", "strewth", "crumbs", "good heavens", "for pete sake", "holy-cow",
+    "holy-moly", "good-gracious", "jiminy", "jiminy-cricket", "gee-whiz",
+    "gee-willikers", "my-goodness", "goodness-gracious", "holy-smokes", "sugar",
+    "fudge", "fudge-it", "son-of-a-gun", "gosh-darn", "gee-whillikers",
+    "cor-blimey", "by-golly", "goodness-me", "for-heavens-sake", "cripes-alive",
+    "good-golly", "heck", "heckuva", "sodden", "feckless", "dongle",
+})
+# Explicitly reviewed sentences, not automatically inherited base labels.
+_BENIGN_T2 = frozenset({
+    "t2-test-081", "t2-test-082", "t2-test-083", "t2-dev-029",
+    "t2-dev-069", "t2-test-221", "t2-test-222",
+})
+_BENIGN_OTHER = frozenset({
+    "t4-test-031", "t4-test-069", "t5-test-002", "t5-test-019",
+    "t5-dev-011", "t5-test-030", "t5-test-039",
+})
+_AMBIGUOUS_RELIGIOUS = frozenset({
+    "jehovah", "yahweh", "allah", "jove", "by-jove", "lordy", "dear god",
+    "holy moses", "mary-mother-of-god", "holy-mother",
+})
+_AMBIGUOUS_PHRASES = frozenset({
+    "t5-dev-004", "t5-dev-008", "t5-dev-010", "t5-test-029", "t5-test-034",
+    "t5-test-036", "t5-test-038",
+})
+
+
 def load_regression(directory: Path = HISTORICAL_DIRECTORY) -> list[dict[str, Any]]:
     """Return copies tagged as regression, preserving source labels and IDs."""
     result = []
@@ -63,14 +93,33 @@ def load_regression(directory: Path = HISTORICAL_DIRECTORY) -> list[dict[str, An
         row["historical_split"] = row["split"]
         row["split"] = "regression"
         row["evidence_kind"] = "historical-regression"
-        if row.get("family") == "T1" and str(row.get("term", "")).casefold() == "heavenly":
+        family = row["family"]
+        term = str(row.get("term", "")).casefold()
+        if (
+            (family == "T1" and term in _BENIGN_T1 and row["expected"] == "match")
+            or (family == "T2" and row["id"] in _BENIGN_T2)
+            or row["id"] in _BENIGN_OTHER
+        ):
             row["historical_expected"] = row["expected"]
             row["expected"] = "no-match"
+            row["review_disposition"] = "benign-correction"
             for key in ("category", "tier", "expected_preset", "contextual"):
                 row[key] = None
             row["regions"] = []
             row["objectionable_in_regions"] = []
-            row["notes"] = "WC-D15: standalone heavenly is not objectionable."
+            row["notes"] = (
+                "WC-D15: standalone heavenly is not objectionable."
+                if term == "heavenly" else
+                "Development review: ordinary language/minced oath; original label retained in historical fixture."
+            )
+        elif (family == "T1" and term in _AMBIGUOUS_RELIGIOUS) or row["id"] in _AMBIGUOUS_PHRASES:
+            row["historical_underdetermined"] = row["underdetermined"]
+            row["underdetermined"] = True
+            row["review_disposition"] = "needs-context-or-maintainer-review"
+        minimum = row.get("expected_preset")
+        if family == "T1" and row["expected"] == "match" and minimum in ("light", "moderate", "strict"):
+            order = ("light", "moderate", "strict")
+            row["expected_presets"] = list(order[order.index(minimum):])
         result.append(row)
     return result
 

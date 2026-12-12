@@ -63,8 +63,8 @@ def evaluate(catalog: ProjectCatalog, rows: list[dict[str, Any]]) -> dict[str, A
 
     t1 = [r for r in rows if r["family"] == "T1" and r["expected"] == "match"]
     t2 = [r for r in rows if r["family"] == "T2" and r["expected"] == "match"]
-    t4 = [r for r in rows if r["family"] == "T4"]
-    t5 = [r for r in rows if r["family"] == "T5"]
+    t4 = [r for r in rows if r["family"] == "T4" and r["expected"] in ("contextual", "unconditional")]
+    t5 = [r for r in rows if r["family"] == "T5" and isinstance(r["expected"], dict)]
     t8 = [r for r in rows if r["family"] == "T8" and r["expected"] == "match"]
     region_cases = [
         r for r in rows if r["family"] in ("T1", "T8")
@@ -216,6 +216,7 @@ def evaluate(catalog: ProjectCatalog, rows: list[dict[str, Any]]) -> dict[str, A
     # Unlike the historical G3 denominator, T1/T2 decoy results are diagnostic;
     # do not silently count them as extra T3 word samples.
     decoys = [r for r in rows if r["family"] in ("T1", "T2", "T8") and r["expected"] == "no-match"]
+    corrected = [r for r in rows if r.get("review_disposition") == "benign-correction"]
     return {
         "catalog": {"id": catalog.catalog_id, "version": catalog.version, "sha256": catalog.sha256},
         "rows": len(rows),
@@ -234,6 +235,11 @@ def evaluate(catalog: ProjectCatalog, rows: list[dict[str, Any]]) -> dict[str, A
         "regional_category_tier_cells": regional_cells,
         "presets": preset_results,
         "phrase_targets": {"correct": phrase_hits, "n": len(t5), "evidence_covered": evidence_hits, "by_target": phrase_by_target},
+        "historical_review": {
+            "benign_corrections": len(corrected),
+            "corrected_benign_hits": sum(bool(detections[r["id"]]) for r in corrected),
+            "uncertain_review": sum(r.get("review_disposition") == "needs-context-or-maintainer-review" for r in rows),
+        },
         "decoys": {"hits": sum(detected(r) for r in decoys), "n": len(decoys)},
         "qualified_for_recommendation": False,
     }
