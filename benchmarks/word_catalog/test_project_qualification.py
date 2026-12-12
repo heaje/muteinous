@@ -127,3 +127,19 @@ class QualificationGateTests(unittest.TestCase):
             with patch("regression.PUBLIC_DOMAIN_DEVELOPMENT", path):
                 with self.assertRaisesRegex(ValueError, "parent span"):
                     load_public_domain_development()
+
+    def test_routing_corrections_preserve_original_labels_and_remain_exposed(self):
+        originals = {r["id"]: r for r in historical_rows()}
+        reviewed = [r for r in load_regression() if r.get("review_disposition") == "routing-correction"]
+        self.assertEqual(len(reviewed), 13)
+        for row in reviewed:
+            old = originals[row["id"]]
+            self.assertEqual(row["historical_expected"], old["expected"])
+            self.assertEqual(row["historical_contextual"], old.get("contextual"))
+            self.assertEqual(row["historical_notes"], old.get("notes"))
+            self.assertNotEqual(row["expected"], old["expected"])
+            self.assertEqual(row["contextual"], row["expected"] == "contextual")
+            self.assertEqual(row["split"], "regression")
+            self.assertTrue(row["notes"])
+        with self.assertRaisesRegex(ValueError, "historical"):
+            reject_historical_test([dict(reviewed[0], id="changed-id", split="test")])

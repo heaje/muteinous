@@ -116,6 +116,22 @@ _BENIGN_OTHER = frozenset({
     "t4-dev-019", "t4-dev-021", "t4-dev-022", "t4-dev-023",
     "t4-dev-032", "t4-dev-034", "t4-dev-037", "t4-test-073",
 })
+# Author-reviewed routing corrections; no change to historical bytes or TEST status.
+_ROUTING_CORRECTIONS = {
+    "t4-dev-003": ("unconditional", "Coarse verb: literal sexual and figurative senses are both vulgar; literal meaning alone is not a benign sense."),
+    "t4-dev-020": ("unconditional", "Coarse intensifier/participial form; literal sexual use remains vulgar."),
+    "t4-test-014": ("unconditional", "Coarse excrement term: literal and figurative senses remain vulgar."),
+    "t4-test-028": ("unconditional", "Attested offensive expression; no ordinary benign lexical sense in the reviewed entry."),
+    "t4-test-047": ("contextual", "British food sense distinct from the slur."),
+    "t4-dev-028": ("contextual", "Plural of the British food term as well as the slur."),
+    "t4-test-050": ("contextual", "Ordinary gap or opening sense distinct from the slur."),
+    "t4-test-054": ("contextual", "Technical verb meaning delay or slow, distinct from the slur."),
+    "t4-dev-031": ("contextual", "Inflected technical verb meaning delay or slow, distinct from the slur."),
+    "t4-test-055": ("contextual", "Automotive transmission and radio senses distinct from the slur."),
+    "t4-dev-011": ("contextual", "Medical descriptive sense distinct from the insult; historical note itself acknowledges both."),
+    "t4-test-057": ("contextual", "Raccoon sense distinct from the racial slur."),
+    "t4-test-080": ("contextual", "Industrial waste sense distinct from the insult."),
+}
 _AMBIGUOUS_RELIGIOUS = frozenset({
     "jehovah", "yahweh", "allah", "jove", "by-jove", "lordy", "dear god",
     "holy moses", "mary-mother-of-god", "holy-mother",
@@ -157,6 +173,17 @@ def load_regression(directory: Path = HISTORICAL_DIRECTORY) -> list[dict[str, An
                 if term == "heavenly" else
                 "Development review: ordinary language/minced oath; original label retained in historical fixture."
             )
+        elif family == "T4" and row["id"] in _ROUTING_CORRECTIONS:
+            expected, reason = _ROUTING_CORRECTIONS[row["id"]]
+            if row["expected"] not in ("contextual", "unconditional") or row["expected"] == expected:
+                raise ValueError("routing correction no longer matches historical label")
+            row["historical_expected"] = row["expected"]
+            row["historical_contextual"] = row.get("contextual")
+            row["historical_notes"] = row.get("notes")
+            row["expected"] = expected
+            row["contextual"] = expected == "contextual"
+            row["notes"] = reason
+            row["review_disposition"] = "routing-correction"
         elif (
             (family in ("T1", "T4") and term in _AMBIGUOUS_RELIGIOUS | _AMBIGUOUS_LEXICAL)
             or row["id"] in _AMBIGUOUS_PHRASES

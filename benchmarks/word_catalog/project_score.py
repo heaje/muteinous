@@ -382,6 +382,7 @@ def evaluate(
         "phrase_targets": {"correct": phrase_hits, "n": len(t5), "evidence_covered": evidence_hits, "by_target": phrase_by_target},
         "historical_review": {
             "benign_corrections": len(corrected),
+            "routing_corrections": sum(r.get("review_disposition") == "routing-correction" for r in rows),
             "corrected_benign_hits": sum(bool(detections[r["id"]]) for r in corrected),
             "uncertain_review": sum(r.get("review_disposition") == "needs-context-or-maintainer-review" for r in rows),
         },
