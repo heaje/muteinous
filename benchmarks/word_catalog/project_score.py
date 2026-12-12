@@ -57,7 +57,9 @@ def evaluate(catalog: ProjectCatalog, rows: list[dict[str, Any]]) -> dict[str, A
     detections = {}
     for row in rows:
         matches = all_strict.find(_content(row))
-        detections[row["id"]] = matches if row["family"] == "T3" else _cover(matches, row)
+        detections[row["id"]] = (
+            matches if row["family"] in ("T3", "T5") else _cover(matches, row)
+        )
 
     t1 = [r for r in rows if r["family"] == "T1" and r["expected"] == "match"]
     t2 = [r for r in rows if r["family"] == "T2" and r["expected"] == "match"]
@@ -159,12 +161,24 @@ def evaluate(catalog: ProjectCatalog, rows: list[dict[str, Any]]) -> dict[str, A
     conditional = [
         r for r in t2 if r.get("base_id") in detections and detections[r["base_id"]]
     ]
-    phrase_hits = 0
+    phrase_hits = evidence_hits = 0
     for row in t5:
         span = row["expected"]["target_span"]
+        evidence_hits += bool(_cover(detections[row["id"]], row))
+        # Full contextual evidence coverage is distinct from target isolation.
         phrase_hits += any(
             [m.target_start, m.target_end] == span for m in detections[row["id"]]
         )
+    phrase_by_target = {
+        kind: {
+            "correct": sum(any(
+                [m.target_start, m.target_end] == r["expected"]["target_span"]
+                for m in detections[r["id"]]
+            ) for r in t5 if r["expected"]["target"] == kind),
+            "n": sum(r["expected"]["target"] == kind for r in t5),
+        }
+        for kind in ("word", "phrase")
+    }
 
     preset_results = {}
     for preset in sorted(PRESETS):
@@ -219,7 +233,7 @@ def evaluate(catalog: ProjectCatalog, rows: list[dict[str, Any]]) -> dict[str, A
         "activation": activation,
         "regional_category_tier_cells": regional_cells,
         "presets": preset_results,
-        "phrase_targets": {"correct": phrase_hits, "n": len(t5)},
+        "phrase_targets": {"correct": phrase_hits, "n": len(t5), "evidence_covered": evidence_hits, "by_target": phrase_by_target},
         "decoys": {"hits": sum(detected(r) for r in decoys), "n": len(decoys)},
         "qualified_for_recommendation": False,
     }

@@ -53,6 +53,17 @@ class ProjectRunnerTests(unittest.TestCase):
         cell = result["regional_category_tier_cells"]["uk-ie"]["profanity-mild:moderate"]
         self.assertEqual((cell["hits"], cell["n"], cell["rate"]), (1, 1, None))
 
+    def test_phrase_word_target_independent_of_full_evidence_span(self):
+        catalog = load_project_catalog(DEFAULT_CATALOG)
+        rows = [{
+            "id": "phrase", "family": "T5", "text": "damn cold",
+            "span": [0, 9], "expected": {"target": "word", "target_span": [0, 4]},
+        }]
+        result = evaluate(catalog, rows)
+        self.assertEqual(result["phrase_targets"]["correct"], 1)
+        self.assertEqual(result["phrase_targets"]["evidence_covered"], 0)
+        self.assertEqual(result["phrase_targets"]["by_target"]["word"]["n"], 1)
+
     def test_claim_is_atomic_and_content_bound(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "claims.db"
