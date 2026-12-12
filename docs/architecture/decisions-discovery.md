@@ -10,6 +10,7 @@ Reference-based navigation, not a determination of amendment scope. Read the [fu
 
 - [Amendment 2026-11-25: Native reconstruction fidelity](decisions-amendments-m1-m2.md#amendment-2026-11-25-native-reconstruction-fidelity)
 - [Amendment 2026-11-26: Scan contract and first native format](decisions-amendments-m1-m2.md#amendment-2026-11-26-scan-contract-and-first-native-format)
+- [Approved external-tool architecture (2026-11-28)](decisions-governance.md#approved-external-tool-architecture-2026-11-28)
 - [Approved Issue #53 implementation decisions (2026-11-29)](decisions-amendments-m1-m2.md#approved-issue-53-implementation-decisions-2026-11-29)
 - [Amendment 2026-11-29: video-game plugin format and scanning layout](decisions-amendments-m1-m2.md#amendment-2026-11-29-video-game-plugin-format-and-scanning-layout)
 - [Approved Issue #54 implementation decisions (2026-11-29)](decisions-amendments-m1-m2.md#approved-issue-54-implementation-decisions-2026-11-29)

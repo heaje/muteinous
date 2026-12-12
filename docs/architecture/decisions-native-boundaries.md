@@ -16,6 +16,7 @@ Reference-based navigation, not a determination of amendment scope. Read the [fu
 - [Amendment 2026-11-26: Persist scan results as the last M2 slice](decisions-amendments-m1-m2.md#amendment-2026-11-26-persist-scan-results-as-the-last-m2-slice)
 - [Amendment 2026-11-27: Supporting models and replaceability](decisions-amendments-m1-m2.md#amendment-2026-11-27-supporting-models-and-replaceability)
 - [Amendment 2026-11-27: Scheduled source verification and resource-aware hashing](decisions-amendments-m1-m2.md#amendment-2026-11-27-scheduled-source-verification-and-resource-aware-hashing)
+- [Approved external-tool architecture (2026-11-28)](decisions-governance.md#approved-external-tool-architecture-2026-11-28)
 - [Approved Issue #53 implementation decisions (2026-11-29)](decisions-amendments-m1-m2.md#approved-issue-53-implementation-decisions-2026-11-29)
 - [Amendment 2026-11-29: video-game plugin format and scanning layout](decisions-amendments-m1-m2.md#amendment-2026-11-29-video-game-plugin-format-and-scanning-layout)
 - [Amendment 2026-11-30: standalone PCM WAV as the next native audio format](decisions-amendments-m1-m2.md#amendment-2026-11-30-standalone-pcm-wav-as-the-next-native-audio-format)
