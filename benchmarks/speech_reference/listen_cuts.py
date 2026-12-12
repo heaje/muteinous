@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import io
 import json
 import math
@@ -186,6 +187,19 @@ def prepare(args: argparse.Namespace) -> dict[str, Any]:
     if args.head_ms < 0 or args.tail_ms < 0:
         raise ValueError("margins must be nonnegative")
     manifest = load_manifest(args.manifest)
+    dataset_id = hashlib.sha256(args.manifest.read_bytes()).hexdigest()
+    paired_path = getattr(args, "paired_with", None)
+    paired = load_items(paired_path) if paired_path else None
+    if paired and (
+        paired["schema"] != 2
+        or paired["dataset_id"] != dataset_id
+        or paired["mode"] != args.mode
+        or paired["min_letters"] != args.min_letters
+    ):
+        raise ValueError("paired comparison inputs differ")
+    requested = {
+        (item["clip_id"], item["word_index"]): item for item in paired["items"]
+    } if paired else {}
     clips = manifest["clips"]
     if args.limit_clips is not None:
         clips = clips[: args.limit_clips]
@@ -236,6 +250,12 @@ def prepare(args: argparse.Namespace) -> dict[str, Any]:
         if not isinstance(words, list):
             skipped["no hypothesis words"] += 1
             continue
+        sequence_id = hashlib.sha256(
+            json.dumps(
+                [tokens(str(word.get("word", ""))) for word in words],
+                ensure_ascii=False,
+            ).encode("utf-8")
+        ).hexdigest()
         choices = []
         for index, word in enumerate(words):
             start, end = word.get("start"), word.get("end")
@@ -268,10 +288,19 @@ def prepare(args: argparse.Namespace) -> dict[str, Any]:
                 continue
             if any(token in FILLERS for token in normalized):
                 continue
+            if paired:
+                counterpart = requested.get((cid, index))
+                if (
+                    counterpart is None
+                    or counterpart["sequence_id"] != sequence_id
+                    or tokens(counterpart["word"]) != normalized
+                ):
+                    continue
             choices.append((index, text, float(start), float(end)))
         eligible_total += len(choices)
         rng.shuffle(choices)
-        choices = choices[: args.targets_per_clip]
+        if not paired:
+            choices = choices[: args.targets_per_clip]
         choices.sort(key=lambda item: item[2])
         if choices:
             audio_by_clip[cid] = (original, raw, channels, rate, width, frames)
@@ -281,11 +310,14 @@ def prepare(args: argparse.Namespace) -> dict[str, Any]:
                     "clip_id": cid,
                     "word_index": index,
                     "word": text,
+                    "sequence_id": sequence_id,
                     "start": start,
                     "end": end,
                     "clip_duration": duration,
                 }
             )
+    if paired and len(selected) != len(requested):
+        raise ValueError("paired targets unavailable or not equivalent")
     rng.shuffle(selected)
     output.mkdir(parents=True, exist_ok=True)
     (output / "audio").mkdir(exist_ok=True)
@@ -312,6 +344,7 @@ def prepare(args: argparse.Namespace) -> dict[str, Any]:
                 "clip_id": target["clip_id"],
                 "word_index": target["word_index"],
                 "word": target["word"],
+                "sequence_id": target["sequence_id"],
                 "start": target["start"],
                 "end": target["end"],
                 "cut_start": cut_start,
@@ -319,8 +352,15 @@ def prepare(args: argparse.Namespace) -> dict[str, Any]:
                 "clip_duration": duration,
             }
         )
+    run_metadata = args.hypotheses.parent / "run.json"
     result = {
-        "schema": 1,
+        "schema": 2,
+        "dataset_id": dataset_id,
+        "hypotheses_id": hashlib.sha256(args.hypotheses.read_bytes()).hexdigest(),
+        "run_metadata_id": (
+            hashlib.sha256(run_metadata.read_bytes()).hexdigest()
+            if run_metadata.is_file() else None
+        ),
         "mode": args.mode,
         "head_ms": args.head_ms,
         "tail_ms": args.tail_ms,
@@ -343,6 +383,65 @@ def prepare(args: argparse.Namespace) -> dict[str, Any]:
         )
     )
     return result
+
+
+def load_items(directory: Path) -> dict[str, Any]:
+    """Read prepared items for interactive use, including private identity."""
+    data = _json(directory / "items.json")
+    if (
+        not isinstance(data, dict)
+        or type(data.get("schema")) is not int
+        or data["schema"] not in (1, 2)
+        or data.get("mode") not in ("asr", "reference-aligned")
+        or not isinstance(data.get("run_id"), str)
+        or not data["run_id"]
+        or type(data.get("min_letters")) is not int
+        or data["min_letters"] < 3
+        or not isinstance(data.get("items"), list)
+    ):
+        raise ValueError("invalid listening items manifest")
+    if data["schema"] == 2:
+        for field in ("dataset_id", "hypotheses_id"):
+            if not isinstance(data.get(field), str) or not re.fullmatch(
+                r"[0-9a-f]{64}", data[field]
+            ):
+                raise ValueError("invalid listening identity")
+    seen = set()
+    for item in data["items"]:
+        if (
+            not isinstance(item, dict)
+            or not isinstance(item.get("item_id"), str)
+            or not _ID.fullmatch(item["item_id"])
+            or item["item_id"] in seen
+            or not isinstance(item.get("word"), str)
+            or sum(c.isalpha() for c in item["word"]) < data["min_letters"]
+            or not isinstance(item.get("clip_id"), str)
+            or not re.fullmatch(r"c\d{4,}", item["clip_id"])
+            or type(item.get("word_index")) is not int
+            or item["word_index"] < 0
+        ):
+            raise ValueError("invalid listening item")
+        seen.add(item["item_id"])
+        for field in ("start", "end", "cut_start", "cut_end", "clip_duration"):
+            value = item.get(field)
+            if (
+                not isinstance(value, (int, float))
+                or isinstance(value, bool)
+                or not math.isfinite(value)
+            ):
+                raise ValueError("invalid listening time")
+        if not (
+            0 <= item["start"] < item["end"] <= item["clip_duration"]
+            and 0 <= item["cut_start"] <= item["start"]
+            and item["end"] <= item["cut_end"] <= item["clip_duration"]
+        ):
+            raise ValueError("invalid listening interval")
+        if data["schema"] == 2 and (
+            not isinstance(item.get("sequence_id"), str)
+            or not re.fullmatch(r"[0-9a-f]{64}", item["sequence_id"])
+        ):
+            raise ValueError("invalid target identity")
+    return data
 
 
 def validate_judgment(
@@ -440,7 +539,7 @@ def summarize(args: argparse.Namespace) -> dict[str, Any]:
     if any(_inside(path, _REPO_ROOT) for path in output_paths):
         raise ValueError("aggregate outputs must resolve outside repository")
     items_file = _json(args.items_dir / "items.json")
-    if items_file.get("schema") != 1 or items_file.get("mode") not in {
+    if items_file.get("schema") not in (1, 2) or items_file.get("mode") not in {
         "asr",
         "reference-aligned",
     }:
@@ -580,6 +679,7 @@ def main(argv: list[str] | None = None) -> int:
     prep.add_argument("--tail-ms", type=int, default=0)
     prep.add_argument("--min-letters", type=int, default=3)
     prep.add_argument("--limit-clips", type=int)
+    prep.add_argument("--paired-with", type=Path)
     summary = commands.add_parser("summarize")
     summary.add_argument("--items-dir", required=True, type=Path)
     summary.add_argument("--judgments-dir", type=Path)
