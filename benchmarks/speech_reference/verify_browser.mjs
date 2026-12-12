@@ -217,10 +217,18 @@ try {
   await wait("document.querySelector('#save-status').textContent.startsWith('Save failed')", "failed autosave is visible");
   record = await api(2,0);
   assert.equal(record.status,"not-started");
+  // Place corrupt copies before the real backup in storage enumeration order.
+  await evaluate("(()=>{const key=Object.keys(localStorage).find(k=>k.startsWith('muteinous-draft:'));const raw=localStorage.getItem(key);const prefix=key.slice(0,key.lastIndexOf(':')+1);localStorage.removeItem(key);localStorage.setItem(prefix+'bad-json','{');localStorage.setItem(prefix+'bad-values',JSON.stringify({revision:'',values:{content:'speech',language:'english'}}));localStorage.setItem(key,raw);})()");
   await send("Page.reload");
   await wait("document.querySelectorAll('.session-card').length===3 && !document.querySelector('#dashboard').hidden", "reload dashboard");
   await evaluate("document.querySelectorAll('.session-card button.primary')[1].click()");
-  await wait("document.querySelector('#item-heading').textContent.includes('Annotation session 2') && !!document.querySelector('#recover-draft button')", "interrupted draft offered");
+  await wait("document.querySelector('#item-heading').textContent.includes('Annotation session 2') && document.querySelectorAll('#recover-draft .recovery').length===3", "corrupt copies and interrupted draft offered independently");
+  await click("#recover-draft .recovery:not(.invalid-recovery) button:nth-of-type(2)");
+  await wait("document.querySelector('#validation-error').textContent.startsWith('Recovery refused') && !document.querySelector('#save').disabled", "invalid recovery refused without locking controls");
+  assert.equal((await api(2,0)).status,"not-started");
+  assert.equal(await evaluate("document.querySelectorAll('#fields input:checked').length"),0,"saved answers remain visible");
+  await click("#recover-draft .invalid-recovery button");
+  await click("#recover-draft .recovery:not(.invalid-recovery) button:nth-of-type(3)");
   await click("#recover-draft button:nth-of-type(2)");
   await wait("document.querySelector('#save-status').textContent==='Saved locally' && document.querySelector('input[name=non_speech_kind][value=music]')?.checked", "explicit recovery saved");
   record = await api(2,0);

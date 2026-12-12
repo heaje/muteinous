@@ -96,7 +96,24 @@ function recoverBackups() {
     const prefix = backupPrefix(current);
     const keys = Object.keys(localStorage).filter(key => key.startsWith(prefix));
     for (const key of keys) {
-      const saved = JSON.parse(localStorage.getItem(key));
+      let saved;
+      try {
+        saved = JSON.parse(localStorage.getItem(key));
+        if (!saved || typeof saved.revision !== "string" || !saved.values ||
+            typeof saved.values !== "object" || Array.isArray(saved.values)) {
+          throw new Error("Invalid recovery copy");
+        }
+      } catch {
+        const group = node("div", "", "recovery invalid-recovery");
+        group.append(node("p", "A local recovery copy is unreadable. Other recovery copies remain available."));
+        group.append(button("Discard unreadable copy", () => {
+          if (!confirm("Permanently discard this unreadable local recovery copy?")) return;
+          try { localStorage.removeItem(key); recoverBackups(); }
+          catch { errorAt("validation-error", "Could not discard the local recovery copy."); }
+        }));
+        controls.append(group);
+        continue;
+      }
       if (JSON.stringify(saved.values) === JSON.stringify(current.values)) {
         localStorage.removeItem(key);
         continue;
@@ -117,22 +134,30 @@ function recoverBackups() {
           : "Restore the interrupted draft?")) return;
         busy = true;
         setControls();
-        current.values = saved.values;
-        dirty = true;
-        changes++;
-        storeBackup(current);
-        player.boundary = current.values.human_boundary ?? null;
-        player.update();
-        renderFields();
-        if (await persist("draft", true)) {
-          try { localStorage.removeItem(key); } catch {}
-          player.boundary = current.values.human_boundary ?? null;
+        try {
+          // Validate and publish through the server before replacing visible answers.
+          // A corrupt recovery copy must not break rendering or destroy saved work.
+          const item = current;
+          const response = await request(base() + "/item/" + item.index, {
+            revision: item.revision, status: "draft", values: saved.values,
+          });
+          Object.assign(item, response);
+          item.session.items[item.index].status = response.status;
+          selectedWord = -1;
+          try { localStorage.removeItem(key); } catch { backupUnavailable = true; }
+          player.boundary = item.values.human_boundary ?? null;
+          player.initialBoundary = player.boundary ? {...player.boundary} : null;
           player.update();
+          errorAt("validation-error");
+          saveStatus();
           renderFields();
           recoverBackups();
+        } catch (error) {
+          errorAt("validation-error", "Recovery refused or not confirmed saved. " + error.message);
+        } finally {
+          busy = false;
+          setControls();
         }
-        busy = false;
-        setControls();
       }));
       group.append(button("Discard local draft", () => {
         if (!confirm("Permanently discard this local recovery copy?")) return;

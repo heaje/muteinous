@@ -74,7 +74,9 @@ Pending changes trigger a browser close warning when supported. Until the
 server acknowledges the draft, a browser-profile-local recovery copy is keyed
 to the state/session/item and saved revision. Reopen the same origin (including
 port), choose the item and explicitly restore, copy or discard the recovery
-copy. A stale revision never silently overwrites newer work. Browser storage
+copy. A stale revision never silently overwrites newer work. Unreadable copies
+can be explicitly discarded without hiding other recoverable drafts; invalid
+answers are refused before replacing the saved answers in the workspace. Browser storage
 can be unavailable or cleared; the server is authoritative. Use a trusted
 private profile and avoid browser/profile synchronization or shared accounts.
 Failed saves block navigation; retry, copy the unsaved draft privately or
