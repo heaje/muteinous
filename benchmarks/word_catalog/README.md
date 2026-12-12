@@ -15,6 +15,12 @@ remain unfrozen. Do not freeze or score a final TEST set until the protocol's
 independent authorship, review and other gates are met and the maintainer
 authorizes the applicable work.
 
+## Project catalog development
+
+The preliminary project catalog is in `project_data/catalog.json`, with a research-only adapter in `project_catalog.py`. See [development evidence](../../docs/word-catalog-development.md). `regression.py` exposes the historical corpus only as regression data and applies the WC-D15 correction without rewriting historical bytes; the old freeze and TEST runner refuse legacy content copies as well as original IDs. The numerical helpers in `qualification_metrics.py` preserve the retained Wilson gate methodology. They are not a formal qualification runner or an admission gate.
+
+Run the focused contract checks: `uv run python -I -m unittest discover -s benchmarks/word_catalog -p "test_project*.py"`. Run the aggregate regression inventory: `uv run python benchmarks/word_catalog/regression.py`.
+
 ## Inputs and commands
 
 Keep candidate files and outputs outside the checkout; never commit candidate

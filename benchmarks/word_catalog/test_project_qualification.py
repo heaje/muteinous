@@ -1,0 +1,50 @@
+"""Focused numerical and historical-evidence safeguards; no formal TEST."""
+
+import unittest
+
+from qualification_metrics import (
+    Counts, contextual_gates, false_positive_gates, recall_gates, severity_gates, variant_gate
+)
+from regression import historical_rows, load_regression, reject_historical_test
+
+
+class QualificationGateTests(unittest.TestCase):
+    def test_wilson_boundary(self):
+        self.assertEqual(variant_gate(Counts(72, 72))["status"], "fail")
+        self.assertEqual(variant_gate(Counts(73, 73))["status"], "pass")
+        self.assertEqual(variant_gate(Counts(39, 39))["status"], "insufficient")
+
+    def test_all_regional_and_severity_cells_reported(self):
+        report = recall_gates({"severe": Counts(73, 73)}, {"us": Counts(40, 40)})
+        self.assertEqual(report["overall"]["severe"]["status"], "pass")
+        self.assertEqual(report["overall"]["moderate"]["status"], "insufficient")
+        self.assertEqual(report["regional"]["us"]["status"], "pass")
+        self.assertEqual(report["regional"]["ca"]["status"], "insufficient")
+
+    def test_contextual_recall_lower_bound_precision_point(self):
+        report = contextual_gates(45, 15, 5)
+        self.assertEqual(report["recall"]["status"], "fail")
+        self.assertEqual(report["precision"]["status"], "pass")
+
+    def test_retained_false_positive_and_severity_thresholds(self):
+        report = false_positive_gates(Counts(1, 100), 1, 1000, Counts(0, 1))
+        self.assertTrue(all(cell["status"] == "pass" for cell in report.values()))
+        report = false_positive_gates(Counts(1, 40), 2, 1000, Counts(1, 1))
+        self.assertTrue(all(cell["status"] == "fail" for cell in report.values()))
+        self.assertEqual(severity_gates(70, 95, 100)["exact"]["status"], "pass")
+        self.assertEqual(severity_gates(70, 94, 100)["within_one"]["status"], "fail")
+
+    def test_old_corpus_never_becomes_test(self):
+        original = historical_rows()
+        converted = load_regression()
+        self.assertEqual(len(original), len(converted))
+        self.assertTrue(all(row["split"] == "regression" for row in converted))
+        heavenly = [row for row in converted if row.get("term") == "heavenly"]
+        self.assertEqual(len(heavenly), 1)
+        self.assertEqual(heavenly[0]["expected"], "no-match")
+        self.assertEqual(heavenly[0]["historical_expected"], "match")
+        with self.assertRaisesRegex(ValueError, "historical"):
+            reject_historical_test([dict(original[-1], id="new-identity", split="test")])
+        with self.assertRaisesRegex(ValueError, "historical"):
+            reject_historical_test([converted[0]])
+        reject_historical_test([{"id": "fresh", "text": "a synthetic unmatched nonce probe 8317"}])

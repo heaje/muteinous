@@ -2,7 +2,7 @@
 
 [Canonical amendment](architecture/decisions-amendments-december.md#amendment-2026-12-11-project-owned-regional-word-catalog-and-qualification-92) · [Historical research](word-catalog-results.md) · [Historical protocol](word-catalog-evaluation-protocol-detail.md)
 
-Status: approved maintainer direction ([WC-D01–WC-D18](https://github.com/heaje/muteinous/issues/92#issuecomment-7643096459)), documented as a draft pending independent review. No catalog has been authored or formally qualified by this checkpoint. No new dataset or freeze exists. The old comparative protocol remains evidence of the exploratory research, not a qualification result.
+Status: approved maintainer direction ([WC-D01–WC-D18](https://github.com/heaje/muteinous/issues/92#issuecomment-7643096459)), documented as a draft pending independent review. A preliminary research catalog exists; no new independent dataset, freeze or formal qualification exists. The old comparative protocol remains evidence of the exploratory research, not a qualification result.
 
 ## Gates for the new catalog
 
@@ -13,11 +13,11 @@ Status: approved maintainer direction ([WC-D01–WC-D18](https://github.com/heaj
 | G2 regional recall | Each of US, Canada, UK/Ireland, Australia/New Zealand and South Africa independently ≥90% on distinctive regional positive vocabulary, using the same Wilson lower-bound and small-cell reporting rules. Report actual region/category/severity cells and gaps. |
 | G3 false positives | ≤1% innocent-word false positives; ≤1 false-positive sentence hit per 1,000 tokens; zero accidental Scunthorpe-type matches except under the retained declared-exclusion contract. Evaluate synthetic and rights-verified public-domain benign evidence separately; both meet applicable limits. |
 | G4 severity | ≥70% exact and ≥95% within one tier on overlapping terms; preserve retained denominator and label guide. |
-| G5 variants | ≥95% of required positive variants matched through declared variants/strategy; retain the historical variant denominator and point-rate gate. |
-| G6 context | ≥90% contextual classification recall and ≥70% precision; retain definitions and denominator. |
+| G5 variants | ≥95% of required positive variants matched through declared variants/strategy; retain the historical required-positive denominator, n ≥40 reporting minimum and Wilson 95% lower-bound gate used by the historical runner. |
+| G6 context | ≥90% contextual classification recall using the Wilson 95% lower bound and ≥70% precision using the point estimate; both denominators must be ≥40, as in the retained runner. Report both intervals. |
 | G7 structure/identity | Stable entry/variant/preset identities, content and catalog version identity, migration, explicit membership, applicability, deterministic mapping, evidence/target distinctions and rights/provenance traceability. |
 
-All applicable gates must pass for recommendation. Existing G2 Wilson methodology uses z=1.96; 73/73 is the smallest all-success cell capable of a 95% lower bound, and 40/40 clears 90%. These are arithmetic implications, not permission to pad data. Do not change confidence methods or other gate denominators without explicit maintainer amendment. If legacy label taxonomy differs from newly approved categories, settle and document its mapping before measurement, never post hoc. Retain existing T-family requirements and statistical/reporting distinctions where applicable; replace only superseded regional rules and thresholds. Do not infer new confidence-bound requirements for historical point-rate gates.
+All applicable gates must pass for recommendation. Existing G2 Wilson methodology uses z=1.96; 73/73 is the smallest all-success cell capable of a 95% lower bound, and 40/40 clears 90%. These are arithmetic implications, not permission to pad data. Do not change confidence methods or other gate denominators without explicit maintainer amendment. If legacy label taxonomy differs from newly approved categories, settle and document its mapping before measurement, never post hoc. Retain existing T-family requirements and statistical/reporting distinctions where applicable; replace only superseded regional rules and thresholds. Retain historical point-rate gates only where the historical executable protocol used them (G3, G4, and G6 precision). The historical runner applies Wilson lower bounds to G2, G5 and G6 recall; the earlier draft incorrectly described G5 as a point-rate gate. No formal TEST was performed under that draft.
 
 ## Data and roles
 
@@ -33,4 +33,4 @@ On failure identify cause, fix and independently re-review; exposed cases become
 
 ## Outstanding implementation and verification
 
-No new schema, catalog, holdout, freeze or numerical result exists at this draft checkpoint. Independent review and full repository validation are required before relying on these amendments. #167 production regional configuration and #95 matcher are separately authorized work. Existing PR #149 research evidence is unchanged.
+See [development evidence](word-catalog-development.md) for the draft schema/catalog. No independent holdout, formal freeze or qualification result exists. Independent review and full repository validation are required before relying on these amendments. #167 production regional configuration and #95 matcher are separately authorized work. Existing PR #149 research evidence is unchanged.

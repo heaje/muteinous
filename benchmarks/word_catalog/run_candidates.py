@@ -594,6 +594,13 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("corpus validation failed")
     if args.split == "test" and marker.exposed_t1_test_rows(corpus):
         parser.error("TEST scoring refused: corpus retains exposed v1 T1 TEST rows")
+    if args.split == "test":
+        from regression import reject_historical_test
+
+        try:
+            reject_historical_test([row for row in corpus if row.get("split") == "test"])
+        except ValueError as exc:
+            parser.error(str(exc))
     load_names = set(_CANDIDATES) if args.split == "test" else chosen
     try:
         catalogs, reports, entry_counts = _loaded_candidates(
