@@ -21,6 +21,14 @@ class ProjectCatalogTests(unittest.TestCase):
         self.assertEqual(len(matcher.find("fucking")), 1)
         self.assertEqual(len(matcher.find("fuckery")), 1)
 
+    def test_explicit_dropped_g_apostrophes_preserve_source_spans(self):
+        matcher = ResearchMatcher(self.catalog, frozenset(), "strict")
+        for text in ("fuckin'", "fuckin’"):
+            hits = matcher.find(text)
+            self.assertEqual(len(hits), 1)
+            self.assertEqual((hits[0].start, hits[0].end), (0, len(text)))
+        self.assertFalse(matcher.find("fuckin'awesome"))
+
     def test_region_replacement_and_presets(self):
         self.assertEqual(effective_regions(frozenset({"us"}), frozenset()), frozenset())
         self.assertEqual(effective_regions(frozenset({"us"}), None), frozenset({"us"}))

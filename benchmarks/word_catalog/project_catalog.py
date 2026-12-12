@@ -130,7 +130,11 @@ def _variant(raw: dict[str, Any]) -> Variant:
         strategy not in ("whole", "stem", "phrase")
         or not tokens
         or not norm[0].isalnum()
-        or not norm[-1].isalnum()
+        or not (
+            norm[-1].isalnum()
+            or (strategy == "whole" and norm[-1] in ("'", "\u2019")
+                and len(norm) > 1 and norm[-2].isalnum())
+        )
     ):
         raise ValueError("invalid strategy or text")
     if strategy == "stem" and (len(tokens) != 1 or tokens[0][0] != norm):
@@ -193,7 +197,11 @@ def load_project_catalog(path: Path) -> ProjectCatalog:
             if not variants or len({v.id for v in variants}) != len(variants):
                 raise ValueError("missing or duplicate variant ID")
             for v in variants:
-                key = (v.strategy, _canonical_text(v.text))
+                key = (
+                    v.strategy,
+                    " ".join(_canonical_text(v.text).split())
+                    if v.strategy == "phrase" else _canonical_text(v.text),
+                )
                 if key in surfaces:
                     raise ValueError("duplicate matching form; use one stable variant")
                 surfaces.add(key)
