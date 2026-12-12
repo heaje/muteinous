@@ -2,7 +2,11 @@
 
 Local research tools for Issue #116; application code must not import this
 directory. No candidate is adopted. Keep WAVs, truth, transcripts, clip-level
-outputs, deny lists and installation paths outside the repository.
+outputs, deny lists and installation paths outside the repository. The
+commands preserve the [completed #116 research](../../docs/aligner-replacement-evaluation.md),
+not permission for new acquisition, execution, private-audio access or
+publication. Obtain applicable maintainer authorization before repeating
+experiments; do not infer adoption from results.
 
 ## Synthetic audio
 
