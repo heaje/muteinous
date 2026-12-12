@@ -321,7 +321,10 @@ class ResearchMatcher:
                 a, b = start + starts[token_start], start + ends[token_end - 1]
             candidate = ProjectMatch(eid, vid, start, end, a, b, tuple(profiles))
             same_target = next((i for i, old in enumerate(selected)
-                                if (old.target_start, old.target_end) == (a, b)), None)
+                                if (old.target_start, old.target_end) == (a, b)
+                                or (old.entry_id == eid and old.target_start == a
+                                    and old.target_end == b + 1
+                                    and text[b:old.target_end] in ("'", "\u2019"))), None)
             if same_target is None:
                 selected.append(candidate)
                 continue

@@ -1,6 +1,6 @@
 {
   "catalog_id": "muteinous-english-research",
-  "version": "0.6.5-draft",
+  "version": "0.6.6-draft",
   "entries": [
     {
       "id": "e0001",
@@ -22,7 +22,7 @@
               "category": "profanity",
               "contextual": false,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-fuck"
             }
           ]
         },
@@ -43,7 +43,7 @@
               "category": "profanity",
               "contextual": false,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-fuck"
             }
           ]
         },
@@ -64,7 +64,7 @@
               "category": "profanity",
               "contextual": false,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-fuck"
             }
           ]
         },
@@ -85,7 +85,7 @@
               "category": "profanity",
               "contextual": false,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-fuck"
             }
           ]
         },
@@ -106,7 +106,7 @@
               "category": "profanity",
               "contextual": false,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-fuck"
             }
           ]
         },
@@ -127,7 +127,7 @@
               "category": "profanity",
               "contextual": false,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-fuck"
             }
           ]
         },
@@ -678,7 +678,7 @@
               "category": "profanity",
               "contextual": false,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-motherfucker"
             }
           ]
         },
@@ -699,7 +699,7 @@
               "category": "profanity",
               "contextual": false,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-motherfucker"
             }
           ]
         },
@@ -720,7 +720,7 @@
               "category": "profanity",
               "contextual": false,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-motherfucker"
             }
           ]
         },
@@ -914,7 +914,7 @@
               "category": "sexual-anatomical",
               "contextual": false,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-cunt"
             }
           ]
         },
@@ -935,7 +935,7 @@
               "category": "sexual-anatomical",
               "contextual": false,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-cunt"
             }
           ]
         },
@@ -1087,7 +1087,7 @@
               "category": "profanity",
               "contextual": false,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-shit"
             }
           ]
         },
@@ -1108,7 +1108,7 @@
               "category": "profanity",
               "contextual": false,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-shit"
             }
           ]
         },
@@ -1129,7 +1129,7 @@
               "category": "profanity",
               "contextual": false,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-shit"
             }
           ]
         },
@@ -1150,7 +1150,7 @@
               "category": "profanity",
               "contextual": false,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-shit"
             }
           ]
         },
@@ -1171,7 +1171,7 @@
               "category": "profanity",
               "contextual": false,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-shit"
             }
           ]
         },
@@ -1428,7 +1428,7 @@
               "category": "profanity",
               "contextual": false,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-bullshit"
             }
           ]
         },
@@ -1449,7 +1449,7 @@
               "category": "profanity",
               "contextual": false,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-bullshit"
             }
           ]
         },
@@ -1470,7 +1470,7 @@
               "category": "profanity",
               "contextual": false,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-bullshit"
             }
           ]
         },
@@ -3976,7 +3976,7 @@
               "category": "profanity",
               "contextual": false,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-crap"
             }
           ]
         },
@@ -3995,7 +3995,7 @@
               "category": "profanity",
               "contextual": false,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-crap"
             }
           ]
         },
@@ -4014,7 +4014,7 @@
               "category": "profanity",
               "contextual": false,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-crap"
             }
           ]
         },
@@ -4033,7 +4033,7 @@
               "category": "profanity",
               "contextual": false,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-crap"
             }
           ]
         },

@@ -522,6 +522,106 @@
       ],
       "rights_status": "reference-only-no-import",
       "notes": "Canadian-origin neologism now internationally used; shared core, not counted as Canadian-distinctive. Original provisional classification and spelling/grammatical variants."
+    },
+    "lexical-review-fuck": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://dictionary.cambridge.org/us/dictionary/english/fuck",
+        "https://dictionary.cambridge.org/dictionary/english/fucker",
+        "https://dictionary.cambridge.org/dictionary/english/fucked",
+        "https://dictionary.cambridge.org/us/dictionary/english/fucking?q=fucking"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Ordinary lexical headword, regular verb inflections and independently attested agent noun; plural is ordinary morphology. Reviewed 2026-12-12 under D1; only independently attested short lexical facts/ordinary morphology retained, no definitions, examples or severity table copied. Existing project classifications remain provisional; original Hushpatch attribution and compilation-wide G1 review retained. Not legal clearance.",
+      "reviewed_variant_ids": [
+        "e0001/v001",
+        "e0001/v002",
+        "e0001/v003",
+        "e0001/v004",
+        "e0001/v005",
+        "e0001/v006"
+      ],
+      "predecessor_review_revision": "f8a2bda09a98d41f34961fd5265dda68452f8308"
+    },
+    "lexical-review-motherfucker": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/motherfucker",
+        "https://dictionary.cambridge.org/dictionary/english/motherfucking"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individually attested vulgar noun and intensifier; regular noun plural independently constructed. Reviewed 2026-12-12 under D1; only independently attested short lexical facts/ordinary morphology retained, no definitions, examples or severity table copied. Existing project classifications remain provisional; original Hushpatch attribution and compilation-wide G1 review retained. Not legal clearance.",
+      "reviewed_variant_ids": [
+        "e0002/v001",
+        "e0002/v002",
+        "e0002/v003"
+      ],
+      "predecessor_review_revision": "f8a2bda09a98d41f34961fd5265dda68452f8308"
+    },
+    "lexical-review-cunt": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/cunt?q=cunts"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individually attested vulgar noun and regular plural. Reviewed 2026-12-12 under D1; only independently attested short lexical facts/ordinary morphology retained, no definitions, examples or severity table copied. Existing project classifications remain provisional; original Hushpatch attribution and compilation-wide G1 review retained. Not legal clearance.",
+      "reviewed_variant_ids": [
+        "e0003/v001",
+        "e0003/v002"
+      ],
+      "predecessor_review_revision": "f8a2bda09a98d41f34961fd5265dda68452f8308"
+    },
+    "lexical-review-shit": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/shit",
+        "https://dictionary.cambridge.org/us/dictionary/english/shit?q=shit",
+        "https://dictionary.cambridge.org/dictionary/english/shitty"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individually attested noun/verb/adjective; dictionary records irregular and regular past and participle forms; plural/third-person morphology independently derived. Reviewed 2026-12-12 under D1; only independently attested short lexical facts/ordinary morphology retained, no definitions, examples or severity table copied. Existing project classifications remain provisional; original Hushpatch attribution and compilation-wide G1 review retained. Not legal clearance.",
+      "reviewed_variant_ids": [
+        "e0004/v001",
+        "e0004/v002",
+        "e0004/v003",
+        "e0004/v004",
+        "e0004/v005"
+      ],
+      "predecessor_review_revision": "f8a2bda09a98d41f34961fd5265dda68452f8308"
+    },
+    "lexical-review-bullshit": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://dictionary.cambridge.org/us/dictionary/english/bullshit",
+        "https://dictionary.cambridge.org/dictionary/english/bullshitting",
+        "https://dictionary.cambridge.org/dictionary/english/bullshitter"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individually attested vulgar noun/verb and agent noun; no compiled source imported. Reviewed 2026-12-12 under D1; only independently attested short lexical facts/ordinary morphology retained, no definitions, examples or severity table copied. Existing project classifications remain provisional; original Hushpatch attribution and compilation-wide G1 review retained. Not legal clearance.",
+      "reviewed_variant_ids": [
+        "e0005/v001",
+        "e0005/v002",
+        "e0005/v003"
+      ],
+      "predecessor_review_revision": "f8a2bda09a98d41f34961fd5265dda68452f8308"
+    },
+    "lexical-review-crap": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/crap",
+        "https://dictionary.cambridge.org/dictionary/english/crappy",
+        "https://dictionary.cambridge.org/dictionary/english/crapped",
+        "https://dictionary.cambridge.org/dictionary/english/crapping"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individually attested coarse noun/verb and adjective, explicit regular inflections. Reviewed 2026-12-12 under D1; only independently attested short lexical facts/ordinary morphology retained, no definitions, examples or severity table copied. Existing project classifications remain provisional; original Hushpatch attribution and compilation-wide G1 review retained. Not legal clearance.",
+      "reviewed_variant_ids": [
+        "e0017/v001",
+        "e0017/v002",
+        "e0017/v003",
+        "e0017/v004"
+      ],
+      "predecessor_review_revision": "f8a2bda09a98d41f34961fd5265dda68452f8308"
     }
   }
 }
