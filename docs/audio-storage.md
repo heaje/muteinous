@@ -1,6 +1,6 @@
 # M1.4 lossless audio working storage
 
-Implementation evidence for [Issue #19](https://github.com/heaje/muteinous/issues/19) and the [D06 amendment](architecture/decisions.md#amendment-2026-11-24-replaceable-lossless-intermediate-encoding). This is an internal working format, not a native-format support or installation claim.
+Implementation evidence for [Issue #19](https://github.com/heaje/muteinous/issues/19) and the [D06 amendment](architecture/decisions-native-boundaries.md#amendment-2026-11-24-replaceable-lossless-intermediate-encoding). This is an internal working format, not a native-format support or installation claim.
 
 ## Initial choice and limits
 

@@ -1,6 +1,6 @@
 # GPU speech recognition: evaluated and not adopted
 
-On 2026-12-08 the maintainer decided not to run speech recognition or context judgment on a GPU, because the gain did not justify the extra complexity and models. The decision is [Amendment 2026-12-08](architecture/decisions.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu). This page records the evidence ([#125](https://github.com/heaje/muteinous/issues/125)). The test code was not merged to main.
+On 2026-12-08 the maintainer decided not to run speech recognition or context judgment on a GPU, because the gain did not justify the extra complexity and models. The decision is [Amendment 2026-12-08](architecture/decisions-amendments-december.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu). This page records the evidence ([#125](https://github.com/heaje/muteinous/issues/125)). The test code was not merged to main.
 
 ## What was tested
 

@@ -2,7 +2,7 @@
 
 ## Purpose and scope
 
-This slice implements the durable user settings and effective configuration foundations in [D172](architecture/decisions.md#d172--data-driven-word-catalog-and-effective-preferences), [D179](architecture/decisions.md#d179--censorship-styles-defaults-and-independent-modalities), and [D181](architecture/decisions.md#d181--durable-user-decisions-and-selective-reevaluation). It relates to the edit-padding and fidelity requirements in [D34–D41](architecture/decisions.md) and the distinct filtering-input identity in [D180](architecture/decisions.md#d180--immutable-filtering-results-and-distinct-validityoutcome-fingerprints).
+This slice implements the durable user settings and effective configuration foundations in [D172](architecture/decisions-filtering.md#d172--data-driven-word-catalog-and-effective-preferences), [D179](architecture/decisions-filtering.md#d179--censorship-styles-defaults-and-independent-modalities), and [D181](architecture/decisions-filtering.md#d181--durable-user-decisions-and-selective-reevaluation). It relates to the edit-padding and fidelity requirements in [D34–D41](architecture/decisions.md) and the distinct filtering-input identity in [D180](architecture/decisions-filtering.md#d180--immutable-filtering-results-and-distinct-validityoutcome-fingerprints).
 
 This is not a catalog or word-data release, matcher, contextual override store, reevaluation/outdated-marking service, edit planner, effective-edit-outcome fingerprint, style implementation beyond silence/asterisks, named-preset feature, Apply flow, or UI.
 
@@ -37,11 +37,11 @@ Unreadable, malformed, unknown-version, structurally invalid, or invalid-value f
 
 ## Catalog interface for research #92 (M3.1)
 
-Catalog entry IDs use stable lowercase ASCII syntax, are never reused, and reserve the `custom.` prefix. Each entry has explicit membership for Light, Moderate, and Strict; membership does not imply nesting. `catalog_id` plus `version` identifies the catalog for the policy fingerprint, so any entry-set or membership change requires a new version. Retired IDs remain unused. No catalog is admitted here, this interface establishes no word list, and adoption requires separate maintainer approval under [D172](architecture/decisions.md#d172--data-driven-word-catalog-and-effective-preferences) and [D183](architecture/decisions.md#d183--m2-exit-m3-scope-and-separate-adoptionacceptance-gates).
+Catalog entry IDs use stable lowercase ASCII syntax, are never reused, and reserve the `custom.` prefix. Each entry has explicit membership for Light, Moderate, and Strict; membership does not imply nesting. `catalog_id` plus `version` identifies the catalog for the policy fingerprint, so any entry-set or membership change requires a new version. Retired IDs remain unused. No catalog is admitted here, this interface establishes no word list, and adoption requires separate maintainer approval under [D172](architecture/decisions-filtering.md#d172--data-driven-word-catalog-and-effective-preferences) and [D183](architecture/decisions-filtering.md#d183--m2-exit-m3-scope-and-separate-adoptionacceptance-gates).
 
 ## Contextual override boundary
 
-Source-bound contextual override records under [D176](architecture/decisions.md#d176--required-context-model-and-narrow-initial-contextual-review) and [D181](architecture/decisions.md#d181--durable-user-decisions-and-selective-reevaluation), including M3.7 #98 and M3.9 #100, require a separate store and are not implemented here. They are never keyed or reattached by entry settings. A disabled entry is never reactivated by a contextual override.
+Source-bound contextual override records under [D176](architecture/decisions-filtering.md#d176--required-context-model-and-narrow-initial-contextual-review) and [D181](architecture/decisions-filtering.md#d181--durable-user-decisions-and-selective-reevaluation), including M3.7 #98 and M3.9 #100, require a separate store and are not implemented here. They are never keyed or reattached by entry settings. A disabled entry is never reactivated by a contextual override.
 
 ## Verification and limits
 

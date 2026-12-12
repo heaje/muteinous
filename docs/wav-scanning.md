@@ -1,6 +1,6 @@
 # Native standalone PCM WAV format — Issue #79
 
-This format slice follows the [approved Issue #79 amendment](architecture/decisions.md#amendment-2026-11-30-standalone-pcm-wav-as-the-next-native-audio-format). The [installation scanning guide](scanning.md) describes the scheduled scan, provisional namespace and results.
+This format slice follows the [approved Issue #79 amendment](architecture/decisions-amendments-m1-m2.md#amendment-2026-11-30-standalone-pcm-wav-as-the-next-native-audio-format). The [installation scanning guide](scanning.md) describes the scheduled scan, provisional namespace and results.
 
 ## Supported native structure
 
@@ -27,7 +27,7 @@ Synthetic tests: [WAV reader unit tests](../tests/unit/plugins/video_games/forma
 
 ## Real-installation validation procedure
 
-[`scripts/validate_installation.py`](../scripts/validate_installation.py) accepts required `--root` and `--out`, optional `--models-root`, `--scan-only`, `--threads`, `--workers` and `--label`. By default, there is one thread per worker, and the worker count follows the hardware recommendation (physical cores, RAM-capped), limited to the occurrence count, under the [audio limit and per-core worker default amendment](architecture/decisions.md#amendment-2026-12-08-audio-limit-and-per-core-worker-default). Speech analysis therefore runs concurrently by default; use `--workers 1` for sequential analysis. It is read-only and offline: the caller confirms that the original installation is unmodified; provenance is not inferred, and models resolve locally without downloads. The output directory must be outside both the repository and the selected installation. `summary.json` contains aggregate results. `occurrences.jsonl` contains installation paths and transcripts, is local-only, and must never be committed. Keep `--out` outside the repository and `--root`.
+[`scripts/validate_installation.py`](../scripts/validate_installation.py) accepts required `--root` and `--out`, optional `--models-root`, `--scan-only`, `--threads`, `--workers` and `--label`. By default, there is one thread per worker, and the worker count follows the hardware recommendation (physical cores, RAM-capped), limited to the occurrence count, under the [audio limit and per-core worker default amendment](architecture/decisions-amendments-december.md#amendment-2026-12-08-audio-limit-and-per-core-worker-default). Speech analysis therefore runs concurrently by default; use `--workers 1` for sequential analysis. It is read-only and offline: the caller confirms that the original installation is unmodified; provenance is not inferred, and models resolve locally without downloads. The output directory must be outside both the repository and the selected installation. `summary.json` contains aggregate results. `occurrences.jsonl` contains installation paths and transcripts, is local-only, and must never be committed. Keep `--out` outside the repository and `--root`.
 
 PowerShell examples:
 

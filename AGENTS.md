@@ -10,7 +10,7 @@ Muteinous is an application, not a framework. Implement supported behavior; trus
 
 - Select the matching [workflow](.agents/workflows/README.md) automatically, or use the explicitly requested workflow. Clarify material ambiguity about scope, authorization or deliverables.
 - Verify the assigned Issue/PR, exact ref, relevant code and tests; complete [agent-note discovery](.agents/README.md#task-start-discovery).
-- Read applicable original D-number [decisions](docs/architecture/decisions.md), [release scope](docs/release-scope.md), [code organization](docs/architecture/code-organization.md) and detailed policies as relevant. Follow [architecture governance](docs/development.md#architecture-documentation-governance); do not guess at missing requirements.
+- Read applicable original D-number [decisions](docs/architecture/decisions.md), [release scope](docs/release-scope.md), [code organization](docs/architecture/code-organization.md) and detailed policies as relevant. Follow [architecture governance](docs/development.md#architecture-documentation-governance); do not guess at missing requirements. Follow the decision index to the full definitions and applicable amendment records, including later cross-topic amendments; index headings are only navigation.
 - Apply [role-based delegation and independent review](docs/development.md#delegation-and-independent-review). Focused delegates use the scoped discovery procedure; do not assume inherited context.
 
 ## Before pausing or completing

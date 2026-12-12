@@ -28,7 +28,7 @@ clear bounded memory and thread budget, with no implicit fan-out that could
 multiply across concurrent callers. The narrow scheduled verification adapter in
 `infrastructure/sources/scheduled.py` submits sequential jobs to the shared
 queue, which permits one physically executing job at a time under the
-[serial application job execution amendment](architecture/decisions.md#amendment-2026-12-05-serial-application-job-execution).
+[serial application job execution amendment](architecture/decisions-amendments-december.md#amendment-2026-12-05-serial-application-job-execution).
 Queue owners route dispatch validation through `validate_source_plan` with
 the caller's original-context check; validation checks location and resolved
 context, not asset metadata or content. The worker rechecks that context

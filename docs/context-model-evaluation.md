@@ -1,6 +1,6 @@
 # Context-model comparative evaluation protocol
 
-> **2026-12-08:** context judgment is planned for CPU execution only ([decision](architecture/decisions.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu)). GPU material here is historical.
+> **2026-12-08:** context judgment is planned for CPU execution only ([decision](architecture/decisions-amendments-december.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu)). GPU material here is historical.
 
 Status: measurements and TEST scoring are complete, including the Wave 2 addendum; see the [results](context-model-evaluation-results.md). No candidate has been adopted.
 

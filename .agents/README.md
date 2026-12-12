@@ -25,7 +25,7 @@ For a focused delegated investigation or correction, follow the [scoped discover
 | Reusable agent workflow | [`workflows/`](workflows/README.md) | Permanent |
 | Enduring setup, tooling or testing procedure | [`docs/development.md`](../docs/development.md); [`docs/testing.md`](../docs/testing.md) | Permanent |
 
-Temporary notes never override the [architecture decision log](../docs/architecture/decisions.md) or infer that an unverified suggestion is implemented. Read only findings relevant to the task and verify against the code.
+Temporary notes never override the [architecture decision log](../docs/architecture/decisions.md) or infer that an unverified suggestion is implemented. Read only findings relevant to the task and verify against the code. Use the D-number lookup to open relevant detailed definitions, their controlling amendments, and corresponding coverage records; navigation headings do not replace the full requirements.
 
 ## Retained experiments and reusable harnesses
 
