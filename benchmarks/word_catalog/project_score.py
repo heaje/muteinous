@@ -64,6 +64,11 @@ def evaluate(catalog: ProjectCatalog, rows: list[dict[str, Any]]) -> dict[str, A
     t4 = [r for r in rows if r["family"] == "T4"]
     t5 = [r for r in rows if r["family"] == "T5"]
     t8 = [r for r in rows if r["family"] == "T8" and r["expected"] == "match"]
+    region_cases = [
+        r for r in rows if r["family"] in ("T1", "T8")
+        and r.get("region_labels_complete") is True
+    ]
+    regional_cells = {}
 
     def detected(row: dict[str, Any]) -> bool:
         return bool(detections[row["id"]])
@@ -86,10 +91,21 @@ def evaluate(catalog: ProjectCatalog, rows: list[dict[str, Any]]) -> dict[str, A
             sum(bool(_cover(matcher.find(_content(r)), r)) for r in distinctive),
             len(distinctive),
         )
+        regional_detections = {
+            r["id"]: bool(_cover(matcher.find(_content(r)), r)) for r in distinctive
+        }
+        regional_cells[region] = {
+            f"{category}:{tier}": _summary(
+                sum(regional_detections[r["id"]] for r in distinctive
+                    if r.get("category") == category and r.get("tier") == tier),
+                sum(r.get("category") == category and r.get("tier") == tier for r in distinctive),
+            )
+            for category in T1_CATEGORIES for tier in TIER_ORDER
+        }
         # For each region, compare only rows with explicitly reviewed region
         # applicability. Legacy two-region labels are not silently expanded.
         applicable = [
-            r for r in t1 + t8 if r.get("region_labels_complete") is True
+            r for r in region_cases
         ]
         activation[region] = {
             "correct": sum(
@@ -201,6 +217,7 @@ def evaluate(catalog: ProjectCatalog, rows: list[dict[str, Any]]) -> dict[str, A
         "categories": category_results,
         "category_tier_cells": cells,
         "activation": activation,
+        "regional_category_tier_cells": regional_cells,
         "presets": preset_results,
         "phrase_targets": {"correct": phrase_hits, "n": len(t5)},
         "decoys": {"hits": sum(detected(r) for r in decoys), "n": len(decoys)},

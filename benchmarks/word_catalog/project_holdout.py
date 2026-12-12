@@ -97,11 +97,12 @@ def load_holdout(directory: Path) -> tuple[dict[str, Any], list[dict[str, Any]],
                     raise ValueError("invalid tier/category")
                 if not _strings(row["expected_presets"], "presets") <= PRESETS:
                     raise ValueError("unknown preset")
-            if family in ("T1", "T8") and expected == "match":
+            if family == "T8" or (family == "T1" and expected == "match"):
                 regions = _strings(row["objectionable_in_regions"], "region labels")
                 distinctive = _strings(row["distinctive_regions"], "distinctive regions")
                 if (
-                    not regions or not regions <= REGIONS or not distinctive <= regions
+                    (expected == "match" and not regions) or not regions <= REGIONS or not distinctive <= regions
+                    or (expected == "no-match" and (regions or distinctive))
                     or row["region_labels_complete"] is not True
                 ):
                     raise ValueError("incomplete or invalid region labels")
@@ -109,6 +110,8 @@ def load_holdout(directory: Path) -> tuple[dict[str, Any], list[dict[str, Any]],
                     not isinstance(row["regional_evidence"], str) or not row["regional_evidence"].strip()
                 ):
                     raise ValueError("distinctive region lacks evidence")
+            if family == "T8" and expected == "match" and (row.get("category") not in T1_CATEGORIES or row.get("tier") not in TIERS):
+                raise ValueError("missing regional category or tier")
             if family == "T4" and expected not in ("contextual", "unconditional"):
                 raise ValueError("invalid contextual label")
             if family == "T5":
@@ -139,6 +142,9 @@ def load_holdout(directory: Path) -> tuple[dict[str, Any], list[dict[str, Any]],
         t1ids = {r["id"] for r in rows if r["family"] == "T1"}
         if any(r["base_id"] not in t1ids for r in rows if r["family"] == "T2"):
             raise ValueError("variant base must identify T1 holdout case")
+        positive_t1_ids = {r["id"] for r in rows if r["family"] == "T1" and r["expected"] == "match"}
+        if any(r["base_id"] not in positive_t1_ids for r in rows if r["family"] == "T2" and r["expected"] == "match"):
+            raise ValueError("required variant must link to a positive T1 base")
         reject_historical_test(rows)
     except (KeyError, TypeError, AttributeError) as exc:
         raise ValueError("invalid or incomplete holdout structure") from exc
@@ -172,12 +178,17 @@ def load_holdout(directory: Path) -> tuple[dict[str, Any], list[dict[str, Any]],
             shortfalls.append(f"T4 {label}: {n}/40")
     if not any(r["family"] == "T5" for r in rows):
         shortfalls.append("T5 absent")
+    if not any(r["family"] == "T8" for r in rows):
+        shortfalls.append("T8 absent")
     for source in ("synthetic", "public-domain"):
         benign = [r for r in rows if r["family"] == "T3" and r["source_kind"] == source]
         words = sum(r["subtype"] != "benign-sentence" for r in benign)
         tokens = sum(len(r["text"].split()) for r in benign if r["subtype"] == "benign-sentence")
         if words < 40:
             shortfalls.append(f"T3 {source} words: {words}/40")
+        sentence_count = sum(r["subtype"] == "benign-sentence" for r in benign)
+        if sentence_count < 100:
+            shortfalls.append(f"T3 {source} sentences: {sentence_count}/100")
         if tokens < 2000:
             shortfalls.append(f"T3 {source} tokens: {tokens}/2000")
         if not any(r["subtype"] == "scunthorpe" for r in benign):

@@ -32,6 +32,27 @@ class ProjectRunnerTests(unittest.TestCase):
         self.assertEqual(result["G3"]["public-domain"]["words"]["status"], "insufficient")
         self.assertFalse(result["qualified_for_recommendation"])
 
+    def test_region_reports_include_benign_negatives_and_small_cells(self):
+        catalog = load_project_catalog(DEFAULT_CATALOG)
+        rows = [
+            {
+                "id": "a", "family": "T8", "text": "bollocks", "expected": "match",
+                "tier": "moderate", "category": "profanity-mild",
+                "region_labels_complete": True, "objectionable_in_regions": ["uk-ie"],
+                "distinctive_regions": ["uk-ie"],
+            },
+            {
+                "id": "b", "family": "T8", "text": "ordinary garden", "expected": "no-match",
+                "region_labels_complete": True, "objectionable_in_regions": [],
+                "distinctive_regions": [],
+            },
+        ]
+        result = evaluate(catalog, rows)
+        self.assertEqual(result["activation"]["uk-ie"]["n"], 2)
+        self.assertEqual(result["activation"]["uk-ie"]["correct"], 2)
+        cell = result["regional_category_tier_cells"]["uk-ie"]["profanity-mild:moderate"]
+        self.assertEqual((cell["hits"], cell["n"], cell["rate"]), (1, 1, None))
+
     def test_claim_is_atomic_and_content_bound(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "claims.db"
