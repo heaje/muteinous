@@ -3,11 +3,13 @@
 import json
 import tempfile
 import unittest
+from types import SimpleNamespace
 from pathlib import Path
 from unittest.mock import patch
 
 from project_catalog import load_project_catalog
 from project_evaluate import DEFAULT_CATALOG
+from project_development_gaps import research_inventory, routing_gap
 from project_provenance import PROVENANCE, inventory
 
 from qualification_metrics import (
@@ -166,3 +168,27 @@ class QualificationGateTests(unittest.TestCase):
             self.assertTrue(row["notes"])
         with self.assertRaisesRegex(ValueError, "historical"):
             reject_historical_test([dict(reviewed[0], id="changed-id", split="test")])
+
+    def test_development_routing_audit_does_not_hide_missing_unconditional(self):
+        unconditional = SimpleNamespace(contextual=False)
+        contextual = SimpleNamespace(contextual=True)
+        self.assertEqual(routing_gap([], "unconditional"), "unconditional-coverage")
+        self.assertEqual(routing_gap([], "contextual"), "context-routing")
+        self.assertEqual(routing_gap([contextual], "unconditional"), "context-routing")
+        self.assertEqual(routing_gap([unconditional], "contextual"), "context-routing")
+        self.assertIsNone(routing_gap([unconditional], "unconditional"))
+        self.assertIsNone(routing_gap([contextual], "contextual"))
+
+    def test_research_inventory_distinguishes_families_forms_and_scopes(self):
+        catalog = load_project_catalog(DEFAULT_CATALOG)
+        matrix = research_inventory(catalog)["scope_category_tier"]
+        self.assertEqual(set(matrix), {"core", "us", "ca", "uk-ie", "au-nz", "za"})
+        self.assertEqual(len(matrix["ca"]), 20)
+        # Reconcile declared profiles against the source catalog; do not
+        # equate the sum of per-cell identities with unique global identities.
+        expected = sum(len(v.profiles) for e in catalog.entries for v in e.variants)
+        self.assertEqual(sum(cell["profiles"] for cells in matrix.values()
+                             for cell in cells.values()), expected)
+        self.assertTrue(all(cell["identities"] <= cell["forms"] <= cell["profiles"]
+                            for cells in matrix.values() for cell in cells.values()))
+        self.assertIn("lexical-review-newfie", matrix["ca"]["slur:moderate"]["source_keys"])
