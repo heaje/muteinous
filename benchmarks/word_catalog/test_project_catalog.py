@@ -53,6 +53,37 @@ class ProjectCatalogTests(unittest.TestCase):
         self.assertTrue(ResearchMatcher(self.catalog, frozenset(), None, {}, {eid: True}).find("bollocks"))
         self.assertFalse(ResearchMatcher(self.catalog, frozenset({"uk-ie"}), "strict", {eid: True}, {eid: False}).find("bollocks"))
 
+    def test_overlap_conflicts_and_equivalent_targets(self):
+        profile = {"scope": "core", "presets": ["strict"], "tier": "strong",
+                   "category": "profanity", "contextual": False,
+                   "exclusions": [], "source": "controlled-fixture"}
+        forms = [("blorf", "whole", None), ("blorf plonk", "phrase", None),
+                 ("plonk", "whole", None), ("blorf plonk zap", "phrase", 0)]
+        raw = {
+            "catalog_id": "fixture", "version": "1", "retired_entry_ids": [],
+            "retired_variant_ids": [], "entry_aliases": {}, "variant_aliases": {},
+            "entries": [
+                {"id": f"e{i}", "variants": [
+                    {"id": "v1", "text": word, "strategy": strategy,
+                     "target_token": target, "profiles": [profile]}
+                ]} for i, (word, strategy, target) in enumerate(forms)
+            ],
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "fixture.json"
+            path.write_text(json.dumps(raw), encoding="utf-8")
+            catalog = load_project_catalog(path)
+            text = "blorf plonk zap"
+            hits = ResearchMatcher(catalog, frozenset(), "strict").find(text)
+            self.assertEqual({(m.target_start, m.target_end) for m in hits},
+                             {(0, 5), (0, 11), (6, 11)})
+            self.assertTrue(all(m.contextual and m.conflict for m in hits))
+            first = next(m for m in hits if (m.target_start, m.target_end) == (0, 5))
+            self.assertIn(("e0", "v1"), first.equivalent_identities)
+            hits = ResearchMatcher(catalog, frozenset(), "strict", {"e1": False}).find(text)
+            self.assertEqual({(m.target_start, m.target_end) for m in hits}, {(0, 5), (6, 11)})
+            self.assertTrue(all(not m.conflict for m in hits))
+
     def test_strict_membership_required(self):
         raw = json.loads(DATA.read_text(encoding="utf-8"))
         raw["entries"][0]["variants"][0]["profiles"][0]["presets"] = ["light"]

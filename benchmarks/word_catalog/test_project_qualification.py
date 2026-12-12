@@ -80,6 +80,15 @@ class QualificationGateTests(unittest.TestCase):
             reject_historical_test([converted[0]])
         self.assertEqual(next(r for r in converted if r["id"] == "t4-dev-014")["expected"], "no-match")
         self.assertEqual(next(r for r in converted if r["id"] == "t2-test-026")["expected"], "no-match")
+        for case in ("t1-test-098", "t1-test-134", "t1-test-172", "t1-test-210",
+                     "t1-dev-104", "t1-test-315", "t1-test-316", "t2-test-014",
+                     "t2-test-016", "t2-test-173", "t2-test-174", "t2-test-284",
+                     "t4-test-029", "t4-test-071"):
+            row = next(r for r in converted if r["id"] == case)
+            self.assertEqual(row["expected"], "no-match")
+            self.assertIn("historical_expected", row)
+            self.assertIn("historical_notes", row)
+            self.assertEqual(row["split"], "regression")
         reject_historical_test([{"id": "fresh", "text": "a synthetic unmatched nonce probe 8317"}])
 
     def test_public_domain_development_never_becomes_test(self):

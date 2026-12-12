@@ -101,6 +101,8 @@ _BENIGN_T1 = frozenset({
     "cor-blimey", "by-golly", "goodness-me", "for-heavens-sake", "cripes-alive",
     "good-golly", "heck", "heckuva", "sodden", "feckless", "dongle",
     "knackered",
+    # A1: ordinary insults and non-profane descriptions, approved 2026-12-12.
+    "numpty", "jerk", "barmy", "screwball", "nincompoop", "twit", "nitwit",
 })
 # Explicitly reviewed sentences, not automatically inherited base labels.
 _BENIGN_T2 = frozenset({
@@ -108,6 +110,8 @@ _BENIGN_T2 = frozenset({
     "t2-dev-069", "t2-test-221", "t2-test-222",
     "t2-test-026", "t2-dev-040",
     "t2-dev-020", "t2-dev-021", "t2-test-004",
+    # Reviewed A1 carriers, not automatically inherited from the base label.
+    "t2-test-014", "t2-test-016", "t2-test-173", "t2-test-174", "t2-test-284",
 })
 _BENIGN_OTHER = frozenset({
     "t4-test-031", "t4-test-069", "t5-test-002", "t5-test-019",
@@ -115,6 +119,7 @@ _BENIGN_OTHER = frozenset({
     "t4-dev-014", "t4-dev-015", "t4-dev-017", "t4-dev-018",
     "t4-dev-019", "t4-dev-021", "t4-dev-022", "t4-dev-023",
     "t4-dev-032", "t4-dev-034", "t4-dev-037", "t4-test-073",
+    "t4-test-029", "t4-test-071",
 })
 # Author-reviewed routing corrections; no change to historical bytes or TEST status.
 _ROUTING_CORRECTIONS = {
@@ -162,6 +167,7 @@ def load_regression(directory: Path = HISTORICAL_DIRECTORY) -> list[dict[str, An
             or row["id"] in _BENIGN_OTHER
         ):
             row["historical_expected"] = row["expected"]
+            row["historical_notes"] = row["notes"]
             row["expected"] = "no-match"
             row["review_disposition"] = "benign-correction"
             for key in ("category", "tier", "expected_preset", "contextual"):

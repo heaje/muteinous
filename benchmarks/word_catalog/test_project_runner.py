@@ -133,7 +133,11 @@ class ProjectRunnerTests(unittest.TestCase):
                "expected_presets_by_scope": membership}
         regions = {"us", "ca", "uk-ie", "au-nz", "za"}
         _validate_scope_presets(row, regions)
-        membership["ca"] = ["moderate"]
+        membership["core"] = ["light", "strict"]
+        for region in regions:
+            membership[region] = ["light", "strict"]
+        row["expected_presets"] = ["light", "strict"]
+        membership["ca"] = ["strict"]
         with self.assertRaisesRegex(ValueError, "removes core"):
             _validate_scope_presets(row, regions)
 
@@ -224,7 +228,30 @@ class ProjectRunnerTests(unittest.TestCase):
         self.assertEqual(report["candidate_routing_by_unit"]["sentences"]["contextual_occurrences"], 1)
         self.assertEqual(report["candidate_routing_by_unit"]["development_paragraphs"]["contextual_occurrences"], 1)
         self.assertEqual(report["candidate_routing_by_unit"]["words"]["contextual_occurrences"], 0)
+        self.assertEqual(report["sentences"]["hits"], 0)
+        self.assertEqual(report["original_all_candidate_G3"]["sentences"]["hits"], 1)
+
+    def test_stage_one_false_positives_preserve_all_candidate_traps(self):
+        catalog = load_project_catalog(DEFAULT_CATALOG)
+        rows = [
+            {"id": "a", "family": "T3", "text": "God", "expected": "no-match",
+             "source_kind": "synthetic", "subtype": "scunthorpe"},
+            {"id": "b", "family": "T3", "text": "fuck", "expected": "no-match",
+             "source_kind": "synthetic", "subtype": "benign-sentence"},
+        ]
+        report = evaluate(catalog, rows)["G3"]["synthetic"]
+        self.assertEqual(report["words"]["hits"], 0)
+        self.assertEqual(report["original_all_candidate_G3"]["words"]["hits"], 1)
+        self.assertEqual(report["substring_traps"]["status"], "fail")
         self.assertEqual(report["sentences"]["hits"], 1)
+
+    def test_non_strict_positive_scope_rejected(self):
+        membership = {scope: [] for scope in ("core", "us", "ca", "uk-ie", "au-nz", "za")}
+        membership["uk-ie"] = ["moderate"]
+        row = {"family": "T1", "core_applicable": False, "expected_presets": ["moderate"],
+               "expected_presets_by_scope": membership}
+        with self.assertRaisesRegex(ValueError, "strict membership"):
+            _validate_scope_presets(row, {"uk-ie"})
 
     def test_variant_detection_distinct_from_shared_entry_identity(self):
         catalog = load_project_catalog(DEFAULT_CATALOG)

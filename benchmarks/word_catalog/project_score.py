@@ -357,9 +357,13 @@ def evaluate(
     # A detection at the expected span need not be a declared variant of the
     # base entry. Preserve the historical numerical gate, but expose whether
     # detected base/variant pairs actually share a stable catalog identity.
+    def entry_identities(matches: list) -> set[str]:
+        return {eid for m in matches for eid in
+                (m.entry_id, *(identity[0] for identity in m.equivalent_identities))}
+
     shared_identity = sum(
-        bool({m.entry_id for m in detections[r["id"]]} &
-             {m.entry_id for m in detections[r["base_id"]]})
+        bool(entry_identities(detections[r["id"]]) &
+             entry_identities(detections[r["base_id"]]))
         for r in conditional
     )
     g5["shared_entry_identity"] = _summary(shared_identity, len(conditional))
@@ -391,6 +395,8 @@ def evaluate(
         "scope_presets": scope_preset_results,
         "scope_variants": regional_variant_results,
         "phrase_targets": {"correct": phrase_hits, "n": len(t5), "evidence_covered": evidence_hits, "by_target": phrase_by_target},
+        "target_conflicts": {"rows": sum(any(m.conflict for m in matches) for matches in detections.values()),
+                             "occurrences": sum(m.conflict for matches in detections.values() for m in matches)},
         "historical_review": {
             "benign_corrections": len(corrected),
             "routing_corrections": sum(r.get("review_disposition") == "routing-correction" for r in rows),
