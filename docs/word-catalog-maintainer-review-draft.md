@@ -1,5 +1,7 @@
 # Issue #92 — targeted maintainer review draft (not TEST)
 
+> **Status update 2026-12-12:** The eight A–F decisions below are historical proposals, not outstanding questions. All eight were approved in [the maintainer decision record](https://github.com/heaje/muteinous/issues/92#issuecomment-7655158942); F1b overrides both region and preset, F2a preserves distinct valid targets and F3a requires Strict coverage. Use the canonical December amendment and current development evidence; retain this packet for historical reasoning and targeted review.
+
 This packet is visible to the catalog author and must never be used as independent qualification evidence. It is preparation for review, not a record of decisions or a request to change the approved gates. The existing WC-D01–WC-D18 decisions remain binding. Only review items that require a project policy judgment; do not ask the maintainer to attest regional expertise.
 
 | Representative question | Why it matters | Suggested provisional treatment |

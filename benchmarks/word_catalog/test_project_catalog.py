@@ -338,3 +338,32 @@ class ProjectCatalogTests(unittest.TestCase):
             path.write_text(json.dumps(raw), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "duplicate matching form"):
                 load_project_catalog(path)
+
+    def test_researched_ambiguous_verbs_and_british_anatomical_usage(self):
+        core = ResearchMatcher(self.catalog, frozenset(), "strict")
+        uk = ResearchMatcher(self.catalog, frozenset({"uk-ie"}), "strict")
+        for text in ("shaft", "shafts", "shafted", "shafting"):
+            hits = core.find(text)
+            self.assertEqual([m.entry_id for m in hits], ["e0295"])
+            self.assertTrue(hits[0].contextual)
+        for text in ("A shaft of light crossed the floor.", "The mechanic replaced the shaft."):
+            self.assertTrue(all(m.contextual for m in core.find(text)))
+        self.assertFalse(core.find("crankshaft"))
+        for text in ("chuff", "chuffs"):
+            hits = uk.find(text)
+            self.assertEqual([m.entry_id for m in hits], ["e0294"])
+            self.assertTrue(hits[0].contextual)
+            self.assertFalse(core.find(text))
+        self.assertFalse(uk.find("chuffing"))
+        enabled = ResearchMatcher(self.catalog, frozenset(), None, {"e0294": True})
+        self.assertTrue(enabled.find("chuff")[0].contextual)
+        self.assertFalse(ResearchMatcher(self.catalog, frozenset({"uk-ie"}), "strict",
+                                         {"e0294": False}).find("chuff"))
+        for text in ("arsed", "arsing"):
+            self.assertEqual(uk.find(text)[0].entry_id, "e0153")
+        text = "That was a pain in the arse."
+        hits = uk.find(text)
+        self.assertEqual(len(hits), 1)
+        self.assertEqual(text[hits[0].start:hits[0].end], "pain in the arse")
+        self.assertEqual(text[hits[0].target_start:hits[0].target_end], "arse")
+        self.assertFalse(core.find(text))

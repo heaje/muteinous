@@ -1291,6 +1291,33 @@
       ],
       "rights_status": "reference-only-no-import",
       "notes": "Vulgar plural anatomical usage in British English, also ordinary food meaning; only attested plural surface, context required. Project-authored provisional scope, tier and explicit memberships, no copied definitions or examples. Independent linguistic review required."
+    },
+    "lexical-review-arse-inflections": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.collinsdictionary.com/dictionary/english/arse",
+        "https://www.collinsdictionary.com/dictionary/english/arse-around"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Collins attests British vulgar verb forms and the idiom pain in the arse; the phrase supplies evidence for the vulgar word, not a reason to mute the benign carrier words. Project-authored provisional tier, scope, presets and routing; no definitions or examples imported. Independent linguistic review required."
+    },
+    "lexical-review-chuff": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.ahdictionary.com/word/search.html?q=chuff",
+        "https://www.collinsdictionary.com/dictionary/english/chuff"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "American Heritage attests chiefly British vulgar anatomical use; Collins documents unrelated locomotive, ordinary insult and delight senses. Route all occurrences to context. Project-authored provisional tier, scope, presets and routing; no definitions or examples imported. Independent linguistic review required."
+    },
+    "lexical-review-shaft": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.collinsdictionary.com/dictionary/english/shaft",
+        "https://www.collinsdictionary.com/us/dictionary/english/shaft"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Collins attests vulgar sexual verb use and ordinary technical senses. The clinical noun and ordinary figurative senses are not automatically objectionable; use contextual routing. Regular verb inflections. Project-authored provisional tier, scope, presets and routing; no definitions or examples imported. Independent linguistic review required."
     }
   }
 }

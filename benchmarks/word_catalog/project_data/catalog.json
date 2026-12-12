@@ -1,6 +1,6 @@
 {
   "catalog_id": "muteinous-english-research",
-  "version": "0.6.11-draft",
+  "version": "0.6.12-draft",
   "entries": [
     {
       "id": "e0001",
@@ -16082,6 +16082,66 @@
               "source": "collins-arse-about"
             }
           ]
+        },
+        {
+          "id": "v013",
+          "text": "arsed",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-arse-inflections"
+            }
+          ]
+        },
+        {
+          "id": "v014",
+          "text": "arsing",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-arse-inflections"
+            }
+          ]
+        },
+        {
+          "id": "v015",
+          "text": "pain in the arse",
+          "strategy": "phrase",
+          "target_token": 3,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-arse-inflections"
+            }
+          ]
         }
       ]
     },
@@ -25921,6 +25981,134 @@
               "contextual": true,
               "exclusions": [],
               "source": "lexical-review-baps"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0294",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "chuff",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "strict"
+              ],
+              "tier": "mild",
+              "category": "sexual-anatomical",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-chuff"
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "chuffs",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "strict"
+              ],
+              "tier": "mild",
+              "category": "sexual-anatomical",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-chuff"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0295",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "shaft",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-shaft"
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "shafts",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-shaft"
+            }
+          ]
+        },
+        {
+          "id": "v003",
+          "text": "shafted",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-shaft"
+            }
+          ]
+        },
+        {
+          "id": "v004",
+          "text": "shafting",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-shaft"
             }
           ]
         }
