@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import concurrent.futures
 import ctypes
+import hashlib
 import json
 import os
 import platform
@@ -17,7 +18,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 import numpy as np
-from schema import load_annotation, load_manifest
+from schema import clip_binding, fingerprint, load_annotation, load_manifest
 
 from muteinous.core.audio.pcm import BLOCK_FRAMES, PCMFormat
 from muteinous.core.audio.resample import PREPARATION_IDENTITY, prepare_analysis_audio
@@ -151,15 +152,24 @@ class _TimedPipeline:
 
 
 def _record(
-    clip: dict[str, Any], args: argparse.Namespace, pipeline: Any
+    clip: dict[str, Any], args: argparse.Namespace, pipeline: Any, dataset: str
 ) -> dict[str, Any] | None:
     clip_id = clip["clip_id"]
     if not isinstance(clip_id, str) or not _CLIP_ID.fullmatch(clip_id):
         raise ValueError("invalid clip id")
     started = time.perf_counter()
     _LOCAL.recognition_seconds = _LOCAL.alignment_seconds = 0.0
+    binding = {
+        "dataset_fingerprint": dataset,
+        "source_sha256": clip["source_sha256"].lower(),
+    }
+    reference_id: dict[str, str] = {}
     try:
-        samples, info = _wav_samples(args.clips_dir / f"{clip_id}.wav")
+        path = args.clips_dir / f"{clip_id}.wav"
+        with path.open("rb") as source:
+            if hashlib.file_digest(source, "sha256").hexdigest() != binding["source_sha256"]:
+                raise ValueError("clip audio identity mismatch")
+        samples, info = _wav_samples(path)
         duration = info.frames / info.rate
         words: list[dict[str, Any]] = []
         transcript: str | None = None
@@ -184,6 +194,8 @@ def _record(
             annotation = load_annotation(args.annotations / f"{clip_id}.json", duration)
             if annotation["clip_id"] != clip_id:
                 raise ValueError("annotation id mismatch")
+            clip_binding(annotation, clip, dataset)
+            reference_id["reference_fingerprint"] = fingerprint(annotation)
             if (
                 annotation["status"] != "complete"
                 or annotation["content"] != "speech"
@@ -215,6 +227,8 @@ def _record(
         return {
             "schema": 1,
             "clip_id": clip_id,
+            **binding,
+            **reference_id,
             "mode": args.mode,
             "assessment_kind": kind,
             "transcript": transcript,
@@ -229,6 +243,8 @@ def _record(
         return {
             "schema": 1,
             "clip_id": clip_id,
+            **binding,
+            **reference_id,
             "mode": args.mode,
             "assessment_kind": SpeechAssessmentKind.FAILED.value,
             "transcript": None,
@@ -255,6 +271,7 @@ def run(
             continue
         raise ValueError("--out must resolve outside clips and repository")
     manifest = load_manifest(args.manifest)
+    dataset = fingerprint(manifest)
     output.mkdir(parents=True, exist_ok=True)
     if pipeline_factory is None:
         store = ModelStore(args.models_root)
@@ -266,10 +283,10 @@ def run(
     started = time.perf_counter()
     clips = manifest["clips"]
     if args.workers == 1:
-        records = [_record(clip, args, timed) for clip in clips]
+        records = [_record(clip, args, timed, dataset) for clip in clips]
     else:
         with concurrent.futures.ThreadPoolExecutor(max_workers=args.workers) as pool:
-            records = list(pool.map(lambda clip: _record(clip, args, timed), clips))
+            records = list(pool.map(lambda clip: _record(clip, args, timed, dataset), clips))
     records = [record for record in records if record is not None]
     (output / "hypotheses.jsonl").write_text(
         "".join(
@@ -280,6 +297,8 @@ def run(
     )
     run_record = {
         "schema": 1,
+        "dataset_fingerprint": dataset,
+        "hypotheses_id": hashlib.sha256((output / "hypotheses.jsonl").read_bytes()).hexdigest(),
         "mode": args.mode,
         "peak_working_set_bytes": _memory_peak_bytes(),
         "total_wall_seconds": time.perf_counter() - started,

@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from listen_cuts import _atomic_json, load_items, validate_judgment
-from schema import load_manifest, validate_annotation
+from schema import clip_binding, fingerprint, load_manifest, validate_annotation
 from score import tokens
 
 REPOSITORY = Path(__file__).resolve().parents[2]
@@ -83,6 +83,7 @@ class Session:
             source = private_path(spec["dataset"])
             manifest_path = child(source, "manifest.json")
             manifest = load_manifest(manifest_path)
+            self.dataset_fingerprint = fingerprint(manifest)
             self.sources.append(source)
             self.manifests.append(manifest)
             protected.extend(private_path(root) for root in manifest["roots"].values())
@@ -185,6 +186,8 @@ class Session:
             expected = item.get("original_sha256" if variant == "original" else "cut_sha256")
         else:
             raise ValueError("invalid audio variant")
+        if not path.is_file():
+            raise ValueError("missing audio file")
         if expected is not None:
             info = path.stat()
             cached = self.audio_fingerprints.get(path)
@@ -211,6 +214,7 @@ class Session:
             if record.get("clip_id") != item["clip_id"]:
                 raise ValueError("annotation identity mismatch")
             validate_annotation(record, self.duration(index), False)
+            clip_binding(record, item, self.dataset_fingerprint)
             transcript = record.get("transcript")
             if not isinstance(transcript, str) or [
                 word["text"] for word in record["words"]
@@ -316,7 +320,9 @@ class Session:
                 raise ValueError("invalid annotation fields")
             record.update(values)
             record.update(
-                clip_id=item["clip_id"], annotated_at=timestamp(), overlap_spans=[]
+                clip_id=item["clip_id"], annotated_at=timestamp(), overlap_spans=[],
+                dataset_fingerprint=self.dataset_fingerprint,
+                source_sha256=item["source_sha256"].lower(),
             )
         else:
             fields = ("residue", "neighbor_damage", "note", "human_boundary")
@@ -328,6 +334,10 @@ class Session:
                 judged_at=timestamp(),
             )
         self.validate(index, record)
+        if status == "complete":
+            self.audio(index, "original")
+            if self.kind == "listening":
+                self.audio(index, "censored")
         publish(self.record_path(index), record)
         return self.view(index)
 

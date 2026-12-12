@@ -18,7 +18,9 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from schema import load_annotation, load_manifest
+from schema import (
+    clip_binding, fingerprint, load_annotation, load_manifest, reference_binding, run_binding,
+)
 from score import FILLERS, tokens
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -230,6 +232,12 @@ def prepare(args: argparse.Namespace) -> dict[str, Any]:
         raise ValueError("margins must be nonnegative")
     manifest = load_manifest(args.manifest)
     dataset_id = hashlib.sha256(args.manifest.read_bytes()).hexdigest()
+    dataset = fingerprint(manifest)
+    hypotheses_id = hashlib.sha256(args.hypotheses.read_bytes()).hexdigest()
+    run_metadata = args.hypotheses.parent / "run.json"
+    metadata = _json(run_metadata) if run_metadata.is_file() else None
+    run_verified = run_binding(metadata, dataset, hypotheses_id)
+    selected_identities_verified = True
     paired_path = getattr(args, "paired_with", None)
     if paired_path and paired_sources:
         raise ValueError("choose paired selection or replay of an existing selection, not both")
@@ -260,6 +268,7 @@ def prepare(args: argparse.Namespace) -> dict[str, Any]:
         if hyp is None or hyp.get("mode") != args.mode:
             skipped["missing or wrong mode"] += 1
             continue
+        hypothesis_bound = clip_binding(hyp, clip, dataset)
         try:
             source = clips_dir / f"{cid}.wav"
             original = source.read_bytes()
@@ -283,6 +292,10 @@ def prepare(args: argparse.Namespace) -> dict[str, Any]:
             except OSError, ValueError:
                 skipped["missing or invalid annotation"] += 1
                 continue
+        annotation_bound = clip_binding(annotation, clip, dataset)
+        reference_bound = (
+            reference_binding(hyp, annotation) if args.mode == "reference-aligned" else True
+        )
         words = hyp.get("words")
         if not isinstance(words, list):
             skipped["no hypothesis words"] += 1
@@ -304,6 +317,10 @@ def prepare(args: argparse.Namespace) -> dict[str, Any]:
         comparison_words = []
         for other in counterparts:
             comparison = other.get(cid, {})
+            if comparison:
+                clip_binding(comparison, clip, dataset)
+                if args.mode == "reference-aligned" and comparison.get("mode") == args.mode:
+                    reference_binding(comparison, annotation)
             other_words = comparison.get("words")
             if (
                 comparison.get("mode") != args.mode
@@ -365,6 +382,7 @@ def prepare(args: argparse.Namespace) -> dict[str, Any]:
             choices = choices[: args.targets_per_clip]
         choices.sort(key=lambda item: item[2])
         if choices:
+            selected_identities_verified &= hypothesis_bound and annotation_bound and reference_bound
             audio_by_clip[cid] = (original, raw, channels, rate, width, frames)
         for index, text, start, end in choices:
             selected.append(
@@ -421,11 +439,11 @@ def prepare(args: argparse.Namespace) -> dict[str, Any]:
                 "clip_duration": duration,
             }
         )
-    run_metadata = args.hypotheses.parent / "run.json"
     result = {
         "schema": 2,
         "dataset_id": dataset_id,
-        "hypotheses_id": hashlib.sha256(args.hypotheses.read_bytes()).hexdigest(),
+        "hypotheses_id": hypotheses_id,
+        "source_identities_verified": run_verified and selected_identities_verified,
         "run_metadata_id": (
             hashlib.sha256(run_metadata.read_bytes()).hexdigest()
             if run_metadata.is_file() else None
@@ -470,6 +488,8 @@ def load_items(directory: Path) -> dict[str, Any]:
     ):
         raise ValueError("invalid listening items manifest")
     if data["schema"] == 2:
+        if "source_identities_verified" in data and type(data["source_identities_verified"]) is not bool:
+            raise ValueError("invalid source identity verification marker")
         if (
             type(data.get("seed")) is not int
             or any(type(data.get(key)) is not int or data[key] < 0
@@ -639,6 +659,8 @@ def summarize(args: argparse.Namespace) -> dict[str, Any]:
         raise ValueError("held-out summaries require current prepared-item identities")
     if items_file["schema"] == 2:
         items_file = load_items(args.items_dir)
+    if args.label == "held-out" and items_file.get("source_identities_verified") is not True:
+        raise ValueError("held-out summaries require verified dataset/audio and hypothesis run identities")
     run_id = items_file.get("run_id")
     items = items_file.get("items")
     if not isinstance(items, list):
@@ -691,6 +713,7 @@ def summarize(args: argparse.Namespace) -> dict[str, Any]:
         "label": args.label,
         "protocol_revision": args.protocol_revision,
         "n_items": len(items),
+        "source_identities_verified": items_file.get("source_identities_verified") is True,
         "n_judged": len(pairs),
         "n_drafts": drafts,
         "n_unjudged": len(items) - len(pairs),

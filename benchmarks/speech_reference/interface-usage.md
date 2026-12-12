@@ -89,7 +89,16 @@ Back up private state and inputs locally when stopped.
 For the first configured annotation session, pass
 `--annotations C:/private-evaluation/ui-state/session-1/annotations`
 to the runner and scorer. Historical schema 1 records remain readable by
-the scorer/runner and old schema 1 judgments by the summarizer. They are
+the scorer/runner and old schema 1 judgments by the summarizer for pilot use.
+New annotations and hypotheses bind their clip identity to the canonical
+manifest fingerprint and the manifest audio hash. The runner refuses mismatched
+audio before inference, binds reference-aligned outputs to the exact annotation
+record, and binds run metadata to its hypothesis file. A held-out scorer run
+requires these bindings and the matching `--run-json`; held-out listening
+summaries require preparation from verified bound evidence. Unbound historical
+inputs remain pilot-only, and conflicting bindings are refused even for pilot
+use. Keep the canonical private manifest and run metadata with each run; a
+corrected reference annotation requires regenerated reference-aligned evidence. They are
 not automatically imported or overwritten by a new interface session.
 Single-run legacy listening requires a complete valid manifest satisfying the minimum letters; mixed runs and held-out summaries require schema 2 identity and paired targets where applicable. Current copied audio is checked against content fingerprints on access. Historical schema 1 pilot summary remains supported; held-out summaries also require run-bound schema 2 judgments. No historical records are rewritten.
 

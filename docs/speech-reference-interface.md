@@ -22,6 +22,13 @@ review, or held-out qualification is complete.
 
 ## Data and interpretation
 
+New interface annotations and runner hypotheses preserve the private manifest
+and source-audio identities, with reference-aligned hypotheses bound to the
+exact annotation used. Run metadata binds the hypothesis file. Mismatched
+bindings are refused, and unbound historical records remain pilot-only; the
+scorer and listening preparation/summary distinguish bound evidence from
+historical unbound evidence without publishing private fingerprints.
+
 Schema 1 annotations retain their historical integer counts and boolean overlap.
 Schema 2 represents speech speakers as `speaker: "one" | "multiple" | "unknown"`
 and overlap as `"yes" | "no" | "unknown"`; non-applicable classifications

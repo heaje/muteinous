@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import io
 import json
 import tempfile
@@ -120,7 +121,7 @@ class RunHypothesesTests(unittest.TestCase):
                     "root": "private",
                     "source_relative_path": clip_id,
                     "group": "test",
-                    "source_sha256": "0" * 64,
+                    "source_sha256": hashlib.sha256((self.clips / f"{clip_id}.wav").read_bytes()).hexdigest(),
                     "duration_seconds": duration,
                     "sample_rate": 16000,
                     "channels": 1,
@@ -162,6 +163,10 @@ class RunHypothesesTests(unittest.TestCase):
         self.assertEqual(record["assessment_kind"], "speech-recognized")
         self.assertEqual(record["transcript"], "hello world")
         self.assertEqual(record["words"][0]["word"], "hello")
+        metadata = json.loads((self.out / "run.json").read_text(encoding="utf-8"))
+        self.assertEqual(record["dataset_fingerprint"], metadata["dataset_fingerprint"])
+        self.assertEqual(record["source_sha256"], hashlib.sha256((self.clips / "c0001.wav").read_bytes()).hexdigest())
+        self.assertEqual(metadata["hypotheses_id"], hashlib.sha256((self.out / "hypotheses.jsonl").read_bytes()).hexdigest())
         self.assertTrue(
             {"recognition_seconds", "alignment_seconds", "elapsed_seconds"}
             <= record.keys()
@@ -213,6 +218,16 @@ class RunHypothesesTests(unittest.TestCase):
         args.out = Path(__file__).resolve().parents[2] / "private-test-output"
         with self.assertRaises(ValueError):
             self.execute(args)
+
+    def test_foreign_audio_with_reused_clip_id_is_not_processed(self):
+        self.setup_manifest(["c0001"])
+        self.write_wav("c0001", 0.6)
+        self.execute(self.args())
+        row = self.records()[0]
+        self.assertEqual(row["assessment_kind"], "failed")
+        self.assertEqual(row["words"], [])
+        self.assertEqual(row["alignment_seconds"], 0.0)
+        self.assertEqual(row["recognition_seconds"], 0.0)
 
     def test_clip_failure_has_fixed_code_not_exception_text(self):
         self.setup_manifest(["c0001"])

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import os
@@ -40,6 +41,60 @@ def _finite_number(value: Any) -> bool:
         and not isinstance(value, bool)
         and math.isfinite(value)
     )
+
+
+def fingerprint(value: Any) -> str:
+    """Canonical private identity of a manifest or annotation record."""
+    return hashlib.sha256(
+        json.dumps(
+            value, sort_keys=True, ensure_ascii=False, separators=(",", ":"), allow_nan=False
+        ).encode("utf-8")
+    ).hexdigest()
+
+
+def clip_binding(
+    record: dict[str, Any], clip: dict[str, Any], dataset: str, *, required: bool = False
+) -> bool:
+    """Legacy unbound evidence is readable for pilot use, never held-out evidence."""
+    expected = {
+        "dataset_fingerprint": dataset,
+        "source_sha256": clip["source_sha256"].lower(),
+    }
+    if not any(key in record for key in expected):
+        if required:
+            raise ValueError("missing dataset/audio identity")
+        return False
+    if any(record.get(key) != value for key, value in expected.items()):
+        raise ValueError("dataset/audio identity mismatch")
+    return True
+
+
+def reference_binding(
+    record: dict[str, Any], annotation: dict[str, Any], *, required: bool = False
+) -> bool:
+    if "reference_fingerprint" not in record:
+        if required:
+            raise ValueError("missing reference annotation identity")
+        return False
+    if record["reference_fingerprint"] != fingerprint(annotation):
+        raise ValueError("reference annotation identity mismatch")
+    return True
+
+
+def run_binding(
+    metadata: dict[str, Any] | None, dataset: str, hypotheses_id: str,
+    *, required: bool = False,
+) -> bool:
+    expected = {"dataset_fingerprint": dataset, "hypotheses_id": hypotheses_id}
+    if metadata is not None and not isinstance(metadata, dict):
+        raise ValueError("invalid run metadata")
+    if metadata is None or not any(key in metadata for key in expected):
+        if required:
+            raise ValueError("missing hypothesis run identity")
+        return False
+    if any(metadata.get(key) != value for key, value in expected.items()):
+        raise ValueError("hypothesis run identity mismatch")
+    return True
 
 
 def load_manifest(path: str | Path) -> dict[str, Any]:

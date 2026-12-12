@@ -23,6 +23,7 @@ WER or word-timing errors, and absent stage measurements are not inferred.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import re
@@ -34,9 +35,13 @@ from statistics import mean
 from typing import Any
 
 from schema import (
+    clip_binding,
+    fingerprint,
     load_annotation,
     load_manifest,
     overlap_classification,
+    reference_binding,
+    run_binding,
     speaker_classification,
 )
 
@@ -340,6 +345,13 @@ def score(
     run_metadata: dict[str, Any] | None = None,
     hypotheses_b: Path | None = None,
 ) -> dict[str, Any]:
+    dataset = fingerprint(manifest)
+    required = label == "held-out"
+    verified = run_binding(
+        run_metadata, dataset, hashlib.sha256(hypotheses_path.read_bytes()).hexdigest(),
+        required=required,
+    )
+    clips_by_id = {clip["clip_id"]: clip for clip in manifest["clips"]}
     hyps = {}
     with hypotheses_path.open(encoding="utf-8") as source:
         for line in source:
@@ -352,6 +364,13 @@ def score(
                     raise ValueError("invalid hypothesis record")
                 if obj.get("clip_id") in hyps:
                     raise ValueError("duplicate hypothesis clip")
+                clip = clips_by_id.get(obj["clip_id"])
+                if clip is None:
+                    if required or "dataset_fingerprint" in obj or "source_sha256" in obj:
+                        raise ValueError("hypothesis clip not in manifest")
+                    verified = False
+                else:
+                    verified &= clip_binding(obj, clip, dataset, required=required)
                 hyps[obj["clip_id"]] = obj
     annotation_records = {}
     counts: Counter[str] = Counter()
@@ -366,6 +385,7 @@ def score(
         if annotation["status"] != "complete":
             counts["draft_annotations"] += 1
             continue
+        verified &= clip_binding(annotation, clip, dataset, required=required)
         annotation_records[clip["clip_id"]] = (clip, annotation)
     scored = []
     hypothesis_modes = {record["mode"] for record in hyps.values()}
@@ -378,7 +398,13 @@ def score(
             else:
                 counts["missing_hypothesis"] += 1
             continue
-        scored.append((clip, ann, hyps[clip_id]))
+        hypothesis = hyps[clip_id]
+        if hypothesis["mode"] == "reference-aligned":
+            verified &= reference_binding(
+                hypothesis, ann,
+                required=required and hypothesis["assessment_kind"] != "failed",
+            )
+        scored.append((clip, ann, hypothesis))
     # Annotation-complete clips are the scored universe; missing hypotheses
     # are covered explicitly, and only available hypotheses contribute metrics.
     scored_ids = {clip["clip_id"] for clip, _, _ in scored}
@@ -750,7 +776,22 @@ def score(
             for line in source:
                 if line.strip():
                     record = json.loads(line)
-                    second[record["clip_id"]] = record
+                    cid = record["clip_id"]
+                    if cid in second:
+                        raise ValueError("duplicate comparison hypothesis clip")
+                    clip = clips_by_id.get(cid)
+                    if clip is None:
+                        if required or "dataset_fingerprint" in record or "source_sha256" in record:
+                            raise ValueError("comparison hypothesis clip not in manifest")
+                        verified = False
+                    else:
+                        verified &= clip_binding(record, clip, dataset, required=required)
+                    if record.get("mode") == "reference-aligned" and cid in annotation_records:
+                        verified &= reference_binding(
+                            record, annotation_records[cid][1],
+                            required=required and record["assessment_kind"] != "failed",
+                        )
+                    second[cid] = record
         common = scored_ids & second.keys()
         identical = 0
         max_diff = 0.0
@@ -773,6 +814,7 @@ def score(
         "label": label,
         "protocol_revision": protocol_revision,
         "single_annotator_provisional_timing": True,
+        "source_identities_verified": verified,
         "counts": {
             "complete_annotations": len(annotation_records),
             "draft_annotations": counts["draft_annotations"],
@@ -836,7 +878,7 @@ def score(
                 },
                 "recognition_rtf_median": _percentile(resources["recognition"], 50),
                 "alignment_rtf_median": _percentile(resources["alignment"], 50),
-                **(run_metadata or {}),
+                **{key: run_metadata[key] for key in RUN_FIELDS if run_metadata and key in run_metadata},
             },
             "determinism": determinism,
         },
@@ -915,7 +957,9 @@ def main(argv: list[str] | None = None) -> int:
     run_meta = None
     if args.run_json:
         raw = json.loads(args.run_json.read_text(encoding="utf-8"))
-        run_meta = {key: raw[key] for key in RUN_FIELDS if key in raw}
+        if not isinstance(raw, dict):
+            raise ValueError("invalid run metadata")
+        run_meta = raw
         for name in ("platform", "preparation_identity"):
             value = run_meta.get(name)
             if isinstance(value, str):

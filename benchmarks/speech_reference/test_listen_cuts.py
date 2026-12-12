@@ -11,6 +11,7 @@ from argparse import Namespace
 from pathlib import Path
 
 import listen_cuts
+from schema import fingerprint
 
 
 def wav(path: Path, width: int = 2, channels: int = 2, seconds: float = 1.0) -> None:
@@ -529,7 +530,7 @@ class ListenCutsTests(unittest.TestCase):
                 out=root / "summary.json", markdown=None,
                 label="held-out", protocol_revision="synthetic",
             )
-            with self.assertRaisesRegex(ValueError, "schema 2 judgments"):
+            with self.assertRaisesRegex(ValueError, "verified dataset/audio"):
                 listen_cuts.summarize(args)
             self.assertFalse(args.out.exists())
             args.label = "pilot"
@@ -542,6 +543,62 @@ class ListenCutsTests(unittest.TestCase):
             args.out = root / "summary.json"
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(listen_cuts.summarize(args)["n_judged"], 1)
+
+    def test_bound_evidence_and_foreign_dataset_refusal(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            manifest, clips, hyp, annotations = fixture(root)
+            data = json.loads(manifest.read_text(encoding="utf-8"))
+            binding = {
+                "dataset_fingerprint": fingerprint(data),
+                "source_sha256": data["clips"][0]["source_sha256"],
+            }
+            annotation_path = annotations / "c0001.json"
+            annotation = json.loads(annotation_path.read_text(encoding="utf-8"))
+            annotation.update(binding)
+            annotation_path.write_text(json.dumps(annotation), encoding="utf-8")
+            hypothesis = json.loads(hyp.read_text(encoding="utf-8"))
+            hypothesis.update(binding)
+            def save_hypothesis():
+                hyp.write_text(json.dumps(hypothesis) + "\\n", encoding="utf-8")
+                (root / "run.json").write_text(json.dumps({
+                    "dataset_fingerprint": binding["dataset_fingerprint"],
+                    "hypotheses_id": hashlib.sha256(hyp.read_bytes()).hexdigest(),
+                }), encoding="utf-8")
+            save_hypothesis()
+            args = Namespace(
+                manifest=manifest, clips_dir=clips, hypotheses=hyp, annotations=annotations,
+                mode="asr", out=root / "items", seed=3, targets_per_clip=1,
+                min_letters=3, head_ms=0, tail_ms=0, limit_clips=None,
+            )
+            with contextlib.redirect_stdout(io.StringIO()):
+                items = listen_cuts.prepare(args)
+            self.assertTrue(items["source_identities_verified"])
+            judgments = root / "judgments"
+            judgments.mkdir()
+            item_id = items["items"][0]["item_id"]
+            record = judgments / (item_id + ".json")
+            judgment = {
+                "schema": 1, "item_id": item_id, "residue": "none",
+                "neighbor_damage": "no", "note": "", "judged_at": "now",
+            }
+            record.write_text(json.dumps(judgment), encoding="utf-8")
+            summary = Namespace(
+                items_dir=args.out, judgments_dir=judgments, out=root / "aggregate.json",
+                markdown=None, label="held-out", protocol_revision="synthetic",
+            )
+            with self.assertRaisesRegex(ValueError, "schema 2 judgments"):
+                listen_cuts.summarize(summary)
+            judgment.update(schema=2, status="complete", run_id=items["run_id"])
+            record.write_text(json.dumps(judgment), encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(listen_cuts.summarize(summary)["n_judged"], 1)
+            args.out = root / "foreign"
+            hypothesis["dataset_fingerprint"] = "1" * 64
+            save_hypothesis()
+            with self.assertRaisesRegex(ValueError, "dataset/audio identity mismatch"):
+                listen_cuts.prepare(args)
+            self.assertFalse(args.out.exists())
 
     def test_summary_rejects_mismatched_judgment_run_id(self) -> None:
         with tempfile.TemporaryDirectory() as temp:

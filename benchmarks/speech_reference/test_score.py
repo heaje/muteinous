@@ -1,3 +1,4 @@
+import hashlib
 import json
 import subprocess
 import sys
@@ -6,7 +7,7 @@ import unittest
 from pathlib import Path
 
 import score
-from schema import write_annotation_atomic
+from schema import fingerprint, write_annotation_atomic
 
 
 class ScoreContracts(unittest.TestCase):
@@ -116,6 +117,36 @@ class ScoreContracts(unittest.TestCase):
             "test-revision",
             hypotheses_b=second,
         )
+
+    def test_heldout_refuses_foreign_or_unbound_source_and_stale_reference(self):
+        clip = self.manifest_clip("c0001")
+        manifest = {"clips": [clip]}
+        binding = {"dataset_fingerprint": fingerprint(manifest), "source_sha256": clip["source_sha256"]}
+        annotation = self.annotation("c0001", [self.word("hello")])
+        annotation.update(binding)
+        write_annotation_atomic(self.annotations, annotation)
+        hypothesis = self.hypothesis("c0001", [{"word": "hello", "start": 0.1, "end": 0.3}], mode="reference-aligned")
+        hypothesis.update(binding, reference_fingerprint=fingerprint(annotation))
+        source = self.root / "hypotheses.jsonl"
+        def evaluate():
+            source.write_text(json.dumps(hypothesis) + "\\n", encoding="utf-8")
+            metadata = {
+                "dataset_fingerprint": binding["dataset_fingerprint"],
+                "hypotheses_id": hashlib.sha256(source.read_bytes()).hexdigest(),
+            }
+            return score.score(manifest, self.annotations, source, "held-out", "test", metadata)
+        self.assertTrue(evaluate()["source_identities_verified"])
+        hypothesis["source_sha256"] = "1" * 64
+        with self.assertRaisesRegex(ValueError, "dataset/audio identity mismatch"):
+            evaluate()
+        hypothesis.update(binding)
+        hypothesis["reference_fingerprint"] = "1" * 64
+        with self.assertRaisesRegex(ValueError, "reference annotation identity mismatch"):
+            evaluate()
+        hypothesis.pop("dataset_fingerprint")
+        hypothesis.pop("source_sha256")
+        with self.assertRaisesRegex(ValueError, "missing dataset/audio identity"):
+            evaluate()
 
     def test_wer_edit_counts_uncertain_wildcard_and_alternative_match(self):
         annotations = {
