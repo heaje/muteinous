@@ -113,6 +113,8 @@ non-uncertain reference word is timed; otherwise clips increment
 ### 5. Prepare and summarize listening cuts
 
 `listen_cuts.py prepare` creates private original/cut audio and `items.json`.
+Use a new empty hypothesis output directory for each run and new, distinct scorer aggregate files for each calculation. The scorer refuses paths inside its inputs or existing output files.
+
 The local interface consumes prepared items/audio and writes judgment files in separate session output directories. `listen_cuts.py summarize` reads these using `--judgments-dir` and emits aggregate-only rates.
 
 ```powershell

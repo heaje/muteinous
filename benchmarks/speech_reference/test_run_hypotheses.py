@@ -219,6 +219,18 @@ class RunHypothesesTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.execute(args)
 
+    def test_refuses_existing_evidence_and_annotation_output(self):
+        self.setup_manifest(["c0001"])
+        self.execute(self.args())
+        previous = (self.out / "hypotheses.jsonl").read_bytes()
+        with self.assertRaises(ValueError):
+            self.execute(self.args())
+        self.assertEqual((self.out / "hypotheses.jsonl").read_bytes(), previous)
+        args = self.args()
+        args.out = self.annotations
+        with self.assertRaises(ValueError):
+            self.execute(args)
+
     def test_foreign_audio_with_reused_clip_id_is_not_processed(self):
         self.setup_manifest(["c0001"])
         self.write_wav("c0001", 0.6)

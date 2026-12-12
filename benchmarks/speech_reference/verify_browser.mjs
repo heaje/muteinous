@@ -158,6 +158,18 @@ try {
   await wait("Math.abs(Number(document.querySelector('#seek').value)-0.7)<0.05", "seek");
   await click("#censored");
   await wait("document.querySelector('#censored').getAttribute('aria-pressed')==='true' && Math.abs(Number(document.querySelector('#seek').value)-0.7)<0.05", "synchronized switch");
+  // Two rapid switches before either async move can finish must retain
+  // the requested position, not the other element's previous clock.
+  await click("#original");
+  await value("#seek", "1.2");
+  await wait("Math.abs(window.verificationMedia[0].currentTime-1.2)<0.05", "original seek");
+  await evaluate("document.querySelector('#censored').click();document.querySelector('#original').click()");
+  await wait("Math.abs(window.verificationMedia[0].currentTime-1.2)<0.05 && document.querySelector('#original').getAttribute('aria-pressed')==='true'", "rapid switching preserves actual clock");
+  await click("#play");
+  await wait("!window.verificationMedia[0].paused && window.verificationMedia[0].currentTime>1.25", "playing before rapid switches");
+  await evaluate("document.querySelector('#censored').click();document.querySelector('#original').click()");
+  await wait("!window.verificationMedia[0].paused && window.verificationMedia[0].currentTime>1.3", "rapid switching preserves playback");
+  await click("#play");
   await click("#zoom-in");
   await wait("!document.querySelector('#pan-label').hidden", "waveform zoom");
   await click("#fit");

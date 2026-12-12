@@ -24,6 +24,7 @@ export class Player {
     this.editable = true;
     this.data = [];
     this.operation = 0;
+    this.pendingMove = null;
     this.generation = 0;
     this.compare = false;
     this.region = null;
@@ -81,7 +82,10 @@ export class Player {
     $("region-loop").onclick = () => {
       if (this.region?.loop) {
         this.cancelModes();
+        this.operation++;
+        this.pendingMove = null;
         this.audio.pause();
+        this.update();
       } else this.playRegion(true);
     };
     $("region-clear").onclick = () => {
@@ -143,6 +147,7 @@ export class Player {
 
   stop() {
     this.operation++;
+    this.pendingMove = null;
     this.generation++;
     this.cancelModes();
     this.base = null;
@@ -214,6 +219,7 @@ export class Player {
   }
 
   async move(variant, position, play, operation) {
+    this.pendingMove = {position: clamp(position, 0, this.duration), play};
     try {
       for (const audio of Object.values(this.audios)) audio.pause();
       this.variant = variant;
@@ -221,27 +227,33 @@ export class Player {
       this.update();
       const audio = this.audio;
       if (!await this.ready(audio, operation)) return;
+      this.pendingMove = null;
       audio.currentTime = clamp(position, 0, Number.isFinite(audio.duration) ? audio.duration : this.duration);
       if (play) await audio.play();
       if (operation === this.operation) this.update();
     } catch {
-      if (operation === this.operation) this.error("Playback failed. Try playing the audio again.");
+      if (operation === this.operation) {
+        this.pendingMove = null;
+        this.error("Playback failed. Try playing the audio again.");
+        this.update();
+      }
     }
   }
 
   async switchTo(variant) {
     if (!this.base || (!this.listening && variant === "censored")) return;
     if (variant === this.variant) return;
-    const position = this.audio.currentTime;
-    const playing = !this.audio.paused;
+    const position = this.pendingMove?.position ?? this.audio.currentTime;
+    const playing = this.pendingMove?.play ?? !this.audio.paused;
     this.cancelModes();
     await this.move(variant, position, playing, ++this.operation);
   }
 
   async toggle() {
     if (!this.base) return;
-    if (!this.audio.paused) {
+    if (this.pendingMove?.play ?? !this.audio.paused) {
       this.operation++;
+      this.pendingMove = null;
       this.audio.pause();
       this.cancelModes();
       this.update();
@@ -249,12 +261,14 @@ export class Player {
     }
     const operation = ++this.operation;
     this.cancelModes();
-    await this.move(this.variant, this.audio.ended ? 0 : this.audio.currentTime, true, operation);
+    await this.move(this.variant, this.pendingMove?.position ?? (this.audio.ended ? 0 : this.audio.currentTime), true, operation);
   }
 
   seek(position) {
     if (!this.base) return;
-    if (this.audio.readyState >= 1) {
+    if (this.pendingMove) {
+      this.move(this.variant, position, this.pendingMove.play, ++this.operation);
+    } else if (this.audio.readyState >= 1) {
       try {
         this.audio.currentTime = clamp(position, 0, this.duration);
         this.update();
@@ -266,7 +280,7 @@ export class Player {
 
   jump(delta) {
     this.cancelModes();
-    this.seek(this.audio.currentTime + delta);
+    this.seek((this.pendingMove?.position ?? this.audio.currentTime) + delta);
   }
 
   async playComparison() {
@@ -345,7 +359,7 @@ export class Player {
         }
       })
       .catch(error => {
-        if (error.name !== "AbortError" && generation === this.generation)
+        if (error.name !== "AbortError" && generation === this.generation && this.waveRequest === controller)
           this.error("Could not load the original waveform. Audio playback may still work.");
       });
   }
@@ -408,12 +422,12 @@ export class Player {
   }
 
   update() {
-    const t = this.audio.currentTime || 0;
+    const t = this.pendingMove?.position ?? (this.audio.currentTime || 0);
     $("position").textContent = clock(t);
     $("duration").textContent = clock(this.duration);
     $("seek").max = this.duration;
     $("seek").value = t;
-    $("play").textContent = this.audio.paused ? "Play" : "Pause";
+    $("play").textContent = (this.pendingMove?.play ?? !this.audio.paused) ? "Pause" : "Play";
     $("audio-label").textContent = (this.variant === "original" ? "Original" : "Censored") + " audio · original waveform";
     $("original").setAttribute("aria-pressed", this.variant === "original");
     $("censored").setAttribute("aria-pressed", this.variant === "censored");
@@ -473,7 +487,7 @@ export class Player {
     if (this.end > this.start) {
       ctx.strokeStyle = color("--playhead");
       ctx.lineWidth = 2;
-      const x = this.x(this.audio.currentTime);
+      const x = this.x(this.pendingMove?.position ?? this.audio.currentTime);
       ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke();
     }
   }

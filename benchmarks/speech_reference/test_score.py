@@ -412,6 +412,29 @@ class ScoreContracts(unittest.TestCase):
         finally:
             score._repository_root = original
 
+    def test_cli_refuses_input_collision_and_existing_evidence(self):
+        manifest = self.root / "manifest.json"
+        manifest.write_text("untouched")
+        hypotheses = self.root / "hypotheses.jsonl"
+        hypotheses.write_text("also untouched")
+        aggregate = self.root / "aggregate.json"
+        aggregate.write_text("previous evidence")
+        base = [
+            "--manifest", str(manifest), "--annotations", str(self.annotations),
+            "--hypotheses", str(hypotheses), "--label", "pilot",
+            "--protocol-revision", "test",
+        ]
+        for path in (manifest, hypotheses, self.annotations / "c0001.json", aggregate):
+            with self.subTest(path=path), self.assertRaises(SystemExit):
+                score.main(base + ["--out", str(path)])
+        fresh = self.root / "fresh.json"
+        with self.assertRaises(SystemExit):
+            score.main(base + ["--out", str(fresh), "--markdown", str(fresh)])
+        self.assertEqual(manifest.read_text(), "untouched")
+        self.assertEqual(hypotheses.read_text(), "also untouched")
+        self.assertEqual(aggregate.read_text(), "previous evidence")
+        self.assertFalse(fresh.exists())
+
     def test_aggregate_contains_no_clip_ids(self):
         result = self.run_score(
             {"c0001": self.annotation("c0001", [self.word("ordinary")])},

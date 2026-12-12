@@ -953,6 +953,16 @@ def main(argv: list[str] | None = None) -> int:
     outputs = [args.out] + ([args.markdown] if args.markdown else [])
     if any(_inside(path, root) for path in outputs for root in roots):
         parser.error("output paths must be outside the repository root")
+    protected = [args.manifest, args.annotations, args.hypotheses]
+    protected.extend(path for path in (args.run_json, args.hypotheses_b) if path)
+    resolved = [path.resolve() for path in outputs]
+    if len(set(resolved)) != len(resolved):
+        parser.error("aggregate outputs must be distinct")
+    if any(_inside(path, root.resolve()) or _inside(root, path.resolve())
+           for path in outputs for root in protected):
+        parser.error("aggregate outputs must be disjoint from inputs")
+    if any(path.exists() or path.is_symlink() for path in outputs):
+        parser.error("use new aggregate output files")
     manifest = load_manifest(args.manifest)
     run_meta = None
     if args.run_json:
@@ -978,17 +988,16 @@ def main(argv: list[str] | None = None) -> int:
     )
     _privacy_check(aggregate)
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(
-        json.dumps(aggregate, indent=2, allow_nan=False) + "\n", encoding="utf-8"
-    )
+    with args.out.open("x", encoding="utf-8") as destination:
+        destination.write(json.dumps(aggregate, indent=2, allow_nan=False) + "\n")
     if args.markdown:
         args.markdown.parent.mkdir(parents=True, exist_ok=True)
-        args.markdown.write_text(
-            "# Speech qualification aggregate\n\nTiming values are differences from one annotator's marks, report-only and provisional.\n\n```json\n"
-            + json.dumps(aggregate, indent=2, allow_nan=False)
-            + "\n```\n",
-            encoding="utf-8",
-        )
+        with args.markdown.open("x", encoding="utf-8") as destination:
+            destination.write(
+                "# Speech qualification aggregate\n\nTiming values are differences from one annotator's marks, report-only and provisional.\n\n```json\n"
+                + json.dumps(aggregate, indent=2, allow_nan=False)
+                + "\n```\n"
+            )
     print(json.dumps({"counts": aggregate["counts"]}, sort_keys=True))
     return 0
 

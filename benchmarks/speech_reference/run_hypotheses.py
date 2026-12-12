@@ -264,12 +264,13 @@ def run(
 ) -> int:
     clips_dir = args.clips_dir.resolve()
     output = args.out.resolve()
-    for parent in (clips_dir, _REPO_ROOT):
-        try:
-            output.relative_to(parent)
-        except ValueError:
-            continue
-        raise ValueError("--out must resolve outside clips and repository")
+    protected = [clips_dir, _REPO_ROOT, args.manifest.resolve()]
+    if args.annotations is not None:
+        protected.append(args.annotations.resolve())
+    if any(output.is_relative_to(path) or path.is_relative_to(output) for path in protected):
+        raise ValueError("--out must be disjoint from repository and inputs")
+    if output.exists() and (not output.is_dir() or any(output.iterdir())):
+        raise ValueError("use a new empty hypothesis output directory")
     manifest = load_manifest(args.manifest)
     dataset = fingerprint(manifest)
     output.mkdir(parents=True, exist_ok=True)
@@ -288,13 +289,9 @@ def run(
         with concurrent.futures.ThreadPoolExecutor(max_workers=args.workers) as pool:
             records = list(pool.map(lambda clip: _record(clip, args, timed, dataset), clips))
     records = [record for record in records if record is not None]
-    (output / "hypotheses.jsonl").write_text(
-        "".join(
-            json.dumps(record, ensure_ascii=False, allow_nan=False) + "\n"
-            for record in records
-        ),
-        encoding="utf-8",
-    )
+    with (output / "hypotheses.jsonl").open("x", encoding="utf-8") as destination:
+        for record in records:
+            destination.write(json.dumps(record, ensure_ascii=False, allow_nan=False) + "\n")
     run_record = {
         "schema": 1,
         "dataset_fingerprint": dataset,
@@ -311,9 +308,8 @@ def run(
             "aligner": dict(pipeline.aligner.identity),
         },
     }
-    (output / "run.json").write_text(
-        json.dumps(run_record, indent=2, allow_nan=False) + "\n", encoding="utf-8"
-    )
+    with (output / "run.json").open("x", encoding="utf-8") as destination:
+        destination.write(json.dumps(run_record, indent=2, allow_nan=False) + "\n")
     counts: dict[str, int] = {}
     for record in records:
         counts[record["assessment_kind"]] = counts.get(record["assessment_kind"], 0) + 1
