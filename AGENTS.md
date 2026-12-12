@@ -8,6 +8,8 @@ Muteinous is an application, not a framework. Implement supported behavior; trus
 
 ## Task routing and discovery
 
+Use the [documentation portal](docs/README.md) to locate task-specific normative documents, implementation guides and retained research. It is navigation only; read applicable full decisions and amendments.
+
 - Select the matching [workflow](.agents/workflows/README.md) automatically, or use the explicitly requested workflow. Clarify material ambiguity about scope, authorization or deliverables.
 - Verify the assigned Issue/PR, exact ref, relevant code and tests; complete [agent-note discovery](.agents/README.md#task-start-discovery).
 - Read applicable original D-number [decisions](docs/architecture/decisions.md), [release scope](docs/release-scope.md), [code organization](docs/architecture/code-organization.md) and detailed policies as relevant. Follow [architecture governance](docs/development.md#architecture-documentation-governance); do not guess at missing requirements. Follow the decision index to the full definitions and applicable amendment records, including later cross-topic amendments; index headings are only navigation.
