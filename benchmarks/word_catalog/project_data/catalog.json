@@ -1,6 +1,6 @@
 {
   "catalog_id": "muteinous-english-research",
-  "version": "0.6.3-draft",
+  "version": "0.6.4-draft",
   "entries": [
     {
       "id": "e0001",
@@ -2602,7 +2602,7 @@
           "target_token": 0,
           "profiles": [
             {
-              "scope": "core",
+              "scope": "uk-ie",
               "presets": [
                 "moderate",
                 "strict"
@@ -2622,7 +2622,7 @@
           "target_token": 0,
           "profiles": [
             {
-              "scope": "core",
+              "scope": "uk-ie",
               "presets": [
                 "moderate",
                 "strict"
@@ -2642,7 +2642,7 @@
           "target_token": 0,
           "profiles": [
             {
-              "scope": "core",
+              "scope": "uk-ie",
               "presets": [
                 "moderate",
                 "strict"
@@ -2662,7 +2662,7 @@
           "target_token": 0,
           "profiles": [
             {
-              "scope": "core",
+              "scope": "uk-ie",
               "presets": [
                 "moderate",
                 "strict"

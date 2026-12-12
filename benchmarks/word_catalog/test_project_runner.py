@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from project_catalog import load_project_catalog
-from project_evaluate import DEFAULT_CATALOG, _claim, formal
+from project_evaluate import DEFAULT_CATALOG, _claim, _sha, formal, freeze
 from project_holdout import load_holdout, _lexical_form, _validate_scope_presets
 from project_score import _authorize_claimed_execution, evaluate
 
@@ -240,3 +240,82 @@ class ProjectRunnerTests(unittest.TestCase):
         self.assertEqual(report["hits"], 2)
         self.assertEqual(report["shared_entry_identity"]["hits"], 1)
         self.assertEqual(report["detected_without_shared_entry"], 1)
+
+    def test_frozen_runner_claims_once_and_reports_bound_marker(self):
+        # Controlled tiny fixture, never an actual qualification dataset.
+        catalog = load_project_catalog(DEFAULT_CATALOG)
+        manifest = {"dataset_id": "runner-unit-fixture", "version": "1"}
+        rows = [{"id": "one", "split": "test", "family": "T1",
+                 "text": "fuck", "expected": "match", "tier": "severe",
+                 "category": "profanity-strong", "expected_presets": ["strict"]}]
+        bindings = {"catalog_file": catalog.sha256, "fixture": "constant"}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            marker, output, claims = root / "freeze.json", root / "result.json", root / "claims.sqlite"
+            with (
+                patch("project_evaluate._bindings", return_value=bindings),
+                patch("project_evaluate.load_holdout", return_value=(manifest, rows, [])),
+                patch("project_evaluate._claim", side_effect=lambda data, run: _claim(data, run, claims)),
+            ):
+                freeze(DEFAULT_CATALOG, root, marker)
+                formal(DEFAULT_CATALOG, root, marker, output)
+                result = json.loads(output.read_bytes())
+                self.assertEqual(result["freeze_sha256"], _sha(marker))
+                self.assertEqual(result["freeze"], json.loads(marker.read_bytes()))
+                self.assertEqual(result["report"]["rows"], 1)
+                self.assertTrue(result["manual_independence_review_required"])
+                self.assertFalse(result["report"]["qualified_for_recommendation"])
+                with self.assertRaisesRegex(ValueError, "consumed"):
+                    formal(DEFAULT_CATALOG, root, marker, root / "second.json")
+                self.assertFalse((root / "second.json").exists())
+
+    def test_formal_failure_after_claim_never_releases_cases(self):
+        catalog = load_project_catalog(DEFAULT_CATALOG)
+        manifest = {"dataset_id": "runner-failure-fixture", "version": "1"}
+        rows = [{"id": "one", "split": "test", "family": "T1", "text": "fixture nonce"}]
+        bindings = {"catalog_file": catalog.sha256}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            marker, output, claims = root / "freeze.json", root / "result.json", root / "claims.sqlite"
+            with (
+                patch("project_evaluate._bindings", return_value=bindings),
+                patch("project_evaluate.load_holdout", return_value=(manifest, rows, [])),
+                patch("project_evaluate._claim", side_effect=lambda data, run: _claim(data, run, claims)),
+                patch("project_evaluate.evaluate", side_effect=ValueError("controlled scorer failure")) as scorer,
+            ):
+                freeze(DEFAULT_CATALOG, root, marker)
+                with self.assertRaisesRegex(ValueError, "controlled scorer failure"):
+                    formal(DEFAULT_CATALOG, root, marker, output)
+                self.assertFalse(output.exists())
+                with self.assertRaisesRegex(ValueError, "consumed"):
+                    formal(DEFAULT_CATALOG, root, marker, output)
+                self.assertEqual(scorer.call_count, 1)
+
+    def test_changed_marker_rejected_before_claim(self):
+        catalog = load_project_catalog(DEFAULT_CATALOG)
+        manifest = {"dataset_id": "marker-fixture", "version": "1"}
+        rows = [{"id": "one", "split": "test", "family": "T1", "text": "fixture nonce"}]
+        bindings = {"catalog_file": catalog.sha256}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            marker, output = root / "freeze.json", root / "result.json"
+            with (
+                patch("project_evaluate._bindings", return_value=bindings),
+                patch("project_evaluate.load_holdout", return_value=(manifest, rows, [])),
+            ):
+                freeze(DEFAULT_CATALOG, root, marker)
+
+                def change_marker(_dataset):
+                    marker.write_bytes(marker.read_bytes() + b" ")
+                    return manifest, rows, []
+
+                with (
+                    patch("project_evaluate.load_holdout", side_effect=change_marker),
+                    patch("project_evaluate._claim") as claim,
+                    patch("project_evaluate.evaluate") as scorer,
+                ):
+                    with self.assertRaisesRegex(ValueError, "identity mismatch"):
+                        formal(DEFAULT_CATALOG, root, marker, output)
+                    claim.assert_not_called()
+                    scorer.assert_not_called()
+                    self.assertFalse(output.exists())

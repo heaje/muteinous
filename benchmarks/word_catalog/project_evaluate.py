@@ -134,7 +134,9 @@ def formal(catalog_path: Path, dataset: Path, marker: Path, output: Path) -> Non
     dataset, marker, output = _outside(dataset), _outside(marker), _outside(output)
     if output.exists():
         raise ValueError("result already exists")
-    frozen = json.loads(marker.read_bytes())
+    marker_bytes = marker.read_bytes()
+    frozen = json.loads(marker_bytes)
+    run_id = hashlib.sha256(marker_bytes).hexdigest()
     if frozen.get("schema") != 1 or _bindings(catalog_path, dataset) != frozen.get("bindings"):
         raise ValueError("freeze identity mismatch")
     catalog = load_project_catalog(catalog_path)
@@ -146,12 +148,13 @@ def formal(catalog_path: Path, dataset: Path, marker: Path, output: Path) -> Non
         or frozen.get("dataset_version") != manifest["version"]
         or frozen.get("coverage_shortfalls") != shortfalls
         or frozen.get("source_inventory") != inventory(catalog)
+        or catalog.sha256 != frozen["bindings"].get("catalog_file")
         or _bindings(catalog_path, dataset) != frozen["bindings"]
+        or _sha(marker) != run_id
     ):
         raise ValueError("freeze identity mismatch")
     if shortfalls:
         raise ValueError("formal TEST refused: insufficient required coverage")
-    run_id = _sha(marker)
     _claim(rows, run_id)
     execution = _authorize_claimed_execution(catalog, rows, run_id)
     report = evaluate(catalog, rows, execution=execution)
