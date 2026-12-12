@@ -183,7 +183,7 @@ Example synthetic judgment:
 }
 ```
 
-Invalid JSON, invalid fields, unknown or duplicate item IDs, filename/ID
+Held-out summaries require current prepared-item identities and run-bound schema 2 judgments. Aggregate output files must be disjoint from input and judgment directories. Invalid JSON, invalid fields, unknown or duplicate item IDs, filename/ID
 mismatches, or a nonmatching `run_id` make `summarize` fail closed; it does not
 skip the bad judgment. A historical schema 1 judgment may omit `run_id`, but any stale value fails the run. Drafts are unjudged and counted separately as `n_drafts`; unrelated files that
 do not end in `.json` are not read. Prepare reference-aligned items similarly,

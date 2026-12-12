@@ -89,7 +89,7 @@ For the first configured annotation session, pass
 to the runner and scorer. Historical schema 1 records remain readable by
 the scorer/runner and old schema 1 judgments by the summarizer. They are
 not automatically imported or overwritten by a new interface session.
-Single-run legacy listening requires a complete valid manifest satisfying the minimum letters; mixed runs and held-out summaries require schema 2 identity and paired targets where applicable. Current copied audio is checked against content fingerprints on access. Historical schema 1 pilot summary remains supported; no historical records are rewritten.
+Single-run legacy listening requires a complete valid manifest satisfying the minimum letters; mixed runs and held-out summaries require schema 2 identity and paired targets where applicable. Current copied audio is checked against content fingerprints on access. Historical schema 1 pilot summary remains supported; held-out summaries also require run-bound schema 2 judgments. No historical records are rewritten.
 
 The second configured session routes judgments by original run order.
 Summarize each separately, for example:
@@ -98,7 +98,7 @@ Summarize each separately, for example:
 .venv\Scripts\python.exe benchmarks\speech_reference\listen_cuts.py summarize --items-dir C:/private-evaluation/cuts-a --judgments-dir C:/private-evaluation/ui-state/session-2/run-1/judgments --label pilot --protocol-revision <revision> --out C:/private-evaluation/aggregate-a.json
 ```
 
-Repeat for cuts-b/run-2. Do not publish private mappings, words, timing marks,
+Repeat for cuts-b/run-2. Aggregate output files must be outside the input and judgment directories and distinct from one another. Do not publish private mappings, words, timing marks,
 paths or per-item results. Unknown responses are counted explicitly, and
 drafts are excluded from each metric. Optional human marks are selective
 diagnostic evidence, not millisecond accuracy qualification.

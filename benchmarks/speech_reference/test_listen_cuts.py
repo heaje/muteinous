@@ -505,6 +505,44 @@ class ListenCutsTests(unittest.TestCase):
                 self.assertNotIn(private, encoded)
             self.assertNotIn("run_id", encoded)
 
+    def test_summary_preserves_inputs_and_refuses_unbound_heldout_judgment(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            manifest, clips, hyp, annotations = fixture(root)
+            with contextlib.redirect_stdout(io.StringIO()):
+                prepared = listen_cuts.prepare(Namespace(
+                    manifest=manifest, clips_dir=clips, hypotheses=hyp,
+                    annotations=annotations, mode="asr", out=root / "items",
+                    seed=3, targets_per_clip=1, min_letters=3,
+                    head_ms=0, tail_ms=0, limit_clips=None,
+                ))
+            judgments = root / "judgments"
+            judgments.mkdir()
+            item_id = prepared["items"][0]["item_id"]
+            record = judgments / (item_id + ".json")
+            record.write_text(json.dumps({
+                "schema": 1, "item_id": item_id, "residue": "none",
+                "neighbor_damage": "no", "note": "", "judged_at": "now",
+            }), encoding="utf-8")
+            args = Namespace(
+                items_dir=root / "items", judgments_dir=judgments,
+                out=root / "summary.json", markdown=None,
+                label="held-out", protocol_revision="synthetic",
+            )
+            with self.assertRaisesRegex(ValueError, "schema 2 judgments"):
+                listen_cuts.summarize(args)
+            self.assertFalse(args.out.exists())
+            args.label = "pilot"
+            for protected in (root / "items" / "items.json", record):
+                args.out = protected
+                before = protected.read_bytes()
+                with self.assertRaisesRegex(ValueError, "disjoint"):
+                    listen_cuts.summarize(args)
+                self.assertEqual(protected.read_bytes(), before)
+            args.out = root / "summary.json"
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(listen_cuts.summarize(args)["n_judged"], 1)
+
     def test_summary_rejects_mismatched_judgment_run_id(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

@@ -470,6 +470,18 @@ def load_items(directory: Path) -> dict[str, Any]:
     ):
         raise ValueError("invalid listening items manifest")
     if data["schema"] == 2:
+        if (
+            type(data.get("seed")) is not int
+            or any(type(data.get(key)) is not int or data[key] < 0
+                   for key in ("head_ms", "tail_ms"))
+            or data.get("english_annotations") is not True
+        ):
+            raise ValueError("invalid listening preparation metadata")
+        metadata_id = data.get("run_metadata_id")
+        if metadata_id is not None and (
+            not isinstance(metadata_id, str) or not re.fullmatch(r"[0-9a-f]{64}", metadata_id)
+        ):
+            raise ValueError("invalid run metadata identity")
         for field in ("dataset_id", "hypotheses_id"):
             if not isinstance(data.get(field), str) or not re.fullmatch(
                 r"[0-9a-f]{64}", data[field]
@@ -608,8 +620,15 @@ def summarize(args: argparse.Namespace) -> dict[str, Any]:
     if not re.fullmatch(r"[A-Za-z0-9._+-]{1,64}", args.protocol_revision):
         raise ValueError("invalid protocol revision")
     output_paths = [args.out] + ([args.markdown] if args.markdown else [])
-    if any(_inside(path, _REPO_ROOT) for path in output_paths):
-        raise ValueError("aggregate outputs must resolve outside repository")
+    directory = getattr(args, "judgments_dir", None) or args.items_dir / "judgments"
+    if len({path.resolve() for path in output_paths}) != len(output_paths):
+        raise ValueError("aggregate outputs must be distinct")
+    if any(
+        _inside(path, protected) or _inside(protected, path)
+        for path in output_paths
+        for protected in (_REPO_ROOT, args.items_dir, directory)
+    ):
+        raise ValueError("aggregate outputs must be disjoint from the repository and inputs")
     items_file = _json(args.items_dir / "items.json")
     if items_file.get("schema") not in (1, 2) or items_file.get("mode") not in {
         "asr",
@@ -636,7 +655,6 @@ def summarize(args: argparse.Namespace) -> dict[str, Any]:
         by_id[item_id] = item
     judgments = {}
     drafts = 0
-    directory = getattr(args, "judgments_dir", None) or args.items_dir / "judgments"
     for path in directory.glob("*.json") if directory.exists() else ():
         judgment = _json(path)
         if not isinstance(judgment, dict):
@@ -649,6 +667,8 @@ def summarize(args: argparse.Namespace) -> dict[str, Any]:
             or path.stem != item_id
         ):
             raise ValueError("unknown or duplicate judgment id")
+        if args.label == "held-out" and judgment.get("schema") != 2:
+            raise ValueError("held-out summaries require run-bound schema 2 judgments")
         validate_judgment(judgment, by_id[item_id], run_id)
         if judgment.get("schema") == 2 and judgment["status"] == "draft":
             drafts += 1
