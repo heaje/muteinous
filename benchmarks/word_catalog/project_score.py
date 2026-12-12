@@ -218,14 +218,26 @@ def evaluate(
             r for r in rows if r["family"] == "T3"
             and r.get("source_kind", "synthetic") == source
         ]
-        words = [r for r in negatives if r["subtype"] != "benign-sentence"]
+        words = [r for r in negatives if r["subtype"] not in ("benign-sentence", "benign-paragraph")]
         sentences = [r for r in negatives if r["subtype"] == "benign-sentence"]
+        paragraphs = [r for r in negatives if r["subtype"] == "benign-paragraph"]
         traps = [r for r in words if r["subtype"] == "scunthorpe"]
+        sentence_tokens = sum(len(_content(r).split()) for r in sentences)
         source_results[source] = false_positive_gates(
             counts(words), sum(len(detections[r["id"]]) for r in sentences),
-            sum(len(_content(r).split()) for r in sentences), counts(traps),
+            sentence_tokens, counts(traps),
         )
         source_results[source]["sentence_rows"] = len(sentences)
+        if len(sentences) < 100 or sentence_tokens < 2000:
+            source_results[source]["sentences"]["status"] = "insufficient"
+        # Exposed development paragraphs can reveal useful candidate failures,
+        # but must not count as independent sentences or as innocent words.
+        paragraph_hits = sum(len(detections[r["id"]]) for r in paragraphs)
+        paragraph_tokens = sum(len(_content(r).split()) for r in paragraphs)
+        source_results[source]["development_paragraphs"] = {
+            "rows": len(paragraphs), "hits": paragraph_hits, "tokens": paragraph_tokens,
+            "rate_per_1000": 1000 * paragraph_hits / paragraph_tokens if paragraph_tokens else None,
+        }
         # Diagnostic only: contextual candidates still count against the retained G3 gate.
         source_results[source]["contextual_candidate_hits"] = sum(
             m.contextual for r in negatives for m in detections[r["id"]]

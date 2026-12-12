@@ -20,7 +20,7 @@
       "split": "regression",
       "text": "It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -31,7 +31,7 @@
       "split": "regression",
       "text": "However little known the feelings or views of such a man may be on his first entering a neighbourhood, this truth is so well fixed in the minds of the surrounding families, that he is considered as the rightful property of some one or other of their daughters.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -42,7 +42,7 @@
       "split": "regression",
       "text": "“My dear Mr. Bennet,” said his lady to him one day, “have you heard that Netherfield Park is let at last?”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -53,7 +53,7 @@
       "split": "regression",
       "text": "Mr. Bennet replied that he had not.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -64,7 +64,7 @@
       "split": "regression",
       "text": "“But it is,” returned she; “for Mrs. Long has just been here, and she told me all about it.”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -75,7 +75,7 @@
       "split": "regression",
       "text": "Mr. Bennet made no answer.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -86,7 +86,7 @@
       "split": "regression",
       "text": "“Do not you want to know who has taken it?” cried his wife impatiently.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -97,7 +97,7 @@
       "split": "regression",
       "text": "“You want to tell me, and I have no objection to hearing it.”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -108,7 +108,7 @@
       "split": "regression",
       "text": "This was invitation enough.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -119,7 +119,7 @@
       "split": "regression",
       "text": "“Why, my dear, you must know, Mrs. Long says that Netherfield is taken by a young man of large fortune from the north of England; that he came down on Monday in a chaise and four to see the place, and was so much delighted with it that he agreed with Mr. Morris immediately; that he is to take possession before Michaelmas, and some of his servants are to be in the house by the end of next week.”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -130,7 +130,7 @@
       "split": "regression",
       "text": "“What is his name?”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -141,7 +141,7 @@
       "split": "regression",
       "text": "“Bingley.”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -152,7 +152,7 @@
       "split": "regression",
       "text": "“Is he married or single?”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -163,7 +163,7 @@
       "split": "regression",
       "text": "“Oh! single, my dear, to be sure! A single man of large fortune; four or five thousand a year. What a fine thing for our girls!”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -174,7 +174,7 @@
       "split": "regression",
       "text": "“How so? how can it affect them?”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -185,7 +185,7 @@
       "split": "regression",
       "text": "“My dear Mr. Bennet,” replied his wife, “how can you be so tiresome! You must know that I am thinking of his marrying one of them.”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -196,7 +196,7 @@
       "split": "regression",
       "text": "“Is that his design in settling here?”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -207,7 +207,7 @@
       "split": "regression",
       "text": "“Design! nonsense, how can you talk so! But it is very likely that he may fall in love with one of them, and therefore you must visit him as soon as he comes.”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -218,7 +218,7 @@
       "split": "regression",
       "text": "“I see no occasion for that. You and the girls may go, or you may send them by themselves, which perhaps will be still better, for as you are as handsome as any of them, Mr. Bingley might like you the best of the party.”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -229,7 +229,7 @@
       "split": "regression",
       "text": "“My dear, you flatter me. I certainly have had my share of beauty, but I do not pretend to be anything extraordinary now. When a woman has five grown up daughters, she ought to give over thinking of her own beauty.”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -240,7 +240,7 @@
       "split": "regression",
       "text": "“In such cases, a woman has not often much beauty to think of.”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -251,7 +251,7 @@
       "split": "regression",
       "text": "“But, my dear, you must indeed go and see Mr. Bingley when he comes into the neighbourhood.”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -262,7 +262,7 @@
       "split": "regression",
       "text": "“It is more than I engage for, I assure you.”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -273,7 +273,7 @@
       "split": "regression",
       "text": "“But consider your daughters. Only think what an establishment it would be for one of them. Sir William and Lady Lucas are determined to go, merely on that account, for in general you know they visit no newcomers. Indeed you must go, for it will be impossible for us to visit him, if you do not.”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -284,7 +284,7 @@
       "split": "regression",
       "text": "“You are over scrupulous surely. I dare say Mr. Bingley will be very glad to see you; and I will send a few lines by you to assure him of my hearty consent to his marrying which ever he chooses of the girls; though I must throw in a good word for my little Lizzy.”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -295,7 +295,7 @@
       "split": "regression",
       "text": "“I desire you will do no such thing. Lizzy is not a bit better than the others; and I am sure she is not half so handsome as Jane, nor half so good humoured as Lydia. But you are always giving her the preference.”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -306,7 +306,7 @@
       "split": "regression",
       "text": "“Mr. Bennet, how can you abuse your own children in such a way? You take delight in vexing me. You have no compassion on my poor nerves.”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -317,7 +317,7 @@
       "split": "regression",
       "text": "“You mistake me, my dear. I have a high respect for your nerves. They are my old friends. I have heard you mention them with consideration these twenty years at least.”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -328,7 +328,7 @@
       "split": "regression",
       "text": "“Ah! you do not know what I suffer.”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -339,7 +339,7 @@
       "split": "regression",
       "text": "“But I hope you will get over it, and live to see many young men of four thousand a year come into the neighbourhood.”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -350,7 +350,7 @@
       "split": "regression",
       "text": "“It will be no use to us, if twenty such should come since you will not visit them.”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -361,7 +361,7 @@
       "split": "regression",
       "text": "“Depend upon it, my dear, that when there are twenty, I will visit them all.”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -372,7 +372,7 @@
       "split": "regression",
       "text": "Mr. Bennet was among the earliest of those who waited on Mr. Bingley. He had always intended to visit him, though to the last always assuring his wife that he should not go; and till the evening after the visit was paid, she had no knowledge of it. It was then disclosed in the following manner. Observing his second daughter employed in trimming a hat, he suddenly addressed her with:",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -383,7 +383,7 @@
       "split": "regression",
       "text": "“I hope Mr. Bingley will like it, Lizzy.”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -394,7 +394,7 @@
       "split": "regression",
       "text": "“We are not in a way to know what Mr. Bingley likes,” said her mother resentfully, “since we are not to visit.”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -405,7 +405,7 @@
       "split": "regression",
       "text": "“But you forget, mama,” said Elizabeth, “that we shall meet him at the assemblies, and that Mrs. Long has promised to introduce him.”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -416,7 +416,7 @@
       "split": "regression",
       "text": "“No more have I,” said Mr. Bennet; “and I am glad to find that you do not depend on her serving you.”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -427,7 +427,7 @@
       "split": "regression",
       "text": "Mrs. Bennet deigned not to make any reply; but unable to contain herself, began scolding one of her daughters.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -438,7 +438,7 @@
       "split": "regression",
       "text": "“Don’t keep coughing so, Kitty, for heaven’s sake! Have a little compassion on my nerves. You tear them to pieces.”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -449,7 +449,7 @@
       "split": "regression",
       "text": "“Kitty has no discretion in her coughs,” said her father; “she times them ill.”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -460,7 +460,7 @@
       "split": "regression",
       "text": "“I do not cough for my own amusement,” replied Kitty fretfully.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -471,7 +471,7 @@
       "split": "regression",
       "text": "“When is your next ball to be, Lizzy?”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -482,7 +482,7 @@
       "split": "regression",
       "text": "“Tomorrow fortnight.”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -493,7 +493,7 @@
       "split": "regression",
       "text": "“Aye, so it is,” cried her mother, “and Mrs. Long does not come back till the day before; so, it will be impossible for her to introduce him, for she will not know him herself.”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -504,7 +504,7 @@
       "split": "regression",
       "text": "“Then, my dear, you may have the advantage of your friend, and introduce Mr. Bingley to her.”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -515,7 +515,7 @@
       "split": "regression",
       "text": "“Impossible, Mr. Bennet, impossible, when I am not acquainted with him myself; how can you be so teasing?”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -526,7 +526,7 @@
       "split": "regression",
       "text": "“I honour your circumspection. A fortnight’s acquaintance is certainly very little. One cannot know what a man really is by the end of a fortnight. But if we do not venture, somebody else will; and after all, Mrs. Long and her nieces must stand their chance; and therefore, as she will think it an act of kindness, if you decline the office, I will take it on myself.”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -537,7 +537,7 @@
       "split": "regression",
       "text": "The girls stared at their father. Mrs. Bennet said only, “Nonsense, nonsense!”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -548,7 +548,7 @@
       "split": "regression",
       "text": "“What can be the meaning of that emphatic exclamation?” cried he. “Do you consider the forms of introduction, and the stress that is laid on them, as nonsense? I cannot quite agree with you there. What say you, Mary? for you are a young lady of deep reflection I know, and read great books, and make extracts.”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -559,7 +559,7 @@
       "split": "regression",
       "text": "Mary wished to say something very sensible, but knew not how.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -570,7 +570,7 @@
       "split": "regression",
       "text": "“While Mary is adjusting her ideas,” he continued, “let us return to Mr. Bingley.”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -581,7 +581,7 @@
       "split": "regression",
       "text": "“I am sick of Mr. Bingley,” cried his wife.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -592,7 +592,7 @@
       "split": "regression",
       "text": "“I am sorry to hear that; but why did not you tell me so before? If I had known as much this morning, I certainly would not have called on him. It is very unlucky; but as I have actually paid the visit, we cannot escape the acquaintance now.”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -603,7 +603,7 @@
       "split": "regression",
       "text": "The astonishment of the ladies was just what he wished; that of Mrs. Bennet perhaps surpassing the rest; though when the first tumult of joy was over, she began to declare that it was what she had expected all the while.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -614,7 +614,7 @@
       "split": "regression",
       "text": "“How good it was in you, my dear Mr. Bennet! But I knew I should persuade you at last. I was sure you loved your girls too well to neglect such an acquaintance. Well, how pleased I am! and it is such a good joke, too, that you should have gone this morning, and never said a word about it till now.”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -625,7 +625,7 @@
       "split": "regression",
       "text": "“Now, Kitty, you may cough as much as you choose,” said Mr. Bennet; and, as he spoke, he left the room, fatigued with the raptures of his wife.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -636,7 +636,7 @@
       "split": "regression",
       "text": "“What an excellent father you have, girls,” said she, when the door was shut. “I do not know how you will ever make him amends for his kindness; or me either, for that matter. At our time of life, it is not so pleasant, I can tell you, to be making new acquaintance every day; but for your sakes, we would do anything. Lydia, my love, though you are the youngest, I dare say Mr. Bingley will dance with you at the next ball.”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -647,7 +647,7 @@
       "split": "regression",
       "text": "“Oh!” said Lydia stoutly, “I am not afraid; for though I am the youngest, I’m the tallest.”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -658,7 +658,7 @@
       "split": "regression",
       "text": "The rest of the evening was spent in conjecturing how soon he would return Mr. Bennet’s visit, and determining when they should ask him to dinner.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -669,7 +669,7 @@
       "split": "regression",
       "text": "Not all that Mrs. Bennet, however, with the assistance of her five daughters, could ask on the subject was sufficient to draw from her husband any satisfactory description of Mr. Bingley. They attacked him in various ways; with barefaced questions, ingenious suppositions, and distant surmises; but he eluded the skill of them all; and they were at last obliged to accept the secondhand intelligence of their neighbour Lady Lucas. Her report was highly favourable. Sir William had been delighted with him. He was quite young, wonderfully handsome, extremely agreeable, and to crown the whole, he meant to be at the next assembly with a large party. Nothing could be more delightful! To be fond of dancing was a certain step towards falling in love; and very lively hopes of Mr. Bingley’s heart were entertained.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -680,7 +680,7 @@
       "split": "regression",
       "text": "“If I can but see one of my daughters happily settled at Netherfield,” said Mrs. Bennet to her husband, “and all the others equally well married, I shall have nothing to wish for.”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -691,7 +691,7 @@
       "split": "regression",
       "text": "In a few days Mr. Bingley returned Mr. Bennet’s visit, and sat about ten minutes with him in his library. He had entertained hopes of being admitted to a sight of the young ladies, of whose beauty he had heard much; but he saw only the father. The ladies were somewhat more fortunate, for they had the advantage of ascertaining from an upper window, that he wore a blue coat and rode a black horse.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -702,7 +702,7 @@
       "split": "regression",
       "text": "An invitation to dinner was soon afterwards dispatched; and already had Mrs. Bennet planned the courses that were to do credit to her housekeeping, when an answer arrived which deferred it all. Mr. Bingley was obliged to be in town the following day, and consequently unable to accept the honour of their invitation, etc. Mrs. Bennet was quite disconcerted. She could not imagine what business he could have in town so soon after his arrival in Hertfordshire; and she began to fear that he might be always flying about from one place to another, and never settled at Netherfield as he ought to be. Lady Lucas quieted her fears a little by starting the idea of his being gone to London only to get a large party for the ball; and a report soon followed that Mr. Bingley was to bring twelve ladies and seven gentlemen with him to the assembly. The girls grieved over such a number of ladies; but were comforted the day before the ball by hearing, that instead of twelve, he had brought only six with him from London, his five sisters and a cousin. And when the party entered the assembly room, it consisted of only five altogether; Mr. Bingley, his two sisters, the husband of the eldest, and another young man.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -713,7 +713,7 @@
       "split": "regression",
       "text": "Mr. Bingley was good looking and gentleman-like; he had a pleasant countenance, and easy, unaffected manners. His sisters were fine women, with an air of decided fashion. His brother-in-law, Mr. Hurst, merely looked the gentleman; but his friend Mr. Darcy soon drew the attention of the room by his fine, tall person, handsome features, noble mien; and the report which was in general circulation within five minutes after his entrance, of his having ten thousand a year. The gentlemen pronounced him to be a fine figure of a man, the ladies declared he was much handsomer than Mr. Bingley, and he was looked at with great admiration for about half the evening, till his manners gave a disgust which turned the tide of his popularity; for he was discovered to be proud, to be above his company, and above being pleased; and not all his large estate in Derbyshire could then save him from having a most forbidding, disagreeable countenance, and being unworthy to be compared with his friend.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -724,7 +724,7 @@
       "split": "regression",
       "text": "Mr. Bingley had soon made himself acquainted with all the principal people in the room; he was lively and unreserved, danced every dance, was angry that the ball closed so early, and talked of giving one himself at Netherfield. Such amiable qualities must speak for themselves. What a contrast between him and his friend! Mr. Darcy danced only once with Mrs. Hurst and once with Miss Bingley, declined being introduced to any other lady, and spent the rest of the evening in walking about the room, speaking occasionally to one of his own party. His character was decided. He was the proudest, most disagreeable man in the world, and everybody hoped that he would never come there again. Amongst the most violent against him was Mrs. Bennet, whose dislike of his general behaviour was sharpened into particular resentment by his having slighted one of her daughters.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -735,7 +735,7 @@
       "split": "regression",
       "text": "Elizabeth Bennet had been obliged, by the scarcity of gentlemen, to sit down for two dances; and during part of that time, Mr. Darcy had been standing near enough for her to overhear a conversation between him and Mr. Bingley, who came from the dance for a few minutes, to press his friend to join it.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -746,7 +746,7 @@
       "split": "regression",
       "text": "“I certainly shall not. You know how I detest it, unless I am particularly acquainted with my partner. At such an assembly as this, it would be insupportable. Your sisters are engaged, and there is not another woman in the room whom it would not be a punishment to me to stand up with.”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -757,7 +757,7 @@
       "split": "regression",
       "text": "“I would not be so fastidious as you are,” cried Bingley, “for a kingdom! Upon my honour, I never met with so many pleasant girls in my life, as I have this evening; and there are several of them you see uncommonly pretty.”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -768,7 +768,7 @@
       "split": "regression",
       "text": "“You are dancing with the only handsome girl in the room,” said Mr. Darcy, looking at the eldest Miss Bennet.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -779,7 +779,7 @@
       "split": "regression",
       "text": "“Oh! she is the most beautiful creature I ever beheld! But there is one of her sisters sitting down just behind you, who is very pretty, and I dare say, very agreeable. Do let me ask my partner to introduce you.”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -790,7 +790,7 @@
       "split": "regression",
       "text": "“Which do you mean?” and turning round, he looked for a moment at Elizabeth, till catching her eye, he withdrew his own and coldly said, “She is tolerable; but not handsome enough to tempt me; and I am in no humour at present to give consequence to young ladies who are slighted by other men. You had better return to your partner and enjoy her smiles, for you are wasting your time with me.”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -801,7 +801,7 @@
       "split": "regression",
       "text": "Mr. Bingley followed his advice. Mr. Darcy walked off; and Elizabeth remained with no very cordial feelings towards him. She told the story however with great spirit among her friends; for she had a lively, playful disposition, which delighted in anything ridiculous.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -812,7 +812,7 @@
       "split": "regression",
       "text": "The evening altogether passed off pleasantly to the whole family. Mrs. Bennet had seen her eldest daughter much admired by the Netherfield party. Mr. Bingley had danced with her twice, and she had been distinguished by his sisters. Jane was as much gratified by this, as her mother could be, though in a quieter way. Elizabeth felt Jane’s pleasure. Mary had heard herself mentioned to Miss Bingley as the most accomplished girl in the neighbourhood; and Catherine and Lydia had been fortunate enough to be never without partners, which was all that they had yet learnt to care for at a ball. They returned therefore in good spirits to Longbourn, the village where they lived, and of which they were the principal inhabitants. They found Mr. Bennet still up. With a book he was regardless of time; and on the present occasion he had a good deal of curiosity as to the event of an evening which had raised such splendid expectations. He had rather hoped that all his wife’s views on the stranger would be disappointed; but he soon found that he had a very different story to hear.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -823,7 +823,7 @@
       "split": "regression",
       "text": "“Oh! my dear Mr. Bennet,” as she entered the room, “we have had a most delightful evening, a most excellent ball. I wish you had been there. Jane was so admired, nothing could be like it. Everybody said how well she looked; and Mr. Bingley thought her quite beautiful, and danced with her twice. Only think of that, my dear; he actually danced with her twice; and she was the only creature in the room that he asked a second time. First of all, he asked Miss Lucas. I was so vexed to see him stand up with her; but, however, he did not admire her at all: indeed, nobody can, you know; and he seemed quite struck with Jane as she was going down the dance. So, he enquired who she was, and got introduced, and asked her for the two next. Then, the two third he danced with Miss King, and the two fourth with Maria Lucas, and the two fifth with Jane again, and the two sixth with Lizzy, and the Boulanger⁠—”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -834,7 +834,7 @@
       "split": "regression",
       "text": "“Oh! my dear,” continued Mrs. Bennet, “I am quite delighted with him. He is so excessively handsome! and his sisters are charming women. I never in my life saw anything more elegant than their dresses. I dare say the lace upon Mrs. Hurst’s gown⁠—”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -845,7 +845,7 @@
       "split": "regression",
       "text": "Here she was interrupted again. Mr. Bennet protested against any description of finery. She was therefore obliged to seek another branch of the subject, and related, with much bitterness of spirit and some exaggeration, the shocking rudeness of Mr. Darcy.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -856,7 +856,7 @@
       "split": "regression",
       "text": "“But I can assure you,” she added, “that Lizzy does not lose much by not suiting his fancy; for he is a most disagreeable, horrid man, not at all worth pleasing. So high and so conceited that there was no enduring him! He walked here, and he walked there, fancying himself so very great! Not handsome enough to dance with! I wish you had been there, my dear, to have given him one of your set downs. I quite detest the man.”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "evidence_kind": "public-domain-development",
       "source_id": "austen"
@@ -1131,7 +1131,7 @@
       "split": "regression",
       "text": "Dorothy lived in the midst of the great Kansas prairies, with Uncle Henry, who was a farmer, and Aunt Em, who was the farmer’s wife. Their house was small, for the lumber to build it had to be carried by wagon many miles. There were four walls, a floor and a roof, which made one room; and this room contained a rusty looking cookstove, a cupboard for the dishes, a table, three or four chairs, and the beds. Uncle Henry and Aunt Em had a big bed in one corner, and Dorothy a little bed in another corner. There was no garret at all, and no cellar⁠—except a small hole dug in the ground, called a cyclone cellar, where the family could go in case one of those great whirlwinds arose, mighty enough to crush any building in its path. It was reached by a trap door in the middle of the floor, from which a ladder led down into the small, dark hole.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "source_id": "baum",
       "evidence_kind": "public-domain-development"
@@ -1142,7 +1142,7 @@
       "split": "regression",
       "text": "When Dorothy stood in the doorway and looked around, she could see nothing but the great gray prairie on every side. Not a tree nor a house broke the broad sweep of flat country that reached to the edge of the sky in all directions. The sun had baked the plowed land into a gray mass, with little cracks running through it. Even the grass was not green, for the sun had burned the tops of the long blades until they were the same gray color to be seen everywhere. Once the house had been painted, but the sun blistered the paint and the rains washed it away, and now the house was as dull and gray as everything else.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "source_id": "baum",
       "evidence_kind": "public-domain-development"
@@ -1153,7 +1153,7 @@
       "split": "regression",
       "text": "When Aunt Em came there to live she was a young, pretty wife. The sun and wind had changed her, too. They had taken the sparkle from her eyes and left them a sober gray; they had taken the red from her cheeks and lips, and they were gray also. She was thin and gaunt, and never smiled now. When Dorothy, who was an orphan, first came to her, Aunt Em had been so startled by the child’s laughter that she would scream and press her hand upon her heart whenever Dorothy’s merry voice reached her ears; and she still looked at the little girl with wonder that she could find anything to laugh at.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "source_id": "baum",
       "evidence_kind": "public-domain-development"
@@ -1164,7 +1164,7 @@
       "split": "regression",
       "text": "Uncle Henry never laughed. He worked hard from morning till night and did not know what joy was. He was gray also, from his long beard to his rough boots, and he looked stern and solemn, and rarely spoke.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "source_id": "baum",
       "evidence_kind": "public-domain-development"
@@ -1175,7 +1175,7 @@
       "split": "regression",
       "text": "It was Toto that made Dorothy laugh, and saved her from growing as gray as her other surroundings. Toto was not gray; he was a little black dog, with long silky hair and small black eyes that twinkled merrily on either side of his funny, wee nose. Toto played all day long, and Dorothy played with him, and loved him dearly.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "source_id": "baum",
       "evidence_kind": "public-domain-development"
@@ -1186,7 +1186,7 @@
       "split": "regression",
       "text": "Today, however, they were not playing. Uncle Henry sat upon the doorstep and looked anxiously at the sky, which was even grayer than usual. Dorothy stood in the door with Toto in her arms, and looked at the sky too. Aunt Em was washing the dishes.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "source_id": "baum",
       "evidence_kind": "public-domain-development"
@@ -1197,7 +1197,7 @@
       "split": "regression",
       "text": "From the far north they heard a low wail of the wind, and Uncle Henry and Dorothy could see where the long grass bowed in waves before the coming storm. There now came a sharp whistling in the air from the south, and as they turned their eyes that way they saw ripples in the grass coming from that direction also.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "source_id": "baum",
       "evidence_kind": "public-domain-development"
@@ -1208,7 +1208,7 @@
       "split": "regression",
       "text": "Suddenly Uncle Henry stood up.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "source_id": "baum",
       "evidence_kind": "public-domain-development"
@@ -1219,7 +1219,7 @@
       "split": "regression",
       "text": "“There’s a cyclone coming, Em,” he called to his wife. “I’ll go look after the stock.” Then he ran toward the sheds where the cows and horses were kept.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "source_id": "baum",
       "evidence_kind": "public-domain-development"
@@ -1230,7 +1230,7 @@
       "split": "regression",
       "text": "Aunt Em dropped her work and came to the door. One glance told her of the danger close at hand.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "source_id": "baum",
       "evidence_kind": "public-domain-development"
@@ -1241,7 +1241,7 @@
       "split": "regression",
       "text": "“Quick, Dorothy!” she screamed. “Run for the cellar!”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "source_id": "baum",
       "evidence_kind": "public-domain-development"
@@ -1252,7 +1252,7 @@
       "split": "regression",
       "text": "Toto jumped out of Dorothy’s arms and hid under the bed, and the girl started to get him. Aunt Em, badly frightened, threw open the trap door in the floor and climbed down the ladder into the small, dark hole. Dorothy caught Toto at last and started to follow her aunt. When she was halfway across the room there came a great shriek from the wind, and the house shook so hard that she lost her footing and sat down suddenly upon the floor.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "source_id": "baum",
       "evidence_kind": "public-domain-development"
@@ -1263,7 +1263,7 @@
       "split": "regression",
       "text": "Then a strange thing happened.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "source_id": "baum",
       "evidence_kind": "public-domain-development"
@@ -1274,7 +1274,7 @@
       "split": "regression",
       "text": "The house whirled around two or three times and rose slowly through the air. Dorothy felt as if she were going up in a balloon.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "source_id": "baum",
       "evidence_kind": "public-domain-development"
@@ -1285,7 +1285,7 @@
       "split": "regression",
       "text": "The north and south winds met where the house stood, and made it the exact center of the cyclone. In the middle of a cyclone the air is generally still, but the great pressure of the wind on every side of the house raised it up higher and higher, until it was at the very top of the cyclone; and there it remained and was carried miles and miles away as easily as you could carry a feather.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "source_id": "baum",
       "evidence_kind": "public-domain-development"
@@ -1296,7 +1296,7 @@
       "split": "regression",
       "text": "It was very dark, and the wind howled horribly around her, but Dorothy found she was riding quite easily. After the first few whirls around, and one other time when the house tipped badly, she felt as if she were being rocked gently, like a baby in a cradle.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "source_id": "baum",
       "evidence_kind": "public-domain-development"
@@ -1307,7 +1307,7 @@
       "split": "regression",
       "text": "Toto did not like it. He ran about the room, now here, now there, barking loudly; but Dorothy sat quite still on the floor and waited to see what would happen.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "source_id": "baum",
       "evidence_kind": "public-domain-development"
@@ -1318,7 +1318,7 @@
       "split": "regression",
       "text": "Once Toto got too near the open trap door, and fell in; and at first the little girl thought she had lost him. But soon she saw one of his ears sticking up through the hole, for the strong pressure of the air was keeping him up so that he could not fall. She crept to the hole, caught Toto by the ear, and dragged him into the room again, afterward closing the trap door so that no more accidents could happen.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "source_id": "baum",
       "evidence_kind": "public-domain-development"
@@ -1329,7 +1329,7 @@
       "split": "regression",
       "text": "Hour after hour passed away, and slowly Dorothy got over her fright; but she felt quite lonely, and the wind shrieked so loudly all about her that she nearly became deaf. At first she had wondered if she would be dashed to pieces when the house fell again; but as the hours passed and nothing terrible happened, she stopped worrying and resolved to wait calmly and see what the future would bring. At last she crawled over the swaying floor to her bed, and lay down upon it; and Toto followed and lay down beside her.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "source_id": "baum",
       "evidence_kind": "public-domain-development"
@@ -1340,7 +1340,7 @@
       "split": "regression",
       "text": "In spite of the swaying of the house and the wailing of the wind, Dorothy soon closed her eyes and fell fast asleep.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "source_id": "baum",
       "evidence_kind": "public-domain-development"
@@ -1450,7 +1450,7 @@
       "split": "regression",
       "text": "Mrs. Rachel Lynde lived just where the Avonlea main road dipped down into a little hollow, fringed with alders and ladies’ eardrops and traversed by a brook that had its source away back in the woods of the old Cuthbert place; it was reputed to be an intricate, headlong brook in its earlier course through those woods, with dark secrets of pool and cascade; but by the time it reached Lynde’s Hollow it was a quiet, well-conducted little stream, for not even a brook could run past Mrs. Rachel Lynde’s door without due regard for decency and decorum; it probably was conscious that Mrs. Rachel was sitting at her window, keeping a sharp eye on everything that passed, from brooks and children up, and that if she noticed anything odd or out of place she would never rest until she had ferreted out the whys and wherefores thereof.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "source_id": "montgomery",
       "evidence_kind": "public-domain-development"
@@ -1461,7 +1461,7 @@
       "split": "regression",
       "text": "There are plenty of people, in Avonlea and out of it, who can attend closely to their neighbours’ business by dint of neglecting their own; but Mrs. Rachel Lynde was one of those capable creatures who can manage their own concerns and those of other folks into the bargain. She was a notable housewife; her work was always done and well done; she “ran” the Sewing Circle, helped run the Sunday-school, and was the strongest prop of the Church Aid Society and Foreign Missions Auxiliary. Yet with all this Mrs. Rachel found abundant time to sit for hours at her kitchen window, knitting “cotton warp” quilts⁠—she had knitted sixteen of them, as Avonlea housekeepers were wont to tell in awed voices⁠—and keeping a sharp eye on the main road that crossed the hollow and wound up the steep red hill beyond. Since Avonlea occupied a little triangular peninsula jutting out into the Gulf of St. Lawrence, with water on two sides of it, anybody who went out of it or into it had to pass over that hill road and so run the unseen gauntlet of Mrs. Rachel’s all-seeing eye.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "source_id": "montgomery",
       "evidence_kind": "public-domain-development"
@@ -1472,7 +1472,7 @@
       "split": "regression",
       "text": "She was sitting there one afternoon in early June. The sun was coming in at the window warm and bright; the orchard on the slope below the house was in a bridal flush of pinky-white bloom, hummed over by a myriad of bees. Thomas Lynde⁠—a meek little man whom Avonlea people called “Rachel Lynde’s husband”⁠—was sowing his late turnip seed on the hill field beyond the barn; and Matthew Cuthbert ought to have been sowing his on the big red brook field away over by Green Gables. Mrs. Rachel knew that he ought because she had heard him tell Peter Morrison the evening before in William J. Blair’s store over at Carmody that he meant to sow his turnip seed the next afternoon. Peter had asked him, of course, for Matthew Cuthbert had never been known to volunteer information about anything in his whole life.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "source_id": "montgomery",
       "evidence_kind": "public-domain-development"
@@ -1483,7 +1483,7 @@
       "split": "regression",
       "text": "And yet here was Matthew Cuthbert, at half-past three on the afternoon of a busy day, placidly driving over the hollow and up the hill; moreover, he wore a white collar and his best suit of clothes, which was plain proof that he was going out of Avonlea; and he had the buggy and the sorrel mare, which betokened that he was going a considerable distance. Now, where was Matthew Cuthbert going and why was he going there?",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "source_id": "montgomery",
       "evidence_kind": "public-domain-development"
@@ -1494,7 +1494,7 @@
       "split": "regression",
       "text": "Had it been any other man in Avonlea Mrs. Rachel, deftly putting this and that together, might have given a pretty good guess as to both questions. But Matthew so rarely went from home that it must be something pressing and unusual which was taking him; he was the shyest man alive and hated to have to go among strangers or to any place where he might have to talk. Matthew, dressed up with a white collar and driving in a buggy, was something that didn’t happen often. Mrs. Rachel, ponder as she might, could make nothing of it and her afternoon’s enjoyment was spoiled.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "source_id": "montgomery",
       "evidence_kind": "public-domain-development"
@@ -1505,7 +1505,7 @@
       "split": "regression",
       "text": "“I’ll just step over to Green Gables after tea and find out from Marilla where he’s gone and why,” the worthy woman finally concluded. “He doesn’t generally go to town this time of year and he never visits; if he’d run out of turnip seed he wouldn’t dress up and take the buggy to go for more; he wasn’t driving fast enough to be going for a doctor. Yet something must have happened since last night to start him off. I’m clean puzzled, that’s what, and I won’t know a minute’s peace of mind or conscience until I know what has taken Matthew Cuthbert out of Avonlea today.”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "source_id": "montgomery",
       "evidence_kind": "public-domain-development"
@@ -1516,7 +1516,7 @@
       "split": "regression",
       "text": "Accordingly after tea Mrs. Rachel set out; she had not far to go; the big, rambling, orchard-embowered house where the Cuthberts lived was a scant quarter of a mile up the road from Lynde’s Hollow. To be sure, the long lane made it a good deal further. Matthew Cuthbert’s father, as shy and silent as his son after him, had got as far away as he possibly could from his fellow men without actually retreating into the woods when he founded his homestead. Green Gables was built at the furthest edge of his cleared land and there it was to this day, barely visible from the main road along which all the other Avonlea houses were so sociably situated. Mrs. Rachel Lynde did not call living in such a place living at all.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "source_id": "montgomery",
       "evidence_kind": "public-domain-development"
@@ -1527,7 +1527,7 @@
       "split": "regression",
       "text": "With this Mrs. Rachel stepped out of the lane into the backyard of Green Gables. Very green and neat and precise was that yard, set about on one side with great patriarchal willows and on the other with prim Lombardies. Not a stray stick nor stone was to be seen, for Mrs. Rachel would have seen it if there had been. Privately she was of the opinion that Marilla Cuthbert swept that yard over as often as she swept her house. One could have eaten a meal off the ground without overbrimming the proverbial peck of dirt.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "source_id": "montgomery",
       "evidence_kind": "public-domain-development"
@@ -1538,7 +1538,7 @@
       "split": "regression",
       "text": "Mrs. Rachel rapped smartly at the kitchen door and stepped in when bidden to do so. The kitchen at Green Gables was a cheerful apartment⁠—or would have been cheerful if it had not been so painfully clean as to give it something of the appearance of an unused parlour. Its windows looked east and west; through the west one, looking out on the back yard, came a flood of mellow June sunlight; but the east one, whence you got a glimpse of the bloom white cherry trees in the left orchard and nodding, slender birches down in the hollow by the brook, was greened over by a tangle of vines. Here sat Marilla Cuthbert, when she sat at all, always slightly distrustful of sunshine, which seemed to her too dancing and irresponsible a thing for a world which was meant to be taken seriously; and here she sat now, knitting, and the table behind her was laid for supper.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "source_id": "montgomery",
       "evidence_kind": "public-domain-development"
@@ -1549,7 +1549,7 @@
       "split": "regression",
       "text": "Mrs. Rachel, before she had fairly closed the door, had taken mental note of everything that was on that table. There were three plates laid, so that Marilla must be expecting someone home with Matthew to tea; but the dishes were everyday dishes and there was only crab-apple preserves and one kind of cake, so that the expected company could not be any particular company. Yet what of Matthew’s white collar and the sorrel mare? Mrs. Rachel was getting fairly dizzy with this unusual mystery about quiet, unmysterious Green Gables.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "source_id": "montgomery",
       "evidence_kind": "public-domain-development"
@@ -1560,7 +1560,7 @@
       "split": "regression",
       "text": "“Good evening, Rachel,” Marilla said briskly. “This is a real fine evening, isn’t it? Won’t you sit down? How are all your folks?”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "source_id": "montgomery",
       "evidence_kind": "public-domain-development"
@@ -1571,7 +1571,7 @@
       "split": "regression",
       "text": "Something that for lack of any other name might be called friendship existed and always had existed between Marilla Cuthbert and Mrs. Rachel, in spite of⁠—or perhaps because of⁠—their dissimilarity.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "source_id": "montgomery",
       "evidence_kind": "public-domain-development"
@@ -1582,7 +1582,7 @@
       "split": "regression",
       "text": "Marilla was a tall, thin woman, with angles and without curves; her dark hair showed some gray streaks and was always twisted up in a hard little knot behind with two wire hairpins stuck aggressively through it. She looked like a woman of narrow experience and rigid conscience, which she was; but there was a saving something about her mouth which, if it had been ever so slightly developed, might have been considered indicative of a sense of humour.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "source_id": "montgomery",
       "evidence_kind": "public-domain-development"
@@ -1593,7 +1593,7 @@
       "split": "regression",
       "text": "“We’re all pretty well,” said Mrs. Rachel. “I was kind of afraid you weren’t, though, when I saw Matthew starting off today. I thought maybe he was going to the doctor’s.”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "source_id": "montgomery",
       "evidence_kind": "public-domain-development"
@@ -1604,7 +1604,7 @@
       "split": "regression",
       "text": "Marilla’s lips twitched understandingly. She had expected Mrs. Rachel up; she had known that the sight of Matthew jaunting off so unaccountably would be too much for her neighbour’s curiosity.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "source_id": "montgomery",
       "evidence_kind": "public-domain-development"
@@ -1615,7 +1615,7 @@
       "split": "regression",
       "text": "“Oh, no, I’m quite well although I had a bad headache yesterday,” she said. “Matthew went to Bright River. We’re getting a little boy from an orphan asylum in Nova Scotia and he’s coming on the train tonight.”",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "source_id": "montgomery",
       "evidence_kind": "public-domain-development"
@@ -1626,7 +1626,7 @@
       "split": "regression",
       "text": "“Are you in earnest, Marilla?” she demanded when voice returned to her.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "source_id": "montgomery",
       "evidence_kind": "public-domain-development"
@@ -1637,7 +1637,7 @@
       "split": "regression",
       "text": "“Yes, of course,” said Marilla, as if getting boys from orphan asylums in Nova Scotia were part of the usual spring work on any well-regulated Avonlea farm instead of being an unheard of innovation.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "source_id": "montgomery",
       "evidence_kind": "public-domain-development"
@@ -1648,7 +1648,7 @@
       "split": "regression",
       "text": "“What on earth put such a notion into your head?” she demanded disapprovingly.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "source_id": "montgomery",
       "evidence_kind": "public-domain-development"
@@ -1659,7 +1659,7 @@
       "split": "regression",
       "text": "This had been done without her advice being asked, and must perforce be disapproved.",
       "expected": "no-match",
-      "subtype": "benign-sentence",
+      "subtype": "benign-paragraph",
       "source_kind": "public-domain",
       "source_id": "montgomery",
       "evidence_kind": "public-domain-development"

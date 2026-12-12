@@ -39,3 +39,5 @@ Latest development audit: required CI 48931301891 passed at d4111ce2cb479e8bd3c5
 0.6.0 exact-head CI 48931741540 and diagnostic 48931759801 passed (29 focused tests); variant 263/328, phrase target regression 50/69, other gates incomplete. Next patch repairs the single-word evidence target, adds scoped preset/variant reports and validates distinct regional lexical samples and required negative/phrase coverage. No formal TEST or rights clearance. Exact-head validation required.
 
 0.6.2 adds 12 individually researched South African forms to existing IDs, an inventory key, and tests of scoped matching and actual holdout preflight. Do not equate historical dictionary attestation or variant count with independent regional qualification. No new gate thresholds, no independent TEST.
+
+0.6.1 CI 48932930265 passed; diagnostic 48932952799 passed 33 tests and restored exact targets to 51/69; no qualification. Corrected public-domain paragraph subtype and scoring so actual sentence gate reports insufficient, paragraph observations separate. Required CI and diagnostic at final head remain needed.

@@ -32,6 +32,20 @@ class ProjectRunnerTests(unittest.TestCase):
         self.assertEqual(result["G3"]["public-domain"]["words"]["status"], "insufficient")
         self.assertFalse(result["qualified_for_recommendation"])
 
+    def test_development_paragraphs_are_not_qualified_sentences_or_words(self):
+        catalog = load_project_catalog(DEFAULT_CATALOG)
+        rows = [{
+            "id": "paragraph", "family": "T3", "text": "A garden path. A quiet house.",
+            "expected": "no-match", "source_kind": "public-domain", "subtype": "benign-paragraph",
+        }]
+        report = evaluate(catalog, rows)["G3"]["public-domain"]
+        self.assertEqual(report["sentence_rows"], 0)
+        self.assertEqual(report["words"]["n"], 0)
+        self.assertEqual(report["sentences"]["status"], "insufficient")
+        self.assertEqual(report["development_paragraphs"], {
+            "rows": 1, "hits": 0, "tokens": 6, "rate_per_1000": 0.0,
+        })
+
     def test_region_reports_include_benign_negatives_and_small_cells(self):
         catalog = load_project_catalog(DEFAULT_CATALOG)
         rows = [

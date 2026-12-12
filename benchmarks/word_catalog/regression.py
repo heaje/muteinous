@@ -30,6 +30,7 @@ def load_public_domain_development() -> list[dict[str, Any]]:
     if not rows or len({row["id"] for row in rows}) != len(rows) or any(
         row["split"] != "regression" or row["family"] != "T3"
         or row["source_kind"] != "public-domain" or row["expected"] != "no-match"
+        or row["subtype"] not in ("benign-paragraph", "scunthorpe", "name", "compound")
         for row in rows
     ):
         raise ValueError("invalid public-domain development corpus")
