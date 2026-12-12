@@ -54,6 +54,20 @@ class ProjectRunnerTests(unittest.TestCase):
         cell = result["regional_category_tier_cells"]["uk-ie"]["profanity-mild:moderate"]
         self.assertEqual((cell["hits"], cell["n"], cell["rate"]), (1, 1, None))
 
+    def test_partial_negative_span_is_not_a_correct_rejection(self):
+        catalog = load_project_catalog(DEFAULT_CATALOG)
+        rows = [{
+            "id": "partial", "family": "T1", "text": "damn warm", "span": [0, 9],
+            "expected": "no-match", "expected_presets": [],
+            "region_labels_complete": True, "objectionable_in_regions": [],
+            "distinctive_regions": [], "core_applicable": False,
+        }]
+        result = evaluate(catalog, rows)
+        self.assertEqual(result["decoys"]["hits"], 1)
+        self.assertEqual(result["core_activation"]["correct"], 0)
+        self.assertEqual(result["activation"]["us"]["correct"], 0)
+        self.assertEqual(result["presets"]["strict"]["correct"], 0)
+
     def test_phrase_word_target_independent_of_full_evidence_span(self):
         catalog = load_project_catalog(DEFAULT_CATALOG)
         rows = [{

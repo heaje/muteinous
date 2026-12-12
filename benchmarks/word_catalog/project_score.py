@@ -35,6 +35,16 @@ def _cover(matches: list, row: dict[str, Any]) -> list:
     return [m for m in matches if m.start <= span[0] and m.end >= span[1]]
 
 
+def _overlap(matches: list, row: dict[str, Any]) -> list:
+    """A negative span must not receive even a partial candidate."""
+    a, b = row.get("span") or (0, len(_content(row)))
+    return [m for m in matches if m.start < b and a < m.end]
+
+
+def _lexical_prediction(matches: list, row: dict[str, Any], expected: bool) -> bool:
+    return bool((_cover if expected else _overlap)(matches, row))
+
+
 def _summary(hits: int, total: int) -> dict[str, Any]:
     return {
         "hits": hits, "n": total,
@@ -107,7 +117,8 @@ def evaluate(
     for row in rows:
         matches = all_strict.find(_content(row))
         detections[row["id"]] = (
-            matches if row["family"] in ("T3", "T5") else _cover(matches, row)
+            matches if row["family"] in ("T3", "T5") else
+            (_overlap(matches, row) if row["expected"] == "no-match" else _cover(matches, row))
         )
 
     t1 = [r for r in rows if r["family"] == "T1" and r["expected"] == "match"]
@@ -139,7 +150,7 @@ def evaluate(
     core_matcher = configurations[frozenset(), "strict"]
     core_activation = {
         "correct": sum(
-            bool(_cover(core_matcher.find(_content(r)), r)) == r["core_applicable"]
+            _lexical_prediction(core_matcher.find(_content(r)), r, r["core_applicable"]) == r["core_applicable"]
             for r in core_cases
         ),
         "n": len(core_cases),
@@ -169,7 +180,7 @@ def evaluate(
         ]
         activation[region] = {
             "correct": sum(
-                bool(_cover(matcher.find(_content(r)), r))
+                _lexical_prediction(matcher.find(_content(r)), r, region in r.get("objectionable_in_regions", []))
                 == (region in r.get("objectionable_in_regions", []))
                 for r in applicable
             ),
@@ -251,7 +262,7 @@ def evaluate(
         labelled = [r for r in rows if r["family"] == "T1" and r.get("expected_presets") is not None]
         preset_results[preset] = {
             "correct": sum(
-                bool(_cover(matcher.find(_content(r)), r))
+                _lexical_prediction(matcher.find(_content(r)), r, preset in r["expected_presets"])
                 == (preset in r["expected_presets"])
                 for r in labelled
             ),
