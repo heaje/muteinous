@@ -347,7 +347,9 @@ class ProjectCatalogTests(unittest.TestCase):
             self.assertEqual([m.entry_id for m in hits], ["e0295"])
             self.assertTrue(hits[0].contextual)
         for text in ("A shaft of light crossed the floor.", "The mechanic replaced the shaft."):
-            self.assertTrue(all(m.contextual for m in core.find(text)))
+            hits = core.find(text)
+            self.assertTrue(hits)
+            self.assertTrue(all(m.contextual for m in hits))
         self.assertFalse(core.find("crankshaft"))
         for text in ("chuff", "chuffs"):
             hits = uk.find(text)

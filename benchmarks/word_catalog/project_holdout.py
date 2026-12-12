@@ -31,6 +31,28 @@ def _span(value: Any, text: str) -> bool:
     )
 
 
+def _validate_phrase_targets(row: dict[str, Any]) -> None:
+    expected = row["expected"]
+    text = row["text"]
+    evidence = row.get("span") or [0, len(text)]
+    if not isinstance(expected, dict) or not isinstance(expected.get("additional_targets"), list):
+        raise ValueError("phrase requires complete target-set annotation")
+    targets = [expected, *expected["additional_targets"]]
+    seen: set[tuple[int, int]] = set()
+    for target in targets:
+        if (
+            not isinstance(target, dict) or target.get("target") not in ("word", "phrase")
+            or not _span(target.get("target_span"), text)
+        ):
+            raise ValueError("invalid phrase target")
+        start, end = target["target_span"]
+        if not evidence[0] <= start < end <= evidence[1]:
+            raise ValueError("phrase target outside evidence")
+        if (start, end) in seen:
+            raise ValueError("duplicate phrase target span")
+        seen.add((start, end))
+
+
 def _lexical_form(row: dict[str, Any]) -> str:
     """Normalized target identity, independent of its surrounding sentence."""
     text = row["text"]
@@ -159,12 +181,7 @@ def load_holdout(directory: Path) -> tuple[dict[str, Any], list[dict[str, Any]],
             if family == "T4" and expected not in ("contextual", "unconditional"):
                 raise ValueError("invalid contextual label")
             if family == "T5":
-                if not isinstance(expected, dict) or expected.get("target") not in ("word", "phrase") or not _span(expected.get("target_span"), text):
-                    raise ValueError("invalid phrase target")
-                evidence = row.get("span") or [0, len(text)]
-                target = expected["target_span"]
-                if not evidence[0] <= target[0] < target[1] <= evidence[1]:
-                    raise ValueError("phrase target outside evidence")
+                _validate_phrase_targets(row)
             if family == "T3":
                 if expected != "no-match" or row["subtype"] not in (
                     "scunthorpe", "name", "compound", "benign-sentence"
@@ -229,6 +246,8 @@ def load_holdout(directory: Path) -> tuple[dict[str, Any], list[dict[str, Any]],
     for target in ("word", "phrase"):
         if not any(r["family"] == "T5" and r["expected"]["target"] == target for r in rows):
             shortfalls.append(f"T5 {target} target absent")
+    if not any(r["family"] == "T5" and r["expected"]["additional_targets"] for r in rows):
+        shortfalls.append("T5 multiple distinct targets absent")
     if not any(r["family"] == "T8" for r in rows):
         shortfalls.append("T8 absent")
     for region in sorted(REGIONS):

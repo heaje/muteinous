@@ -75,3 +75,6 @@ Latest measured revision `c1cf2406a614cc7e16071726efde06dd20a97392` (0.6.5-draft
 
 
 0.6.12 development checkpoint: 294 entries, 1,141 forms, 118 reference records, six retired variant IDs; nine individually researched ambiguous/inflected/phrase forms, two new entries. Prior cleanup exact-head CI 48999070784 passed all jobs; prior diagnostic 48998658772 finished, gap counts 168/79/27/16/11/16 (coverage/severity/uncertain/negative/routing/target). Pinned source checked for new forms; no overlaps added, Python raw-byte audit still not run. New focused test and development-only diagnostic; exact new-head checks pending. See development guide. No independent review or TEST, no adoption. Keep PR draft.
+
+
+F2a follow-up: formal T5 now requires complete target-set annotations, including multi-target coverage, while preserving the historical primary target statistic. New aggregate diagnostics distinguish missing/extra targets and unexpected contextual targets; manual G7 review required. Controlled tests only, no formal TEST. Exact-head CI/diagnostic pending; keep temporary diagnostic workflow only until measured evidence retrieved.

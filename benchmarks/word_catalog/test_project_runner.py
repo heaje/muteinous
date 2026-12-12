@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from project_catalog import load_project_catalog
 from project_evaluate import DEFAULT_CATALOG, _claim, _sha, formal, freeze
-from project_holdout import load_holdout, _lexical_form, _validate_scope_presets
+from project_holdout import load_holdout, _lexical_form, _validate_scope_presets, _validate_phrase_targets
 from project_score import _authorize_claimed_execution, evaluate
 
 
@@ -122,6 +122,7 @@ class ProjectRunnerTests(unittest.TestCase):
             self.assertIn("regional ca cross-region negative absent", shortfalls)
             self.assertIn("T5 word target absent", shortfalls)
             self.assertIn("T5 phrase target absent", shortfalls)
+            self.assertIn("T5 multiple distinct targets absent", shortfalls)
             self.assertIn("T2 benign controls absent", shortfalls)
             (path / "cases.json").write_text(json.dumps([base, other]), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "duplicate distinctive"):
@@ -165,6 +166,42 @@ class ProjectRunnerTests(unittest.TestCase):
         self.assertEqual(result["phrase_targets"]["correct"], 1)
         self.assertEqual(result["phrase_targets"]["evidence_covered"], 0)
         self.assertEqual(result["phrase_targets"]["by_target"]["word"]["n"], 1)
+
+    def test_complete_phrase_target_sets_report_missing_and_extra_targets(self):
+        catalog = load_project_catalog(DEFAULT_CATALOG)
+        base = {
+            "id": "both", "family": "T5", "text": "what the fuck, damn",
+            "span": [0, 13], "expected": {"target": "phrase", "target_span": [0, 13],
+                "additional_targets": [{"target": "word", "target_span": [9, 13]}]},
+        }
+        extra = dict(base, id="extra", expected=dict(base["expected"], additional_targets=[]))
+        missing = dict(base, id="missing", expected=dict(base["expected"],
+            additional_targets=[{"target": "word", "target_span": [9, 13]},
+                                {"target": "word", "target_span": [0, 4]}]))
+        legacy = dict(base, id="legacy", expected={"target": "phrase", "target_span": [0, 13]})
+        for row in (base, extra, missing):
+            _validate_phrase_targets(row)
+        report = evaluate(catalog, [base, extra, missing, legacy])["phrase_targets"]
+        self.assertEqual(report["correct"], 4)  # historical primary-target metric
+        self.assertEqual(report["complete_sets"], {
+            "n": 3, "exact": 1, "missing": 1, "unexpected": 1,
+            "unexpected_contextual": 0, "multi_target_rows": 2,
+        })
+        # The extra contextual target is not a final censor/keep decision.
+        ambiguous = {"id": "ambiguous", "family": "T5", "text": "bloody hell",
+                     "expected": {"target": "word", "target_span": [0, 6],
+                                  "additional_targets": []}}
+        report = evaluate(catalog, [ambiguous])["phrase_targets"]["complete_sets"]
+        self.assertEqual(report["unexpected_contextual"], 1)
+        for targets, message in (
+            ([{"target": "word", "target_span": [0, 13]}], "duplicate phrase"),
+            ([{"target": "word", "target_span": [14, 18]}], "outside evidence"),
+        ):
+            with self.assertRaisesRegex(ValueError, message):
+                _validate_phrase_targets(dict(base, expected=dict(base["expected"],
+                    additional_targets=targets)))
+        with self.assertRaisesRegex(ValueError, "complete target-set annotation"):
+            _validate_phrase_targets(legacy)
 
     def test_test_rows_cannot_be_scored_directly(self):
         catalog = load_project_catalog(DEFAULT_CATALOG)

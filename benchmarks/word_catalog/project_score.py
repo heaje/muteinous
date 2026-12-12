@@ -280,6 +280,8 @@ def evaluate(
         r for r in t2 if r.get("base_id") in detections and detections[r["base_id"]]
     ]
     phrase_hits = evidence_hits = 0
+    target_sets = {"n": 0, "exact": 0, "missing": 0, "unexpected": 0,
+                   "unexpected_contextual": 0, "multi_target_rows": 0}
     for row in t5:
         span = row["expected"]["target_span"]
         evidence_hits += bool(_cover(detections[row["id"]], row))
@@ -287,6 +289,25 @@ def evaluate(
         phrase_hits += any(
             [m.target_start, m.target_end] == span for m in detections[row["id"]]
         )
+        # Old exposed rows annotate only the primary target. They are not
+        # evidence of a complete target set. Preserve their original metric.
+        if "additional_targets" in row["expected"]:
+            expected_spans = {tuple(span), *(
+                tuple(t["target_span"]) for t in row["expected"]["additional_targets"]
+            )}
+            a, b = row.get("span") or (0, len(_content(row)))
+            observed = {
+                (m.target_start, m.target_end): m for m in detections[row["id"]]
+                if m.target_start < b and a < m.target_end
+            }
+            missing = expected_spans - observed.keys()
+            unexpected = observed.keys() - expected_spans
+            target_sets["n"] += 1
+            target_sets["exact"] += not missing and not unexpected
+            target_sets["missing"] += len(missing)
+            target_sets["unexpected"] += len(unexpected)
+            target_sets["unexpected_contextual"] += sum(observed[s].contextual for s in unexpected)
+            target_sets["multi_target_rows"] += len(expected_spans) > 1
     phrase_by_target = {
         kind: {
             "correct": sum(any(
@@ -394,7 +415,8 @@ def evaluate(
         "presets": preset_results,
         "scope_presets": scope_preset_results,
         "scope_variants": regional_variant_results,
-        "phrase_targets": {"correct": phrase_hits, "n": len(t5), "evidence_covered": evidence_hits, "by_target": phrase_by_target},
+        "phrase_targets": {"correct": phrase_hits, "n": len(t5), "evidence_covered": evidence_hits,
+                           "by_target": phrase_by_target, "complete_sets": target_sets},
         "target_conflicts": {"rows": sum(any(m.conflict for m in matches) for matches in detections.values()),
                              "occurrences": sum(m.conflict for matches in detections.values() for m in matches)},
         "historical_review": {
