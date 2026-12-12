@@ -146,9 +146,10 @@ export class Player {
     }
   }
 
-  load(base, duration, listening, boundary) {
+  load(base, index, duration, listening, boundary) {
     this.stop();
     this.base = base;
+    this.index = index;
     this.duration = duration;
     this.variant = "original";
     this.start = 0; this.end = duration;
@@ -163,8 +164,8 @@ export class Player {
     $("boundary-section").hidden = !listening;
     $("boundary-controls").hidden = true;
     $("boundary-toggle").setAttribute("aria-expanded", "false");
-    this.audios.original.src = base + "/audio/original";
-    if (listening) this.audios.censored.src = base + "/audio/censored";
+    this.audios.original.src = base + "/audio/" + index + "/original";
+    if (listening) this.audios.censored.src = base + "/audio/" + index + "/censored";
     for (const audio of Object.values(this.audios)) {
       audio.volume = Number($("volume").value);
       audio.playbackRate = Number($("speed").value);
@@ -325,7 +326,7 @@ export class Player {
     this.waveRequest = controller;
     const generation = this.generation;
     const params = new URLSearchParams({start, end, bins: 1200});
-    fetch(this.base + "/wave?" + params, {signal: controller.signal})
+    fetch(this.base + "/wave/" + this.index + "?" + params, {signal: controller.signal})
       .then(response => {
         if (!response.ok) throw new Error("waveform");
         return response.json();

@@ -1,0 +1,550 @@
+import {Player} from "./player.js";
+import {reconcile} from "./transcript.js";
+
+const $ = id => document.getElementById(id);
+const STATUS = {
+  "not-started": "Not started", draft: "Draft", skipped: "Skipped", complete: "Completed",
+};
+const RESIDUE = [
+  ["none", "None — completely removed"], ["start", "Beginning of the word"],
+  ["end", "End of the word"], ["both", "Both beginning and end"],
+  ["most", "Most or all of the word"], ["unknown", "Can’t tell"],
+];
+const DAMAGE = [
+  ["no", "No"], ["before", "Word before the target"], ["after", "Word after the target"],
+  ["both", "Words on both sides"], ["unknown", "Can’t tell"],
+];
+let sessions = [];
+let current = null;
+let busy = false;
+let dirty = false;
+let changes = 0;
+let timer = null;
+let pending = null;
+let saveFailure = false;
+let selectedWord = -1;
+let selectedFilter = new Map();
+const player = new Player(boundary => {
+  if (current && editable()) {
+    current.values.human_boundary = boundary;
+    changed();
+  }
+});
+
+function node(tag, text = "", className = "") {
+  const element = document.createElement(tag);
+  if (text) element.textContent = text;
+  if (className) element.className = className;
+  return element;
+}
+
+function button(label, handler, className = "") {
+  const control = node("button", label, className);
+  control.type = "button";
+  control.onclick = handler;
+  return control;
+}
+
+function errorAt(id, message = "") {
+  $(id).textContent = message;
+  $(id).hidden = !message;
+}
+
+async function request(path, payload) {
+  const options = payload === undefined ? {} : {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify(payload),
+  };
+  let response;
+  try {
+    response = await fetch(path, options);
+  } catch {
+    throw new Error("Could not contact the local server. Your changes are not confirmed saved.");
+  }
+  let result;
+  try { result = await response.json(); }
+  catch { throw new Error("Unexpected response from the local server."); }
+  if (!response.ok) throw new Error(result.error || "The local server refused this request.");
+  return result;
+}
+
+function base() { return "/api/session/" + current.session.id; }
+function editable() { return !!current && current.status !== "complete" && !busy; }
+
+function heading(session) {
+  const kind = session.kind === "annotation" ? "Annotation" : "Listening";
+  const ordinal = sessions.filter(item => item.kind === session.kind && item.id <= session.id).length;
+  return kind + " session " + ordinal;
+}
+
+function renderDashboard() {
+  const list = $("session-list");
+  list.replaceChildren();
+  for (const kind of ["annotation", "listening"]) {
+    list.append(node("h3", kind === "annotation" ? "Speech annotation" : "Censorship evaluation"));
+    const group = sessions.filter(session => session.kind === kind);
+    if (!group.length) list.append(node("p", "No configured sessions.", "hint"));
+    for (const session of group) {
+      const card = node("article", "", "session-card");
+      card.append(node("h3", heading(session)));
+      const counts = Object.fromEntries(Object.keys(STATUS).map(status => [status, 0]));
+      for (const item of session.items) counts[item.status]++;
+      const uncertain = session.items.filter(item => item.uncertain).length;
+      const total = session.items.length;
+      const percent = total ? Math.round(counts.complete / total * 100) : 0;
+      const progress = node("progress");
+      progress.max = total || 1;
+      progress.value = counts.complete;
+      progress.setAttribute("aria-label", "Completed items");
+      card.append(
+        node("p", counts.complete + " of " + total + " completed (" + percent + "%)"),
+        progress,
+        node("p", counts["not-started"] + " not started · " + counts.draft + " drafts · " +
+          counts.skipped + " skipped · " + uncertain + " with uncertainty", "hint"),
+      );
+      const controls = node("div", "", "actions");
+      const resume = button("Resume last item", () => openItem(session, session.cursor), "primary");
+      resume.disabled = !total;
+      const first = button("First unfinished item", () => openItem(session, session.items.findIndex(i => i.status !== "complete")));
+      first.disabled = !total || counts.complete === total;
+      const label = node("label", "Filter items ");
+      const filter = node("select");
+      for (const [value, title] of [["all", "All"], ...Object.entries(STATUS), ["uncertain", "With uncertainty"]]) {
+        const option = node("option", title);
+        option.value = value;
+        filter.append(option);
+      }
+      filter.value = selectedFilter.get(session.id) || "all";
+      label.append(filter);
+      controls.append(resume, first, label);
+      card.append(controls);
+      const items = node("div", "", "item-list");
+      const renderItems = () => {
+        selectedFilter.set(session.id, filter.value);
+        items.replaceChildren();
+        for (const [index, item] of session.items.entries()) {
+          if (filter.value !== "all" && filter.value !== item.status &&
+              !(filter.value === "uncertain" && item.uncertain)) continue;
+          const control = button(
+            "Item " + (index + 1) + " · " + STATUS[item.status] + (item.uncertain ? " · ?" : ""),
+            () => openItem(session, index), item.status === "complete" ? "complete-item" : "",
+          );
+          items.append(control);
+        }
+        if (!items.children.length) items.append(node("p", "No matching items.", "hint"));
+      };
+      filter.onchange = renderItems;
+      renderItems();
+      card.append(items);
+      list.append(card);
+    }
+  }
+}
+
+async function dashboard() {
+  if (busy) return;
+  busy = true;
+  setControls();
+  try {
+    if (current && !await flush()) return;
+    player.stop();
+    current = null;
+    $("workspace").hidden = true;
+    $("dashboard-button").hidden = true;
+    $("dashboard").hidden = false;
+    sessions = await request("/api/sessions");
+    renderDashboard();
+    errorAt("global-error");
+  } catch (error) {
+    errorAt("global-error", error.message);
+  } finally {
+    busy = false;
+    setControls();
+  }
+}
+
+async function openItem(session, index) {
+  if (busy || index < 0 || index >= session.items.length) return;
+  busy = true;
+  setControls();
+  try {
+    if (current && !await flush()) return;
+    const prefix = "/api/session/" + session.id;
+    const item = await request(prefix + "/item/" + index);
+    await request(prefix + "/cursor/" + index, {});
+    player.stop();
+    current = {...item, session, index};
+    session.cursor = index;
+    dirty = false;
+    changes = 0;
+    saveFailure = false;
+    selectedWord = -1;
+    errorAt("global-error");
+    errorAt("validation-error");
+    $("dashboard").hidden = true;
+    $("workspace").hidden = false;
+    $("dashboard-button").hidden = false;
+    $("item-heading").textContent = heading(session) + " · Item " + (index + 1) + " of " + session.items.length;
+    $("target-heading").hidden = session.kind !== "listening";
+    $("target-heading").textContent = session.kind === "listening" ? "Target word: " + item.target : "";
+    player.load(prefix, index, item.duration, session.kind === "listening", item.values.human_boundary);
+    renderFields();
+    saveStatus();
+    window.scrollTo(0, 0);
+  } catch (error) {
+    errorAt("global-error", error.message);
+  } finally {
+    busy = false;
+    setControls();
+  }
+}
+
+function setControls() {
+  $("dashboard-button").disabled = busy;
+  if (!current) return;
+  const complete = current.status === "complete";
+  $("previous").disabled = busy || current.index === 0;
+  $("next").disabled = busy || current.index === current.session.items.length - 1;
+  $("fields").inert = busy || complete;
+  $("save").disabled = busy || complete;
+  $("skip").disabled = busy || complete;
+  $("complete").disabled = busy || complete;
+  $("edit-completed").hidden = !complete;
+  $("edit-completed").disabled = busy;
+  player.setEditable(!complete && !busy);
+  $("item-status").textContent = STATUS[current.status] + (dirty ? " · Unsaved changes" : "");
+}
+
+function saveStatus(message = null) {
+  $("save-status").textContent = message ?? (
+    saveFailure ? "Save failed — your latest changes are not confirmed saved." :
+    dirty ? "Unsaved changes" :
+    current?.status === "not-started" ? "Not yet saved" : "Saved locally"
+  );
+  if (current) $("item-status").textContent = STATUS[current.status] + (dirty ? " · Unsaved changes" : "");
+}
+
+function changed() {
+  if (!editable()) return;
+  dirty = true;
+  changes++;
+  saveFailure = false;
+  errorAt("validation-error");
+  saveStatus();
+  clearTimeout(timer);
+  timer = setTimeout(() => { persist("draft"); }, 350);
+}
+
+async function persist(status, force = false) {
+  clearTimeout(timer);
+  if (pending) {
+    const result = await pending;
+    if (!result) return false;
+  }
+  if (!current || (!dirty && !force)) return true;
+  const item = current;
+  const generation = changes;
+  const snapshot = JSON.parse(JSON.stringify(item.values));
+  saveStatus("Saving locally…");
+  pending = (async () => {
+    try {
+      const response = await request(base() + "/item/" + item.index, {
+        revision: item.revision, status, values: snapshot,
+      });
+      item.revision = response.revision;
+      item.status = response.status;
+      item.session.items[item.index].status = response.status;
+      dirty = changes !== generation;
+      saveFailure = false;
+      saveStatus();
+      setControls();
+      if (dirty) {
+        clearTimeout(timer);
+        timer = setTimeout(() => { persist("draft"); }, 200);
+      }
+      return true;
+    } catch (error) {
+      saveFailure = true;
+      saveStatus();
+      errorAt("validation-error", error.message);
+      return false;
+    } finally {
+      pending = null;
+    }
+  })();
+  return await pending;
+}
+
+async function flush() {
+  clearTimeout(timer);
+  if (pending && !await pending) return false;
+  while (dirty) {
+    if (!await persist("draft")) return false;
+  }
+  return true;
+}
+
+function validationMessage() {
+  const values = current.values;
+  if (current.session.kind === "listening") {
+    if (!values.residue || !values.neighbor_damage) return "Answer both listening questions. You can choose Can’t tell.";
+  } else {
+    if (!values.content) return "Choose speech or non-speech.";
+    if (values.content === "non-speech" && !values.non_speech_kind) return "Choose the type of non-speech sound.";
+    if (values.content === "speech") {
+      if (!values.language || !values.speaker || !values.overlap) return "Answer the language, speaker and overlapping-speech questions. You can choose Can’t tell.";
+      if (values.language === "english" && !values.words.length) return "Enter the English transcript.";
+    }
+  }
+  return "";
+}
+
+async function explicitSave(status, advance = false) {
+  if (!current || busy) return;
+  if (status === "complete") {
+    const problem = validationMessage();
+    if (problem) {
+      errorAt("validation-error", problem);
+      return;
+    }
+  }
+  busy = true;
+  setControls();
+  let success = false;
+  try {
+    success = await persist(status, true);
+    if (success) errorAt("validation-error");
+  } finally {
+    busy = false;
+    setControls();
+  }
+  if (success && advance) {
+    const {session, index} = current;
+    if (index + 1 < session.items.length) await openItem(session, index + 1);
+    else await dashboard();
+  }
+}
+
+function choices(parent, title, field, options, after = null) {
+  const group = node("fieldset");
+  group.append(node("legend", title));
+  const row = node("div", "", "choices");
+  for (const [value, name] of options) {
+    const label = node("label");
+    const input = node("input");
+    input.type = "radio";
+    input.name = field;
+    input.value = value;
+    input.checked = current.values[field] === value;
+    input.onchange = () => {
+      if (!editable()) return;
+      const old = current.values[field];
+      if (after && !after(value, old)) {
+        renderFields();
+        return;
+      }
+      current.values[field] = value;
+      changed();
+      if (after) renderFields();
+    };
+    label.append(input, document.createTextNode(name));
+    row.append(label);
+  }
+  group.append(row);
+  parent.append(group);
+}
+
+function notes(parent, field, title, limit) {
+  const label = node("label", title);
+  const input = node("textarea");
+  input.value = current.values[field];
+  input.maxLength = limit;
+  input.rows = 2;
+  input.oninput = () => {
+    current.values[field] = input.value;
+    changed();
+  };
+  label.append(input);
+  parent.append(label);
+}
+
+function annotationFields(parent) {
+  const values = current.values;
+  choices(parent, "What is in this clip?", "content", [
+    ["speech", "Speech"], ["non-speech", "Non-speech"],
+  ], (value, old) => {
+    if (value === old) return true;
+    if (value === "non-speech") {
+      if (values.words.length && !confirm("Changing to non-speech clears the transcript. Continue?")) return false;
+      Object.assign(values, {
+        language: null, speaker: null, overlap: null, transcript: "", words: [],
+      });
+    } else values.non_speech_kind = null;
+    selectedWord = -1;
+    return true;
+  });
+  if (values.content === "speech") {
+    choices(parent, "Language", "language", [
+      ["english", "English"], ["unsupported", "Other language"],
+      ["mixed", "Multiple languages"], ["unknown", "Can’t tell"],
+    ], (value, old) => {
+      if (value !== "english" && old === "english" && values.words.length) {
+        if (!confirm("Changing the language clears the English transcript. Continue?")) return false;
+        values.transcript = "";
+        values.words = [];
+        selectedWord = -1;
+      }
+      return true;
+    });
+    choices(parent, "How many people are speaking?", "speaker", [
+      ["one", "One person"], ["multiple", "More than one person"], ["unknown", "Can’t tell"],
+    ]);
+    choices(parent, "Is speech overlapping?", "overlap", [
+      ["yes", "Yes"], ["no", "No"], ["unknown", "Can’t tell"],
+    ]);
+    if (values.language === "english") transcriptFields(parent);
+  } else if (values.content === "non-speech") {
+    choices(parent, "What kind of sound?", "non_speech_kind", [
+      ["silence", "Silence"], ["effect", "Sound effects"], ["music", "Music"],
+      ["vocal-effort", "Grunts, screams, or other non-word vocal sounds"],
+      ["ambience", "Background or environmental sounds"], ["other", "Other"],
+    ]);
+  }
+  notes(parent, "quality_note", "Quality notes (optional)", 500);
+}
+
+function transcriptFields(parent) {
+  const values = current.values;
+  const label = node("label", "Transcript");
+  label.htmlFor = "transcript";
+  const input = node("textarea");
+  input.id = "transcript";
+  input.rows = 4;
+  input.value = values.transcript;
+  input.spellcheck = false;
+  const hint = node("p", "Type what you hear. Select a word below to mark uncertainty, filler words, or alternative spellings.", "hint");
+  const warning = node("p", "", "hint");
+  const list = node("div", "", "word-list");
+  const editor = node("div", "", "word-editor");
+  editor.hidden = true;
+  parent.append(label, input, hint, warning, list, editor);
+  let before = null;
+  const renderButtons = () => {
+    list.replaceChildren();
+    values.words.forEach((word, index) => {
+      const control = button(
+        word.text + (word.uncertain ? " ?" : "") + (word.filler ? " · filler" : "") +
+        (word.alternatives.length ? " · alt" : ""),
+        () => {
+          selectedWord = index;
+          renderButtons();
+          renderEditor();
+        },
+      );
+      control.setAttribute("aria-pressed", selectedWord === index);
+      list.append(control);
+    });
+  };
+  const renderEditor = () => {
+    editor.replaceChildren();
+    const word = values.words[selectedWord];
+    editor.hidden = !word;
+    if (!word) return;
+    editor.append(node("strong", "Selected word: " + word.text));
+    for (const [field, name] of [["uncertain", "Uncertain word"], ["filler", "Filler word"]]) {
+      const label = node("label");
+      const checkbox = node("input");
+      checkbox.type = "checkbox";
+      checkbox.checked = word[field];
+      checkbox.onchange = () => {
+        word[field] = checkbox.checked;
+        changed();
+        renderButtons();
+      };
+      label.append(checkbox, document.createTextNode(" " + name));
+      editor.append(label);
+    }
+    const alternatives = node("label", "Alternative spellings or acceptable equivalents (one per line)");
+    const area = node("textarea");
+    area.rows = 2;
+    area.value = word.alternatives.join("\n");
+    area.oninput = () => {
+      word.alternatives = area.value.split("\n").map(line => line.trim()).filter(Boolean);
+      changed();
+      renderButtons();
+    };
+    alternatives.append(area);
+    editor.append(alternatives);
+  };
+  input.addEventListener("beforeinput", event => {
+    before = {start: input.selectionStart, end: input.selectionEnd, type: event.inputType || ""};
+  });
+  input.oninput = () => {
+    const result = reconcile(values.transcript, input.value, values.words, before);
+    values.transcript = input.value;
+    values.words = result.words;
+    selectedWord = -1;
+    before = null;
+    if (result.lost) warning.textContent = result.lost + " changed or ambiguous word annotation(s) were cleared. Review the affected words.";
+    renderButtons();
+    renderEditor();
+    changed();
+  };
+  renderButtons();
+  renderEditor();
+}
+
+function listeningFields(parent) {
+  choices(parent, "How much of the censored word can you still hear?", "residue", RESIDUE);
+  choices(parent, "Were neighboring words damaged?", "neighbor_damage", DAMAGE);
+  notes(parent, "note", "Notes (optional — clicks, unnatural transitions, questionable target)", 300);
+}
+
+function renderFields() {
+  $("fields").replaceChildren();
+  if (current.session.kind === "annotation") annotationFields($("fields"));
+  else listeningFields($("fields"));
+  setControls();
+}
+
+$("dashboard-button").onclick = dashboard;
+$("previous").onclick = () => openItem(current.session, current.index - 1);
+$("next").onclick = () => openItem(current.session, current.index + 1);
+$("save").onclick = () => explicitSave("draft");
+$("skip").onclick = () => explicitSave("skipped", true);
+$("complete").onclick = () => explicitSave("complete", true);
+$("edit-completed").onclick = () => explicitSave("draft");
+window.addEventListener("beforeunload", event => {
+  if (dirty || pending) {
+    event.preventDefault();
+    event.returnValue = "";
+  }
+});
+document.addEventListener("keydown", event => {
+  if (!current || busy || event.ctrlKey || event.metaKey || event.altKey ||
+      event.target.closest("input, textarea, select, button, [contenteditable], summary")) return;
+  const key = event.key.toLowerCase();
+  let action;
+  if (key === " ") action = () => player.toggle();
+  else if (key === "arrowleft") action = () => player.jump(-2);
+  else if (key === "arrowright") action = () => player.jump(2);
+  else if (key === "[") action = () => openItem(current.session, current.index - 1);
+  else if (key === "]") action = () => openItem(current.session, current.index + 1);
+  else if (key === "s" && editable()) action = () => explicitSave("draft");
+  else if (key === "enter" && editable()) action = () => explicitSave("complete", true);
+  else if (current.session.kind === "listening") {
+    if (key === "o") action = () => player.switchTo("original");
+    else if (key === "v") action = () => player.switchTo("censored");
+    else if (editable() && /^[1-6]$/.test(key)) action = () => {
+      current.values.residue = RESIDUE[Number(key) - 1][0];
+      changed(); renderFields();
+    };
+    else if (editable() && /^[a-e]$/.test(key)) action = () => {
+      current.values.neighbor_damage = DAMAGE[key.charCodeAt(0) - 97][0];
+      changed(); renderFields();
+    };
+  }
+  if (action) { event.preventDefault(); action(); }
+});
+dashboard();
