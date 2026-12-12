@@ -1,0 +1,13 @@
+# Issue #92 — targeted maintainer review draft (not TEST)
+
+This packet is visible to the catalog author and must never be used as independent qualification evidence. It is preparation for review, not a record of decisions or a request to change the approved gates. The existing WC-D01–WC-D18 decisions remain binding. Only review items that require a project policy judgment; do not ask the maintainer to attest regional expertise.
+
+| Representative question | Why it matters | Suggested provisional treatment |
+| --- | --- | --- |
+| Ordinary anatomical words in literal medical or neutral references versus sexual insults | The same lexical form can be innocent or objectionable; a false-positive lexical hit is not a correct production decision. | Route truly ambiguous forms through context, retain benign controls and do not automatically classify all anatomy as objectionable. |
+| Reclaimed identity words or historical labels versus targeted abuse | Severity and target identity depend on use, not spelling alone. | Preserve provisional context-sensitive slur profiles, avoid automatically censoring neutral self-identification, and require authoritative label review. |
+| Religious exclamation versus quotation, worship, title or ordinary adjective | Avoid conflating belief or religious discussion with objectionable use. | Keep approved standalone heavenly exclusion; require contextual evidence for ambiguous deity references. |
+| Mild intensifiers and minced oaths | Historic data includes items that the new specification deliberately excludes; recall must not drive inclusion of harmless forms. | Do not add harmless variants just to raise historical recall; record reviewed relabeling with reasons. |
+| Multiword phrase whose objectionable target is a single constituent | Evidence span and replacement target differ; historical target recall is only 2/74. | Use the canonical evidence/target contract; attach evidence-only phrases to the base entry where appropriate; do not let a phrase bypass a disabled entry. |
+
+Regional labels: authoritative dictionary/corpus research is required for distinctive regional claims and severity judgments; report actual differences, uncertainty and absent evidence. No requirement for the maintainer to supply native reviewers. The present catalog is sparse and not a proposed final answer to these questions. Revisit the packet after the remaining catalog and historical-label audit. A new independent holdout must be authored/reviewed by persons who have not received the catalog or this packet, with the approved requirements and source-evidence rules only. If unavailable, the formal qualification remains unperformed, not failed by default or waived.

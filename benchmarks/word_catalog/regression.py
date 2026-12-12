@@ -19,6 +19,22 @@ HISTORICAL_DIRECTORY = (
 )
 
 
+PUBLIC_DOMAIN_DEVELOPMENT = Path(__file__).with_name("project_data") / "public_domain_dev.json"
+
+
+def load_public_domain_development() -> list[dict[str, Any]]:
+    """Catalog-author-exposed public-domain negatives; never formal evidence."""
+    data = json.loads(PUBLIC_DOMAIN_DEVELOPMENT.read_bytes())
+    rows = data["rows"]
+    if not rows or len({row["id"] for row in rows}) != len(rows) or any(
+        row["split"] != "regression" or row["family"] != "T3"
+        or row["source_kind"] != "public-domain" or row["expected"] != "no-match"
+        for row in rows
+    ):
+        raise ValueError("invalid public-domain development corpus")
+    return rows
+
+
 def row_fingerprint(row: dict[str, Any]) -> str:
     """Identify exposed content even when a case is copied under a new ID.
 
@@ -63,12 +79,12 @@ def reject_historical_test(
     rows: list[dict[str, Any]], directory: Path = HISTORICAL_DIRECTORY
 ) -> None:
     """Refuse all old corpus IDs and exact-content copies in a new holdout."""
-    old = historical_rows(directory)
+    old = historical_rows(directory) + load_public_domain_development()
     ids = {row["id"] for row in old}
     fingerprints = {row_fingerprint(row) for row in old}
     if any(
         row.get("id") in ids
-        or row.get("evidence_kind") == "historical-regression"
+        or row.get("evidence_kind") in ("historical-regression", "public-domain-development")
         or row_fingerprint(row) in fingerprints
         for row in rows
     ):

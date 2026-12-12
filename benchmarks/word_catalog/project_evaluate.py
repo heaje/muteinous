@@ -19,7 +19,8 @@ if __name__ == "__main__":
 from project_catalog import load_project_catalog
 from project_holdout import load_holdout
 from project_score import evaluate
-from regression import HISTORICAL_DIRECTORY, load_regression, row_fingerprint
+from regression import (HISTORICAL_DIRECTORY, PUBLIC_DOMAIN_DEVELOPMENT,
+                        load_regression, load_public_domain_development, row_fingerprint)
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_CATALOG = Path(__file__).with_name("project_data") / "catalog.json"
@@ -64,6 +65,7 @@ def _bindings(catalog_path: Path, dataset: Path) -> dict[str, Any]:
         "holdout": {name: _sha(dataset / name) for name in ("manifest.json", "cases.json")},
         "harness": {name: _sha(Path(__file__).with_name(name)) for name in BINDINGS},
         "criteria": {name: _sha(ROOT / name) for name in CRITERIA},
+        "public_domain_development": _sha(PUBLIC_DOMAIN_DEVELOPMENT),
         "historical_fixtures": {p.name: _sha(p) for p in sorted(HISTORICAL_DIRECTORY.glob("*.jsonl"))},
         "environment": {
             "python": sys.version,
@@ -166,9 +168,9 @@ def main() -> int:
     try:
         if args.mode == "regression":
             if args.dataset or args.marker:
-                parser.error("regression uses only the retained historical corpus")
-            report = evaluate(load_project_catalog(args.catalog), load_regression())
-            result = {"evidence_kind": "historical-regression", "report": report}
+                parser.error("regression uses only retained development corpora")
+            report = evaluate(load_project_catalog(args.catalog), load_regression() + load_public_domain_development())
+            result = {"evidence_kind": "development-regression", "report": report}
             if args.out:
                 _write_exclusive(args.out, result)
             else:

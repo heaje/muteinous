@@ -5,7 +5,8 @@ import unittest
 from qualification_metrics import (
     Counts, contextual_gates, false_positive_gates, recall_gates, severity_gates, variant_gate
 )
-from regression import historical_rows, load_regression, reject_historical_test
+from regression import (historical_rows, load_public_domain_development,
+                        load_regression, reject_historical_test)
 
 
 class QualificationGateTests(unittest.TestCase):
@@ -48,3 +49,10 @@ class QualificationGateTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "historical"):
             reject_historical_test([converted[0]])
         reject_historical_test([{"id": "fresh", "text": "a synthetic unmatched nonce probe 8317"}])
+
+    def test_public_domain_development_never_becomes_test(self):
+        rows = load_public_domain_development()
+        self.assertTrue(all(row["source_kind"] == "public-domain" for row in rows))
+        self.assertTrue(any(row["subtype"] == "scunthorpe" for row in rows))
+        with self.assertRaisesRegex(ValueError, "historical"):
+            reject_historical_test([dict(rows[0], id="renamed", split="test", evidence_kind="new")])
