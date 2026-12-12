@@ -159,6 +159,16 @@ class ProjectCatalogTests(unittest.TestCase):
         disabled = ResearchMatcher(self.catalog, frozenset(), "strict", {old: False})
         self.assertFalse(disabled.find("what the hell"))
 
+    def test_independently_reconstructed_contextual_rules(self):
+        matcher = ResearchMatcher(self.catalog, frozenset(), "strict")
+        for text in ("breeding bitch", "prick your finger", "sea dyke"):
+            with self.subTest(text=text):
+                hits = matcher.find(text)
+                self.assertTrue(hits)
+                self.assertTrue(all(hit.contextual for hit in hits))
+        for text in ("prickly pear", "booby trap"):
+            self.assertFalse(matcher.find(text))
+
     def test_additional_regional_profiles_and_contextual_exclusion(self):
         for region, term, eid in (
             ("uk-ie", "gobshite", "e0175"),

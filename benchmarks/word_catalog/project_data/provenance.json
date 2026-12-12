@@ -1077,6 +1077,84 @@
       ],
       "rights_status": "reference-only-no-import",
       "notes": "Rude idiom versus literal phrase; contextual whole expression. Scope is provisional. Individual dictionary evidence; original provisional severity and preset assignment, ordinary plural/inflection construction. No source definitions, examples or selection imported. Exposed development research only; independent label review required."
+    },
+    "lexical-review-bitch": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/bitch"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "D1 review 2026-12-12: Offensive and neutral animal senses; use contextual classification instead of inherited animal-phrase exclusions. Indexed dictionary evidence inspected; full Cambridge pages unavailable to the web retrieval tool. Ordinary inflections and matching rules are project-authored. No definitions, examples, compiled selection or severity table copied. Original predecessor history and compilation-wide G1 review retained; not legal clearance. Independent linguistic review required.",
+      "reviewed_variant_ids": [
+        "e0009/v001",
+        "e0009/v002",
+        "e0009/v003",
+        "e0009/v004"
+      ],
+      "predecessor_review_revision": "0237d9b32c112385f674acb6e15e580cfde5be6c"
+    },
+    "lexical-review-prick": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://dictionary.cambridge.org/us/dictionary/english/prick"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "D1 review 2026-12-12: Offensive and neutral puncture senses; use contextual classification rather than inherited puncture-phrase exclusions. Indexed dictionary evidence inspected; full Cambridge pages unavailable to the web retrieval tool. Ordinary inflections and matching rules are project-authored. No definitions, examples, compiled selection or severity table copied. Original predecessor history and compilation-wide G1 review retained; not legal clearance. Independent linguistic review required.",
+      "reviewed_variant_ids": [
+        "e0012/v001",
+        "e0012/v002",
+        "e0012/v003",
+        "e0012/v004"
+      ],
+      "predecessor_review_revision": "0237d9b32c112385f674acb6e15e580cfde5be6c"
+    },
+    "lexical-review-goddamn": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.collinsdictionary.com/dictionary/english/goddamn",
+        "https://www.collinsdictionary.com/dictionary/english/goddamned",
+        "https://www.collinsdictionary.com/dictionary/english/goddammit"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "D1 review 2026-12-12: Swear-word and ordinary spelling variants individually attested; retained provisional classification, no inherited exclusions. Indexed dictionary evidence inspected; full Cambridge pages unavailable to the web retrieval tool. Ordinary inflections and matching rules are project-authored. No definitions, examples, compiled selection or severity table copied. Original predecessor history and compilation-wide G1 review retained; not legal clearance. Independent linguistic review required.",
+      "reviewed_variant_ids": [
+        "e0020/v001",
+        "e0020/v002",
+        "e0020/v003",
+        "e0020/v004",
+        "e0020/v005",
+        "e0020/v006"
+      ],
+      "predecessor_review_revision": "0237d9b32c112385f674acb6e15e580cfde5be6c"
+    },
+    "lexical-review-boob": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/boob?topic=the-breast",
+        "https://dictionary.cambridge.org/dictionary/english/booby"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "D1 review 2026-12-12: Informal anatomical senses, ordinary plural inflection; retain contextual evaluation. Remove redundant inherited exclusions for distinct lexical forms, covered by word boundaries. Indexed dictionary evidence inspected; full Cambridge pages unavailable to the web retrieval tool. Ordinary inflections and matching rules are project-authored. No definitions, examples, compiled selection or severity table copied. Original predecessor history and compilation-wide G1 review retained; not legal clearance. Independent linguistic review required.",
+      "reviewed_variant_ids": [
+        "e0032/v001",
+        "e0032/v002",
+        "e0032/v003"
+      ],
+      "predecessor_review_revision": "0237d9b32c112385f674acb6e15e580cfde5be6c"
+    },
+    "lexical-review-dyke": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/dyke",
+        "https://dictionary.cambridge.org/dictionary/english/dyke?topic=ditches-dams-and-tunnels"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "D1 review 2026-12-12: Offensive and engineering senses; retain contextual classification, remove inherited engineering-phrase exclusions. Indexed dictionary evidence inspected; full Cambridge pages unavailable to the web retrieval tool. Ordinary inflections and matching rules are project-authored. No definitions, examples, compiled selection or severity table copied. Original predecessor history and compilation-wide G1 review retained; not legal clearance. Independent linguistic review required.",
+      "reviewed_variant_ids": [
+        "e0042/v001",
+        "e0042/v002"
+      ],
+      "predecessor_review_revision": "0237d9b32c112385f674acb6e15e580cfde5be6c"
     }
   }
 }
