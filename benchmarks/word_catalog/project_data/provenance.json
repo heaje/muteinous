@@ -449,6 +449,79 @@
       ],
       "rights_status": "reference-only-no-import",
       "notes": "Collins labels the anatomical slang Australian and vulgar, normally plural. Keith Allan, Pragmatics in language change and lexical creativity (2016), DOI 10.1186/s40064-016-1836-y, corroborates Australian usage, not frequency or severity. New Zealand applicability remains provisional. No text or list imported."
+    },
+    "cambridge-shat": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/shat",
+        "https://dictionary.cambridge.org/dictionary/english/shit"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Attested irregular past form of a common coarse verb; independently authored tier/preset retained from its existing family."
+    },
+    "collins-shitless": {
+      "kind": "lexical-research",
+      "references": [
+        "https://www.collinsdictionary.com/dictionary/english/shitless",
+        "https://dictionary.cambridge.org/dictionary/english/scare-shitless"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Coarse derivative; tier/preset provisional."
+    },
+    "collins-shitter": {
+      "kind": "lexical-research",
+      "references": [
+        "https://www.collinsdictionary.com/dictionary/english/shitter"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Coarse comparative form; plural and other noun senses not inferred here."
+    },
+    "cambridge-fuck-up": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/fuck-up",
+        "https://dictionary.cambridge.org/dictionary/english/fucked-up"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Attested verb and adjectival usage; existing family classifications retained, inflected forms explicit. New spaced evidence targets first word only; existing whole-phrase choices remain subject to target-policy review."
+    },
+    "cambridge-piss-poor": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/piss-poor",
+        "https://dictionary.cambridge.org/us/dictionary/english/piss-poor"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Attested coarse expression; spaced evidence targets first word only, tier/preset provisional."
+    },
+    "collins-schlong": {
+      "kind": "lexical-research",
+      "references": [
+        "https://www.collinsdictionary.com/dictionary/english/schlong",
+        "https://dictionary.cambridge.org/dictionary/english/schlong"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "US vulgar anatomical usage; provisional regional scope and contextual classification, no definition imported."
+    },
+    "collins-quim": {
+      "kind": "lexical-research",
+      "references": [
+        "https://www.collinsdictionary.com/dictionary/english/quim"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "British vulgar anatomical usage; also documented American usage. UK/Ireland profile provisional, not a claim of exclusivity."
+    },
+    "dchp-enshittification": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dchp.arts.ubc.ca/entries/enshittification",
+        "https://dchp.arts.ubc.ca/about",
+        "https://dictionary.cambridge.org/us/dictionary/english/enshittification",
+        "https://www.etymonline.com/word/enshittification",
+        "https://scrabble.m-w.com/slang/enshittification"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Canadian-origin neologism now internationally used; shared core, not counted as Canadian-distinctive. Original provisional classification and spelling/grammatical variants."
     }
   }
 }

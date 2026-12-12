@@ -176,3 +176,16 @@ class ProjectCatalogTests(unittest.TestCase):
         self.assertFalse(au.find("Norfolk"))
         hit = uk.find("bollocksed up")[0]
         self.assertEqual((hit.target_start, hit.target_end), (0, 10))
+
+    def test_common_irregular_and_attested_compound_forms(self):
+        core = ResearchMatcher(self.catalog, frozenset(), "strict")
+        self.assertEqual(core.find("shat")[0].entry_id, "e0004")
+        self.assertEqual(core.find("shitless")[0].entry_id, "e0004")
+        hit = core.find("They fucked up.")[0]
+        self.assertEqual(hit.entry_id, "e0001")
+        self.assertEqual((hit.start, hit.end), (5, 14))
+        self.assertEqual((hit.target_start, hit.target_end), (5, 11))
+        self.assertEqual(core.find("enshittification")[0].entry_id, "e0283")
+        self.assertFalse(core.find("shatter"))
+        self.assertFalse(core.find("quim"))
+        self.assertTrue(ResearchMatcher(self.catalog, frozenset({"uk-ie"}), "strict").find("quim")[0].contextual)

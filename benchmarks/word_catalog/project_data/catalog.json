@@ -1,6 +1,6 @@
 {
   "catalog_id": "muteinous-english-research",
-  "version": "0.6.4-draft",
+  "version": "0.6.5-draft",
   "entries": [
     {
       "id": "e0001",
@@ -569,6 +569,90 @@
               "contextual": false,
               "exclusions": [],
               "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v030",
+          "text": "fucked up",
+          "strategy": "phrase",
+          "target_token": 0,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "severe",
+              "category": "profanity",
+              "contextual": false,
+              "exclusions": [],
+              "source": "cambridge-fuck-up"
+            }
+          ]
+        },
+        {
+          "id": "v031",
+          "text": "fucking up",
+          "strategy": "phrase",
+          "target_token": 0,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "severe",
+              "category": "profanity",
+              "contextual": false,
+              "exclusions": [],
+              "source": "cambridge-fuck-up"
+            }
+          ]
+        },
+        {
+          "id": "v032",
+          "text": "fucks up",
+          "strategy": "phrase",
+          "target_token": 0,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "severe",
+              "category": "profanity",
+              "contextual": false,
+              "exclusions": [],
+              "source": "cambridge-fuck-up"
+            }
+          ]
+        },
+        {
+          "id": "v033",
+          "text": "fucked-up",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "severe",
+              "category": "profanity",
+              "contextual": false,
+              "exclusions": [],
+              "source": "cambridge-fuck-up"
             }
           ]
         }
@@ -1256,6 +1340,69 @@
               "contextual": false,
               "exclusions": [],
               "source": "original-lexical-judgment"
+            }
+          ]
+        },
+        {
+          "id": "v014",
+          "text": "shat",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "profanity",
+              "contextual": false,
+              "exclusions": [],
+              "source": "cambridge-shat"
+            }
+          ]
+        },
+        {
+          "id": "v015",
+          "text": "shitless",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "profanity",
+              "contextual": false,
+              "exclusions": [],
+              "source": "collins-shitless"
+            }
+          ]
+        },
+        {
+          "id": "v016",
+          "text": "shitter",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "profanity",
+              "contextual": false,
+              "exclusions": [],
+              "source": "collins-shitter"
             }
           ]
         }
@@ -2672,6 +2819,46 @@
               "contextual": true,
               "exclusions": [],
               "source": "collins-piss-around"
+            }
+          ]
+        },
+        {
+          "id": "v025",
+          "text": "piss-poor",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "crude",
+              "contextual": false,
+              "exclusions": [],
+              "source": "cambridge-piss-poor"
+            }
+          ]
+        },
+        {
+          "id": "v026",
+          "text": "piss poor",
+          "strategy": "phrase",
+          "target_token": 0,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "crude",
+              "contextual": false,
+              "exclusions": [],
+              "source": "cambridge-piss-poor"
             }
           ]
         }
@@ -25274,6 +25461,223 @@
               "contextual": true,
               "exclusions": [],
               "source": "collins-nork"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0281",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "schlong",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "us",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "contextual": true,
+              "exclusions": [],
+              "source": "collins-schlong"
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "schlongs",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "us",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "contextual": true,
+              "exclusions": [],
+              "source": "collins-schlong"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0282",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "quim",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "sexual-anatomical",
+              "contextual": true,
+              "exclusions": [],
+              "source": "collins-quim"
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "quims",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "sexual-anatomical",
+              "contextual": true,
+              "exclusions": [],
+              "source": "collins-quim"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0283",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "enshittification",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "profanity",
+              "contextual": false,
+              "exclusions": [],
+              "source": "dchp-enshittification"
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "enshitification",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "profanity",
+              "contextual": false,
+              "exclusions": [],
+              "source": "dchp-enshittification"
+            }
+          ]
+        },
+        {
+          "id": "v003",
+          "text": "enshittify",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "profanity",
+              "contextual": false,
+              "exclusions": [],
+              "source": "dchp-enshittification"
+            }
+          ]
+        },
+        {
+          "id": "v004",
+          "text": "enshittified",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "profanity",
+              "contextual": false,
+              "exclusions": [],
+              "source": "dchp-enshittification"
+            }
+          ]
+        },
+        {
+          "id": "v005",
+          "text": "enshittifying",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "profanity",
+              "contextual": false,
+              "exclusions": [],
+              "source": "dchp-enshittification"
+            }
+          ]
+        },
+        {
+          "id": "v006",
+          "text": "enshittifies",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "profanity",
+              "contextual": false,
+              "exclusions": [],
+              "source": "dchp-enshittification"
             }
           ]
         }
