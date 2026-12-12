@@ -1,6 +1,6 @@
 {
   "catalog_id": "muteinous-english-research",
-  "version": "0.6.13-draft",
+  "version": "0.6.14-draft",
   "entries": [
     {
       "id": "e0001",
@@ -16439,6 +16439,66 @@
               "source": "cambridge-sod"
             }
           ]
+        },
+        {
+          "id": "v008",
+          "text": "sod it",
+          "strategy": "phrase",
+          "target_token": 0,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-sod-interjections"
+            }
+          ]
+        },
+        {
+          "id": "v009",
+          "text": "sod you",
+          "strategy": "phrase",
+          "target_token": 0,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-sod-interjections"
+            }
+          ]
+        },
+        {
+          "id": "v010",
+          "text": "sod that",
+          "strategy": "phrase",
+          "target_token": 0,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-sod-interjections"
+            }
+          ]
         }
       ]
     },
@@ -23178,7 +23238,7 @@
                 "strict"
               ],
               "contextual": true,
-              "source": "original-lexical-judgment",
+              "source": "lexical-review-hooters",
               "exclusions": []
             }
           ]
@@ -25286,7 +25346,7 @@
           "id": "v001",
           "text": "get rooted",
           "strategy": "phrase",
-          "target_token": null,
+          "target_token": 1,
           "profiles": [
             {
               "scope": "au-nz",
@@ -25306,7 +25366,7 @@
           "id": "v002",
           "text": "root rat",
           "strategy": "phrase",
-          "target_token": null,
+          "target_token": 0,
           "profiles": [
             {
               "scope": "au-nz",
@@ -25326,7 +25386,7 @@
           "id": "v003",
           "text": "root rats",
           "strategy": "phrase",
-          "target_token": null,
+          "target_token": 0,
           "profiles": [
             {
               "scope": "au-nz",
@@ -25339,6 +25399,86 @@
               "contextual": true,
               "source": "oxford-root",
               "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v004",
+          "text": "root",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "au-nz",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-root"
+            }
+          ]
+        },
+        {
+          "id": "v005",
+          "text": "roots",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "au-nz",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-root"
+            }
+          ]
+        },
+        {
+          "id": "v006",
+          "text": "rooted",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "au-nz",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-root"
+            }
+          ]
+        },
+        {
+          "id": "v007",
+          "text": "rooting",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "au-nz",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-root"
             }
           ]
         }
@@ -26193,6 +26333,120 @@
               "contextual": true,
               "exclusions": [],
               "source": "lexical-review-shaft"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0296",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "peen",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "strict"
+              ],
+              "tier": "mild",
+              "category": "sexual-anatomical",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-peen"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0297",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "gatvol",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "za",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-gatvol"
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "gaatvol",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "za",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-gatvol"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0298",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "newfie",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "ca",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-newfie"
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "newfies",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "ca",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-newfie"
             }
           ]
         }

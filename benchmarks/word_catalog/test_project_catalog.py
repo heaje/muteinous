@@ -385,3 +385,48 @@ class ProjectCatalogTests(unittest.TestCase):
         hits = core.find("nancy boy")
         self.assertTrue(hits)
         self.assertTrue(all(m.contextual for m in hits))
+
+    def test_regional_lexical_research_and_contextual_carrier_targets(self):
+        core = ResearchMatcher(self.catalog, frozenset(), "strict")
+        for text in ("peen", "ball peen hammer", "hooters"):
+            hits = core.find(text)
+            self.assertTrue(hits)
+            self.assertTrue(all(m.contextual for m in hits))
+        self.assertFalse(core.find("peened"))
+        self.assertFalse(core.find("hooter"))
+        for region, identity, words in (
+            ("za", "e0297", ("gatvol", "gaatvol")),
+            ("ca", "e0298", ("Newfie", "Newfies")),
+            ("au-nz", "e0277", ("root", "roots", "rooted", "rooting")),
+        ):
+            regional = ResearchMatcher(self.catalog, frozenset({region}), "strict")
+            enabled = ResearchMatcher(self.catalog, frozenset(), None, {identity: True})
+            disabled = ResearchMatcher(self.catalog, frozenset({region}), "strict", {identity: False})
+            for word in words:
+                self.assertFalse(core.find(word))
+                self.assertEqual([m.entry_id for m in regional.find(word)], [identity])
+                self.assertTrue(regional.find(word)[0].contextual)
+                self.assertTrue(enabled.find(word)[0].contextual)
+                self.assertFalse(disabled.find(word))
+        ca = ResearchMatcher(self.catalog, frozenset({"ca"}), "strict")
+        self.assertTrue(ca.find("A Newfie dog")[0].contextual)
+        self.assertFalse(ca.find("Newfoundland"))
+        au = ResearchMatcher(self.catalog, frozenset({"au-nz"}), "strict")
+        self.assertTrue(au.find("The tree has deep roots.")[0].contextual)
+        self.assertFalse(au.find("rootstock"))
+        uk = ResearchMatcher(self.catalog, frozenset({"uk-ie"}), "strict")
+        for matcher, text, target in (
+            (au, "Get rooted", "rooted"),
+            (au, "root rat", "root"),
+            (au, "root rats", "root"),
+            (uk, "Sod it", "Sod"),
+            (uk, "sod you", "sod"),
+            (uk, "sod that", "sod"),
+        ):
+            hits = matcher.find(text)
+            self.assertEqual(len(hits), 1)
+            hit = hits[0]
+            self.assertEqual(text[hit.start:hit.end], text)
+            self.assertEqual(text[hit.target_start:hit.target_end], target)
+            self.assertTrue(hit.contextual)
+            self.assertFalse(hit.conflict)

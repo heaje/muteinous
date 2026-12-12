@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "catalog_version": "0.6.13-draft",
-  "catalog_git_blob": "aa0da69801fe7a4b32c25a185ec6762be5319622",
+  "catalog_version": "0.6.14-draft",
+  "catalog_git_blob": "4144fd2fbc7a850e8c637dde1e473b504afd7df4",
   "predecessor_git_blob": "3d459bc57b90a363f2e01b8a12c8e97e836cd7ed",
   "source_counts": {
     "headwords": 54,

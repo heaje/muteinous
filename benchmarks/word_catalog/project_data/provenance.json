@@ -1330,6 +1330,60 @@
       ],
       "rights_status": "reference-only-no-import",
       "notes": "UK and US dictionary evidence for an offensive sex/gender-related slur sense; the personal name and surname senses require context. Preserve the existing lexical family identity and provisional core/strong/preset assignments. Explicit singular and plural forms only; no copied definitions or examples. Independent linguistic and regional review required."
+    },
+    "lexical-review-peen": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.ahdictionary.com/word/search.html?q=peen"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "American Heritage labels the anatomical sense vulgar and separately documents the metalworking homograph. Route to context, retain the literal sense. Project-authored provisional classifications; no definitions or examples imported. Independent linguistic and regional review required."
+    },
+    "lexical-review-gatvol": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.dsae.co.za/entry/gatvol/e10111"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "DSAE labels this South African English borrowing vulgar and records the rare spelling gaatvol. Treat as a moderate coarse expression rather than a generic insult; context routing preserves mentions and names. Project-authored provisional classifications; no definitions or examples imported. Independent linguistic and regional review required."
+    },
+    "lexical-review-newfie": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://dchp.arts.ubc.ca/entries/Newfie",
+        "https://onlinelibrary.wiley.com/doi/10.1111/1467-9481.00200"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "DCHP documents Canadian origin, plural, derogatory outsider use and benign senses; sociolinguistic research confirms contested in-group/out-group usage. Contextual slur sense only; no automatic censorship of identity, self-description or dog references. Severity is provisional. Project-authored provisional classifications; no definitions or examples imported. Independent linguistic and regional review required."
+    },
+    "lexical-review-root": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.collinsdictionary.com/dictionary/english/root",
+        "https://www.oxfordlearnersdictionaries.com/definition/english/root_2",
+        "https://www.theguardian.com/society/2020/nov/22/strewth-bloody-rooted-is-there-a-quintessentially-australian-swear-word"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "AU/NZ vulgar verb and noun, regular inflections and coarse extended rooted sense. Prior standalone omission reconsidered under B1; all forms remain contextual, not automatic mutes of common botanical, computing or sports senses. Preserve existing family; select the coarse token in carrier phrases. Project-authored provisional classifications; no definitions or examples imported. Independent linguistic and regional review required."
+    },
+    "lexical-review-sod-interjections": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.collinsdictionary.com/dictionary/english/sod",
+        "https://www.collinsdictionary.com/dictionary/english/sod-it",
+        "https://www.collinsdictionary.com/dictionary/english-collocations/sod"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "British rude interjections; annotate the coarse token as target, not pronoun or other carrier. Retain contextual routing because of literal lawn and mention uses. Project-authored provisional classifications; no definitions or examples imported. Independent linguistic and regional review required."
+    },
+    "lexical-review-hooters": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.collinsdictionary.com/us/dictionary/english/hooter",
+        "https://www.dictionary.com/browse/hooter"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Evidence specifically supports the plural vulgar US anatomical sense, not singular hooter. British horn/nose senses are not intrinsically coarse. Retain the existing core profile pending broader regional review rather than infer exclusion outside the US from a single regional label. Route to context. Project-authored provisional classifications; no definitions or examples imported. Independent linguistic and regional review required."
     }
   }
 }
