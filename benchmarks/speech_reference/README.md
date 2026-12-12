@@ -7,8 +7,7 @@ published. The sampler, runner, scorer, and listening-cut preparation/summary
 tools have been used on private pilot data; aggregates remain unpublished and
 pilot listening judgments are provisional because an inverted pre-cut fade
 defect could have affected them. Impact on existing judgments is unknown.
-No annotation or judging interface is included; interface work is tracked in
-[issue #162](https://github.com/heaje/muteinous/issues/162).
+The #162 local interface is described in the [usage guide](interface-usage.md); implementation and acceptance evidence are tracked in [PR #166](https://github.com/heaje/muteinous/pull/166).
 
 The workflow below assumes private directories outside the repository and
 already-installed models. Replace placeholders with authorized paths; do not
@@ -22,8 +21,7 @@ explicit maintainer authorization.
 Run the sampler on one or more labeled WAV roots. Labels are opaque identifiers,
 not public title names. `--group-depth` (default `1`) uses that many directory
 components below each root as the folder group; `0` groups the whole root.
-Sampling stratifies by folder group and duration bucket only; content strata
-come from annotation labels.
+Allocation balances root representation subject to availability, then stratifies by folder and duration. Use multiple separately authorized games with opaque root labels. Review game-level and acoustic/content diversity privately; no quotas or numerical thresholds are selected.
 
 ```powershell
 .venv\Scripts\python.exe benchmarks\speech_reference\sample.py --root A=<private-root>\audio-a --root B=<private-root>\audio-b --out <private-root>\pilot --count <count> --seed <seed> --group-depth 1
@@ -35,11 +33,7 @@ hash. The sampler writes a private manifest and copied clips.
 
 ### 2. Annotation files
 
-There is no bundled annotation interface. An external tool may create one
-`<clip_id>.json` file per clip in a private annotations directory. The loader
-requires `schema`, `clip_id`, `status`, `content`, `speaker_count`, `overlap`,
-`quality_note`, `annotated_at`, `overlap_spans`, and `words`. `language` and
-`non_speech_kind` may be omitted or null subject to complete-annotation rules.
+Use the local interface to create one schema 2 `<clip_id>.json` file per clip in the private session annotations directory. The example and fields below describe historical schema 1, still accepted by the loader. Schema 2 replaces integer `speaker_count` with `speaker` (`one`, `multiple`, `unknown`, or null) and boolean overlap with `yes`, `no`, `unknown`, or null. For completed speech both classifications and language are required; for non-speech these are null and a sound kind is required. Drafts may have unanswered fields. The UI adds natural `transcript` and `ui_skipped` fields; skipped records are drafts.
 
 ```json
 {
@@ -67,12 +61,11 @@ requires `schema`, `clip_id`, `status`, `content`, `speaker_count`, `overlap`,
 }
 ```
 
-`schema` is integer `1`; IDs match `c` followed by at least four digits and
+For historical schema 1, `schema` is integer `1`; IDs match `c` followed by at least four digits and
 must match the manifest. `status` is `draft` or `complete`; `content` is
 `speech` or `non-speech`; `language` is null or `english`, `unsupported`,
 `mixed`, or `unknown`; `non_speech_kind` is null or `silence`, `effect`,
-`music`, `vocal-effort`, `ambience`, or `other`. `speaker_count` is null or a
-positive integer. `overlap` is boolean; each overlap span has finite,
+`music`, `vocal-effort`, `ambience`, or `other`. `speaker_count` is a nonnegative integer (zero for non-speech and positive for speech). `overlap` is boolean; each overlap span has finite,
 non-boolean `start` and `end` values satisfying `0 <= start < end <= clip
 duration`, plus boolean `intelligible`. `words` is a list of objects with
 nonempty string `text`, boolean `uncertain` and `filler`, and string-list
@@ -120,16 +113,13 @@ non-uncertain reference word is timed; otherwise clips increment
 ### 5. Prepare and summarize listening cuts
 
 `listen_cuts.py prepare` creates private original/cut audio and `items.json`.
-An external judging interface consumes those prepared items/audio and must save
-judgment JSON files under `<items-dir>/judgments/<item>.json`. The bundled
-`listen_cuts.py summarize` reads those files and emits aggregate-only rates;
-it does not serve an interface or create judgments.
+The local interface consumes prepared items/audio and writes judgment files in separate session output directories. `listen_cuts.py summarize` reads these using `--judgments-dir` and emits aggregate-only rates.
 
 ```powershell
 .venv\Scripts\python.exe benchmarks\speech_reference\listen_cuts.py prepare --manifest <private-root>\pilot\manifest.json --clips-dir <private-root>\pilot\clips --hypotheses <private-root>\pilot\asr\hypotheses.jsonl --annotations <private-root>\pilot\annotations --mode asr --out <private-root>\pilot\asr\cuts --seed <seed>
 ```
 
-`items.json` has top-level fields `schema` (integer `1`), `run_id` (a generated
+New `items.json` uses schema 2 and includes `dataset_id`, `hypotheses_id`, `run_metadata_id` (SHA-256 fingerprints, the last null if absent), and per-target `sequence_id`. The historical schema 1 fields are `run_id` (a generated
 run identifier), `mode` (`asr` or `reference-aligned`), `head_ms` and `tail_ms`
 (integer cut margins in milliseconds), `seed` (integer sampling seed),
 `min_letters` (integer target-selection threshold), `english_annotations`
@@ -141,11 +131,7 @@ in seconds after margins are applied), and `clip_duration` (audio duration in
 seconds).
 
 Each item has audio files `audio/<item_id>_cut.wav` and
-`audio/<item_id>_orig.wav`. The interface chooses what it shows; if the
-maintainer wants the judge not to learn where the model placed the cut, the
-interface must not display `start`, `end`, `cut_start` or `cut_end`. The
-position of the silence in the cut audio is inherently audible. Neither these
-files nor `summarize` enforce any of this.
+`audio/<item_id>_orig.wav`. The local interface shows the original waveform only, not predicted or actual cut intervals, and conceals model identities. Silence itself is inherently audible. Do not inspect underlying private run mappings while judging.
 
 For example, one complete synthetic `items.json` item and its top-level
 container could be:
@@ -176,13 +162,12 @@ container could be:
 }
 ```
 
-Save a judgment as `<items-dir>/judgments/<item_id>.json`. Required fields are
+Historical schema 1 judgments may reside at `<items-dir>/judgments/<item_id>.json`. Required fields are
 `schema` (integer `1`), `item_id` (must name an item and match the filename),
 `residue` (`none`, `start`, `end`, `both`, or `most`), `neighbor_damage`
 (`no`, `before`, `after`, or `both`), `note` (string of at most 300 characters),
 and `judged_at` (string; no timestamp format is enforced). `run_id` is optional;
-if present it may be null or must equal the `run_id` in `items.json`. Other
-fields are accepted and ignored.
+if present it may be null or must equal the `run_id` in `items.json`. Schema 2 requires a matching nonempty run ID, `status` (`draft` or `complete`), allows `unknown` independently for each answer and null in drafts. `human_boundary` is null or an ordered finite start/end pair within the clip, not model-derived.
 
 Example synthetic judgment:
 
@@ -200,8 +185,7 @@ Example synthetic judgment:
 
 Invalid JSON, invalid fields, unknown or duplicate item IDs, filename/ID
 mismatches, or a nonmatching `run_id` make `summarize` fail closed; it does not
-skip the bad judgment. A judgment may omit `run_id`, but any stale value fails
-the run. Items without judgments are counted as unjudged; unrelated files that
+skip the bad judgment. A historical schema 1 judgment may omit `run_id`, but any stale value fails the run. Drafts are unjudged and counted separately as `n_drafts`; unrelated files that
 do not end in `.json` are not read. Prepare reference-aligned items similarly,
 using that run's hypotheses and output directory. Summarize:
 
@@ -209,10 +193,7 @@ using that run's hypotheses and output directory. Summarize:
 .venv\Scripts\python.exe benchmarks\speech_reference\listen_cuts.py summarize --items-dir <private-root>\pilot\asr\cuts --label pilot --protocol-revision <revision> --out <private-root>\pilot\asr\cut-aggregate.json
 ```
 
-Summaries report clean-cut, residual-word, and neighbor-damage rates by
-target-span duration and clip-duration bucket, with `small_n` flags and no
-words, IDs, or paths. Listening judgments are from one annotator, are not blind
-to model output, and assess cut usability rather than boundary accuracy.
+Summaries report rates by target and clip-duration bucket with explicit denominators, uncertainty counts and small-denominator flags. Clean-cut uses completed judgments with both answers known; residue and damage use their own known-answer denominators. Empty denominators are null. Optional boundary counts are supplementary only; no private words, IDs, timings or paths are published. Listening measures cut usability, not boundary accuracy.
 `--head-ms` and `--tail-ms` are plain parameters, defaulting to zero; they are
 not margin recommendations. Issue #124 owns margin policy.
 
@@ -223,4 +204,4 @@ held-out design preferences are documented in the
 [protocol](../../docs/speech-qualification-protocol.md); they are preferences,
 not approved criteria. Verify NeMo runner support before any held-out run and
 commit the criteria freeze before inspecting held-out output. Pilot data is not
-reused. Linux and macOS behavior and any external interface are unverified.
+reused. See PR #166 for interface verification and limitations.

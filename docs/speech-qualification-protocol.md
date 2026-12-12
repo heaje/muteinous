@@ -1,6 +1,6 @@
 # Human-reference speech qualification — Issue #104
 
-**Status: no thresholds frozen; pilot only (private, unpublished); no held-out data collected; awaiting #162 interface**
+**Status: no thresholds frozen; pilot only (private, unpublished); no held-out data collected; #162 interface acceptance outstanding**
 
 ## Purpose and scope
 
@@ -44,7 +44,7 @@ Use one annotator, blind to model output, with no pre-filled transcript. Annotat
 
 Word times are optional. If any are supplied, the scorer reports timing only for clips where every non-uncertain reference word is timed; other clips are counted under `timing_not_annotated`. If none are eligible, the timing section says “no human timing reference annotated.” Historical v1 supports optional overlap spans with intelligibility; v2 does not require marking overlap spans or identifying individual speakers.
 
-Each clip receives content, language (`english`, `unsupported`, `mixed`, or `unknown`), speaker count, non-speech kind, overlap, and a quality note. Store one `<clip_id>.json` per clip:
+Each clip receives applicable content, language (`english`, `unsupported`, `mixed`, or `unknown`), one/multiple/unknown speaker classification, yes/no/unknown overlap, non-speech kind, and a quality note. No exact speaker count or overlap spans are required. The following schema 1 example is historical; schema 2 is used by the new interface.
 
 ```json
 {
@@ -82,7 +82,7 @@ There is no second annotator and no retest: the maintainer chose neither in 2026
 
 1. **Pilot:** the sampler, runner, scorer, and listening-cut preparation/summary tools were used on private pilot data; aggregates remain unpublished. Local pages used for the pilot are not part of this repository. An inverted pre-cut fade in generated pilot cuts could produce clicks and potentially affect judgments; the defect is fixed, but impact on existing judgments is unknown, so they remain provisional. This does not establish validation on real audio or significance, and does not select a retest. `--head-ms` and `--tail-ms` are plain parameters (default 0), not recommendations; #124 owns margin choices. Pilot data is burned and not reused for held-out scoring.
 2. **Criteria freeze:** date and commit a revision of this document, including numeric gates, before inspecting held-out model output.
-3. **Held-out scoring and listening:** score once against the frozen criteria. After pipeline runs, use the implemented prepare and summarize tools with an approved external judging interface (#162) on chosen English targets for both model-recognized transcripts and reference-transcript alignment. Record privately the exact protocol revision, model hashes (recorded manually by the maintainer because `run.json` omits file hashes), preparation identity (`numpy-kaiser-polyphase v2`), device, worker/thread settings, and configured cut margins.
+3. **Held-out scoring and listening:** score once against the frozen criteria. After pipeline runs, use the implemented prepare and summarize tools with the local judging interface (#162, subject to acceptance) on chosen English targets for both model-recognized transcripts and reference-transcript alignment. Record privately the exact protocol revision, model hashes (recorded manually by the maintainer because `run.json` omits file hashes), preparation identity (`numpy-kaiser-polyphase v2`), device, worker/thread settings, and configured cut margins.
 4. **Publication:** publish aggregates only after maintainer approval. Describe failure examples by category only; do not publish transcripts, clip IDs, or paths.
 
 ## Metrics and decision rules
@@ -129,7 +129,7 @@ extension may be needed before selecting/finalizing the held-out set.
 | --- | --- |
 | Recognition | WER with substitutions/deletions/insertions from edit-distance alignment, by stratum; proper-noun error rate; exact-line rate; fully-missed lines; uncertain-word total and matched counts (uncertain words are excluded from the WER denominator and have no separate error rate). |
 | Timing / cut usability | Primary timing-quality assessment is listening to cuts, not millisecond boundary accuracy. For chosen English targets, choose words with at least three letters (both modes/all aligners), and judge target residue (`none`, `start`, `end`, `both`, `most`, `unknown`) and neighbor damage (`no`, `before`, `after`, `both`, `unknown`); report clean-cut rate (target not audible and no neighbor damage), residual-word rate, and neighbor-damage rate overall and by target-span duration and clip-duration bucket, with `small_n` flags, separately for model-recognized transcripts and reference-transcript alignment. Cuts use configured fixed margins (default 0), recorded in the output; the parameters are not recommendations. Each metric uses its own known-answer denominator (both known for clean cut); unknowns and denominator counts are reported. Optional selectively collected human boundaries are supplementary diagnostics. Listening conceals model identity in the approved interface, not the audible cut, and measures cut usability, not boundary accuracy. Judgments are from one annotator; existing pilot judgments additionally remain provisional because of the fixed pre-cut fade defect. The scorer's optional word-boundary metrics are reported only when every non-uncertain reference word on a clip has a time; otherwise count the clip under `timing_not_annotated`. If no clips are eligible, the timing section says “no human timing reference annotated.” |
-| Alignment mode | Report listening cut-usability results for both model-recognized transcripts and reference-transcript forced alignment. The latter isolates the aligner and enables apples-to-apples comparison for #120. |
+| Alignment mode | Report listening cut-usability results for both model-recognized transcripts and reference-transcript forced alignment. The latter isolates the aligner given equivalent input/targets; select paired targets with `--paired-with`, refusing non-equivalent occurrences. |
 | Difficult audio | Report overlap/multi-speaker behavior separately. For unsupported language, report the rate of speech-recognized output (expected to be high); a coverage warning is input per D51/D52, not an ASR defect. |
 | Non-speech | False-positive rate by kind under the default no-op gate, filler counts, and silence recall. |
 | Coverage | Counts per assessment kind, including `not-assessed`, `failed`, `bounded_output`, and unaligned-word share. |
@@ -147,19 +147,19 @@ The listening stage overlaps the #124 listening protocol but does not set margin
 
 All audio, source paths, manifests, annotations, transcripts, and per-clip outputs remain private and outside the repository. Retain only approved aggregates, with no transcripts, clip IDs, or paths.
 
-The sampler, runner, scorer, and listening-cut preparation/summary tools are implemented under [`benchmarks/speech_reference/`](../benchmarks/speech_reference/README.md); see the harness instructions for their workflow. No annotation or judging interface is included; an interface is tracked in [#162](https://github.com/heaje/muteinous/issues/162). The pilot used throwaway local pages, not part of this repository. A fixed inverted pre-cut fade defect could have affected pilot listening judgments; impact on existing judgments is unknown, and they remain provisional. No held-out qualification or real-audio validation is claimed.
+The sampler, runner, scorer, and listening-cut preparation/summary tools are implemented under [`benchmarks/speech_reference/`](../benchmarks/speech_reference/README.md); see the harness instructions for their workflow. The local interface is tracked in [#162](https://github.com/heaje/muteinous/issues/162) and [PR #166](https://github.com/heaje/muteinous/pull/166); no acceptance or held-out qualification is claimed. The pilot used throwaway local pages, not part of this repository. A fixed inverted pre-cut fade defect could have affected pilot listening judgments; impact on existing judgments is unknown, and they remain provisional. No held-out qualification or real-audio validation is claimed.
 
 | Tool | Responsibility |
 | --- | --- |
 | Sampler | Seeded stratification by folder group and duration bucket; `--exclude-manifest` excludes by source path and content hash. |
-| Annotation data | Private JSON files conforming to the annotation schema; no interface is bundled. |
+| Annotation data | Private schema 1 historical and schema 2 interface records; draft records are excluded. |
 | Hypothesis runner | ASR or reference-aligned mode using installed models; per-clip output stays private. |
 | Scorer | Scores annotations and hypotheses and emits aggregate JSON/optional Markdown reports. |
-| Cut-usability listening tools | `listen_cuts.py prepare` creates private cut/original WAVs and `items.json` for an external judging interface; `listen_cuts.py summarize` reads judgments under `<items-dir>/judgments/<item>.json` and reports aggregate clean-cut, residual, and neighbor-damage rates by target-span duration and clip-duration bucket, with `small_n` flags and no words, IDs, or paths. |
+| Cut-usability listening tools | `listen_cuts.py prepare` creates private cut/original WAVs and `items.json` for the local judging interface; `listen_cuts.py summarize` reads historical judgments or separate `--judgments-dir` and reports aggregate clean-cut, residual, and neighbor-damage rates by target-span duration and clip-duration bucket, with `small_n` flags and no words, IDs, or paths. |
 
 ## Open items for maintainer
 
-- No annotation or judging interface is bundled; the interface is tracked in [#162](https://github.com/heaje/muteinous/issues/162). No held-out qualification has occurred; thresholds remain undecided.
+- #162 interface acceptance and independent verification remain separate from held-out qualification. No held-out qualification has occurred; thresholds remain undecided.
 - Confirm with #120 reviewers that replacing hand-placed boundaries with listening cut-usability judgments is acceptable as a deviation from 120-D03 wording; the maintainer confirmed this approach for #104 on 2026-12-11.
 - Existing listening judgments are provisional after the fade fix; impact is unknown. No retest was chosen; any reconsideration, further real-audio validation, and target selection require separate decisions; agree configured margins with #124 (parameters, not recommendations). Thresholds remain TBD.
 - Verify AlignBench release and exact terms before any use.
