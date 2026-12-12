@@ -1,0 +1,23 @@
+name: Issue 92 development regression (temporary)
+
+on:
+  push:
+    branches:
+      - research/92-project-catalog-qualification
+
+permissions:
+  contents: read
+
+jobs:
+  historical-regression:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: '0.13.9'
+      - name: Run historical regression (not qualification)
+        run: uv run --no-project --python 3.14.10 python -I -B benchmarks/word_catalog/project_evaluate.py regression
