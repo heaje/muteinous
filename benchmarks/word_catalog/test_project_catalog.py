@@ -242,6 +242,45 @@ class ProjectCatalogTests(unittest.TestCase):
         self.assertTrue(matcher.find("piss-takers"))
         self.assertFalse(ResearchMatcher(self.catalog, frozenset({"uk-ie"}), "strict", {"e0056": False}).find("bloody awful"))
 
+    def test_carrier_targets_do_not_mute_ordinary_words(self):
+        core = ResearchMatcher(self.catalog, frozenset(), "strict")
+        for text in ("what the fuck", "what in the fuck", "go fuck yourself", "fuck up"):
+            with self.subTest(text=text):
+                hits = core.find(text)
+                self.assertEqual(len(hits), 1)
+                self.assertEqual(text[hits[0].start:hits[0].end], text)
+                self.assertEqual(text[hits[0].target_start:hits[0].target_end], "fuck")
+        uk = ResearchMatcher(self.catalog, frozenset({"uk-ie"}), "strict")
+        for text in ("bugger off", "bugger-off", "buggered off", "buggering off"):
+            with self.subTest(text=text):
+                hits = uk.find(text)
+                self.assertEqual(len(hits), 1)
+                self.assertEqual(text[hits[0].start:hits[0].end], text)
+                self.assertEqual(text[hits[0].target_start:hits[0].target_end], text.replace("-", " ").split()[0])
+        text = "bloody-hell"
+        hits = uk.find(text)
+        self.assertEqual({text[m.target_start:m.target_end] for m in hits}, {"bloody", "hell"})
+        self.assertEqual(len(hits), 2)
+        disabled = ResearchMatcher(self.catalog, frozenset({"uk-ie"}), "strict", {"e0056": False})
+        self.assertEqual({text[m.target_start:m.target_end] for m in disabled.find(text)}, {"hell"})
+
+    def test_irish_deity_form_and_uk_severity_research(self):
+        core = ResearchMatcher(self.catalog, frozenset(), "strict")
+        us = ResearchMatcher(self.catalog, frozenset({"us"}), "strict")
+        uk = ResearchMatcher(self.catalog, frozenset({"uk-ie"}), "strict")
+        au = ResearchMatcher(self.catalog, frozenset({"au-nz"}), "strict")
+        self.assertFalse(core.find("Jaysus"))
+        self.assertFalse(us.find("Jaysus"))
+        hit = uk.find("Jaysus")[0]
+        self.assertEqual(hit.entry_id, "e0021")
+        self.assertTrue(hit.contextual)
+        self.assertTrue(ResearchMatcher(self.catalog, frozenset(), None, {"e0021": True}).find("Jaysus"))
+        self.assertFalse(uk.find("Jaysusville"))
+        self.assertFalse(us.find("fanny"))
+        self.assertEqual({p.tier for p in uk.find("fanny")[0].profiles}, {"moderate"})
+        self.assertEqual({p.tier for p in au.find("fanny")[0].profiles}, {"mild"})
+        self.assertTrue(uk.find("Fanny wrote a letter.")[0].contextual)
+
     def test_bloody_hell_evidence_preserves_single_word_target(self):
         matcher = ResearchMatcher(self.catalog, frozenset({"uk-ie"}), "strict")
         text = "Bloody hell, not again!"

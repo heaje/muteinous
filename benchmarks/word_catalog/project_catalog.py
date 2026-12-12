@@ -154,7 +154,8 @@ def _variant(raw: dict[str, Any]) -> Variant:
         raise ValueError("use a phrase rule for whitespace")
     target = raw["target_token"]
     if target is not None and (
-        strategy != "phrase" or type(target) is not int or not 0 <= target < len(tokens)
+        strategy not in ("phrase", "whole") or len(tokens) < 2
+        or type(target) is not int or not 0 <= target < len(tokens)
     ):
         raise ValueError("invalid target token")
     profiles = tuple(_profile(p) for p in raw["profiles"])

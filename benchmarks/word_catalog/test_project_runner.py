@@ -170,15 +170,15 @@ class ProjectRunnerTests(unittest.TestCase):
     def test_complete_phrase_target_sets_report_missing_and_extra_targets(self):
         catalog = load_project_catalog(DEFAULT_CATALOG)
         base = {
-            "id": "both", "family": "T5", "text": "what the fuck, damn",
-            "span": [0, 13], "expected": {"target": "phrase", "target_span": [0, 13],
-                "additional_targets": [{"target": "word", "target_span": [9, 13]}]},
+            "id": "both", "family": "T5", "text": "what the fuck, motherfucker",
+            "span": [0, 27], "expected": {"target": "word", "target_span": [9, 13],
+                "additional_targets": [{"target": "word", "target_span": [15, 27]}]},
         }
         extra = dict(base, id="extra", expected=dict(base["expected"], additional_targets=[]))
         missing = dict(base, id="missing", expected=dict(base["expected"],
-            additional_targets=[{"target": "word", "target_span": [9, 13]},
+            additional_targets=[{"target": "word", "target_span": [15, 27]},
                                 {"target": "word", "target_span": [0, 4]}]))
-        legacy = dict(base, id="legacy", expected={"target": "phrase", "target_span": [0, 13]})
+        legacy = dict(base, id="legacy", expected={"target": "word", "target_span": [9, 13]})
         for row in (base, extra, missing):
             _validate_phrase_targets(row)
         report = evaluate(catalog, [base, extra, missing, legacy])["phrase_targets"]
@@ -194,8 +194,8 @@ class ProjectRunnerTests(unittest.TestCase):
         report = evaluate(catalog, [ambiguous])["phrase_targets"]["complete_sets"]
         self.assertEqual(report["unexpected_contextual"], 1)
         for targets, message in (
-            ([{"target": "word", "target_span": [0, 13]}], "duplicate phrase"),
-            ([{"target": "word", "target_span": [14, 18]}], "outside evidence"),
+            ([{"target": "word", "target_span": [9, 13]}], "duplicate phrase"),
+            ([{"target": "word", "target_span": [28, 29]}], "outside evidence"),
         ):
             with self.assertRaisesRegex(ValueError, message):
                 _validate_phrase_targets(dict(base, expected=dict(base["expected"],

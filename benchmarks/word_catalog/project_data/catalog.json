@@ -1,6 +1,6 @@
 {
   "catalog_id": "muteinous-english-research",
-  "version": "0.6.16-draft",
+  "version": "0.6.17-draft",
   "entries": [
     {
       "id": "e0001",
@@ -429,7 +429,7 @@
           "id": "v023",
           "text": "what the fuck",
           "strategy": "phrase",
-          "target_token": null,
+          "target_token": 2,
           "profiles": [
             {
               "scope": "core",
@@ -442,7 +442,7 @@
               "category": "profanity",
               "contextual": false,
               "exclusions": [],
-              "source": "original-lexical-judgment"
+              "source": "lexical-review-fuck-carriers"
             }
           ]
         },
@@ -450,7 +450,7 @@
           "id": "v024",
           "text": "what in the fuck",
           "strategy": "phrase",
-          "target_token": null,
+          "target_token": 3,
           "profiles": [
             {
               "scope": "core",
@@ -463,7 +463,7 @@
               "category": "profanity",
               "contextual": false,
               "exclusions": [],
-              "source": "original-lexical-judgment"
+              "source": "lexical-review-fuck-carriers"
             }
           ]
         },
@@ -471,7 +471,7 @@
           "id": "v025",
           "text": "go fuck yourself",
           "strategy": "phrase",
-          "target_token": null,
+          "target_token": 1,
           "profiles": [
             {
               "scope": "core",
@@ -484,7 +484,7 @@
               "category": "profanity",
               "contextual": false,
               "exclusions": [],
-              "source": "original-lexical-judgment"
+              "source": "lexical-review-fuck-carriers"
             }
           ]
         },
@@ -555,7 +555,7 @@
           "id": "v029",
           "text": "fuck up",
           "strategy": "phrase",
-          "target_token": null,
+          "target_token": 0,
           "profiles": [
             {
               "scope": "core",
@@ -568,7 +568,7 @@
               "category": "profanity",
               "contextual": false,
               "exclusions": [],
-              "source": "original-lexical-judgment"
+              "source": "lexical-review-fuck-carriers"
             }
           ]
         },
@@ -4774,6 +4774,25 @@
               "source": "lexical-review-jesus-christ-names"
             }
           ]
+        },
+        {
+          "id": "v003",
+          "text": "jaysus",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "deity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-jaysus"
+            }
+          ]
         }
       ]
     },
@@ -8560,7 +8579,7 @@
               "source": "cambridge-bloody-usage"
             }
           ],
-          "target_token": null
+          "target_token": 0
         },
         {
           "id": "v004",
@@ -8883,7 +8902,7 @@
           "id": "v005",
           "text": "bugger off",
           "strategy": "phrase",
-          "target_token": null,
+          "target_token": 0,
           "profiles": [
             {
               "scope": "uk-ie",
@@ -8894,7 +8913,7 @@
               "category": "profanity",
               "contextual": true,
               "exclusions": [],
-              "source": "original-lexical-judgment"
+              "source": "lexical-review-bugger-carriers"
             },
             {
               "scope": "au-nz",
@@ -8913,7 +8932,7 @@
           "id": "v006",
           "text": "bugger-off",
           "strategy": "whole",
-          "target_token": null,
+          "target_token": 0,
           "profiles": [
             {
               "scope": "uk-ie",
@@ -8924,7 +8943,7 @@
               "category": "profanity",
               "contextual": true,
               "exclusions": [],
-              "source": "original-lexical-judgment"
+              "source": "lexical-review-bugger-carriers"
             },
             {
               "scope": "au-nz",
@@ -8943,7 +8962,7 @@
           "id": "v007",
           "text": "buggered off",
           "strategy": "phrase",
-          "target_token": null,
+          "target_token": 0,
           "profiles": [
             {
               "scope": "uk-ie",
@@ -8954,7 +8973,7 @@
               "category": "profanity",
               "contextual": true,
               "exclusions": [],
-              "source": "original-lexical-judgment"
+              "source": "lexical-review-bugger-carriers"
             },
             {
               "scope": "au-nz",
@@ -8973,7 +8992,7 @@
           "id": "v008",
           "text": "buggering off",
           "strategy": "phrase",
-          "target_token": null,
+          "target_token": 0,
           "profiles": [
             {
               "scope": "uk-ie",
@@ -8984,7 +9003,7 @@
               "category": "profanity",
               "contextual": true,
               "exclusions": [],
-              "source": "original-lexical-judgment"
+              "source": "lexical-review-bugger-carriers"
             },
             {
               "scope": "au-nz",
@@ -17384,11 +17403,11 @@
               "presets": [
                 "strict"
               ],
-              "tier": "mild",
+              "tier": "moderate",
               "category": "sexual-anatomical",
               "contextual": true,
               "exclusions": [],
-              "source": "original-lexical-judgment"
+              "source": "lexical-review-fanny-uk"
             },
             {
               "scope": "au-nz",
@@ -17414,11 +17433,11 @@
               "presets": [
                 "strict"
               ],
-              "tier": "mild",
+              "tier": "moderate",
               "category": "sexual-anatomical",
               "contextual": true,
               "exclusions": [],
-              "source": "original-lexical-judgment"
+              "source": "lexical-review-fanny-uk"
             },
             {
               "scope": "au-nz",

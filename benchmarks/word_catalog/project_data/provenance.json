@@ -1439,6 +1439,44 @@
       ],
       "rights_status": "reference-only-no-import",
       "notes": "The spaced expression is also a historical informant pseudonym. Route this existing exact phrase to context; do not change other forms without individual evidence. Project-authored routing; independent review required."
+    },
+    "lexical-review-fuck-carriers": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/fuck",
+        "https://dictionary.cambridge.org/dictionary/english/fuck-up",
+        "https://dictionary.cambridge.org/us/grammar/british-grammar/swearing-and-taboo-expressions"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individually consulted rude verb and intensifier usage. In existing spaced phrases the coarse word is the target, ordinary carrier words are evidence only. Project-authored mapping; unchanged classifications and stable IDs. No copied examples or definitions; independent target review required."
+    },
+    "lexical-review-bugger-carriers": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://dictionary.cambridge.org/us/dictionary/english/bugger-off",
+        "https://www.ofcom.org.uk/siteassets/resources/documents/research-and-data/tv-radio-and-on-demand-research/tv-research/offensive-language-quick-reference-guide.pdf?v=326908#page=6"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individually checked UK rude phrasal verb; retained mild project classification, supported by UK audience research on the base word (not a separate rating of every phrase). Existing contiguous forms target the coarse token rather than the particle. AU/NZ evidence unchanged. No severity table imported."
+    },
+    "lexical-review-fanny-uk": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/fanny",
+        "https://www.ofcom.org.uk/siteassets/resources/documents/research-and-data/tv-radio-and-on-demand-research/tv-research/offensive-language-quick-reference-guide.pdf?v=326908#page=10"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "UK coarse anatomical sense contrasted with ordinary US usage; UK audience research supports a provisional moderate rather than mild UK/IE profile. The singular and regular plural retain contextual routing and strict-only membership. No direct Irish or AU/NZ severity evidence from this UK research; AU/NZ profiles unchanged. No compiled ratings imported; independent review required."
+    },
+    "lexical-review-jaysus": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.degruyterbrill.com/document/doi/10.1515/IPRG.2009.027/html",
+        "https://www.collinsdictionary.com/us/submission/23060/Jaysus",
+        "https://www.researchgate.net/publication/240753358_Religious_references_in_contemporary_Irish_English_%27For_the_love_of_God_almighty_I%27m_a_holy_terror_for_turf%27"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Farr and Murphy (2009) corpus-based study identifies this Irish phonetic form among religious references; the Collins item is a submitted word suggestion, not an accepted dictionary entry. Use the peer-reviewed research as primary evidence. Contextual deity profile in UK/IE only, retaining the existing family tier as a provisional project decision rather than equating all exclamations with objectionable use. No quotations, corpus rows, or copied list."
     }
   }
 }
