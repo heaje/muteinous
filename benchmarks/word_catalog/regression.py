@@ -91,6 +91,7 @@ _BENIGN_T2 = frozenset({
     "t2-test-081", "t2-test-082", "t2-test-083", "t2-dev-029",
     "t2-dev-069", "t2-test-221", "t2-test-222",
     "t2-test-026", "t2-dev-040",
+    "t2-dev-020", "t2-dev-021", "t2-test-004",
 })
 _BENIGN_OTHER = frozenset({
     "t4-test-031", "t4-test-069", "t5-test-002", "t5-test-019",

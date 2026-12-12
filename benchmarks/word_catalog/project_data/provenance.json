@@ -372,6 +372,15 @@
       ],
       "rights_status": "reference-only-no-import",
       "notes": "AU/NZ taboo sense and specific expressions; do not add bare root."
+    },
+    "cambridge-bloody-usage": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dictionary.cambridge.org/us/dictionary/english/bloody",
+        "https://dictionary.cambridge.org/us/dictionary/english/bloody-hell"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual intensifier and exclamation senses; classifications and regional applicability are original provisional judgments. Literal blood senses remain contextual; ordinary adjective following the intensifier is evidence, not target."
     }
   }
 }
