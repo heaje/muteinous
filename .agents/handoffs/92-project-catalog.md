@@ -127,3 +127,5 @@ Independent coordination runbook and author-only brief prepared; independent rol
 ### 0.6.17 follow-up
 
 Baseline cleanup-head PR checks 49026381557 and 49026351219 both success. See development record for new target corrections (nine existing variants), single-token target support for multi-token exact whole surfaces, controlled complete-set regression change, provisional UK/IE severity remediation and one Irish contextual religious variant. 298 identities, 1,166 forms, 135 sources, six retired variants. Historical labels and 0.6.15/0.6.16 raw CLI evidence unchanged. New catalog blob `005ef35742b32ce077fcf716abf04041f5e09c4f`, snapshot target flags updated, exact raw CLI audit of new catalog pending. Temporary branch-only focused diagnostic/archive restored for new revision; retrieve results and retire workflow. Independent personnel, protected cases, G1/G7 review and formal TEST remain unavailable. No adoption, merge, closure or gate waiver.
+
+Initial 0.6.17 diagnostic 49032286314: 69/70 focused tests passed; one controlled outside-evidence test used an out-of-string span. Correct test carrier only, rerun. No measurement claim yet.

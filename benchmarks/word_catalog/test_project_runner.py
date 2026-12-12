@@ -170,7 +170,7 @@ class ProjectRunnerTests(unittest.TestCase):
     def test_complete_phrase_target_sets_report_missing_and_extra_targets(self):
         catalog = load_project_catalog(DEFAULT_CATALOG)
         base = {
-            "id": "both", "family": "T5", "text": "what the fuck, motherfucker",
+            "id": "both", "family": "T5", "text": "what the fuck, motherfucker, now",
             "span": [0, 27], "expected": {"target": "word", "target_span": [9, 13],
                 "additional_targets": [{"target": "word", "target_span": [15, 27]}]},
         }
@@ -195,7 +195,7 @@ class ProjectRunnerTests(unittest.TestCase):
         self.assertEqual(report["unexpected_contextual"], 1)
         for targets, message in (
             ([{"target": "word", "target_span": [9, 13]}], "duplicate phrase"),
-            ([{"target": "word", "target_span": [28, 29]}], "outside evidence"),
+            ([{"target": "word", "target_span": [29, 32]}], "outside evidence"),
         ):
             with self.assertRaisesRegex(ValueError, message):
                 _validate_phrase_targets(dict(base, expected=dict(base["expected"],
