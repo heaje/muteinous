@@ -20,6 +20,7 @@ HISTORICAL_DIRECTORY = (
 
 
 PUBLIC_DOMAIN_DEVELOPMENT = Path(__file__).with_name("project_data") / "public_domain_dev.json"
+SYNTHETIC_DEVELOPMENT = Path(__file__).with_name("project_data") / "synthetic_dev.json"
 
 
 def load_public_domain_development() -> list[dict[str, Any]]:
@@ -32,6 +33,24 @@ def load_public_domain_development() -> list[dict[str, Any]]:
         for row in rows
     ):
         raise ValueError("invalid public-domain development corpus")
+    sources = data["sources"]
+    for row in rows:
+        source = sources[row["source_id"]]
+        if source["kind"] != "public-domain" or any(not source.get(k) for k in ("reference", "rights_evidence", "edition", "chapter_blobs", "license_blob")):
+            raise ValueError("incomplete public-domain development source")
+    return rows
+
+
+def load_synthetic_development() -> list[dict[str, Any]]:
+    """Author-exposed controls deliberately stress contextual lexical candidates."""
+    data = json.loads(SYNTHETIC_DEVELOPMENT.read_bytes())
+    rows = data["rows"]
+    if not rows or len({r["id"] for r in rows}) != len(rows) or any(
+        r["split"] != "regression" or r["family"] != "T3"
+        or r["source_kind"] != "synthetic" or r["expected"] != "no-match"
+        or r["evidence_kind"] != "synthetic-development" for r in rows
+    ):
+        raise ValueError("invalid synthetic development corpus")
     return rows
 
 
@@ -140,12 +159,12 @@ def reject_historical_test(
     rows: list[dict[str, Any]], directory: Path = HISTORICAL_DIRECTORY
 ) -> None:
     """Refuse all old corpus IDs and exact-content copies in a new holdout."""
-    old = historical_rows(directory) + load_public_domain_development()
+    old = historical_rows(directory) + load_public_domain_development() + load_synthetic_development()
     ids = {row["id"] for row in old}
     fingerprints = {row_fingerprint(row) for row in old}
     if any(
         row.get("id") in ids
-        or row.get("evidence_kind") in ("historical-regression", "public-domain-development")
+        or row.get("evidence_kind") in ("historical-regression", "public-domain-development", "synthetic-development")
         or row_fingerprint(row) in fingerprints
         for row in rows
     ):

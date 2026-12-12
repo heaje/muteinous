@@ -215,6 +215,13 @@ def evaluate(
             sum(len(_content(r).split()) for r in sentences), counts(traps),
         )
         source_results[source]["sentence_rows"] = len(sentences)
+        # Diagnostic only: contextual candidates still count against the retained G3 gate.
+        source_results[source]["contextual_candidate_hits"] = sum(
+            m.contextual for r in negatives for m in detections[r["id"]]
+        )
+        source_results[source]["unconditional_candidate_hits"] = sum(
+            not m.contextual for r in negatives for m in detections[r["id"]]
+        )
 
     conditional = [
         r for r in t2 if r.get("base_id") in detections and detections[r["base_id"]]

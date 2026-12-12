@@ -35,6 +35,12 @@ class QualificationGateTests(unittest.TestCase):
         self.assertEqual(severity_gates(70, 95, 100)["exact"]["status"], "pass")
         self.assertEqual(severity_gates(70, 94, 100)["within_one"]["status"], "fail")
 
+    def test_new_author_exposed_controls_are_not_holdout(self):
+        controls = load_synthetic_development()
+        self.assertGreater(len(controls), 0)
+        with self.assertRaisesRegex(ValueError, "historical"):
+            reject_historical_test([dict(controls[0], id="renamed", split="test")])
+
     def test_old_corpus_never_becomes_test(self):
         original = historical_rows()
         converted = load_regression()
