@@ -1,0 +1,347 @@
+"""Private, single-writer session state for the speech-reference interface."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import random
+import re
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from listen_cuts import _atomic_json, load_items, validate_judgment
+from schema import load_manifest, validate_annotation
+
+REPOSITORY = Path(__file__).resolve().parents[2]
+_WORD = re.compile(r"[^\W_]+(?:['’\-][^\W_]+)*")
+
+
+class Conflict(ValueError):
+    """A save is based on an obsolete revision."""
+
+
+def digest(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def timestamp() -> str:
+    return datetime.now(UTC).isoformat()
+
+
+def private_path(value: str) -> Path:
+    if not isinstance(value, str) or not Path(value).is_absolute():
+        raise ValueError("use absolute private paths")
+    path = Path(value).resolve()
+    if path.is_relative_to(REPOSITORY) or REPOSITORY.is_relative_to(path):
+        raise ValueError("private paths must be outside the repository")
+    return path
+
+
+def child(root: Path, *parts: str) -> Path:
+    """Only fixed caller-generated components, never browser-supplied paths."""
+    result = root
+    for part in parts:
+        if not part or Path(part).name != part or part in (".", ".."):
+            raise ValueError("invalid path component")
+        result = result / part
+        if result.is_symlink() or not result.resolve().is_relative_to(root):
+            raise ValueError("unsafe private file reference")
+    return result
+
+
+def read_json(path: Path) -> Any:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def publish(path: Path, record: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    _atomic_json(path, record)
+
+
+def _pair_keys(data: dict[str, Any]) -> set[tuple[Any, ...]]:
+    return {
+        (item["clip_id"], item["word_index"], item["sequence_id"], item["word"].casefold())
+        for item in data["items"]
+    }
+
+
+class Session:
+    def __init__(
+        self, index: int, spec: dict[str, Any], directory: Path, state_root: Path
+    ) -> None:
+        self.index = index
+        self.kind = spec["kind"]
+        self.directory = directory
+        self.sources: list[Path] = []
+        self.manifests: list[dict[str, Any]] = []
+        protected: list[Path] = []
+        if self.kind == "annotation":
+            source = private_path(spec["dataset"])
+            manifest_path = child(source, "manifest.json")
+            manifest = load_manifest(manifest_path)
+            self.sources.append(source)
+            self.manifests.append(manifest)
+            protected.extend(private_path(root) for root in manifest["roots"].values())
+            entries = [(0, item) for item in range(len(manifest["clips"]))]
+            fingerprints = [digest(manifest_path)]
+            seed = None
+        elif self.kind == "listening":
+            if (
+                not isinstance(spec["runs"], list)
+                or not spec["runs"]
+                or type(spec["seed"]) is not int
+            ):
+                raise ValueError("listening sessions need runs and a seed")
+            for value in spec["runs"]:
+                source = private_path(value)
+                manifest = load_items(source)
+                self.sources.append(source)
+                self.manifests.append(manifest)
+            first = self.manifests[0]
+            if len({m["run_id"] for m in self.manifests}) != len(self.manifests):
+                raise ValueError("duplicate listening run identity")
+            if len(self.manifests) > 1 and (
+                any(m["schema"] != 2 for m in self.manifests)
+                or any(
+                    m["dataset_id"] != first["dataset_id"]
+                    or m["mode"] != first["mode"]
+                    or m["min_letters"] != first["min_letters"]
+                    or len(_pair_keys(m)) != len(m["items"])
+                    or _pair_keys(m) != _pair_keys(first)
+                    for m in self.manifests
+                )
+            ):
+                raise ValueError("mixed runs require equivalent prepared targets")
+            entries = [
+                (run, item)
+                for run, manifest in enumerate(self.manifests)
+                for item in range(len(manifest["items"]))
+            ]
+            fingerprints = [
+                digest(child(source, "items.json")) for source in self.sources
+            ]
+            seed = spec["seed"]
+        else:
+            raise ValueError("invalid session kind")
+        for source in self.sources + protected:
+            if state_root.is_relative_to(source) or source.is_relative_to(state_root):
+                raise ValueError("state and input directories must be disjoint")
+        identity = {
+            "schema": 1,
+            "kind": self.kind,
+            "inputs": [str(source) for source in self.sources],
+            "fingerprints": fingerprints,
+            "seed": seed,
+        }
+        queue_file = child(directory, "queue.json")
+        if queue_file.exists():
+            previous = read_json(queue_file)
+            if previous["identity"] != identity:
+                raise ValueError("session inputs changed; use a new state directory")
+            queue = [tuple(entry) for entry in previous["queue"]]
+            if sorted(queue) != sorted(entries):
+                raise ValueError("invalid saved session queue")
+        else:
+            queue = entries.copy()
+            if seed is not None:
+                random.Random(seed).shuffle(queue)
+            publish(queue_file, {"identity": identity, "queue": queue})
+        self.queue = queue
+        self.cursor_file = child(directory, "cursor.json")
+        # Validate all existing state before allowing any editing.
+        for item in range(len(queue)):
+            self.record(item)
+
+    def item(self, index: int) -> tuple[int, dict[str, Any]]:
+        if not 0 <= index < len(self.queue):
+            raise ValueError("invalid item number")
+        run, item = self.queue[index]
+        field = "clips" if self.kind == "annotation" else "items"
+        return run, self.manifests[run][field][item]
+
+    def record_path(self, index: int) -> Path:
+        run, item = self.item(index)
+        if self.kind == "annotation":
+            return child(self.directory, "annotations", item["clip_id"] + ".json")
+        return child(
+            self.directory, f"run-{run + 1}", "judgments", item["item_id"] + ".json"
+        )
+
+    def audio(self, index: int, variant: str) -> Path:
+        run, item = self.item(index)
+        source = self.sources[run]
+        if self.kind == "annotation" and variant == "original":
+            return child(source, "clips", item["clip_id"] + ".wav")
+        if self.kind == "listening" and variant in ("original", "censored"):
+            suffix = "_orig.wav" if variant == "original" else "_cut.wav"
+            return child(source, "audio", item["item_id"] + suffix)
+        raise ValueError("invalid audio variant")
+
+    def duration(self, index: int) -> float:
+        _, item = self.item(index)
+        return item["duration_seconds" if self.kind == "annotation" else "clip_duration"]
+
+    def validate(self, index: int, record: dict[str, Any]) -> None:
+        run, item = self.item(index)
+        if record.get("schema") != 2:
+            raise ValueError("interface state requires schema 2")
+        if type(record.get("ui_skipped")) is not bool or (
+            record["ui_skipped"] and record.get("status") != "draft"
+        ):
+            raise ValueError("invalid skipped state")
+        if self.kind == "annotation":
+            if record.get("clip_id") != item["clip_id"]:
+                raise ValueError("annotation identity mismatch")
+            validate_annotation(record, self.duration(index), False)
+            transcript = record.get("transcript")
+            if not isinstance(transcript, str) or [
+                word["text"] for word in record["words"]
+            ] != _WORD.findall(transcript):
+                raise ValueError("transcript and word records differ")
+        else:
+            validate_judgment(record, item, self.manifests[run]["run_id"])
+
+    def record(self, index: int) -> tuple[dict[str, Any] | None, str]:
+        path = self.record_path(index)
+        if not path.exists():
+            return None, ""
+        raw = path.read_bytes()
+        record = json.loads(raw)
+        self.validate(index, record)
+        return record, hashlib.sha256(raw).hexdigest()
+
+    def status(self, index: int) -> dict[str, Any]:
+        record, _ = self.record(index)
+        if record is None:
+            return {"status": "not-started", "uncertain": False}
+        status = "skipped" if record["ui_skipped"] else record["status"]
+        if self.kind == "annotation":
+            uncertain = (
+                "unknown" in (record["speaker"], record["overlap"], record["language"])
+                or any(word["uncertain"] for word in record["words"])
+            )
+        else:
+            uncertain = "unknown" in (record["residue"], record["neighbor_damage"])
+        return {"status": status, "uncertain": uncertain}
+
+    def cursor(self) -> int:
+        if not self.cursor_file.exists():
+            return 0
+        value = read_json(self.cursor_file)["item"]
+        if type(value) is not int or not 0 <= value < len(self.queue):
+            raise ValueError("invalid saved cursor")
+        return value
+
+    def set_cursor(self, index: int) -> None:
+        self.item(index)
+        publish(self.cursor_file, {"item": index})
+
+    def public(self) -> dict[str, Any]:
+        return {
+            "id": self.index,
+            "kind": self.kind,
+            "cursor": self.cursor(),
+            "items": [self.status(i) for i in range(len(self.queue))],
+        }
+
+    def view(self, index: int) -> dict[str, Any]:
+        _, item = self.item(index)
+        record, revision = self.record(index)
+        if self.kind == "annotation":
+            fields = (
+                "content", "language", "non_speech_kind", "speaker", "overlap",
+                "quality_note", "transcript", "words",
+            )
+            values = {field: record[field] for field in fields} if record else {
+                "content": None, "language": None, "non_speech_kind": None,
+                "speaker": None, "overlap": None, "quality_note": "",
+                "transcript": "", "words": [],
+            }
+        else:
+            fields = ("residue", "neighbor_damage", "note", "human_boundary")
+            values = {field: record[field] for field in fields} if record else {
+                "residue": None, "neighbor_damage": None, "note": "",
+                "human_boundary": None,
+            }
+        result = {
+            "revision": revision,
+            "values": values,
+            "status": "not-started" if record is None else (
+                "skipped" if record["ui_skipped"] else record["status"]
+            ),
+            "duration": self.duration(index),
+        }
+        if self.kind == "listening":
+            result["target"] = item["word"]
+        return result
+
+    def save(self, index: int, payload: dict[str, Any]) -> dict[str, Any]:
+        run, item = self.item(index)
+        _, revision = self.record(index)
+        if payload.get("revision") != revision:
+            raise Conflict("saved item changed; reload before editing")
+        status = payload.get("status")
+        values = payload.get("values")
+        if status not in ("draft", "complete", "skipped") or not isinstance(values, dict):
+            raise ValueError("invalid save request")
+        record: dict[str, Any] = {
+            "schema": 2,
+            "status": "complete" if status == "complete" else "draft",
+            "ui_skipped": status == "skipped",
+        }
+        if self.kind == "annotation":
+            fields = (
+                "content", "language", "non_speech_kind", "speaker", "overlap",
+                "quality_note", "transcript", "words",
+            )
+            if set(values) != set(fields):
+                raise ValueError("invalid annotation fields")
+            record.update(values)
+            record.update(
+                clip_id=item["clip_id"], annotated_at=timestamp(), overlap_spans=[]
+            )
+        else:
+            fields = ("residue", "neighbor_damage", "note", "human_boundary")
+            if set(values) != set(fields):
+                raise ValueError("invalid listening fields")
+            record.update(values)
+            record.update(
+                item_id=item["item_id"], run_id=self.manifests[run]["run_id"],
+                judged_at=timestamp(),
+            )
+        self.validate(index, record)
+        publish(self.record_path(index), record)
+        return self.view(index)
+
+
+class Sessions:
+    def __init__(self, configuration: Path, state: Path) -> None:
+        config = read_json(private_path(str(configuration)))
+        if (
+            not isinstance(config, dict)
+            or config.get("schema") != 1
+            or not isinstance(config.get("sessions"), list)
+            or not config["sessions"]
+        ):
+            raise ValueError("invalid session configuration")
+        self.root = private_path(str(state))
+        if configuration.resolve().is_relative_to(self.root):
+            raise ValueError("configuration must be outside the state directory")
+        self.root.mkdir(parents=True, exist_ok=True)
+        self.sessions = [
+            Session(i, spec, child(self.root, f"session-{i + 1}"), self.root)
+            for i, spec in enumerate(config["sessions"])
+        ]
+        # Refuse dropping or renumbering sessions in an existing state root.
+        count = child(self.root, "session-count.json")
+        if count.exists():
+            if read_json(count)["count"] != len(self.sessions):
+                raise ValueError("session configuration changed; use a new state directory")
+        else:
+            publish(count, {"count": len(self.sessions)})
+
+    def get(self, index: int) -> Session:
+        if not 0 <= index < len(self.sessions):
+            raise ValueError("invalid session number")
+        return self.sessions[index]
