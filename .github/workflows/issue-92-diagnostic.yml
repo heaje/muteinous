@@ -1,0 +1,22 @@
+name: Issue 92 development regression (temporary)
+on:
+  push:
+    branches:
+      - research/92-regression-040-controls
+permissions:
+  contents: read
+jobs:
+  development-regression:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: '0.13.9'
+      - name: Run development regression
+        run: uv run --no-project --python 3.14.10 python -I -B benchmarks/word_catalog/project_evaluate.py regression
+      - name: Run focused tests
+        run: uv run --no-project --python 3.14.10 python -I -B -m unittest discover -s benchmarks/word_catalog -p 'test_project*.py'
