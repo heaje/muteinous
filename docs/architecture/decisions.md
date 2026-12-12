@@ -1169,5 +1169,7 @@ Related amendment: [2026-12-11 word-catalog amendment](decisions-amendments-dece
 
 ## [Amendment 2026-12-10: automatic discovery does not use network locations](decisions-amendments-december.md#amendment-2026-12-10-automatic-discovery-does-not-use-network-locations)
 
+## [Amendment 2026-12-11: project-owned regional word catalog and qualification (#92)](decisions-amendments-december.md#amendment-2026-12-11-project-owned-regional-word-catalog-and-qualification-92)
+
 ## [Process rules](decisions-history.md#process-rules)
 

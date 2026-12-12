@@ -1,0 +1,33 @@
+# Project catalog development — #92
+
+[Requirements](word-catalog-requirements.md) · [Qualification](word-catalog-qualification.md) · [Research harness](../benchmarks/word_catalog/README.md)
+
+**Draft development only.** The project catalog at `benchmarks/word_catalog/project_data/catalog.json` is not production data, not independently validated, not comprehensive, and not admitted. Its identity is `muteinous-english-research / 0.1.0-draft`; the loader reports SHA-256 of exact bytes. IDs are assigned opaque sequential strings, not regenerated from text or file order; never reuse removed IDs. JSON is a research representation, with explicit preset memberships on regional profiles. Each variant has its own ID, matching strategy and optional phrase target token. The reference adapter preserves applicable classifications and routes differences to contextual judgment. It uses existing historical reference matching, not #95 production matching. Explicit enable of a variant otherwise lacking applicable regional profiles falls back to its declared profiles; this draft choice requires checking against #167/#95 before adoption. No production settings changed.
+
+## Provenance and limits
+
+Hushpatch was accessed at commit `62c55c4d91fcef3f14a592698acd07e5666fb890` via repository access; catalog blob `3d459bc57b90a363f2e01b8a12c8e97e836cd7ed`, LICENSE blob `f288702d2fa16d3cdf0035b15a9fcbc552cd88e7` (GPL-3.0), THIRD_PARTY.md blob `11bda9472221a243a4d5d0db17d7360440c2165a`. The catalog header credits monkeyplug and vocabulary encountered in commercial game text; the notice confirms monkeyplug as the starting point. The author's own reuse is expressly authorized by WC-D07, but the source has no per-entry origin mapping. This draft reuses ordinary individual lexical forms and useful schema concepts, with independently authored classifications, rule structure, explicit variants and selected generic exclusions; it does not import the predecessor TOML, wholesale arrangement, game dialogue or third-party compiled dataset. The `hushpatch-ordinary-vocabulary` tag identifies overlap for follow-up rights review; it is not proof of clearance. Do not admit the catalog until upstream provenance and any applicable BSD-3 notice/other obligations are resolved. No new dependencies.
+
+`original-lexical-judgment` marks original provisional author judgment, not authority or independent label validation. The other source keys are research references to individual lexical facts, not copied dictionary text or imported severity data:
+
+| Source key | Reference and limitation |
+| --- | --- |
+| cambridge-asshole | [Cambridge](https://dictionary.cambridge.org/dictionary/english/asshole), mainly US offensive. Not exclusive to US. |
+| cambridge-ass | [Cambridge](https://dictionary.cambridge.org/us/dictionary/english/ass), US offensive sense; distinguish animal and other meanings. |
+| cambridge-jack-off | [Cambridge](https://dictionary.cambridge.org/dictionary/english/jack-off), US offensive. |
+| cambridge-arsehole | [Cambridge](https://dictionary.cambridge.org/dictionary/english/arsehole), contrast US form; Australian/NZ applicability requires further evidence. |
+| cambridge-bollocks | [Cambridge](https://dictionary.cambridge.org/dictionary/english/bollocks) and [bollocking](https://dictionary.cambridge.org/dictionary/english/bollocking), UK offensive. Irish usage requires further evidence. |
+| anu-australian-swearing | [Australian National University](https://reporter.anu.edu.au/all-stories/strewth-are-aussies-the-worlds-most-virulent-swearers); [recent Australian study](https://doi.org/10.1080/07268602.2025.2548469) indicates lower present-day offensiveness of some traditional words. NZ and UK/Ireland applicability and tier judgments remain provisional. |
+| dchp-shit-disturber | [Dictionary of Canadianisms on Historical Principles](https://dchp.arts.ubc.ca/entries/shit%20disturber); regional usage supported, tier and inflections provisional. |
+| dsae-kak | [Dictionary of South African English](https://dsae.co.za/entry/kak/e03606), colloquial coarse senses. |
+| dsae-doos | [DSAE](https://dsae.co.za/entry/doos/e10057), vulgar borrowing. |
+| dsae-tsek | [DSAE](https://www.dsae.co.za/entry/tsek/e10071), derogatory slang. |
+| dsae-kaffir | [DSAE K index](https://dsae.co.za/filter?fl=K), offensive historical term; context and benign botanical usage require review. |
+
+These references were consulted 2026-12-11 local. Severity, inflections, context and preset memberships are original provisional judgments; the regional evidence does not establish representative coverage. Core uses explicit whole forms and phrases rather than unrestricted predecessor substring stems. Some core terms have region-specific meanings not yet modeled. No linguistic labels or false-positive datasets have been independently validated.
+
+## Outstanding development and qualification
+
+The draft is a starting seed, not comprehensive. Expand coverage across every region, verify actual upstream rights and notices, review all classifications (including ambiguous slurs, deity and regional boundaries), resolve regional conflicts and stable-ID migration, repurpose historical cases, implement revised scoring and freeze, and gather new independently authored evidence. Do not relabel self-authored development examples as independent TEST. Do not use regional sample counts as evidence of recall.
+
+Development unit tests: `uv run python -I -m unittest discover -s benchmarks/word_catalog -p test_project_catalog.py`. Existing reference matcher limitations (Unicode normalization clusters, phrase punctuation, exclusion breadth and source-coordinate mapping) require further review and qualification. No full repository local tests executed in this environment.
