@@ -70,6 +70,21 @@ jobs:
         timeout-minutes: 5
         run: task speech-reference-check
 
+      - name: Generated-speech desktop browser verification
+        timeout-minutes: 6
+        shell: pwsh
+        run: |
+          $chrome = Join-Path $env:ProgramFiles 'Google\Chrome\Application\chrome.exe'
+          $edge = Join-Path ${env:ProgramFiles(x86)} 'Microsoft\Edge\Application\msedge.exe'
+          $browsers = @()
+          foreach ($browser in @($chrome, $edge)) {
+            if (Test-Path $browser) { $browsers += @('--browser', $browser) }
+            else { Write-Host "An expected browser is unavailable on this runner." }
+          }
+          if ($browsers.Count -eq 0) { throw "No installed Chromium browser" }
+          & .\.venv\Scripts\python.exe benchmarks/speech_reference/verify_browser.py @browsers
+          exit $LASTEXITCODE
+
       - name: Version preview
         run: task version-preview
 
