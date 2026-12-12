@@ -79,7 +79,7 @@ can be unavailable or cleared; the server is authoritative. Use a trusted
 private profile and avoid browser/profile synchronization or shared accounts.
 Failed saves block navigation; retry, copy the unsaved draft privately or
 explicitly reload saved answers. One server per state root is enforced; tabs
-use revision checks. Do not edit files externally while the server is running.
+use revision checks. Item, waveform, audio and write requests are also bound to a persistent opaque state identity so an old tab cannot address a different state directory after restart. Do not edit files externally while the server is running.
 Back up private state and inputs locally when stopped.
 
 ## Existing harness interoperability

@@ -69,7 +69,7 @@ async function drag(from, to) {
 }
 
 async function api(session, item) {
-  return await evaluate("fetch('/api/session/" + session + "/item/" + item + "').then(r=>r.json())");
+  return await evaluate("(async()=>{const {state_id}=await fetch('/api/sessions').then(r=>r.json());return fetch('/api/state/'+state_id+'/session/" + session + "/item/" + item + "').then(r=>r.json());})()");
 }
 
 try {
@@ -94,6 +94,9 @@ try {
       callbacks.delete(message.id);
       if (message.error) reject(new Error("Browser protocol request failed"));
       else resolve(message.result);
+    } else if (message.method === "Page.javascriptDialogOpening") {
+      // Confirm the intentional recovery/reload test, including beforeunload.
+      send("Page.handleJavaScriptDialog", {accept: true}).catch(() => {});
     } else if (message.method === "Network.requestWillBeSent") {
       const url = message.params.request.url;
       if (!url.startsWith(origin + "/") && url !== "about:blank" && !url.startsWith("data:"))
@@ -110,7 +113,13 @@ try {
   await click(".session-card button.primary");
   await wait("!document.querySelector('#workspace').hidden", "annotation workspace");
   assert.equal(await evaluate("document.querySelectorAll('#fields input:checked').length"), 0);
+  await click("input[name=content][value=non-speech]");
+  assert.equal(await evaluate("!!document.querySelector('input[name=non_speech_kind]') && !document.querySelector('input[name=speaker]')"),true);
+  await click("input[name=non_speech_kind][value=music]");
   await click("input[name=content][value=speech]");
+  assert.equal(await evaluate("!document.querySelector('input[name=non_speech_kind]')"),true);
+  await click("input[name=language][value=unsupported]");
+  assert.equal(await evaluate("!document.querySelector('#transcript')"),true);
   await click("input[name=language][value=english]");
   await click("input[name=speaker][value=unknown]");
   await click("input[name=overlap][value=unknown]");
@@ -200,6 +209,23 @@ try {
   const fastPitch = await evaluate("window.verificationPitch()");
   assert.ok(Math.abs(fastPitch-normalPitch)<30,"actual output frequency preserved at double speed");
   await click("#play");
+  // Simulate a transport failure on saves, then reload the real application.
+  // The unsaved value must not appear in server state before explicit recovery.
+  await evaluate("(()=>{const real=window.fetch;window.fetch=(url,options)=>options?.method==='POST'&&String(url).includes('/item/')?Promise.reject(new Error('fixture offline')):real(url,options);})()");
+  await click("input[name=content][value=non-speech]");
+  await click("input[name=non_speech_kind][value=music]");
+  await wait("document.querySelector('#save-status').textContent.startsWith('Save failed')", "failed autosave is visible");
+  record = await api(2,0);
+  assert.equal(record.status,"not-started");
+  await send("Page.reload");
+  await wait("document.querySelectorAll('.session-card').length===3 && !document.querySelector('#dashboard').hidden", "reload dashboard");
+  await evaluate("document.querySelectorAll('.session-card button.primary')[1].click()");
+  await wait("document.querySelector('#item-heading').textContent.includes('Annotation session 2') && !!document.querySelector('#recover-draft button')", "interrupted draft offered");
+  await click("#recover-draft button:nth-of-type(2)");
+  await wait("document.querySelector('#save-status').textContent==='Saved locally' && document.querySelector('input[name=non_speech_kind][value=music]')?.checked", "explicit recovery saved");
+  record = await api(2,0);
+  assert.equal(record.status,"draft");
+  assert.equal(record.values.non_speech_kind,"music");
   assert.equal(foreign.length,0,"page initiated no external requests");
   console.log(version.product + ": generated-speech browser interaction contracts passed");
 } finally {

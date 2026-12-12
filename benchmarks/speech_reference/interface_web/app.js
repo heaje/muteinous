@@ -143,7 +143,8 @@ function recoverBackups() {
     }
   } catch { backupUnavailable = true; }
 }
-function base() { return "/api/session/" + current.session.id; }
+function sessionBase(id) { return "/api/state/" + stateId + "/session/" + id; }
+function base() { return sessionBase(current.session.id); }
 function editable() { return !!current && current.status !== "complete" && !busy; }
 
 function heading(session) {
@@ -246,7 +247,7 @@ async function openItem(session, index) {
   setControls();
   try {
     if (current && !await flush()) return;
-    const prefix = "/api/session/" + session.id;
+    const prefix = sessionBase(session.id);
     const item = await request(prefix + "/item/" + index);
     await request(prefix + "/cursor/" + index, {});
     player.stop();

@@ -113,17 +113,34 @@ class SessionTests(unittest.TestCase):
                     origin = server.origin
                     with urllib.request.urlopen(origin + "/api/sessions") as response:
                         self.assertEqual(json.load(response)["sessions"][0]["kind"], "annotation")
-                    endpoint = origin + "/api/session/0/item/0"
+                    base = origin + "/api/state/" + sessions.state_id + "/session/0"
+                    endpoint = base + "/item/0"
                     view = session.view(0)
                     payload = json.dumps({
                         "revision": view["revision"], "status": "draft",
                         "values": view["values"],
                     }).encode()
-                    def post(request_origin):
+                    def post(request_origin, target=endpoint):
                         return urllib.request.urlopen(urllib.request.Request(
-                            endpoint, data=payload,
+                            target, data=payload,
                             headers={"Content-Type": "application/json", "Origin": request_origin},
                         ))
+                    # A different state root can have the same numeric session/item
+                    # and blank revision. Its old tab must never be routed here.
+                    other = Sessions(config, root / "other-state")
+                    old_base = origin + "/api/state/" + other.state_id + "/session/0"
+                    with self.assertRaises(urllib.error.HTTPError) as caught:
+                        post(origin, old_base + "/item/0")
+                    self.assertEqual(caught.exception.code, 409)
+                    caught.exception.close()
+                    for suffix in ("/item/0", "/audio/0/original", "/wave/0"):
+                        with self.assertRaises(urllib.error.HTTPError) as caught:
+                            urllib.request.urlopen(old_base + suffix)
+                        self.assertEqual(caught.exception.code, 409)
+                        caught.exception.close()
+                    self.assertEqual(session.view(0)["status"], "not-started")
+                    self.assertEqual(other.get(0).view(0)["status"], "not-started")
+                    self.assertEqual(Sessions(config, root / "state").state_id, sessions.state_id)
                     with self.assertRaises(urllib.error.HTTPError) as caught:
                         post("https://invalid.example")
                     self.assertEqual(caught.exception.code, 403)
@@ -140,17 +157,17 @@ class SessionTests(unittest.TestCase):
                         post(origin)
                     self.assertEqual(caught.exception.code, 409)
                     caught.exception.close()
-                    audio = origin + "/api/session/0/audio/0/original"
+                    audio = base + "/audio/0/original"
                     with urllib.request.urlopen(urllib.request.Request(
                         audio, headers={"Range": "bytes=0-11"}
                     )) as response:
                         self.assertEqual(response.status, 206)
                         self.assertEqual(response.read()[:4], b"RIFF")
                     with self.assertRaises(urllib.error.HTTPError):
-                        urllib.request.urlopen(origin + "/api/session/0/audio/0/censored")
+                        urllib.request.urlopen(base + "/audio/0/censored")
                     with self.assertRaises(urllib.error.HTTPError):
-                        urllib.request.urlopen(origin + "/api/session/0/audio/999/original")
-                    with urllib.request.urlopen(origin + "/api/session/0/wave/0?bins=10") as response:
+                        urllib.request.urlopen(base + "/audio/999/original")
+                    with urllib.request.urlopen(base + "/wave/0?bins=10") as response:
                         self.assertEqual(len(json.load(response)), 10)
                     source = dataset / "clips" / "c0001.wav"
                     source.write_bytes(source.read_bytes() + b"changed")

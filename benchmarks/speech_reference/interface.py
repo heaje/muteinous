@@ -20,7 +20,10 @@ from urllib.parse import parse_qs, urlsplit
 from interface_state import Conflict, Sessions, child, preflight, private_path
 
 STATIC = Path(__file__).with_name("interface_web")
-SESSION_PATH = re.compile(r"/api/session/(\d+)/(item|audio|wave|cursor)/(\d+)(?:/(original|censored))?")
+SESSION_PATH = re.compile(
+    r"/api/state/([0-9a-f]{32})/session/(\d+)/(item|audio|wave|cursor)/(\d+)"
+    r"(?:/(original|censored))?"
+)
 MAX_BODY = 1024 * 1024
 
 
@@ -217,7 +220,10 @@ class Handler(BaseHTTPRequestHandler):
             if not match:
                 self.json_response({"error": "Not found."}, 404)
                 return
-            sid, action, number, variant = match.groups()
+            state_id, sid, action, number, variant = match.groups()
+            if state_id != self.server.sessions.state_id:
+                self.json_response({"error": "This tab belongs to another state directory. Reload the application."}, 409)
+                return
             session = self.server.sessions.get(int(sid))
             index = int(number)
             if action == "item" and variant is None:
@@ -252,7 +258,10 @@ class Handler(BaseHTTPRequestHandler):
             match = SESSION_PATH.fullmatch(self.path)
             if not match:
                 raise ValueError("invalid save endpoint")
-            sid, action, number, variant = match.groups()
+            state_id, sid, action, number, variant = match.groups()
+            if state_id != self.server.sessions.state_id:
+                self.json_response({"error": "This tab belongs to another state directory. Your edits are not saved."}, 409)
+                return
             if variant is not None or action not in ("item", "cursor"):
                 raise ValueError("invalid save endpoint")
             with self.server.state_lock:
