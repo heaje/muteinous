@@ -6,12 +6,17 @@ import contextlib
 import io
 import json
 import tempfile
+import threading
+import urllib.request
+import urllib.error
+from unittest.mock import patch
 import unittest
 from argparse import Namespace
 from pathlib import Path
 
-from interface_state import Conflict, Sessions
-from listen_cuts import prepare
+from interface_state import Conflict, Sessions, preflight
+from interface import Server
+from listen_cuts import prepare, summarize
 from test_listen_cuts import fixture
 
 
@@ -58,6 +63,68 @@ class SessionTests(unittest.TestCase):
             record, _ = reopened.record(0)
             self.assertEqual(record["status"], "draft")
             self.assertEqual(reopened.cursor(), 0)
+
+    def test_startup_boundaries_and_http(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            dataset = root / "dataset"
+            dataset.mkdir()
+            fixture(dataset)
+            config = root / "config.json"
+            config.write_text(json.dumps({"schema": 1, "sessions": [
+                {"kind": "annotation", "dataset": str(dataset)}
+            ]}), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                preflight(config, dataset / "forbidden")
+            self.assertFalse((dataset / "forbidden").exists())
+            sessions = Sessions(config, root / "state")
+            session = sessions.get(0)
+            with Server(sessions) as server:
+                worker = threading.Thread(target=server.serve_forever)
+                worker.start()
+                try:
+                    origin = server.origin
+                    with urllib.request.urlopen(origin + "/api/sessions") as response:
+                        self.assertEqual(json.load(response)["sessions"][0]["kind"], "annotation")
+                    endpoint = origin + "/api/session/0/item/0"
+                    view = session.view(0)
+                    payload = json.dumps({
+                        "revision": view["revision"], "status": "draft",
+                        "values": view["values"],
+                    }).encode()
+                    def post(request_origin):
+                        return urllib.request.urlopen(urllib.request.Request(
+                            endpoint, data=payload,
+                            headers={"Content-Type": "application/json", "Origin": request_origin},
+                        ))
+                    with self.assertRaises(urllib.error.HTTPError) as caught:
+                        post("https://invalid.example")
+                    self.assertEqual(caught.exception.code, 403)
+                    with patch("interface_state.publish", side_effect=OSError):
+                        with self.assertRaises(urllib.error.HTTPError) as caught:
+                            post(origin)
+                        self.assertEqual(caught.exception.code, 500)
+                    self.assertEqual(session.view(0)["status"], "not-started")
+                    with post(origin) as response:
+                        self.assertEqual(json.load(response)["status"], "draft")
+                    with self.assertRaises(urllib.error.HTTPError) as caught:
+                        post(origin)
+                    self.assertEqual(caught.exception.code, 409)
+                    audio = origin + "/api/session/0/audio/0/original"
+                    with urllib.request.urlopen(urllib.request.Request(
+                        audio, headers={"Range": "bytes=0-11"}
+                    )) as response:
+                        self.assertEqual(response.status, 206)
+                        self.assertEqual(response.read()[:4], b"RIFF")
+                    with self.assertRaises(urllib.error.HTTPError):
+                        urllib.request.urlopen(origin + "/api/session/0/audio/0/censored")
+                    with self.assertRaises(urllib.error.HTTPError):
+                        urllib.request.urlopen(origin + "/api/session/0/audio/999/original")
+                    with urllib.request.urlopen(origin + "/api/session/0/wave/0?bins=10") as response:
+                        self.assertEqual(len(json.load(response)), 10)
+                finally:
+                    server.shutdown()
+                    worker.join()
 
     def test_mixed_queue_routes_colliding_ids_privately(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
@@ -106,6 +173,32 @@ class SessionTests(unittest.TestCase):
             )
             self.assertEqual(Sessions(config, state).get(0).queue, queue)
             self.assertFalse((root / "run-a" / "judgments").exists())
+            with contextlib.redirect_stdout(io.StringIO()):
+                aggregate = summarize(Namespace(
+                    items_dir=root / "run-a",
+                    judgments_dir=state / "session-1" / "run-1" / "judgments",
+                    out=root / "summary.json", markdown=None,
+                    label="pilot", protocol_revision="synthetic",
+                ))
+            self.assertEqual(aggregate["n_judged"], 1)
+            self.assertEqual(aggregate["overall"]["residual_denominator"], 1)
+            self.assertIsNone(aggregate["overall"]["neighbor_damage_rate"])
+            for i, (run, _) in enumerate(queue):
+                if run == 0:
+                    current = session.view(i)
+                    session.save(i, {
+                        "revision": current["revision"], "status": "draft",
+                        "values": current["values"],
+                    })
+            with contextlib.redirect_stdout(io.StringIO()):
+                aggregate = summarize(Namespace(
+                    items_dir=root / "run-a",
+                    judgments_dir=state / "session-1" / "run-1" / "judgments",
+                    out=root / "summary.json", markdown=None,
+                    label="pilot", protocol_revision="synthetic",
+                ))
+            self.assertEqual(aggregate["n_judged"], 0)
+            self.assertEqual(aggregate["n_drafts"], 1)
 
 
 if __name__ == "__main__":

@@ -66,6 +66,10 @@ jobs:
           & .\.venv\Scripts\python.exe -m commitizen check --message "$env:PR_TITLE"
           exit $LASTEXITCODE
 
+      - name: Speech-reference harness contracts
+        timeout-minutes: 5
+        run: task speech-reference-check
+
       - name: Version preview
         run: task version-preview
 
@@ -113,6 +117,10 @@ jobs:
         run: |
           .venv/bin/python -c "import muteinous; print(muteinous.__file__)"
           task build
+
+      - name: Speech-reference harness contracts
+        timeout-minutes: 5
+        run: task speech-reference-check
 
       - name: Portable pytest subset
         run: task test -- -m portable -n 2
