@@ -1,0 +1,377 @@
+{
+  "schema": 1,
+  "catalog_id": "muteinous-english-research",
+  "source_policy": "Provenance references, not legal clearance or independent linguistic validation; no copied external compiled lists or severity datasets.",
+  "sources": {
+    "anu-australian-swearing": {
+      "kind": "lexical-research",
+      "references": [
+        "https://reporter.anu.edu.au/all-stories/strewth-are-aussies-the-worlds-most-virulent-swearers",
+        "https://doi.org/10.1080/07268602.2025.2548469",
+        "https://teara.govt.nz/en/video/40317/bugger-offensive-no-more"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Australian research plus contrasting NZ evidence; no universal regional severity claim."
+    },
+    "cambridge-abo": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/abo"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual lexical meaning/usage reference; regional distribution, severity, explicit variants and preset membership are independently authored provisional judgments."
+    },
+    "cambridge-arsehole": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/arsehole"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual lexical meaning/usage reference; regional distribution, severity, explicit variants and preset membership are independently authored provisional judgments."
+    },
+    "cambridge-ass": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/ass"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual lexical meaning/usage reference; regional distribution, severity, explicit variants and preset membership are independently authored provisional judgments."
+    },
+    "cambridge-asshole": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/asshole"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual lexical meaning/usage reference; regional distribution, severity, explicit variants and preset membership are independently authored provisional judgments."
+    },
+    "cambridge-bellend": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/bellend"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual lexical meaning/usage reference; regional distribution, severity, explicit variants and preset membership are independently authored provisional judgments."
+    },
+    "cambridge-bollocks": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/bollocks"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual lexical meaning/usage reference; regional distribution, severity, explicit variants and preset membership are independently authored provisional judgments."
+    },
+    "cambridge-cracker": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/cracker"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual lexical meaning/usage reference; regional distribution, severity, explicit variants and preset membership are independently authored provisional judgments."
+    },
+    "cambridge-feck": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/feck",
+        "https://dictionary.cambridge.org/dictionary/english/fecking"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual lexical meaning/usage reference; regional distribution, severity, explicit variants and preset membership are independently authored provisional judgments."
+    },
+    "cambridge-gobshite": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/gobshite"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual lexical meaning/usage reference; regional distribution, severity, explicit variants and preset membership are independently authored provisional judgments."
+    },
+    "cambridge-jack-off": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/jack-off"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual lexical meaning/usage reference; regional distribution, severity, explicit variants and preset membership are independently authored provisional judgments."
+    },
+    "cambridge-jerk-off": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/jerk-off"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual lexical meaning/usage reference; regional distribution, severity, explicit variants and preset membership are independently authored provisional judgments."
+    },
+    "cambridge-pillock": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/pillock"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual lexical meaning/usage reference; regional distribution, severity, explicit variants and preset membership are independently authored provisional judgments."
+    },
+    "cambridge-piss-take": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/piss-take"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual lexical meaning/usage reference; regional distribution, severity, explicit variants and preset membership are independently authored provisional judgments."
+    },
+    "cambridge-slag": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/slag"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual lexical meaning/usage reference; regional distribution, severity, explicit variants and preset membership are independently authored provisional judgments."
+    },
+    "cambridge-sod": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/sod-off"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual lexical meaning/usage reference; regional distribution, severity, explicit variants and preset membership are independently authored provisional judgments."
+    },
+    "cambridge-trailer-trash": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/trailer-trash"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual lexical meaning/usage reference; regional distribution, severity, explicit variants and preset membership are independently authored provisional judgments."
+    },
+    "cambridge-wog": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dictionary.cambridge.org/dictionary/english/wog"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual lexical meaning/usage reference; regional distribution, severity, explicit variants and preset membership are independently authored provisional judgments."
+    },
+    "collins-hori": {
+      "kind": "lexical-research",
+      "references": [
+        "https://www.collinsdictionary.com/dictionary/english/hori"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "NZ offensive use; neutral name ambiguity; no native reviewer."
+    },
+    "dchp-chug": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dchp.arts.ubc.ca/entries/chug",
+        "https://dchp.arts.ubc.ca/how-to-use"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual Canadian lexical evidence, not copied definitions or compilation. Historical use, distinctiveness and current severity remain provisional."
+    },
+    "dchp-mangia-cake": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dchp.arts.ubc.ca/entries/mangia-cake",
+        "https://dchp.arts.ubc.ca/how-to-use"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual Canadian lexical evidence, not copied definitions or compilation. Historical use, distinctiveness and current severity remain provisional."
+    },
+    "dchp-peasouper": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dchp.arts.ubc.ca/entries/peasouper",
+        "https://dchp.arts.ubc.ca/how-to-use"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual Canadian lexical evidence, not copied definitions or compilation. Historical use, distinctiveness and current severity remain provisional."
+    },
+    "dchp-shit-disturber": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dchp.arts.ubc.ca/entries/shit%20disturber",
+        "https://dchp.arts.ubc.ca/how-to-use"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual Canadian lexical evidence, not copied definitions or compilation. Historical use, distinctiveness and current severity remain provisional."
+    },
+    "dchp-shit-kicking": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dchp.arts.ubc.ca/entries/shit%20kicking",
+        "https://dchp.arts.ubc.ca/how-to-use"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual Canadian lexical evidence, not copied definitions or compilation. Historical use, distinctiveness and current severity remain provisional."
+    },
+    "dchp-square-head": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dchp.arts.ubc.ca/entries/square%20head",
+        "https://dchp.arts.ubc.ca/how-to-use"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual Canadian lexical evidence, not copied definitions or compilation. Historical use, distinctiveness and current severity remain provisional."
+    },
+    "dsae-befok": {
+      "kind": "lexical-research",
+      "references": [
+        "https://www.dsae.co.za/entry/befok/e00685"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual South African lexical attestation; do not treat historical or slang labels as definitive current regional severity."
+    },
+    "dsae-bliksem": {
+      "kind": "lexical-research",
+      "references": [
+        "https://www.dsae.co.za/entry/bliksem/e00852"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual South African lexical attestation; do not treat historical or slang labels as definitive current regional severity."
+    },
+    "dsae-bosbefok": {
+      "kind": "lexical-research",
+      "references": [
+        "https://www.dsae.co.za/entry/bosbefok/e01129"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual South African lexical attestation; do not treat historical or slang labels as definitive current regional severity."
+    },
+    "dsae-donder": {
+      "kind": "lexical-research",
+      "references": [
+        "https://www.dsae.co.za/entry/donder/e02047"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual South African lexical attestation; do not treat historical or slang labels as definitive current regional severity."
+    },
+    "dsae-doos": {
+      "kind": "lexical-research",
+      "references": [
+        "https://www.dsae.co.za/entry/doos/e10057"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual South African lexical attestation; do not treat historical or slang labels as definitive current regional severity."
+    },
+    "dsae-gat": {
+      "kind": "lexical-research",
+      "references": [
+        "https://www.dsae.co.za/entry/gat/e02567"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual South African lexical attestation; do not treat historical or slang labels as definitive current regional severity."
+    },
+    "dsae-kaffir": {
+      "kind": "lexical-research",
+      "references": [
+        "https://dsae.co.za/filter?fl=K"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Existing historical dictionary index reference; individual entry evidence still needs stronger pinpoint verification. Contextual botanical sense excluded."
+    },
+    "dsae-kak": {
+      "kind": "lexical-research",
+      "references": [
+        "https://www.dsae.co.za/entry/kak/e03606"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual South African lexical attestation; do not treat historical or slang labels as definitive current regional severity."
+    },
+    "dsae-moer": {
+      "kind": "lexical-research",
+      "references": [
+        "https://www.dsae.co.za/entry/moer/e04825",
+        "https://www.dsae.co.za/entry/moer/e04824",
+        "https://www.dsae.co.za/entry/moer-koffie/e04827"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual South African lexical attestation; do not treat historical or slang labels as definitive current regional severity."
+    },
+    "dsae-poep": {
+      "kind": "lexical-research",
+      "references": [
+        "https://www.dsae.co.za/entry/poep/e05701"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual South African lexical attestation; do not treat historical or slang labels as definitive current regional severity."
+    },
+    "dsae-poephol": {
+      "kind": "lexical-research",
+      "references": [
+        "https://www.dsae.co.za/entry/poephol/e05702"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual South African lexical attestation; do not treat historical or slang labels as definitive current regional severity."
+    },
+    "dsae-poes": {
+      "kind": "lexical-research",
+      "references": [
+        "https://www.dsae.co.za/entry/poes/e10130"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual South African lexical attestation; do not treat historical or slang labels as definitive current regional severity."
+    },
+    "dsae-soutie": {
+      "kind": "lexical-research",
+      "references": [
+        "https://www.dsae.co.za/entry/soutie/e06731",
+        "https://www.dsae.co.za/entry/soutpiel/e06732"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual South African lexical attestation; do not treat historical or slang labels as definitive current regional severity."
+    },
+    "dsae-tsek": {
+      "kind": "lexical-research",
+      "references": [
+        "https://www.dsae.co.za/entry/tsek/e10071"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual South African lexical attestation; do not treat historical or slang labels as definitive current regional severity."
+    },
+    "dsae-voetsak": {
+      "kind": "lexical-research",
+      "references": [
+        "https://www.dsae.co.za/entry/voetsak/e07721",
+        "https://www.dsae.co.za/entry/footsack/e02443"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Individual South African lexical attestation; do not treat historical or slang labels as definitive current regional severity."
+    },
+    "hushpatch-ordinary-vocabulary": {
+      "kind": "authorized-predecessor-overlap",
+      "references": [
+        "https://github.com/heaje/hushpatch/blob/62c55c4d91fcef3f14a592698acd07e5666fb890/src/muteinous/data/wordlist.toml",
+        "https://github.com/heaje/muteinous/issues/92#issuecomment-7643096459",
+        "https://github.com/mmguero/monkeyplug/blob/f35546846eed74e9313f92dc08d425ed3a5c5a7a/LICENSE",
+        "https://github.com/mmguero/monkeyplug/commit/2e6e025931ec3bda680ea570520423be595f8f7f"
+      ],
+      "rights_status": "upstream-provenance-unresolved",
+      "notes": "Maintainer authorized reuse of own material; Hushpatch GPL-3.0; predecessor notes monkeyplug and commercial-game-text vocabulary. Monkeyplug BSD-3 notice retained; earlier commit refers to unnamed other projects. No game dialogue, predecessor compilation or third-party list imported as a whole; ordinary words/short expressions independently classified, but actual upstream selection/arrangement rights not cleared. Manual G1 review required."
+    },
+    "npr-white-trash": {
+      "kind": "lexical-research",
+      "references": [
+        "https://www.nhpr.org/2018-07-30/why-its-time-to-retire-the-disparaging-term-white-trash"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Disparaging class/race expression; contextual usage and independent tier/preset judgment."
+    },
+    "original-lexical-judgment": {
+      "kind": "project-authored",
+      "references": [
+        "https://github.com/heaje/muteinous/issues/92#issuecomment-7643096459"
+      ],
+      "rights_status": "original-provisional-classification",
+      "notes": "Self-authored ordinary lexical forms, inflections, classifications and rules; no additional compiled list or severity data imported. Not independent evidence; lexical usage and classification still require review."
+    },
+    "oxford-root": {
+      "kind": "lexical-research",
+      "references": [
+        "https://www.oxfordlearnersdictionaries.com/definition/english/root_2",
+        "https://australiandictionary.org/get-rooted",
+        "https://www.theguardian.com/society/2020/nov/22/strewth-bloody-rooted-is-there-a-quintessentially-australian-swear-word"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "AU/NZ taboo sense and specific expressions; do not add bare root."
+    }
+  }
+}

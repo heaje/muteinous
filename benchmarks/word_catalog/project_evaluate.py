@@ -18,6 +18,7 @@ if __name__ == "__main__":
 
 from project_catalog import load_project_catalog
 from project_holdout import load_holdout
+from project_provenance import NOTICE, PROVENANCE, inventory
 from project_score import _authorize_claimed_execution, evaluate
 from regression import (HISTORICAL_DIRECTORY, PUBLIC_DOMAIN_DEVELOPMENT, SYNTHETIC_DEVELOPMENT,
                         load_regression, load_public_domain_development, load_synthetic_development, row_fingerprint)
@@ -28,6 +29,7 @@ BINDINGS = (
     "project_catalog.py", "project_holdout.py", "project_score.py",
     "project_evaluate.py", "qualification_metrics.py", "regression.py",
     "model.py", "matcher.py", "score.py", "test_execution.py", "marker.py", "corpus.py",
+    "project_provenance.py",
 )
 CRITERIA = (
     "docs/word-catalog-qualification.md",
@@ -62,6 +64,8 @@ def _bindings(catalog_path: Path, dataset: Path) -> dict[str, Any]:
     return {
         "git_commit": _git("rev-parse", "HEAD"),
         "catalog_file": _sha(catalog_path),
+        "provenance": _sha(PROVENANCE),
+        "upstream_notice": _sha(NOTICE),
         "holdout": {name: _sha(dataset / name) for name in ("manifest.json", "cases.json")},
         "harness": {name: _sha(Path(__file__).with_name(name)) for name in BINDINGS},
         "criteria": {name: _sha(ROOT / name) for name in CRITERIA},
@@ -114,6 +118,7 @@ def freeze(catalog_path: Path, dataset: Path, marker: Path) -> None:
     dataset, marker = _outside(dataset), _outside(marker)
     before = _bindings(catalog_path, dataset)
     catalog = load_project_catalog(catalog_path)
+    source_inventory = inventory(catalog)
     manifest, _, shortfalls = load_holdout(dataset)
     if _bindings(catalog_path, dataset) != before:
         raise ValueError("inputs changed during freeze")
@@ -121,6 +126,7 @@ def freeze(catalog_path: Path, dataset: Path, marker: Path) -> None:
         "schema": 1, "bindings": before, "catalog_id": catalog.catalog_id,
         "catalog_version": catalog.version, "dataset_id": manifest["dataset_id"],
         "dataset_version": manifest["version"], "coverage_shortfalls": shortfalls,
+        "source_inventory": source_inventory,
     })
 
 
@@ -139,6 +145,7 @@ def formal(catalog_path: Path, dataset: Path, marker: Path, output: Path) -> Non
         or frozen.get("dataset_id") != manifest["dataset_id"]
         or frozen.get("dataset_version") != manifest["version"]
         or frozen.get("coverage_shortfalls") != shortfalls
+        or frozen.get("source_inventory") != inventory(catalog)
         or _bindings(catalog_path, dataset) != frozen["bindings"]
     ):
         raise ValueError("freeze identity mismatch")
@@ -171,7 +178,10 @@ def main() -> int:
         if args.mode == "regression":
             if args.dataset or args.marker:
                 parser.error("regression uses only retained development corpora")
-            report = evaluate(load_project_catalog(args.catalog), load_regression() + load_public_domain_development() + load_synthetic_development())
+            catalog = load_project_catalog(args.catalog)
+            source_inventory = inventory(catalog)
+            report = evaluate(catalog, load_regression() + load_public_domain_development() + load_synthetic_development())
+            report["source_inventory"] = source_inventory
             result = {"evidence_kind": "development-regression", "report": report}
             if args.out:
                 _write_exclusive(args.out, result)

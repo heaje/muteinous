@@ -1,6 +1,13 @@
 """Focused numerical and historical-evidence safeguards; no formal TEST."""
 
+import json
+import tempfile
 import unittest
+from pathlib import Path
+
+from project_catalog import load_project_catalog
+from project_evaluate import DEFAULT_CATALOG
+from project_provenance import PROVENANCE, inventory
 
 from qualification_metrics import (
     Counts, contextual_gates, false_positive_gates, recall_gates, severity_gates, variant_gate
@@ -10,6 +17,19 @@ from regression import (historical_rows, load_public_domain_development,
 
 
 class QualificationGateTests(unittest.TestCase):
+    def test_provenance_inventory_requires_source_coverage(self):
+        catalog = load_project_catalog(DEFAULT_CATALOG)
+        report = inventory(catalog)
+        self.assertTrue(report["rights_review_required"])
+        self.assertIn("hushpatch-ordinary-vocabulary", report["unresolved_source_keys"])
+        raw = json.loads(PROVENANCE.read_bytes())
+        raw["sources"].pop("hushpatch-ordinary-vocabulary")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "provenance.json"
+            path.write_text(json.dumps(raw), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "source absent"):
+                inventory(catalog, path)
+
     def test_wilson_boundary(self):
         self.assertEqual(variant_gate(Counts(72, 72))["status"], "fail")
         self.assertEqual(variant_gate(Counts(73, 73))["status"], "pass")
