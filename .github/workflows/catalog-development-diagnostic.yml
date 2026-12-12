@@ -18,3 +18,10 @@ jobs:
         run: python -I -B benchmarks/word_catalog/project_evaluate.py regression
       - name: Exposed gap audit
         run: python -B benchmarks/word_catalog/project_development_gaps.py
+      - name: Package research audit inputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: catalog-audit-inputs
+          path: benchmarks/word_catalog/
+          retention-days: 1
+          if-no-files-found: error
