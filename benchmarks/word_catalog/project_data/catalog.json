@@ -1,6 +1,6 @@
 {
   "catalog_id": "muteinous-english-research",
-  "version": "0.6.6-draft",
+  "version": "0.6.7-draft",
   "entries": [
     {
       "id": "e0001",
@@ -2173,7 +2173,7 @@
               "category": "profanity",
               "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-bastard"
             }
           ]
         },
@@ -2193,7 +2193,7 @@
               "category": "profanity",
               "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-bastard"
             }
           ]
         },
@@ -2358,7 +2358,7 @@
               "category": "crude",
               "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-piss"
             }
           ]
         },
@@ -2378,7 +2378,7 @@
               "category": "crude",
               "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-piss"
             }
           ]
         },
@@ -2398,7 +2398,7 @@
               "category": "crude",
               "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-piss"
             }
           ]
         },
@@ -2418,7 +2418,7 @@
               "category": "crude",
               "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-piss"
             }
           ]
         },
@@ -3000,7 +3000,7 @@
               "category": "sexual-anatomical",
               "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-dick"
             }
           ]
         },
@@ -3020,7 +3020,7 @@
               "category": "sexual-anatomical",
               "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-dick"
             }
           ]
         },
@@ -3246,7 +3246,7 @@
               "category": "profanity",
               "contextual": false,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-dickhead"
             }
           ]
         },
@@ -3267,7 +3267,7 @@
               "category": "profanity",
               "contextual": false,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-dickhead"
             }
           ]
         },
@@ -3375,7 +3375,7 @@
               "category": "profanity",
               "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-damn"
             }
           ]
         },
@@ -3394,7 +3394,7 @@
               "category": "profanity",
               "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-damn"
             }
           ]
         },
@@ -3413,7 +3413,7 @@
               "category": "profanity",
               "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-damn"
             }
           ]
         },
@@ -3432,7 +3432,7 @@
               "category": "profanity",
               "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-damn"
             }
           ]
         },
@@ -3451,7 +3451,7 @@
               "category": "profanity",
               "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-damn"
             }
           ]
         },
@@ -3470,7 +3470,7 @@
               "category": "profanity",
               "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-damn"
             }
           ]
         },
@@ -3478,7 +3478,7 @@
           "id": "v007",
           "text": "damn it",
           "strategy": "phrase",
-          "target_token": null,
+          "target_token": 0,
           "profiles": [
             {
               "scope": "core",
@@ -3489,7 +3489,7 @@
               "category": "profanity",
               "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-damn"
             }
           ]
         },
@@ -5290,7 +5290,7 @@
               "category": "sexual-anatomical",
               "contextual": false,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-slut"
             }
           ]
         },
@@ -5311,7 +5311,7 @@
               "category": "sexual-anatomical",
               "contextual": false,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-slut"
             }
           ]
         },
@@ -5332,7 +5332,7 @@
               "category": "sexual-anatomical",
               "contextual": false,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-slut"
             }
           ]
         },
@@ -5442,7 +5442,7 @@
               "category": "sexual-anatomical",
               "contextual": false,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-whore"
             }
           ]
         },
@@ -5463,7 +5463,7 @@
               "category": "sexual-anatomical",
               "contextual": false,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-whore"
             }
           ]
         },
@@ -5594,7 +5594,7 @@
               "category": "sexual-anatomical",
               "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-pussy"
             }
           ]
         },
@@ -5615,7 +5615,7 @@
               "category": "sexual-anatomical",
               "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-pussy"
             }
           ]
         }
@@ -5641,7 +5641,7 @@
               "category": "sexual-anatomical",
               "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-cock"
             }
           ]
         },
@@ -5662,7 +5662,7 @@
               "category": "sexual-anatomical",
               "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-cock"
             }
           ]
         },
@@ -5860,7 +5860,7 @@
               "category": "sexual-anatomical",
               "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-tit"
             }
           ]
         },
@@ -5880,7 +5880,7 @@
               "category": "sexual-anatomical",
               "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-tit"
             }
           ]
         },
@@ -5900,7 +5900,7 @@
               "category": "sexual-anatomical",
               "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-tit"
             }
           ]
         },
@@ -6078,7 +6078,7 @@
               "category": "sexual-anatomical",
               "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-horny"
             }
           ]
         }
@@ -6103,7 +6103,7 @@
               "category": "crude",
               "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-douche"
             }
           ]
         },
@@ -6123,7 +6123,7 @@
               "category": "crude",
               "contextual": true,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-douche"
             }
           ]
         }
@@ -6233,7 +6233,7 @@
               "category": "profanity",
               "contextual": false,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-skank"
             }
           ]
         },
@@ -6253,7 +6253,7 @@
               "category": "profanity",
               "contextual": false,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-skank"
             }
           ]
         },
@@ -6273,7 +6273,7 @@
               "category": "profanity",
               "contextual": false,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-skank"
             }
           ]
         }
@@ -6299,7 +6299,7 @@
               "category": "sexual-anatomical",
               "contextual": false,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-twat"
             }
           ]
         },
@@ -6320,7 +6320,7 @@
               "category": "sexual-anatomical",
               "contextual": false,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-twat"
             }
           ]
         },
@@ -6582,7 +6582,7 @@
               "category": "profanity",
               "contextual": false,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-wanker"
             }
           ]
         },
@@ -6603,7 +6603,7 @@
               "category": "profanity",
               "contextual": false,
               "exclusions": [],
-              "source": "hushpatch-ordinary-vocabulary"
+              "source": "lexical-review-wanker"
             }
           ]
         },

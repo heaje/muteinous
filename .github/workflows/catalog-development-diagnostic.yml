@@ -17,4 +17,4 @@ jobs:
       - name: Exposed regression only
         run: python -I -B benchmarks/word_catalog/project_evaluate.py regression
       - name: Exposed gap audit
-        run: python -I -B benchmarks/word_catalog/project_development_gaps.py
+        run: python -B benchmarks/word_catalog/project_development_gaps.py

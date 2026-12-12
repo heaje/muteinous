@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "catalog_version": "0.6.6-draft",
-  "catalog_git_blob": "a39c0b4d3456f55701b64fdb9f265e232f5c8ca5",
+  "catalog_version": "0.6.7-draft",
+  "catalog_git_blob": "03b22705a1fc3383fd6342ad6cb25fc8ac00e886",
   "predecessor_git_blob": "3d459bc57b90a363f2e01b8a12c8e97e836cd7ed",
   "source_counts": {
     "headwords": 54,
@@ -11,10 +11,10 @@
     "allow": 13
   },
   "summary": {
-    "rows": 176,
-    "tagged_variants": 131,
-    "untagged_exact": 45,
-    "tagged_without_exact": 31,
+    "rows": 163,
+    "tagged_variants": 92,
+    "untagged_exact": 71,
+    "tagged_without_exact": 18,
     "exact_exclusion_overlap_variants": 1
   },
   "review_required": true,
@@ -96,47 +96,19 @@
     },
     {
       "id": "e0010/v001",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "headword"
       ],
-      "exact_exclusion_overlap_count": 0,
-      "has_target": false
-    },
-    {
-      "id": "e0010/v002",
-      "declared_predecessor_profiles": 1,
-      "exact_lexical_overlap": [],
       "exact_exclusion_overlap_count": 0,
       "has_target": false
     },
     {
       "id": "e0011/v001",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "headword"
       ],
-      "exact_exclusion_overlap_count": 0,
-      "has_target": false
-    },
-    {
-      "id": "e0011/v002",
-      "declared_predecessor_profiles": 1,
-      "exact_lexical_overlap": [],
-      "exact_exclusion_overlap_count": 0,
-      "has_target": false
-    },
-    {
-      "id": "e0011/v003",
-      "declared_predecessor_profiles": 1,
-      "exact_lexical_overlap": [],
-      "exact_exclusion_overlap_count": 0,
-      "has_target": false
-    },
-    {
-      "id": "e0011/v004",
-      "declared_predecessor_profiles": 1,
-      "exact_lexical_overlap": [],
       "exact_exclusion_overlap_count": 0,
       "has_target": false
     },
@@ -174,7 +146,7 @@
     },
     {
       "id": "e0013/v001",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "headword"
       ],
@@ -183,7 +155,7 @@
     },
     {
       "id": "e0013/v002",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "explicit-form"
       ],
@@ -192,7 +164,7 @@
     },
     {
       "id": "e0014/v001",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "explicit-form"
       ],
@@ -201,7 +173,7 @@
     },
     {
       "id": "e0014/v002",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "explicit-form"
       ],
@@ -210,7 +182,7 @@
     },
     {
       "id": "e0015/v001",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "headword"
       ],
@@ -218,15 +190,8 @@
       "has_target": false
     },
     {
-      "id": "e0015/v002",
-      "declared_predecessor_profiles": 1,
-      "exact_lexical_overlap": [],
-      "exact_exclusion_overlap_count": 0,
-      "has_target": false
-    },
-    {
       "id": "e0015/v003",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "headword"
       ],
@@ -235,7 +200,7 @@
     },
     {
       "id": "e0015/v004",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "explicit-form"
       ],
@@ -244,7 +209,7 @@
     },
     {
       "id": "e0015/v005",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "headword"
       ],
@@ -253,7 +218,7 @@
     },
     {
       "id": "e0015/v006",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "explicit-form"
       ],
@@ -262,12 +227,12 @@
     },
     {
       "id": "e0015/v007",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "explicit-form"
       ],
       "exact_exclusion_overlap_count": 0,
-      "has_target": false
+      "has_target": true
     },
     {
       "id": "e0015/v011",
@@ -745,40 +710,19 @@
     },
     {
       "id": "e0026/v001",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "headword"
       ],
-      "exact_exclusion_overlap_count": 0,
-      "has_target": false
-    },
-    {
-      "id": "e0026/v002",
-      "declared_predecessor_profiles": 1,
-      "exact_lexical_overlap": [],
-      "exact_exclusion_overlap_count": 0,
-      "has_target": false
-    },
-    {
-      "id": "e0026/v003",
-      "declared_predecessor_profiles": 1,
-      "exact_lexical_overlap": [],
       "exact_exclusion_overlap_count": 0,
       "has_target": false
     },
     {
       "id": "e0027/v001",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "headword"
       ],
-      "exact_exclusion_overlap_count": 0,
-      "has_target": false
-    },
-    {
-      "id": "e0027/v002",
-      "declared_predecessor_profiles": 1,
-      "exact_lexical_overlap": [],
       "exact_exclusion_overlap_count": 0,
       "has_target": false
     },
@@ -791,7 +735,7 @@
     },
     {
       "id": "e0028/v001",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "headword"
       ],
@@ -800,7 +744,7 @@
     },
     {
       "id": "e0028/v002",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "explicit-form"
       ],
@@ -809,7 +753,7 @@
     },
     {
       "id": "e0029/v001",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "headword"
       ],
@@ -818,7 +762,7 @@
     },
     {
       "id": "e0029/v002",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "explicit-form"
       ],
@@ -845,7 +789,7 @@
     },
     {
       "id": "e0031/v001",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "headword"
       ],
@@ -854,7 +798,7 @@
     },
     {
       "id": "e0031/v002",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "explicit-form"
       ],
@@ -863,7 +807,7 @@
     },
     {
       "id": "e0031/v003",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "explicit-form"
       ],
@@ -908,7 +852,7 @@
     },
     {
       "id": "e0033/v001",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "headword"
       ],
@@ -917,72 +861,37 @@
     },
     {
       "id": "e0034/v001",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "headword"
       ],
-      "exact_exclusion_overlap_count": 0,
-      "has_target": false
-    },
-    {
-      "id": "e0034/v002",
-      "declared_predecessor_profiles": 1,
-      "exact_lexical_overlap": [],
       "exact_exclusion_overlap_count": 0,
       "has_target": false
     },
     {
       "id": "e0036/v001",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "headword"
       ],
-      "exact_exclusion_overlap_count": 0,
-      "has_target": false
-    },
-    {
-      "id": "e0036/v002",
-      "declared_predecessor_profiles": 1,
-      "exact_lexical_overlap": [],
-      "exact_exclusion_overlap_count": 0,
-      "has_target": false
-    },
-    {
-      "id": "e0036/v003",
-      "declared_predecessor_profiles": 1,
-      "exact_lexical_overlap": [],
       "exact_exclusion_overlap_count": 0,
       "has_target": false
     },
     {
       "id": "e0037/v001",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "headword"
       ],
-      "exact_exclusion_overlap_count": 0,
-      "has_target": false
-    },
-    {
-      "id": "e0037/v002",
-      "declared_predecessor_profiles": 1,
-      "exact_lexical_overlap": [],
       "exact_exclusion_overlap_count": 0,
       "has_target": false
     },
     {
       "id": "e0039/v001",
-      "declared_predecessor_profiles": 1,
+      "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "headword"
       ],
-      "exact_exclusion_overlap_count": 0,
-      "has_target": false
-    },
-    {
-      "id": "e0039/v002",
-      "declared_predecessor_profiles": 1,
-      "exact_lexical_overlap": [],
       "exact_exclusion_overlap_count": 0,
       "has_target": false
     },
