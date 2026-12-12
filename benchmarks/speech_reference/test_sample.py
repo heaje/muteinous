@@ -24,6 +24,43 @@ def write_wav(path: Path, frames: int = 16000, value: int = 0) -> None:
 
 
 class SampleTests(unittest.TestCase):
+    def test_exclusive_manifest_publication_rejects_race_and_interruption(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            target = Path(temporary) / "manifest.json"
+            real_link = __import__("sample").os.link
+
+            def create_racer(source, destination):
+                Path(destination).write_bytes(b"racer")
+                return real_link(source, destination)
+
+            with patch("sample.os.link", side_effect=create_racer):
+                with self.assertRaises(FileExistsError):
+                    __import__("sample")._write_json_atomic(target, {"ok": True})
+            self.assertEqual(target.read_bytes(), b"racer")
+            target.unlink()
+            with patch("sample.json.dump", side_effect=OSError("interrupted")):
+                with self.assertRaises(OSError):
+                    __import__("sample")._write_json_atomic(target, {"ok": True})
+            self.assertFalse(target.exists())
+
+    def test_nonempty_output_is_refused_and_hardlinked_data_is_preserved(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary)
+            root = self.make_root(base)
+            output = base / "output"
+            output.mkdir()
+            sentinel = output / "sentinel"
+            sentinel.write_bytes(b"keep")
+            with self.assertRaisesRegex(ValueError, "new or empty"):
+                sample({"voice": root}, output, 1, 1)
+            self.assertEqual(sentinel.read_bytes(), b"keep")
+            linked = base / "linked"
+            try:
+                linked.hardlink_to(sentinel)
+            except OSError:
+                return
+            self.assertEqual(linked.read_bytes(), b"keep")
+
     def make_root(self, directory: Path) -> Path:
         root = directory / "private-input"
         for index in range(6):

@@ -8,6 +8,7 @@ import json
 import math
 import os
 import re
+import socket
 import sys
 import threading
 import wave
@@ -99,6 +100,7 @@ def peaks(path: Path, start: float, end: float, bins: int) -> list[list[float]]:
 
 class Server(ThreadingHTTPServer):
     daemon_threads = True
+    allow_reuse_address = False
 
     def handle_error(self, request: Any, client_address: Any) -> None:
         print("Local request failed.", file=sys.stderr)
@@ -108,6 +110,15 @@ class Server(ThreadingHTTPServer):
         self.state_lock = threading.RLock()
         super().__init__(("127.0.0.1", port), Handler)
         self.origin = f"http://127.0.0.1:{self.server_port}"
+
+    def server_bind(self) -> None:
+        # Windows defaults to SO_REUSEADDR, which can let another listener
+        # claim an active endpoint. Its exclusive option is the counterpart
+        # to the no-reuse bind semantics used on supported POSIX platforms.
+        exclusive = getattr(socket, "SO_EXCLUSIVEADDRUSE", None)
+        if exclusive is not None:
+            self.socket.setsockopt(socket.SOL_SOCKET, exclusive, 1)
+        super().server_bind()
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -297,9 +308,10 @@ def main() -> int:
     try:
         preflight(args.config.resolve(), args.state.resolve())
         with writer_lock(args.state.resolve()):
+            config = preflight(args.config.resolve(), args.state.resolve())
             sessions = Sessions(args.config.resolve(), args.state.resolve())
             with Server(sessions, args.port) as server:
-                print(f"Open {server.origin} in a desktop browser.", flush=True)
+                print(f"Open {server.origin}.", flush=True)
                 server.serve_forever()
     except KeyboardInterrupt:
         return 0

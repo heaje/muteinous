@@ -19,6 +19,7 @@ from typing import Any, Callable
 
 import numpy as np
 from schema import clip_binding, fingerprint, load_annotation, load_manifest
+from record_lock import record_lock
 
 from muteinous.core.audio.pcm import BLOCK_FRAMES, PCMFormat
 from muteinous.core.audio.resample import PREPARATION_IDENTITY, prepare_analysis_audio
@@ -34,7 +35,12 @@ _REPRESENTATIONS = {1: "u8", 2: "s16", 3: "s24", 4: "s32"}
 _CLIP_ID = re.compile(r"c\d{4,}\Z")
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _FAILED = "clip-processing-error"
+_SOURCE_IDENTITY_MISMATCH = "source-identity-mismatch"
 _LOCAL = threading.local()
+
+
+class _SourceIdentityMismatch(ValueError):
+    pass
 
 
 def _arguments() -> argparse.Namespace:
@@ -133,12 +139,12 @@ class _TimedStage:
     @staticmethod
     def _call(key: str, function: Callable[..., Any], *args: Any) -> Any:
         started = time.perf_counter()
-        try:
-            return function(*args)
-        finally:
-            setattr(
-                _LOCAL, key, getattr(_LOCAL, key, 0.0) + time.perf_counter() - started
-            )
+        result = function(*args)
+        # A stage that raises leaves its timing unset. A stage that completed keeps its
+        # timing even when a later stage of the same clip fails.
+        previous = getattr(_LOCAL, key, None) or 0.0
+        setattr(_LOCAL, key, previous + time.perf_counter() - started)
+        return result
 
 
 class _TimedPipeline:
@@ -158,7 +164,8 @@ def _record(
     if not isinstance(clip_id, str) or not _CLIP_ID.fullmatch(clip_id):
         raise ValueError("invalid clip id")
     started = time.perf_counter()
-    _LOCAL.recognition_seconds = _LOCAL.alignment_seconds = 0.0
+    # Null: this clip had no completed call of the stage (never reached, or it raised).
+    _LOCAL.recognition_seconds = _LOCAL.alignment_seconds = None
     binding = {
         "dataset_fingerprint": dataset,
         "source_sha256": clip["source_sha256"].lower(),
@@ -168,7 +175,7 @@ def _record(
         path = args.clips_dir / f"{clip_id}.wav"
         with path.open("rb") as source:
             if hashlib.file_digest(source, "sha256").hexdigest() != binding["source_sha256"]:
-                raise ValueError("clip audio identity mismatch")
+                raise _SourceIdentityMismatch("clip audio identity mismatch")
         samples, info = _wav_samples(path)
         duration = info.frames / info.rate
         words: list[dict[str, Any]] = []
@@ -239,11 +246,10 @@ def _record(
             "alignment_seconds": _LOCAL.alignment_seconds,
             "elapsed_seconds": time.perf_counter() - started,
         }
-    except Exception:
-        return {
+    except Exception as error:
+        record = {
             "schema": 1,
             "clip_id": clip_id,
-            **binding,
             **reference_id,
             "mode": args.mode,
             "assessment_kind": SpeechAssessmentKind.FAILED.value,
@@ -254,11 +260,17 @@ def _record(
             "recognition_seconds": _LOCAL.recognition_seconds,
             "alignment_seconds": _LOCAL.alignment_seconds,
             "elapsed_seconds": time.perf_counter() - started,
-            "failure_code": _FAILED,
+            "failure_code": (
+                _SOURCE_IDENTITY_MISMATCH
+                if isinstance(error, _SourceIdentityMismatch) else _FAILED
+            ),
         }
+        if not isinstance(error, _SourceIdentityMismatch):
+            record.update(binding)
+        return record
 
 
-def run(
+def _run_unlocked(
     args: argparse.Namespace,
     pipeline_factory: Callable[[argparse.Namespace], Any] | None = None,
 ) -> int:
@@ -273,6 +285,11 @@ def run(
         raise ValueError("use a new empty hypothesis output directory")
     manifest = load_manifest(args.manifest)
     dataset = fingerprint(manifest)
+    for clip in manifest["clips"]:
+        path = clips_dir / f"{clip['clip_id']}.wav"
+        with path.open("rb") as source:
+            if hashlib.file_digest(source, "sha256").hexdigest() != clip["source_sha256"].lower():
+                raise ValueError("clip audio identity mismatch")
     output.mkdir(parents=True, exist_ok=True)
     if pipeline_factory is None:
         store = ModelStore(args.models_root)
@@ -315,6 +332,16 @@ def run(
         counts[record["assessment_kind"]] = counts.get(record["assessment_kind"], 0) + 1
     print(json.dumps({"counts": counts}, sort_keys=True))
     return 0
+
+
+def run(
+    args: argparse.Namespace,
+    pipeline_factory: Callable[[argparse.Namespace], Any] | None = None,
+) -> int:
+    if args.mode != "reference-aligned":
+        return _run_unlocked(args, pipeline_factory)
+    with record_lock(args.annotations):
+        return _run_unlocked(args, pipeline_factory)
 
 
 if __name__ == "__main__":

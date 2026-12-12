@@ -26,13 +26,16 @@ run must contain `items.json` and `audio/`. Configure only separately authorized
 already prepared inputs. Annotation-only and single-run listening configurations
 are supported. Different modes use separate listening sessions.
 
-To prepare paired listening runs, first prepare cuts using the harness README; add repeated `--paired-hypotheses` paths for the other candidate runs to restrict initial selection to the intersection of equivalent sequences with valid target intervals.
+To prepare paired listening runs, first prepare cuts using the harness README; add repeated `--paired-hypotheses` paths for the other candidate runs to restrict initial selection to the intersection of equivalent sequences with valid target intervals. This restriction conditions the sample: selected clips are those on which all compared runs produced the same normalized full word sequence, so paired results do not represent the unrestricted clip population.
 Prepare the second run using its own hypotheses, same dataset/mode and
 minimum-letter setting, and `--paired-with C:/private-evaluation/cuts-a`.
 Preparation refuses if selected occurrences are unavailable, original audio differs, or normalized sequences/targets differ. This conservative rule may refuse a comparison when
 recognition differs; resolve target-equivalence under #104/#120 before making
 paired claims. The minimum is three letters in either mode; digits and
-punctuation do not count. #124 owns margin policy.
+punctuation do not count. #124 owns margin policy. Paired runs can have different
+`--head-ms` and `--tail-ms` values; each run records its margins in its
+`items.json`, and differing margins alter the cuts, so compare and record them
+when interpreting paired results.
 
 From the repository root in PowerShell:
 
@@ -69,26 +72,47 @@ Wait for **Saved locally** before closing a tab. Autosave is a draft, not
 completion; **Save draft and skip** stays a draft. To correct a completed item,
 click **Edit completed item**: this durably invalidates the earlier complete
 result before editing. Complete the corrected item again when ready.
+While restoring is blocked for a completed item, a recovery copy whose values differ from the saved item is retained; restoring it requires an explicit **Edit completed item** first, which durably reopens the item as a draft.
 
-Pending changes trigger a browser close warning when supported. Until the
-server acknowledges the draft, a browser-profile-local recovery copy is keyed
-to the state/session/item and saved revision. Reopen the same origin (including
-port), choose the item and explicitly restore, copy or discard the recovery
-copy. A stale revision never silently overwrites newer work. Unreadable copies
-can be explicitly discarded without hiding other recoverable drafts; invalid
-answers are refused before replacing the saved answers in the workspace. Browser storage
-can be unavailable or cleared; the server is authoritative. Use a trusted
-private profile and avoid browser/profile synchronization or shared accounts.
+Pending changes trigger a browser close warning when supported. Until the server
+acknowledges the draft, each page load keeps its unsaved answers in a
+browser-profile-local recovery copy, keyed to the state, session and item plus a
+fresh key for that page load. The copy records the saved revision it was made
+from. Reopen the same origin (including port) and choose the item to list its
+copies from every page load for that item. Each copy can be copied, restored as a
+draft, or discarded. Copies are not removed automatically, except that a page
+load's own copy is removed once its values are saved to the server, and is hidden
+while it matches the loaded item. Restoring publishes the copy through the server
+and removes it only after the server accepts it. Discarding asks for confirmation;
+the confirmation warns that another open tab or window may have written the copy.
+A stale revision never silently overwrites newer work, and invalid answers are
+refused before replacing the saved answers in the workspace. An unreadable copy
+can be discarded with **Discard unreadable copy**.
+
+Recovery copies are stored in this browser profile’s local storage for this origin.
+Explicitly restoring one sends its values to the server for validation and saving. Browser storage can be unavailable or
+cleared, and the server is authoritative for saved answers. Use a trusted private
+profile.
+
 Failed saves block navigation; retry, copy the unsaved draft privately or
 explicitly reload saved answers. One server per state root is enforced; tabs
 use revision checks. Item, waveform, audio and write requests are also bound to a persistent opaque state identity so an old tab cannot address a different state directory after restart. Do not edit files externally while the server is running.
 Back up private state and inputs locally when stopped.
 
+Readers of recognized interface-managed annotations and judgments use the
+state root's same `.writer.lock` as the interface. Standalone historical
+directories remain readable without lock creation; they are not coordinated
+with external writers that do not use the interface lock. Replay `prepare` (with
+`--annotations` and `--paired-with`) and held-out `summarize` of a replayed
+sample also lock the managed annotation roots of the predecessor and its recorded
+replay ancestors; standalone ancestor directories are not locked.
+
 ## Existing harness interoperability
 
 For the first configured annotation session, pass
 `--annotations C:/private-evaluation/ui-state/session-1/annotations`
-to the runner and scorer. Historical schema 1 records remain readable by
+to the scorer; the runner requires `--annotations` only for reference-aligned
+mode. Historical schema 1 records remain readable by
 the scorer/runner and old schema 1 judgments by the summarizer for pilot use.
 New annotations and hypotheses bind their clip identity to the canonical
 manifest fingerprint and the manifest audio hash. The runner refuses mismatched
@@ -100,6 +124,11 @@ inputs remain pilot-only, and conflicting bindings are refused even for pilot
 use. Keep the canonical private manifest and run metadata with each run; a
 corrected reference annotation requires regenerated reference-aligned evidence. They are
 not automatically imported or overwritten by a new interface session.
+Held-out summaries require current `--manifest`, `--hypotheses`, and
+`--annotations` inputs; repeat `--paired-hypotheses` in original argument
+order where applicable. Runner stage timings are `null` for stages that did not
+complete, and scorer resource medians skip them; see the
+[harness README](README.md#3-run-hypotheses-only-when-authorized).
 Single-run legacy listening requires a complete valid manifest satisfying the minimum letters; mixed runs and held-out summaries require schema 2 identity and paired targets where applicable. Current copied audio is checked against content fingerprints on access. Historical schema 1 pilot summary remains supported; held-out summaries also require run-bound schema 2 judgments. No historical records are rewritten.
 
 The second configured session routes judgments by original run order.
@@ -113,6 +142,17 @@ Repeat for cuts-b/run-2. Aggregate output files must be outside the input and ju
 paths or per-item results. Unknown responses are counted explicitly, and
 drafts are excluded from each metric. Optional human marks are selective
 diagnostic evidence, not millisecond accuracy qualification.
+
+The summary `markers.paired_selection_conditions_sample` field records whether a
+prepared sample was restricted to clips with the same normalized full word
+sequence across compared runs. `true` means recorded counterpart conditioning,
+or conditioning inherited through a recorded replay chain. `false` means the
+recorded selection and replay chain record no conditioning. `null` means
+unknown, not false: older or malformed pilot provenance may lack the recorded
+fields needed to determine the value, so do not read it as an unrestricted sample. Pilot summaries report
+recorded, unverified provenance; held-out summaries require the lineage fields
+and validate the full replay ancestry, with original samples carrying null
+lineage.
 
 ## Technical verification
 

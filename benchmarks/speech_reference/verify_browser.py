@@ -123,9 +123,22 @@ def main() -> int:
     node = shutil.which("node")
     if not node:
         raise RuntimeError("Installed Node 22+ required; no download authorized")
+    version = subprocess.run(
+        [node, "--version"], check=True, capture_output=True, text=True,
+    ).stdout.strip()
+    try:
+        major = int(version.removeprefix("v").split(".", 1)[0])
+    except ValueError as error:
+        raise RuntimeError(f"Could not determine Node version from {version!r}") from error
+    if major < 22:
+        raise RuntimeError(f"Installed Node 22+ required; found {version}")
     for browser in args.browser:
         if not browser.is_file():
             raise RuntimeError("Selected browser is unavailable")
+        if browser.name.lower().split(".", 1)[0] not in {
+            "chrome", "chromium", "chromium-browser", "msedge",
+        }:
+            raise RuntimeError("Only Chromium-family browser executables are supported")
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             config = setup(root)

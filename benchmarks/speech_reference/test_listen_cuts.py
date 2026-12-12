@@ -4,14 +4,104 @@ import contextlib
 import hashlib
 import io
 import json
+import multiprocessing
+import shutil
 import tempfile
 import unittest
 import wave
+from unittest.mock import patch
 from argparse import Namespace
 from pathlib import Path
 
 import listen_cuts
 from schema import fingerprint
+from record_lock import record_lock
+
+
+def _lock_holder(directory: str, ready, release) -> None:
+    with record_lock(Path(directory)):
+        ready.set()
+        if not release.wait(15):
+            raise RuntimeError("lock test was not released")
+
+
+def _managed_root(root: Path, source: Path, session_count: int = 1) -> Path:
+    target = root / "session-1" / "annotations"
+    target.mkdir(parents=True)
+    for path in source.glob("*.json"):
+        shutil.copy2(path, target / path.name)
+    (root / "session-count.json").write_text(json.dumps({
+        "state_id": "0123456789abcdef0123456789abcdef", "count": session_count,
+    }), encoding="utf-8")
+    (root / ".writer.lock").write_bytes(b"\0")
+    return target
+
+
+def _managed_judgments(root: Path) -> Path:
+    target = root / "session-2" / "run-1" / "judgments"
+    target.mkdir(parents=True)
+    (root / "session-count.json").write_text(json.dumps({
+        "state_id": "0123456789abcdef0123456789abcdef", "count": 2,
+    }), encoding="utf-8")
+    (root / ".writer.lock").write_bytes(b"\0")
+    return target
+
+
+def _summary_worker(args, started, paused, release, result) -> None:
+    original = listen_cuts._exclusive_json
+
+    def publish(path, value):
+        paused.set()
+        if not release.wait(15):
+            raise RuntimeError("publication test was not released")
+        return original(path, value)
+
+    listen_cuts._exclusive_json = publish
+    try:
+        listen_cuts.summarize(args)
+        result.put("complete")
+    except BaseException as error:
+        result.put(type(error).__name__)
+
+
+def _stop(process, *events) -> None:
+    for event in events:
+        event.set()
+    process.join(10)
+    if process.is_alive():
+        process.terminate()
+        process.join(10)
+
+
+def _lock_attempt_worker(directory: str, result) -> None:
+    try:
+        with record_lock(Path(directory)):
+            result.put("acquired")
+    except OSError:
+        result.put("blocked")
+
+
+def _judgment_transition(directory: str, path: str, status: str, acquired, done,
+                         blocked, retry) -> None:
+    try:
+        lock = record_lock(Path(directory))
+        lock.__enter__()
+    except OSError:
+        blocked.set()
+        if not retry.wait(15):
+            raise RuntimeError("transition retry was not released")
+        lock = record_lock(Path(directory))
+        lock.__enter__()
+    try:
+        acquired.set()
+        Path(path).write_text(json.dumps({
+            "schema": 2, "item_id": "i0001", "run_id": "run",
+            "status": status, "residue": "none", "neighbor_damage": "no",
+            "note": "", "judged_at": "test",
+        }))
+    finally:
+        lock.__exit__(None, None, None)
+    done.set()
 
 
 def wav(path: Path, width: int = 2, channels: int = 2, seconds: float = 1.0) -> None:
@@ -120,6 +210,217 @@ def fixture(root: Path, width: int = 2) -> tuple[Path, Path, Path, Path]:
 
 
 class ListenCutsTests(unittest.TestCase):
+    def test_standalone_missing_judgments_is_readonly_zero_summary(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            items = root / "legacy"
+            items.mkdir()
+            (items / "items.json").write_text(json.dumps({
+                "schema": 1, "mode": "asr", "head_ms": 0, "tail_ms": 0,
+                "seed": 1, "run_id": "legacy", "items": [],
+            }), encoding="utf-8")
+            aggregate = listen_cuts.summarize(Namespace(
+                items_dir=items, out=root / "summary.json", markdown=None,
+                label="pilot", protocol_revision="test",
+            ))
+            self.assertEqual(aggregate["n_judged"], 0)
+            self.assertFalse((items / "judgments").exists())
+            self.assertFalse((items / ".writer.lock").exists())
+            self.assertTrue((root / "summary.json").exists())
+
+    def test_held_judgment_lock_blocks_summary_publication(self) -> None:
+        ctx = multiprocessing.get_context("spawn")
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            items = root / "items"
+            items.mkdir()
+            (items / "items.json").write_text(json.dumps({
+                "schema": 1, "mode": "asr", "head_ms": 0, "tail_ms": 0,
+                "seed": 1, "run_id": "r", "items": [],
+            }))
+            judgments = _managed_judgments(root / "managed")
+            ready, release = ctx.Event(), ctx.Event()
+            holder = ctx.Process(target=_lock_holder, args=(str(judgments), ready, release))
+            holder.start()
+            summary = root / "summary.json"
+            args = Namespace(items_dir=items, judgments_dir=judgments, out=summary,
+                             markdown=None, label="pilot", protocol_revision="rev")
+            try:
+                self.assertTrue(ready.wait(10))
+                with self.assertRaises(OSError):
+                    with contextlib.redirect_stdout(io.StringIO()):
+                        listen_cuts.summarize(args)
+                self.assertFalse(summary.exists())
+            finally:
+                _stop(holder, release)
+            self.assertEqual(holder.exitcode, 0)
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(listen_cuts.summarize(args)["n_judged"], 0)
+            self.assertTrue(summary.exists())
+
+    def test_reader_lock_remains_held_through_publication(self) -> None:
+        ctx = multiprocessing.get_context("spawn")
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            items = root / "items"
+            items.mkdir()
+            (items / "items.json").write_text(json.dumps({
+                "schema": 1, "mode": "asr", "head_ms": 0, "tail_ms": 0,
+                "seed": 1, "run_id": "r", "items": [],
+            }))
+            judgments = _managed_judgments(root / "managed")
+            paused, release = ctx.Event(), ctx.Event()
+            result = ctx.Queue()
+            args = Namespace(items_dir=items, judgments_dir=judgments,
+                             out=root / "summary.json", markdown=None,
+                             label="pilot", protocol_revision="rev")
+            reader = ctx.Process(target=_summary_worker,
+                                 args=(args, None, paused, release, result))
+            reader.start()
+            try:
+                self.assertTrue(paused.wait(10))
+                writer_result = ctx.Queue()
+                writer = ctx.Process(target=_lock_attempt_worker,
+                                     args=(str(judgments), writer_result))
+                writer.start()
+                writer.join(10)
+                self.assertFalse(writer.is_alive())
+                self.assertEqual(writer_result.get(timeout=2), "blocked")
+                self.assertFalse(args.out.exists())
+                release.set()
+                reader.join(10)
+                self.assertFalse(reader.is_alive())
+                self.assertEqual(result.get(timeout=2), "complete")
+                self.assertTrue(args.out.exists())
+            finally:
+                _stop(reader, release)
+
+    def test_draft_complete_transitions_wait_for_reader_then_change_next_aggregate(self):
+        ctx = multiprocessing.get_context("spawn")
+        for before, after, first_expected, expected in (
+            ("complete", "draft", 1, 0),
+            ("draft", "complete", 0, 1),
+        ):
+            with self.subTest(before=before), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                items = root / "items"
+                items.mkdir()
+                (items / "items.json").write_text(json.dumps({
+                    "schema": 1, "mode": "asr", "head_ms": 0, "tail_ms": 0,
+                    "seed": 1, "run_id": "run", "items": [{
+                        "item_id": "i0001", "clip_id": "c0001", "word": "sample",
+                        "start": 0.1, "end": 0.2, "clip_duration": 1.0,
+                    }],
+                }))
+                judgments = _managed_judgments(root / "managed")
+                record = judgments / "i0001.json"
+                record.write_text(json.dumps({
+                    "schema": 2, "item_id": "i0001", "run_id": "run",
+                    "status": before, "residue": "none", "neighbor_damage": "no",
+                    "note": "", "judged_at": "test",
+                }))
+                paused, release = ctx.Event(), ctx.Event()
+                result = ctx.Queue()
+                first_out = root / "first.json"
+                args = Namespace(items_dir=items, judgments_dir=judgments,
+                                 out=first_out, markdown=None, label="pilot",
+                                 protocol_revision="rev")
+                reader = ctx.Process(target=_summary_worker,
+                                     args=(args, None, paused, release, result))
+                reader.start()
+                acquired, done, blocked, retry = (
+                    ctx.Event(), ctx.Event(), ctx.Event(), ctx.Event()
+                )
+                writer = None
+                try:
+                    self.assertTrue(paused.wait(10))
+                    writer = ctx.Process(target=_judgment_transition,
+                                         args=(str(judgments), str(record), after,
+                                               acquired, done, blocked, retry))
+                    writer.start()
+                    # The writer sets `blocked` only after its first attempt is refused
+                    # by the paused reader's lock; it cannot acquire before `retry`.
+                    self.assertTrue(blocked.wait(10))
+                    self.assertFalse(acquired.is_set())
+                    self.assertEqual(json.loads(record.read_text())["status"], before)
+                    release.set()
+                    reader.join(10)
+                    self.assertFalse(reader.is_alive())
+                    self.assertEqual(result.get(timeout=2), "complete")
+                    self.assertEqual(json.loads(first_out.read_text())["n_judged"], first_expected)
+                    retry.set()
+                    self.assertTrue(acquired.wait(10))
+                    self.assertTrue(done.wait(10))
+                    writer.join(10)
+                    self.assertFalse(writer.is_alive())
+                    next_args = Namespace(items_dir=items, judgments_dir=judgments,
+                                          out=root / "next.json", markdown=None,
+                                          label="pilot", protocol_revision="rev")
+                    aggregate = listen_cuts.summarize(next_args)
+                    self.assertEqual(aggregate["n_judged"], expected)
+                finally:
+                    _stop(reader, release)
+                    if writer is not None:
+                        _stop(writer, retry)
+    def test_exclusive_summary_publication_rejects_race_and_interruption(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            target = root / "aggregate.json"
+            real_link = listen_cuts.os.link
+
+            def create_racer(source, destination):
+                Path(destination).write_bytes(b"racer")
+                return real_link(source, destination)
+
+            with patch("listen_cuts.os.link", side_effect=create_racer):
+                with self.assertRaises(FileExistsError):
+                    listen_cuts._exclusive_json(target, {"ok": True})
+            self.assertEqual(target.read_bytes(), b"racer")
+            target.unlink()
+            with patch("listen_cuts.json.dump", side_effect=OSError("interrupted")):
+                with self.assertRaises(OSError):
+                    listen_cuts._exclusive_json(target, {"ok": True})
+            self.assertFalse(target.exists())
+
+    def test_summary_hardlinked_sentinel_is_unchanged(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = root / "sentinel"
+            alias = root / "alias"
+            source.write_bytes(b"preserve")
+            try:
+                alias.hardlink_to(source)
+            except OSError as error:
+                self.skipTest(f"hardlinks unavailable: {error}")
+            with self.assertRaises(FileExistsError):
+                listen_cuts._exclusive_json(alias, {"replace": True})
+            self.assertEqual(source.read_bytes(), b"preserve")
+            self.assertEqual(alias.read_bytes(), b"preserve")
+
+    def test_summary_refuses_existing_output_paths_without_modifying_them(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            inputs = root / "inputs"
+            inputs.mkdir()
+            (inputs / "judgments").mkdir()
+            (inputs / "items.json").write_text(json.dumps({
+                "schema": 1, "mode": "asr", "head_ms": 0, "tail_ms": 0,
+                "seed": 1, "run_id": "r", "items": [],
+            }))
+            args = Namespace(
+                items_dir=inputs, out=root / "out.json", markdown=None,
+                label="pilot", protocol_revision="rev",
+            )
+            for field in ("out", "markdown"):
+                target = root / f"{field}.sentinel"
+                target.write_bytes(b"keep")
+                args.out = root / "out.json"
+                args.markdown = None
+                setattr(args, field, target)
+                with self.assertRaisesRegex(ValueError, "already exists"):
+                    listen_cuts.summarize(args)
+                self.assertEqual(target.read_bytes(), b"keep")
+
     def test_cut_fades_toward_silence_and_restores_audio(self) -> None:
         rate, frames, channels, width = 1000, 20, 2, 2
         source = b"".join(
@@ -408,6 +709,40 @@ class ListenCutsTests(unittest.TestCase):
             result = self.run_prepare(manifest, clips, hyp, root / "out")
             self.assertEqual(result["items"], [])
 
+    def test_same_format_altered_samples_are_skipped_as_identity_mismatch(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            manifest, clips, hyp, _ = fixture(root)
+            path = clips / "c0001.wav"
+            data = bytearray(path.read_bytes())
+            data[44] ^= 1
+            path.write_bytes(data)
+            result = self.run_prepare(manifest, clips, hyp, root / "out")
+            self.assertEqual(result["items"], [])
+            self.assertEqual(
+                result["exclusions"]["clips"], {"clip identity mismatch": 1}
+            )
+
+    def test_prepare_refuses_any_existing_output_content_unchanged(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            manifest, clips, hyp, _ = fixture(root)
+            for name in ("items.json", "unrelated.txt"):
+                output = root / name.replace(".", "-") / "out"
+                output.mkdir(parents=True)
+                existing = output / name
+                existing.write_text("existing")
+                before = {
+                    path.relative_to(output): path.read_bytes()
+                    for path in output.rglob("*") if path.is_file()
+                }
+                with self.assertRaisesRegex(ValueError, "already exists|new empty"):
+                    self.run_prepare(manifest, clips, hyp, output)
+                self.assertEqual(before, {
+                    path.relative_to(output): path.read_bytes()
+                    for path in output.rglob("*") if path.is_file()
+                })
+
     def test_summary_rates_partial_judging_and_privacy(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -586,6 +921,7 @@ class ListenCutsTests(unittest.TestCase):
             summary = Namespace(
                 items_dir=args.out, judgments_dir=judgments, out=root / "aggregate.json",
                 markdown=None, label="held-out", protocol_revision="synthetic",
+                manifest=manifest, hypotheses=hyp, annotations=annotations,
             )
             with self.assertRaisesRegex(ValueError, "schema 2 judgments"):
                 listen_cuts.summarize(summary)
@@ -652,6 +988,116 @@ class ListenCutsTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "run_id"):
                 listen_cuts.summarize(args)
 
+    def test_heldout_summary_rechecks_fresh_manifest_hypotheses_and_annotations(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            manifest, clips, hyp, annotations = fixture(root)
+            data = json.loads(manifest.read_text())
+            binding = {
+                "dataset_fingerprint": fingerprint(data),
+                "source_sha256": data["clips"][0]["source_sha256"],
+            }
+            ann_path = annotations / "c0001.json"
+            ann = json.loads(ann_path.read_text())
+            ann.update(binding)
+            ann_path.write_text(json.dumps(ann))
+            record = json.loads(hyp.read_text())
+            record.update(binding)
+            hyp.write_text(json.dumps(record) + "\n")
+            (root / "run.json").write_text(json.dumps({
+                "dataset_fingerprint": binding["dataset_fingerprint"],
+                "hypotheses_id": hashlib.sha256(hyp.read_bytes()).hexdigest(),
+            }))
+            with contextlib.redirect_stdout(io.StringIO()):
+                prepared = self.run_prepare(manifest, clips, hyp, root / "items", annotations=annotations)
+            item_id = prepared["items"][0]["item_id"]
+            judgments = root / "judgments"
+            judgments.mkdir()
+            (judgments / f"{item_id}.json").write_text(json.dumps({
+                "schema": 2, "item_id": item_id, "run_id": prepared["run_id"],
+                "status": "complete", "residue": "none", "neighbor_damage": "no",
+                "note": "", "judged_at": "now",
+            }))
+
+            def summarize(out):
+                return listen_cuts.summarize(Namespace(
+                    items_dir=root / "items", judgments_dir=judgments, out=out,
+                    markdown=None, label="held-out", protocol_revision="test",
+                    manifest=manifest, hypotheses=hyp, annotations=annotations,
+                    paired_hypotheses=None,
+                ))
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(summarize(root / "valid.json")["n_judged"], 1)
+            for suffix in ("orig", "cut"):
+                audio = root / "items" / "audio" / f"{item_id}_{suffix}.wav"
+                original_audio = audio.read_bytes()
+                audio.write_bytes(original_audio + b"modified")
+                with self.assertRaisesRegex(ValueError, "prepared audio identity"):
+                    summarize(root / f"modified-{suffix}.json")
+                self.assertFalse((root / f"modified-{suffix}.json").exists())
+                audio.write_bytes(original_audio)
+            ann["quality_note"] = "corrected"
+            ann_path.write_text(json.dumps(ann))
+            with self.assertRaisesRegex(ValueError, "annotation identity mismatch"):
+                summarize(root / "stale-annotation.json")
+            self.assertFalse((root / "stale-annotation.json").exists())
+            ann["quality_note"] = ""
+            ann_path.write_text(json.dumps(ann))
+            hyp.write_text(json.dumps(record) + "\n ")
+            with self.assertRaisesRegex(ValueError, "hypothesis identity mismatch"):
+                summarize(root / "stale-hypothesis.json")
+            self.assertFalse((root / "stale-hypothesis.json").exists())
+            hyp.write_text(json.dumps(record) + "\n")
+            run_path = root / "run.json"
+            run_path.write_text(json.dumps({
+                "dataset_fingerprint": binding["dataset_fingerprint"],
+                "hypotheses_id": hashlib.sha256(hyp.read_bytes()).hexdigest(),
+            }))
+            run_path.write_text(run_path.read_text() + " ")
+            with self.assertRaisesRegex(ValueError, "hypothesis run identity mismatch"):
+                summarize(root / "stale-run.json")
+            self.assertFalse((root / "stale-run.json").exists())
+            run_path.write_text(json.dumps({
+                "dataset_fingerprint": binding["dataset_fingerprint"],
+                "hypotheses_id": hashlib.sha256(hyp.read_bytes()).hexdigest(),
+            }))
+            manifest.write_text(manifest.read_text() + " ")
+            with self.assertRaisesRegex(ValueError, "manifest identity mismatch"):
+                summarize(root / "stale-manifest.json")
+            self.assertFalse((root / "stale-manifest.json").exists())
+
+    def test_prepare_refuses_stale_run_and_reference_annotation_bindings(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            manifest, clips, hyp, annotations = fixture(root)
+            dataset = fingerprint(json.loads(manifest.read_text()))
+            record = json.loads(hyp.read_text())
+            record.update(
+                dataset_fingerprint=dataset,
+                source_sha256=json.loads(manifest.read_text())["clips"][0]["source_sha256"],
+                mode="reference-aligned",
+                reference_fingerprint="0" * 64,
+            )
+            hyp.write_text(json.dumps(record) + "\n")
+            (root / "run.json").write_text(json.dumps({
+                "dataset_fingerprint": dataset,
+                "hypotheses_id": "1" * 64,
+            }))
+            with self.assertRaisesRegex(ValueError, "hypothesis run identity mismatch"):
+                self.run_prepare(
+                    manifest, clips, hyp, root / "stale-run", annotations=annotations,
+                    mode="reference-aligned",
+                )
+            (root / "run.json").write_text(json.dumps({
+                "dataset_fingerprint": dataset,
+                "hypotheses_id": hashlib.sha256(hyp.read_bytes()).hexdigest(),
+            }))
+            with self.assertRaisesRegex(ValueError, "reference annotation identity mismatch"):
+                self.run_prepare(
+                    manifest, clips, hyp, root / "stale-reference", annotations=annotations,
+                    mode="reference-aligned",
+                )
+
     def test_bad_protocol_revision_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -659,6 +1105,7 @@ class ListenCutsTests(unittest.TestCase):
                 json.dumps({"schema": 1, "mode": "asr", "items": []}),
                 encoding="utf-8",
             )
+            (root / "judgments").mkdir()
             args = Namespace(
                 items_dir=root,
                 out=root / "aggregate.json",

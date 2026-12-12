@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import contextlib
+import errno
 import io
 import json
+import multiprocessing
 import tempfile
 import threading
 import urllib.request
@@ -19,10 +21,137 @@ from interface import Server
 from listen_cuts import prepare, summarize
 from schema import load_manifest
 from score import score
-from test_listen_cuts import fixture
+import score as score_cli
+from test_listen_cuts import fixture, _managed_root, _stop
+from record_lock import record_lock
+
+
+def _hold_annotation_lock(directory: str, ready, release) -> None:
+    with record_lock(Path(directory)):
+        ready.set()
+        if not release.wait(15):
+            raise RuntimeError("lock test was not released")
 
 
 class SessionTests(unittest.TestCase):
+    def test_unrelated_annotation_output_symlink_does_not_block_startup(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            fixture(root)
+            dataset = root / "dataset"
+            dataset.mkdir()
+            (root / "manifest.json").replace(dataset / "manifest.json")
+            (root / "clips").replace(dataset / "clips")
+            outside = root / "unrelated"
+            outside.mkdir()
+            try:
+                (dataset / "annotations").symlink_to(outside, target_is_directory=True)
+            except NotImplementedError as error:
+                self.skipTest(f"directory symlinks unsupported: {error}")
+            except OSError as error:
+                if error.errno in (errno.EPERM, errno.EACCES) or getattr(error, "winerror", None) == 1314:
+                    self.skipTest(f"directory symlink creation denied: {error}")
+                raise
+            config = root / "config.json"
+            config.write_text(json.dumps({"schema": 1, "sessions": [
+                {"kind": "annotation", "dataset": str(dataset)}
+            ]}), encoding="utf-8")
+
+            sessions = Sessions(config, root / "state")
+
+            self.assertEqual(sessions.get(0).kind, "annotation")
+
+    def test_held_annotation_lock_prevents_score_cli_output_until_release(self) -> None:
+        ctx = multiprocessing.get_context("spawn")
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            manifest, _, hypotheses, standalone = fixture(root)
+            annotations = _managed_root(root / "managed-state", standalone)
+            hypothesis = json.loads(hypotheses.read_text(encoding="utf-8"))
+            hypothesis.update(
+                assessment_kind="speech-recognized", transcript="alpha bravo",
+                bounded_output=False, duration_seconds=1.0,
+                recognition_seconds=0.1, alignment_seconds=0.1,
+                elapsed_seconds=0.2,
+            )
+            hypotheses.write_text(json.dumps(hypothesis) + "\n", encoding="utf-8")
+            output = root / "aggregate.json"
+            argv = [
+                "--manifest", str(manifest), "--annotations", str(annotations),
+                "--hypotheses", str(hypotheses), "--label", "pilot",
+                "--protocol-revision", "test", "--out", str(output),
+            ]
+            ready, release = ctx.Event(), ctx.Event()
+            holder = ctx.Process(target=_hold_annotation_lock,
+                                 args=(str(annotations), ready, release))
+            holder.start()
+            try:
+                self.assertTrue(ready.wait(10))
+                with self.assertRaises(OSError):
+                    with contextlib.redirect_stdout(io.StringIO()):
+                        score_cli.main(argv)
+                self.assertFalse(output.exists())
+            finally:
+                _stop(holder, release)
+            self.assertEqual(holder.exitcode, 0)
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(score_cli.main(argv), 0)
+            self.assertTrue(output.exists())
+
+    def test_held_annotation_lock_prevents_prepare_output_until_release(self) -> None:
+        ctx = multiprocessing.get_context("spawn")
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            manifest, clips, hypotheses, standalone = fixture(root)
+            annotations = _managed_root(root / "managed-state", standalone)
+            ready, release = ctx.Event(), ctx.Event()
+            holder = ctx.Process(target=_hold_annotation_lock,
+                                 args=(str(annotations), ready, release))
+            holder.start()
+            output = root / "prepared"
+            args = Namespace(manifest=manifest, clips_dir=clips, hypotheses=hypotheses,
+                             annotations=annotations, mode="asr", out=output,
+                             targets_per_clip=1, seed=3, head_ms=0, tail_ms=0,
+                             min_letters=3, limit_clips=None, paired_with=None)
+            try:
+                self.assertTrue(ready.wait(10))
+                with self.assertRaises(OSError):
+                    with contextlib.redirect_stdout(io.StringIO()):
+                        prepare(args)
+                self.assertFalse(output.exists())
+            finally:
+                _stop(holder, release)
+            self.assertEqual(holder.exitcode, 0)
+            with contextlib.redirect_stdout(io.StringIO()):
+                prepare(args)
+            self.assertTrue((output / "items.json").exists())
+
+    def test_server_address_is_exclusive_and_reusable_after_close(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            dataset = root / "dataset"
+            dataset.mkdir()
+            fixture(dataset)
+            config = root / "config.json"
+            config.write_text(json.dumps({"schema": 1, "sessions": [
+                {"kind": "annotation", "dataset": str(dataset)}
+            ]}), encoding="utf-8")
+            first_sessions = Sessions(config, root / "state-one")
+            second_sessions = Sessions(config, root / "state-two")
+            first = Server(first_sessions)
+            port = first.server_port
+            try:
+                with self.assertRaises(OSError):
+                    Server(second_sessions, port)
+            finally:
+                first.server_close()
+
+            restarted = Server(second_sessions, port)
+            try:
+                self.assertEqual(restarted.server_port, port)
+            finally:
+                restarted.server_close()
+
     def test_annotation_drafts_and_correction(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -37,6 +166,8 @@ class SessionTests(unittest.TestCase):
             (root / "manifest.json").replace(dataset / "manifest.json")
             (root / "clips").replace(dataset / "clips")
             state = root / "state"
+            state.mkdir()
+            (state / ".writer.lock").write_bytes(b"\0")
             session = Sessions(config, state).get(0)
             view = session.view(0)
             values = view["values"]
@@ -231,6 +362,8 @@ class SessionTests(unittest.TestCase):
                 }],
             }), encoding="utf-8")
             state = root / "state"
+            state.mkdir()
+            (state / ".writer.lock").write_bytes(b"\0")
             session = Sessions(config, state).get(0)
             queue = session.queue.copy()
             for i in range(2):
@@ -276,7 +409,7 @@ class SessionTests(unittest.TestCase):
                 aggregate = summarize(Namespace(
                     items_dir=root / "run-a",
                     judgments_dir=state / "session-1" / "run-1" / "judgments",
-                    out=root / "summary.json", markdown=None,
+                    out=root / "summary-after-draft.json", markdown=None,
                     label="pilot", protocol_revision="synthetic",
                 ))
             self.assertEqual(aggregate["n_judged"], 0)

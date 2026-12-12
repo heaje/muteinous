@@ -305,10 +305,11 @@ def speaker_classification(annotation: dict[str, Any]) -> str | None:
 
 
 def overlap_classification(annotation: dict[str, Any]) -> str | None:
-    if annotation["schema"] == 1:
-        return "yes" if annotation["overlap"] else "no"
+    """Overlap applies only to speech; legacy flags on non-speech are ignored."""
     if annotation["content"] != "speech":
         return None
+    if annotation["schema"] == 1:
+        return "yes" if annotation["overlap"] else "no"
     return annotation["overlap"]
 
 

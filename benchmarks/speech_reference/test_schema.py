@@ -11,6 +11,7 @@ from schema import (
     load_all_annotations,
     load_annotation,
     load_manifest,
+    overlap_classification,
     validate_annotation,
     write_annotation_atomic,
 )
@@ -45,6 +46,35 @@ def annotation(**changes: object) -> dict[str, object]:
 
 
 class SchemaTests(unittest.TestCase):
+    def test_schema2_rejects_legacy_counts_and_invalid_classifications(self) -> None:
+        valid = annotation()
+        valid.update(schema=2, speaker="one", overlap="no")
+        valid.pop("speaker_count")
+        valid["overlap_spans"] = []
+        validate_annotation(valid, 1.0, True)
+        for changes in (
+            {"speaker_count": 1},
+            {"speaker": "many"},
+            {"overlap": "sometimes"},
+        ):
+            with self.subTest(changes=changes):
+                invalid = {**valid, **changes}
+                with self.assertRaises(ValueError):
+                    validate_annotation(invalid, 1.0, True)
+
+    def test_legacy_overlap_classification_applies_only_to_speech(self) -> None:
+        self.assertEqual(overlap_classification(annotation(overlap=True)), "yes")
+        self.assertEqual(overlap_classification(annotation(overlap=False)), "no")
+        non_speech = annotation(
+            content="non-speech",
+            language=None,
+            non_speech_kind="effect",
+            speaker_count=0,
+            overlap=True,
+            words=[],
+        )
+        self.assertIsNone(overlap_classification(non_speech))
+
     def test_valid_complete_speech_and_draft_with_unaligned_word(self) -> None:
         valid = annotation()
         self.assertIs(validate_annotation(valid, 1.0, True), valid)

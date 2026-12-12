@@ -18,13 +18,13 @@
   <main>
     <div id="global-error" role="alert" class="error" hidden></div>
     <section id="dashboard" aria-label="Progress and sessions">
-      <h2>Progress and sessions</h2>
+      <h2 tabindex="-1">Progress and sessions</h2>
       <div id="session-list" aria-live="polite"></div>
     </section>
     <section id="workspace" hidden aria-label="Current item">
       <div class="workspace-bar">
         <div>
-          <h2 id="item-heading"></h2>
+          <h2 id="item-heading" tabindex="-1"></h2>
           <p id="item-status"></p>
         </div>
         <div class="actions">
@@ -100,7 +100,7 @@
         <section class="panel" aria-label="Answers">
           <div id="fields"></div>
           <div id="validation-error" class="error" role="alert" hidden></div>
-          <div id="recover-draft"></div>
+          <div id="recover-draft" role="status" aria-live="polite"></div>
           <p id="save-status" role="status" aria-live="polite"></p>
           <div class="actions save-actions">
             <button id="edit-completed" type="button" hidden>Edit completed item</button>

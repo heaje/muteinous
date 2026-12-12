@@ -16,6 +16,7 @@ const DAMAGE = [
 ];
 let sessions = [];
 let stateId = "";
+// Fresh write key per page load: a later edit never overwrites an earlier load's copy.
 const tabId = crypto.randomUUID();
 let backupUnavailable = false;
 let current = null;
@@ -104,69 +105,90 @@ function recoverBackups() {
           throw new Error("Invalid recovery copy");
         }
       } catch {
-        const group = node("div", "", "recovery invalid-recovery");
-        group.append(node("p", "A local recovery copy is unreadable. Other recovery copies remain available."));
-        group.append(button("Discard unreadable copy", () => {
-          if (!confirm("Permanently discard this unreadable local recovery copy?")) return;
-          try { localStorage.removeItem(key); recoverBackups(); }
-          catch { errorAt("validation-error", "Could not discard the local recovery copy."); }
-        }));
-        controls.append(group);
+        controls.append(unreadableGroup(key));
         continue;
       }
-      if (JSON.stringify(saved.values) === JSON.stringify(current.values)) {
-        localStorage.removeItem(key);
-        continue;
-      }
-      const stale = saved.revision !== current.revision;
-      const group = node("div", "", "recovery");
-      group.append(node("p", stale
-        ? "A local unsaved draft exists from a different saved revision. It will not overwrite the saved item automatically."
-        : "An unsaved local draft is available from an interrupted session."));
-      group.append(button("Copy local draft", async () => {
-        try { await navigator.clipboard.writeText(JSON.stringify(saved.values, null, 2)); }
-        catch { errorAt("validation-error", "Could not copy the local draft."); }
-      }));
-      group.append(button("Restore as draft", async () => {
-        if (busy || pending || dirty) return;
-        if (!confirm(stale
-          ? "Replace the currently saved answers with this recovered draft? This invalidates a completed result."
-          : "Restore the interrupted draft?")) return;
-        busy = true;
-        setControls();
-        try {
-          // Validate and publish through the server before replacing visible answers.
-          // A corrupt recovery copy must not break rendering or destroy saved work.
-          const item = current;
-          const response = await request(base() + "/item/" + item.index, {
-            revision: item.revision, status: "draft", values: saved.values,
-          });
-          Object.assign(item, response);
-          item.session.items[item.index].status = response.status;
-          selectedWord = -1;
-          try { localStorage.removeItem(key); } catch { backupUnavailable = true; }
-          player.boundary = item.values.human_boundary ?? null;
-          player.initialBoundary = player.boundary ? {...player.boundary} : null;
-          player.update();
-          errorAt("validation-error");
-          saveStatus();
-          renderFields();
-          recoverBackups();
-        } catch (error) {
-          errorAt("validation-error", "Recovery refused or not confirmed saved. " + error.message);
-        } finally {
-          busy = false;
-          setControls();
-        }
-      }));
-      group.append(button("Discard local draft", () => {
-        if (!confirm("Permanently discard this local recovery copy?")) return;
-        localStorage.removeItem(key);
-        recoverBackups();
-      }));
-      controls.append(group);
+      // This load's own copy that matches the in-memory draft adds nothing; it is hidden, not deleted.
+      if (key === backupKey(current) && JSON.stringify(saved.values) === JSON.stringify(current.values)) continue;
+      controls.append(recoveryGroup(key, saved));
     }
   } catch { backupUnavailable = true; }
+}
+
+function unreadableGroup(key) {
+  const group = node("div", "", "recovery invalid-recovery");
+  group.append(node("p", "A local recovery copy is unreadable. Other recovery copies remain available."));
+  group.append(button("Discard unreadable copy", () => {
+    if (!confirm("Permanently discard this unreadable local recovery copy?")) return;
+    try { localStorage.removeItem(key); recoverBackups(); }
+    catch { errorAt("validation-error", "Could not discard the local recovery copy."); }
+  }));
+  return group;
+}
+
+function recoveryGroup(key, saved) {
+  const stale = saved.revision !== current.revision;
+  const complete = current.status === "complete";
+  const group = node("div", "", "recovery");
+  group.dataset.copyKey = key;
+  group.append(node("p", "Unsaved recovery copy is available" +
+    (stale ? " from a different saved revision." : ".") +
+    " It will not overwrite the saved item automatically."));
+  if (complete) group.append(node("p", "Edit the completed item first to restore this copy; restoring would replace the completed result.", "hint"));
+  group.append(button("Copy local draft", async () => {
+    try { await navigator.clipboard.writeText(JSON.stringify(saved.values, null, 2)); }
+    catch { errorAt("validation-error", "Could not copy the local draft."); }
+  }));
+  const restore = button("Restore as draft", () => restoreCopy(key, saved));
+  restore.disabled = complete;
+  group.append(restore);
+  group.append(button("Discard local draft", () => {
+    if (!confirm("Permanently discard this recovery copy? If another open tab or window wrote it, that tab loses this copy.")) return;
+    try { localStorage.removeItem(key); } catch { backupUnavailable = true; }
+    recoverBackups();
+  }));
+  return group;
+}
+
+async function restoreCopy(key, saved) {
+  if (busy || pending) {
+    errorAt("validation-error", "Wait for the current save to finish, then restore this copy.");
+    return;
+  }
+  if (dirty) {
+    errorAt("validation-error", "Save your unsaved edits or reload the saved version before restoring this copy.");
+    return;
+  }
+  // A completed item stays complete until explicit correction durably makes it a draft.
+  if (current.status === "complete") {
+    errorAt("validation-error", "Edit the completed item first, then restore this recovery copy.");
+    return;
+  }
+  if (!confirm("Replace the saved answers with this recovery copy?")) return;
+  busy = true;
+  setControls();
+  try {
+    // Publish through the server before replacing visible answers; a refusal keeps the copy.
+    const item = current;
+    const response = await request(base() + "/item/" + item.index, {
+      revision: item.revision, status: "draft", values: saved.values,
+    });
+    Object.assign(item, response);
+    item.session.items[item.index].status = response.status;
+    selectedWord = -1;
+    try { localStorage.removeItem(key); } catch { backupUnavailable = true; }
+    player.boundary = item.values.human_boundary ?? null;
+    player.update();
+    errorAt("validation-error");
+    saveStatus();
+    renderFields();
+    recoverBackups();
+  } catch (error) {
+    errorAt("validation-error", "Recovery refused or not confirmed saved. " + error.message);
+  } finally {
+    busy = false;
+    setControls();
+  }
 }
 function sessionBase(id) { return "/api/state/" + stateId + "/session/" + id; }
 function base() { return sessionBase(current.session.id); }
@@ -187,6 +209,7 @@ function renderDashboard() {
     if (!group.length) list.append(node("p", "No configured sessions.", "hint"));
     for (const session of group) {
       const card = node("article", "", "session-card");
+      card.dataset.sessionKind = session.kind;
       card.append(node("h3", heading(session)));
       const counts = Object.fromEntries(Object.keys(STATUS).map(status => [status, 0]));
       for (const item of session.items) counts[item.status]++;
@@ -245,6 +268,7 @@ function renderDashboard() {
 async function dashboard() {
   if (busy) return;
   busy = true;
+  player.hold();
   setControls();
   try {
     if (current && !await flush()) return;
@@ -257,24 +281,35 @@ async function dashboard() {
     $("workspace").hidden = true;
     $("dashboard-button").hidden = true;
     $("dashboard").hidden = false;
+    $("dashboard").querySelector("h2").focus();
     errorAt("global-error");
   } catch (error) {
     errorAt("global-error", error.message);
   } finally {
+    player.release();
     busy = false;
     setControls();
   }
 }
 
-async function openItem(session, index) {
+async function openItem(session, index, {discard = false} = {}) {
   if (busy || index < 0 || index >= session.items.length) return;
   busy = true;
+  player.hold();
+  // A discard must not let autosave publish the draft it is about to drop.
+  if (discard) clearTimeout(timer);
   setControls();
   try {
-    if (current && !await flush()) return;
+    if (!discard && current && !await flush()) return;
     const prefix = sessionBase(session.id);
     const item = await request(prefix + "/item/" + index);
     await request(prefix + "/cursor/" + index, {});
+    if (discard && current) {
+      clearTimeout(timer);
+      clearBackup(current);
+      dirty = false;
+      saveFailure = false;
+    }
     player.stop();
     current = {...item, session, index};
     session.cursor = index;
@@ -288,6 +323,7 @@ async function openItem(session, index) {
     $("workspace").hidden = false;
     $("dashboard-button").hidden = false;
     $("item-heading").textContent = heading(session) + " · Item " + (index + 1) + " of " + session.items.length;
+    $("item-heading").focus();
     $("target-heading").hidden = session.kind !== "listening";
     $("target-heading").textContent = session.kind === "listening" ? "Target word: " + item.target : "";
     player.load(prefix, index, item.duration, session.kind === "listening", item.values.human_boundary);
@@ -297,7 +333,10 @@ async function openItem(session, index) {
     window.scrollTo(0, 0);
   } catch (error) {
     errorAt("global-error", error.message);
+    // A refused discard keeps the unsaved draft, so autosave resumes.
+    if (discard && dirty && current) timer = setTimeout(() => { persist("draft"); }, 350);
   } finally {
+    player.release();
     busy = false;
     setControls();
   }
@@ -420,6 +459,7 @@ async function explicitSave(status, advance = false) {
     }
   }
   busy = true;
+  if (advance) player.hold();
   setControls();
   let success = false;
   try {
@@ -433,7 +473,7 @@ async function explicitSave(status, advance = false) {
     const {session, index} = current;
     if (index + 1 < session.items.length) await openItem(session, index + 1);
     else await dashboard();
-  }
+  } else if (advance) player.release();
 }
 
 function choices(parent, title, field, options, after = null) {
@@ -499,8 +539,8 @@ function annotationFields(parent) {
       ["english", "English"], ["unsupported", "Other language"],
       ["mixed", "Multiple languages"], ["unknown", "Can’t tell"],
     ], (value, old) => {
-      if (value !== "english" && old === "english" && values.words.length) {
-        if (!confirm("Changing the language clears the English transcript. Continue?")) return false;
+      if (value !== "english" && old === "english") {
+        if (values.words.length && !confirm("Changing the language clears the English transcript. Continue?")) return false;
         values.transcript = "";
         values.words = [];
         selectedWord = -1;
@@ -535,6 +575,7 @@ function transcriptFields(parent) {
   input.spellcheck = false;
   const hint = node("p", "Type what you hear. Select a word below to mark uncertainty, filler words, or alternative spellings.", "hint");
   const warning = node("p", "", "hint");
+  warning.setAttribute("role", "status");
   const list = node("div", "", "word-list");
   const editor = node("div", "", "word-editor");
   editor.hidden = true;
@@ -624,7 +665,10 @@ $("next").onclick = () => openItem(current.session, current.index + 1);
 $("save").onclick = () => explicitSave("draft");
 $("skip").onclick = () => explicitSave("skipped", true);
 $("complete").onclick = () => explicitSave("complete", true);
-$("edit-completed").onclick = () => explicitSave("draft");
+$("edit-completed").onclick = async () => {
+  await explicitSave("draft");
+  recoverBackups();
+};
 $("copy-draft").onclick = async () => {
   try {
     await navigator.clipboard.writeText(JSON.stringify(current.values, null, 2));
@@ -637,11 +681,7 @@ $("reload-item").onclick = async () => {
   if (busy || pending || !current) return;
   if (!confirm("Reload the saved version? Unsaved changes in this tab will be discarded. Copy the draft first if needed.")) return;
   const {session, index} = current;
-  clearBackup(current);
-  dirty = false;
-  saveFailure = false;
-  clearTimeout(timer);
-  await openItem(session, index);
+  await openItem(session, index, {discard: true});
 };
 window.addEventListener("beforeunload", event => {
   if (dirty || pending) {

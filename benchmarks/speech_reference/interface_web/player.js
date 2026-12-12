@@ -26,6 +26,7 @@ export class Player {
     this.operation = 0;
     this.pendingMove = null;
     this.generation = 0;
+    this.held = false;
     this.compare = false;
     this.region = null;
     this.waveRequest = null;
@@ -103,7 +104,6 @@ export class Player {
     };
     $("boundary-use").onclick = () => {
       if (this.selection && this.editable) {
-        this.initialBoundary = {...this.selection};
         this.changeBoundary({...this.selection});
       }
     };
@@ -121,7 +121,6 @@ export class Player {
     };
     $("boundary-remove").onclick = () => {
       if (this.editable) {
-        this.initialBoundary = null;
         this.changeBoundary(null);
       }
     };
@@ -193,6 +192,23 @@ export class Player {
     this.update();
   }
 
+  // Navigation intent: silence the current item and refuse playback starts
+  // until the caller releases the hold (the item may stay loaded if the
+  // navigation is refused).
+  hold() {
+    this.held = true;
+    this.operation++;
+    this.pendingMove = null;
+    this.cancelModes();
+    for (const audio of Object.values(this.audios)) audio.pause();
+    this.update();
+  }
+
+  release() {
+    this.held = false;
+    if (this.base) this.update();
+  }
+
   setEditable(editable) {
     this.editable = editable;
     this.update();
@@ -205,6 +221,7 @@ export class Player {
   }
 
   async ready(audio, operation) {
+    if (audio.error) throw new Error("Audio unavailable");
     if (audio.readyState >= 1) return operation === this.operation;
     await new Promise((resolve, reject) => {
       const done = () => { cleanup(); resolve(); };
@@ -244,7 +261,7 @@ export class Player {
   }
 
   async switchTo(variant) {
-    if (!this.base || (!this.listening && variant === "censored")) return;
+    if (!this.base || this.held || (!this.listening && variant === "censored")) return;
     if (variant === this.variant) return;
     const position = this.pendingMove?.position ?? this.audio.currentTime;
     const playing = this.pendingMove?.play ?? !this.audio.paused;
@@ -253,7 +270,7 @@ export class Player {
   }
 
   async toggle() {
-    if (!this.base) return;
+    if (!this.base || this.held) return;
     if (this.pendingMove?.play) {
       this.cancelModes();
       await this.move(this.variant, this.pendingMove.position, false, ++this.operation);
@@ -292,14 +309,14 @@ export class Player {
   }
 
   async playComparison() {
-    if (!this.listening || !this.base) return;
+    if (!this.listening || !this.base || this.held) return;
     this.cancelModes();
     this.compare = true;
     await this.move("original", 0, true, ++this.operation);
   }
 
   ended(variant) {
-    if (!this.base || variant !== this.variant) return;
+    if (!this.base || this.held || variant !== this.variant) return;
     if (this.region?.loop) {
       this.seek(this.region.start);
       this.audio.play().catch(() => this.error("Could not loop the selection."));
@@ -312,7 +329,7 @@ export class Player {
   }
 
   async playRegion(loop, variant = this.variant) {
-    if (!this.selection || !this.base) return;
+    if (!this.selection || !this.base || this.held) return;
     this.cancelModes();
     this.region = {...this.selection, loop};
     $("region-loop").setAttribute("aria-pressed", loop);

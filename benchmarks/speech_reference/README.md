@@ -14,6 +14,15 @@ already-installed models. Replace placeholders with authorized paths; do not
 put private paths in published material. Any run on private audio requires
 explicit maintainer authorization.
 
+Interface-managed annotation/judgment paths are coordinated with their
+state root's `.writer.lock`; standalone historical directories are not. A
+standalone input may be read-only and does not acquire or create a lockfile.
+Standalone inputs are not coordinated with external writers that do not use
+this interface lock; no universal locking guarantee is implied. Replay `prepare` (with `--annotations`
+and `--paired-with`) and held-out `summarize` of a replayed sample also lock the
+managed annotation roots of the predecessor and its recorded replay ancestors;
+standalone ancestor directories are not locked.
+
 ## PowerShell workflow
 
 ### 1. Build a private sample
@@ -80,7 +89,8 @@ clip-relative seconds. Keep annotation files and the source manifest private.
 ### 3. Run hypotheses only when authorized
 
 Both modes use installed local models; the runner does not download models.
-`--annotations` is required in both modes.
+`--annotations` is required only in reference-aligned mode. When supplied in
+ASR mode, it is used to bind the run to the current annotations.
 
 ```powershell
 .venv\Scripts\python.exe benchmarks\speech_reference\run_hypotheses.py --models-root <installed-models> --manifest <private-root>\pilot\manifest.json --clips-dir <private-root>\pilot\clips --annotations <private-root>\pilot\annotations --out <private-root>\pilot\asr --mode asr --threads 1 --workers 1
@@ -94,6 +104,21 @@ than recognizing audio:
 ```
 
 Keep `hypotheses.jsonl` and `run.json` private.
+
+Before writing any run output, the runner hashes every manifest clip in
+`--clips-dir` and aborts on any mismatch with the manifest's `source_sha256`;
+a failed preflight writes no `hypotheses.jsonl` or `run.json`. Each clip is also
+hashed again before it is decoded; a clip whose audio differs from the manifest
+at that check is written as an unbound `failed` record with
+`source-identity-mismatch`. This recheck is not a guarantee: a modification
+between that hash and the separate decode is not guaranteed to be caught, and
+standalone inputs are not coordinated with external writers (see the top of this
+README). Stage timings (`recognition_seconds`,
+`alignment_seconds`) sum only completed stage calls within a clip. A stage that
+did not run, or whose only call raised, is `null`, not zero. A failed record
+keeps any stage time from calls that completed before the failure. Scoring
+counts failed records in resource timing, so those kept durations can enter the
+stage medians; the medians skip `null` values.
 
 ### 4. Score and inspect aggregates
 
@@ -110,9 +135,21 @@ approval. Optional word-boundary timing is reported only for clips where every
 non-uncertain reference word is timed; otherwise clips increment
 `timing_not_annotated`.
 
+Scorer aggregates carry `schema: 2`. Schema 2 corrects the meaning of some
+fields: `insertions` is alignment-only, and `not-assessed` records are excluded
+from the non-speech, unsupported-language, and silence-recall denominators. Schema
+1 and schema 2 values for those corrected fields are not field-for-field
+comparable without re-scoring; distinguish aggregates by their `schema` value and
+do not re-label historical schema 1 files. Other fields are not covered by this
+note.
+
 ### 5. Prepare and summarize listening cuts
 
 `listen_cuts.py prepare` creates private original/cut audio and `items.json`.
+`prepare` refuses an output directory that already contains any entry, including
+`items.json`, a `judgments` directory, `audio`, unrelated files, and empty
+subdirectories. A missing output directory is created; an existing empty one is
+accepted.
 Use a new empty hypothesis output directory for each run and new, distinct scorer aggregate files for each calculation. The scorer refuses paths inside its inputs or existing output files.
 
 The local interface consumes prepared items/audio and writes judgment files in separate session output directories. `listen_cuts.py summarize` reads these using `--judgments-dir` and emits aggregate-only rates.
@@ -185,7 +222,7 @@ Example synthetic judgment:
 }
 ```
 
-Held-out summaries require current prepared-item identities and run-bound schema 2 judgments. Aggregate output files must be disjoint from input and judgment directories. Invalid JSON, invalid fields, unknown or duplicate item IDs, filename/ID
+Held-out summaries require current prepared-item identities and run-bound schema 2 judgments. Supply `--manifest`, `--hypotheses`, and `--annotations` to revalidate all preparation inputs at consumption; repeat `--paired-hypotheses` in the original argument order when applicable. Aggregate output files must be disjoint from input and judgment directories. Invalid JSON, invalid fields, unknown or duplicate item IDs, filename/ID
 mismatches, or a nonmatching `run_id` make `summarize` fail closed; it does not
 skip the bad judgment. A historical schema 1 judgment may omit `run_id`, but any stale value fails the run. Drafts are unjudged and counted separately as `n_drafts`; unrelated files that
 do not end in `.json` are not read. Prepare reference-aligned items similarly,
@@ -196,6 +233,7 @@ using that run's hypotheses and output directory. Summarize:
 ```
 
 Summaries report rates by target and clip-duration bucket with explicit denominators, uncertainty counts and small-denominator flags. Clean-cut uses completed judgments with both answers known; residue and damage use their own known-answer denominators. Empty denominators are null. Optional boundary counts are supplementary only; no private words, IDs, timings or paths are published. Listening measures cut usability, not boundary accuracy.
+`markers.paired_selection_conditions_sample` is `true`, `false`, or `null`; `null` means unknown rather than false, and pilot values come from recorded, unverified provenance. See the [usage guide](interface-usage.md#existing-harness-interoperability).
 `--head-ms` and `--tail-ms` are plain parameters, defaulting to zero; they are
 not margin recommendations. Issue #124 owns margin policy.
 
