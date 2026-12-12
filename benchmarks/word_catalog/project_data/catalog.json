@@ -1,6 +1,6 @@
 {
   "catalog_id": "muteinous-english-research",
-  "version": "0.6.15-draft",
+  "version": "0.6.16-draft",
   "entries": [
     {
       "id": "e0001",
@@ -3928,9 +3928,9 @@
               ],
               "tier": "mild",
               "category": "profanity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
-              "source": "lexical-review-crap"
+              "source": "lexical-review-crap-dice"
             }
           ]
         },
@@ -4061,9 +4061,9 @@
               ],
               "tier": "mild",
               "category": "profanity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
-              "source": "original-lexical-judgment"
+              "source": "lexical-review-crap-dice"
             }
           ]
         }
@@ -5930,9 +5930,9 @@
               ],
               "tier": "moderate",
               "category": "profanity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
-              "source": "original-lexical-judgment"
+              "source": "lexical-review-douchebag-device"
             }
           ]
         },
@@ -5950,9 +5950,9 @@
               ],
               "tier": "moderate",
               "category": "profanity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
-              "source": "original-lexical-judgment"
+              "source": "lexical-review-douchebag-device"
             }
           ]
         },
@@ -5970,9 +5970,9 @@
               ],
               "tier": "moderate",
               "category": "profanity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
-              "source": "original-lexical-judgment"
+              "source": "lexical-review-douchebag-device"
             }
           ]
         },
@@ -5990,9 +5990,9 @@
               ],
               "tier": "moderate",
               "category": "profanity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
-              "source": "original-lexical-judgment"
+              "source": "lexical-review-douchebag-device"
             }
           ]
         }
@@ -6015,9 +6015,9 @@
               ],
               "tier": "moderate",
               "category": "profanity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
-              "source": "lexical-review-skank"
+              "source": "lexical-review-skank-dance"
             }
           ]
         },
@@ -6035,9 +6035,9 @@
               ],
               "tier": "moderate",
               "category": "profanity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
-              "source": "lexical-review-skank"
+              "source": "lexical-review-skank-dance"
             }
           ]
         },
@@ -6055,9 +6055,9 @@
               ],
               "tier": "moderate",
               "category": "profanity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
-              "source": "lexical-review-skank"
+              "source": "lexical-review-skank-dance"
             }
           ]
         }
@@ -19998,9 +19998,9 @@
               ],
               "tier": "strong",
               "category": "sexual-anatomical",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
-              "source": "original-lexical-judgment"
+              "source": "lexical-review-deep-throat-name"
             }
           ]
         }

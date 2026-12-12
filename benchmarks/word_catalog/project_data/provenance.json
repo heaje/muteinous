@@ -1403,6 +1403,42 @@
       ],
       "rights_status": "reference-only-no-import",
       "notes": "British coarse phrasal verb has ordinary non-objectionable meanings; preserve contextual routing. Regular contiguous verb inflections are project-authored. Separate lexical identity from the related insulting noun; do not infer a coarse label for every use of toss or the informal give-a-toss idiom."
+    },
+    "lexical-review-crap-dice": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.collinsdictionary.com/dictionary/english/crap",
+        "https://www.ahdictionary.com/word/search.html?q=craps"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "The gambling noun is a benign homograph of coarse noun/verb forms; route exact ambiguous forms to context, retain unambiguous coarse inflections. Project-authored routing; independent review required."
+    },
+    "lexical-review-douchebag-device": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://ahdictionary.com/word/search.html?q=douche+bag",
+        "https://www.dictionary.com/browse/douche-bag"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Literal device and coarse insult senses; route existing spellings and plurals to context. No added clinical terminology. Project-authored routing; independent review required."
+    },
+    "lexical-review-skank-dance": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.ahdictionary.com/word/search.html?q=SKANK",
+        "https://www.collinsdictionary.com/dictionary/english/skank",
+        "https://www.collinsdictionary.com/dictionary/english/skanky"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "Ordinary dance noun/verb senses and nonsexual descriptions coexist with derogatory usage. Contextual routing for existing forms; no automatic mute of dancing or literal dirt descriptions. Project-authored routing; independent review required."
+    },
+    "lexical-review-deep-throat-name": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://dictionaryblog.cambridge.org/2013/01/28/words-of-watergate-part-2/"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "The spaced expression is also a historical informant pseudonym. Route this existing exact phrase to context; do not change other forms without individual evidence. Project-authored routing; independent review required."
     }
   }
 }

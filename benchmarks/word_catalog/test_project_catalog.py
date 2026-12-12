@@ -449,3 +449,19 @@ class ProjectCatalogTests(unittest.TestCase):
         self.assertFalse(uk.find("a coin toss"))
         self.assertFalse(uk.find("give a toss"))
         self.assertTrue(uk.find("She tossed off a quick note.")[0].contextual)
+
+    def test_benign_homographs_do_not_route_unconditionally(self):
+        core = ResearchMatcher(self.catalog, frozenset(), "strict")
+        for text, identity in (
+            ("The dice game is called craps.", "e0017"),
+            ("He rolled a crap.", "e0017"),
+            ("The clinic ordered a douchebag.", "e0035"),
+            ("They performed the skank to reggae.", "e0036"),
+            ("The room was skanky after the flood.", "e0036"),
+            ("The reporter met Deep Throat.", "e0204"),
+        ):
+            hits = [m for m in core.find(text) if m.entry_id == identity]
+            self.assertTrue(hits)
+            self.assertTrue(all(m.contextual for m in hits))
+        for text in ("crappier", "crappiest", "crappily"):
+            self.assertFalse(core.find(text)[0].contextual)
