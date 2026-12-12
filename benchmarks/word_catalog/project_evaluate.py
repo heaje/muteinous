@@ -18,7 +18,7 @@ if __name__ == "__main__":
 
 from project_catalog import load_project_catalog
 from project_holdout import load_holdout
-from project_score import evaluate
+from project_score import _authorize_claimed_execution, evaluate
 from regression import (HISTORICAL_DIRECTORY, PUBLIC_DOMAIN_DEVELOPMENT,
                         load_regression, load_public_domain_development, row_fingerprint)
 
@@ -145,7 +145,8 @@ def formal(catalog_path: Path, dataset: Path, marker: Path, output: Path) -> Non
         raise ValueError("formal TEST refused: insufficient required coverage")
     run_id = _sha(marker)
     _claim(rows, run_id)
-    report = evaluate(catalog, rows)
+    execution = _authorize_claimed_execution(catalog, rows, run_id)
+    report = evaluate(catalog, rows, execution=execution)
     if _bindings(catalog_path, dataset) != frozen["bindings"] or _sha(marker) != run_id:
         raise ValueError("inputs changed during evaluation; cases remain consumed")
     _write_exclusive(output, {

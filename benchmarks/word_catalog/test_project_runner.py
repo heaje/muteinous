@@ -9,7 +9,7 @@ from unittest.mock import patch
 from project_catalog import load_project_catalog
 from project_evaluate import DEFAULT_CATALOG, _claim, formal
 from project_holdout import load_holdout
-from project_score import evaluate
+from project_score import _authorize_claimed_execution, evaluate
 
 
 class ProjectRunnerTests(unittest.TestCase):
@@ -39,30 +39,43 @@ class ProjectRunnerTests(unittest.TestCase):
                 "id": "a", "family": "T8", "text": "bollocks", "expected": "match",
                 "tier": "moderate", "category": "profanity-mild",
                 "region_labels_complete": True, "objectionable_in_regions": ["uk-ie"],
-                "distinctive_regions": ["uk-ie"],
+                "distinctive_regions": ["uk-ie"], "core_applicable": False,
             },
             {
                 "id": "b", "family": "T8", "text": "ordinary garden", "expected": "no-match",
                 "region_labels_complete": True, "objectionable_in_regions": [],
-                "distinctive_regions": [],
+                "distinctive_regions": [], "core_applicable": False,
             },
         ]
         result = evaluate(catalog, rows)
         self.assertEqual(result["activation"]["uk-ie"]["n"], 2)
         self.assertEqual(result["activation"]["uk-ie"]["correct"], 2)
+        self.assertEqual(result["core_activation"], {"correct": 2, "n": 2})
         cell = result["regional_category_tier_cells"]["uk-ie"]["profanity-mild:moderate"]
         self.assertEqual((cell["hits"], cell["n"], cell["rate"]), (1, 1, None))
 
     def test_phrase_word_target_independent_of_full_evidence_span(self):
         catalog = load_project_catalog(DEFAULT_CATALOG)
         rows = [{
-            "id": "phrase", "family": "T5", "text": "damn cold",
+            "id": "phrase", "family": "T5", "text": "damn warm",
             "span": [0, 9], "expected": {"target": "word", "target_span": [0, 4]},
         }]
         result = evaluate(catalog, rows)
         self.assertEqual(result["phrase_targets"]["correct"], 1)
         self.assertEqual(result["phrase_targets"]["evidence_covered"], 0)
         self.assertEqual(result["phrase_targets"]["by_target"]["word"]["n"], 1)
+
+    def test_test_rows_cannot_be_scored_directly(self):
+        catalog = load_project_catalog(DEFAULT_CATALOG)
+        rows = [{"id": "test-a", "split": "test", "family": "T1",
+                 "text": "fuck", "expected": "match", "tier": "severe",
+                 "category": "profanity-strong", "expected_presets": ["strict"]}]
+        with self.assertRaisesRegex(ValueError, "verified frozen"):
+            evaluate(catalog, rows)
+        execution = _authorize_claimed_execution(catalog, rows, "fixture-marker")
+        self.assertEqual(evaluate(catalog, rows, execution=execution)["rows"], 1)
+        with self.assertRaisesRegex(ValueError, "verified frozen"):
+            evaluate(catalog, [dict(rows[0], text="changed")], execution=execution)
 
     def test_claim_is_atomic_and_content_bound(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -78,6 +91,7 @@ class ProjectRunnerTests(unittest.TestCase):
         manifest = {
             "dataset_id": "synthetic", "version": "1", "authors": ["same"],
             "catalog_authors": ["same"], "label_reviewers": ["reviewer"],
+            "evaluators": ["evaluator"],
             "authors_had_catalog_or_dev_access": False, "independence_evidence": "fixture",
             "label_review_evidence": "fixture", "sources": {},
         }

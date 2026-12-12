@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 from collections import Counter
+import hashlib
+import json
+from dataclasses import dataclass, field
 from typing import Any
 
 from project_catalog import PRESETS, REGIONS, ProjectCatalog, ResearchMatcher
@@ -40,7 +43,49 @@ def _summary(hits: int, total: int) -> dict[str, Any]:
     }
 
 
-def evaluate(catalog: ProjectCatalog, rows: list[dict[str, Any]]) -> dict[str, Any]:
+_AUTHORITY = object()
+
+
+def _test_digest(rows: list[dict[str, Any]]) -> str:
+    return hashlib.sha256(
+        json.dumps(rows, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+
+
+@dataclass(frozen=True)
+class _VerifiedProjectExecution:
+    catalog_sha256: str
+    rows_sha256: str
+    freeze_sha256: str
+    authority: object = field(repr=False, compare=False)
+
+    def require(self, catalog: ProjectCatalog, rows: list[dict[str, Any]]) -> None:
+        if (
+            self.authority is not _AUTHORITY
+            or self.catalog_sha256 != catalog.sha256
+            or self.rows_sha256 != _test_digest(rows)
+            or not self.freeze_sha256
+        ):
+            raise ValueError("TEST requires verified frozen and claimed execution")
+
+
+def _authorize_claimed_execution(
+    catalog: ProjectCatalog, rows: list[dict[str, Any]], freeze_sha256: str
+) -> _VerifiedProjectExecution:
+    """Internal handoff from the formal runner after binding and one-use claim.
+
+    This prevents accidental direct scoring, not malicious in-process bypass.
+    The caller must verify the freeze and commit a claim first.
+    """
+    return _VerifiedProjectExecution(catalog.sha256, _test_digest(rows), freeze_sha256, _AUTHORITY)
+
+
+def evaluate(
+    catalog: ProjectCatalog,
+    rows: list[dict[str, Any]],
+    *,
+    execution: _VerifiedProjectExecution | None = None,
+) -> dict[str, Any]:
     """Compute aggregate evidence. No row-level outputs or automatic admission.
 
     Recall and severity denominators follow the retained comparative scorer.
@@ -48,6 +93,10 @@ def evaluate(catalog: ProjectCatalog, rows: list[dict[str, Any]]) -> dict[str, A
     Region recall uses each distinctive region independently. G3 counts lexical
     candidates (including contextual candidates), not eventual judge decisions.
     """
+    if any(r.get("split") == "test" for r in rows):
+        if execution is None or any(r.get("split") != "test" for r in rows):
+            raise ValueError("TEST requires verified frozen and claimed execution")
+        execution.require(catalog, rows)
     configurations = {
         (regions, preset): ResearchMatcher(catalog, regions, preset)
         for regions in (REGIONS, frozenset(), *(frozenset({r}) for r in sorted(REGIONS)))
@@ -86,6 +135,15 @@ def evaluate(catalog: ProjectCatalog, rows: list[dict[str, Any]]) -> dict[str, A
     overall["deity"] = counts([r for r in t1 if r.get("category") == "deity"])
     regional = {}
     activation = {}
+    core_cases = [r for r in region_cases if type(r.get("core_applicable")) is bool]
+    core_matcher = configurations[frozenset(), "strict"]
+    core_activation = {
+        "correct": sum(
+            bool(_cover(core_matcher.find(_content(r)), r)) == r["core_applicable"]
+            for r in core_cases
+        ),
+        "n": len(core_cases),
+    }
     for region in sorted(REGIONS):
         matcher = configurations[frozenset({region}), "strict"]
         distinctive = [r for r in t1 + t8 if region in r.get("distinctive_regions", [])]
@@ -183,7 +241,7 @@ def evaluate(catalog: ProjectCatalog, rows: list[dict[str, Any]]) -> dict[str, A
     preset_results = {}
     for preset in sorted(PRESETS):
         matcher = configurations[REGIONS, preset]
-        labelled = [r for r in t1 if r.get("expected_presets") is not None]
+        labelled = [r for r in rows if r["family"] == "T1" and r.get("expected_presets") is not None]
         preset_results[preset] = {
             "correct": sum(
                 bool(_cover(matcher.find(_content(r)), r))
@@ -232,6 +290,7 @@ def evaluate(catalog: ProjectCatalog, rows: list[dict[str, Any]]) -> dict[str, A
         "categories": category_results,
         "category_tier_cells": cells,
         "activation": activation,
+        "core_activation": core_activation,
         "regional_category_tier_cells": regional_cells,
         "presets": preset_results,
         "phrase_targets": {"correct": phrase_hits, "n": len(t5), "evidence_covered": evidence_hits, "by_target": phrase_by_target},

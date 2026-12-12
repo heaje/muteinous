@@ -61,7 +61,11 @@ def load_holdout(directory: Path) -> tuple[dict[str, Any], list[dict[str, Any]],
         authors = _strings(manifest["authors"], "authors")
         catalog_authors = _strings(manifest["catalog_authors"], "catalog authors")
         reviewers = _strings(manifest["label_reviewers"], "label reviewers")
-        if not authors or not catalog_authors or not reviewers or authors & catalog_authors or reviewers & authors or reviewers & catalog_authors:
+        evaluators = _strings(manifest["evaluators"], "evaluators")
+        role_sets = (authors, catalog_authors, reviewers, evaluators)
+        if any(not role for role in role_sets) or any(
+            left & right for i, left in enumerate(role_sets) for right in role_sets[i + 1:]
+        ):
             raise ValueError("independent author/reviewer roles not established")
         if manifest["authors_had_catalog_or_dev_access"] is not False:
             raise ValueError("holdout independence declaration missing")
@@ -92,18 +96,22 @@ def load_holdout(directory: Path) -> tuple[dict[str, Any], list[dict[str, Any]],
             expected = row["expected"]
             if family in ("T1", "T2", "T8") and expected not in ("match", "no-match"):
                 raise ValueError("invalid lexical expectation")
-            if family == "T1" and expected == "match":
-                if row["tier"] not in TIERS or row["category"] not in T1_CATEGORIES:
+            if family == "T1":
+                if expected == "match" and (row["tier"] not in TIERS or row["category"] not in T1_CATEGORIES):
                     raise ValueError("invalid tier/category")
-                if not _strings(row["expected_presets"], "presets") <= PRESETS:
-                    raise ValueError("unknown preset")
-            if family == "T8" or (family == "T1" and expected == "match"):
+                presets = _strings(row["expected_presets"], "presets")
+                if not presets <= PRESETS or (expected == "match" and not presets) or (expected == "no-match" and presets):
+                    raise ValueError("invalid expected presets")
+            if family in ("T1", "T8"):
                 regions = _strings(row["objectionable_in_regions"], "region labels")
                 distinctive = _strings(row["distinctive_regions"], "distinctive regions")
                 if (
                     (expected == "match" and not regions) or not regions <= REGIONS or not distinctive <= regions
                     or (expected == "no-match" and (regions or distinctive))
                     or row["region_labels_complete"] is not True
+                    or type(row["core_applicable"]) is not bool
+                    or (row["core_applicable"] and regions != REGIONS)
+                    or (row["core_applicable"] and distinctive)
                 ):
                     raise ValueError("incomplete or invalid region labels")
                 if distinctive and (
@@ -157,11 +165,17 @@ def load_holdout(directory: Path) -> tuple[dict[str, Any], list[dict[str, Any]],
     tiers = Counter(r["tier"] for r in positives)
     categories = Counter(r["category"] for r in positives)
     for key in sorted(TIERS):
-        if tiers[key] < 40:
-            shortfalls.append(f"T1 tier {key}: {tiers[key]}/40")
+        minimum = 40 if key == "mild" else 73
+        if tiers[key] < minimum:
+            shortfalls.append(f"T1 tier {key}: {tiers[key]}/{minimum} (pass-capable minimum)")
     for key in T1_CATEGORIES:
         if categories[key] < 40:
             shortfalls.append(f"T1 category {key}: {categories[key]}/40")
+    if categories["deity"] < 73:
+        shortfalls.append(f"T1 deity: {categories['deity']}/73 (pass-capable minimum)")
+    slurs = categories["slur-ethnic"] + categories["slur-other"]
+    if slurs < 73:
+        shortfalls.append(f"T1 slurs: {slurs}/73 (pass-capable minimum)")
     for region in sorted(REGIONS):
         n = sum(
             region in r.get("distinctive_regions", [])
@@ -170,8 +184,8 @@ def load_holdout(directory: Path) -> tuple[dict[str, Any], list[dict[str, Any]],
         if n < 40:
             shortfalls.append(f"regional {region}: {n}/40")
     variants = sum(r["family"] == "T2" and r["expected"] == "match" for r in rows)
-    if variants < 40:
-        shortfalls.append(f"T2 positive: {variants}/40")
+    if variants < 73:
+        shortfalls.append(f"T2 positive: {variants}/73 (pass-capable minimum)")
     for label in ("contextual", "unconditional"):
         n = sum(r["family"] == "T4" and r["expected"] == label for r in rows)
         if n < 40:
