@@ -9,6 +9,7 @@ Canonical decisions. Original text, status and approvals are retained. Read the 
 Reference-based navigation, not a determination of amendment scope. Read the [full chronological index](decisions.md#reading-the-records) and original interpretation pointers.
 
 - [Amendment 2026-11-27: Speech-recognition engine selection by device](decisions-amendments-m1-m2.md#amendment-2026-11-27-speech-recognition-engine-selection-by-device)
+- [Approved M2 exit and M3 filtering decisions (2026-12-02)](decisions-filtering.md#approved-m2-exit-and-m3-filtering-decisions-2026-12-02)
 - [Amendment 2026-12-08: speech recognition and context judgment run on the CPU](decisions-amendments-december.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu)
 - [Amendment 2026-12-10: language evidence precedence and tag classification (#96)](decisions-amendments-december.md#amendment-2026-12-10-language-evidence-precedence-and-tag-classification-96)
 

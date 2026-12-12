@@ -22,7 +22,9 @@ Canonical navigation entry point, not a second decision definition. The detailed
 
 ## Reading the records
 
-Follow the D-number heading to the full canonical definition and its coverage link to implementation and verification evidence. Read the original status, interpretation pointers, and applicable full amendments in chronology, including cross-topic records. Related-record links are based on explicit D-number references, not an exhaustive interpretation of scope. Later approved amendments control only what their text states; preserve unresolved gates.
+Follow the D-number heading to the full canonical definition and its coverage link to implementation and verification evidence. Read the original status, interpretation pointers, and applicable full amendments in chronology, including cross-topic records. Related-record links are navigation based on explicit references and controlling cross-topic relationships, not an exhaustive interpretation of scope. Later approved amendments control only what their text states; preserve unresolved gates.
+
+For chronological records, read the [M1/M2 amendments](decisions-amendments-m1-m2.md), [December amendments](decisions-amendments-december.md), and the embedded [November 24 encoding](decisions-native-boundaries.md#amendment-2026-11-24-replaceable-lossless-intermediate-encoding), [draft publication](decisions-governance.md#amendment-2026-11-24-draft-first-publication), [November 26 CI baseline](decisions-governance.md#amendment-2026-11-26-four-vcpu-windows-ci-baseline), [November 28 external-tool decisions](decisions-governance.md#approved-external-tool-architecture-2026-11-28), and [December 2 M3 decisions](decisions-filtering.md#approved-m2-exit-and-m3-filtering-decisions-2026-12-02) as applicable.
 
 For speech recognition, alignment, job execution and context judgment, read the [CPU-only amendment](decisions-amendments-december.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu) and [audio limit and per-core worker default](decisions-amendments-december.md#amendment-2026-12-08-audio-limit-and-per-core-worker-default). Historical GPU/Vulkan/Whisper/WebGPU provisions are not active obligations. See the [coverage index](decision-coverage.md) and [outstanding register](../../.agents/current-state.md#deferred-verification).
 
@@ -80,6 +82,8 @@ Related records: [11-24 replaceable lossless intermediate encoding](decisions-na
 ## [D09 — Core passes concrete editing instructions](decisions-native-boundaries.md#d09--core-passes-concrete-editing-instructions)
 
 Coverage: [D09](decision-coverage-native-boundaries.md#d09).
+
+Related records: [12-02 D177](decisions-filtering.md#d177--separate-matching-evidence-and-concrete-censorship-targets).
 
 ## [D10 — Reject edits when scanned source content changes](decisions-native-boundaries.md#d10--reject-edits-when-scanned-source-content-changes)
 
@@ -139,7 +143,7 @@ Related records: [11-28 external-tool architecture](decisions-governance.md#appr
 
 Coverage: [D19](decision-coverage-native-boundaries.md#d19).
 
-Related records: [11-27 Supporting models and replaceability](decisions-amendments-m1-m2.md#amendment-2026-11-27-supporting-models-and-replaceability) · [11-28 external-tool architecture](decisions-governance.md#approved-external-tool-architecture-2026-11-28).
+Related records: [11-27 Supporting models and replaceability](decisions-amendments-m1-m2.md#amendment-2026-11-27-supporting-models-and-replaceability) · [11-28 external-tool architecture](decisions-governance.md#approved-external-tool-architecture-2026-11-28) · [12-02 D180](decisions-filtering.md#d180--immutable-filtering-results-and-distinct-validityoutcome-fingerprints).
 
 ## [D20 — Keep Segment content-neutral; store source dependencies in scanning metadata](decisions-native-boundaries.md#d20--keep-segment-content-neutral-store-source-dependencies-in-scanning-metadata)
 
@@ -157,11 +161,13 @@ Related records: [11-25 Speech analysis results](decisions-amendments-m1-m2.md#a
 
 Coverage: [D22](decision-coverage-native-boundaries.md#d22).
 
-Related records: [11-24 replaceable lossless intermediate encoding](decisions-native-boundaries.md#amendment-2026-11-24-replaceable-lossless-intermediate-encoding).
+Related records: [11-24 replaceable lossless intermediate encoding](decisions-native-boundaries.md#amendment-2026-11-24-replaceable-lossless-intermediate-encoding) · [12-02 D177](decisions-filtering.md#d177--separate-matching-evidence-and-concrete-censorship-targets).
 
 ## [D23 — Text edit ranges use Python Unicode string indices into exact source text](decisions-native-boundaries.md#d23--text-edit-ranges-use-python-unicode-string-indices-into-exact-source-text)
 
 Coverage: [D23](decision-coverage-native-boundaries.md#d23).
+
+Related records: [12-02 D177](decisions-filtering.md#d177--separate-matching-evidence-and-concrete-censorship-targets).
 
 ## [D24 — Native reconstruction and validation must all succeed before installation](decisions-native-boundaries.md#d24--native-reconstruction-and-validation-must-all-succeed-before-installation)
 
@@ -213,7 +219,7 @@ Related records: [11-25 Speech analysis results](decisions-amendments-m1-m2.md#a
 
 Coverage: [D32](decision-coverage-audio-editing.md#d32).
 
-Related records: [11-24 replaceable lossless intermediate encoding](decisions-native-boundaries.md#amendment-2026-11-24-replaceable-lossless-intermediate-encoding) · [11-25 Speech analysis results](decisions-amendments-m1-m2.md#amendment-2026-11-25-speech-analysis-results).
+Related records: [11-24 replaceable lossless intermediate encoding](decisions-native-boundaries.md#amendment-2026-11-24-replaceable-lossless-intermediate-encoding) · [11-25 Speech analysis results](decisions-amendments-m1-m2.md#amendment-2026-11-25-speech-analysis-results) · [12-02 D177](decisions-filtering.md#d177--separate-matching-evidence-and-concrete-censorship-targets).
 
 ## [D33 — Round audio censorship boundaries outward to whole sample frames](decisions-audio-editing.md#d33--round-audio-censorship-boundaries-outward-to-whole-sample-frames)
 
@@ -225,51 +231,55 @@ Related records: [11-24 replaceable lossless intermediate encoding](decisions-na
 
 Coverage: [D34](decision-coverage-audio-editing.md#d34).
 
-Related records: [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120).
+Related records: [12-02 D179](decisions-filtering.md#d179--censorship-styles-defaults-and-independent-modalities) · [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120).
 
 ## [D35 — Limit audio censorship safety margins to segment boundaries](decisions-audio-editing.md#d35--limit-audio-censorship-safety-margins-to-segment-boundaries)
 
 Coverage: [D35](decision-coverage-audio-editing.md#d35).
 
-Related records: [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120).
+Related records: [12-02 D179](decisions-filtering.md#d179--censorship-styles-defaults-and-independent-modalities) · [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120).
 
 ## [D36 — Merge overlapping or touching audio censorship intervals before PCM editing](decisions-audio-editing.md#d36--merge-overlapping-or-touching-audio-censorship-intervals-before-pcm-editing)
 
 Coverage: [D36](decision-coverage-audio-editing.md#d36).
 
-Related records: [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120).
+Related records: [12-02 D179](decisions-filtering.md#d179--censorship-styles-defaults-and-independent-modalities) · [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120).
 
 ## [D37 — One user-configurable fade duration for audio censorship transitions](decisions-audio-editing.md#d37--one-user-configurable-fade-duration-for-audio-censorship-transitions)
 
 Coverage: [D37](decision-coverage-audio-editing.md#d37).
 
-Related records: [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120).
+Related records: [12-02 D179](decisions-filtering.md#d179--censorship-styles-defaults-and-independent-modalities) · [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120).
 
 ## [D38 — Place censorship fades only within available safety-margin regions](decisions-audio-editing.md#d38--place-censorship-fades-only-within-available-safety-margin-regions)
 
 Coverage: [D38](decision-coverage-audio-editing.md#d38).
 
-Related records: [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120).
+Related records: [12-02 D179](decisions-filtering.md#d179--censorship-styles-defaults-and-independent-modalities) · [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120).
 
 ## [D39 — Three selectable fade curves, cosine by default](decisions-audio-editing.md#d39--three-selectable-fade-curves-cosine-by-default)
 
 Coverage: [D39](decision-coverage-audio-editing.md#d39).
 
-Related records: [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120).
+Related records: [12-02 D179](decisions-filtering.md#d179--censorship-styles-defaults-and-independent-modalities) · [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120).
 
 ## [D40 — Global audio censorship defaults with optional per-content overrides](decisions-audio-editing.md#d40--global-audio-censorship-defaults-with-optional-per-content-overrides)
 
 Coverage: [D40](decision-coverage-audio-editing.md#d40).
 
+Related records: [12-02 D179](decisions-filtering.md#d179--censorship-styles-defaults-and-independent-modalities).
+
 ## [D41 — Per-setting inheritance for content-specific audio configuration](decisions-audio-editing.md#d41--per-setting-inheritance-for-content-specific-audio-configuration)
 
 Coverage: [D41](decision-coverage-audio-editing.md#d41).
+
+Related records: [12-02 D179](decisions-filtering.md#d179--censorship-styles-defaults-and-independent-modalities).
 
 ## [D42 — Explicit reapplication when effective audio censorship settings change](decisions-audio-editing.md#d42--explicit-reapplication-when-effective-audio-censorship-settings-change)
 
 Coverage: [D42](decision-coverage-audio-editing.md#d42).
 
-Related records: [11-27 Supporting models and replaceability](decisions-amendments-m1-m2.md#amendment-2026-11-27-supporting-models-and-replaceability).
+Related records: [11-27 Supporting models and replaceability](decisions-amendments-m1-m2.md#amendment-2026-11-27-supporting-models-and-replaceability) · [12-02 D180](decisions-filtering.md#d180--immutable-filtering-results-and-distinct-validityoutcome-fingerprints) · [12-02 D181](decisions-filtering.md#d181--durable-user-decisions-and-selective-reevaluation).
 
 ## [D43 — Persist effective audio-settings snapshots in installation recovery metadata](decisions-audio-editing.md#d43--persist-effective-audio-settings-snapshots-in-installation-recovery-metadata)
 
@@ -279,19 +289,19 @@ Coverage: [D43](decision-coverage-audio-editing.md#d43).
 
 Coverage: [D44](decision-coverage-audio-editing.md#d44).
 
-Related records: [11-27 Supporting models and replaceability](decisions-amendments-m1-m2.md#amendment-2026-11-27-supporting-models-and-replaceability).
+Related records: [11-27 Supporting models and replaceability](decisions-amendments-m1-m2.md#amendment-2026-11-27-supporting-models-and-replaceability) · [12-02 D180](decisions-filtering.md#d180--immutable-filtering-results-and-distinct-validityoutcome-fingerprints) · [12-02 D181](decisions-filtering.md#d181--durable-user-decisions-and-selective-reevaluation).
 
 ## [D45 — Reuse valid scan and speech-analysis results when censorship settings change](decisions-audio-editing.md#d45--reuse-valid-scan-and-speech-analysis-results-when-censorship-settings-change)
 
 Coverage: [D45](decision-coverage-audio-editing.md#d45).
 
-Related records: [11-27 Supporting models and replaceability](decisions-amendments-m1-m2.md#amendment-2026-11-27-supporting-models-and-replaceability).
+Related records: [11-27 Supporting models and replaceability](decisions-amendments-m1-m2.md#amendment-2026-11-27-supporting-models-and-replaceability) · [12-02 D181](decisions-filtering.md#d181--durable-user-decisions-and-selective-reevaluation).
 
 ## [D46 — Track relevant speech-analysis inputs for cached-result validity](decisions-speech.md#d46--track-relevant-speech-analysis-inputs-for-cached-result-validity)
 
 Coverage: [D46](decision-coverage-speech.md#d46).
 
-Related records: [11-25 Speech analysis results](decisions-amendments-m1-m2.md#amendment-2026-11-25-speech-analysis-results) · [11-27 Speech-recognition engine selection by device](decisions-amendments-m1-m2.md#amendment-2026-11-27-speech-recognition-engine-selection-by-device) · [11-27 Supporting models and replaceability](decisions-amendments-m1-m2.md#amendment-2026-11-27-supporting-models-and-replaceability) · [11-29 Issue #54](decisions-amendments-m1-m2.md#approved-issue-54-implementation-decisions-2026-11-29) · [12-01 Issue #55](decisions-amendments-m1-m2.md#approved-issue-55-implementation-decisions-2026-12-01) · [12-05 speech throughput/preparation](decisions-amendments-december.md#amendment-2026-12-05-speech-analysis-throughput-resource-declaration-and-preparation-identity) · [12-05 serial application job execution](decisions-amendments-december.md#amendment-2026-12-05-serial-application-job-execution) · [12-06 worker cap/resampler](decisions-amendments-december.md#amendment-2026-12-06-speech-analysis-worker-cap-performance-settings-and-resampler-activation) · [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120) · [12-08 CPU-only](decisions-amendments-december.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu) · [12-08 audio limit/worker default](decisions-amendments-december.md#amendment-2026-12-08-audio-limit-and-per-core-worker-default).
+Related records: [11-25 Speech analysis results](decisions-amendments-m1-m2.md#amendment-2026-11-25-speech-analysis-results) · [11-27 Speech-recognition engine selection by device](decisions-amendments-m1-m2.md#amendment-2026-11-27-speech-recognition-engine-selection-by-device) · [11-27 Supporting models and replaceability](decisions-amendments-m1-m2.md#amendment-2026-11-27-supporting-models-and-replaceability) · [11-29 Issue #54](decisions-amendments-m1-m2.md#approved-issue-54-implementation-decisions-2026-11-29) · [12-01 Issue #55](decisions-amendments-m1-m2.md#approved-issue-55-implementation-decisions-2026-12-01) · [12-02 D180](decisions-filtering.md#d180--immutable-filtering-results-and-distinct-validityoutcome-fingerprints) · [12-05 speech throughput/preparation](decisions-amendments-december.md#amendment-2026-12-05-speech-analysis-throughput-resource-declaration-and-preparation-identity) · [12-05 serial application job execution](decisions-amendments-december.md#amendment-2026-12-05-serial-application-job-execution) · [12-06 worker cap/resampler](decisions-amendments-december.md#amendment-2026-12-06-speech-analysis-worker-cap-performance-settings-and-resampler-activation) · [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120) · [12-08 CPU-only](decisions-amendments-december.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu) · [12-08 audio limit/worker default](decisions-amendments-december.md#amendment-2026-12-08-audio-limit-and-per-core-worker-default).
 
 ## [D47 — Application-managed speech-recognition model selection](decisions-speech.md#d47--application-managed-speech-recognition-model-selection)
 
@@ -321,75 +331,91 @@ Related records: [11-27 Speech-recognition engine selection by device](decisions
 
 Coverage: [D51](decision-coverage-language.md#d51).
 
-Related records: [11-27 Speech-recognition engine selection by device](decisions-amendments-m1-m2.md#amendment-2026-11-27-speech-recognition-engine-selection-by-device) · [12-08 CPU-only](decisions-amendments-december.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu) · [12-10 language evidence precedence and tag classification (#96)](decisions-amendments-december.md#amendment-2026-12-10-language-evidence-precedence-and-tag-classification-96).
+Related records: [11-27 Speech-recognition engine selection by device](decisions-amendments-m1-m2.md#amendment-2026-11-27-speech-recognition-engine-selection-by-device) · [12-02 D174](decisions-filtering.md#d174--language-evidence-and-complete-edit-isolation) · [12-08 CPU-only](decisions-amendments-december.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu) · [12-10 language evidence precedence and tag classification (#96)](decisions-amendments-december.md#amendment-2026-12-10-language-evidence-precedence-and-tag-classification-96).
 
 ## [D52 — Attempt English filtering for unknown-language content with coverage warning](decisions-language.md#d52--attempt-english-filtering-for-unknown-language-content-with-coverage-warning)
 
 Coverage: [D52](decision-coverage-language.md#d52).
 
-Related records: [12-10 language evidence precedence and tag classification (#96)](decisions-amendments-december.md#amendment-2026-12-10-language-evidence-precedence-and-tag-classification-96).
+Related records: [12-02 D174](decisions-filtering.md#d174--language-evidence-and-complete-edit-isolation) · [12-10 language evidence precedence and tag classification (#96)](decisions-amendments-december.md#amendment-2026-12-10-language-evidence-precedence-and-tag-classification-96).
 
 ## [D53 — Mixed-language content: language handling per independently filterable occurrence](decisions-language.md#d53--mixed-language-content-language-handling-per-independently-filterable-occurrence)
 
 Coverage: [D53](decision-coverage-language.md#d53).
 
+Related records: [12-02 D174](decisions-filtering.md#d174--language-evidence-and-complete-edit-isolation).
+
 ## [D54 — Establish content language from reliable metadata plus cautious heuristics](decisions-language.md#d54--establish-content-language-from-reliable-metadata-plus-cautious-heuristics)
 
 Coverage: [D54](decision-coverage-language.md#d54).
 
-Related records: [12-10 language evidence precedence and tag classification (#96)](decisions-amendments-december.md#amendment-2026-12-10-language-evidence-precedence-and-tag-classification-96).
+Related records: [12-02 D174](decisions-filtering.md#d174--language-evidence-and-complete-edit-isolation) · [12-10 language evidence precedence and tag classification (#96)](decisions-amendments-december.md#amendment-2026-12-10-language-evidence-precedence-and-tag-classification-96).
 
 ## [D55 — Safely isolate English portions within a known mixed-language occurrence](decisions-language.md#d55--safely-isolate-english-portions-within-a-known-mixed-language-occurrence)
 
 Coverage: [D55](decision-coverage-language.md#d55).
 
-Related records: [12-10 language evidence precedence and tag classification (#96)](decisions-amendments-december.md#amendment-2026-12-10-language-evidence-precedence-and-tag-classification-96).
+Related records: [12-02 D174](decisions-filtering.md#d174--language-evidence-and-complete-edit-isolation) · [12-10 language evidence precedence and tag classification (#96)](decisions-amendments-december.md#amendment-2026-12-10-language-evidence-precedence-and-tag-classification-96).
 
 ## [D56 — Per-content language-coverage summary with optional occurrence details](decisions-language.md#d56--per-content-language-coverage-summary-with-optional-occurrence-details)
 
 Coverage: [D56](decision-coverage-language.md#d56).
 
+Related records: [12-02 D174](decisions-filtering.md#d174--language-evidence-and-complete-edit-isolation).
+
 ## [D57 — Language-coverage warnings do not block otherwise safe installation](decisions-language.md#d57--language-coverage-warnings-do-not-block-otherwise-safe-installation)
 
 Coverage: [D57](decision-coverage-language.md#d57).
+
+Related records: [12-02 D174](decisions-filtering.md#d174--language-evidence-and-complete-edit-isolation).
 
 ## [D58 — Shared language interpretation with optional content-plugin evidence](decisions-language.md#d58--shared-language-interpretation-with-optional-content-plugin-evidence)
 
 Coverage: [D58](decision-coverage-language.md#d58).
 
-Related records: [12-10 language evidence precedence and tag classification (#96)](decisions-amendments-december.md#amendment-2026-12-10-language-evidence-precedence-and-tag-classification-96).
+Related records: [12-02 D174](decisions-filtering.md#d174--language-evidence-and-complete-edit-isolation) · [12-10 language evidence precedence and tag classification (#96)](decisions-amendments-december.md#amendment-2026-12-10-language-evidence-precedence-and-tag-classification-96).
 
 ## [D59 — Outdate installed filtering when effective language assessment alters coverage or edits](decisions-language.md#d59--outdate-installed-filtering-when-effective-language-assessment-alters-coverage-or-edits)
 
 Coverage: [D59](decision-coverage-language.md#d59).
 
+Related records: [12-02 D174](decisions-filtering.md#d174--language-evidence-and-complete-edit-isolation) · [12-02 D181](decisions-filtering.md#d181--durable-user-decisions-and-selective-reevaluation).
+
 ## [D60 — Reject prepared installation outputs with stale effective language assessments](decisions-language.md#d60--reject-prepared-installation-outputs-with-stale-effective-language-assessments)
 
 Coverage: [D60](decision-coverage-language.md#d60).
+
+Related records: [12-02 D174](decisions-filtering.md#d174--language-evidence-and-complete-edit-isolation) · [12-02 D181](decisions-filtering.md#d181--durable-user-decisions-and-selective-reevaluation).
 
 ## [D61 — Existing scan metadata and compact effective language-outcome fingerprints](decisions-language.md#d61--existing-scan-metadata-and-compact-effective-language-outcome-fingerprints)
 
 Coverage: [D61](decision-coverage-language.md#d61).
 
+Related records: [12-02 D174](decisions-filtering.md#d174--language-evidence-and-complete-edit-isolation).
+
 ## [D62 — Reassess affected language outcomes when evidence or interpretation rules change](decisions-language.md#d62--reassess-affected-language-outcomes-when-evidence-or-interpretation-rules-change)
 
 Coverage: [D62](decision-coverage-language.md#d62).
+
+Related records: [12-02 D174](decisions-filtering.md#d174--language-evidence-and-complete-edit-isolation).
 
 ## [D63 — Small effective language-interpretation rules signature for reassessment](decisions-language.md#d63--small-effective-language-interpretation-rules-signature-for-reassessment)
 
 Coverage: [D63](decision-coverage-language.md#d63).
 
+Related records: [12-02 D174](decisions-filtering.md#d174--language-evidence-and-complete-edit-isolation).
+
 ## [D64 — Optional language hints as small asset- or segment-scoped scan mappings](decisions-language.md#d64--optional-language-hints-as-small-asset--or-segment-scoped-scan-mappings)
 
 Coverage: [D64](decision-coverage-language.md#d64).
 
-Related records: [12-10 language evidence precedence and tag classification (#96)](decisions-amendments-december.md#amendment-2026-12-10-language-evidence-precedence-and-tag-classification-96).
+Related records: [12-02 D174](decisions-filtering.md#d174--language-evidence-and-complete-edit-isolation) · [12-10 language evidence precedence and tag classification (#96)](decisions-amendments-december.md#amendment-2026-12-10-language-evidence-precedence-and-tag-classification-96).
 
 ## [D65 — Deterministic per-segment effective language-outcome fingerprints](decisions-language.md#d65--deterministic-per-segment-effective-language-outcome-fingerprints)
 
 Coverage: [D65](decision-coverage-language.md#d65).
 
-Related records: [12-10 language evidence precedence and tag classification (#96)](decisions-amendments-december.md#amendment-2026-12-10-language-evidence-precedence-and-tag-classification-96).
+Related records: [12-02 D174](decisions-filtering.md#d174--language-evidence-and-complete-edit-isolation) · [12-10 language evidence precedence and tag classification (#96)](decisions-amendments-december.md#amendment-2026-12-10-language-evidence-precedence-and-tag-classification-96).
 
 ## [D66 — Small immutable recognized word-timing objects](decisions-speech.md#d66--small-immutable-recognized-word-timing-objects)
 
@@ -401,7 +427,7 @@ Related records: [11-25 Speech analysis results](decisions-amendments-m1-m2.md#a
 
 Coverage: [D67](decision-coverage-speech.md#d67).
 
-Related records: [11-25 Speech analysis results](decisions-amendments-m1-m2.md#amendment-2026-11-25-speech-analysis-results) · [11-27 Supporting models and replaceability](decisions-amendments-m1-m2.md#amendment-2026-11-27-supporting-models-and-replaceability) · [11-29 Issue #54](decisions-amendments-m1-m2.md#approved-issue-54-implementation-decisions-2026-11-29).
+Related records: [11-25 Speech analysis results](decisions-amendments-m1-m2.md#amendment-2026-11-25-speech-analysis-results) · [11-27 Supporting models and replaceability](decisions-amendments-m1-m2.md#amendment-2026-11-27-supporting-models-and-replaceability) · [11-29 Issue #54](decisions-amendments-m1-m2.md#approved-issue-54-implementation-decisions-2026-11-29) · [12-02 D173](decisions-filtering.md#d173--deterministic-matching-and-contextual-classification-routing).
 
 ## [D68 — Validate word timings and speech results without imposing perfect alignment](decisions-speech.md#d68--validate-word-timings-and-speech-results-without-imposing-perfect-alignment)
 
@@ -431,69 +457,91 @@ Related records: [11-25 Speech analysis results](decisions-amendments-m1-m2.md#a
 
 Coverage: [D72](decision-coverage-speech.md#d72).
 
-Related records: [11-25 Speech analysis results](decisions-amendments-m1-m2.md#amendment-2026-11-25-speech-analysis-results) · [11-29 Issue #54](decisions-amendments-m1-m2.md#approved-issue-54-implementation-decisions-2026-11-29).
+Related records: [11-25 Speech analysis results](decisions-amendments-m1-m2.md#amendment-2026-11-25-speech-analysis-results) · [11-29 Issue #54](decisions-amendments-m1-m2.md#approved-issue-54-implementation-decisions-2026-11-29) · [12-02 D176](decisions-filtering.md#d176--required-context-model-and-narrow-initial-contextual-review).
 
 ## [D73 — Bind whole-segment censorship approval to source audio and scope](decisions-speech.md#d73--bind-whole-segment-censorship-approval-to-source-audio-and-scope)
 
 Coverage: [D73](decision-coverage-speech.md#d73).
 
+Related records: [12-02 D176](decisions-filtering.md#d176--required-context-model-and-narrow-initial-contextual-review).
+
 ## [D74 — Present unresolved required censorship edits in normal review](decisions-speech.md#d74--present-unresolved-required-censorship-edits-in-normal-review)
 
 Coverage: [D74](decision-coverage-speech.md#d74).
+
+Related records: [12-02 D176](decisions-filtering.md#d176--required-context-model-and-narrow-initial-contextual-review).
 
 ## [D75 — Prefer validated precise word-level censorship over whole-segment fallback](decisions-speech.md#d75--prefer-validated-precise-word-level-censorship-over-whole-segment-fallback)
 
 Coverage: [D75](decision-coverage-speech.md#d75).
 
+Related records: [12-02 D176](decisions-filtering.md#d176--required-context-model-and-narrow-initial-contextual-review).
+
 ## [D76 — Consolidate required unaligned words into one segment-level fallback](decisions-speech.md#d76--consolidate-required-unaligned-words-into-one-segment-level-fallback)
 
 Coverage: [D76](decision-coverage-speech.md#d76).
+
+Related records: [12-02 D176](decisions-filtering.md#d176--required-context-model-and-narrow-initial-contextual-review).
 
 ## [D77 — Permit one bounded optional speech-alignment retry](decisions-speech.md#d77--permit-one-bounded-optional-speech-alignment-retry)
 
 Coverage: [D77](decision-coverage-speech.md#d77).
 
+Related records: [12-02 D178](decisions-filtering.md#d178--detect-required-unaligned-edits-and-qualify-bounded-recovery).
+
 ## [D78 — Preserve valid initial word timings and fill only reliable gaps](decisions-speech.md#d78--preserve-valid-initial-word-timings-and-fill-only-reliable-gaps)
 
 Coverage: [D78](decision-coverage-speech.md#d78).
+
+Related records: [12-02 D178](decisions-filtering.md#d178--detect-required-unaligned-edits-and-qualify-bounded-recovery).
 
 ## [D79 — Trigger alignment retry only for required unaligned censorship edits](decisions-speech.md#d79--trigger-alignment-retry-only-for-required-unaligned-censorship-edits)
 
 Coverage: [D79](decision-coverage-speech.md#d79).
 
+Related records: [12-02 D178](decisions-filtering.md#d178--detect-required-unaligned-edits-and-qualify-bounded-recovery).
+
 ## [D80 — Cache alignment retry outcomes by source and effective configuration](decisions-speech.md#d80--cache-alignment-retry-outcomes-by-source-and-effective-configuration)
 
 Coverage: [D80](decision-coverage-speech.md#d80).
+
+Related records: [12-02 D178](decisions-filtering.md#d178--detect-required-unaligned-edits-and-qualify-bounded-recovery).
 
 ## [D81 — Bound optional alignment retries and preserve valid analysis on timeout](decisions-speech.md#d81--bound-optional-alignment-retries-and-preserve-valid-analysis-on-timeout)
 
 Coverage: [D81](decision-coverage-speech.md#d81).
 
-Related records: [12-05 serial application job execution](decisions-amendments-december.md#amendment-2026-12-05-serial-application-job-execution).
+Related records: [12-02 D178](decisions-filtering.md#d178--detect-required-unaligned-edits-and-qualify-bounded-recovery) · [12-05 serial application job execution](decisions-amendments-december.md#amendment-2026-12-05-serial-application-job-execution).
 
 ## [D82 — Allow explicit bounded manual alignment retry after timeout](decisions-speech.md#d82--allow-explicit-bounded-manual-alignment-retry-after-timeout)
 
 Coverage: [D82](decision-coverage-speech.md#d82).
 
+Related records: [12-02 D178](decisions-filtering.md#d178--detect-required-unaligned-edits-and-qualify-bounded-recovery).
+
 ## [D83 — Keep manual timeout retries user-driven and nonconcurrent without a count cap](decisions-speech.md#d83--keep-manual-timeout-retries-user-driven-and-nonconcurrent-without-a-count-cap)
 
 Coverage: [D83](decision-coverage-speech.md#d83).
+
+Related records: [12-02 D178](decisions-filtering.md#d178--detect-required-unaligned-edits-and-qualify-bounded-recovery).
 
 ## [D84 — Treat user cancellation of alignment retry as a distinct nonfailure outcome](decisions-speech.md#d84--treat-user-cancellation-of-alignment-retry-as-a-distinct-nonfailure-outcome)
 
 Coverage: [D84](decision-coverage-speech.md#d84).
 
+Related records: [12-02 D178](decisions-filtering.md#d178--detect-required-unaligned-edits-and-qualify-bounded-recovery).
+
 ## [D85 — Separate logical cancellation from physical provider concurrency](decisions-speech.md#d85--separate-logical-cancellation-from-physical-provider-concurrency)
 
 Coverage: [D85](decision-coverage-speech.md#d85).
 
-Related records: [12-05 serial application job execution](decisions-amendments-december.md#amendment-2026-12-05-serial-application-job-execution) · [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120).
+Related records: [12-02 D178](decisions-filtering.md#d178--detect-required-unaligned-edits-and-qualify-bounded-recovery) · [12-05 serial application job execution](decisions-amendments-december.md#amendment-2026-12-05-serial-application-job-execution) · [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120).
 
 ## [D86 — Allow one cancellable pending explicit alignment retry while resources are unavailable](decisions-speech.md#d86--allow-one-cancellable-pending-explicit-alignment-retry-while-resources-are-unavailable)
 
 Coverage: [D86](decision-coverage-speech.md#d86).
 
-Related records: [12-05 serial application job execution](decisions-amendments-december.md#amendment-2026-12-05-serial-application-job-execution).
+Related records: [12-02 D178](decisions-filtering.md#d178--detect-required-unaligned-edits-and-qualify-bounded-recovery) · [12-05 serial application job execution](decisions-amendments-december.md#amendment-2026-12-05-serial-application-job-execution).
 
 ## [D87 — Introduce a lightweight, persistence-ready shared in-process job queue](decisions-jobs.md#d87--introduce-a-lightweight-persistence-ready-shared-in-process-job-queue)
 
@@ -607,37 +655,37 @@ Related records: [11-29 Issue #53](decisions-amendments-m1-m2.md#approved-issue-
 
 Coverage: [D105](decision-coverage-storage.md#d105).
 
-Related records: [11-26 Persist scan results as the last M2 slice](decisions-amendments-m1-m2.md#amendment-2026-11-26-persist-scan-results-as-the-last-m2-slice) · [11-29 Issue #53](decisions-amendments-m1-m2.md#approved-issue-53-implementation-decisions-2026-11-29) · [12-01 Issue #55](decisions-amendments-m1-m2.md#approved-issue-55-implementation-decisions-2026-12-01) · [12-05 serial application job execution](decisions-amendments-december.md#amendment-2026-12-05-serial-application-job-execution).
+Related records: [11-26 Persist scan results as the last M2 slice](decisions-amendments-m1-m2.md#amendment-2026-11-26-persist-scan-results-as-the-last-m2-slice) · [11-29 Issue #53](decisions-amendments-m1-m2.md#approved-issue-53-implementation-decisions-2026-11-29) · [12-01 Issue #55](decisions-amendments-m1-m2.md#approved-issue-55-implementation-decisions-2026-12-01) · [12-02 D180](decisions-filtering.md#d180--immutable-filtering-results-and-distinct-validityoutcome-fingerprints) · [12-05 serial application job execution](decisions-amendments-december.md#amendment-2026-12-05-serial-application-job-execution).
 
 ## [D106 — Stage per job and atomically publish each independently validated result](decisions-storage.md#d106--stage-per-job-and-atomically-publish-each-independently-validated-result)
 
 Coverage: [D106](decision-coverage-storage.md#d106).
 
-Related records: [11-26 Persist scan results as the last M2 slice](decisions-amendments-m1-m2.md#amendment-2026-11-26-persist-scan-results-as-the-last-m2-slice) · [12-01 Issue #55](decisions-amendments-m1-m2.md#approved-issue-55-implementation-decisions-2026-12-01).
+Related records: [11-26 Persist scan results as the last M2 slice](decisions-amendments-m1-m2.md#amendment-2026-11-26-persist-scan-results-as-the-last-m2-slice) · [12-01 Issue #55](decisions-amendments-m1-m2.md#approved-issue-55-implementation-decisions-2026-12-01) · [12-02 D180](decisions-filtering.md#d180--immutable-filtering-results-and-distinct-validityoutcome-fingerprints).
 
 ## [D107 — Identify abandoned staging by explicit ownership and conservative process checks](decisions-storage.md#d107--identify-abandoned-staging-by-explicit-ownership-and-conservative-process-checks)
 
 Coverage: [D107](decision-coverage-storage.md#d107).
 
-Related records: [11-26 Persist scan results as the last M2 slice](decisions-amendments-m1-m2.md#amendment-2026-11-26-persist-scan-results-as-the-last-m2-slice) · [12-01 Issue #55](decisions-amendments-m1-m2.md#approved-issue-55-implementation-decisions-2026-12-01).
+Related records: [11-26 Persist scan results as the last M2 slice](decisions-amendments-m1-m2.md#amendment-2026-11-26-persist-scan-results-as-the-last-m2-slice) · [12-01 Issue #55](decisions-amendments-m1-m2.md#approved-issue-55-implementation-decisions-2026-12-01) · [12-02 D180](decisions-filtering.md#d180--immutable-filtering-results-and-distinct-validityoutcome-fingerprints).
 
 ## [D108 — Publish immutable validated result bundles atomically when supported](decisions-storage.md#d108--publish-immutable-validated-result-bundles-atomically-when-supported)
 
 Coverage: [D108](decision-coverage-storage.md#d108).
 
-Related records: [11-26 Persist scan results as the last M2 slice](decisions-amendments-m1-m2.md#amendment-2026-11-26-persist-scan-results-as-the-last-m2-slice) · [12-01 Issue #55](decisions-amendments-m1-m2.md#approved-issue-55-implementation-decisions-2026-12-01).
+Related records: [11-26 Persist scan results as the last M2 slice](decisions-amendments-m1-m2.md#amendment-2026-11-26-persist-scan-results-as-the-last-m2-slice) · [12-01 Issue #55](decisions-amendments-m1-m2.md#approved-issue-55-implementation-decisions-2026-12-01) · [12-02 D180](decisions-filtering.md#d180--immutable-filtering-results-and-distinct-validityoutcome-fingerprints).
 
 ## [D109 — Stage on destination filesystem and fail safely without atomic publication](decisions-storage.md#d109--stage-on-destination-filesystem-and-fail-safely-without-atomic-publication)
 
 Coverage: [D109](decision-coverage-storage.md#d109).
 
-Related records: [11-26 Persist scan results as the last M2 slice](decisions-amendments-m1-m2.md#amendment-2026-11-26-persist-scan-results-as-the-last-m2-slice) · [12-01 Issue #55](decisions-amendments-m1-m2.md#approved-issue-55-implementation-decisions-2026-12-01).
+Related records: [11-26 Persist scan results as the last M2 slice](decisions-amendments-m1-m2.md#amendment-2026-11-26-persist-scan-results-as-the-last-m2-slice) · [12-01 Issue #55](decisions-amendments-m1-m2.md#approved-issue-55-implementation-decisions-2026-12-01) · [12-02 D180](decisions-filtering.md#d180--immutable-filtering-results-and-distinct-validityoutcome-fingerprints).
 
 ## [D110 — Atomically select the current immutable result bundle via a small manifest](decisions-storage.md#d110--atomically-select-the-current-immutable-result-bundle-via-a-small-manifest)
 
 Coverage: [D110](decision-coverage-storage.md#d110).
 
-Related records: [11-26 Persist scan results as the last M2 slice](decisions-amendments-m1-m2.md#amendment-2026-11-26-persist-scan-results-as-the-last-m2-slice) · [12-01 Issue #55](decisions-amendments-m1-m2.md#approved-issue-55-implementation-decisions-2026-12-01).
+Related records: [11-26 Persist scan results as the last M2 slice](decisions-amendments-m1-m2.md#amendment-2026-11-26-persist-scan-results-as-the-last-m2-slice) · [12-01 Issue #55](decisions-amendments-m1-m2.md#approved-issue-55-implementation-decisions-2026-12-01) · [12-02 D180](decisions-filtering.md#d180--immutable-filtering-results-and-distinct-validityoutcome-fingerprints).
 
 ## [D111 — Safely clean superseded bundles with optional bounded cache retention](decisions-storage.md#d111--safely-clean-superseded-bundles-with-optional-bounded-cache-retention)
 
@@ -821,71 +869,97 @@ Coverage: [D143](decision-coverage-discovery.md#d143).
 
 Coverage: [D144](decision-coverage-speech.md#d144).
 
-Related records: [11-26 Pin model artifact provenance in the repository](decisions-amendments-m1-m2.md#amendment-2026-11-26-pin-model-artifact-provenance-in-the-repository) · [11-27 Speech-recognition engine selection by device](decisions-amendments-m1-m2.md#amendment-2026-11-27-speech-recognition-engine-selection-by-device) · [11-27 Supporting models and replaceability](decisions-amendments-m1-m2.md#amendment-2026-11-27-supporting-models-and-replaceability) · [11-28 external-tool architecture](decisions-governance.md#approved-external-tool-architecture-2026-11-28) · [11-29 Issue #54](decisions-amendments-m1-m2.md#approved-issue-54-implementation-decisions-2026-11-29) · [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120) · [12-08 CPU-only](decisions-amendments-december.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu).
+Related records: [11-26 Pin model artifact provenance in the repository](decisions-amendments-m1-m2.md#amendment-2026-11-26-pin-model-artifact-provenance-in-the-repository) · [11-27 Speech-recognition engine selection by device](decisions-amendments-m1-m2.md#amendment-2026-11-27-speech-recognition-engine-selection-by-device) · [11-27 Supporting models and replaceability](decisions-amendments-m1-m2.md#amendment-2026-11-27-supporting-models-and-replaceability) · [11-28 external-tool architecture](decisions-governance.md#approved-external-tool-architecture-2026-11-28) · [11-29 Issue #54](decisions-amendments-m1-m2.md#approved-issue-54-implementation-decisions-2026-11-29) · [12-02 D176](decisions-filtering.md#d176--required-context-model-and-narrow-initial-contextual-review) · [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120) · [12-08 CPU-only](decisions-amendments-december.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu).
 
 ## [D145 — Require explicit approval for speech-model updates and user-initiated reassessment](decisions-speech.md#d145--require-explicit-approval-for-speech-model-updates-and-user-initiated-reassessment)
 
 Coverage: [D145](decision-coverage-speech.md#d145).
 
-Related records: [11-26 Pin model artifact provenance in the repository](decisions-amendments-m1-m2.md#amendment-2026-11-26-pin-model-artifact-provenance-in-the-repository) · [11-27 Speech-recognition engine selection by device](decisions-amendments-m1-m2.md#amendment-2026-11-27-speech-recognition-engine-selection-by-device) · [11-27 Supporting models and replaceability](decisions-amendments-m1-m2.md#amendment-2026-11-27-supporting-models-and-replaceability) · [11-28 external-tool architecture](decisions-governance.md#approved-external-tool-architecture-2026-11-28) · [11-29 Issue #54](decisions-amendments-m1-m2.md#approved-issue-54-implementation-decisions-2026-11-29) · [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120) · [12-08 CPU-only](decisions-amendments-december.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu).
+Related records: [11-26 Pin model artifact provenance in the repository](decisions-amendments-m1-m2.md#amendment-2026-11-26-pin-model-artifact-provenance-in-the-repository) · [11-27 Speech-recognition engine selection by device](decisions-amendments-m1-m2.md#amendment-2026-11-27-speech-recognition-engine-selection-by-device) · [11-27 Supporting models and replaceability](decisions-amendments-m1-m2.md#amendment-2026-11-27-supporting-models-and-replaceability) · [11-28 external-tool architecture](decisions-governance.md#approved-external-tool-architecture-2026-11-28) · [11-29 Issue #54](decisions-amendments-m1-m2.md#approved-issue-54-implementation-decisions-2026-11-29) · [12-02 D176](decisions-filtering.md#d176--required-context-model-and-narrow-initial-contextual-review) · [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120) · [12-08 CPU-only](decisions-amendments-december.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu).
 
 ## [D146 — Preview actual scanned game dialogue with suggested and user-selected censored examples](decisions-review.md#d146--preview-actual-scanned-game-dialogue-with-suggested-and-user-selected-censored-examples)
 
 Coverage: [D146](decision-coverage-review.md#d146).
 
-Related records: [11-24 replaceable lossless intermediate encoding](decisions-native-boundaries.md#amendment-2026-11-24-replaceable-lossless-intermediate-encoding).
+Related records: [11-24 replaceable lossless intermediate encoding](decisions-native-boundaries.md#amendment-2026-11-24-replaceable-lossless-intermediate-encoding) · [12-02 D182](decisions-filtering.md#d182--safe-preview-service-and-multidimensional-coverage).
 
 ## [D147 — Permit user-confirmed source-bound manual audio censor ranges for missed speech](decisions-review.md#d147--permit-user-confirmed-source-bound-manual-audio-censor-ranges-for-missed-speech)
 
 Coverage: [D147](decision-coverage-review.md#d147).
 
+Related records: [12-02 D176](decisions-filtering.md#d176--required-context-model-and-narrow-initial-contextual-review).
+
 ## [D148 — Support explicit local export/import of censorship preferences and source-valid review decisions](decisions-review.md#d148--support-explicit-local-exportimport-of-censorship-preferences-and-source-valid-review-decisions)
 
 Coverage: [D148](decision-coverage-review.md#d148).
+
+Related records: [12-02 D176](decisions-filtering.md#d176--required-context-model-and-narrow-initial-contextual-review).
 
 ## [D149 — Preview imports and replace matching valid local choices only after confirmation](decisions-review.md#d149--preview-imports-and-replace-matching-valid-local-choices-only-after-confirmation)
 
 Coverage: [D149](decision-coverage-review.md#d149).
 
+Related records: [12-02 D176](decisions-filtering.md#d176--required-context-model-and-narrow-initial-contextual-review).
+
 ## [D150 — Preserve bounded pre-import state and provide explicit, safely revalidated Undo](decisions-review.md#d150--preserve-bounded-pre-import-state-and-provide-explicit-safely-revalidated-undo)
 
 Coverage: [D150](decision-coverage-review.md#d150).
+
+Related records: [12-02 D176](decisions-filtering.md#d176--required-context-model-and-narrow-initial-contextual-review).
 
 ## [D151 — Retain one durable most-recent-import Undo snapshot with replacement warning](decisions-review.md#d151--retain-one-durable-most-recent-import-undo-snapshot-with-replacement-warning)
 
 Coverage: [D151](decision-coverage-review.md#d151).
 
+Related records: [12-02 D176](decisions-filtering.md#d176--required-context-model-and-narrow-initial-contextual-review).
+
 ## [D152 — Keep source-bound user transcript corrections as separate review annotations](decisions-review.md#d152--keep-source-bound-user-transcript-corrections-as-separate-review-annotations)
 
 Coverage: [D152](decision-coverage-review.md#d152).
+
+Related records: [12-02 D176](decisions-filtering.md#d176--required-context-model-and-narrow-initial-contextual-review).
 
 ## [D153 — Flag possible censorship matches from user-corrected transcripts for review](decisions-review.md#d153--flag-possible-censorship-matches-from-user-corrected-transcripts-for-review)
 
 Coverage: [D153](decision-coverage-review.md#d153).
 
+Related records: [12-02 D176](decisions-filtering.md#d176--required-context-model-and-narrow-initial-contextual-review).
+
 ## [D154 — Include source-bound user-corrected transcript annotations in explicit local exports/imports](decisions-review.md#d154--include-source-bound-user-corrected-transcript-annotations-in-explicit-local-exportsimports)
 
 Coverage: [D154](decision-coverage-review.md#d154).
+
+Related records: [12-02 D176](decisions-filtering.md#d176--required-context-model-and-narrow-initial-contextual-review).
 
 ## [D155 — Preserve transcript corrections pending reconfirmation after materially changed reanalysis](decisions-review.md#d155--preserve-transcript-corrections-pending-reconfirmation-after-materially-changed-reanalysis)
 
 Coverage: [D155](decision-coverage-review.md#d155).
 
+Related records: [12-02 D176](decisions-filtering.md#d176--required-context-model-and-narrow-initial-contextual-review).
+
 ## [D156 — Support bounded current-session Undo for ordinary review actions](decisions-review.md#d156--support-bounded-current-session-undo-for-ordinary-review-actions)
 
 Coverage: [D156](decision-coverage-review.md#d156).
+
+Related records: [12-02 D176](decisions-filtering.md#d176--required-context-model-and-narrow-initial-contextual-review).
 
 ## [D157 — Permit explicit validated bulk changes to ordinary per-occurrence review decisions](decisions-review.md#d157--permit-explicit-validated-bulk-changes-to-ordinary-per-occurrence-review-decisions)
 
 Coverage: [D157](decision-coverage-review.md#d157).
 
+Related records: [12-02 D176](decisions-filtering.md#d176--required-context-model-and-narrow-initial-contextual-review).
+
 ## [D158 — Support bounded current-session Undo and Redo of validated review actions](decisions-review.md#d158--support-bounded-current-session-undo-and-redo-of-validated-review-actions)
 
 Coverage: [D158](decision-coverage-review.md#d158).
 
+Related records: [12-02 D176](decisions-filtering.md#d176--required-context-model-and-narrow-initial-contextual-review).
+
 ## [D159 — Phase initial release around automated censorship and basic review](decisions-governance.md#d159--phase-initial-release-around-automated-censorship-and-basic-review)
 
 Coverage: [D159](decision-coverage-governance.md#d159).
+
+Related records: [12-02 D176](decisions-filtering.md#d176--required-context-model-and-narrow-initial-contextual-review).
 
 ## [D160 — Organize the Python implementation around models, core, plugins, infrastructure, and presentation](decisions-governance.md#d160--organize-the-python-implementation-around-models-core-plugins-infrastructure-and-presentation)
 
@@ -903,7 +977,7 @@ Related records: [11-26 four-vCPU Windows CI baseline](decisions-governance.md#a
 
 Coverage: [D162](decision-coverage-governance.md#d162).
 
-Related records: [11-28 external-tool architecture](decisions-governance.md#approved-external-tool-architecture-2026-11-28).
+Related records: [11-28 external-tool architecture](decisions-governance.md#approved-external-tool-architecture-2026-11-28) · [12-02 D176](decisions-filtering.md#d176--required-context-model-and-narrow-initial-contextual-review).
 
 ## [D163 — Use Go Task as the cross-platform development command interface](decisions-governance.md#d163--use-go-task-as-the-cross-platform-development-command-interface)
 
@@ -937,7 +1011,7 @@ Related records: [11-24 draft-first publication](decisions-governance.md#amendme
 
 Coverage: [D167](decision-coverage-governance.md#d167).
 
-Related records: [11-28 external-tool architecture](decisions-governance.md#approved-external-tool-architecture-2026-11-28) · [11-29 Issue #53](decisions-amendments-m1-m2.md#approved-issue-53-implementation-decisions-2026-11-29) · [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120).
+Related records: [11-28 external-tool architecture](decisions-governance.md#approved-external-tool-architecture-2026-11-28) · [11-29 Issue #53](decisions-amendments-m1-m2.md#approved-issue-53-implementation-decisions-2026-11-29) · [12-02 D172](decisions-filtering.md#d172--data-driven-word-catalog-and-effective-preferences) · [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120).
 
 ## [Approved M1 refinements (2026-11-25)](decisions-amendments-m1-m2.md#approved-m1-refinements-2026-11-25)
 
@@ -969,25 +1043,25 @@ Related records: [11-28 external-tool architecture](decisions-governance.md#appr
 
 Coverage: [D168](decision-coverage-governance.md#d168).
 
-Related records: [11-29 Issue #53](decisions-amendments-m1-m2.md#approved-issue-53-implementation-decisions-2026-11-29) · [11-29 Issue #54](decisions-amendments-m1-m2.md#approved-issue-54-implementation-decisions-2026-11-29) · [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120).
+Related records: [11-29 Issue #53](decisions-amendments-m1-m2.md#approved-issue-53-implementation-decisions-2026-11-29) · [11-29 Issue #54](decisions-amendments-m1-m2.md#approved-issue-54-implementation-decisions-2026-11-29) · [12-02 D172](decisions-filtering.md#d172--data-driven-word-catalog-and-effective-preferences) · [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120).
 
 ### [D169 — Approved external-tool acquisition, selection and lifecycle](decisions-governance.md#d169--approved-external-tool-acquisition-selection-and-lifecycle)
 
 Coverage: [D169](decision-coverage-governance.md#d169).
 
-Related records: [11-29 Issue #53](decisions-amendments-m1-m2.md#approved-issue-53-implementation-decisions-2026-11-29) · [11-29 Issue #54](decisions-amendments-m1-m2.md#approved-issue-54-implementation-decisions-2026-11-29) · [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120).
+Related records: [11-29 Issue #53](decisions-amendments-m1-m2.md#approved-issue-53-implementation-decisions-2026-11-29) · [11-29 Issue #54](decisions-amendments-m1-m2.md#approved-issue-54-implementation-decisions-2026-11-29) · [12-02 D172](decisions-filtering.md#d172--data-driven-word-catalog-and-effective-preferences) · [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120).
 
 ### [D170 — Narrow external-tool wrappers and shared execution](decisions-governance.md#d170--narrow-external-tool-wrappers-and-shared-execution)
 
 Coverage: [D170](decision-coverage-governance.md#d170).
 
-Related records: [11-29 Issue #53](decisions-amendments-m1-m2.md#approved-issue-53-implementation-decisions-2026-11-29) · [11-29 Issue #54](decisions-amendments-m1-m2.md#approved-issue-54-implementation-decisions-2026-11-29) · [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120).
+Related records: [11-29 Issue #53](decisions-amendments-m1-m2.md#approved-issue-53-implementation-decisions-2026-11-29) · [11-29 Issue #54](decisions-amendments-m1-m2.md#approved-issue-54-implementation-decisions-2026-11-29) · [12-02 D172](decisions-filtering.md#d172--data-driven-word-catalog-and-effective-preferences) · [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120).
 
 ### [D171 — Incremental adoption and early feasibility investigations](decisions-governance.md#d171--incremental-adoption-and-early-feasibility-investigations)
 
 Coverage: [D171](decision-coverage-governance.md#d171).
 
-Related records: [11-29 Issue #53](decisions-amendments-m1-m2.md#approved-issue-53-implementation-decisions-2026-11-29) · [11-29 Issue #54](decisions-amendments-m1-m2.md#approved-issue-54-implementation-decisions-2026-11-29) · [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120).
+Related records: [11-29 Issue #53](decisions-amendments-m1-m2.md#approved-issue-53-implementation-decisions-2026-11-29) · [11-29 Issue #54](decisions-amendments-m1-m2.md#approved-issue-54-implementation-decisions-2026-11-29) · [12-02 D172](decisions-filtering.md#d172--data-driven-word-catalog-and-effective-preferences) · [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120).
 
 ## [Approved Issue #53 implementation decisions (2026-11-29)](decisions-amendments-m1-m2.md#approved-issue-53-implementation-decisions-2026-11-29)
 

@@ -16,6 +16,7 @@ Reference-based navigation, not a determination of amendment scope. Read the [fu
 - [Approved external-tool architecture (2026-11-28)](decisions-governance.md#approved-external-tool-architecture-2026-11-28)
 - [Approved Issue #54 implementation decisions (2026-11-29)](decisions-amendments-m1-m2.md#approved-issue-54-implementation-decisions-2026-11-29)
 - [Approved Issue #55 implementation decisions (2026-12-01)](decisions-amendments-m1-m2.md#approved-issue-55-implementation-decisions-2026-12-01)
+- [Approved M2 exit and M3 filtering decisions (2026-12-02)](decisions-filtering.md#approved-m2-exit-and-m3-filtering-decisions-2026-12-02)
 - [Amendment 2026-12-05: speech-analysis throughput resource declaration and preparation identity](decisions-amendments-december.md#amendment-2026-12-05-speech-analysis-throughput-resource-declaration-and-preparation-identity)
 - [Amendment 2026-12-05: serial application job execution](decisions-amendments-december.md#amendment-2026-12-05-serial-application-job-execution)
 - [Amendment 2026-12-06: speech-analysis worker cap, performance settings and resampler activation](decisions-amendments-december.md#amendment-2026-12-06-speech-analysis-worker-cap-performance-settings-and-resampler-activation)

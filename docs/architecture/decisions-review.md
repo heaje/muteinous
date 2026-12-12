@@ -9,6 +9,8 @@ Canonical decisions. Original text, status and approvals are retained. Read the 
 Reference-based navigation, not a determination of amendment scope. Read the [full chronological index](decisions.md#reading-the-records) and original interpretation pointers.
 
 - [Amendment (2026-11-24): replaceable lossless intermediate encoding](decisions-native-boundaries.md#amendment-2026-11-24-replaceable-lossless-intermediate-encoding)
+- [Approved M2 exit and M3 filtering decisions (2026-12-02)](decisions-filtering.md#approved-m2-exit-and-m3-filtering-decisions-2026-12-02)
+
 
 ## Numbered decisions
 

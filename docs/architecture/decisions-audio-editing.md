@@ -11,6 +11,7 @@ Reference-based navigation, not a determination of amendment scope. Read the [fu
 - [Amendment (2026-11-24): replaceable lossless intermediate encoding](decisions-native-boundaries.md#amendment-2026-11-24-replaceable-lossless-intermediate-encoding)
 - [Amendment 2026-11-25: Speech analysis results](decisions-amendments-m1-m2.md#amendment-2026-11-25-speech-analysis-results)
 - [Amendment 2026-11-27: Supporting models and replaceability](decisions-amendments-m1-m2.md#amendment-2026-11-27-supporting-models-and-replaceability)
+- [Approved M2 exit and M3 filtering decisions (2026-12-02)](decisions-filtering.md#approved-m2-exit-and-m3-filtering-decisions-2026-12-02)
 - [Amendment 2026-12-07: Replacement aligner maintainer interview (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120)
 
 ## Numbered decisions
