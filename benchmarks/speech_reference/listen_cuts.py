@@ -291,6 +291,16 @@ def prepare(args: argparse.Namespace) -> dict[str, Any]:
             raise ValueError("invalid hypothesis word")
         sequence_id = _sequence(words)
         original_sha256 = hashlib.sha256(original).hexdigest()
+        if original_sha256 != clip["source_sha256"].lower():
+            skipped["clip identity mismatch"] += 1
+            continue
+        if args.mode == "reference-aligned" and (
+            len(words) != len(annotation["words"])
+            or any(tokens(str(word.get("word", ""))) != tokens(ref["text"])
+                   for word, ref in zip(words, annotation["words"]))
+        ):
+            skipped["reference sequence mismatch"] += 1
+            continue
         comparison_words = []
         for other in counterparts:
             comparison = other.get(cid, {})
@@ -332,6 +342,12 @@ def prepare(args: argparse.Namespace) -> dict[str, Any]:
             ):
                 continue
             if any(token in FILLERS for token in normalized):
+                continue
+            if args.mode == "asr" and any(
+                not isinstance(other[index].get("word"), str)
+                or sum(c.isalpha() for c in other[index]["word"]) < args.min_letters
+                for other in comparison_words
+            ):
                 continue
             if paired:
                 counterpart = requested.get((cid, index))

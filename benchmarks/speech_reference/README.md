@@ -119,7 +119,7 @@ The local interface consumes prepared items/audio and writes judgment files in s
 .venv\Scripts\python.exe benchmarks\speech_reference\listen_cuts.py prepare --manifest <private-root>\pilot\manifest.json --clips-dir <private-root>\pilot\clips --hypotheses <private-root>\pilot\asr\hypotheses.jsonl --annotations <private-root>\pilot\annotations --mode asr --out <private-root>\pilot\asr\cuts --seed <seed>
 ```
 
-New `items.json` uses schema 2 and includes `dataset_id`, `hypotheses_id`, `run_metadata_id` (SHA-256 fingerprints, the last null if absent), and per-target `sequence_id`. The historical schema 1 fields are `run_id` (a generated
+New `items.json` uses schema 2 and includes `dataset_id`, `hypotheses_id`, `run_metadata_id` (SHA-256 fingerprints, the last null if absent), and per-target `sequence_id`, `original_sha256` and `cut_sha256` content fingerprints. The historical schema 1 fields are `run_id` (a generated
 run identifier), `mode` (`asr` or `reference-aligned`), `head_ms` and `tail_ms`
 (integer cut margins in milliseconds), `seed` (integer sampling seed),
 `min_letters` (integer target-selection threshold), `english_annotations`

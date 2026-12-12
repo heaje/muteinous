@@ -115,7 +115,6 @@ and an installed local speech generator (Windows System.Speech or eSpeak):
 
 Repeat `--browser` for each available browser. The verifier generates speech
 in a temporary directory and uses synthetic edit times to check interaction
-and real media-clock progress. This is not a practice mode, a cut-quality
-test, a human-audible fidelity test, or proof of pitch preservation. It does
+and real media-clock progress. This is not a practice mode, a cut-quality test or a human-audible fidelity test. A separate deterministic tone measures output frequency at 1x and 2x speed; that check does not establish perceptual speech fidelity. It does
 not download anything. PR #166 records actual execution and limitations;
 maintainer acceptance remains separate.

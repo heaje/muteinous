@@ -10,6 +10,8 @@ import contextlib
 import hashlib
 import io
 import json
+import math
+import struct
 import os
 import shutil
 import subprocess
@@ -81,6 +83,26 @@ def setup(root: Path) -> Path:
         args.paired_with = args.out
         args.out = root / "run-b"
         prepare(args)
+    # An additional deterministic tone validates pitch processing, not speech quality.
+    tone_dataset = root / "tone-dataset"
+    tone_dataset.mkdir()
+    tone_manifest, tone_clips, _, _ = fixture(tone_dataset)
+    tone_path = tone_clips / "c0001.wav"
+    rate = 16000
+    with wave.open(str(tone_path), "wb") as tone:
+        tone.setnchannels(1)
+        tone.setsampwidth(2)
+        tone.setframerate(rate)
+        tone.writeframes(b"".join(
+            struct.pack("<h", round(10000 * math.sin(2 * math.pi * 440 * n / rate)))
+            for n in range(rate * 6)
+        ))
+    tone_data = json.loads(tone_manifest.read_text(encoding="utf-8"))
+    tone_data["clips"][0].update(
+        duration_seconds=6.0, sample_rate=rate, channels=1, bits=16,
+        source_sha256=hashlib.sha256(tone_path.read_bytes()).hexdigest(),
+    )
+    tone_manifest.write_text(json.dumps(tone_data), encoding="utf-8")
     config = root / "config.json"
     config.write_text(json.dumps({
         "schema": 1,
@@ -88,6 +110,7 @@ def setup(root: Path) -> Path:
             {"kind": "annotation", "dataset": str(dataset)},
             {"kind": "listening", "runs": [str(root / "run-a"), str(root / "run-b")],
              "seed": 9},
+            {"kind": "annotation", "dataset": str(tone_dataset)},
         ],
     }), encoding="utf-8")
     return config

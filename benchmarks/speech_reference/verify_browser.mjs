@@ -103,8 +103,9 @@ try {
   await send("Network.enable");
   await send("Page.enable");
   const version = await send("Browser.getVersion");
+  await send("Page.addScriptToEvaluateOnNewDocument", {source: "(() => {const NativeAudio=window.Audio;window.verificationMedia=[];window.Audio=function(...args){const audio=new NativeAudio(...args);window.verificationMedia.push(audio);return audio;};window.Audio.prototype=NativeAudio.prototype;})()"});
   await send("Page.navigate", {url:origin});
-  await wait("document.querySelectorAll('.session-card').length===2", "dashboard sessions");
+  await wait("document.querySelectorAll('.session-card').length===3", "dashboard sessions");
   await click(".session-card button.primary");
   await wait("!document.querySelector('#workspace').hidden", "annotation workspace");
   assert.equal(await evaluate("document.querySelectorAll('#fields input:checked').length"), 0);
@@ -139,7 +140,7 @@ try {
   await wait("document.querySelector('#item-status').textContent==='Draft'", "completed result invalidated before correction");
   await click("#skip");
   await wait("!document.querySelector('#dashboard').hidden", "skip");
-  await evaluate("document.querySelectorAll('.session-card button.primary')[1].click()");
+  await evaluate("document.querySelectorAll('.session-card button.primary')[2].click()");
   await wait("document.querySelector('#target-heading').textContent.startsWith('Target word:') && !document.querySelector('#workspace').hidden", "listening workspace");
   assert.equal(await evaluate("document.querySelectorAll('#fields input:checked').length"), 0);
   assert.equal(await evaluate("document.querySelector('#boundary-controls').hidden"), true);
@@ -182,6 +183,22 @@ try {
   assert.equal(record.status,"complete");
   assert.equal(record.values.residue,"unknown");
   assert.equal(record.values.human_boundary,null);
+  await click("#dashboard-button");
+  await wait("!document.querySelector('#dashboard').hidden", "return to dashboard");
+  await evaluate("document.querySelectorAll('.session-card button.primary')[1].click()");
+  await wait("document.querySelector('#item-heading').textContent.includes('Annotation session 2')", "tone technical check");
+  await value("#speed","1","change");
+  await evaluate("((async () => {const context=new AudioContext();const analyser=context.createAnalyser();analyser.fftSize=4096;const source=context.createMediaElementSource(window.verificationMedia[0]);source.connect(analyser);analyser.connect(context.destination);await context.resume();window.verificationPitch=()=>{const bins=new Float32Array(analyser.frequencyBinCount);analyser.getFloatFrequencyData(bins);let best=1;for(let i=2;i<bins.length;i++)if(bins[i]>bins[best])best=i;return best*context.sampleRate/analyser.fftSize;};})())");
+  await click("#play");
+  await wait("Number(document.querySelector('#seek').value)>0.2", "tone media clock");
+  await delay(300);
+  const normalPitch = await evaluate("window.verificationPitch()");
+  assert.ok(Math.abs(normalPitch-440)<30,"tone frequency at normal speed");
+  await value("#speed","2","change");
+  await delay(400);
+  const fastPitch = await evaluate("window.verificationPitch()");
+  assert.ok(Math.abs(fastPitch-normalPitch)<30,"actual output frequency preserved at double speed");
+  await click("#play");
   assert.equal(foreign.length,0,"page initiated no external requests");
   console.log(version.product + ": generated-speech browser interaction contracts passed");
 } finally {
