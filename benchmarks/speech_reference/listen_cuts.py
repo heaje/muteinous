@@ -23,6 +23,7 @@ from score import FILLERS, tokens
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _RESIDUE = ("none", "start", "end", "both", "most")
 _DAMAGE = ("no", "before", "after", "both")
+_UNKNOWN = "unknown"
 _WIDTHS = {1, 2, 3, 4}
 _ID = re.compile(r"i\d{4,}\Z")
 
@@ -51,6 +52,8 @@ def _atomic_json(path: Path, value: Any) -> None:
             temporary = output.name
             json.dump(value, output, ensure_ascii=False, allow_nan=False, indent=2)
             output.write("\n")
+            output.flush()
+            os.fsync(output.fileno())
         os.replace(temporary, path)
     finally:
         if temporary and os.path.exists(temporary):
@@ -174,11 +177,12 @@ def prepare(args: argparse.Namespace) -> dict[str, Any]:
         raise ValueError("judgments directory is not empty")
     if (
         args.targets_per_clip < 0
-        or args.min_letters < 0
         or args.limit_clips is not None
         and args.limit_clips < 0
     ):
         raise ValueError("counts must be nonnegative")
+    if args.min_letters < 3:
+        raise ValueError("listening targets require at least three letters")
     if args.head_ms < 0 or args.tail_ms < 0:
         raise ValueError("margins must be nonnegative")
     manifest = load_manifest(args.manifest)
@@ -248,15 +252,18 @@ def prepare(args: argparse.Namespace) -> dict[str, Any]:
             if args.mode == "reference-aligned":
                 if annotation is None or index >= len(annotation["words"]):
                     continue
-                text = annotation["words"][index]["text"]
+                reference_word = annotation["words"][index]
+                if reference_word["filler"] or reference_word["uncertain"]:
+                    continue
+                text = reference_word["text"]
             else:
                 text = word.get("word")
             if not isinstance(text, str):
                 continue
             normalized = tokens(text)
             if (
-                sum(character.isalpha() for token in normalized for character in token)
-                < args.min_letters
+                sum(character.isalpha() for character in text) < args.min_letters
+                or not normalized
             ):
                 continue
             if any(token in FILLERS for token in normalized):
@@ -338,28 +345,84 @@ def prepare(args: argparse.Namespace) -> dict[str, Any]:
     return result
 
 
+def validate_judgment(
+    judgment: Any, item: dict[str, Any], run_id: str
+) -> dict[str, Any]:
+    """Validate historical complete judgments or explicit v2 draft/complete data."""
+    if not isinstance(judgment, dict) or type(judgment.get("schema")) is not int:
+        raise ValueError("invalid judgment schema")
+    version = judgment["schema"]
+    if version not in (1, 2) or judgment.get("item_id") != item["item_id"]:
+        raise ValueError("invalid judgment identity")
+    recorded_run = judgment.get("run_id")
+    if (version == 2 or recorded_run is not None) and recorded_run != run_id:
+        raise ValueError("judgment run_id does not match items")
+    status = judgment.get("status") if version == 2 else "complete"
+    if status not in ("draft", "complete"):
+        raise ValueError("invalid judgment status")
+    for field, choices in (("residue", _RESIDUE), ("neighbor_damage", _DAMAGE)):
+        value = judgment.get(field)
+        allowed = choices + ((_UNKNOWN,) if version == 2 else ())
+        if value not in allowed and not (status == "draft" and value is None):
+            raise ValueError("invalid judgment")
+    if (
+        not isinstance(judgment.get("note"), str)
+        or len(judgment["note"]) > 300
+        or not isinstance(judgment.get("judged_at"), str)
+        or not judgment["judged_at"]
+    ):
+        raise ValueError("invalid judgment fields")
+    boundary = judgment.get("human_boundary")
+    if boundary is not None:
+        if version != 2 or not isinstance(boundary, dict):
+            raise ValueError("invalid human boundary")
+        start, end = boundary.get("start"), boundary.get("end")
+        if (
+            not all(
+                isinstance(x, (float, int))
+                and not isinstance(x, bool)
+                and math.isfinite(x)
+                for x in (start, end)
+            )
+            or not 0 <= start < end <= item["clip_duration"]
+        ):
+            raise ValueError("invalid human boundary")
+    return judgment
+
+
 def _cell(records: list[tuple[dict[str, Any], dict[str, Any]]]) -> dict[str, Any]:
     n = len(records)
     residue = Counter(j["residue"] for _, j in records)
     damage = Counter(j["neighbor_damage"] for _, j in records)
+    joint = [
+        j for _, j in records
+        if j["residue"] != _UNKNOWN and j["neighbor_damage"] != _UNKNOWN
+    ]
+    residue_n = n - residue[_UNKNOWN]
+    damage_n = n - damage[_UNKNOWN]
     return {
         "n": n,
-        "clean_cut_rate": sum(
-            j["residue"] == "none" and j["neighbor_damage"] == "no" for _, j in records
-        )
-        / n
-        if n
-        else None,
-        "residual_rate": sum(j["residue"] != "none" for _, j in records) / n
-        if n
-        else None,
-        "neighbor_damage_rate": sum(j["neighbor_damage"] != "no" for _, j in records)
-        / n
-        if n
-        else None,
-        "residue": {key: residue[key] for key in _RESIDUE},
-        "neighbor_damage": {key: damage[key] for key in _DAMAGE},
+        "clean_cut_denominator": len(joint),
+        "residual_denominator": residue_n,
+        "neighbor_damage_denominator": damage_n,
+        "uncertain_either": n - len(joint),
+        "human_boundary_count": sum(
+            j.get("human_boundary") is not None for _, j in records
+        ),
+        "clean_cut_rate": (
+            sum(j["residue"] == "none" and j["neighbor_damage"] == "no" for j in joint)
+            / len(joint) if joint else None
+        ),
+        "residual_rate": (residue_n - residue["none"]) / residue_n if residue_n else None,
+        "neighbor_damage_rate": (damage_n - damage["no"]) / damage_n if damage_n else None,
+        "residue": {key: residue[key] for key in (*_RESIDUE, _UNKNOWN)},
+        "neighbor_damage": {key: damage[key] for key in (*_DAMAGE, _UNKNOWN)},
         "small_n": n < 5,
+        "small_denominators": {
+            "clean_cut": len(joint) < 5,
+            "residual": residue_n < 5,
+            "neighbor_damage": damage_n < 5,
+        },
     }
 
 
@@ -397,27 +460,22 @@ def summarize(args: argparse.Namespace) -> dict[str, Any]:
             raise ValueError("invalid item id")
         by_id[item_id] = item
     judgments = {}
-    directory = args.items_dir / "judgments"
+    directory = getattr(args, "judgments_dir", None) or args.items_dir / "judgments"
     for path in directory.glob("*.json") if directory.exists() else ():
         judgment = _json(path)
-        judgment_run_id = judgment.get("run_id")
-        if judgment_run_id is not None and judgment_run_id != run_id:
-            raise ValueError("judgment run_id does not match items")
-        item_id = judgment.get("item_id")
-        if item_id not in by_id or item_id in judgments or path.stem != item_id:
-            raise ValueError("unknown or duplicate judgment id")
-        if (
-            judgment.get("schema") != 1
-            or judgment.get("residue") not in _RESIDUE
-            or judgment.get("neighbor_damage") not in _DAMAGE
-        ):
+        if not isinstance(judgment, dict):
             raise ValueError("invalid judgment")
+        item_id = judgment.get("item_id")
         if (
-            not isinstance(judgment.get("note"), str)
-            or len(judgment["note"]) > 300
-            or not isinstance(judgment.get("judged_at"), str)
+            not isinstance(item_id, str)
+            or item_id not in by_id
+            or item_id in judgments
+            or path.stem != item_id
         ):
-            raise ValueError("invalid judgment fields")
+            raise ValueError("unknown or duplicate judgment id")
+        validate_judgment(judgment, by_id[item_id], run_id)
+        if judgment.get("schema") == 2 and judgment["status"] == "draft":
+            continue
         judgments[item_id] = judgment
     pairs = [
         (item, judgments[item["item_id"]])
@@ -432,7 +490,7 @@ def summarize(args: argparse.Namespace) -> dict[str, Any]:
         }
 
     aggregate = {
-        "schema": 1,
+        "schema": 2,
         "label": args.label,
         "protocol_revision": args.protocol_revision,
         "n_items": len(items),
@@ -524,6 +582,7 @@ def main(argv: list[str] | None = None) -> int:
     prep.add_argument("--limit-clips", type=int)
     summary = commands.add_parser("summarize")
     summary.add_argument("--items-dir", required=True, type=Path)
+    summary.add_argument("--judgments-dir", type=Path)
     summary.add_argument("--out", required=True, type=Path)
     summary.add_argument("--markdown", type=Path)
     summary.add_argument("--label", required=True, choices=("pilot", "held-out"))

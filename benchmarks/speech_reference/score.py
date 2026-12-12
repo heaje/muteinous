@@ -33,7 +33,12 @@ from pathlib import Path
 from statistics import mean
 from typing import Any
 
-from schema import load_annotation, load_manifest
+from schema import (
+    load_annotation,
+    load_manifest,
+    overlap_classification,
+    speaker_classification,
+)
 
 TOKEN_RE = re.compile(r"[^\W_]+(?:['’][^\W_]+)?", re.UNICODE)
 CLIP_ID_RE = re.compile(r"^c\d{4,}$")
@@ -468,10 +473,16 @@ def score(
             )
         )
         clip_strata.append(content_language)
-        if ann["overlap"]:
+        speaker = speaker_classification(ann)
+        overlap = overlap_classification(ann)
+        if overlap == "yes":
             clip_strata.append("overlap")
-        if ann["speaker_count"] > 1:
+        elif overlap == "unknown":
+            clip_strata.append("unknown-overlap")
+        if speaker == "multiple":
             clip_strata.append("multi-speaker")
+        elif speaker == "unknown":
+            clip_strata.append("unknown-speaker")
         if dur < 1:
             clip_strata.append("bark")
         if dur >= 10:
@@ -480,7 +491,7 @@ def score(
             clip_strata.append("over-120-s")
         if any(w["has_alternatives"] for w in ref):
             clip_strata.append("has-alternatives")
-        if english_speech and ann["speaker_count"] == 1 and not ann["overlap"]:
+        if english_speech and speaker == "one" and overlap == "no":
             clip_strata.append("clean-single-speaker")
         for name in clip_strata:
             cell = stratum_data[name]
