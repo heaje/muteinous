@@ -560,7 +560,7 @@ class ListenCutsTests(unittest.TestCase):
             hypothesis = json.loads(hyp.read_text(encoding="utf-8"))
             hypothesis.update(binding)
             def save_hypothesis():
-                hyp.write_text(json.dumps(hypothesis) + "\\n", encoding="utf-8")
+                hyp.write_text(json.dumps(hypothesis) + "\n", encoding="utf-8")
                 (root / "run.json").write_text(json.dumps({
                     "dataset_fingerprint": binding["dataset_fingerprint"],
                     "hypotheses_id": hashlib.sha256(hyp.read_bytes()).hexdigest(),

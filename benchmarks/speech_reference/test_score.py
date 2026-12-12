@@ -129,7 +129,7 @@ class ScoreContracts(unittest.TestCase):
         hypothesis.update(binding, reference_fingerprint=fingerprint(annotation))
         source = self.root / "hypotheses.jsonl"
         def evaluate():
-            source.write_text(json.dumps(hypothesis) + "\\n", encoding="utf-8")
+            source.write_text(json.dumps(hypothesis) + "\n", encoding="utf-8")
             metadata = {
                 "dataset_fingerprint": binding["dataset_fingerprint"],
                 "hypotheses_id": hashlib.sha256(source.read_bytes()).hexdigest(),

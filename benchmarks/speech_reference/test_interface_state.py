@@ -91,6 +91,35 @@ class SessionTests(unittest.TestCase):
             self.assertEqual(result["counts"]["complete_annotations"], 0)
             self.assertEqual(result["counts"]["draft_annotations"], 1)
 
+    def test_completion_refuses_changed_audio_and_records_source_binding(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            fixture(root)
+            dataset = root / "dataset"
+            dataset.mkdir()
+            (root / "manifest.json").replace(dataset / "manifest.json")
+            (root / "clips").replace(dataset / "clips")
+            config = root / "config.json"
+            config.write_text(json.dumps({
+                "schema": 1, "sessions": [{"kind": "annotation", "dataset": str(dataset)}],
+            }), encoding="utf-8")
+            session = Sessions(config, root / "state").get(0)
+            view = session.view(0)
+            values = view["values"]
+            values.update(content="non-speech", non_speech_kind="music")
+            path = dataset / "clips" / "c0001.wav"
+            original = path.read_bytes()
+            path.write_bytes(original + b"changed")
+            request = {"revision": view["revision"], "status": "complete", "values": values}
+            with self.assertRaisesRegex(ValueError, "audio no longer matches"):
+                session.save(0, request)
+            self.assertEqual(session.view(0)["status"], "not-started")
+            path.write_bytes(original)
+            session.save(0, request)
+            record, _ = session.record(0)
+            self.assertEqual(record["dataset_fingerprint"], session.dataset_fingerprint)
+            self.assertEqual(record["source_sha256"], load_manifest(dataset / "manifest.json")["clips"][0]["source_sha256"])
+
     def test_startup_boundaries_and_http(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
