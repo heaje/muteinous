@@ -100,16 +100,19 @@ class SessionTests(unittest.TestCase):
                     with self.assertRaises(urllib.error.HTTPError) as caught:
                         post("https://invalid.example")
                     self.assertEqual(caught.exception.code, 403)
+                    caught.exception.close()
                     with patch("interface_state.publish", side_effect=OSError):
                         with self.assertRaises(urllib.error.HTTPError) as caught:
                             post(origin)
                         self.assertEqual(caught.exception.code, 500)
+                        caught.exception.close()
                     self.assertEqual(session.view(0)["status"], "not-started")
                     with post(origin) as response:
                         self.assertEqual(json.load(response)["status"], "draft")
                     with self.assertRaises(urllib.error.HTTPError) as caught:
                         post(origin)
                     self.assertEqual(caught.exception.code, 409)
+                    caught.exception.close()
                     audio = origin + "/api/session/0/audio/0/original"
                     with urllib.request.urlopen(urllib.request.Request(
                         audio, headers={"Range": "bytes=0-11"}

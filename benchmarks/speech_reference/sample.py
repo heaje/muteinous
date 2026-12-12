@@ -89,11 +89,9 @@ def _validate_output(output: Path, roots: dict[str, Path]) -> Path:
     resolved = output.resolve()
     repository = Path(__file__).resolve().parents[2]
     for forbidden in (repository, *roots.values()):
-        try:
-            resolved.relative_to(forbidden)
-        except ValueError:
-            continue
-        raise ValueError("output must resolve outside the repository and input roots")
+        forbidden = forbidden.resolve()
+        if resolved.is_relative_to(forbidden) or forbidden.is_relative_to(resolved):
+            raise ValueError("output must resolve outside and separate from the repository and input roots")
     if (resolved / "manifest.json").exists():
         raise ValueError("output manifest already exists")
     return resolved
@@ -249,6 +247,7 @@ def sample(
     group_depth: int = 1,
     exclude_manifests: list[Path] | None = None,
 ) -> dict[str, Any]:
+    roots = {label: root.resolve() for label, root in roots.items()}
     output = _validate_output(output, roots)
     excluded_paths, excluded_hashes = _excluded(exclude_manifests or [])
     by_root, found, unreadable = _enumerate(roots, group_depth, excluded_paths)

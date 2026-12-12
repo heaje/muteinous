@@ -116,7 +116,7 @@ try {
   await send("Input.insertText", {text:"go go well-known don't"});
   await wait("document.querySelectorAll('.word-list button').length===4", "natural transcript");
   await click(".word-list button:nth-child(2)");
-  await click(".word-editor input[type=checkbox]:nth-of-type(1)");
+  await evaluate("document.querySelectorAll('.word-editor input[type=checkbox]')[0].click()");
   await evaluate("document.querySelectorAll('.word-editor input[type=checkbox]')[1].click()");
   await value(".word-editor textarea", "goe");
   await evaluate("document.querySelector('#transcript').focus();document.querySelector('#transcript').setSelectionRange(0,0)");

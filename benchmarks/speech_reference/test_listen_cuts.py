@@ -328,6 +328,35 @@ class ListenCutsTests(unittest.TestCase):
             self.assertNotIn("c0001", output.getvalue())
             self.assertNotIn(str(root), output.getvalue())
 
+    def test_three_letters_in_both_modes(self) -> None:
+        for mode in ("asr", "reference-aligned"):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                manifest, clips, hyp, annotations = fixture(root)
+                record = json.loads(hyp.read_text())
+                record["mode"] = mode
+                record["words"][0]["word"] = "a12!"
+                record["words"][1]["word"] = "cat"
+                hyp.write_text(json.dumps(record) + "\n", encoding="utf-8")
+                ann_path = annotations / "c0001.json"
+                ann = json.loads(ann_path.read_text())
+                ann["words"][0]["text"] = "a12!"
+                ann["words"][1]["text"] = "cat"
+                ann_path.write_text(json.dumps(ann), encoding="utf-8")
+                result = self.run_prepare(
+                    manifest, clips, hyp, root / "out", mode=mode,
+                    targets_per_clip=10,
+                )
+                words = {item["word"] for item in result["items"]}
+                self.assertIn("cat", words)
+                self.assertNotIn("a12!", words)
+                self.assertNotIn("be", words)
+                with self.assertRaises(ValueError):
+                    self.run_prepare(
+                        manifest, clips, hyp, root / "too-short",
+                        mode=mode, min_letters=2,
+                    )
+
     def test_refuse_repository_output(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

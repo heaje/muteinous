@@ -149,6 +149,20 @@ class SampleTests(unittest.TestCase):
             self.assertNotIn(private_path, stderr.getvalue())
             self.assertEqual(stderr.getvalue(), "sampling failed: FileNotFoundError\n")
 
+    def test_multiple_roots_do_not_weight_games_by_collection_size(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary)
+            large, small = base / "a", base / "b"
+            for index in range(12):
+                write_wav(large / f"{index}.wav", value=index + 1)
+            for index in range(4):
+                write_wav(small / f"{index}.wav", value=index + 101)
+            with contextlib.redirect_stdout(io.StringIO()):
+                manifest = sample({"A": large, "B": small}, base / "out", 6, 5)
+            counts = {label: sum(item["root"] == label for item in manifest["clips"])
+                      for label in ("A", "B")}
+            self.assertEqual(counts, {"A": 3, "B": 3})
+
     def test_requested_count_shortfall_is_reported(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             base = Path(temporary)
