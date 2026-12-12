@@ -217,15 +217,15 @@ def validate_annotation(
     if obj["status"] == "complete":
         if obj["content"] == "non-speech":
             if (
-                obj["language"] is not None
-                or obj["non_speech_kind"] is None
+                obj.get("language") is not None
+                or obj.get("non_speech_kind") is None
                 or words
                 or (speaker_count != 0 if legacy else obj.get("speaker") is not None or obj.get("overlap") is not None)
             ):
                 raise ValueError("incomplete non-speech annotation")
         elif (
-            obj["language"] is None
-            or obj["non_speech_kind"] is not None
+            obj.get("language") is None
+            or obj.get("non_speech_kind") is not None
             or (speaker_count < 1 if legacy else obj.get("speaker") is None or obj.get("overlap") is None)
         ):
             raise ValueError("incomplete speech annotation")

@@ -62,6 +62,7 @@ export class Player {
     };
     $("speed").onchange = event => {
       for (const audio of Object.values(this.audios)) {
+        audio.defaultPlaybackRate = Number(event.target.value);
         audio.playbackRate = Number(event.target.value);
         audio.preservesPitch = true;
       }
@@ -115,8 +116,9 @@ export class Player {
     this.canvas.onpointermove = event => this.pointerMove(event);
     this.canvas.onpointerup = event => this.pointerUp(event);
     this.canvas.onpointercancel = () => {
+      if (this.drag?.marker) this.boundary = this.drag.before;
       this.drag = null;
-      this.draw();
+      this.update();
     };
     new ResizeObserver(() => this.draw()).observe(this.canvas);
     const animate = () => {
@@ -168,6 +170,7 @@ export class Player {
     if (listening) this.audios.censored.src = base + "/audio/" + index + "/censored";
     for (const audio of Object.values(this.audios)) {
       audio.volume = Number($("volume").value);
+      audio.defaultPlaybackRate = Number($("speed").value);
       audio.playbackRate = Number($("speed").value);
       audio.preservesPitch = true;
     }
@@ -195,12 +198,10 @@ export class Player {
         clearTimeout(timeout);
         audio.removeEventListener("loadedmetadata", done);
         audio.removeEventListener("error", failed);
-        audio.removeEventListener("emptied", failed);
       };
       const timeout = setTimeout(failed, 10000);
       audio.addEventListener("loadedmetadata", done, {once: true});
       audio.addEventListener("error", failed, {once: true});
-      audio.addEventListener("emptied", failed, {once: true});
     });
     return operation === this.operation;
   }

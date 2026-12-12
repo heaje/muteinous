@@ -15,6 +15,9 @@ const DAMAGE = [
   ["both", "Words on both sides"], ["unknown", "Can’t tell"],
 ];
 let sessions = [];
+let stateId = "";
+const tabId = crypto.randomUUID();
+let backupUnavailable = false;
 let current = null;
 let busy = false;
 let dirty = false;
@@ -69,6 +72,74 @@ async function request(path, payload) {
   return result;
 }
 
+function backupPrefix(item) {
+  return "muteinous-draft:" + stateId + ":" + item.session.id + ":" + item.index + ":";
+}
+function backupKey(item) { return backupPrefix(item) + tabId; }
+function storeBackup(item) {
+  try {
+    localStorage.setItem(backupKey(item), JSON.stringify({
+      revision: item.revision, values: item.values,
+    }));
+    backupUnavailable = false;
+  } catch { backupUnavailable = true; }
+}
+function clearBackup(item) {
+  try { localStorage.removeItem(backupKey(item)); }
+  catch { backupUnavailable = true; }
+}
+function recoverBackups() {
+  const controls = $("recover-draft");
+  controls.replaceChildren();
+  if (!current) return;
+  try {
+    const prefix = backupPrefix(current);
+    const keys = Object.keys(localStorage).filter(key => key.startsWith(prefix));
+    for (const key of keys) {
+      const saved = JSON.parse(localStorage.getItem(key));
+      if (JSON.stringify(saved.values) === JSON.stringify(current.values)) {
+        localStorage.removeItem(key);
+        continue;
+      }
+      const stale = saved.revision !== current.revision;
+      const group = node("div", "", "recovery");
+      group.append(node("p", stale
+        ? "A local unsaved draft exists from a different saved revision. It will not overwrite the saved item automatically."
+        : "An unsaved local draft is available from an interrupted session."));
+      group.append(button("Copy local draft", async () => {
+        try { await navigator.clipboard.writeText(JSON.stringify(saved.values, null, 2)); }
+        catch { errorAt("validation-error", "Could not copy the local draft."); }
+      }));
+      group.append(button("Restore as draft", async () => {
+        if (busy || pending || dirty) return;
+        if (!confirm(stale
+          ? "Replace the currently saved answers with this recovered draft? This invalidates a completed result."
+          : "Restore the interrupted draft?")) return;
+        busy = true;
+        setControls();
+        current.values = saved.values;
+        dirty = true;
+        changes++;
+        storeBackup(current);
+        if (await persist("draft", true)) {
+          try { localStorage.removeItem(key); } catch {}
+          player.boundary = current.values.human_boundary ?? null;
+          player.update();
+          renderFields();
+          recoverBackups();
+        }
+        busy = false;
+        setControls();
+      }));
+      group.append(button("Discard local draft", () => {
+        if (!confirm("Permanently discard this local recovery copy?")) return;
+        localStorage.removeItem(key);
+        recoverBackups();
+      }));
+      controls.append(group);
+    }
+  } catch { backupUnavailable = true; }
+}
 function base() { return "/api/session/" + current.session.id; }
 function editable() { return !!current && current.status !== "complete" && !busy; }
 
@@ -153,7 +224,9 @@ async function dashboard() {
     $("workspace").hidden = true;
     $("dashboard-button").hidden = true;
     $("dashboard").hidden = false;
-    sessions = await request("/api/sessions");
+    const data = await request("/api/sessions");
+    stateId = data.state_id;
+    sessions = data.sessions;
     renderDashboard();
     errorAt("global-error");
   } catch (error) {
@@ -190,6 +263,7 @@ async function openItem(session, index) {
     $("target-heading").textContent = session.kind === "listening" ? "Target word: " + item.target : "";
     player.load(prefix, index, item.duration, session.kind === "listening", item.values.human_boundary);
     renderFields();
+    recoverBackups();
     saveStatus();
     window.scrollTo(0, 0);
   } catch (error) {
@@ -224,6 +298,7 @@ function saveStatus(message = null) {
     dirty ? "Unsaved changes" :
     current?.status === "not-started" ? "Not yet saved" : "Saved locally"
   );
+  if (backupUnavailable && dirty) $("save-status").textContent += " · Browser recovery storage unavailable; keep this tab open.";
   if (current) $("item-status").textContent = STATUS[current.status] + (dirty ? " · Unsaved changes" : "");
 }
 
@@ -231,6 +306,7 @@ function changed() {
   if (!editable()) return;
   dirty = true;
   changes++;
+  storeBackup(current);
   saveFailure = false;
   errorAt("validation-error");
   saveStatus();
@@ -258,6 +334,8 @@ async function persist(status, force = false) {
       item.status = response.status;
       item.session.items[item.index].status = response.status;
       dirty = changes !== generation;
+      if (dirty) storeBackup(item);
+      else clearBackup(item);
       saveFailure = false;
       saveStatus();
       setControls();
@@ -530,6 +608,7 @@ $("reload-item").onclick = async () => {
   if (busy || pending || !current) return;
   if (!confirm("Reload the saved version? Unsaved changes in this tab will be discarded. Copy the draft first if needed.")) return;
   const {session, index} = current;
+  clearBackup(current);
   dirty = false;
   saveFailure = false;
   clearTimeout(timer);

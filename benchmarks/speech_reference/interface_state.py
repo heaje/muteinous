@@ -6,6 +6,7 @@ import hashlib
 import json
 import random
 import re
+import secrets
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -376,7 +377,11 @@ class Sessions:
             for i, spec in enumerate(config["sessions"])
         ]
         if not count.exists():
-            publish(count, {"count": len(self.sessions)})
+            publish(count, {"count": len(self.sessions), "state_id": secrets.token_hex(16)})
+        metadata = read_json(count)
+        self.state_id = metadata.get("state_id")
+        if not isinstance(self.state_id, str) or not re.fullmatch(r"[0-9a-f]{32}", self.state_id):
+            raise ValueError("invalid state identity")
 
     def get(self, index: int) -> Session:
         if not 0 <= index < len(self.sessions):

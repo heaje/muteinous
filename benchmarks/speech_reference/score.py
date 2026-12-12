@@ -420,8 +420,8 @@ def score(
                     "tokens": ts,
                     "alternatives": alternatives,
                     "uncertain": word["uncertain"],
-                    "start": word["start"],
-                    "end": word["end"],
+                    "start": word.get("start"),
+                    "end": word.get("end"),
                     "has_alternatives": bool(word["alternatives"]),
                 }
             )
@@ -521,7 +521,7 @@ def score(
             timing_complete = bool(
                 [word for word in ref if not word["uncertain"]]
             ) and all(
-                word["start"] is not None and word["end"] is not None
+                word.get("start") is not None and word.get("end") is not None
                 for word in ref
                 if not word["uncertain"]
             )
@@ -570,7 +570,7 @@ def score(
                 timing_complete = bool(
                     [word for word in ref if not word["uncertain"]]
                 ) and all(
-                    word["start"] is not None and word["end"] is not None
+                    word.get("start") is not None and word.get("end") is not None
                     for word in ref
                     if not word["uncertain"]
                 )

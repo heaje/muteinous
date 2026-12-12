@@ -211,7 +211,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if url.path == "/api/sessions":
                 with self.server.state_lock:
-                    self.json_response([s.public() for s in self.server.sessions.sessions])
+                    self.json_response({"state_id": self.server.sessions.state_id, "sessions": [s.public() for s in self.server.sessions.sessions]})
                 return
             match = SESSION_PATH.fullmatch(url.path)
             if not match:
