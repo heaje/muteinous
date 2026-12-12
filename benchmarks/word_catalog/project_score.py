@@ -1,0 +1,208 @@
+"""Aggregate project-catalog scores; never an admission decision."""
+
+from __future__ import annotations
+
+from collections import Counter
+from typing import Any
+
+from project_catalog import PRESETS, REGIONS, ProjectCatalog, ResearchMatcher
+from qualification_metrics import (
+    Counts,
+    contextual_gates,
+    false_positive_gates,
+    recall_gates,
+    severity_gates,
+    variant_gate,
+)
+from score import wilson
+
+T1_CATEGORIES = (
+    "deity", "profanity-mild", "profanity-strong", "sexual-anatomical",
+    "slur-ethnic", "slur-other",
+)
+TIER_ORDER = {"mild": 0, "moderate": 1, "strong": 2, "severe": 3}
+
+
+def _content(row: dict[str, Any]) -> str:
+    return row.get("text") or row["term"]
+
+
+def _cover(matches: list, row: dict[str, Any]) -> list:
+    span = row.get("span") or (0, len(_content(row)))
+    return [m for m in matches if m.start <= span[0] and m.end >= span[1]]
+
+
+def _summary(hits: int, total: int) -> dict[str, Any]:
+    return {
+        "hits": hits, "n": total,
+        "rate": hits / total if total >= 40 else None,
+        "wilson95": wilson(hits, total) if total >= 40 else {"low": None, "high": None},
+    }
+
+
+def evaluate(catalog: ProjectCatalog, rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Compute aggregate evidence. No row-level outputs or automatic admission.
+
+    Recall and severity denominators follow the retained comparative scorer.
+    Overall lexical detection uses the all-regions strict configuration.
+    Region recall uses each distinctive region independently. G3 counts lexical
+    candidates (including contextual candidates), not eventual judge decisions.
+    """
+    configurations = {
+        (regions, preset): ResearchMatcher(catalog, regions, preset)
+        for regions in (REGIONS, frozenset(), *(frozenset({r}) for r in sorted(REGIONS)))
+        for preset in sorted(PRESETS)
+    }
+    all_strict = configurations[REGIONS, "strict"]
+    detections = {}
+    for row in rows:
+        matches = all_strict.find(_content(row))
+        detections[row["id"]] = matches if row["family"] == "T3" else _cover(matches, row)
+
+    t1 = [r for r in rows if r["family"] == "T1" and r["expected"] == "match"]
+    t2 = [r for r in rows if r["family"] == "T2" and r["expected"] == "match"]
+    t4 = [r for r in rows if r["family"] == "T4"]
+    t5 = [r for r in rows if r["family"] == "T5"]
+    t8 = [r for r in rows if r["family"] == "T8" and r["expected"] == "match"]
+
+    def detected(row: dict[str, Any]) -> bool:
+        return bool(detections[row["id"]])
+
+    def counts(group: list[dict[str, Any]]) -> Counts:
+        return Counts(sum(detected(r) for r in group), len(group))
+
+    overall = {
+        tier: counts([r for r in t1 if r.get("tier") == tier])
+        for tier in TIER_ORDER
+    }
+    overall["slur"] = counts([r for r in t1 if (r.get("category") or "").startswith("slur")])
+    overall["deity"] = counts([r for r in t1 if r.get("category") == "deity"])
+    regional = {}
+    activation = {}
+    for region in sorted(REGIONS):
+        matcher = configurations[frozenset({region}), "strict"]
+        distinctive = [r for r in t1 + t8 if region in r.get("distinctive_regions", [])]
+        regional[region] = Counts(
+            sum(bool(_cover(matcher.find(_content(r)), r)) for r in distinctive),
+            len(distinctive),
+        )
+        # For each region, compare only rows with explicitly reviewed region
+        # applicability. Legacy two-region labels are not silently expanded.
+        applicable = [
+            r for r in t1 + t8 if r.get("region_labels_complete") is True
+        ]
+        activation[region] = {
+            "correct": sum(
+                bool(_cover(matcher.find(_content(r)), r))
+                == (region in r.get("objectionable_in_regions", []))
+                for r in applicable
+            ),
+            "n": len(applicable),
+        }
+
+    exact = within = compared = absent = disagreements = 0
+    for row in t1:
+        if not detected(row):
+            continue
+        observed = {p.tier for m in detections[row["id"]] for p in m.profiles}
+        expected = row.get("tier")
+        if expected not in TIER_ORDER or not observed:
+            absent += 1
+            continue
+        # Retain the historical nearest-tier comparison on overlapping terms.
+        # Report differing profiles separately rather than hiding ambiguity.
+        distances = [abs(TIER_ORDER[t] - TIER_ORDER[expected]) for t in observed]
+        compared += 1
+        exact += min(distances) == 0
+        within += min(distances) <= 1
+        disagreements += len(observed) > 1
+
+    tp = fp = fn = 0
+    for row in t4:
+        predicted = any(m.contextual for m in detections[row["id"]])
+        actual = row["expected"] == "contextual"
+        tp += predicted and actual
+        fp += predicted and not actual
+        fn += actual and not predicted
+
+    source_results = {}
+    for source in ("synthetic", "public-domain"):
+        negatives = [
+            r for r in rows if r["family"] == "T3"
+            and r.get("source_kind", "synthetic") == source
+        ]
+        words = [r for r in negatives if r["subtype"] != "benign-sentence"]
+        sentences = [r for r in negatives if r["subtype"] == "benign-sentence"]
+        traps = [r for r in words if r["subtype"] == "scunthorpe"]
+        source_results[source] = false_positive_gates(
+            counts(words), sum(len(detections[r["id"]]) for r in sentences),
+            sum(len(_content(r).split()) for r in sentences), counts(traps),
+        )
+        source_results[source]["sentence_rows"] = len(sentences)
+
+    conditional = [
+        r for r in t2 if r.get("base_id") in detections and detections[r["base_id"]]
+    ]
+    phrase_hits = 0
+    for row in t5:
+        span = row["expected"]["target_span"]
+        phrase_hits += any(
+            [m.target_start, m.target_end] == span for m in detections[row["id"]]
+        )
+
+    preset_results = {}
+    for preset in sorted(PRESETS):
+        matcher = configurations[REGIONS, preset]
+        labelled = [r for r in t1 if r.get("expected_presets") is not None]
+        preset_results[preset] = {
+            "correct": sum(
+                bool(_cover(matcher.find(_content(r)), r))
+                == (preset in r["expected_presets"])
+                for r in labelled
+            ),
+            "n": len(labelled),
+        }
+
+    category_results = {
+        category: _summary(
+            sum(detected(r) for r in t1 if r.get("category") == category),
+            sum(r.get("category") == category for r in t1),
+        )
+        for category in T1_CATEGORIES
+    }
+    cells = {
+        f"{category}:{tier}": _summary(
+            sum(detected(r) for r in t1 if r.get("category") == category and r.get("tier") == tier),
+            sum(r.get("category") == category and r.get("tier") == tier for r in t1),
+        )
+        for category in T1_CATEGORIES for tier in TIER_ORDER
+    }
+    g4 = severity_gates(exact, within, compared)
+    g4.update({"absent": absent, "differing_profile_tiers": disagreements})
+    g5 = variant_gate(counts(t2))
+    g5["conditional_on_base"] = _summary(sum(detected(r) for r in conditional), len(conditional))
+    g6 = contextual_gates(tp, fp, fn)
+    g6["confusion"] = {"tp": tp, "fp": fp, "fn": fn}
+    # Unlike the historical G3 denominator, T1/T2 decoy results are diagnostic;
+    # do not silently count them as extra T3 word samples.
+    decoys = [r for r in rows if r["family"] in ("T1", "T2", "T8") and r["expected"] == "no-match"]
+    return {
+        "catalog": {"id": catalog.catalog_id, "version": catalog.version, "sha256": catalog.sha256},
+        "rows": len(rows),
+        "families": dict(Counter(r["family"] for r in rows)),
+        "underdetermined": sum(bool(r.get("underdetermined")) for r in rows),
+        "G1": "manual-rights-review-required",
+        "G2": recall_gates(overall, regional),
+        "G3": source_results,
+        "G4": g4,
+        "G5": g5,
+        "G6": g6,
+        "G7": "manual-identity-review-required",
+        "categories": category_results,
+        "category_tier_cells": cells,
+        "activation": activation,
+        "presets": preset_results,
+        "phrase_targets": {"correct": phrase_hits, "n": len(t5)},
+        "decoys": {"hits": sum(detected(r) for r in decoys), "n": len(decoys)},
+        "qualified_for_recommendation": False,
+    }
