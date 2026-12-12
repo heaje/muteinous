@@ -1,6 +1,6 @@
 {
   "catalog_id": "muteinous-english-research",
-  "version": "0.6.12-draft",
+  "version": "0.6.13-draft",
   "entries": [
     {
       "id": "e0001",
@@ -23619,6 +23619,90 @@
               ],
               "contextual": true,
               "source": "original-lexical-judgment",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v005",
+          "text": "nancy",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "lexical-review-nancy",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v006",
+          "text": "nancies",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "lexical-review-nancy",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v007",
+          "text": "nance",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "lexical-review-nancy",
+              "exclusions": []
+            }
+          ]
+        },
+        {
+          "id": "v008",
+          "text": "nances",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "tier": "strong",
+              "category": "slur",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "contextual": true,
+              "source": "lexical-review-nancy",
               "exclusions": []
             }
           ]

@@ -1318,6 +1318,18 @@
       ],
       "rights_status": "reference-only-no-import",
       "notes": "Collins attests vulgar sexual verb use and ordinary technical senses. The clinical noun and ordinary figurative senses are not automatically objectionable; use contextual routing. Regular verb inflections. Project-authored provisional tier, scope, presets and routing; no definitions or examples imported. Independent linguistic review required."
+    },
+    "lexical-review-nancy": {
+      "kind": "individual-lexical-reference-and-project-classification",
+      "references": [
+        "https://www.collinsdictionary.com/dictionary/english/nancy",
+        "https://www.collinsdictionary.com/dictionary/english/nancies",
+        "https://www.collinsdictionary.com/dictionary/english/nance",
+        "https://www.ahdictionary.com/word/search.html?q=nancy",
+        "https://ahdictionary.com/word/search.html?q=nances"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "UK and US dictionary evidence for an offensive sex/gender-related slur sense; the personal name and surname senses require context. Preserve the existing lexical family identity and provisional core/strong/preset assignments. Explicit singular and plural forms only; no copied definitions or examples. Independent linguistic and regional review required."
     }
   }
 }

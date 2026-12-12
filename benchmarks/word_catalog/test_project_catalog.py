@@ -369,3 +369,19 @@ class ProjectCatalogTests(unittest.TestCase):
         self.assertEqual(text[hits[0].start:hits[0].end], "pain in the arse")
         self.assertEqual(text[hits[0].target_start:hits[0].target_end], "arse")
         self.assertFalse(core.find(text))
+
+    def test_researched_ambiguous_name_slur_forms(self):
+        core = ResearchMatcher(self.catalog, frozenset(), "strict")
+        for word in ("nancy", "nancies", "nance", "nances"):
+            hits = core.find(word)
+            self.assertEqual([m.entry_id for m in hits], ["e0259"])
+            self.assertTrue(hits[0].contextual)
+        hits = core.find("Nancy signed the form.")
+        self.assertTrue(hits)
+        self.assertTrue(all(m.contextual for m in hits))
+        self.assertFalse(core.find("finance"))
+        self.assertFalse(ResearchMatcher(self.catalog, frozenset(), "strict",
+                                         {"e0259": False}).find("Nancy"))
+        hits = core.find("nancy boy")
+        self.assertTrue(hits)
+        self.assertTrue(all(m.contextual for m in hits))

@@ -78,3 +78,5 @@ Latest measured revision `c1cf2406a614cc7e16071726efde06dd20a97392` (0.6.5-draft
 
 
 F2a follow-up: formal T5 now requires complete target-set annotations, including multi-target coverage, while preserving the historical primary target statistic. New aggregate diagnostics distinguish missing/extra targets and unexpected contextual targets; manual G7 review required. Controlled tests only, no formal TEST. Exact-head CI/diagnostic pending; keep temporary diagnostic workflow only until measured evidence retrieved.
+
+0.6.12/F2a exact revision `5173287ed0146f0823846ee3a17f586c1e7087f6` all required CI 49022433251 and diagnostic 49022426875 passed (62 focused tests); exposed G2/G4 exact/G5/G6 recall fail, G3a unconditional pass numerically, deity/regions insufficient, no formal TEST. API byte-identity hashes and full 145-row snapshot independently reproduced; repository raw-TOML CLI still unrun against actual bytes. 0.6.13 four attested ambiguous slur forms within e0259, 294 entries/1,145 forms/119 sources, independent rights/labels/target review still needed. See development record. Verify new head CI and diagnostic.
