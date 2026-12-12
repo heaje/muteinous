@@ -14,6 +14,8 @@ Reference-based navigation, not a determination of amendment scope. Read the [fu
 - [Amendment 2026-12-08: speech recognition and context judgment run on the CPU](decisions-amendments-december.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu)
 - [Amendment 2026-12-10: language evidence precedence and tag classification (#96)](decisions-amendments-december.md#amendment-2026-12-10-language-evidence-precedence-and-tag-classification-96)
 
+- [2026-12-11 word-catalog amendment](decisions-amendments-december.md#amendment-2026-12-11-project-owned-regional-word-catalog-and-qualification-92)
+
 ## Numbered decisions
 
 ## Approved M2 exit and M3 filtering decisions (2026-12-02)
@@ -22,9 +24,13 @@ Reference-based navigation, not a determination of amendment scope. Read the [fu
 
 ### D172 — Data-driven word catalog and effective preferences
 
+> **Later amendment:** [2026-12-11 word-catalog amendment](decisions-amendments-december.md#amendment-2026-12-11-project-owned-regional-word-catalog-and-qualification-92) refines this decision in its stated scope; original text below remains historical where superseded.
+
 **Agreed (M3-D01, M3-D05, M3-D06).** Initially support built-in Light, Moderate and Strict presets, individual entry enable/disable, custom entries, global defaults and per-content customization. Use a data-driven catalog and stable entry/preset identities permitting later reusable named custom presets; do not build speculative preset management. Resolve the effective preset, then global explicit entry preferences, then content-specific entry preferences. Each entry can inherit, explicitly enable or explicitly disable; unrelated global changes propagate. Review Hushpatch's catalog as a starting point, not a predetermined selection; compare alternative sources, completeness, categories, severity, regional vocabulary, variants, exclusions, ambiguity, false-positive risks and licensing/provenance. Source comments alone do not establish redistribution rights. Qualify the catalog and obtain explicit adoption approval before production integration (D167–D171, D183).
 
 ### D173 — Deterministic matching and contextual classification routing
+
+> **Later amendment:** [2026-12-11 word-catalog amendment](decisions-amendments-december.md#amendment-2026-12-11-project-owned-regional-word-catalog-and-qualification-92) refines this decision in its stated scope; original text below remains historical where superseded.
 
 **Agreed (M3-D02, M3-D03, M3-D07).** Adapt and harden predecessor whole-word, explicitly designated stem, phrase, explicit-variant and exclusion strategies; do not copy unsafe behavior unchanged. Require Unicode-aware boundaries, exact source-coordinate mapping, deterministic precedence, and qualification of automatic inflection/suffix behavior. Explicitly classify each entry contextual or unconditional; apply effective preferences, qualified exclusions and specific classification/context rules under explicit deterministic precedence. Permit justified variant-level differences. Broad predecessor idioms are not infallible; unresolved contextual conflicts and candidates not reliably deterministically resolved go to the judge. Keep classification confidence distinct from alignment quality (D67).
 
@@ -50,6 +56,8 @@ Reference-based navigation, not a determination of amendment scope. Read the [fu
 
 ### D177 — Separate matching evidence and concrete censorship targets
 
+> **Later amendment:** [2026-12-11 word-catalog amendment](decisions-amendments-december.md#amendment-2026-12-11-project-owned-regional-word-catalog-and-qualification-92) refines this decision in its stated scope; original text below remains historical where superseded.
+
 **Agreed (M3-D16, M3-D17).** Distinguish contextual evidence from actual censorship targets: a phrase may establish meaning but target one word; an explicitly enabled phrase entry may target the entire phrase. Require valid mappings for every required target; never invent timing. Separate concrete audio and native text instructions (D09, D22–D23) with shared core edit planning. Preserve segment-relative seconds and exact source Unicode ranges. Reuse shared PCM planning/editing for preview and eventual native reconstruction; avoid applying margins twice. Keep evidence and unresolved diagnostics separate from executable instructions. Required-edit completeness, source/coverage freshness and explicit Apply remain unchanged.
 
 ### D178 — Detect required unaligned edits and qualify bounded recovery
@@ -64,11 +72,15 @@ Reference-based navigation, not a determination of amendment scope. Read the [fu
 
 ### D180 — Immutable filtering results and distinct validity/outcome fingerprints
 
+> **Later amendment:** [2026-12-11 word-catalog amendment](decisions-amendments-december.md#amendment-2026-12-11-project-owned-regional-word-catalog-and-qualification-92) refines this decision in its stated scope; original text below remains historical where superseded.
+
 **Agreed (M3-D23, M3-D24, M3-D25).** Add separate immutable validated filtering-result bundles using the existing ResultStore/current-version publication architecture (D105–D110, Issue #55 amendment). Keep user-authored settings and overrides independent. Successful evaluation may contain explicit unresolved domain diagnostics; failed/cancelled jobs must not publish partial results as completed filtering. Reuse individually validated occurrence classifications within the same verified content context only with relevant source, context, policy and model-input validity; no cross-content global cache or speculative cache service.
 
 Separate filtering-input validity signatures from fingerprints of actual effective required concrete edits. Include the effective context model identity/revision, prompt identity/version and applicable model-specific answer rule and decision threshold, catalog identity/version and applicable filtering-rule identities in the relevant filtering-input validity signature. Changes to these inputs trigger applicable reassessment; do not by themselves make equivalent installed censorship outdated. Under D19/D42/D44, record and compare actual effective edit outcomes, keyed to applicable content/segment identities without source dialogue; if outcome differs or reliable equivalence cannot be established, mark installed filtering outdated or reject stale preparation as applicable. Preserve independent effective audio-settings, language-outcome and source-validity checks, and required-edit completeness. This supersedes the November 27 supporting-model amendment's wording that placed context model/prompt identity in the effective-edit-outcome fingerprint: those identities belong in the relevant filtering-input signature, not the actual outcome fingerprint. Aligner identity still belongs in speech-analysis signature (D46).
 
 ### D181 — Durable user decisions and selective reevaluation
+
+> **Later amendment:** [2026-12-11 word-catalog amendment](decisions-amendments-december.md#amendment-2026-12-11-project-owned-regional-word-catalog-and-qualification-92) refines this decision in its stated scope; original text below remains historical where superseded.
 
 **Agreed (M3-D26, M3-D27).** Persist small versioned global/per-content settings and separate source-bound contextual override records independently of reproducible derived caches. Validate updates safely; preserve stale overrides as inactive when appropriate (D176). Perform inexpensive recalculation immediately with valid available evidence; expensive new inference or processing requires explicit user initiation. Report pending reevaluation and invalidate affected stale previews/plans; never rewrite installed content solely due to configuration change. Reuse otherwise valid scan/speech evidence (D45) and honor D42/D44/D59–D60.
 
@@ -77,6 +89,8 @@ Separate filtering-input validity signatures from fingerprints of actual effecti
 **Agreed (M3-D28, M3-D29, M3-D30, M3-D31, M3-D32).** M3 delivers an application preview service and runnable diagnostic/development demonstration, not full production desktop UI. Select a small bounded deterministic diverse set of useful verified suggestions by generic criteria and current effective settings; no title-specific sample rules, prerecorded game samples or automatic heavy analysis to populate suggestions. Report separate source inspection/capability, speech assessment, language eligibility, classification completion, required-edit validity and user exclusion dimensions with grounded counts/reliable denominators. Never infer total profanity detection/removal or installation readiness from partial evidence. Permit independently valid original/censored previews of fully resolved occurrences when unrelated occurrences remain unresolved. For an affected incomplete occurrence permit safe original-audio inspection, not an incomplete censored rendition presented as valid complete preview. Provide separate original/proposed native text previews and clearly labelled annotated inferred speech transcripts; preserve explicit source evidence and audio/text relationships, with no automatic cross-modality override propagation. D146 and source protection remain in force.
 
 ### D183 — M2 exit, M3 scope and separate adoption/acceptance gates
+
+> **Later amendment:** [2026-12-11 word-catalog amendment](decisions-amendments-december.md#amendment-2026-12-11-project-owned-regional-word-catalog-and-qualification-92) refines this decision in its stated scope; original text below remains historical where superseded.
 
 **Agreed (M2-EXIT-D01, M2-EXIT-D02, M2-EXIT-D03; M3-D33, M3-D34, M3-D35, M3-D36, M3-D37).** Accept M2 implementation and begin M3; do not certify complete verification, production admission or release readiness. Preserve deferred-verification register, focus substantial obligations in tracking issues, and never close unfinished implementation or actionable defects as deferred verification. M3 is automated filtering and censorship preview: consume valid scan/speech results, resolve effective preferences, detect candidates, evaluate required context, support contextual overrides, produce validated concrete edits, preserve reusable results and provide safe previews. Native reconstruction, original/backup resolution, installation, restoration and full desktop integration remain subsequent work; bounded native-format feasibility research is separate. No new languages or audiobook support. Hold audiobook PoC; preserve branch/issues/findings, no PoC code or architecture incorporation or main-to-PoC synchronization. #86 main-side closure remains distinct from #74's eventual separately authorized production-adoption cleanup.
 

@@ -1,5 +1,7 @@
 # Word-catalog evaluation harness — Issue #92
 
+**Historical harness:** PR #149's runner and freeze safeguards are retained for historical development evidence. New project-catalog qualification is governed by [the revised protocol](../../docs/word-catalog-qualification.md); the old corpus must never be used as independent TEST. Do not run the old freeze/TEST commands for formal qualification of the new catalog; the new harness and fresh isolation safeguards are not yet implemented.
+
 This is a research harness, not production code and not an adoption decision.
 It is isolated from `src/`; application code must not import it. The protocol
 and requirements are in [`docs/word-catalog-evaluation.md`](../../docs/word-catalog-evaluation.md)

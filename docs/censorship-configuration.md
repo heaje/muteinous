@@ -1,5 +1,7 @@
 # Effective censorship configuration (M3.3)
 
+> **Regional follow-up:** [WC-D01–WC-D18](https://github.com/heaje/muteinous/issues/92#issuecomment-7643096459) approves shared core, five selectable regions, OS initialization with US fallback, persisted whole-set global/content inheritance or replacement, union preset membership and existing explicit preference precedence. See [canonical amendment](architecture/decisions-amendments-december.md#amendment-2026-12-11-project-owned-regional-word-catalog-and-qualification-92) and [#167](https://github.com/heaje/muteinous/issues/167). The accepted #94 implementation below is unchanged; region selection is not yet implemented or verified.
+
 ## Purpose and scope
 
 This slice implements the durable user settings and effective configuration foundations in [D172](architecture/decisions-filtering.md#d172--data-driven-word-catalog-and-effective-preferences), [D179](architecture/decisions-filtering.md#d179--censorship-styles-defaults-and-independent-modalities), and [D181](architecture/decisions-filtering.md#d181--durable-user-decisions-and-selective-reevaluation). It relates to the edit-padding and fidelity requirements in [D34–D41](architecture/decisions.md) and the distinct filtering-input identity in [D180](architecture/decisions-filtering.md#d180--immutable-filtering-results-and-distinct-validityoutcome-fingerprints).
