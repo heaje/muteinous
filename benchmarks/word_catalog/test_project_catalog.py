@@ -901,6 +901,52 @@ class ProjectCatalogTests(unittest.TestCase):
         self.assertTrue(shorter[0].conflict)
         self.assertTrue(shorter[0].contextual)
 
+    def test_same_entry_same_target_classification_conflicts(self):
+        def run(short_tier="strong", short_category="profanity", short_context=True):
+            def profile(tier, category, contextual):
+                return {"scope": "core", "presets": ["strict"], "tier": tier,
+                        "category": category, "contextual": contextual,
+                        "exclusions": [], "source": "synthetic fixture"}
+
+            raw = {
+                "catalog_id": "fixture", "version": "1", "retired_entry_ids": [],
+                "retired_variant_ids": [], "entry_aliases": {}, "variant_aliases": {},
+                "entries": [{
+                    "id": "e1", "variants": [
+                        {"id": "v001", "text": "blorf plonk", "strategy": "phrase",
+                         "target_token": 1,
+                         "profiles": [profile("strong", "profanity", False)]},
+                        {"id": "v002", "text": "plonk", "strategy": "whole",
+                         "target_token": None,
+                         "profiles": [profile(short_tier, short_category, short_context)]},
+                    ],
+                }],
+            }
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "fixture.json"
+                path.write_text(json.dumps(raw), encoding="utf-8")
+                catalog = load_project_catalog(path)
+            return ResearchMatcher(catalog, frozenset(), "strict").find("blorf plonk")
+
+        for short_tier, short_category in (("mild", "profanity"), ("strong", "slur")):
+            with self.subTest(tier=short_tier, category=short_category):
+                hits = run(short_tier, short_category)
+                self.assertEqual(len(hits), 1)
+                self.assertEqual((hits[0].target_start, hits[0].target_end), (6, 11))
+                self.assertTrue(hits[0].conflict)
+                self.assertTrue(hits[0].contextual)
+                self.assertEqual(
+                    set(hits[0].equivalent_identities) | {(hits[0].entry_id, hits[0].variant_id)},
+                    {("e1", "v001"), ("e1", "v002")},
+                )
+
+        compatible = run()
+        self.assertEqual(len(compatible), 1)
+        self.assertEqual(compatible[0].variant_id, "v001")
+        self.assertFalse(compatible[0].conflict)
+        self.assertFalse(compatible[0].contextual)
+        self.assertEqual(compatible[0].equivalent_identities, (("e1", "v002"),))
+
     def test_preset_membership_follows_documented_rule_or_listed_exception(self):
         # Evaluation hypothesis (docs/word-catalog-evaluation-protocol-detail.md): Light holds
         # strong and severe items plus slurs; Moderate adds moderate items; Strict adds mild

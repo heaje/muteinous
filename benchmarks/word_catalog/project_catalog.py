@@ -342,11 +342,18 @@ class ResearchMatcher:
                 and {(p.category, p.tier) for p in old.profiles}
                 == {(p.category, p.tier) for p in profiles}
             )
+            classification_conflict = (
+                {(p.category, p.tier) for p in old.profiles}
+                != {(p.category, p.tier) for p in profiles}
+            )
             conflict = old.conflict or (
-                not specific
-                and (old.entry_id != eid or old_span == end - start)
-                and {(p.category, p.tier, p.contextual) for p in old.profiles}
-                != {(p.category, p.tier, p.contextual) for p in profiles}
+                classification_conflict
+                or (
+                    not specific
+                    and (old.entry_id != eid or old_span == end - start)
+                    and {(p.category, p.tier, p.contextual) for p in old.profiles}
+                    != {(p.category, p.tier, p.contextual) for p in profiles}
+                )
             )
             selected[same_target] = replace(
                 old, conflict=conflict,
