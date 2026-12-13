@@ -11,7 +11,9 @@
       "chapter-2": "f6744ac95ae16ee50c20ded347ed79e23db692e1",
       "chapter-3": "df6ee76f57fa753f720ea2dcfd9db74572b71c9b"
     },
-    "selection": "Chapters 1–3, zero-based paragraph indices; conservative manual exclusion of potentially objectionable passages: {\"1\":[26,33],\"2\":[4],\"3\":[7,16]}. Paragraphs are token-count units, not sentence segmentation. Names and substring traps are selected from retained text. Catalog-author-exposed development only."
+    "selection": "Chapters 1–3, zero-based paragraph indices; conservative manual exclusion of potentially objectionable passages: {\"1\":[26,33],\"2\":[4],\"3\":[7,16]}. Paragraphs are token-count units, not sentence segmentation. Names and substring traps are selected from retained text. Catalog-author-exposed development only.",
+    "editor": "R. W. Chapman (credited editor in the Standard Ebooks content.opf; source text Project Gutenberg #42671)",
+    "rights_scope": "United States public domain only. Standard Ebooks states the text is believed public domain in the US and may still be copyrighted in other countries; non-US rights in the Chapman edition were not assessed (development-only control)."
   },
   "rows": [
     {
@@ -5640,7 +5642,8 @@
         "chapter-3": "df6ee76f57fa753f720ea2dcfd9db74572b71c9b"
       },
       "selection": "Chapters 1–3, zero-based paragraph indices; conservative manual exclusion of potentially objectionable passages: {\"1\":[26,33],\"2\":[4],\"3\":[7,16]}. Paragraphs are token-count units, not sentence segmentation. Names and substring traps are selected from retained text. Catalog-author-exposed development only.",
-      "kind": "public-domain"
+      "kind": "public-domain",
+      "rights_scope": "United States public domain only. Standard Ebooks states the text is believed public domain in the US and may still be copyrighted in other countries; non-US rights in the Chapman edition were not assessed (development-only control)."
     },
     "baum": {
       "kind": "public-domain",
@@ -5653,7 +5656,8 @@
       "chapter_blobs": {
         "chapter-1": "2879034ae3c3c1baad15a07df37419bae34551d0"
       },
-      "selection": "Manually inspected first chapter paragraph indices 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20 (zero-based including subtitle paragraph). Paragraph token-count units, not sentence segmentation; author exposed development only. Original publication before 1929; US public domain source and CC0 edition contributions. No claim of worldwide clearance."
+      "selection": "Manually inspected first chapter paragraph indices 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20 (zero-based including subtitle paragraph). Paragraph token-count units, not sentence segmentation; author exposed development only. Original publication before 1929; US public domain source and CC0 edition contributions. No claim of worldwide clearance.",
+      "rights_scope": "United States public domain only; non-US rights not assessed (development-only control)"
     },
     "montgomery": {
       "kind": "public-domain",
@@ -5666,7 +5670,8 @@
       "chapter_blobs": {
         "chapter-1": "ade662a5f2ed2f21c99f275fb90eaf3584e07a78"
       },
-      "selection": "Manually inspected first chapter paragraph indices 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 19, 20, 22, 23 (zero-based including subtitle paragraph). Paragraph token-count units, not sentence segmentation; author exposed development only. Original publication before 1929; US public domain source and CC0 edition contributions. No claim of worldwide clearance."
+      "selection": "Manually inspected first chapter paragraph indices 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 19, 20, 22, 23 (zero-based including subtitle paragraph). Paragraph token-count units, not sentence segmentation; author exposed development only. Original publication before 1929; US public domain source and CC0 edition contributions. No claim of worldwide clearance.",
+      "rights_scope": "United States public domain only; non-US rights not assessed (development-only control)"
     }
   }
 }

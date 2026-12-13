@@ -109,7 +109,7 @@ This verdict is a judgment made without formal gate decisions; recall is measure
 2. Decide how #94 determines a user's region (for example, explicit choice or OS locale), and how initial region enumeration and mixed-region content work.
 3. Confirm whether the maintainer owns Hushpatch additions and consents to relicensing them under Apache-2.0 if adopted.
 4. Determine rights that apply to Hushpatch's game-text-derived material.
-5. Resolve Ofcom material reuse terms before any ratings are derived from it.
+5. Resolve Ofcom material reuse terms before any ratings are derived from it (closed 2026-12-12 for individual rating facts: Ofcom's copyright and information re-use page permits reproduction when accurate, not used in a misleading context and acknowledged, and no rating table is reproduced; the 2016 ratings cited in review C remain unverified and flagged in the development guide).
 6. Decide whether any G1 exceptions are appropriate after evidence review; top-level license declarations alone do not settle upstream rights.
 7. Decide whether to authorize a later human-reviewed clean holdout. It would require an independently authored, human-reviewed T1 TEST with at least 73 severe positives (and enough slur examples to support its threshold), plus the dependent T2/T4/T5 families. The current guard against the exposed `t1-test-` rows must be lifted deliberately only after the old rows are excluded and fresh rows independently authored/reviewed. The current authoring attempt did not reach its planned minimum; no permission to invent examples is implied.
 8. Rule on the separate unresolved T1 label identified as an open item in the [review record](word-catalog-evaluation-protocol-detail.md#amendment-record).

@@ -10,7 +10,7 @@ from unittest.mock import patch
 from project_catalog import load_project_catalog
 from project_evaluate import DEFAULT_CATALOG
 from project_development_gaps import research_inventory, routing_gap
-from project_provenance import PROVENANCE, inventory
+from project_provenance import NOTICE, PROVENANCE, inventory
 
 from qualification_metrics import (
     Counts, contextual_gates, false_positive_gates, recall_gates, severity_gates, variant_gate
@@ -84,6 +84,20 @@ class QualificationGateTests(unittest.TestCase):
                     else:
                         with self.assertRaisesRegex(ValueError, expected):
                             inventory(catalog, path)
+            raw = json.loads(json.dumps(base))
+            raw["sources"]["lexical-review-fixture"]["reviewed_variant_ids"] = ["e1/v001"]
+            raw["sources"]["orphan-fixture"] = record([])
+            raw["sources"]["orphan-fixture"]["references"] = ["https://example.invalid/orphan"]
+            path.write_text(json.dumps(raw), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "unused provenance source: orphan-fixture"):
+                inventory(catalog, path)
+
+    def test_notices_name_the_retained_notice_and_open_items(self):
+        notices = NOTICE.with_name("NOTICES.md")
+        self.assertTrue(notices.is_file())
+        text = notices.read_text(encoding="utf-8")
+        self.assertIn(NOTICE.name, text)
+        self.assertIn("E-C03", text)
 
     def test_no_active_profile_cites_original_lexical_judgment(self):
         report = inventory(load_project_catalog(DEFAULT_CATALOG))

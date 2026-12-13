@@ -65,6 +65,9 @@ def inventory(catalog: ProjectCatalog, path: Path = PROVENANCE) -> dict[str, Any
                 raise ValueError(f"reviewed variant is not active: {key}: {vid}")
             if not any(p.source == key for p in active[vid].profiles):
                 raise ValueError(f"reviewed variant does not cite its source: {key}: {vid}")
+    unused = sorted(key for key in sources if key not in usage and key != "hushpatch-ordinary-vocabulary")
+    if unused:
+        raise ValueError("unused provenance source: " + ", ".join(unused))
     # Historical review obligations and notices survive source reattribution.
     if "hushpatch-ordinary-vocabulary" not in sources:
         raise ValueError("historical predecessor source absent from provenance inventory")

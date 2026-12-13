@@ -29,22 +29,6 @@
       "rights_status": "reference-only-no-import",
       "notes": "Individual lexical meaning/usage reference; regional distribution, severity, explicit variants and preset membership are independently authored provisional judgments."
     },
-    "cambridge-ass": {
-      "kind": "lexical-research",
-      "references": [
-        "https://dictionary.cambridge.org/dictionary/english/ass"
-      ],
-      "rights_status": "reference-only-no-import",
-      "notes": "Individual lexical meaning/usage reference; regional distribution, severity, explicit variants and preset membership are independently authored provisional judgments."
-    },
-    "cambridge-asshole": {
-      "kind": "lexical-research",
-      "references": [
-        "https://dictionary.cambridge.org/dictionary/english/asshole"
-      ],
-      "rights_status": "reference-only-no-import",
-      "notes": "Individual lexical meaning/usage reference; regional distribution, severity, explicit variants and preset membership are independently authored provisional judgments."
-    },
     "cambridge-bellend": {
       "kind": "lexical-research",
       "references": [
@@ -57,14 +41,6 @@
       "kind": "lexical-research",
       "references": [
         "https://dictionary.cambridge.org/dictionary/english/bollocks"
-      ],
-      "rights_status": "reference-only-no-import",
-      "notes": "Individual lexical meaning/usage reference; regional distribution, severity, explicit variants and preset membership are independently authored provisional judgments."
-    },
-    "cambridge-cracker": {
-      "kind": "lexical-research",
-      "references": [
-        "https://dictionary.cambridge.org/dictionary/english/cracker"
       ],
       "rights_status": "reference-only-no-import",
       "notes": "Individual lexical meaning/usage reference; regional distribution, severity, explicit variants and preset membership are independently authored provisional judgments."
@@ -260,14 +236,6 @@
       "rights_status": "reference-only-no-import",
       "notes": "Individual South African lexical attestation; do not treat historical or slang labels as definitive current regional severity."
     },
-    "dsae-kaffir": {
-      "kind": "lexical-research",
-      "references": [
-        "https://dsae.co.za/filter?fl=K"
-      ],
-      "rights_status": "reference-only-no-import",
-      "notes": "Existing historical dictionary index reference; individual entry evidence still needs stronger pinpoint verification. Contextual botanical sense excluded."
-    },
     "dsae-kak": {
       "kind": "lexical-research",
       "references": [
@@ -348,11 +316,10 @@
         "https://github.com/mmguero/cleanvid/commit/1c5e8ef3a35794a5b79a2a3f6a625f162b39e016",
         "https://github.com/mmguero/montag/commit/15a4ef53f853eb1a0e59afde5d1d8a30126b2c57",
         "https://github.com/mmguero/montag/blob/15a4ef53f853eb1a0e59afde5d1d8a30126b2c57/Dockerfile",
-        "https://github.com/rominf/profanity-filter/blob/master/README.md",
         "https://github.com/areebbeigh/profanityfilter/blob/ee5d90e92dfb789ae5af9b6e2d5ac8bbe36f888c/LICENSE"
       ],
       "rights_status": "upstream-provenance-unresolved",
-      "notes": "Maintainer authorized reuse of own material; Hushpatch GPL-3.0; predecessor notes monkeyplug and commercial-game-text vocabulary. Monkeyplug BSD-3 notice retained; earlier commit refers to unnamed other projects. No game dialogue, predecessor compilation or third-party list imported as a whole; ordinary words/short expressions independently classified, but actual upstream selection/arrangement rights not cleared. Manual G1 review required. The previously unidentified other projects are now strongly evidenced as cleanvid and montag: same-day standardization and identical monkeyplug/cleanvid list blobs, with matching normalized montag list. Historical montag used Apache-2.0 and a custom dictionary with rominf/profanity-filter; that project's public attribution points to areebbeigh/profanityfilter, whose pinned 2018 BSD notice was inspected. Exact historical rominf bytes and remaining original list origins are not verified. See development guide for aggregate-only comparisons. No additional list imported; G1 remains unresolved."
+      "notes": "Maintainer authorized reuse of own material; Hushpatch GPL-3.0; predecessor notes monkeyplug and commercial-game-text vocabulary. Monkeyplug BSD-3 notice retained; earlier commit refers to unnamed other projects. No game dialogue, predecessor compilation or third-party list imported as a whole; ordinary words/short expressions independently classified, but actual upstream selection/arrangement rights not cleared. Manual G1 review required. The previously unidentified other projects are now strongly evidenced as cleanvid and montag: same-day standardization and identical monkeyplug/cleanvid list blobs, with matching normalized montag list. Historical montag used Apache-2.0 and a custom dictionary with rominf/profanity-filter; that project's public attribution points to areebbeigh/profanityfilter, whose pinned 2018 BSD notice was inspected. Exact historical rominf bytes and remaining original list origins are not verified. See development guide for aggregate-only comparisons. No additional list imported; G1 remains unresolved. The rominf/profanity-filter repository README could not be retrieved on 2026-12-12 (404; repository not found via the API); the attribution of the dictionary to areebbeigh/profanityfilter is therefore unverifiable and treated as a lead only. The Hushpatch blob URL is in a private repository (404 unauthenticated); reproducing the audit needs owner-granted access."
     },
     "npr-white-trash": {
       "kind": "lexical-research",
@@ -361,14 +328,6 @@
       ],
       "rights_status": "reference-only-no-import",
       "notes": "Disparaging class/race expression; contextual usage and independent tier/preset judgment."
-    },
-    "original-lexical-judgment": {
-      "kind": "project-authored",
-      "references": [
-        "https://github.com/heaje/muteinous/issues/92#issuecomment-7643096459"
-      ],
-      "rights_status": "original-provisional-classification",
-      "notes": "Self-authored ordinary lexical forms, inflections, classifications and rules; no additional compiled list or severity data imported. Not independent evidence; lexical usage and classification still require review."
     },
     "oxford-root": {
       "kind": "lexical-research",
@@ -518,7 +477,8 @@
         "https://dchp.arts.ubc.ca/about",
         "https://dictionary.cambridge.org/us/dictionary/english/enshittification",
         "https://www.etymonline.com/word/enshittification",
-        "https://scrabble.m-w.com/slang/enshittification"
+        "https://www.merriam-webster.com/slang/enshittification",
+        "https://www.merriam-webster.com/dictionary/enshittification"
       ],
       "rights_status": "reference-only-no-import",
       "notes": "Canadian-origin neologism now internationally used; shared core, not counted as Canadian-distinctive. Original provisional classification and spelling/grammatical variants."
@@ -791,17 +751,6 @@
         "e0034/v001",
         "e0034/v002"
       ],
-      "predecessor_review_revision": "88be6ced5642d8df99c43e5e4d0d68ec671770e6"
-    },
-    "lexical-review-skank": {
-      "kind": "individual-lexical-reference-and-project-classification",
-      "references": [
-        "https://dictionary.cambridge.org/dictionary/english/skank",
-        "https://dictionary.cambridge.org/dictionary/english/skanky"
-      ],
-      "rights_status": "reference-only-no-import",
-      "notes": "Reviewed 2026-12-12 under D1: individually attested headword, documented derived or compound form where applicable, and independently constructed ordinary inflections. No definitions, examples, compiled selection or severity table copied. Classification remains provisional. Original predecessor history and compilation-wide G1 review retained; not legal clearance.",
-      "reviewed_variant_ids": [],
       "predecessor_review_revision": "88be6ced5642d8df99c43e5e4d0d68ec671770e6"
     },
     "lexical-review-twat": {
@@ -1447,7 +1396,7 @@
         "https://www.ofcom.org.uk/siteassets/resources/documents/research-and-data/tv-radio-and-on-demand-research/tv-research/offensive-language-quick-reference-guide.pdf?v=326908#page=6"
       ],
       "rights_status": "reference-only-no-import",
-      "notes": "Individually checked UK rude phrasal verb; retained mild project classification, supported by UK audience research on the base word (not a separate rating of every phrase). Existing contiguous forms target the coarse token rather than the particle. AU/NZ evidence unchanged. No severity table imported."
+      "notes": "Individually checked UK rude phrasal verb; retained mild project classification, supported by UK audience research on the base word (not a separate rating of every phrase). Existing contiguous forms target the coarse token rather than the particle. AU/NZ evidence unchanged. No severity table imported. Ofcom reuse terms verified 2026-12-12 (copyright and information re-use page); only individual rating facts are cited with acknowledgement to Ofcom (offensive language quick reference guide, URL cited); no rating table or text is reproduced."
     },
     "lexical-review-fanny-uk": {
       "kind": "individual-lexical-reference-and-project-classification",
@@ -1456,7 +1405,7 @@
         "https://www.ofcom.org.uk/siteassets/resources/documents/research-and-data/tv-radio-and-on-demand-research/tv-research/offensive-language-quick-reference-guide.pdf?v=326908#page=10"
       ],
       "rights_status": "reference-only-no-import",
-      "notes": "UK coarse anatomical sense contrasted with ordinary US usage; UK audience research supports a provisional moderate rather than mild UK/IE profile. The singular and regular plural retain contextual routing and strict-only membership. No direct Irish or AU/NZ severity evidence from this UK research; AU/NZ profiles unchanged. No compiled ratings imported; independent review required."
+      "notes": "UK coarse anatomical sense contrasted with ordinary US usage; UK audience research supports a provisional moderate rather than mild UK/IE profile. The singular and regular plural retain contextual routing and strict-only membership. No direct Irish or AU/NZ severity evidence from this UK research; AU/NZ profiles unchanged. No compiled ratings imported; independent review required. Ofcom reuse terms verified 2026-12-12 (copyright and information re-use page); only individual rating facts are cited with acknowledgement to Ofcom (offensive language quick reference guide, URL cited); no rating table or text is reproduced."
     },
     "lexical-review-jaysus": {
       "kind": "individual-lexical-reference-and-project-classification",
@@ -1519,7 +1468,7 @@
         "https://www.ofcom.org.uk/siteassets/resources/documents/research-and-data/tv-radio-and-on-demand-research/tv-research/offensive-language-quick-reference-guide.pdf?v=326908#page=11"
       ],
       "rights_status": "reference-only-no-import",
-      "notes": "Individually checked UK rude anatomical sense and UK 2021 audience moderate rating. Provisional moderate UK/IE profile; no Irish-specific rating, preserve explicit memberships and contextual routing. No ratings table imported."
+      "notes": "Individually checked UK rude anatomical sense and UK 2021 audience moderate rating. Provisional moderate UK/IE profile; no Irish-specific rating, preserve explicit memberships and contextual routing. No ratings table imported. Ofcom reuse terms verified 2026-12-12 (copyright and information re-use page); only individual rating facts are cited with acknowledgement to Ofcom (offensive language quick reference guide, URL cited); no rating table or text is reproduced."
     },
     "lexical-review-cockup-ambiguity": {
       "kind": "individual-lexical-reference-and-project-classification",

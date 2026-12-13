@@ -39,3 +39,26 @@ class PredecessorAuditTests(unittest.TestCase):
         self.assertNotIn("e0016/v001", by_id)
         self.assertEqual(result["summary"]["exact_exclusion_overlap_variants"], 0)
         self.assertTrue(result["review_required"])
+
+    def test_folded_near_matches_are_reported_separately_from_exact(self):
+        catalog = load_project_catalog(DEFAULT_CATALOG)
+        source = {
+            "word": [{"text": "FUCK", "forms": []}],
+            "idioms": {"phrases": ["For Gods sake", "Holy-Ghost"]},
+            "innocent": {"phrases": []},
+            "allow": {"words": []},
+        }
+        result = audit_catalog(catalog, source, "fixture-catalog", "fixture-predecessor")
+        by_id = {r["id"]: r for r in result["rows"]}
+        # Curly apostrophe variant matches the idiom only after folding.
+        self.assertEqual(by_id["e0019/v010"]["exact_lexical_overlap"], [])
+        self.assertEqual(by_id["e0019/v010"]["folded_lexical_overlap"], ["idiom"])
+        # Exact idiom match is not repeated as a folded match.
+        self.assertEqual(by_id["e0019/v017"]["exact_lexical_overlap"], ["idiom"])
+        self.assertEqual(by_id["e0019/v017"]["folded_lexical_overlap"], [])
+        # Headword exact match is never a folded-only row.
+        self.assertEqual(by_id["e0001/v001"]["exact_lexical_overlap"], ["headword"])
+        self.assertEqual(by_id["e0001/v001"]["folded_lexical_overlap"], [])
+        folded_only = [r for r in result["rows"] if r["folded_lexical_overlap"] and not r["exact_lexical_overlap"]]
+        self.assertEqual(result["summary"]["folded_only"], len(folded_only))
+        self.assertIn("e0019/v010", {r["id"] for r in folded_only})

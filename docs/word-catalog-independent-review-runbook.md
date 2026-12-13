@@ -35,7 +35,7 @@ Before access, verify separation and review records, source/rights clearance, re
 
 From clean checkout at exact approved commit, substitute absolute protected paths:
 ```sh
-python -I -m unittest discover -s benchmarks/word_catalog -p 'test_project*.py' -v
+python -I -B -m unittest discover -s benchmarks/word_catalog -v
 python -I -B benchmarks/word_catalog/project_evaluate.py freeze --dataset /protected/dataset --marker /protected/unique-freeze.json
 python -I -B benchmarks/word_catalog/project_evaluate.py test --dataset /protected/dataset --marker /protected/unique-freeze.json --out /protected/unique-result.json
 ```
@@ -46,6 +46,12 @@ For predecessor audit, separately obtain exact authorized pinned TOML bytes into
 python -I -B benchmarks/word_catalog/project_predecessor_audit.py --predecessor /restricted/pinned-predecessor.toml --verify-snapshot
 ```
 Record command, exact blob identities and ID-only result; never upload raw predecessor bytes. This is an engineering audit, not G1 clearance.
+
+Upstream public-list audit: the six pinned public lists are public blobs. Verify each one by Git blob identity before use (the tool refuses mismatches), and supply the baseline catalog from commit `893960b3990901ff41a2c00e0df0a0e919e18a92` (blob `d2e02cdeeeea6a2f99f26d2fbc53109c6f3197f9`). Run the predecessor audit first, because its snapshot is an input:
+```sh
+python -I -B benchmarks/word_catalog/project_upstream_audit.py --list NAME=PATH --list NAME=PATH --list NAME=PATH --list NAME=PATH --list NAME=PATH --list NAME=PATH --baseline-catalog /path/baseline-catalog-893960b.json --verify-snapshot
+```
+Repeat `--list` once for each of the six pinned names. The report contains identifiers, list names and counts only; list bytes and variant text are not committed.
 
 ## 8. Failure and acceptance
 

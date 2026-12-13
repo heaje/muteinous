@@ -33,6 +33,13 @@ def normalized(text: str) -> str:
     return " ".join(unicodedata.normalize("NFC", text).casefold().split())
 
 
+def folded(text: str) -> str:
+    """Near-match key: apostrophes removed, hyphens as spaces, whitespace collapsed."""
+    value = unicodedata.normalize("NFC", text).casefold()
+    value = value.replace("'", "").replace("’", "").replace("-", " ")
+    return " ".join(value.split())
+
+
 def audit_catalog(catalog: ProjectCatalog, source: dict[str, Any], catalog_blob: str,
                   predecessor_blob: str) -> dict[str, Any]:
     headwords = {normalized(row["text"]) for row in source["word"]}
@@ -40,22 +47,26 @@ def audit_catalog(catalog: ProjectCatalog, source: dict[str, Any], catalog_blob:
     idioms = {normalized(text) for text in source["idioms"]["phrases"]}
     innocent = {normalized(text) for text in source["innocent"]["phrases"]}
     allowed = {normalized(text) for text in source["allow"]["words"]}
+    kinds = (("headword", headwords), ("explicit-form", forms), ("idiom", idioms))
+    folded_kinds = [(kind, {folded(text) for text in words}) for kind, words in kinds]
     rows = []
     for entry in catalog.entries:
         for variant in entry.variants:
             surface = normalized(variant.text)
-            overlap = [kind for kind, words in (
-                ("headword", headwords), ("explicit-form", forms), ("idiom", idioms)
-            ) if surface in words]
+            overlap = [kind for kind, words in kinds if surface in words]
+            near = folded(variant.text)
+            folded_overlap = [kind for kind, words in folded_kinds
+                              if near in words and kind not in overlap]
             declared = sum(p.source == "hushpatch-ordinary-vocabulary" for p in variant.profiles)
             exclusions = {normalized(text) for p in variant.profiles for text in p.exclusions}
             rule_count = len(exclusions & (innocent | allowed))
-            if declared or overlap or rule_count:
+            if declared or overlap or rule_count or folded_overlap:
                 rows.append({
                     "id": f"{entry.id}/{variant.id}",
                     "declared_predecessor_profiles": declared,
                     "exact_lexical_overlap": overlap,
                     "exact_exclusion_overlap_count": rule_count,
+                    "folded_lexical_overlap": folded_overlap,
                     "has_target": variant.target_token is not None,
                 })
     rows.sort(key=lambda row: row["id"])
@@ -74,6 +85,8 @@ def audit_catalog(catalog: ProjectCatalog, source: dict[str, Any], catalog_blob:
             "untagged_exact": sum(not r["declared_predecessor_profiles"] and bool(r["exact_lexical_overlap"]) for r in rows),
             "tagged_without_exact": sum(bool(r["declared_predecessor_profiles"]) and not r["exact_lexical_overlap"] for r in rows),
             "exact_exclusion_overlap_variants": sum(bool(r["exact_exclusion_overlap_count"]) for r in rows),
+            # Rows whose only lexical match appears after folding (no exact match).
+            "folded_only": sum(bool(r["folded_lexical_overlap"]) and not r["exact_lexical_overlap"] for r in rows),
         },
         "review_required": True,
         "rows": rows,

@@ -1,0 +1,4780 @@
+{
+  "schema": 1,
+  "catalog_version": "0.6.18-draft",
+  "catalog_git_blob": "1b295a7fd2ee94cf68209c387c983000309be00e",
+  "baseline": {
+    "git_blob": "d2e02cdeeeea6a2f99f26d2fbc53109c6f3197f9",
+    "commit": "893960b3990901ff41a2c00e0df0a0e919e18a92"
+  },
+  "lists": {
+    "areebbeigh-2018": {
+      "git_blob": "6dd62a8cfa274001667d72c69d8919c1f5a8793e",
+      "normalized_forms": 408,
+      "exact_overlap_variants": 84,
+      "folded_only_variants": 23
+    },
+    "cleanvid-2015": {
+      "git_blob": "98f91fdc41fe9800ca14e0a122990b32596158b5",
+      "normalized_forms": 280,
+      "exact_overlap_variants": 110,
+      "folded_only_variants": 12
+    },
+    "cleanvid-2021-monkeyplug-2021": {
+      "git_blob": "66ab07af4fe575b08a4a7a0448b3f07fdb2076f5",
+      "normalized_forms": 749,
+      "exact_overlap_variants": 190,
+      "folded_only_variants": 59
+    },
+    "monkeyplug-f3554684": {
+      "git_blob": "6dbe75a96fc93dbc49854e239957289d7ddf0f22",
+      "normalized_forms": 750,
+      "exact_overlap_variants": 190,
+      "folded_only_variants": 60
+    },
+    "montag-2018": {
+      "git_blob": "133d4a6f699f8149cfe04e035e64c11725bf0029",
+      "normalized_forms": 680,
+      "exact_overlap_variants": 147,
+      "folded_only_variants": 43
+    },
+    "montag-2021": {
+      "git_blob": "eabbf38f36987d9bfe7e1ebba6d46adad9a8fa24",
+      "normalized_forms": 749,
+      "exact_overlap_variants": 190,
+      "folded_only_variants": 59
+    }
+  },
+  "summary": {
+    "active_variants": 1158,
+    "public_overlap_variants": 322,
+    "exact_overlap_variants": 250,
+    "folded_only_variants": 72,
+    "predecessor_overlap_variants": 174,
+    "predecessor_without_public_overlap": 86,
+    "union_variants": 408,
+    "retired_since_baseline_overlap_variants": 0,
+    "rows": 408,
+    "disposition": {
+      "attested-retained-pending-legal-lineage-decision": 408,
+      "unattested-original-judgment": 0
+    }
+  },
+  "review_required": true,
+  "rows": [
+    {
+      "id": "e0001/v001",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "headword"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0001/v002",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0001/v003",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0001/v004",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0001/v005",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0001/v006",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0001/v007",
+      "exact": [],
+      "folded_only": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0001/v008",
+      "exact": [],
+      "folded_only": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0001/v009",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0001/v010",
+      "exact": [],
+      "folded_only": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0001/v011",
+      "exact": [],
+      "folded_only": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0001/v012",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0001/v013",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0001/v014",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0001/v017",
+      "exact": [],
+      "folded_only": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0001/v018",
+      "exact": [],
+      "folded_only": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0001/v019",
+      "exact": [],
+      "folded_only": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0001/v020",
+      "exact": [],
+      "folded_only": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0002/v001",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "headword"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0002/v002",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0002/v003",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0002/v004",
+      "exact": [],
+      "folded_only": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0002/v005",
+      "exact": [],
+      "folded_only": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0002/v006",
+      "exact": [],
+      "folded_only": [
+        "montag-2018"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0002/v009",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0002/v010",
+      "exact": [],
+      "folded_only": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0002/v011",
+      "exact": [],
+      "folded_only": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0003/v001",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "headword"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0003/v002",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0003/v003",
+      "exact": [],
+      "folded_only": [
+        "areebbeigh-2018",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0003/v004",
+      "exact": [],
+      "folded_only": [
+        "areebbeigh-2018",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0004/v001",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "headword"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0004/v002",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0004/v003",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0004/v004",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0004/v005",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0004/v006",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0004/v007",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0004/v008",
+      "exact": [],
+      "folded_only": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0004/v009",
+      "exact": [],
+      "folded_only": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0004/v010",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0004/v011",
+      "exact": [],
+      "folded_only": [
+        "areebbeigh-2018",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0004/v012",
+      "exact": [],
+      "folded_only": [
+        "areebbeigh-2018",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0004/v014",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0004/v015",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0004/v016",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0005/v001",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "headword"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0005/v002",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0005/v004",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0005/v005",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0006/v001",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0006/v002",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0007/v001",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0007/v002",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0007/v003",
+      "exact": [],
+      "folded_only": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0007/v004",
+      "exact": [],
+      "folded_only": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0009/v001",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "headword"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0009/v002",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0009/v003",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0009/v005",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0009/v010",
+      "exact": [],
+      "folded_only": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0009/v011",
+      "exact": [],
+      "folded_only": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0009/v012",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0009/v013",
+      "exact": [],
+      "folded_only": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0009/v014",
+      "exact": [],
+      "folded_only": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0010/v001",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "headword"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0010/v002",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0010/v003",
+      "exact": [],
+      "folded_only": [
+        "areebbeigh-2018",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0010/v004",
+      "exact": [],
+      "folded_only": [
+        "areebbeigh-2018",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0011/v001",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "headword"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0011/v002",
+      "exact": [
+        "montag-2018"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0011/v003",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0011/v004",
+      "exact": [
+        "montag-2018"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0011/v005",
+      "exact": [],
+      "folded_only": [
+        "montag-2018"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0011/v006",
+      "exact": [],
+      "folded_only": [
+        "montag-2018"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0011/v008",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0011/v009",
+      "exact": [],
+      "folded_only": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0011/v011",
+      "exact": [
+        "montag-2018"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0011/v015",
+      "exact": [
+        "montag-2018"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0011/v016",
+      "exact": [
+        "montag-2018"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0012/v001",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "headword"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0012/v002",
+      "exact": [
+        "montag-2018"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0013/v001",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "headword"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0013/v002",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0013/v003",
+      "exact": [],
+      "folded_only": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "predecessor": [
+        "folded:explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0013/v004",
+      "exact": [],
+      "folded_only": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "predecessor": [
+        "folded:explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0014/v001",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0014/v002",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0014/v005",
+      "exact": [],
+      "folded_only": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "predecessor": [
+        "folded:explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0014/v006",
+      "exact": [],
+      "folded_only": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "predecessor": [
+        "folded:explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0015/v001",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "headword"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0015/v003",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "headword"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0015/v004",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0015/v005",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "headword"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0015/v006",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0015/v007",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0015/v008",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "folded:explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0015/v011",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0016/v001",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "headword"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0016/v002",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "idiom"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0016/v003",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "idiom"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0016/v004",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "idiom"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0016/v005",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "idiom"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0016/v006",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "idiom"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0016/v007",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "idiom"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0016/v008",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "idiom"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0016/v009",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "idiom"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0016/v010",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "idiom"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0016/v011",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "idiom"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0016/v012",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "idiom"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0016/v013",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "idiom"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0016/v014",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "idiom"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0016/v015",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "idiom"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0016/v016",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "idiom"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0017/v001",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "montag-2018"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "headword"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0017/v002",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0017/v003",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0017/v008",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0019/v001",
+      "exact": [
+        "cleanvid-2015"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "headword"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0019/v002",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0019/v003",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0019/v004",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "folded:explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0019/v005",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form",
+        "idiom"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0019/v006",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "idiom"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0019/v007",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form",
+        "idiom"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0019/v008",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form",
+        "idiom"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0019/v009",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form",
+        "idiom"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0019/v010",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "folded:explicit-form",
+        "folded:idiom"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0019/v011",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form",
+        "idiom"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0019/v012",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form",
+        "idiom"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0019/v013",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "idiom"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0019/v017",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "folded:explicit-form",
+        "folded:idiom"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0020/v001",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "headword"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0020/v002",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0020/v003",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "headword"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0020/v004",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0020/v005",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [
+        "montag-2018"
+      ],
+      "predecessor": [
+        "explicit-form",
+        "idiom"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0020/v006",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form",
+        "folded:idiom"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0020/v009",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form",
+        "idiom"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0020/v010",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0021/v001",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "headword"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0021/v002",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "headword"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0022/v001",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "idiom"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0022/v002",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "idiom"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0022/v003",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "headword",
+        "idiom"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0023/v001",
+      "exact": [
+        "cleanvid-2015"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "headword"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0025/v001",
+      "exact": [],
+      "folded_only": [
+        "montag-2018"
+      ],
+      "predecessor": [
+        "idiom"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0025/v002",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "idiom"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0025/v003",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0025/v004",
+      "exact": [
+        "montag-2018"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "folded:idiom"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0025/v005",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "folded:idiom"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0026/v001",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "headword"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0026/v002",
+      "exact": [
+        "areebbeigh-2018",
+        "montag-2018"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0026/v003",
+      "exact": [
+        "areebbeigh-2018",
+        "montag-2018"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0026/v004",
+      "exact": [],
+      "folded_only": [
+        "areebbeigh-2018",
+        "montag-2018"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0026/v005",
+      "exact": [],
+      "folded_only": [
+        "areebbeigh-2018",
+        "montag-2018"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0027/v001",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "headword"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0028/v001",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "headword"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0028/v002",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0029/v001",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "headword"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0029/v002",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0029/v003",
+      "exact": [],
+      "folded_only": [
+        "areebbeigh-2018",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "predecessor": [
+        "folded:explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0029/v004",
+      "exact": [],
+      "folded_only": [
+        "areebbeigh-2018",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "predecessor": [
+        "folded:explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0030/v001",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0030/v002",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0030/v003",
+      "exact": [],
+      "folded_only": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "predecessor": [
+        "folded:explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0030/v004",
+      "exact": [],
+      "folded_only": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "predecessor": [
+        "folded:explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0031/v001",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "headword"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0031/v002",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0031/v003",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0031/v004",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0031/v005",
+      "exact": [],
+      "folded_only": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "predecessor": [
+        "folded:headword"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0032/v001",
+      "exact": [
+        "montag-2018"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0032/v002",
+      "exact": [
+        "areebbeigh-2018",
+        "montag-2018"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "headword"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0032/v003",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0032/v004",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0033/v001",
+      "exact": [
+        "montag-2018"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "headword"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0034/v001",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "headword"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0035/v001",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0036/v001",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "headword"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0036/v002",
+      "exact": [
+        "areebbeigh-2018"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0036/v003",
+      "exact": [
+        "areebbeigh-2018",
+        "montag-2018"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0037/v001",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "headword"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0037/v002",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0037/v003",
+      "exact": [],
+      "folded_only": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0037/v004",
+      "exact": [],
+      "folded_only": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0038/v001",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0038/v002",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0038/v003",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0039/v001",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "headword"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0039/v002",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0039/v003",
+      "exact": [],
+      "folded_only": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0039/v004",
+      "exact": [],
+      "folded_only": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0040/v001",
+      "exact": [
+        "areebbeigh-2018",
+        "montag-2018"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "headword"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0040/v002",
+      "exact": [
+        "montag-2018"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0040/v003",
+      "exact": [
+        "areebbeigh-2018",
+        "montag-2018"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "headword"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0040/v004",
+      "exact": [
+        "areebbeigh-2018",
+        "montag-2018"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0040/v005",
+      "exact": [
+        "montag-2018"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0040/v006",
+      "exact": [],
+      "folded_only": [
+        "montag-2018"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0040/v007",
+      "exact": [],
+      "folded_only": [
+        "montag-2018"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0041/v001",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "headword"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0041/v003",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "headword"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0041/v004",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0041/v005",
+      "exact": [],
+      "folded_only": [
+        "areebbeigh-2018",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "predecessor": [
+        "folded:explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0041/v006",
+      "exact": [],
+      "folded_only": [
+        "areebbeigh-2018",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "predecessor": [
+        "folded:explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0042/v001",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "headword"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0042/v002",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0042/v003",
+      "exact": [],
+      "folded_only": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "predecessor": [
+        "folded:explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0042/v004",
+      "exact": [],
+      "folded_only": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "predecessor": [
+        "folded:explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0043/v001",
+      "exact": [
+        "areebbeigh-2018",
+        "montag-2018"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "headword"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0044/v001",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "headword"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0044/v002",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0045/v001",
+      "exact": [
+        "areebbeigh-2018",
+        "montag-2018"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "headword"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0045/v002",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0045/v003",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "folded:explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0045/v004",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "folded:explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0046/v001",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "headword"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0046/v002",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0046/v003",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "folded:explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0046/v004",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "folded:explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0047/v001",
+      "exact": [
+        "areebbeigh-2018",
+        "montag-2018"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "headword"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0047/v002",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0048/v001",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "headword"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0049/v001",
+      "exact": [
+        "areebbeigh-2018",
+        "montag-2018"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "headword"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0049/v002",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0050/v001",
+      "exact": [
+        "montag-2018"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "headword"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0050/v002",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0051/v001",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "headword"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0051/v002",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0051/v003",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0051/v004",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0051/v005",
+      "exact": [],
+      "folded_only": [
+        "areebbeigh-2018",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0051/v006",
+      "exact": [],
+      "folded_only": [
+        "areebbeigh-2018",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0052/v001",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "headword"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0052/v002",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0052/v005",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "idiom"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0052/v006",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "idiom"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0052/v007",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "idiom"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0052/v008",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "idiom"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0052/v009",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "idiom"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0053/v001",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [
+        "montag-2018"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0053/v004",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0053/v005",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0053/v006",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0053/v007",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0054/v001",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0054/v002",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0055/v001",
+      "exact": [
+        "areebbeigh-2018",
+        "montag-2018"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0055/v002",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "headword"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0055/v005",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "folded:headword"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0055/v006",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "folded:headword"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0056/v001",
+      "exact": [
+        "montag-2018"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "headword"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0057/v001",
+      "exact": [
+        "montag-2018"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0064/v001",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0064/v002",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0065/v001",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0065/v002",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0065/v003",
+      "exact": [],
+      "folded_only": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "predecessor": [
+        "explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0066/v001",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0066/v003",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form",
+        "folded:idiom"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0067/v001",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "headword"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0067/v002",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0068/v001",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0069/v001",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0069/v002",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0069/v003",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0069/v005",
+      "exact": [],
+      "folded_only": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0069/v006",
+      "exact": [],
+      "folded_only": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0070/v001",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0071/v001",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0071/v003",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0072/v001",
+      "exact": [
+        "monkeyplug-f3554684"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0072/v002",
+      "exact": [
+        "monkeyplug-f3554684"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form",
+        "folded:idiom"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0072/v003",
+      "exact": [],
+      "folded_only": [
+        "monkeyplug-f3554684"
+      ],
+      "predecessor": [
+        "folded:explicit-form",
+        "idiom"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0072/v004",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "idiom"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0072/v005",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "idiom"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0072/v006",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "idiom"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0073/v001",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0073/v002",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0074/v001",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0074/v002",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0074/v004",
+      "exact": [],
+      "folded_only": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0075/v001",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0075/v002",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0075/v005",
+      "exact": [],
+      "folded_only": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0075/v006",
+      "exact": [],
+      "folded_only": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0076/v001",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0076/v002",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0078/v001",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0079/v001",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0080/v001",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0080/v002",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0081/v001",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0083/v001",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0083/v002",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0085/v001",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0085/v002",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0086/v001",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0086/v002",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0088/v001",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0090/v001",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0090/v002",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0090/v003",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0090/v004",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0091/v001",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0091/v002",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0092/v001",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0092/v002",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0093/v001",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0094/v001",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0094/v002",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0094/v005",
+      "exact": [],
+      "folded_only": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0094/v006",
+      "exact": [],
+      "folded_only": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0095/v001",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0095/v002",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0096/v001",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0100/v001",
+      "exact": [
+        "montag-2018"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0101/v001",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0103/v001",
+      "exact": [
+        "montag-2018"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0103/v002",
+      "exact": [
+        "montag-2018"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0107/v001",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0108/v001",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [
+        "montag-2018"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0108/v002",
+      "exact": [
+        "montag-2018"
+      ],
+      "folded_only": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0108/v006",
+      "exact": [
+        "areebbeigh-2018",
+        "montag-2018"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0113/v001",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0113/v002",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "folded:explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0113/v005",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0121/v001",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0122/v001",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0123/v001",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0123/v002",
+      "exact": [
+        "areebbeigh-2018"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0123/v003",
+      "exact": [],
+      "folded_only": [
+        "areebbeigh-2018"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0123/v004",
+      "exact": [],
+      "folded_only": [
+        "areebbeigh-2018"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0124/v001",
+      "exact": [
+        "areebbeigh-2018",
+        "montag-2018"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0125/v001",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0125/v002",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0125/v003",
+      "exact": [],
+      "folded_only": [
+        "montag-2018"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0125/v004",
+      "exact": [],
+      "folded_only": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0125/v005",
+      "exact": [],
+      "folded_only": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0129/v001",
+      "exact": [
+        "areebbeigh-2018",
+        "montag-2018"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0129/v002",
+      "exact": [
+        "areebbeigh-2018"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0131/v001",
+      "exact": [
+        "areebbeigh-2018",
+        "montag-2018"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0132/v001",
+      "exact": [
+        "areebbeigh-2018",
+        "montag-2018"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0134/v001",
+      "exact": [
+        "areebbeigh-2018",
+        "montag-2018"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0142/v003",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0153/v001",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0153/v002",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0153/v003",
+      "exact": [],
+      "folded_only": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0153/v004",
+      "exact": [],
+      "folded_only": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0155/v001",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0155/v002",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0157/v001",
+      "exact": [
+        "montag-2018"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0158/v001",
+      "exact": [
+        "montag-2018"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0158/v004",
+      "exact": [
+        "montag-2018"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0159/v001",
+      "exact": [
+        "areebbeigh-2018",
+        "montag-2018"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0159/v002",
+      "exact": [
+        "areebbeigh-2018"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0159/v003",
+      "exact": [
+        "montag-2018"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0160/v001",
+      "exact": [
+        "montag-2018"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0161/v001",
+      "exact": [
+        "montag-2018"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0161/v004",
+      "exact": [
+        "montag-2018"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0161/v005",
+      "exact": [],
+      "folded_only": [
+        "montag-2018"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0161/v006",
+      "exact": [],
+      "folded_only": [
+        "montag-2018"
+      ],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0161/v007",
+      "exact": [
+        "montag-2018"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0162/v001",
+      "exact": [
+        "areebbeigh-2018",
+        "montag-2018"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0163/v001",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0178/v001",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0178/v002",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0179/v001",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0182/v001",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0182/v002",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0183/v001",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0183/v002",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0184/v001",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0185/v001",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0185/v002",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0192/v001",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0193/v002",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0195/v001",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0196/v001",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0197/v001",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form",
+        "idiom"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0197/v002",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "folded:explicit-form",
+        "folded:idiom"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0198/v001",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0198/v002",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0198/v003",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "folded:explicit-form"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0199/v001",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "idiom"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0199/v002",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "folded:idiom"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0199/v003",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "idiom"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0199/v004",
+      "exact": [],
+      "folded_only": [],
+      "predecessor": [
+        "folded:idiom"
+      ],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0200/v001",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0201/v001",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0201/v002",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0202/v001",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0203/v001",
+      "exact": [
+        "montag-2018"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0203/v002",
+      "exact": [
+        "montag-2018"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0205/v001",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0206/v001",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0206/v002",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0207/v001",
+      "exact": [
+        "montag-2018"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0208/v001",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0208/v002",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0209/v001",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0209/v003",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0227/v001",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0233/v001",
+      "exact": [
+        "montag-2018"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0246/v001",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0256/v005",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0281/v001",
+      "exact": [
+        "areebbeigh-2018",
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2018",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    },
+    {
+      "id": "e0304/v001",
+      "exact": [
+        "montag-2018"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision"
+    }
+  ],
+  "retired_rows": []
+}
