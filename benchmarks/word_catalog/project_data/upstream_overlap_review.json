@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "catalog_version": "0.7.0-draft",
-  "catalog_git_blob": "f903823f581a7fdff29796522673f11c886f6179",
+  "catalog_version": "0.8.0-draft",
+  "catalog_git_blob": "917eb8ae28ca1c8b7f15038d4c0fc80dadaeb908",
   "baseline": {
     "git_blob": "d2e02cdeeeea6a2f99f26d2fbc53109c6f3197f9",
     "commit": "893960b3990901ff41a2c00e0df0a0e919e18a92"

@@ -3,7 +3,7 @@
 ## Current state (round 1 remediation, bookkeeping)
 
 - Branch `research/92-project-catalog-qualification`, PR #168 (draft). The last pushed head is recorded in the coordinator's PR comment; this section does not hardcode it.
-- Final catalog `0.7.0-draft`: SHA-256 `76cb0189d9f06a195b652352b1ddc1cbb426f6220705476add1d52c9c4465a58`, Git blob `c1eaf3e44ebcb265aa8761a5e9687a63ddd3c708`. 311 identities, 1,189 forms, 379 provenance keys, 5 retired entries, 22 retired variants.
+- Current catalog `0.8.0-draft`: SHA-256 `a602bf57923566380a6c7aa2568b9735e60c6b989d07e3294aa0efb3afb8b174`, Git blob `917eb8ae28ca1c8b7f15038d4c0fc80dadaeb908`. 311 identities, 1,181 forms, 1,244 profiles, 378 provenance keys, 5 retired entries, 30 retired variants.
 - Remediation, one line per batch: 2f14924 review fixes D-01 to D-06; e344b69 and 049dec4 Batch 1 routing, tier and target policy; e5c4852 Batch 2 preset membership, regional scope and identities; f7eb0f9 Batch 3 Wiktionary attestation and validator; 0471a05 Batch 4 ID-only upstream audit and rights records; 464e806 freeze-test portability fix; 78fc8ae Batch 5 coverage (C-10) and 0.7.0-draft.
 - Reproduce from a clean checkout at the pushed head:
   - Tests: `uv run python -I -B -m unittest discover -s benchmarks/word_catalog`.
