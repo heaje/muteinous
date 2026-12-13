@@ -33,6 +33,12 @@ OLJ = "original-lexical-judgment"
 ATTESTED = "attested-retained-pending-legal-lineage-decision"
 UNATTESTED = "unattested-original-judgment"
 RETIRED = "retired"
+EDITORIAL_DOMAINS = (
+    "cambridge.org", "collinsdictionary.com", "merriam-webster.com", "oed.com",
+    "oxfordlearnersdictionaries.com", "dictionary.com", "ahdictionary.com",
+    "macmillandictionary.com", "ldoceonline.com", "greensdictofslang.com",
+    "dsae.co.za", "dchp.arts.ubc.ca",
+)
 DATA = Path(__file__).with_name("project_data")
 DEFAULT_CATALOG = DATA / "catalog.json"
 PROVENANCE = DATA / "provenance.json"
@@ -65,6 +71,43 @@ def _disposition(variant: Any, provenance: dict[str, Any]) -> str:
         if profile.source == OLJ or record is None or not record.get("references"):
             return UNATTESTED
     return ATTESTED
+
+
+def _attestation_type(variant: Any, provenance: dict[str, Any]) -> str:
+    sources = provenance["sources"]
+    profile_references = []
+    for profile in variant.profiles:
+        record = sources.get(profile.source)
+        refs = record.get("references", []) if record else []
+        profile_references.append(refs)
+    editorial_each = bool(profile_references) and all(
+        any(any(domain in ref.lower() for domain in EDITORIAL_DOMAINS) for ref in refs)
+        for refs in profile_references
+    )
+    if editorial_each:
+        return "editorial-dictionary"
+    all_refs = [ref.lower() for refs in profile_references for ref in refs]
+    if all_refs and all("wiktionary.org" in ref for ref in all_refs):
+        return "wiktionary-only"
+    return "mixed"
+
+
+def _attestation_type_raw(variant: Any, provenance: dict[str, Any]) -> str:
+    """Same classification for baseline rows represented as raw catalog objects."""
+    sources = provenance["sources"]
+    profile_references = [
+        (sources.get(profile.source) or {}).get("references", [])
+        for profile in variant.profiles
+    ]
+    if profile_references and all(
+        any(any(domain in ref.lower() for domain in EDITORIAL_DOMAINS) for ref in refs)
+        for refs in profile_references
+    ):
+        return "editorial-dictionary"
+    all_refs = [ref.lower() for refs in profile_references for ref in refs]
+    if all_refs and all("wiktionary.org" in ref for ref in all_refs):
+        return "wiktionary-only"
+    return "mixed"
 
 
 def audit_upstream(catalog: ProjectCatalog, lists: dict[str, bytes], baseline_catalog: ProjectCatalog,
@@ -104,6 +147,7 @@ def audit_upstream(catalog: ProjectCatalog, lists: dict[str, bytes], baseline_ca
                 "folded_only": folded_only,
                 "predecessor": pred_kinds,
                 "disposition": _disposition(variant, provenance),
+                "attestation_type": _attestation_type(variant, provenance),
             })
     retired_rows = []
     for entry in baseline_catalog.entries:
@@ -114,13 +158,16 @@ def audit_upstream(catalog: ProjectCatalog, lists: dict[str, bytes], baseline_ca
             exact, folded_only = _overlap(variant.text, indexed)
             if exact or folded_only:
                 retired_rows.append({"id": vid, "exact": exact, "folded_only": folded_only,
-                                     "predecessor": [], "disposition": RETIRED})
+                                     "predecessor": [], "disposition": RETIRED,
+                                     "attestation_type": _attestation_type_raw(variant, provenance)})
     rows.sort(key=lambda row: row["id"])
     retired_rows.sort(key=lambda row: row["id"])
     predecessor_ids = {vid for vid in predecessor if vid in active}
     disposition = {ATTESTED: 0, UNATTESTED: 0}
+    attestation_type = {"editorial-dictionary": 0, "wiktionary-only": 0, "mixed": 0}
     for row in rows:
         disposition[row["disposition"]] += 1
+        attestation_type[row["attestation_type"]] += 1
     return {
         "schema": 1,
         "catalog_version": catalog.version,
@@ -146,6 +193,7 @@ def audit_upstream(catalog: ProjectCatalog, lists: dict[str, bytes], baseline_ca
             "retired_since_baseline_overlap_variants": len(retired_rows),
             "rows": len(rows),
             "disposition": disposition,
+            "attestation_type": attestation_type,
         },
         "review_required": True,
         "rows": rows,

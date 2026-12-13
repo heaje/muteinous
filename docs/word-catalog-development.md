@@ -467,7 +467,7 @@ In total 739 variants moved off `original-lexical-judgment`. Their attestations 
 - e0151/v003 `mongy`.
 - e0216/v003-v006 `sissy boy`, `sissy-boy`, `sissy boys`, `sissy-boys`: compositional, with ordinary-insult readings.
 - Entry e0187 (`twatface`, `twatfaces`): no dictionary attestation of the noun; Wiktionary has only the adjective `twatfaced`.
-- Entry e0248 (`ladygarden` and three forms): a harmless euphemism under A1, and the closed spelling is unattested.
+- Entry e0248 (`ladygarden` and three forms): retired as a harmless euphemism under A1; this was not a spelling-rule retirement.
 
 **E-C04.** `e0063/v001` and `v002` (`kaffir`, `kaffirs`) cited the DSAE index page, which does not contain the headword. They now cite `wiktionary-e0063-kaffir`. `dsae-kaffir` stays in provenance, and no active profile cites it. `e0016/v003` (`what in the hell`), `v006` (`hell yeah`) and `v014` (`holy hell`) now cite `wiktionary-e0016-hell-phrases` instead of `lexical-review-hell`.
 
@@ -654,7 +654,7 @@ Recall losses come from retiring unattested forms and from reclassification. The
 - Benign-only form or route (3 variants): e0277/v005 (roots) and e0012/v003, e0012/v004 (pricked, pricking); Batch 1.
 - Duplicate or merge (1 entry): e0243 (fucknuckle), merged into e0189 as v004 and v005 with entry and variant aliases; Batch 2.
 - No or weak attestation (10 IDs): variants e0015/v012, e0019/v018, e0023/v004, e0114/v003, e0114/v006 and e0151/v003 (Batch 3); variants e0015/v015, e0015/v016 and e0015/v017, which had no attestation and target behaviour identical to e0015/v001 (Batch 2); entry e0187 (twatface; the noun is unattested; Batch 3).
-- Euphemism and unattested (1 entry): e0248 (ladygarden; Batch 3).
+- A1 harmless-euphemism retirement (1 entry): e0248 (ladygarden; Batch 3). The retirement is not based on the orthographic-attestation rule.
 
 Totals: 16 retired variant IDs and 4 retired entry IDs. The 10 variants that leave with their retired entries (e0187/v001-v002, e0217/v001-v002, e0243/v001-v002 and e0248/v001-v004) are not in `retired_variant_ids`. In total 26 variants left the active set.
 
@@ -667,3 +667,31 @@ Totals: 16 retired variant IDs and 4 retired entry IDs. The 10 variants that lea
 - Ofcom 2016 ratings cannot be verified here (HTTP 403).
 - US and CA scope density is sparse (6 and 7 scope-only identities).
 - No admission, qualification or holdout claim is made. The exposed checkpoint in (b) is development evidence only.
+
+## Independent review round 2 remediation
+
+### Batch 6: editorial attestation quality (D1)
+
+On 2026-12-12 the coordinator individually checked Cambridge, Collins, Dictionary.com/American Heritage, Longman and Green's Dictionary of Slang headword pages at low volume. No page content was stored; only source URLs and label words as displayed were recorded. The heuristic extraction is not a substitute for independent review, and reviewers should spot-check the page findings. Scripted reads carry the sites' terms-of-use risk; that remains an open residual rights question. No definitions, quotations, tables or lists were copied.
+
+At `62f7e0a`, 137 strong/severe/slur entries relied on Wiktionary-only attestation. Editorial corroboration was found for 111: 85 with an offensive/vulgar/taboo/derogatory/disparaging label and 26 listed without such a label. The 26 without an editorial listing are e0076, e0079, e0080, e0089, e0125, e0184, e0185, e0186, e0188, e0189, e0192, e0193, e0194, e0201, e0228, e0229, e0230, e0242, e0244, e0245, e0246, e0247, e0257, e0268, e0271 and e0273. Two additional entries, e0232 and e0140, had editorial listings but no sufficiently strong objectionability label; they were also downgraded.
+
+Twenty-eight entries were routed to contextual: e0076 (2 variants flipped), e0079 (3), e0080 (3), e0089 (4), e0125 (0), e0140 (4), e0184 (3), e0185 (2), e0186 (2), e0188 (2), e0189 (5), e0192 (2), e0193 (2), e0194 (2), e0201 (2), e0228 (0), e0229 (0), e0230 (6), e0232 (2), e0242 (4), e0244 (2), e0245 (2), e0246 (2), e0247 (4), e0257 (0), e0268 (0), e0271 (0), e0273 (0). In total 60 variants changed from unconditional to contextual; counts of zero mean all variants were already contextual.
+
+Seven unsupported or sense-mismatched variants were retired: e0043/v004 (`retarding`) and e0097/v002 (`gashed`) because the cited pages do not attest the coarse sense; e0010/v005-v009 (`bastardly`, `bastardised`, `bastardized`, `bastardisation`, `bastardization`) because dictionary entries define the non-coarse “debase” sense. Their IDs are tombstoned and never reused. Reviewed-variant lists were updated.
+
+N-01 is addressed by distinguishing evidence that a form exists from evidence sufficient to support a strong/severe/slur classification; residual dictionary-unlisted entries remain contextual. N-02 and N-05 are addressed by tying citations to exact headwords/forms and retaining the evidence limitations in provenance, rather than treating a generic lemma citation as blanket support. Cambridge references were restored for e0051, e0052 and e0143; e0114/v004 and v007 now carry their own Wiktionary page references.
+
+E-N03's single spelling rule applies to every form: “A form is attested when an editorial or Wiktionary entry exists for its exact surface spelling, or for an orthographic variant (closed/spaced/hyphenated spelling, apostrophe or case variant) of the same lexeme; regular inflections, possessives and elisions are attested through the attested lemma only when the lemma entry lists that inflection pattern; otherwise they must cite lexeme-level support or be retired.” Thus e0198/v001 `asskicking` is attested by the hyphenated/spaced spelling of the same lexeme. e0248 `ladygarden` remains an A1 harmless-euphemism retirement, not a spelling-rule retirement. Green's Dictionary of Slang lists the e0183 shitfuck lexeme as noun, verb and exclamation, supporting `shitfucked`, `shitfucking`, `shitfuckin'` and `shitfuckin’` at lexeme level.
+
+The remaining Wiktionary-only moderate/mild, non-slur entries with no editorial reference are 55: e0018, e0058, e0064, e0065, e0066, e0067, e0069, e0070, e0071, e0072, e0087, e0093, e0094, e0096, e0097, e0098, e0099, e0100, e0101, e0102, e0103, e0104, e0105, e0106, e0107, e0110, e0111, e0112, e0113, e0116, e0155, e0159, e0160, e0161, e0164, e0195, e0196, e0197, e0198, e0199, e0206, e0208, e0209, e0210, e0211, e0212, e0213, e0249, e0250, e0251, e0252, e0253, e0254, e0308 and e0314. These remain a residual for future corroboration; no independent classification is implied.
+
+The upstream-overlap snapshot now records `attestation_type` per row, without changing the existing `disposition`: 236 `editorial-dictionary`, 169 `wiktionary-only` and 3 `mixed` among 408 active rows. Its test checks every type and reconciles the summary counts.
+
+- **C N-01:** resolved by editorial corroboration or contextual routing for the reviewed strong/severe/slur entries; classifications still require independent review.
+- **C N-02:** resolved by exact-form/lemma-level provenance rather than a generic lemma citation.
+- **C N-05:** resolved by recording each supported surface and source limitation in provenance; references do not establish project severity or routing.
+- **E-N03:** resolved by the written spelling/inflection/lexeme rule and form-specific evidence records.
+- **E recommendation:** implemented with per-row attestation types and internally reconciled summary counts.
+
+Disposition table: completed in the final batch.

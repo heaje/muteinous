@@ -4,6 +4,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from urllib.parse import urlparse
 
 from matcher import _normalized, _tokens
 from project_catalog import (
@@ -28,6 +29,51 @@ BATCH5_FORMS = {
 }
 
 DATA = Path(__file__).with_name("project_data") / "catalog.json"
+EDITORIAL_DOMAINS = {
+    "cambridge.org", "collinsdictionary.com", "merriam-webster.com", "oed.com",
+    "oxfordlearnersdictionaries.com", "dictionary.com", "ahdictionary.com",
+    "macmillandictionary.com", "ldoceonline.com", "greensdictofslang.com",
+    "dsae.co.za", "dchp.arts.ubc.ca",
+}
+RESIDUAL_WIKTIONARY_ONLY = {
+    "e0076": "No listed editorial dictionary supplied corroboration; retain contextual pending review.",
+    "e0079": "No listed editorial dictionary supplied corroboration; retain contextual pending review.",
+    "e0080": "No listed editorial dictionary supplied corroboration; retain contextual pending review.",
+    "e0089": "No listed editorial dictionary supplied corroboration; retain contextual pending review.",
+    "e0125": "No listed editorial dictionary supplied corroboration; retain contextual pending review.",
+    "e0184": "No listed editorial dictionary supplied corroboration; retain contextual pending review.",
+    "e0185": "No listed editorial dictionary supplied corroboration; retain contextual pending review.",
+    "e0186": "No listed editorial dictionary supplied corroboration; retain contextual pending review.",
+    "e0188": "No listed editorial dictionary supplied corroboration; retain contextual pending review.",
+    "e0189": "No listed editorial dictionary supplied corroboration; retain contextual pending review.",
+    "e0192": "No listed editorial dictionary supplied corroboration; retain contextual pending review.",
+    "e0193": "No listed editorial dictionary supplied corroboration; retain contextual pending review.",
+    "e0194": "No listed editorial dictionary supplied corroboration; retain contextual pending review.",
+    "e0201": "No listed editorial dictionary supplied corroboration; retain contextual pending review.",
+    "e0228": "No listed editorial dictionary supplied corroboration; retain contextual pending review.",
+    "e0229": "No listed editorial dictionary supplied corroboration; retain contextual pending review.",
+    "e0230": "No listed editorial dictionary supplied corroboration; retain contextual pending review.",
+    "e0242": "No listed editorial dictionary supplied corroboration; retain contextual pending review.",
+    "e0244": "No listed editorial dictionary supplied corroboration; retain contextual pending review.",
+    "e0245": "No listed editorial dictionary supplied corroboration; retain contextual pending review.",
+    "e0246": "No listed editorial dictionary supplied corroboration; retain contextual pending review.",
+    "e0247": "No listed editorial dictionary supplied corroboration; retain contextual pending review.",
+    "e0257": "No listed editorial dictionary supplied corroboration; retain contextual pending review.",
+    "e0268": "No listed editorial dictionary supplied corroboration; retain contextual pending review.",
+    "e0271": "No listed editorial dictionary supplied corroboration; retain contextual pending review.",
+    "e0273": "No listed editorial dictionary supplied corroboration; retain contextual pending review.",
+    "e0279": "Only a non-dictionary secondary article is cited; the entry remains contextual pending editorial lexicographic evidence.",
+}
+RETIRED_BATCH6 = {
+    "e0043/v004", "e0097/v002", "e0010/v005", "e0010/v006",
+    "e0010/v007", "e0010/v008", "e0010/v009",
+}
+DOWNGRADED_BATCH6 = {
+    "e0076", "e0079", "e0080", "e0089", "e0125", "e0140", "e0184",
+    "e0185", "e0186", "e0188", "e0189", "e0192", "e0193", "e0194",
+    "e0201", "e0228", "e0229", "e0230", "e0232", "e0242", "e0244",
+    "e0245", "e0246", "e0247", "e0257", "e0268", "e0271", "e0273",
+}
 
 
 class ProjectCatalogTests(unittest.TestCase):
@@ -893,3 +939,53 @@ class ProjectCatalogTests(unittest.TestCase):
                 hits = core.find(text)
                 self.assertEqual([m.entry_id for m in hits], ["e0183"])
                 self.assertFalse(hits[0].contextual)
+
+    def test_strong_severe_slur_entries_have_editorial_reference_or_documented_contextual_residual(self):
+        sources = json.loads(PROVENANCE.read_bytes())["sources"]
+        residual = {}
+        for entry in self.catalog.entries:
+            profiles = [p for v in entry.variants for p in v.profiles]
+            if not any(p.tier in {"strong", "severe"} or p.category == "slur" for p in profiles):
+                continue
+            has_editorial = any(
+                urlparse(ref).hostname and any(
+                    urlparse(ref).hostname == domain or urlparse(ref).hostname.endswith("." + domain)
+                    for domain in EDITORIAL_DOMAINS
+                )
+                for p in profiles for ref in sources[p.source]["references"]
+            )
+            if has_editorial:
+                self.assertNotIn(entry.id, RESIDUAL_WIKTIONARY_ONLY)
+                continue
+            self.assertTrue(all(p.contextual for p in profiles), entry.id)
+            self.assertIn(entry.id, RESIDUAL_WIKTIONARY_ONLY, entry.id)
+            residual[entry.id] = RESIDUAL_WIKTIONARY_ONLY[entry.id]
+        self.assertEqual(set(residual), set(RESIDUAL_WIKTIONARY_ONLY))
+
+    def test_batch6_retired_variants_are_tombstoned_and_inactive(self):
+        tombstones = set(json.loads(DATA.read_bytes()).get("retired_variant_ids", []))
+        self.assertTrue(RETIRED_BATCH6 <= tombstones)
+        active = {f"{entry.id}/{variant.id}" for entry in self.catalog.entries for variant in entry.variants}
+        self.assertFalse(RETIRED_BATCH6 & active)
+        sources = json.loads(PROVENANCE.read_bytes())["sources"]
+        reviewed = {vid for record in sources.values()
+                    for vid in record.get("reviewed_variant_ids", [])}
+        self.assertFalse(RETIRED_BATCH6 & reviewed)
+
+    def test_batch6_downgraded_entries_have_no_unconditional_variant(self):
+        entries = {entry.id: entry for entry in self.catalog.entries}
+        for entry_id in DOWNGRADED_BATCH6:
+            for variant in entries[entry_id].variants:
+                with self.subTest(entry=entry_id, variant=variant.id):
+                    self.assertTrue(all(profile.contextual for profile in variant.profiles))
+
+    def test_spelling_attestation_rule_has_form_specific_and_lexeme_level_evidence(self):
+        sources = json.loads(PROVENANCE.read_bytes())["sources"]
+        e0198 = next(entry for entry in self.catalog.entries if entry.id == "e0198")
+        asskicking = next(v for v in e0198.variants if v.id == "v001")
+        record = sources[asskicking.profiles[0].source]
+        self.assertTrue(any("ass_kicking" in ref or "ass-kicking" in ref for ref in record["references"]))
+        self.assertIn("orthographic variant", record["notes"])
+        shitfuck = next(entry for entry in self.catalog.entries if entry.id == "e0183")
+        record = sources[shitfuck.variants[0].profiles[0].source]
+        self.assertIn("noun, verb and exclamation", record["notes"])

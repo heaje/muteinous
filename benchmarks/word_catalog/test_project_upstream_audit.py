@@ -98,6 +98,8 @@ class UpstreamAuditFixtureTests(unittest.TestCase):
         self.assertEqual(report["lists"][sorted(LISTS)[2]]["normalized_forms"], 1)
         self.assertEqual(report["baseline"], {"git_blob": BASELINE_BLOB, "commit": BASELINE_COMMIT})
         self.assertEqual(report["summary"]["rows"], len(report["rows"]))
+        self.assertEqual(sum(report["summary"]["attestation_type"].values()), len(report["rows"]))
+        self.assertTrue(all(row["attestation_type"] == "mixed" for row in report["rows"]))
         serialized = json.dumps(report, ensure_ascii=False)
         for text in ("blorf", "plonk", "plink", "zorbq", "quiet", "unrelated", "gorby"):
             self.assertNotIn(text, serialized)
@@ -123,13 +125,19 @@ class UpstreamSnapshotTests(unittest.TestCase):
         self.assertEqual(summary["disposition"][UNATTESTED], 0)
         self.assertEqual(summary["disposition"][ATTESTED], len(data["rows"]))
         self.assertEqual(summary["rows"], len(data["rows"]))
+        valid_attestations = {"editorial-dictionary", "wiktionary-only", "mixed"}
+        self.assertEqual(set(summary["attestation_type"]), valid_attestations)
+        self.assertEqual(sum(summary["attestation_type"].values()), len(data["rows"]))
         self.assertEqual(summary["retired_since_baseline_overlap_variants"], len(data["retired_rows"]))
         self.assertEqual(summary["exact_overlap_variants"] + summary["folded_only_variants"],
                          summary["public_overlap_variants"])
         self.assertGreaterEqual(summary["union_variants"], summary["public_overlap_variants"])
         for row in data["rows"]:
             self.assertEqual(row["disposition"], ATTESTED, row["id"])
+            self.assertIn(row["attestation_type"], valid_attestations, row["id"])
             self.assertTrue(row["exact"] or row["folded_only"] or row["predecessor"], row["id"])
+        for row in data["retired_rows"]:
+            self.assertIn(row["attestation_type"], valid_attestations, row["id"])
         raw = SNAPSHOT.read_bytes().decode("utf-8")
         self.assertIn("\n", raw)
         self.assertNotIn("\r", raw)

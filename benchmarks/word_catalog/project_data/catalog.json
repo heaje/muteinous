@@ -2194,106 +2194,6 @@
               "source": "wiktionary-e0010-bastard"
             }
           ]
-        },
-        {
-          "id": "v005",
-          "text": "bastardly",
-          "strategy": "whole",
-          "target_token": null,
-          "profiles": [
-            {
-              "scope": "core",
-              "presets": [
-                "moderate",
-                "strict"
-              ],
-              "tier": "moderate",
-              "category": "profanity",
-              "contextual": true,
-              "exclusions": [],
-              "source": "wiktionary-e0010-bastard"
-            }
-          ]
-        },
-        {
-          "id": "v006",
-          "text": "bastardised",
-          "strategy": "whole",
-          "target_token": null,
-          "profiles": [
-            {
-              "scope": "core",
-              "presets": [
-                "moderate",
-                "strict"
-              ],
-              "tier": "moderate",
-              "category": "profanity",
-              "contextual": true,
-              "exclusions": [],
-              "source": "wiktionary-e0010-bastard"
-            }
-          ]
-        },
-        {
-          "id": "v007",
-          "text": "bastardized",
-          "strategy": "whole",
-          "target_token": null,
-          "profiles": [
-            {
-              "scope": "core",
-              "presets": [
-                "moderate",
-                "strict"
-              ],
-              "tier": "moderate",
-              "category": "profanity",
-              "contextual": true,
-              "exclusions": [],
-              "source": "wiktionary-e0010-bastard"
-            }
-          ]
-        },
-        {
-          "id": "v008",
-          "text": "bastardisation",
-          "strategy": "whole",
-          "target_token": null,
-          "profiles": [
-            {
-              "scope": "core",
-              "presets": [
-                "moderate",
-                "strict"
-              ],
-              "tier": "moderate",
-              "category": "profanity",
-              "contextual": true,
-              "exclusions": [],
-              "source": "wiktionary-e0010-bastard"
-            }
-          ]
-        },
-        {
-          "id": "v009",
-          "text": "bastardization",
-          "strategy": "whole",
-          "target_token": null,
-          "profiles": [
-            {
-              "scope": "core",
-              "presets": [
-                "moderate",
-                "strict"
-              ],
-              "tier": "moderate",
-              "category": "profanity",
-              "contextual": true,
-              "exclusions": [],
-              "source": "wiktionary-e0010-bastard"
-            }
-          ]
         }
       ]
     },
@@ -6706,27 +6606,6 @@
               "source": "lexical-review-retard"
             }
           ]
-        },
-        {
-          "id": "v004",
-          "text": "retarding",
-          "strategy": "whole",
-          "target_token": null,
-          "profiles": [
-            {
-              "scope": "core",
-              "presets": [
-                "light",
-                "moderate",
-                "strict"
-              ],
-              "tier": "strong",
-              "category": "slur",
-              "contextual": true,
-              "exclusions": [],
-              "source": "wiktionary-e0043-retard"
-            }
-          ]
         }
       ]
     },
@@ -10065,7 +9944,7 @@
               ],
               "tier": "strong",
               "category": "profanity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0076-fuckstick"
             }
@@ -10086,7 +9965,7 @@
               ],
               "tier": "strong",
               "category": "profanity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0076-fuckstick"
             }
@@ -10248,7 +10127,7 @@
               ],
               "tier": "strong",
               "category": "profanity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0079-shitbag"
             }
@@ -10269,7 +10148,7 @@
               ],
               "tier": "strong",
               "category": "profanity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0079-shitbag"
             }
@@ -10290,7 +10169,7 @@
               ],
               "tier": "strong",
               "category": "profanity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0079-shitbag"
             }
@@ -10316,7 +10195,7 @@
               ],
               "tier": "strong",
               "category": "profanity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0080-shitstain"
             }
@@ -10337,7 +10216,7 @@
               ],
               "tier": "strong",
               "category": "profanity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0080-shitstain"
             }
@@ -10358,7 +10237,7 @@
               ],
               "tier": "strong",
               "category": "profanity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0080-shitstain"
             }
@@ -10905,7 +10784,7 @@
               ],
               "tier": "severe",
               "category": "profanity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0089-cuntbag"
             }
@@ -10926,7 +10805,7 @@
               ],
               "tier": "severe",
               "category": "profanity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0089-cuntbag"
             }
@@ -10947,7 +10826,7 @@
               ],
               "tier": "severe",
               "category": "profanity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0089-cuntbag"
             }
@@ -10968,7 +10847,7 @@
               ],
               "tier": "severe",
               "category": "profanity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0089-cuntbag"
             }
@@ -11489,26 +11368,6 @@
         {
           "id": "v001",
           "text": "gash",
-          "strategy": "whole",
-          "target_token": null,
-          "profiles": [
-            {
-              "scope": "core",
-              "presets": [
-                "moderate",
-                "strict"
-              ],
-              "tier": "moderate",
-              "category": "sexual-anatomical",
-              "contextual": true,
-              "exclusions": [],
-              "source": "wiktionary-e0097-gash"
-            }
-          ]
-        },
-        {
-          "id": "v002",
-          "text": "gashed",
           "strategy": "whole",
           "target_token": null,
           "profiles": [
@@ -14348,7 +14207,7 @@
               ],
               "tier": "severe",
               "category": "slur",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0140-porch-monkey"
             }
@@ -14369,7 +14228,7 @@
               ],
               "tier": "severe",
               "category": "slur",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0140-porch-monkey"
             }
@@ -14390,7 +14249,7 @@
               ],
               "tier": "severe",
               "category": "slur",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0140-porch-monkey"
             }
@@ -14411,7 +14270,7 @@
               ],
               "tier": "severe",
               "category": "slur",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0140-porch-monkey"
             }
@@ -18272,7 +18131,7 @@
               ],
               "tier": "strong",
               "category": "profanity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0184-dickface"
             }
@@ -18293,7 +18152,7 @@
               ],
               "tier": "strong",
               "category": "profanity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0184-dickface"
             }
@@ -18314,7 +18173,7 @@
               ],
               "tier": "strong",
               "category": "profanity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0184-dickface"
             }
@@ -18340,7 +18199,7 @@
               ],
               "tier": "strong",
               "category": "profanity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0185-dickbrain"
             }
@@ -18361,7 +18220,7 @@
               ],
               "tier": "strong",
               "category": "profanity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0185-dickbrain"
             }
@@ -18387,7 +18246,7 @@
               ],
               "tier": "strong",
               "category": "profanity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0186-prickhead"
             }
@@ -18408,7 +18267,7 @@
               ],
               "tier": "strong",
               "category": "profanity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0186-prickhead"
             }
@@ -18434,7 +18293,7 @@
               ],
               "tier": "strong",
               "category": "profanity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0188-fucknugget"
             }
@@ -18455,7 +18314,7 @@
               ],
               "tier": "strong",
               "category": "profanity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0188-fucknugget"
             }
@@ -18481,7 +18340,7 @@
               ],
               "tier": "strong",
               "category": "profanity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0189-fuckknuckle"
             }
@@ -18502,7 +18361,7 @@
               ],
               "tier": "strong",
               "category": "profanity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0189-fuckknuckle"
             }
@@ -18523,7 +18382,7 @@
               ],
               "tier": "strong",
               "category": "profanity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0189-fuckknuckle"
             }
@@ -18544,7 +18403,7 @@
               ],
               "tier": "strong",
               "category": "profanity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0189-fuckknuckle"
             }
@@ -18565,7 +18424,7 @@
               ],
               "tier": "strong",
               "category": "profanity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0189-fuckknuckle"
             }
@@ -18748,7 +18607,7 @@
               ],
               "tier": "strong",
               "category": "profanity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0192-cockhead"
             }
@@ -18769,7 +18628,7 @@
               ],
               "tier": "strong",
               "category": "profanity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0192-cockhead"
             }
@@ -18795,7 +18654,7 @@
               ],
               "tier": "strong",
               "category": "profanity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0193-shitbrain"
             }
@@ -18816,7 +18675,7 @@
               ],
               "tier": "strong",
               "category": "profanity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0193-shitbrain"
             }
@@ -18842,7 +18701,7 @@
               ],
               "tier": "strong",
               "category": "profanity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0194-shitgibbon"
             }
@@ -18863,7 +18722,7 @@
               ],
               "tier": "strong",
               "category": "profanity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0194-shitgibbon"
             }
@@ -19282,7 +19141,7 @@
               ],
               "tier": "severe",
               "category": "profanity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0201-fuckpig"
             }
@@ -19303,7 +19162,7 @@
               ],
               "tier": "severe",
               "category": "profanity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0201-fuckpig"
             }
@@ -21044,7 +20903,7 @@
               ],
               "tier": "severe",
               "category": "slur",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0230-curry-muncher"
             }
@@ -21065,7 +20924,7 @@
               ],
               "tier": "severe",
               "category": "slur",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0230-curry-muncher"
             }
@@ -21086,7 +20945,7 @@
               ],
               "tier": "severe",
               "category": "slur",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0230-curry-muncher"
             }
@@ -21107,7 +20966,7 @@
               ],
               "tier": "severe",
               "category": "slur",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0230-curry-muncher"
             }
@@ -21128,7 +20987,7 @@
               ],
               "tier": "severe",
               "category": "slur",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0230-curry-muncher"
             }
@@ -21149,7 +21008,7 @@
               ],
               "tier": "severe",
               "category": "slur",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0230-curry-muncher"
             }
@@ -21222,7 +21081,7 @@
               ],
               "tier": "severe",
               "category": "slur",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0232-nig-nog"
             }
@@ -21243,7 +21102,7 @@
               ],
               "tier": "severe",
               "category": "slur",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0232-nig-nog"
             }
@@ -21901,7 +21760,7 @@
                 "moderate",
                 "strict"
               ],
-              "contextual": false,
+              "contextual": true,
               "source": "wiktionary-e0242-bollockhead",
               "exclusions": []
             }
@@ -21922,7 +21781,7 @@
                 "moderate",
                 "strict"
               ],
-              "contextual": false,
+              "contextual": true,
               "source": "wiktionary-e0242-bollockhead",
               "exclusions": []
             }
@@ -21942,7 +21801,7 @@
                 "moderate",
                 "strict"
               ],
-              "contextual": false,
+              "contextual": true,
               "source": "wiktionary-e0242-bollockhead",
               "exclusions": []
             }
@@ -21963,7 +21822,7 @@
                 "moderate",
                 "strict"
               ],
-              "contextual": false,
+              "contextual": true,
               "source": "wiktionary-e0242-bollockhead",
               "exclusions": []
             }
@@ -21990,7 +21849,7 @@
                 "moderate",
                 "strict"
               ],
-              "contextual": false,
+              "contextual": true,
               "source": "wiktionary-e0244-cockknocker",
               "exclusions": []
             }
@@ -22011,7 +21870,7 @@
                 "moderate",
                 "strict"
               ],
-              "contextual": false,
+              "contextual": true,
               "source": "wiktionary-e0244-cockknocker",
               "exclusions": []
             }
@@ -22037,7 +21896,7 @@
                 "moderate",
                 "strict"
               ],
-              "contextual": false,
+              "contextual": true,
               "source": "wiktionary-e0245-shitweasel",
               "exclusions": []
             }
@@ -22058,7 +21917,7 @@
                 "moderate",
                 "strict"
               ],
-              "contextual": false,
+              "contextual": true,
               "source": "wiktionary-e0245-shitweasel",
               "exclusions": []
             }
@@ -22084,7 +21943,7 @@
                 "moderate",
                 "strict"
               ],
-              "contextual": false,
+              "contextual": true,
               "source": "wiktionary-e0246-twatwaffle",
               "exclusions": []
             }
@@ -22105,7 +21964,7 @@
                 "moderate",
                 "strict"
               ],
-              "contextual": false,
+              "contextual": true,
               "source": "wiktionary-e0246-twatwaffle",
               "exclusions": []
             }
@@ -22131,7 +21990,7 @@
                 "moderate",
                 "strict"
               ],
-              "contextual": false,
+              "contextual": true,
               "source": "wiktionary-e0247-cuntbucket",
               "exclusions": []
             }
@@ -22152,7 +22011,7 @@
                 "moderate",
                 "strict"
               ],
-              "contextual": false,
+              "contextual": true,
               "source": "wiktionary-e0247-cuntbucket",
               "exclusions": []
             }
@@ -22172,7 +22031,7 @@
                 "moderate",
                 "strict"
               ],
-              "contextual": false,
+              "contextual": true,
               "source": "wiktionary-e0247-cuntbucket",
               "exclusions": []
             }
@@ -22193,7 +22052,7 @@
                 "moderate",
                 "strict"
               ],
-              "contextual": false,
+              "contextual": true,
               "source": "wiktionary-e0247-cuntbucket",
               "exclusions": []
             }
@@ -26814,6 +26673,11 @@
   "retired_variant_ids": [
     "e0001/v021",
     "e0001/v022",
+    "e0010/v005",
+    "e0010/v006",
+    "e0010/v007",
+    "e0010/v008",
+    "e0010/v009",
     "e0012/v003",
     "e0012/v004",
     "e0015/v012",
@@ -26824,6 +26688,8 @@
     "e0015/v017",
     "e0019/v018",
     "e0023/v004",
+    "e0043/v004",
+    "e0097/v002",
     "e0114/v003",
     "e0114/v006",
     "e0151/v003",
