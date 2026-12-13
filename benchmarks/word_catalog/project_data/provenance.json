@@ -3044,16 +3044,15 @@
       "references": [
         "https://en.wiktionary.org/wiki/Jesus_wept",
         "https://en.wiktionary.org/wiki/sweet_Jesus",
-        "https://www.oed.com/dictionary/sweet-jesus_int"
+        "https://www.oed.com/dictionary/sweet-jesus_int",
+        "https://www.catholicculture.org/culture/library/dictionary/index.cfm?id=34997"
       ],
       "rights_status": "reference-only-no-import",
-      "notes": "D1 review 2026-12-12 (independent attestation): headword/form existence and usage labels checked on the listed Wiktionary entries (user-edited secondary source; weaker than an editorial dictionary; CC BY-SA, no definitions, quotations, labels tables or lists copied). Ordinary inflections, possessives and clipped forms of the attested lemma are inferred from the lemma entry and not individually listed. Tier, category, contextual routing and targets remain project judgments. Independent review should corroborate with an editorial dictionary where possible.",
+      "notes": "D1 review 2026-12-12: Wiktionary entries attest the exact forms sweet Jesus and Jesus wept, but do not attest holy mother of God or its hyphenated spelling. Catholic Culture's Catholic Dictionary entry supports only the component religious title Mother of God; it does not attest the full phrase holy mother of God or a coarse exclamation. Evidence for the full form as an objectionable exclamation and for the hyphenated spelling remains unresolved. These references do not establish catalog inclusion; reviewed-ID membership alone is not attestation. No definitions, quotations, labels tables or lists copied. Classification and routing remain project judgments.",
       "reviewed_variant_ids": [
         "e0114/v001",
         "e0114/v002",
-        "e0114/v004",
-        "e0114/v005",
-        "e0114/v007"
+        "e0114/v005"
       ]
     },
     "wiktionary-e0115-holy-shit": {
