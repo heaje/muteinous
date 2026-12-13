@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from matcher import _normalized, _tokens
 from project_catalog import (
     REGIONS, Profile, ProjectCatalog, ProjectEntry, ResearchMatcher, Variant,
     effective_regions, load_project_catalog,
@@ -578,13 +579,15 @@ class ProjectCatalogTests(unittest.TestCase):
         core = ResearchMatcher(self.catalog, frozenset(), "strict")
         uk = ResearchMatcher(self.catalog, frozenset({"uk-ie"}), "strict")
         for word in ("cockup", "cockups", "cock-up", "cock-ups", "cock up"):
-            self.assertTrue(all(m.contextual for m in core.find(word)))
-            self.assertTrue(any(m.entry_id == "e0191" for m in core.find(word)))
-        for preset in ("light", "moderate", "strict"):
+            self.assertFalse(any(m.entry_id == "e0191" for m in core.find(word)))
+            self.assertTrue(all(m.contextual for m in uk.find(word)))
+            self.assertTrue(any(m.entry_id == "e0191" for m in uk.find(word)))
+        for preset in ("moderate", "strict"):
             m = ResearchMatcher(self.catalog, frozenset({"uk-ie"}), preset)
             hit = m.find("minge")[0]
             self.assertTrue(hit.contextual)
             self.assertEqual({p.tier for p in hit.profiles}, {"moderate"})
+        self.assertFalse(ResearchMatcher(self.catalog, frozenset({"uk-ie"}), "light").find("minge"))
         for matcher, text, expected in (
             (core, "piss off", "piss"), (core, "pissed-off", "pissed"),
             (core, "fuck off", "fuck"), (core, "fucking off", "fucking"),
@@ -738,3 +741,101 @@ class ProjectCatalogTests(unittest.TestCase):
         self.assertEqual(len(shorter), 1)
         self.assertTrue(shorter[0].conflict)
         self.assertTrue(shorter[0].contextual)
+
+    def test_preset_membership_follows_documented_rule_or_listed_exception(self):
+        # Evaluation hypothesis (docs/word-catalog-evaluation-protocol-detail.md): Light holds
+        # strong and severe items plus slurs; Moderate adds moderate items; Strict adds mild
+        # items and deity exclamations.
+        exceptions = {
+            "e0020": (("moderate", "strict"), "moderate deity expletive kept in Moderate and Strict"),
+            "e0162": (("strict",), "moderate contextual regional anatomical sense; Strict only"),
+            "e0284": (("moderate", "strict"), "moderate slur with ubiquitous benign senses"),
+            "e0292": (("moderate", "strict"), "moderate regional slur; group exception"),
+            "e0298": (("moderate", "strict"), "mild regional contempt term; group exception"),
+            "e0302": (("strict",), "moderate contextual regional anatomical sense; Strict only"),
+        }
+
+        def rule(profile):
+            if profile.tier in ("strong", "severe") or profile.category == "slur":
+                return {"light", "moderate", "strict"}
+            if profile.tier == "moderate":
+                return {"strict"} if profile.category == "deity" else {"moderate", "strict"}
+            return {"strict"}
+
+        used = set()
+        for entry in self.catalog.entries:
+            for variant in entry.variants:
+                for profile in variant.profiles:
+                    if entry.id in exceptions:
+                        used.add(entry.id)
+                        expected = set(exceptions[entry.id][0])
+                    else:
+                        expected = rule(profile)
+                    with self.subTest(variant=f"{entry.id}/{variant.id}", scope=profile.scope):
+                        self.assertEqual(set(profile.presets), expected)
+        self.assertEqual(used, set(exceptions))
+
+    def test_no_regional_profile_duplicates_core(self):
+        for entry in self.catalog.entries:
+            for variant in entry.variants:
+                core = [p for p in variant.profiles if p.scope == "core"]
+                for profile in variant.profiles:
+                    if profile.scope == "core" or not core:
+                        continue
+                    base = core[0]
+                    with self.subTest(variant=f"{entry.id}/{variant.id}", scope=profile.scope):
+                        self.assertFalse(
+                            profile.presets == base.presets and profile.tier == base.tier
+                            and profile.category == base.category
+                            and profile.contextual == base.contextual
+                            and profile.exclusions == base.exclusions
+                        )
+
+    def test_regional_rescope_moves_identities_out_of_core(self):
+        core = ResearchMatcher(self.catalog, frozenset(), "strict")
+        uk = ResearchMatcher(self.catalog, frozenset({"uk-ie"}), "strict")
+        for text, eid in (("bollockhead", "e0242"), ("knob-end", "e0250"), ("cock-up", "e0191")):
+            with self.subTest(text=text):
+                self.assertNotIn(eid, {m.entry_id for m in core.find(text)})
+                self.assertIn(eid, {m.entry_id for m in uk.find(text)})
+
+    def test_retired_entries_and_variants_are_tombstoned(self):
+        retired_entries = set(json.loads(DATA.read_text(encoding="utf-8"))["retired_entry_ids"])
+        self.assertTrue({"e0217", "e0243"} <= retired_entries)
+        self.assertFalse({"e0217", "e0243"} & {e.id for e in self.catalog.entries})
+        retired_variants = {"e0015/v015", "e0015/v016", "e0015/v017"}
+        self.assertTrue(retired_variants <= self.catalog.retired_variant_ids)
+        active = {f"{e.id}/{v.id}" for e in self.catalog.entries for v in e.variants}
+        self.assertFalse(retired_variants & active)
+        core = ResearchMatcher(self.catalog, frozenset(), "strict")
+        self.assertFalse(core.find("fruitcake"))
+        self.assertFalse(any(m.variant_id == "v015" and m.entry_id == "e0015"
+                             for m in core.find("damn fine")))
+
+    def test_identity_merge_aliases_resolve_to_merged_entry(self):
+        enabled = ResearchMatcher(self.catalog, frozenset(), None, {"e0243": True})
+        strict = ResearchMatcher(self.catalog, REGIONS, "strict")
+        disabled = ResearchMatcher(self.catalog, REGIONS, "strict", {"e0243": False})
+        for text in ("fucknuckle", "fucknuckles"):
+            with self.subTest(text=text):
+                self.assertEqual({m.entry_id for m in enabled.find(text)}, {"e0189"})
+                self.assertEqual({m.entry_id for m in strict.find(text)}, {"e0189"})
+                self.assertFalse(disabled.find(text))
+        self.assertFalse(disabled.find("fuckknuckle"))
+
+    def test_no_stale_exclusions(self):
+        def words(text):
+            return [t[0] for t in _tokens(_normalized(text)[0])]
+
+        for entry in self.catalog.entries:
+            for variant in entry.variants:
+                own = words(variant.text)
+                for profile in variant.profiles:
+                    for exclusion in profile.exclusions:
+                        other = words(exclusion)
+                        if variant.strategy == "stem":
+                            shared = any(t == own[0] or t.startswith(own[0]) for t in other)
+                        else:
+                            shared = bool(set(other) & set(own))
+                        with self.subTest(variant=f"{entry.id}/{variant.id}", exclusion=exclusion):
+                            self.assertTrue(shared)

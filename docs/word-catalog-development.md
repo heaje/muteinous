@@ -401,3 +401,48 @@ Applied to the changed groups:
 **Limits.**
 
 - Not independently verified: the contextual routing of the spaced hand job/rim job/ball sack forms rests on a compositional-reading judgment, not dictionary evidence.
+
+### Batch 2: severity, preset membership, regional scope and identities
+
+Counts below are catalog variants unless stated otherwise.
+
+#### Severity and Light membership (C-05)
+
+The provisional rule under test, from [the evaluation protocol detail](word-catalog-evaluation-protocol-detail.md), is that Light includes strong and severe items plus slurs; Moderate adds moderate items; and Strict adds mild items and deity exclamations. It is an evaluation hypothesis, not a decided policy. Catalog tiers are project classifications over five regions on a four-level scale. They are never mapped mechanically from a single audience study.
+
+Audience evidence, as recorded by the review: the provenance records an Ofcom 2021 UK audience "moderate" rating for minge (`lexical-review-minge-uk`). That rating was not re-verified in this batch; its reuse terms are to be verified in Batch 4. The review's reading of the Ofcom 2016 UK-audience three-level scale rated goddam mild and bastard, prick and knob strong. Those 2016 ratings are not recorded in `provenance.json`, and the Ofcom guide could not be retrieved in this batch, so they are unverified inputs to be re-checked in Batch 4.
+
+Decisions:
+
+- goddamn (e0020, all ten variants) moves from strong to moderate and loses Light. It is a religious expletive, and dictionary labels describe it as informal or offensive rather than taboo. This removes the only strong deity category that contradicted the rule.
+- minge (e0163, `minge` and `minges`) keeps moderate and loses Light.
+- bastard (e0010), prick (e0012) and knob (e0159) stay moderate in Moderate and Strict. Each has frequent neutral senses (illegitimate child; puncture; door handle) and is routed contextually. The UK-only strong rating recorded for these forms is an unresolved regional disagreement. A UK/IE-scoped reclassification is not applied: a regional profile stacked on a core profile would give two active profiles with different tiers in UK configurations.
+- Named exceptions to the rule, each with its reason in the contract test: e0020 (moderate deity expletive kept in Moderate and Strict); e0284, e0292 and e0298 (moderate slurs with ubiquitous benign senses or a mild regional contempt term; Moderate and Strict only); e0162 and e0302 (moderate, contextual regional anatomical senses; Strict only).
+
+This needs independent linguistic re-review. The tiers and presets above are project classifications, not independent linguistic findings.
+
+#### Ordinary-insult retirement (C-06)
+
+fruitcake (e0217, `fruitcake` and `fruitcakes`) is retired as a whole entry, with no alias. Its dictionary evidence describes an informal term for an eccentric person, not an offensive one. The exposed label `t1-test-194` (fruitcake, expected Light) and its T2 form stay historical labels under review and are not changed here.
+
+Other contextual terms with a plausible ordinary-insult reading (tramp, greaser, hermaphrodite, peasouper, limey, bender, fairy, pansy, spade) are not retired in this batch. They remain contextual and are subject to the Batch 3 lexical review.
+
+#### Regional scope and duplicate profiles (C-08)
+
+- Thirteen regional profiles that were identical to their variant's core profile (presets, tier, category, contextual and exclusions) were removed: e0051 (four variants, US), e0052 (seven variants, US) and e0143 (two variants, US). Each core profile and its source are kept. No other scope was affected.
+- Three entries were rescoped from core to uk-ie: e0191 (cock-up family, five variants; Cambridge labels the sense as UK slang), e0242 (bollockhead, four variants) and e0250 (knob-end, five variants). Their siblings bollock and knobhead are UK/IE. Individual enabling stays available under F1b. An AU/NZ extension needs independent evidence.
+- Tests that exercised these forms now use a UK/IE matcher, and a contract test asserts that no regional profile equals its variant's core profile.
+
+#### Identity inflation and stale exclusions (C-09)
+
+- Merge: e0243 (`fucknuckle`, `fucknuckles`) is merged into e0189 as v004 and v005. The profile is identical to e0189/v001. e0243 is retired with entry alias `e0243` to `e0189` and variant aliases `e0243/v001` to `e0189/v004` and `e0243/v002` to `e0189/v005`. Enabling or disabling `e0243` enables or disables the merged forms.
+- Retirement: e0015/v015 (`damn fine`), v016 (`damn near`) and v017 (`damn cold`) are retired. They have no attestation, and their target behaviour is the same as e0015/v001 (`damn`).
+- Stale exclusions: an exclusion is stale when none of its tokens shares a token with the variant (for stem variants, none starts with the stem). 158 stale profile-exclusion pairs were removed from active profiles, across 42 variants. Matcher output was compared before and after on 1,783 corpus texts in eight configurations, with no differences. In HEAD, 167 pairs were stale in total: the 158 above, six that left with the duplicate US profiles, and three that left with the retired fruitcake entry.
+- Nonce compounds: e0188, e0189, e0194, e0201, e0244, e0245, e0246 and e0247 are retained for now. The coordinator verified that Wiktionary has entries for each spelling (fuckknuckle, fucknuckle, fuck-knuckle, fucknugget, cockknocker/cock-knocker, shitweasel, twatwaffle, cuntbucket, shitgibbon, fuckpig). That is weaker, secondary-source attestation. Individual attestation is completed in Batch 3, where any form not independently attested is retired.
+
+**Disposition.**
+
+- C-05 confirmed: goddamn and minge changed; the bastard, prick and knob disagreement is documented, not resolved.
+- C-06 confirmed: fruitcake retired.
+- C-08 confirmed: duplicate regional profiles removed and three entries rescoped.
+- C-09 confirmed: merge, retirement and stale exclusions; nonce compounds retained pending Batch 3.
