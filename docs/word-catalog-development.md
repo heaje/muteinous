@@ -594,3 +594,76 @@ The US (six scope-only identities) and CA (seven) cells remain sparse. This batc
 **Disposition.**
 
 - C-10 confirmed in part. Twelve new identities and four inflections are accepted with individual attestation. The other candidates are rejected with the reasons above. The sparse US and CA regional cells remain a limitation.
+
+### Disposition table and verification
+
+No reviewer finding was rejected outright. Two findings were partly not adopted, with the evidence below: C-05 (bastard, prick and knob are not reclassified to strong) and C-09 (the nonce compounds are retained as Wiktionary-attested, not retired). Independent re-review of the remediated head is required before any gate claim.
+
+**(a) Disposition table.** Fix commits are on `research/92-project-catalog-qualification`.
+
+| Finding | Confirmed or rejected | Fix commit(s) | Remaining |
+| --- | --- | --- | --- |
+| D-01 to D-06 | Confirmed | 2f14924; D-05 runbook command in 0471a05; README discovery line in 78fc8ae; D-02 routing re-verified by the all-variants probe in e344b69 and 049dec4 | None known. The probe reports 0 of 445 declared-unconditional forms demoted at 78fc8ae. |
+| C-01 | Confirmed | e344b69, 049dec4 | Spaced hand job, rim job and ball sack routing rests on a compositional-reading judgment, not dictionary evidence. |
+| C-02 | Confirmed | e344b69, 049dec4 (specific-phrase rule; tier and category alignment) | None known. |
+| C-03 | Confirmed | e344b69 (one written target-token policy, R1 to R4, with contract tests) | None known beyond the policy's own judgment-based application. |
+| C-04 | Confirmed | f7eb0f9 (739 variants moved off original-lexical-judgment; 10 variants and 2 entries retired) | Wiktionary attestation is weaker than an editorial dictionary; independent reviewers should corroborate. |
+| C-05 | Partly confirmed: goddamn and minge changed; bastard, prick and knob kept moderate in Moderate and Strict, with the rationale recorded, so the reviewer's strong rating is partly not adopted | e5c4852 | Independent linguistic re-review. The 2016 Ofcom ratings remain unverified here (guide returns 403). |
+| C-06 | Confirmed (fruitcake retired) | e5c4852 | Other contextual terms with ordinary-insult readings remain contextual and under review. |
+| C-07 | Confirmed (fuck off family tier alignment) | e344b69 | None known. |
+| C-08 | Confirmed (duplicate regional profiles removed; three entries rescoped) | e5c4852 | An AU/NZ extension of the rescoped forms needs independent evidence. |
+| C-09 | Confirmed in part: merge, retirement and stale-exclusion removal done; nonce compounds retained as Wiktionary-attested rather than retired. The alternative was not taken, because Wiktionary has entries for each spelling | e5c4852; retention in the Batch 2 and Batch 3 sections | A maintainer may still prefer retirement; the attestation is secondary-source. |
+| C-10 | Confirmed in part: 12 identities and 4 inflections added with attestation; other candidates rejected with reasons | 78fc8ae | Sparse US and CA cells (6 and 7 scope-only identities). |
+| E-C01 | Confirmed | f7eb0f9 | The 31 listed IDs were checked in this repository: 30 now cite a Wiktionary-based record. e0015/v012 is retired, so the coordinator's "none retired" should read "one retired". The 125-ID part was not in the repository inputs and is not verified here. |
+| E-C02 | Confirmed | 0471a05 (folded comparison, ID-only upstream tool, committed snapshot); 78fc8ae (snapshot refresh) | Dispositions are attestation states, not a legal decision. |
+| E-C03 | OPEN | Recorded in 0471a05 | Maintainer and legal decision. No decision has been made. |
+| E-C04 | Confirmed | f7eb0f9 | Those forms are attested through Wiktionary records. |
+| E-C05 | Confirmed | f7eb0f9 (validator for reviewed-variant citations); 0471a05 (unused-key validator, six unused keys deleted, dead links) | None known. |
+| E-C06 | Confirmed | 0471a05 | Coordinator-verified through the GitHub API. The Hushpatch repository is not in this clone, so the commit facts are not re-verified in this repository. |
+| E-C07 | Confirmed | 0471a05 | Development control only; non-US rights not assessed. |
+| E-C08 | Confirmed for individual rating facts | 0471a05 | The 2016 ratings remain unverified here. |
+| CI: freeze test portability | Confirmed | 464e806 | None known. |
+
+The widened discovery (D-05) exposed a Windows-only portability defect in the legacy `test_freeze` refusal test, which patched an unresolved repository root. The earlier checkpoint heads failed required CI for that reason alone. The fix is in 464e806.
+
+**(b) Measured exposed-development checkpoint.** Catalog `0.7.0-draft` against the 2f14924 baseline (`0.6.18-draft`). These figures are recorded from the coordinator's regression run over the 2,012 exposed rows and the gap audit. They are exposed development evidence only, never a formal TEST, and they make no qualification claim. They were not recomputed in this batch.
+
+- G2 recall, baseline to checkpoint: severe 40/46 to 40/46; strong 93/123 to 94/123; moderate 84/114 to 82/114; mild 44/80 to 41/80; slur 100/132 to 99/132 (all still fail); deity 21/35 to 19/35 (insufficient).
+- G3: unconditional hits remain 0 on both sources. Original all-candidate synthetic sentences 14/3337 to 13/3337 (fail); words 1 to 0; public-domain 1/5071 unchanged.
+- G4 exact: 181/261 (fail) to 183/257 (pass at its threshold). The denominator counts rows with covered base matches, so retired and recontextualised forms moved 4 rows out. Within one: 259/261 to 255/257 (pass).
+- G5: 264/316 to 262/316 (fail).
+- G6 recall: 43/50 to 43/50 (fail). Precision: 43/47 to 43/50 (pass). False positives rose from 4 to 7, from deliberate contextual routing of bare kike, spic and paki rows that historical T4 labels expect to be unconditional, and from other contextualised forms.
+- T5 historical primary target: 50/69 to 44/69. Deity carriers now keep only the divine name audible. That is a deliberate policy change, and the historical whole-phrase labels do not share it. Target conflicts: 62 occurrences in 49 rows to 26 occurrences in 21 rows.
+- Gap counts: severity-disagreement 80 to 74; positive-coverage 161 to 166; label-review 27 to 27; negative-candidate 18 to 16; context-routing 11 to 14; unconditional-coverage 6 to 7; target-span 19 to 25.
+
+Recall losses come from retiring unattested forms and from reclassification. The coordinator attributes them to those causes, and row-level attribution was not recomputed here. Six exposed rows are no longer gap rows: t1-test-158 (he-she), t1-test-339 (bumboy), t2-test-054, t2-test-055 and t2-test-056 (the shitfuck inflections), and t8-test-008 (nonce). Those forms are exactly the Batch 5 additions, which were drawn from the same exposed gap list. Their closure is therefore not independent validation: each form is individually attested, but the exposed rows cannot count as independent evidence of coverage. The earlier wording "not from tuning to the corpus" does not hold for these rows.
+
+**(c) Final catalog identity.** Computed from `project_data/catalog.json` at this batch.
+
+- Version: `0.7.0-draft`.
+- SHA-256: `76cb0189d9f06a195b652352b1ddc1cbb426f6220705476add1d52c9c4465a58` (matches the expected value).
+- Git blob: `c1eaf3e44ebcb265aa8761a5e9687a63ddd3c708` (matches the expected value).
+- Active identities: 311. Active forms (variants): 1,189. Active profiles: 1,252.
+- Entry aliases: 2. Variant aliases: 3.
+- Retired entry IDs: 5. Retired variant IDs: 22.
+- Provenance source keys: 379, of which 378 are `reference-only-no-import` and 1 is `upstream-provenance-unresolved` (`hushpatch-ordinary-vocabulary`). No key is `original-provisional-classification`.
+
+**(d) Retired-forms inventory since the 2f14924 baseline.** The baseline had one retired entry (e0024) and six retired variant IDs. Since then 4 entries and 16 variant IDs have been retired. IDs only, grouped by reason.
+
+- A1 ordinary insult (5 IDs): entry e0217 (fruitcake; Batch 2, C-06); variants e0216/v003, e0216/v004, e0216/v005 and e0216/v006 (sissy boy family; Batch 3).
+- Benign-only form or route (3 variants): e0277/v005 (roots) and e0012/v003, e0012/v004 (pricked, pricking); Batch 1.
+- Duplicate or merge (1 entry): e0243 (fucknuckle), merged into e0189 as v004 and v005 with entry and variant aliases; Batch 2.
+- No or weak attestation (10 IDs): variants e0015/v012, e0019/v018, e0023/v004, e0114/v003, e0114/v006 and e0151/v003 (Batch 3); variants e0015/v015, e0015/v016 and e0015/v017, which had no attestation and target behaviour identical to e0015/v001 (Batch 2); entry e0187 (twatface; the noun is unattested; Batch 3).
+- Euphemism and unattested (1 entry): e0248 (ladygarden; Batch 3).
+
+Totals: 16 retired variant IDs and 4 retired entry IDs. The 10 variants that leave with their retired entries (e0187/v001-v002, e0217/v001-v002, e0243/v001-v002 and e0248/v001-v004) are not in `retired_variant_ids`. In total 26 variants left the active set.
+
+**(e) Open items.**
+
+- E-C03 is open for maintainer and legal decision. No decision has been made.
+- Formal rights sign-off (G1) has not been given.
+- Independent re-review of the linguistic classifications changed in this round is needed, including the tier and category changes in e5c4852 and f7eb0f9.
+- Wiktionary-attested forms need corroboration by editorial dictionaries.
+- Ofcom 2016 ratings cannot be verified here (HTTP 403).
+- US and CA scope density is sparse (6 and 7 scope-only identities).
+- No admission, qualification or holdout claim is made. The exposed checkpoint in (b) is development evidence only.
