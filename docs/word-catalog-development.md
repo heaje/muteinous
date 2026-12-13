@@ -361,3 +361,41 @@ Correct 14 variant target mappings in e0011/e0077/e0055/e0156 off/up phrasal ver
 Exact implementation revision `6e2dccaa8f971ea67dfefec5efa4aab4158df1a8`: [PR checks 49033794055](https://github.com/heaje/muteinous/actions/runs/49033794055) completed successfully (Windows, Linux, macOS). [Diagnostic 49033787806](https://github.com/heaje/muteinous/actions/runs/49033787806): focused tests and exposed regression step succeeded; gap audit still running at last inspection, numerical output not yet retrieved. Do not infer metric passes from process success. Retire the temporary workflow now that its exact-head run has started (no cancellation requested; historical run remains accessible). No archive retrieval needed for 0.6.18 because locally tested exact blob identities were confirmed before commit. Restricted local raw predecessor and temporary reports removed after successful audits. Retain the earlier actual 0.6.15–0.6.18 verification records.
 
 Remaining independent gate requires maintainer provisioning: actual disjoint authors, label reviewers, evaluators, separate catalog/implementation/rights reviewers and protected access scopes per the [coordination runbook](word-catalog-independent-review-runbook.md). No fresh holdout may be authored or exposed to the developer. Request that provision now; no new catalog policy decision needed. The draft is not development-complete: coverage, severity, context and exact-target gaps remain; review the latest diagnostic and independently adjudicate contested inclusion, severity and target expectations while continuing evidence-supported general remediation. Do not convert disputed exposed labels into passing cases, infer rights from overlap, or treat existing exposed evidence as formal qualification. Stage 1 G1/G7 and independent G2/G3a/G4/G5/G6 remain open; later production stages separate. No adoption, merge or closure.
+
+## Independent review round 1 remediation
+
+Independent reviewers C, E and D commented on draft PR #168 at 893960b. Findings D-01 through D-06 were fixed in 2f14924. Remediation proceeds in serial batches; the per-finding disposition table is added in the final batch.
+
+### Batch 1: routing, contextual benign homographs and target tokens
+
+**What changed.** Counts are catalog variants:
+
+- Contextual routing (A): 26 variants in 12 identities are contextual on every profile: e0047, e0202, e0046, e0134, e0137, e0228, e0229, e0199, e0157, e0091, e0092 and e0094. Tiers, categories, presets and sources are unchanged.
+- Tier alignment (B): four e0077 variants (fuck off family) move from strong to severe, because their target `fuck` is shared with e0001 (severe).
+- Retirements (C): e0277/v005 (`roots`), e0012/v003 (`pricked`) and e0012/v004 (`pricking`) are deleted and tombstoned in `retired_variant_ids`.
+- Target tokens (D): 60 variants in 18 identities change their target token. Two of them (e0199/v003 and v004) are also contextual under A.
+- Net: 88 active variants changed and 3 retired.
+- Predecessor snapshot: `predecessor_review.json` is regenerated for the new catalog blob. Its summary and row IDs are unchanged; only the target flags of 19 existing rows change.
+
+**Verification (D-02).** Every declared-unconditional variant (all profiles `contextual=false`; 469 before this batch, 443 after the reroutes in A) was run through `ResearchMatcher` with the strict preset and all regions. Before this batch exactly five such forms were demoted: e0077/v001-v004 by a tier mismatch with e0001, and e0116/v001 against contextual e0017 `crap`. After this batch those six forms are unconditional. The same check still demotes five forms, for genuine cross-entry differences that this batch does not resolve: e0115/v002 and e0190/v001-v002 (strong, sharing `fuck` with severe e0001) and e0275/v005-v006 (profanity, sharing `piss` with crude contextual e0011). They are the known set in `test_declared_unconditional_forms_stay_unconditional` and remain open for a tier or category decision.
+
+**Unconditional-routing criterion.** A form is unconditional only if no attested benign homograph, common given name, surname, place or term of art exists in ordinary English; otherwise it is contextual. The contextual reroutes in A rest on these readings: Kike is a Spanish given name (short for Enrique); jizz is a birdwatching term; spic is the first element of the spelling variant spic-and-span; Paki (Pākī) is a Hawaiian surname (for example Bernice Pauahi Paki); beaner is a baseball term for a pitch at the head; spear chucker is an atlatl and a M*A*S*H character name; camel jockey denotes camel-racing jockeys; screw off has a literal unscrewing sense; bell end is a pipe-fitting term.
+
+**Target-token policy.** The single written policy for target tokens is:
+
+> Target-token policy. R1: target the minimal coarse constituent; ordinary carrier words, particles, pronouns, quantifiers, modifiers and deity-exclamation carriers (Holy, Thank, Oh my, for...sake) remain audible unless the expression as a whole is itself attested as coarse. R2: lexicalized compounds that have a closed spelling in the catalog (dickhead/dick-head, asshole/ass-hole, dumbass/dumb-ass), fixed epithets (son of a bitch, slur compounds) and non-compositional idioms in which no single constituent is independently coarse (jerk off, toss off, hand job, rim job, blow job, gang bang, god damn) keep the full span. R3: hyphen and space spellings of the same lexeme use the same target; closed single-word spellings cannot be split and mute the whole word. R4: a deity exclamation targets only the divine name token (God, Jesus, Christ, Lord); carriers stay audible.
+
+Applied to the changed groups:
+
+- Particle and phrasal forms (fuck-up, fucked-up, fuck all, fuck-all, screw you, screw off, sod all, sod-all) target the coarse word under R1, and hyphen and space spellings share it under R3. `piss poor` and `shit kicking` follow their full-span hyphen twins under R3.
+- Carrier forms (big ass, kick ass and its inflections, take the piss, taking the piss, holy shit, holy fuck, damn it, piece of crap) target the coarse word and keep the carrier audible under R1.
+- Deity exclamations (my god, oh my god, thank god, i swear to god, god knows, for god's sake, christ's sake, for chrissake, christ on a bike, sweet jesus, lord almighty, holy mother of god and their variants) target only the divine name under R4. Possessive tokens such as `god's` are targeted as written, because the tokeniser keeps the apostrophe within the word.
+- Closed or non-compositional full spans (hand job, rim job, ball sack, jerk off, toss off, son of a bitch) keep their full-span targets under R2.
+
+**Nested and same-target conflicts.** Nested distinct targets coexist by design; for example `son of a bitch` keeps its full-span target alongside the nested `bitch` target. Overlap conflicts arise only when both overlapping targets are contextual (D-02). Same-target conflicts arise only from genuinely different classification. Under the matcher rule (E), a strictly longer unconditional phrase whose profiles have the same (category, tier) pairs as a shorter contextual form on the same target is not a conflict, so `piece of crap` (e0116/v001) and `big ass` (e0197) resolve to their unconditional phrase. Any tier or category difference, and a shorter unconditional match against a longer contextual one, still conflicts.
+
+**Disposition.** C-01, C-02, C-03 and C-07 are confirmed and fixed in this batch.
+
+**Limits.**
+
+- Not independently verified: the contextual routing of the spaced hand job/rim job/ball sack forms rests on a compositional-reading judgment, not dictionary evidence.

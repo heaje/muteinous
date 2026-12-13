@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "catalog_version": "0.6.18-draft",
-  "catalog_git_blob": "d2e02cdeeeea6a2f99f26d2fbc53109c6f3197f9",
+  "catalog_git_blob": "de4a16dd6b70079456d83fd922811be9888508c7",
   "predecessor_git_blob": "3d459bc57b90a363f2e01b8a12c8e97e836cd7ed",
   "source_counts": {
     "headwords": 54,
@@ -432,7 +432,7 @@
         "idiom"
       ],
       "exact_exclusion_overlap_count": 0,
-      "has_target": false
+      "has_target": true
     },
     {
       "id": "e0019/v006",
@@ -441,7 +441,7 @@
         "idiom"
       ],
       "exact_exclusion_overlap_count": 0,
-      "has_target": false
+      "has_target": true
     },
     {
       "id": "e0019/v007",
@@ -451,7 +451,7 @@
         "idiom"
       ],
       "exact_exclusion_overlap_count": 0,
-      "has_target": false
+      "has_target": true
     },
     {
       "id": "e0019/v008",
@@ -461,7 +461,7 @@
         "idiom"
       ],
       "exact_exclusion_overlap_count": 0,
-      "has_target": false
+      "has_target": true
     },
     {
       "id": "e0019/v009",
@@ -471,7 +471,7 @@
         "idiom"
       ],
       "exact_exclusion_overlap_count": 0,
-      "has_target": false
+      "has_target": true
     },
     {
       "id": "e0019/v011",
@@ -481,7 +481,7 @@
         "idiom"
       ],
       "exact_exclusion_overlap_count": 0,
-      "has_target": false
+      "has_target": true
     },
     {
       "id": "e0019/v012",
@@ -491,7 +491,7 @@
         "idiom"
       ],
       "exact_exclusion_overlap_count": 0,
-      "has_target": false
+      "has_target": true
     },
     {
       "id": "e0019/v013",
@@ -500,7 +500,7 @@
         "idiom"
       ],
       "exact_exclusion_overlap_count": 0,
-      "has_target": false
+      "has_target": true
     },
     {
       "id": "e0020/v001",
@@ -592,7 +592,7 @@
         "idiom"
       ],
       "exact_exclusion_overlap_count": 0,
-      "has_target": false
+      "has_target": true
     },
     {
       "id": "e0022/v003",
@@ -602,7 +602,7 @@
         "idiom"
       ],
       "exact_exclusion_overlap_count": 0,
-      "has_target": false
+      "has_target": true
     },
     {
       "id": "e0023/v001",
@@ -1214,7 +1214,7 @@
         "explicit-form"
       ],
       "exact_exclusion_overlap_count": 0,
-      "has_target": false
+      "has_target": true
     },
     {
       "id": "e0072/v003",
@@ -1223,7 +1223,7 @@
         "idiom"
       ],
       "exact_exclusion_overlap_count": 0,
-      "has_target": false
+      "has_target": true
     },
     {
       "id": "e0072/v004",
@@ -1232,7 +1232,7 @@
         "idiom"
       ],
       "exact_exclusion_overlap_count": 0,
-      "has_target": false
+      "has_target": true
     },
     {
       "id": "e0072/v005",
@@ -1241,7 +1241,7 @@
         "idiom"
       ],
       "exact_exclusion_overlap_count": 0,
-      "has_target": false
+      "has_target": true
     },
     {
       "id": "e0072/v006",
@@ -1250,7 +1250,7 @@
         "idiom"
       ],
       "exact_exclusion_overlap_count": 0,
-      "has_target": false
+      "has_target": true
     },
     {
       "id": "e0113/v001",
@@ -1259,7 +1259,7 @@
         "explicit-form"
       ],
       "exact_exclusion_overlap_count": 0,
-      "has_target": false
+      "has_target": true
     },
     {
       "id": "e0113/v005",
@@ -1296,7 +1296,7 @@
         "idiom"
       ],
       "exact_exclusion_overlap_count": 0,
-      "has_target": false
+      "has_target": true
     },
     {
       "id": "e0198/v001",
@@ -1323,7 +1323,7 @@
         "idiom"
       ],
       "exact_exclusion_overlap_count": 0,
-      "has_target": false
+      "has_target": true
     },
     {
       "id": "e0199/v003",
@@ -1332,7 +1332,7 @@
         "idiom"
       ],
       "exact_exclusion_overlap_count": 0,
-      "has_target": false
+      "has_target": true
     }
   ]
 }

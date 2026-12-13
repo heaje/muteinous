@@ -332,8 +332,19 @@ class ResearchMatcher:
             old = selected[same_target]
             # Longer evidence for the same entry and target is the specific rule.
             # Equal-span/different-entry evidence must not erase its identity.
+            # A longer unconditional phrase with the same classification also
+            # disambiguates a shorter contextual form of the same target.
+            old_span = old.end - old.start
+            specific = (
+                old_span > end - start
+                and not old.conflict
+                and not any(p.contextual for p in old.profiles)
+                and {(p.category, p.tier) for p in old.profiles}
+                == {(p.category, p.tier) for p in profiles}
+            )
             conflict = old.conflict or (
-                (old.entry_id != eid or old.end - old.start == end - start)
+                not specific
+                and (old.entry_id != eid or old_span == end - start)
                 and {(p.category, p.tier, p.contextual) for p in old.profiles}
                 != {(p.category, p.tier, p.contextual) for p in profiles}
             )

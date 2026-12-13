@@ -5,7 +5,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from project_catalog import REGIONS, ResearchMatcher, effective_regions, load_project_catalog
+from project_catalog import (
+    REGIONS, Profile, ProjectCatalog, ProjectEntry, ResearchMatcher, Variant,
+    effective_regions, load_project_catalog,
+)
 
 DATA = Path(__file__).with_name("project_data") / "catalog.json"
 
@@ -476,7 +479,7 @@ class ProjectCatalogTests(unittest.TestCase):
         for region, identity, words in (
             ("za", "e0297", ("gatvol", "gaatvol")),
             ("ca", "e0298", ("Newfie", "Newfies")),
-            ("au-nz", "e0277", ("root", "roots", "rooted", "rooting")),
+            ("au-nz", "e0277", ("root", "rooted", "rooting")),
         ):
             regional = ResearchMatcher(self.catalog, frozenset({region}), "strict")
             enabled = ResearchMatcher(self.catalog, frozenset(), None, {identity: True})
@@ -491,7 +494,8 @@ class ProjectCatalogTests(unittest.TestCase):
         self.assertTrue(ca.find("A Newfie dog")[0].contextual)
         self.assertFalse(ca.find("Newfoundland"))
         au = ResearchMatcher(self.catalog, frozenset({"au-nz"}), "strict")
-        self.assertTrue(au.find("The tree has deep roots.")[0].contextual)
+        self.assertFalse(any(m.entry_id == "e0277" for m in au.find("The tree has deep roots.")))
+        self.assertFalse(any(m.entry_id == "e0277" for m in au.find("grass roots help hold")))
         self.assertFalse(au.find("rootstock"))
         uk = ResearchMatcher(self.catalog, frozenset({"uk-ie"}), "strict")
         for matcher, text, target in (
@@ -590,9 +594,150 @@ class ProjectCatalogTests(unittest.TestCase):
             self.assertEqual(len(hits), 1)
             self.assertEqual(text[hits[0].target_start:hits[0].target_end], expected)
         hit = core.find("fuck off")[0]
-        self.assertTrue(hit.conflict)
+        self.assertFalse(hit.conflict)
         self.assertEqual(set(hit.equivalent_identities) | {(hit.entry_id, hit.variant_id)},
                          {("e0001", "v001"), ("e0077", "v001")})
         for eid in ("e0001", "e0077"):
             hits = ResearchMatcher(self.catalog, frozenset(), None, {eid: True}).find("fuck off")
             self.assertEqual([(m.entry_id, m.target_start, m.target_end) for m in hits], [(eid, 0, 4)])
+
+    def test_declared_unconditional_forms_stay_unconditional(self):
+        # Batch 1 remainder: these share a target with a different tier or category
+        # entry (e0115/e0190 vs severe fuck; e0275 vs crude piss), so the conflict stays.
+        known_conflicts = {"e0115/v002", "e0190/v001", "e0190/v002", "e0275/v005", "e0275/v006"}
+        matcher = ResearchMatcher(self.catalog, REGIONS, "strict")
+        demoted = set()
+        for entry in self.catalog.entries:
+            for variant in entry.variants:
+                if any(p.contextual for p in variant.profiles):
+                    continue
+                own = [m for m in matcher.find(variant.text)
+                       if (m.entry_id, m.variant_id) == (entry.id, variant.id)
+                       or (entry.id, variant.id) in m.equivalent_identities]
+                if not own or any(m.contextual for m in own):
+                    demoted.add(f"{entry.id}/{variant.id}")
+        self.assertEqual(demoted, known_conflicts)
+
+    def test_hyphen_and_space_variants_share_target(self):
+        pairs = 0
+        for entry in self.catalog.entries:
+            for hyphen in entry.variants:
+                if "-" not in hyphen.text:
+                    continue
+                key = " ".join(hyphen.text.replace("-", " ").casefold().split())
+                for spaced in entry.variants:
+                    if "-" in spaced.text or " ".join(spaced.text.casefold().split()) != key:
+                        continue
+                    pairs += 1
+                    with self.subTest(entry=entry.id, hyphen=hyphen.id, spaced=spaced.id):
+                        self.assertEqual(hyphen.target_token, spaced.target_token)
+        self.assertGreater(pairs, 10)
+
+    def test_benign_homograph_forms_are_contextual(self):
+        matcher = ResearchMatcher(self.catalog, REGIONS, "strict")
+        active = {f"{e.id}/{v.id}": v for e in self.catalog.entries for v in e.variants}
+        homographs = (
+            "e0047/v001", "e0202/v001", "e0046/v001", "e0134/v001", "e0137/v001", "e0137/v002",
+            "e0228/v001", "e0228/v002", "e0228/v003", "e0228/v004",
+            "e0229/v001", "e0229/v002", "e0229/v003", "e0229/v004", "e0229/v005", "e0229/v006",
+            "e0199/v003", "e0199/v004", "e0157/v003", "e0157/v004",
+            "e0091/v003", "e0091/v004", "e0092/v003", "e0092/v004", "e0094/v003", "e0094/v004",
+        )
+        for vid in homographs:
+            with self.subTest(variant=vid):
+                self.assertTrue(all(p.contextual for p in active[vid].profiles))
+        for text in ("Everything was spic and span.", "Kike scored the winner for the Spanish side.",
+                     "Birdwatchers talk about the jizz of a wader."):
+            with self.subTest(text=text):
+                hits = matcher.find(text)
+                self.assertTrue(hits)
+                self.assertTrue(all(m.contextual for m in hits))
+        for text in ("spics", "kikes"):
+            self.assertFalse(matcher.find(text)[0].contextual, text)
+
+    def test_target_token_policy_examples(self):
+        matcher = ResearchMatcher(self.catalog, REGIONS, "strict")
+
+        def targets(text):
+            return {text[m.target_start:m.target_end].casefold() for m in matcher.find(text)}
+
+        for text, expected in (
+            ("Holy shit", "shit"), ("Thank God", "god"), ("I swear to God", "god"),
+            ("Oh my God", "god"), ("take the piss", "piss"), ("Screw you", "screw"),
+            ("fuck all", "fuck"), ("big ass", "ass"), ("kick ass", "ass"),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(targets(text), {expected})
+        for text in ("fuck-up", "fuck up"):
+            with self.subTest(text=text):
+                self.assertEqual(targets(text), {"fuck"})
+        for text in ("piss poor", "piss-poor", "jerk off", "toss off"):
+            with self.subTest(text=text):
+                full = [m for m in matcher.find(text) if (m.start, m.end) == (0, len(text))]
+                self.assertTrue(full)
+                self.assertTrue(all((m.target_start, m.target_end) == (0, len(text)) for m in full))
+        hits = {(m.target_start, m.target_end): m for m in matcher.find("son of a bitch")}
+        self.assertIn((0, 14), hits)
+        self.assertIn((9, 14), hits)
+        self.assertFalse(hits[(0, 14)].contextual)
+
+    def test_retired_variants_are_tombstoned_and_inactive(self):
+        retired = {"e0277/v005", "e0012/v003", "e0012/v004"}
+        raw_ids = json.loads(DATA.read_text(encoding="utf-8"))["retired_variant_ids"]
+        self.assertTrue(retired <= set(raw_ids))
+        self.assertEqual(raw_ids, sorted(raw_ids))
+        self.assertTrue(retired <= self.catalog.retired_variant_ids)
+        active = {f"{e.id}/{v.id}" for e in self.catalog.entries for v in e.variants}
+        self.assertFalse(retired & active)
+
+    def test_specific_unconditional_phrase_resolves_contextual_short_form(self):
+        def profile(tier, contextual):
+            return {"scope": "core", "presets": ["strict"], "tier": tier,
+                    "category": "profanity", "contextual": contextual,
+                    "exclusions": [], "source": "synthetic fixture"}
+
+        def matches(forms, text):
+            raw = {
+                "catalog_id": "fixture", "version": "1", "retired_entry_ids": [],
+                "retired_variant_ids": [], "entry_aliases": {}, "variant_aliases": {},
+                "entries": [
+                    {"id": eid, "variants": [{
+                        "id": "v001", "text": form, "strategy": strategy,
+                        "target_token": target, "profiles": [prof],
+                    }]} for eid, form, strategy, target, prof in forms
+                ],
+            }
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "fixture.json"
+                path.write_text(json.dumps(raw), encoding="utf-8")
+                catalog = load_project_catalog(path)
+            return ResearchMatcher(catalog, frozenset(), "strict").find(text)
+
+        text = "blorf plonk"
+        specific = matches([("e1", "blorf plonk", "phrase", 1, profile("strong", False)),
+                            ("e2", "plonk", "whole", None, profile("strong", True))], text)
+        self.assertEqual(len(specific), 1)
+        self.assertEqual(specific[0].entry_id, "e1")
+        self.assertEqual(specific[0].equivalent_identities, (("e2", "v001"),))
+        self.assertFalse(specific[0].conflict)
+        self.assertFalse(specific[0].contextual)
+        tier = matches([("e1", "blorf plonk", "phrase", 1, profile("strong", False)),
+                        ("e2", "plonk", "whole", None, profile("mild", True))], text)
+        self.assertTrue(tier[0].conflict)
+        # The loader refuses two entries with the same surface, so equal-span
+        # evidence from two entries is built directly as dataclasses here.
+        def direct(contextual):
+            return ProjectCatalog("fixture", "1", "", tuple(
+                ProjectEntry(eid, (Variant("v001", "blorf plonk", "phrase", (
+                    Profile("core", frozenset({"strict"}), "strong", "profanity",
+                            ctx, (), "synthetic fixture"),), None),))
+                for eid, ctx in (("e1", False), ("e2", contextual))
+            ), frozenset(), frozenset(), (), ())
+        equal = ResearchMatcher(direct(True), frozenset(), "strict").find("blorf plonk")
+        self.assertEqual(len(equal), 1)
+        self.assertTrue(equal[0].conflict)
+        shorter = matches([("e1", "blorf plonk", "phrase", 1, profile("strong", True)),
+                           ("e2", "plonk", "whole", None, profile("strong", False))], text)
+        self.assertEqual(len(shorter), 1)
+        self.assertTrue(shorter[0].conflict)
+        self.assertTrue(shorter[0].contextual)
