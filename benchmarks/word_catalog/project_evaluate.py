@@ -157,18 +157,29 @@ def formal(catalog_path: Path, dataset: Path, marker: Path, output: Path) -> Non
         raise ValueError("freeze identity mismatch")
     if shortfalls:
         raise ValueError("formal TEST refused: insufficient required coverage")
-    _claim(rows, run_id)
-    execution = _authorize_claimed_execution(catalog, rows, run_id)
-    report = evaluate(catalog, rows, execution=execution)
-    if _bindings(catalog_path, dataset) != frozen["bindings"] or _sha(marker) != run_id:
-        raise ValueError("inputs changed during evaluation; cases remain consumed")
-    _write_exclusive(output, {
-        "evidence_kind": "formal-reference-measurement",
-        "freeze_sha256": run_id, "freeze": frozen,
-        "manual_independence_review_required": True,
-        "manual_rights_and_identity_review_required": True,
-        "report": report,
-    })
+    # Reserve the result path before the irreversible claim: an unwritable or
+    # already-used destination is refused while no case has been consumed.
+    output.parent.mkdir(parents=True, exist_ok=True)
+    stream = output.open("x", encoding="utf-8", newline="\n")
+    try:
+        _claim(rows, run_id)
+    except BaseException:
+        stream.close()
+        output.unlink(missing_ok=True)
+        raise
+    with stream:
+        execution = _authorize_claimed_execution(catalog, rows, run_id)
+        report = evaluate(catalog, rows, execution=execution)
+        if _bindings(catalog_path, dataset) != frozen["bindings"] or _sha(marker) != run_id:
+            raise ValueError("inputs changed during evaluation; cases remain consumed")
+        json.dump({
+            "evidence_kind": "formal-reference-measurement",
+            "freeze_sha256": run_id, "freeze": frozen,
+            "manual_independence_review_required": True,
+            "manual_rights_and_identity_review_required": True,
+            "report": report,
+        }, stream, ensure_ascii=False, sort_keys=True, indent=2)
+        stream.write("\n")
 
 
 def main() -> int:

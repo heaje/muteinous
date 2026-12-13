@@ -23,6 +23,10 @@ def _strings(value: Any, label: str) -> set[str]:
     return set(value)
 
 
+def _identity(value: str) -> str:
+    return " ".join(unicodedata.normalize("NFKC", value).casefold().split())
+
+
 def _span(value: Any, text: str) -> bool:
     return (
         isinstance(value, list) and len(value) == 2
@@ -112,7 +116,10 @@ def load_holdout(directory: Path) -> tuple[dict[str, Any], list[dict[str, Any]],
         catalog_authors = _strings(manifest["catalog_authors"], "catalog authors")
         reviewers = _strings(manifest["label_reviewers"], "label reviewers")
         evaluators = _strings(manifest["evaluators"], "evaluators")
-        role_sets = (authors, catalog_authors, reviewers, evaluators)
+        role_sets = tuple(
+            {_identity(identity) for identity in role}
+            for role in (authors, catalog_authors, reviewers, evaluators)
+        )
         if any(not role for role in role_sets) or any(
             left & right for i, left in enumerate(role_sets) for right in role_sets[i + 1:]
         ):

@@ -343,12 +343,12 @@ class ResearchMatcher:
             )
         # Distinct exact targets survive, even when their evidence overlaps.
         # Two unconditional censor targets can safely coexist. Overlapping
-        # targets with a contextual decision can disagree and require resolution.
+        # targets require resolution only when both make contextual decisions.
         return sorted(
             (replace(m, conflict=True) if any(
                 other is not m and m.target_start < other.target_end
                 and other.target_start < m.target_end
-                and (m.contextual or other.contextual)
+                and m.contextual and other.contextual
                 for other in selected
             ) else m for m in selected),
             key=lambda m: (m.start, m.entry_id, m.variant_id),

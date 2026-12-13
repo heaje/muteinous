@@ -1,4 +1,4 @@
-"""Run small project-catalog contract tests in the normal validation suite."""
+"""Run the word-catalog research unit tests (all benchmarks/word_catalog test modules) in the normal validation suite."""
 
 import subprocess
 import sys
@@ -17,7 +17,7 @@ def test_project_catalog_research_contract() -> None:
             "-s",
             str(root / "benchmarks" / "word_catalog"),
             "-p",
-            "test_project*.py",
+            "test*.py",
         ],
         cwd=root,
         capture_output=True,

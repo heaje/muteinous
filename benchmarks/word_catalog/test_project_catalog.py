@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from project_catalog import ResearchMatcher, effective_regions, load_project_catalog
+from project_catalog import REGIONS, ResearchMatcher, effective_regions, load_project_catalog
 
 DATA = Path(__file__).with_name("project_data") / "catalog.json"
 
@@ -83,12 +83,52 @@ class ProjectCatalogTests(unittest.TestCase):
             path.write_text(json.dumps(raw), encoding="utf-8")
             catalog = load_project_catalog(path)
             hits = ResearchMatcher(catalog, frozenset(), "strict").find(text)
-            self.assertTrue(all(m.contextual and m.conflict for m in hits))
+            self.assertFalse(any(m.conflict for m in hits))
+            self.assertTrue(any(m.entry_id == "e1" and m.contextual for m in hits))
             first = next(m for m in hits if (m.target_start, m.target_end) == (0, 5))
+            self.assertFalse(first.contextual)
             self.assertIn(("e0", "v1"), first.equivalent_identities)
             hits = ResearchMatcher(catalog, frozenset(), "strict", {"e1": False}).find(text)
             self.assertEqual({(m.target_start, m.target_end) for m in hits}, {(0, 5), (6, 11)})
             self.assertTrue(all(not m.conflict for m in hits))
+
+    def test_unconditional_target_not_demoted_by_nested_contextual_target(self):
+        # F2a: overlap alone is not a conflict unless both targets are contextual.
+        hits = {m.entry_id: m for m in ResearchMatcher(self.catalog, REGIONS, "strict").find("son of a bitch")}
+        self.assertIn("e0025", hits)
+        self.assertIn("e0009", hits)
+        self.assertEqual((hits["e0025"].target_start, hits["e0025"].target_end), (0, 14))
+        self.assertFalse(hits["e0025"].contextual)
+        self.assertFalse(hits["e0025"].conflict)
+        self.assertTrue(hits["e0009"].contextual)
+        self.assertFalse(hits["e0009"].conflict)
+
+    def test_overlapping_contextual_targets_conflict_and_both_survive(self):
+        profile = {"scope": "core", "presets": ["strict"], "tier": "strong",
+                   "category": "profanity", "contextual": True,
+                   "exclusions": [], "source": "synthetic fixture"}
+        raw = {
+            "catalog_id": "fixture", "version": "1", "retired_entry_ids": [],
+            "retired_variant_ids": [], "entry_aliases": {}, "variant_aliases": {},
+            "entries": [
+                {"id": "e1", "variants": [{
+                    "id": "v1", "text": "blorf plonk", "strategy": "phrase",
+                    "target_token": None, "profiles": [profile],
+                }]},
+                {"id": "e2", "variants": [{
+                    "id": "v1", "text": "plonk zap", "strategy": "phrase",
+                    "target_token": None, "profiles": [profile],
+                }]},
+            ],
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "fixture.json"
+            path.write_text(json.dumps(raw), encoding="utf-8")
+            hits = ResearchMatcher(load_project_catalog(path), frozenset(), "strict").find(
+                "blorf plonk zap"
+            )
+        self.assertEqual({m.entry_id for m in hits}, {"e1", "e2"})
+        self.assertTrue(all(m.contextual and m.conflict for m in hits))
 
     def test_ambiguous_lexical_senses_are_contextual(self):
         matcher = ResearchMatcher(self.catalog, frozenset(), "strict")

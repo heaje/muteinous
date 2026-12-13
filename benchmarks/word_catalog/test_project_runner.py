@@ -1,18 +1,156 @@
 """Tiny controlled tests of aggregate scoring and one-use claims."""
 
+import ast
 import json
+import sqlite3
 import tempfile
 import unittest
+import unicodedata
 from pathlib import Path
 from unittest.mock import patch
 
-from project_catalog import load_project_catalog
+import project_evaluate
+from project_catalog import REGIONS, load_project_catalog
 from project_evaluate import DEFAULT_CATALOG, _claim, _sha, formal, freeze
 from project_holdout import load_holdout, _lexical_form, _validate_scope_presets, _validate_phrase_targets
-from project_score import _authorize_claimed_execution, evaluate
+from project_score import T1_CATEGORIES, _authorize_claimed_execution, evaluate
+
+# Nonce-only holdout shaped to satisfy every preflight minimum. It tests the
+# loader's acceptance path; it is not qualification evidence.
+REGION_ORDER = tuple(sorted(REGIONS))
+TIER_ORDER = ("mild", "moderate", "strong", "severe")
+SYNTHETIC_SOURCES = {
+    "syn": {"kind": "synthetic"},
+    "pub": {"kind": "public-domain", "rights_evidence": "synthetic fixture",
+            "edition": "synthetic fixture", "reference": "synthetic fixture"},
+}
+
+
+def _scope_presets(region):
+    return {scope: ["strict"] if scope == region else [] for scope in (*REGION_ORDER, "core")}
+
+
+def _synthetic_manifest():
+    return {
+        "dataset_id": "synthetic-shape-fixture", "version": "1",
+        "authors": ["author-fixture"], "catalog_authors": ["catalog-fixture"],
+        "label_reviewers": ["reviewer-fixture"], "evaluators": ["evaluator-fixture"],
+        "authors_had_catalog_or_dev_access": False,
+        "independence_evidence": "synthetic fixture", "label_review_evidence": "synthetic fixture",
+        "sources": SYNTHETIC_SOURCES,
+    }
+
+
+def _synthetic_rows():
+    rows = []
+    # Category counts must be at least 40 each, deity and slurs at least 73,
+    # and every tier at least 73 (mild 40); the 4-way tier cycle balances them.
+    categories = ["deity"] * 84 + [c for c in T1_CATEGORIES if c != "deity" for _ in range(44)]
+    t1_ids = []
+    for i, category in enumerate(categories):
+        region = REGION_ORDER[i % len(REGION_ORDER)]
+        t1_ids.append(f"t1-{i:03d}")
+        rows.append({
+            "id": t1_ids[-1], "split": "test", "family": "T1", "text": f"zorbnonce{i:03d}",
+            "span": None, "underdetermined": False, "expected": "match",
+            "tier": TIER_ORDER[i % len(TIER_ORDER)], "category": category,
+            "expected_presets": ["strict"], "objectionable_in_regions": [region],
+            "distinctive_regions": [region], "regional_evidence": "synthetic fixture",
+            "region_labels_complete": True, "core_applicable": False,
+            "expected_presets_by_scope": _scope_presets(region),
+        })
+    for i in range(80):
+        region = REGION_ORDER[i % len(REGION_ORDER)]
+        rows.append({
+            "id": f"t2-{i:03d}", "split": "test", "family": "T2", "text": f"zorbvariant{i:03d}",
+            "span": None, "underdetermined": False, "expected": "match", "base_id": t1_ids[i],
+            "objectionable_in_regions": [region], "distinctive_regions": [],
+            "region_labels_complete": True, "core_applicable": False,
+            "expected_presets_by_scope": _scope_presets(region),
+        })
+    rows.append({
+        "id": "t2-benign", "split": "test", "family": "T2", "text": "zorbbenign",
+        "span": None, "underdetermined": False, "expected": "no-match", "base_id": t1_ids[0],
+        "objectionable_in_regions": [], "distinctive_regions": [], "region_labels_complete": True,
+        "core_applicable": False, "expected_presets_by_scope": _scope_presets(None),
+    })
+    for i, region in enumerate(REGION_ORDER):
+        rows.append({
+            "id": f"t8-{i}", "split": "test", "family": "T8", "text": f"zorbregional{i}",
+            "span": None, "underdetermined": False, "expected": "match",
+            "tier": "strong", "category": "profanity-strong",
+            "objectionable_in_regions": [region], "distinctive_regions": [region],
+            "regional_evidence": "synthetic fixture", "region_labels_complete": True,
+            "core_applicable": False, "expected_presets_by_scope": _scope_presets(region),
+        })
+    for label in ("contextual", "unconditional"):
+        for i in range(40):
+            rows.append({
+                "id": f"t4-{label}-{i:02d}", "split": "test", "family": "T4",
+                "text": f"zorbcontext{label}{i:02d}", "span": None,
+                "underdetermined": True, "expected": label,
+            })
+    rows.append({
+        "id": "t5-word", "split": "test", "family": "T5", "text": "zorb quux", "span": None,
+        "underdetermined": False,
+        "expected": {"target": "word", "target_span": [0, 4], "additional_targets": []},
+    })
+    rows.append({
+        "id": "t5-phrase", "split": "test", "family": "T5", "text": "zorb quux flen", "span": None,
+        "underdetermined": False,
+        "expected": {"target": "phrase", "target_span": [0, 14], "additional_targets": [
+            {"target": "word", "target_span": [0, 4]}, {"target": "word", "target_span": [5, 9]},
+        ]},
+    })
+    for source_id, kind in (("syn", "synthetic"), ("pub", "public-domain")):
+        subtypes = ("scunthorpe", "name", "compound")
+        for i in range(40):
+            rows.append({
+                "id": f"t3-{source_id}-word-{i:03d}", "split": "test", "family": "T3",
+                "text": f"zorb{source_id}word{i:03d}", "span": None, "underdetermined": False,
+                "expected": "no-match", "subtype": subtypes[i % 3], "source_id": source_id,
+                "source_kind": kind, "benign_reviewed": True,
+            })
+        for i in range(100):
+            rows.append({
+                "id": f"t3-{source_id}-sentence-{i:03d}", "split": "test", "family": "T3",
+                "text": " ".join(f"zorb{source_id}{i:03d}w{j:02d}" for j in range(25)),
+                "span": None, "underdetermined": False, "expected": "no-match",
+                "subtype": "benign-sentence", "source_id": source_id, "source_kind": kind,
+                "benign_reviewed": True,
+            })
+    return rows
 
 
 class ProjectRunnerTests(unittest.TestCase):
+    def test_synthetic_minimal_holdout_is_accepted_without_shortfalls(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)
+            (path / "manifest.json").write_text(json.dumps(_synthetic_manifest()), encoding="utf-8")
+            (path / "cases.json").write_text(json.dumps(_synthetic_rows()), encoding="utf-8")
+            manifest, rows, shortfalls = load_holdout(path)
+        self.assertEqual(shortfalls, [])
+        self.assertEqual(manifest["dataset_id"], "synthetic-shape-fixture")
+        self.assertEqual(len(rows), len(_synthetic_rows()))
+
+    def test_evaluator_imports_are_bound(self):
+        root = Path(__file__).resolve().parent
+        pending, imported = ["project_evaluate"], set()
+        while pending:
+            name = pending.pop()
+            filename = f"{name}.py"
+            if filename in imported or not (root / filename).is_file():
+                continue
+            imported.add(filename)
+            tree = ast.parse((root / filename).read_text(encoding="utf-8"))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    pending.extend(alias.name for alias in node.names)
+                elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+                    pending.append(node.module)
+        imported.discard("project_evaluate.py")
+        self.assertTrue(imported <= set(project_evaluate.BINDINGS), imported - set(project_evaluate.BINDINGS))
+
     def test_aggregate_scoring_is_not_admission(self):
         catalog = load_project_catalog(DEFAULT_CATALOG)
         rows = [
@@ -240,6 +378,23 @@ class ProjectRunnerTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "roles"):
                 load_holdout(path)
 
+    def test_role_separation_normalizes_identity_formatting(self):
+        manifest = {
+            "dataset_id": "synthetic", "version": "1",
+            "authors": ["  Alice   Smith "],
+            "catalog_authors": ["alice smith"],
+            "label_reviewers": [unicodedata.normalize("NFC", "Zoë")],
+            "evaluators": [unicodedata.normalize("NFD", "Zoë")],
+            "authors_had_catalog_or_dev_access": False, "independence_evidence": "fixture",
+            "label_review_evidence": "fixture", "sources": {},
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)
+            (path / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+            (path / "cases.json").write_text("[{}]", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "roles"):
+                load_holdout(path)
+
     def test_formal_rejects_identity_mismatch_before_scoring(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -350,10 +505,41 @@ class ProjectRunnerTests(unittest.TestCase):
                 freeze(DEFAULT_CATALOG, root, marker)
                 with self.assertRaisesRegex(ValueError, "controlled scorer failure"):
                     formal(DEFAULT_CATALOG, root, marker, output)
-                self.assertFalse(output.exists())
                 with self.assertRaisesRegex(ValueError, "consumed"):
-                    formal(DEFAULT_CATALOG, root, marker, output)
+                    formal(DEFAULT_CATALOG, root, marker, root / "second.json")
+                self.assertFalse((root / "second.json").exists())
                 self.assertEqual(scorer.call_count, 1)
+
+    def test_bad_result_destination_does_not_claim_and_valid_retry_succeeds(self):
+        catalog = load_project_catalog(DEFAULT_CATALOG)
+        manifest = {"dataset_id": "runner-output-fixture", "version": "1"}
+        rows = [{"id": "one", "split": "test", "family": "T1",
+                 "text": "synthetic nonce output", "expected": "match",
+                 "tier": "severe", "category": "profanity-strong",
+                 "expected_presets": ["strict"]}]
+        bindings = {"catalog_file": catalog.sha256, "fixture": "output"}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            marker, claims = root / "freeze.json", root / "claims.sqlite"
+            blocked_parent = root / "not-a-directory"
+            blocked_parent.write_text("synthetic fixture", encoding="utf-8")
+            with (
+                patch("project_evaluate._bindings", return_value=bindings),
+                patch("project_evaluate.load_holdout", return_value=(manifest, rows, [])),
+                patch("project_evaluate._claim", side_effect=lambda data, run: _claim(data, run, claims)),
+            ):
+                freeze(DEFAULT_CATALOG, root, marker)
+                with self.assertRaises(OSError):
+                    formal(DEFAULT_CATALOG, root, marker, blocked_parent / "result.json")
+                self.assertFalse(claims.exists())
+                output = root / "valid" / "result.json"
+                formal(DEFAULT_CATALOG, root, marker, output)
+                self.assertTrue(output.exists())
+                connection = sqlite3.connect(claims)
+                try:
+                    self.assertEqual(connection.execute("SELECT count(*) FROM consumed").fetchone()[0], 1)
+                finally:
+                    connection.close()
 
     def test_changed_marker_rejected_before_claim(self):
         catalog = load_project_catalog(DEFAULT_CATALOG)
