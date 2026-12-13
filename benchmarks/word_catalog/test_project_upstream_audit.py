@@ -8,8 +8,11 @@ from project_catalog import load_project_catalog
 from project_predecessor_audit import git_blob
 from project_upstream_audit import (
     ATTESTED, BASELINE_BLOB, BASELINE_COMMIT, DEFAULT_CATALOG, LISTS, RETIRED, SNAPSHOT,
-    UNATTESTED, audit_upstream,
+    UNATTESTED, UNLINKED, audit_upstream,
 )
+
+# Exact count of active overlapping rows whose cited sources do not list the variant (D-07).
+PINNED_UNLINKED = 33
 
 PROFILE = {"scope": "core", "presets": ["strict"], "tier": "mild", "category": "profanity",
            "contextual": False, "exclusions": [], "source": "lexical-review-fixture"}
@@ -53,7 +56,8 @@ class UpstreamAuditFixtureTests(unittest.TestCase):
             names[5]: b"\n",
         }
         self.provenance = {"sources": {
-            "lexical-review-fixture": {"references": ["https://example.invalid/x"]},
+            "lexical-review-fixture": {"references": ["https://example.invalid/x"],
+                                       "reviewed_variant_ids": ["e1/v001"]},
             "original-lexical-judgment": {"references": ["https://example.invalid/o"]},
         }}
         self.predecessor = {"rows": [{"id": "e1/v001", "exact_lexical_overlap": ["headword"],
@@ -82,14 +86,18 @@ class UpstreamAuditFixtureTests(unittest.TestCase):
         self.assertEqual(report["retired_rows"][0]["exact"], [sorted(LISTS)[4]])
         self.assertEqual(report["summary"]["retired_since_baseline_overlap_variants"], 1)
 
-    def test_disposition_requires_non_judgment_recorded_sources(self):
+    def test_disposition_distinguishes_linked_unlinked_and_unattested(self):
         report = self.run_audit()
         rows = {r["id"]: r for r in report["rows"]}
+        # Linked: the cited source record lists the variant.
         self.assertEqual(rows["e1/v001"]["disposition"], ATTESTED)
-        self.assertEqual(rows["e2/v001"]["disposition"], ATTESTED)
+        # Unlinked: the source cites a recorded reference but does not list this variant.
+        self.assertEqual(rows["e2/v001"]["disposition"], UNLINKED)
+        # Unattested: original judgment, or a missing source record.
         self.assertEqual(rows["e3/v001"]["disposition"], UNATTESTED)
         self.assertEqual(rows["e4/v001"]["disposition"], UNATTESTED)
-        self.assertEqual(report["summary"]["disposition"], {ATTESTED: 2, UNATTESTED: 2})
+        self.assertEqual(report["summary"]["disposition"],
+                         {ATTESTED: 1, UNLINKED: 1, UNATTESTED: 2})
 
     def test_counts_and_list_blobs_are_reported_without_text(self):
         report = self.run_audit()
@@ -123,7 +131,9 @@ class UpstreamSnapshotTests(unittest.TestCase):
         self.assertFalse({row["id"] for row in data["retired_rows"]} & set(active))
         summary = data["summary"]
         self.assertEqual(summary["disposition"][UNATTESTED], 0)
-        self.assertEqual(summary["disposition"][ATTESTED], len(data["rows"]))
+        self.assertEqual(summary["disposition"][ATTESTED] + summary["disposition"][UNLINKED],
+                         len(data["rows"]))
+        self.assertEqual(summary["disposition"][UNLINKED], PINNED_UNLINKED)
         self.assertEqual(summary["rows"], len(data["rows"]))
         valid_attestations = {"editorial-dictionary", "wiktionary-only", "mixed"}
         self.assertEqual(set(summary["attestation_type"]), valid_attestations)
@@ -133,7 +143,7 @@ class UpstreamSnapshotTests(unittest.TestCase):
                          summary["public_overlap_variants"])
         self.assertGreaterEqual(summary["union_variants"], summary["public_overlap_variants"])
         for row in data["rows"]:
-            self.assertEqual(row["disposition"], ATTESTED, row["id"])
+            self.assertIn(row["disposition"], (ATTESTED, UNLINKED), row["id"])
             self.assertIn(row["attestation_type"], valid_attestations, row["id"])
             self.assertTrue(row["exact"] or row["folded_only"] or row["predecessor"], row["id"])
         for row in data["retired_rows"]:

@@ -31,6 +31,7 @@ BASELINE_COMMIT = "893960b3990901ff41a2c00e0df0a0e919e18a92"
 BASELINE_BLOB = "d2e02cdeeeea6a2f99f26d2fbc53109c6f3197f9"
 OLJ = "original-lexical-judgment"
 ATTESTED = "attested-retained-pending-legal-lineage-decision"
+UNLINKED = "source-cited-unlinked-retained-pending-legal-lineage-decision"
 UNATTESTED = "unattested-original-judgment"
 RETIRED = "retired"
 EDITORIAL_DOMAINS = (
@@ -64,13 +65,22 @@ def _overlap(text: str, lists: dict[str, tuple[set[str], set[str]]]) -> tuple[li
     return exact, folded_only
 
 
-def _disposition(variant: Any, provenance: dict[str, Any]) -> str:
+def _disposition(vid: str, variant: Any, provenance: dict[str, Any]) -> str:
+    """ATTESTED only when every profile's source record lists this variant.
+
+    UNLINKED when every profile cites a recorded reference source but at least one record
+    does not list the variant. UNATTESTED for original judgment or a missing record.
+    """
     sources = provenance["sources"]
+    records = []
     for profile in variant.profiles:
         record = sources.get(profile.source)
         if profile.source == OLJ or record is None or not record.get("references"):
             return UNATTESTED
-    return ATTESTED
+        records.append(record)
+    if all(vid in record.get("reviewed_variant_ids", []) for record in records):
+        return ATTESTED
+    return UNLINKED
 
 
 def _attestation_type(variant: Any, provenance: dict[str, Any]) -> str:
@@ -146,7 +156,7 @@ def audit_upstream(catalog: ProjectCatalog, lists: dict[str, bytes], baseline_ca
                 "exact": exact,
                 "folded_only": folded_only,
                 "predecessor": pred_kinds,
-                "disposition": _disposition(variant, provenance),
+                "disposition": _disposition(vid, variant, provenance),
                 "attestation_type": _attestation_type(variant, provenance),
             })
     retired_rows = []
@@ -163,7 +173,7 @@ def audit_upstream(catalog: ProjectCatalog, lists: dict[str, bytes], baseline_ca
     rows.sort(key=lambda row: row["id"])
     retired_rows.sort(key=lambda row: row["id"])
     predecessor_ids = {vid for vid in predecessor if vid in active}
-    disposition = {ATTESTED: 0, UNATTESTED: 0}
+    disposition = {ATTESTED: 0, UNLINKED: 0, UNATTESTED: 0}
     attestation_type = {"editorial-dictionary": 0, "wiktionary-only": 0, "mixed": 0}
     for row in rows:
         disposition[row["disposition"]] += 1

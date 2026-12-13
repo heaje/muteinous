@@ -1,7 +1,9 @@
 """Tiny controlled tests of aggregate scoring and one-use claims."""
 
 import ast
+import hashlib
 import json
+import shutil
 import sqlite3
 import tempfile
 import unittest
@@ -150,6 +152,53 @@ class ProjectRunnerTests(unittest.TestCase):
                     pending.append(node.module)
         imported.discard("project_evaluate.py")
         self.assertTrue(imported <= set(project_evaluate.BINDINGS), imported - set(project_evaluate.BINDINGS))
+
+    def test_bindings_bind_rights_records_and_upstream_harness(self):
+        def fake_git(*args):
+            return "" if args[0] == "status" else "a" * 40
+
+        def digest(bindings):
+            return hashlib.sha256(json.dumps(bindings, sort_keys=True).encode("utf-8")).hexdigest()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dataset = root / "dataset"
+            dataset.mkdir()
+            (dataset / "manifest.json").write_text("{}", encoding="utf-8")
+            (dataset / "cases.json").write_text("[]", encoding="utf-8")
+            harness = root / "harness"
+            harness.mkdir()
+            for name in project_evaluate.BINDINGS:
+                shutil.copy2(project_evaluate.HARNESS_DIR / name, harness / name)
+            upstream = root / "upstream_overlap_review.json"
+            notices = root / "NOTICES.md"
+            shutil.copy2(project_evaluate.UPSTREAM_SNAPSHOT, upstream)
+            shutil.copy2(project_evaluate.NOTICES_RECORD, notices)
+            with patch.object(project_evaluate, "_git", side_effect=fake_git), \
+                    patch.object(project_evaluate, "HARNESS_DIR", harness), \
+                    patch.object(project_evaluate, "UPSTREAM_SNAPSHOT", upstream), \
+                    patch.object(project_evaluate, "NOTICES_RECORD", notices):
+                base = project_evaluate._bindings(DEFAULT_CATALOG, dataset)
+                self.assertIn("upstream_overlap_review", base)
+                self.assertIn("notices_record", base)
+                self.assertIn("project_upstream_audit.py", base["harness"])
+                base_digest = digest(base)
+                mutations = (
+                    ("upstream_overlap_review", upstream, lambda b: b["upstream_overlap_review"]),
+                    ("notices_record", notices, lambda b: b["notices_record"]),
+                    ("project_upstream_audit.py", harness / "project_upstream_audit.py",
+                     lambda b: b["harness"]["project_upstream_audit.py"]),
+                )
+                for label, path, value in mutations:
+                    original = path.read_bytes()
+                    path.write_bytes(original + b"\n")
+                    try:
+                        changed = project_evaluate._bindings(DEFAULT_CATALOG, dataset)
+                    finally:
+                        path.write_bytes(original)
+                    with self.subTest(binding=label):
+                        self.assertNotEqual(value(changed), value(base))
+                        self.assertNotEqual(digest(changed), base_digest)
 
     def test_aggregate_scoring_is_not_admission(self):
         catalog = load_project_catalog(DEFAULT_CATALOG)

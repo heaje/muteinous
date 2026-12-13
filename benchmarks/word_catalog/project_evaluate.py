@@ -31,7 +31,12 @@ BINDINGS = (
     "project_evaluate.py", "qualification_metrics.py", "regression.py",
     "model.py", "matcher.py", "score.py", "test_execution.py", "marker.py", "corpus.py",
     "project_provenance.py", "project_predecessor_audit.py",
+    # Bound for semantic dependence: the evaluator does not import this module.
+    "project_upstream_audit.py",
 )
+HARNESS_DIR = Path(__file__).parent
+UPSTREAM_SNAPSHOT = DEFAULT_CATALOG.with_name("upstream_overlap_review.json")
+NOTICES_RECORD = NOTICE.with_name("NOTICES.md")
 CRITERIA = (
     "docs/word-catalog-qualification.md",
     "docs/word-catalog-requirements.md",
@@ -67,9 +72,11 @@ def _bindings(catalog_path: Path, dataset: Path) -> dict[str, Any]:
         "catalog_file": _sha(catalog_path),
         "provenance": _sha(PROVENANCE),
         "predecessor_review": _sha(SNAPSHOT),
+        "upstream_overlap_review": _sha(UPSTREAM_SNAPSHOT),
         "upstream_notice": _sha(NOTICE),
+        "notices_record": _sha(NOTICES_RECORD),
         "holdout": {name: _sha(dataset / name) for name in ("manifest.json", "cases.json")},
-        "harness": {name: _sha(Path(__file__).with_name(name)) for name in BINDINGS},
+        "harness": {name: _sha(HARNESS_DIR / name) for name in BINDINGS},
         "criteria": {name: _sha(ROOT / name) for name in CRITERIA},
         "public_domain_development": _sha(PUBLIC_DOMAIN_DEVELOPMENT),
         "synthetic_development": _sha(SYNTHETIC_DEVELOPMENT),
