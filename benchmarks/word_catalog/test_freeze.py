@@ -92,6 +92,7 @@ class FreezeTests(unittest.TestCase):
     def test_refuses_output_inside_repository(self):
         repo = self.root / "repository"
         repo.mkdir()
+        repo = repo.resolve()  # production REPO_ROOT is resolved; 8.3 temp names must match
         inside = repo / "freeze.json"
         with patch.object(freeze, "REPO_ROOT", repo):
             with contextlib.redirect_stderr(io.StringIO()) as stderr:
