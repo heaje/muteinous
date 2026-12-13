@@ -3906,7 +3906,11 @@
       "notes": "D1 review 2026-12-12 (independent attestation): headword/form existence and usage labels checked on the listed Wiktionary entries (user-edited secondary source; weaker than an editorial dictionary; CC BY-SA, no definitions, quotations, labels tables or lists copied). Ordinary inflections, possessives and clipped forms of the attested lemma are inferred from the lemma entry and not individually listed. Tier, category, contextual routing and targets remain project judgments. Independent review should corroborate with an editorial dictionary where possible.",
       "reviewed_variant_ids": [
         "e0183/v001",
-        "e0183/v002"
+        "e0183/v002",
+        "e0183/v003",
+        "e0183/v004",
+        "e0183/v005",
+        "e0183/v006"
       ]
     },
     "wiktionary-e0184-dickface": {
@@ -5097,6 +5101,156 @@
         "e0016/v003",
         "e0016/v006",
         "e0016/v014"
+      ]
+    },
+    "wiktionary-e0305-he-she": {
+      "kind": "individual-lexical-reference",
+      "references": [
+        "https://en.wiktionary.org/wiki/he-she"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "D1 review 2026-12-12 (independent attestation): headword/form existence and usage labels checked on the listed Wiktionary entries (user-edited secondary source; weaker than an editorial dictionary; CC BY-SA, no definitions, quotations, labels tables or lists copied). Ordinary inflections, possessives and clipped forms of the attested lemma are inferred from the lemma entry and not individually listed. Tier, category, contextual routing and targets remain project judgments. Independent review should corroborate with an editorial dictionary where possible. Routing: Pronoun pair with a benign reading in ordinary speech; the derogatory sense is routed contextually (B1).",
+      "reviewed_variant_ids": [
+        "e0305/v001",
+        "e0305/v002"
+      ]
+    },
+    "wiktionary-e0306-bum-boy": {
+      "kind": "individual-lexical-reference",
+      "references": [
+        "https://en.wiktionary.org/wiki/bumboy",
+        "https://en.wiktionary.org/wiki/bum_boy"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "D1 review 2026-12-12 (independent attestation): headword/form existence and usage labels checked on the listed Wiktionary entries (user-edited secondary source; weaker than an editorial dictionary; CC BY-SA, no definitions, quotations, labels tables or lists copied). Ordinary inflections, possessives and clipped forms of the attested lemma are inferred from the lemma entry and not individually listed. Tier, category, contextual routing and targets remain project judgments. Independent review should corroborate with an editorial dictionary where possible. Routing: Literal reading (a boy with a bottom) exists; the derogatory sense is routed contextually. UK scope follows a UK audience-research lead only, not a rating import (B1).",
+      "reviewed_variant_ids": [
+        "e0306/v001",
+        "e0306/v002",
+        "e0306/v003",
+        "e0306/v004"
+      ]
+    },
+    "wiktionary-e0307-batty-boy": {
+      "kind": "individual-lexical-reference",
+      "references": [
+        "https://en.wiktionary.org/wiki/batty_boy",
+        "https://en.wiktionary.org/wiki/batty_man"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "D1 review 2026-12-12 (independent attestation): headword/form existence and usage labels checked on the listed Wiktionary entries (user-edited secondary source; weaker than an editorial dictionary; CC BY-SA, no definitions, quotations, labels tables or lists copied). Ordinary inflections, possessives and clipped forms of the attested lemma are inferred from the lemma entry and not individually listed. Tier, category, contextual routing and targets remain project judgments. Independent review should corroborate with an editorial dictionary where possible. Routing: Caribbean, UK and Canadian usage labels. UK scope is set because a UK audience-research lead motivated the entry; contextual under B1.",
+      "reviewed_variant_ids": [
+        "e0307/v001",
+        "e0307/v002",
+        "e0307/v003",
+        "e0307/v004"
+      ]
+    },
+    "wiktionary-e0308-beef-curtains": {
+      "kind": "individual-lexical-reference",
+      "references": [
+        "https://en.wiktionary.org/wiki/beef_curtains"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "D1 review 2026-12-12 (independent attestation): headword/form existence and usage labels checked on the listed Wiktionary entries (user-edited secondary source; weaker than an editorial dictionary; CC BY-SA, no definitions, quotations, labels tables or lists copied). Ordinary inflections, possessives and clipped forms of the attested lemma are inferred from the lemma entry and not individually listed. Tier, category, contextual routing and targets remain project judgments. Independent review should corroborate with an editorial dictionary where possible. Routing: Vulgar label. UK scope follows a UK audience-research lead only; contextual under B1 with moderate tier and Moderate-and-Strict membership.",
+      "reviewed_variant_ids": [
+        "e0308/v001"
+      ]
+    },
+    "wiktionary-e0309-punani": {
+      "kind": "individual-lexical-reference",
+      "references": [
+        "https://en.wiktionary.org/wiki/punani"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "D1 review 2026-12-12 (independent attestation): headword/form existence and usage labels checked on the listed Wiktionary entries (user-edited secondary source; weaker than an editorial dictionary; CC BY-SA, no definitions, quotations, labels tables or lists copied). Ordinary inflections, possessives and clipped forms of the attested lemma are inferred from the lemma entry and not individually listed. Tier, category, contextual routing and targets remain project judgments. Independent review should corroborate with an editorial dictionary where possible. Routing: Vulgar label. UK scope follows a UK audience-research lead only; contextual under B1.",
+      "reviewed_variant_ids": [
+        "e0309/v001"
+      ]
+    },
+    "wiktionary-e0310-bloodclaat": {
+      "kind": "individual-lexical-reference",
+      "references": [
+        "https://en.wiktionary.org/wiki/bloodclaat"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "D1 review 2026-12-12 (independent attestation): headword/form existence and usage labels checked on the listed Wiktionary entries (user-edited secondary source; weaker than an editorial dictionary; CC BY-SA, no definitions, quotations, labels tables or lists copied). Ordinary inflections, possessives and clipped forms of the attested lemma are inferred from the lemma entry and not individually listed. Tier, category, contextual routing and targets remain project judgments. Independent review should corroborate with an editorial dictionary where possible. Routing: Vulgar label in Jamaican and UK usage. UK scope follows an audience-research lead only; contextual under B1.",
+      "reviewed_variant_ids": [
+        "e0310/v001"
+      ]
+    },
+    "wiktionary-e0311-chinky": {
+      "kind": "individual-lexical-reference",
+      "references": [
+        "https://en.wiktionary.org/wiki/chinky",
+        "https://en.wiktionary.org/wiki/chinkies"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "D1 review 2026-12-12 (independent attestation): headword/form existence and usage labels checked on the listed Wiktionary entries (user-edited secondary source; weaker than an editorial dictionary; CC BY-SA, no definitions, quotations, labels tables or lists copied). Ordinary inflections, possessives and clipped forms of the attested lemma are inferred from the lemma entry and not individually listed. Tier, category, contextual routing and targets remain project judgments. Independent review should corroborate with an editorial dictionary where possible. Routing: UK slur label in the Wiktionary scan; contextual under B1 pending independent linguistic review.",
+      "reviewed_variant_ids": [
+        "e0311/v001",
+        "e0311/v002"
+      ]
+    },
+    "wiktionary-e0312-fenian": {
+      "kind": "individual-lexical-reference",
+      "references": [
+        "https://en.wiktionary.org/wiki/Fenian"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "D1 review 2026-12-12 (independent attestation): headword/form existence and usage labels checked on the listed Wiktionary entries (user-edited secondary source; weaker than an editorial dictionary; CC BY-SA, no definitions, quotations, labels tables or lists copied). Ordinary inflections, possessives and clipped forms of the attested lemma are inferred from the lemma entry and not individually listed. Tier, category, contextual routing and targets remain project judgments. Independent review should corroborate with an editorial dictionary where possible. Routing: Historical Irish-republican term (the Fenian Brotherhood) with a benign proper-noun sense; the derogatory sense is routed contextually (B1).",
+      "reviewed_variant_ids": [
+        "e0312/v001",
+        "e0312/v002"
+      ]
+    },
+    "wiktionary-e0313-kafir": {
+      "kind": "individual-lexical-reference",
+      "references": [
+        "https://en.wiktionary.org/wiki/kafir"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "D1 review 2026-12-12 (independent attestation): headword/form existence and usage labels checked on the listed Wiktionary entries (user-edited secondary source; weaker than an editorial dictionary; CC BY-SA, no definitions, quotations, labels tables or lists copied). Ordinary inflections, possessives and clipped forms of the attested lemma are inferred from the lemma entry and not individually listed. Tier, category, contextual routing and targets remain project judgments. Independent review should corroborate with an editorial dictionary where possible. Routing: Islamic theological sense (unbeliever) and a historical derogatory sense; the slur sense is routed contextually (B1). Distinct from the kaffir identity e0063.",
+      "reviewed_variant_ids": [
+        "e0313/v001",
+        "e0313/v002"
+      ]
+    },
+    "wiktionary-e0314-nonce": {
+      "kind": "individual-lexical-reference",
+      "references": [
+        "https://en.wiktionary.org/wiki/nonce"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "D1 review 2026-12-12 (independent attestation): headword/form existence and usage labels checked on the listed Wiktionary entries (user-edited secondary source; weaker than an editorial dictionary; CC BY-SA, no definitions, quotations, labels tables or lists copied). Ordinary inflections, possessives and clipped forms of the attested lemma are inferred from the lemma entry and not individually listed. Tier, category, contextual routing and targets remain project judgments. Independent review should corroborate with an editorial dictionary where possible. Routing: 'for the nonce' and 'nonce word' senses are ordinary; the sexual-offence slang sense is routed contextually (B1).",
+      "reviewed_variant_ids": [
+        "e0314/v001",
+        "e0314/v002"
+      ]
+    },
+    "wiktionary-e0315-naai": {
+      "kind": "individual-lexical-reference",
+      "references": [
+        "https://en.wiktionary.org/wiki/naai"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "D1 review 2026-12-12 (independent attestation): headword/form existence and usage labels checked on the listed Wiktionary entries (user-edited secondary source; weaker than an editorial dictionary; CC BY-SA, no definitions, quotations, labels tables or lists copied). Ordinary inflections, possessives and clipped forms of the attested lemma are inferred from the lemma entry and not individually listed. Tier, category, contextual routing and targets remain project judgments. Independent review should corroborate with an editorial dictionary where possible. Routing: Afrikaans verb (to sew) with a vulgar South African English sense; contextual under B1, ZA scope.",
+      "reviewed_variant_ids": [
+        "e0315/v001",
+        "e0315/v002",
+        "e0315/v003",
+        "e0315/v004"
+      ]
+    },
+    "wiktionary-e0316-hotnot": {
+      "kind": "individual-lexical-reference",
+      "references": [
+        "https://en.wiktionary.org/wiki/hotnot"
+      ],
+      "rights_status": "reference-only-no-import",
+      "notes": "D1 review 2026-12-12 (independent attestation): headword/form existence and usage labels checked on the listed Wiktionary entries (user-edited secondary source; weaker than an editorial dictionary; CC BY-SA, no definitions, quotations, labels tables or lists copied). Ordinary inflections, possessives and clipped forms of the attested lemma are inferred from the lemma entry and not individually listed. Tier, category, contextual routing and targets remain project judgments. Independent review should corroborate with an editorial dictionary where possible. Routing: Offensive South African term; contextual under B1, ZA scope.",
+      "reviewed_variant_ids": [
+        "e0316/v001",
+        "e0316/v002"
       ]
     }
   }

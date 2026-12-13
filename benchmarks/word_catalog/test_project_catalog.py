@@ -10,6 +10,22 @@ from project_catalog import (
     REGIONS, Profile, ProjectCatalog, ProjectEntry, ResearchMatcher, Variant,
     effective_regions, load_project_catalog,
 )
+from project_provenance import PROVENANCE
+
+BATCH5_FORMS = {
+    "e0305": ("core", ("he-she", "he-shes")),
+    "e0306": ("uk-ie", ("bumboy", "bumboys", "bum boy", "bum boys")),
+    "e0307": ("uk-ie", ("batty boy", "batty boys", "batty man", "batty men")),
+    "e0308": ("uk-ie", ("beef curtains",)),
+    "e0309": ("uk-ie", ("punani",)),
+    "e0310": ("uk-ie", ("bloodclaat",)),
+    "e0311": ("uk-ie", ("chinky", "chinkies")),
+    "e0312": ("uk-ie", ("fenian", "fenians")),
+    "e0313": ("core", ("kafir", "kafirs")),
+    "e0314": ("uk-ie", ("nonce", "nonces")),
+    "e0315": ("za", ("naai", "naais", "naaied", "naaiing")),
+    "e0316": ("za", ("hotnot", "hotnots")),
+}
 
 DATA = Path(__file__).with_name("project_data") / "catalog.json"
 
@@ -839,3 +855,41 @@ class ProjectCatalogTests(unittest.TestCase):
                             shared = bool(set(other) & set(own))
                         with self.subTest(variant=f"{entry.id}/{variant.id}", exclusion=exclusion):
                             self.assertTrue(shared)
+
+    def test_batch5_entries_are_inactive_outside_their_scope(self):
+        core = ResearchMatcher(self.catalog, frozenset(), "strict")
+        for eid, (scope, forms) in BATCH5_FORMS.items():
+            regional = ResearchMatcher(self.catalog, frozenset() if scope == "core" else frozenset({scope}), "strict")
+            for form in forms:
+                with self.subTest(entry=eid, form=form):
+                    self.assertTrue(any(m.entry_id == eid for m in regional.find(form)))
+                    if scope != "core":
+                        self.assertFalse(any(m.entry_id == eid for m in core.find(form)))
+
+    def test_batch5_entries_are_contextual_with_reference_sources(self):
+        sources = json.loads(PROVENANCE.read_bytes())["sources"]
+        for eid in BATCH5_FORMS:
+            entry = next(e for e in self.catalog.entries if e.id == eid)
+            for variant in entry.variants:
+                for profile in variant.profiles:
+                    with self.subTest(variant=f"{eid}/{variant.id}"):
+                        self.assertTrue(profile.contextual)
+                        self.assertNotEqual(profile.source, "original-lexical-judgment")
+                        self.assertTrue(sources[profile.source]["references"])
+
+    def test_benign_senses_of_batch5_candidates_stay_contextual(self):
+        uk = ResearchMatcher(self.catalog, frozenset({"uk-ie"}), "strict")
+        for text, eid in (("the Fenian Brotherhood", "e0312"), ("for the nonce", "e0314"),
+                          ("a nonce word", "e0314")):
+            with self.subTest(text=text):
+                hits = [m for m in uk.find(text) if m.entry_id == eid]
+                self.assertTrue(hits)
+                self.assertTrue(all(m.contextual for m in hits))
+
+    def test_shitfuck_inflections_match_unconditionally(self):
+        core = ResearchMatcher(self.catalog, frozenset(), "strict")
+        for text in ("shitfucked", "shitfucking", "shitfuckin'", "shitfuckin’"):
+            with self.subTest(text=text):
+                hits = core.find(text)
+                self.assertEqual([m.entry_id for m in hits], ["e0183"])
+                self.assertFalse(hits[0].contextual)

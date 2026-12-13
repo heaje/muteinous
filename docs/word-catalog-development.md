@@ -539,3 +539,58 @@ Per-ID dispositions are in `project_data/upstream_overlap_review.json`. Every ac
 - E-C08 confirmed and closed for individual rating facts. The results report's open item 5 is updated.
 - D-05 fixed. The runbook runs the full word-catalog discovery.
 - E-C01(B) is now fully covered: the audit reports every public-list overlap with its attestation disposition.
+
+### Batch 5: coverage candidates (C-10)
+
+The coordinator checked each candidate below against Wiktionary English entries on 2026-12-12 for existence and usage labels. This is the same user-edited secondary-source attestation as Batch 3, which is weaker than an editorial dictionary. No definitions or quotations were copied. The catalog version is now `0.7.0-draft`, from `0.6.18-draft`.
+
+**Accepted additions.** Twelve new identities (e0305-e0316) with 27 variants. Every profile is contextual under B1 and uses the preset membership from the Batch 2 rule. The provenance record for each identity lists its references and its routing rationale.
+
+| Entry | Family | Scope | Tier / category | Forms | Routing |
+| --- | --- | --- | --- | --- | --- |
+| e0305 | he-she | core | strong / slur | `he-she`, `he-shes` | Contextual; benign pronoun-pair sense |
+| e0306 | bum boy | uk-ie | strong / slur | `bumboy(s)`, `bum boy(s)` | Contextual; literal reading exists |
+| e0307 | batty boy | uk-ie | strong / slur | `batty boy(s)`, `batty man/men` | Contextual; UK scope from an audience-research lead |
+| e0308 | beef curtains | uk-ie | moderate / sexual-anatomical | `beef curtains` | Contextual; Moderate and Strict |
+| e0309 | punani | uk-ie | strong / sexual-anatomical | `punani` | Contextual |
+| e0310 | bloodclaat | uk-ie | strong / profanity | `bloodclaat` | Contextual |
+| e0311 | chinky | uk-ie | strong / slur | `chinky`, `chinkies` | Contextual |
+| e0312 | fenian | uk-ie | moderate / slur | `fenian(s)` | Contextual; historical proper-noun sense |
+| e0313 | kafir | core | moderate / slur | `kafir(s)` | Contextual; theological sense; distinct from e0063 |
+| e0314 | nonce | uk-ie | moderate / profanity | `nonce(s)` | Contextual; ordinary senses; Moderate and Strict |
+| e0315 | naai | za | strong / profanity | `naai`, `naais`, `naaied`, `naaiing` | Contextual; Afrikaans verb sense |
+| e0316 | hotnot | za | strong / slur | `hotnot(s)` | Contextual |
+
+Shitfuck inflections (e0183 v003-v006: `shitfucked`, `shitfucking`, `shitfuckin'`, `shitfuckin’`) are accepted as regular inflections of the attested lemma. They carry the same profile and source key as e0183/v001 and are unconditional, like the lemma.
+
+Rationale: the UK-scope entries follow UK audience-research leads only, as research leads and not rating imports. Vulgar-label entries are contextual under B1 with preset membership taken from the Batch 2 rule. The Ofcom list motivated scope only; no Ofcom text or rating table is reproduced.
+
+**Rejected candidates.**
+
+- bumclat and bumclaat: no dictionary attestation in the scan. Wiktionary lacks these spellings.
+- fok, fokken, fokkol, fokof and fokkit: attested as Afrikaans rather than as English catalog words. No DSAE entry was verified, because DSAE verification was not available. The only independent evidence found is a 2022 LitNet linguistic survey of the Afrikaans fok family, which describes Afrikaans usage.
+- faggin' and fudgepackin': no attested verb lemma for the elided forms in the scan.
+- hottentot: an archaic term with benign historical and botanical senses. The offensive sense was not separately verified.
+- moffie, poes and doos: not on the review's omission list, and no verification was performed.
+- Principle: nothing is added merely because Ofcom or another list includes it. Each addition needs individual attestation.
+
+**Regional scope before and after.** Counts are identities. "Touching" means at least one profile in that scope. "Scope-only" means every profile is in that scope.
+
+| Scope | Touching, before to after | Scope-only, before to after |
+| --- | --- | --- |
+| core | 222 to 224 | 218 to 220 |
+| us | 7 to 7 | 6 to 6 |
+| ca | 8 to 8 | 7 to 7 |
+| uk-ie | 42 to 50 | 27 to 35 |
+| au-nz | 20 to 20 | 7 to 7 |
+| za | 18 to 20 | 17 to 19 |
+
+The US (six scope-only identities) and CA (seven) cells remain sparse. This batch adds no US or CA identities, and it makes no holdout-minimum claim.
+
+**Catalog identity and snapshots.** Catalog version `0.7.0-draft`; catalog SHA-256 `76cb0189d9f06a195b652352b1ddc1cbb426f6220705476add1d52c9c4465a58`; Git blob `c1eaf3e44ebcb265aa8761a5e9687a63ddd3c708`. The predecessor snapshot has no row ID changes, and only its catalog identity changed. The upstream snapshot has 1,189 active variants. Its per-list counts are unchanged: exact overlap 250, folded-only 72, union 408, all 408 rows attested with 0 unattested and 0 retired. No new overlap rows appear.
+
+**Tests and tooling.** Four new tests in `test_project_catalog.py` cover scope-only inactivity, contextual routing with reference sources, the benign senses of Fenian, nonce and kafir, and the shitfuck inflections. No existing test changed, and no test pins the version string. The README now names the full discovery command. A separate CI-found portability fix (commit `464e806`) makes the legacy freeze refusal test resolve its patched repository root, matching production.
+
+**Disposition.**
+
+- C-10 confirmed in part. Twelve new identities and four inflections are accepted with individual attestation. The other candidates are rejected with the reasons above. The sparse US and CA regional cells remain a limitation.

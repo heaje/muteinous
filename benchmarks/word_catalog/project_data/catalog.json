@@ -1,6 +1,6 @@
 {
   "catalog_id": "muteinous-english-research",
-  "version": "0.6.18-draft",
+  "version": "0.7.0-draft",
   "entries": [
     {
       "id": "e0001",
@@ -18167,6 +18167,90 @@
               "source": "wiktionary-e0183-shitfuck"
             }
           ]
+        },
+        {
+          "id": "v003",
+          "text": "shitfucked",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "profanity",
+              "contextual": false,
+              "exclusions": [],
+              "source": "wiktionary-e0183-shitfuck"
+            }
+          ]
+        },
+        {
+          "id": "v004",
+          "text": "shitfucking",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "profanity",
+              "contextual": false,
+              "exclusions": [],
+              "source": "wiktionary-e0183-shitfuck"
+            }
+          ]
+        },
+        {
+          "id": "v005",
+          "text": "shitfuckin'",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "profanity",
+              "contextual": false,
+              "exclusions": [],
+              "source": "wiktionary-e0183-shitfuck"
+            }
+          ]
+        },
+        {
+          "id": "v006",
+          "text": "shitfuckin’",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "profanity",
+              "contextual": false,
+              "exclusions": [],
+              "source": "wiktionary-e0183-shitfuck"
+            }
+          ]
         }
       ]
     },
@@ -26081,6 +26165,630 @@
               "contextual": true,
               "exclusions": [],
               "source": "lexical-review-uk-wanky"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0305",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "he-she",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "wiktionary-e0305-he-she"
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "he-shes",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "wiktionary-e0305-he-she"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0306",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "bumboy",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "wiktionary-e0306-bum-boy"
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "bumboys",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "wiktionary-e0306-bum-boy"
+            }
+          ]
+        },
+        {
+          "id": "v003",
+          "text": "bum boy",
+          "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "wiktionary-e0306-bum-boy"
+            }
+          ]
+        },
+        {
+          "id": "v004",
+          "text": "bum boys",
+          "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "wiktionary-e0306-bum-boy"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0307",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "batty boy",
+          "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "wiktionary-e0307-batty-boy"
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "batty boys",
+          "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "wiktionary-e0307-batty-boy"
+            }
+          ]
+        },
+        {
+          "id": "v003",
+          "text": "batty man",
+          "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "wiktionary-e0307-batty-boy"
+            }
+          ]
+        },
+        {
+          "id": "v004",
+          "text": "batty men",
+          "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "wiktionary-e0307-batty-boy"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0308",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "beef curtains",
+          "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "contextual": true,
+              "exclusions": [],
+              "source": "wiktionary-e0308-beef-curtains"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0309",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "punani",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "sexual-anatomical",
+              "contextual": true,
+              "exclusions": [],
+              "source": "wiktionary-e0309-punani"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0310",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "bloodclaat",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "wiktionary-e0310-bloodclaat"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0311",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "chinky",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "wiktionary-e0311-chinky"
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "chinkies",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "wiktionary-e0311-chinky"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0312",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "fenian",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "wiktionary-e0312-fenian"
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "fenians",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "wiktionary-e0312-fenian"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0313",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "kafir",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "wiktionary-e0313-kafir"
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "kafirs",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "wiktionary-e0313-kafir"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0314",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "nonce",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "wiktionary-e0314-nonce"
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "nonces",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "uk-ie",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "wiktionary-e0314-nonce"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0315",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "naai",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "za",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "wiktionary-e0315-naai"
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "naais",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "za",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "wiktionary-e0315-naai"
+            }
+          ]
+        },
+        {
+          "id": "v003",
+          "text": "naaied",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "za",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "wiktionary-e0315-naai"
+            }
+          ]
+        },
+        {
+          "id": "v004",
+          "text": "naaiing",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "za",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "profanity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "wiktionary-e0315-naai"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0316",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "hotnot",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "za",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "wiktionary-e0316-hotnot"
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "hotnots",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "za",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "wiktionary-e0316-hotnot"
             }
           ]
         }

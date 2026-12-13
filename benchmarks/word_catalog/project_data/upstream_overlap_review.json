@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "catalog_version": "0.6.18-draft",
-  "catalog_git_blob": "1b295a7fd2ee94cf68209c387c983000309be00e",
+  "catalog_version": "0.7.0-draft",
+  "catalog_git_blob": "c1eaf3e44ebcb265aa8761a5e9687a63ddd3c708",
   "baseline": {
     "git_blob": "d2e02cdeeeea6a2f99f26d2fbc53109c6f3197f9",
     "commit": "893960b3990901ff41a2c00e0df0a0e919e18a92"
@@ -45,7 +45,7 @@
     }
   },
   "summary": {
-    "active_variants": 1158,
+    "active_variants": 1189,
     "public_overlap_variants": 322,
     "exact_overlap_variants": 250,
     "folded_only_variants": 72,
