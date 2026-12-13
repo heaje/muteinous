@@ -1,9 +1,12 @@
 # Human-reference interface — approved design (#162)
 
-Approved by the maintainer on 2026-12-11. This specification controls the
+Design approved by the maintainer on 2026-12-11. This specification controls the
 replacement for the rejected pilot pages. It is a research tool, not the
-production desktop application. This design record does not claim implementation,
-review, or held-out qualification is complete.
+production desktop application. The 2026-12-11 approval covers this design only;
+it is not implementation acceptance or held-out qualification. Implementation
+review, technical verification and maintainer acceptance are tracked in
+[PR #166](https://github.com/heaje/muteinous/pull/166) (#162), separately from
+speech qualification. Held-out work requires #162 acceptance and separate authorization.
 
 | Decision | Approved behavior |
 | --- | --- |

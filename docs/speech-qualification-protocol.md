@@ -1,6 +1,6 @@
 # Human-reference speech qualification — Issue #104
 
-**Status: no thresholds frozen; pilot only (private, unpublished); no held-out data collected; #162 interface acceptance outstanding**
+**Status: no thresholds frozen; pilot only (private, unpublished); no held-out data collected; #162 interface acceptance status is tracked in [PR #166](https://github.com/heaje/muteinous/pull/166)**
 
 ## Purpose and scope
 
@@ -36,7 +36,7 @@ Pilot and held-out sets must be disjoint by content hash and source path. The he
 
 ### Held-out design preferences (recorded preferences, not frozen criteria; 2026-12-11)
 
-The maintainer's recorded preferences are about 60 English clips and about 140 clips total, with English clips selected by source root and a slice of non-speech and unsupported-language clips. Recognition and coverage gates should be expressed as “no worse than the current setup,” comparing today's pipeline with the NeMo candidate on the same held-out clips; support for running the NeMo candidate in the runner is unverified and must be checked before any run. Listening should cover both model-recognized and reference-aligned modes, with an additional sensitivity WER counting English speech the gate skipped, returned silent, or failed. One judge is preferred; #162 requires seeded mixed ordering concealing model identity. This is not a fully blinded timing experiment; #120 reviewer confirmation remains outstanding. The cut-cleanliness bar and all numeric thresholds remain undecided. Any pipeline run on private audio requires explicit maintainer approval. Commit the criteria freeze before inspecting any held-out model output; pilot clips are not reused.
+The maintainer's recorded preferences are about 60 English clips and about 140 clips total, with English clips selected by source root and a slice of non-speech and unsupported-language clips. Recognition and coverage gates should be expressed as “no worse than the current setup,” comparing today's pipeline with the NeMo candidate on the same held-out clips; support for running the NeMo candidate in the runner is unverified and must be checked before any run. Listening should cover both model-recognized and reference-aligned modes. A sensitivity WER that includes English speech the gate skipped, returned silent, or failed was also recorded as a preference; the current scorer does not implement it, and its exact definition remains undecided. One judge is preferred; #162 requires seeded mixed ordering concealing model identity. This is not a fully blinded timing experiment; #120 reviewer confirmation remains outstanding. The cut-cleanliness bar and all numeric thresholds remain undecided. Any pipeline run on private audio requires explicit maintainer approval. Commit the criteria freeze before inspecting any held-out model output; pilot clips are not reused.
 
 ## Annotation specification (historical v1 and approved v2)
 
@@ -76,13 +76,13 @@ Only complete annotations are scored. Times are clip-relative seconds. A manifes
 
 ### Annotator limitation
 
-There is no second annotator and no retest: the maintainer chose neither in 2026-12. Annotator noise is therefore unmeasured. Optional manually entered timing results are provisional differences from one annotator's marks, not human consensus. Listening judgments are also from one annotator. No numeric timing acceptance threshold is justified. On 2026-12-11, the maintainer confirmed that listening judgments replace hand-placed boundaries for #104; this deviation from 120-D03 wording remains to be confirmed with #120 reviewers. The single-annotator caveat still applies.
+There is no second annotator and no retest: the maintainer chose neither in 2026-12. Annotator noise is therefore unmeasured. Optional manually entered timing results are provisional differences from one annotator's marks, not human consensus. Listening judgments are also from one annotator. No numeric timing acceptance threshold is justified. On 2026-12-11, the maintainer confirmed that listening judgments replace hand-placed boundaries for #104; #120 reviewer confirmation remains outstanding. The single-annotator caveat still applies.
 
 ## Phases and evidence
 
 1. **Pilot:** the sampler, runner, scorer, and listening-cut preparation/summary tools were used on private pilot data; aggregates remain unpublished. Local pages used for the pilot are not part of this repository. An inverted pre-cut fade in generated pilot cuts could produce clicks and potentially affect judgments; the defect is fixed, but impact on existing judgments is unknown, so they remain provisional. This does not establish validation on real audio or significance, and does not select a retest. `--head-ms` and `--tail-ms` are plain parameters (default 0), not recommendations; #124 owns margin choices. Pilot data is burned and not reused for held-out scoring.
 2. **Criteria freeze:** date and commit a revision of this document, including numeric gates, before inspecting held-out model output.
-3. **Held-out scoring and listening:** score once against the frozen criteria. After pipeline runs, use the implemented prepare and summarize tools with the local judging interface (#162, subject to acceptance) on chosen English targets for both model-recognized transcripts and reference-transcript alignment. Record privately the exact protocol revision, model hashes (recorded manually by the maintainer because `run.json` omits file hashes), preparation identity (`numpy-kaiser-polyphase v2`), device, worker/thread settings, and configured cut margins. Paired selection is restricted to clips where all compared runs produced the same normalized full word sequence; this conditions the sample and paired results do not represent the unrestricted clip population.
+3. **Held-out scoring and listening:** score once against the frozen criteria. After pipeline runs, use the implemented prepare and summarize tools with the local judging interface (#162, subject to acceptance) on chosen English targets for both model-recognized transcripts and reference-transcript alignment. Record privately the exact protocol revision, model artifact file hashes (recorded manually by the maintainer because `run.json` omits artifact file hashes), preparation identity (`numpy-kaiser-polyphase v2`), device, worker/thread settings, and configured cut margins. `run.json` records the dataset fingerprint and hypothesis-file hash. Paired selection is restricted to clips where all compared runs produced the same normalized full word sequence; this conditions the sample and paired results do not represent the unrestricted clip population.
 4. **Publication:** publish aggregates only after maintainer approval. Describe failure examples by category only; do not publish transcripts, clip IDs, or paths.
 
 ## Metrics and decision rules
@@ -93,18 +93,20 @@ Recognition metrics (WER, exact-line rate, and fully-missed English lines) and
 ASR timing include only complete annotations for English speech clips whose
 ASR-mode hypothesis is assessed `speech-recognized` or
 `no-speech-recognized`. Thus headline WER excludes English speech the gate
-skipped, returned silent, or failed (as documented); whether to add a
-sensitivity figure counting these clips is a maintainer decision before
-criteria freeze. Reference-aligned hypotheses contribute to timing only.
+skipped, returned silent, or failed (as documented). A sensitivity WER for
+these clips is a recorded preference, but the current scorer does not implement
+it and its exact definition remains undecided. Reference-aligned hypotheses
+contribute to timing only.
 `recognition_excluded` counts only complete English-speech clips in ASR mode
 that produced no recognition result; these are never silently counted as
 deletions. Non-speech, unsupported-language, and reference-aligned outcomes
 have their own counters. Report how many English clips produced no recognition
-result. Non-speech and unsupported/mixed/unknown-language clips report clip and
-hypothesis-word counts in `nonrecognition_insertions`, not WER. A zero reference-word denominator
+result. `nonrecognition_insertions` counts hypothesis words from non-speech and
+unsupported/mixed/unknown-language clips, separately from clip counts; these
+words do not enter WER. A zero reference-word denominator
 has a null rate.
 
-Implemented WER stratum fields: `insertions` is the recognition alignment insertion count only, the same term that enters the WER numerator; it does not include non-recognition hypothesis words. `nonrecognition_insertions` is a separate count of hypothesis words from non-speech or non-English scored clips in ASR mode (the scorer rejects a reference-aligned record for such a clip with an error); these words never enter `wer`, `n_words`, or the numerator. The top-level `metrics.wer.nonrecognition_insertions` equals the `all-scored` stratum's value. Stratum `n_clips` and `small_n` (`true` when `n_clips` is below 5) count every scored record in the stratum, including `not-assessed` and `failed` records; they do not measure the recognition-eligible sample, which is reflected in `n_words` and `wer_applicable`. A stratum with no recognition-eligible clips has zero `n_words`, `wer_applicable` false, and a null `wer`; a zero `n_words` also gives a null `wer`. Counters default to zero. The non-speech and unsupported-language rates and silence recall exclude `not-assessed` records; WER excludes them as well. Those records remain in coverage counts (`assessment_kinds`, `non_speech_records`, `unsupported_language_records`, and stratum `n_clips`). Non-speech kinds appear only when at least one assessed ASR clip exists for them, so their rates are never null; `silence_recall`, `speech_recognized_rate`, and `mean_words` are null when their denominators are zero. The `nonrecognition_insertions` count is not filtered by assessment kind; the runner emits no hypothesis words for `not-assessed` or `failed` records, so in practice these contribute zero.
+Implemented WER stratum fields: `insertions` is the recognition alignment insertion count only, the same term that enters the WER numerator; it does not include non-recognition hypothesis words. `nonrecognition_insertions` is a separate count of hypothesis words from non-speech or non-English scored clips in ASR mode; non-failed reference-aligned records for such clips are rejected. The scorer permits a failed reference-aligned record for a non-applicable clip as coverage, but failed records carry no words and therefore add zero. Counted nonrecognition words never enter `wer`, `n_words`, or the numerator. The top-level `metrics.wer.nonrecognition_insertions` equals the `all-scored` stratum's value. Stratum `n_clips` and `small_n` (`true` when `n_clips` is below 5) count every scored record in the stratum, including `not-assessed` and `failed` records; they do not measure the recognition-eligible sample, which is reflected in `n_words` and `wer_applicable`. A stratum with no recognition-eligible clips has zero `n_words`, `wer_applicable` false, and a null `wer`; a zero `n_words` also gives a null `wer`. Counters default to zero. The non-speech and unsupported-language rates and silence recall exclude `not-assessed` records; WER excludes them as well. Those records remain in coverage counts (`assessment_kinds`, `non_speech_records`, `unsupported_language_records`, and stratum `n_clips`). Non-speech kinds appear only when at least one assessed ASR clip exists for them, so their rates are never null; `silence_recall`, `speech_recognized_rate`, and `mean_words` are null when their denominators are zero. The `nonrecognition_insertions` count is not filtered by assessment kind; the runner emits no hypothesis words for `not-assessed` or `failed` records, so in practice these contribute zero.
 
 Corrections in the scorer mean aggregates produced before them may differ from earlier pilot reports: stratum `insertions` previously included non-recognition hypothesis words, and non-speech, silence-recall, filler, and unsupported-language counts and rates previously included `not-assessed` records. Do not compare earlier pilot reports field-for-field without re-scoring. Because these corrections change the meaning of existing fields (`insertions` is alignment-only, and `not-assessed` records are excluded from the non-speech, unsupported-language, and silence-recall denominators), the score aggregate output is `schema` 2. Historical schema 1 aggregates remain on disk; distinguish them by their `schema` value (1 or 2) before comparison, and do not re-label them. The sibling listening cut-usability aggregate is also `schema` 2; there is no in-repo consumer of either aggregate. This is an implementation correction with a schema bump; it does not alter the methodology, thresholds, or qualification status.
 
@@ -115,9 +117,13 @@ denominator. Reference-aligned clips over the aligner's limit are
 Optional word-boundary timing is computed only for clips where every
 non-uncertain reference word has a time, and on edit-matched reference words
 within those clips: deleted, inserted, and substituted words are excluded from
-boundary metrics. Matched words whose hypothesis times are null use a fixed
-uniform fallback. Other clips increment `timing_not_annotated`; if no clip is
-eligible, the timing section says “no human timing reference annotated.”
+boundary metrics. For matched words whose hypothesis times are null, the scorer
+evenly interpolates imputed times between neighboring matched reference
+boundaries, using clip edges when no neighboring matched reference is present.
+These imputed times contribute to timing-error summaries; `unplaced_matched_words`
+and `unplaced_share` report their count and share among matched words. Other
+clips increment `timing_not_annotated`; if no clip is eligible, the timing
+section says “no human timing reference annotated.”
 
 The measurable strata are English speech; clean single speaker (English speech,
 one confirmed speaker, confirmed no overlap); overlap; multi-speaker; unknown speaker and unknown overlap; bark (under 1 second); long
@@ -132,18 +138,18 @@ extension may be needed before selecting/finalizing the held-out set.
 | Dimension | Report |
 | --- | --- |
 | Recognition | WER with substitutions/deletions/insertions from edit-distance alignment, by stratum; proper-noun error rate; exact-line rate; fully-missed lines; uncertain-word total and matched counts (uncertain words are excluded from the WER denominator and have no separate error rate). |
-| Timing / cut usability | Primary timing-quality assessment is listening to cuts, not millisecond boundary accuracy. For chosen English targets, choose words with at least three letters (both modes/all aligners), and judge target residue (`none`, `start`, `end`, `both`, `most`, `unknown`) and neighbor damage (`no`, `before`, `after`, `both`, `unknown`); report clean-cut rate (target not audible and no neighbor damage), residual-word rate, and neighbor-damage rate overall and by target-span duration and clip-duration bucket, with `small_n` flags, separately for model-recognized transcripts and reference-transcript alignment. Cuts use configured fixed margins (default 0), recorded in the output; the parameters are not recommendations. Each metric uses its own known-answer denominator (both known for clean cut); unknowns and denominator counts are reported. Optional selectively collected human boundaries are supplementary diagnostics. Listening conceals model identity in the approved interface, not the audible cut, and measures cut usability, not boundary accuracy. Judgments are from one annotator; existing pilot judgments additionally remain provisional because of the fixed pre-cut fade defect. The scorer's optional word-boundary metrics are reported only when every non-uncertain reference word on a clip has a time; otherwise count the clip under `timing_not_annotated`. If no clips are eligible, the timing section says “no human timing reference annotated.” |
+| Timing / cut usability | Primary timing-quality assessment is listening to cuts, not millisecond boundary accuracy. For chosen English targets, choose words with at least three letters (both modes/all aligners), and judge target residue (`none`, `start`, `end`, `both`, `most`, `unknown`) and neighbor damage (`no`, `before`, `after`, `both`, `unknown`); report clean-cut rate (target not audible and no neighbor damage), residual-word rate, and neighbor-damage rate overall and by target-span duration and clip-duration bucket, with `small_n` flags, separately for model-recognized transcripts and reference-transcript alignment. Cuts use configured fixed margins (default 0), recorded in the output; the parameters are not recommendations. Each metric uses its own known-answer denominator (both known for clean cut); unknowns and denominator counts are reported. Optional selectively collected human boundaries are supplementary diagnostics. The approved #162 design conceals model identity during listening, but not the audible cut, and listening measures cut usability, not boundary accuracy. Judgments are from one annotator; existing pilot judgments additionally remain provisional because of the fixed pre-cut fade defect. The scorer's optional word-boundary metrics are reported only when every non-uncertain reference word on a clip has a time; otherwise count the clip under `timing_not_annotated`. If no clips are eligible, the timing section says “no human timing reference annotated.” |
 | Alignment mode | Report listening cut-usability results for both model-recognized transcripts and reference-transcript forced alignment. The latter isolates the aligner given equivalent input/targets; select paired targets with `--paired-with`, refusing non-equivalent occurrences. |
 | Difficult audio | Report overlap/multi-speaker behavior separately. For unsupported language, report the rate of speech-recognized output (expected to be high); a coverage warning is input per D51/D52, not an ASR defect. |
 | Non-speech | False-positive rate by kind under the default no-op gate, filler counts, and silence recall. |
-| Coverage | Counts per assessment kind, including `not-assessed`, `failed`, `bounded_output`, and unaligned-word share. |
+| Coverage | Counts per assessment kind, including `not-assessed`, `failed`, and `bounded_output`; report unaligned hypothesis-word share separately for each timing mode. |
 | Resources | RTF by duration bucket and overall peak working set from `run.json` only; per-clip memory is not recorded. Also report production-default workers and audio limit from the [speech guide](speech-recognition.md#scheduled-speech-analysis-job), and thread/worker determinism. |
 
 Recognition, coverage, non-speech, unsupported-language, and listening cut-usability criteria are numeric gates to set after the pilot and freeze before held-out scoring (each: **TBD at freeze**). Optional manual word-time metrics are report-only and provisional. A failed gate is a valid outcome, not grounds to tune on the held-out set.
 
 ### Deviation from issue wording
 
-Issue #104 and 120-D03 call for human-reference transcripts and boundaries/timing. On 2026-12-11, the maintainer confirmed that listening judgments replace hand-placed boundaries for #104. This deviation from 120-D03 wording remains to be confirmed with #120 reviewers; the single-annotator caveat still applies.
+Issue #104 calls for human-reference transcripts and timing/boundary evaluation. 120-D03 C requires completing #104 before NeMo adoption; it does not itself specify hand-placed boundaries. On 2026-12-11, the maintainer confirmed that listening judgments replace hand-placed boundaries for #104; #120 reviewer confirmation remains outstanding. The single-annotator caveat still applies.
 
 The listening stage overlaps the #124 listening protocol but does not set margins, caps, or edit policy; #124 owns those.
 
@@ -164,7 +170,7 @@ The sampler, runner, scorer, and listening-cut preparation/summary tools are imp
 ## Open items for maintainer
 
 - #162 interface acceptance and independent verification remain separate from held-out qualification. No held-out qualification has occurred; thresholds remain undecided.
-- Confirm with #120 reviewers that replacing hand-placed boundaries with listening cut-usability judgments is acceptable as a deviation from 120-D03 wording; the maintainer confirmed this approach for #104 on 2026-12-11.
+- Confirm with #120 reviewers that replacing hand-placed boundaries with listening cut-usability judgments is acceptable for #104; the maintainer confirmed this approach on 2026-12-11.
 - Existing listening judgments are provisional after the fade fix; impact is unknown. No retest was chosen; any reconsideration, further real-audio validation, and target selection require separate decisions; agree configured margins with #124 (parameters, not recommendations). Thresholds remain TBD.
 - Verify AlignBench release and exact terms before any use.
 - Confirm the privately authorized installed-title list.
