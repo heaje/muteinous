@@ -694,8 +694,6 @@ The upstream-overlap snapshot now records `attestation_type` per row, without ch
 - **E-N03:** resolved by the written spelling/inflection/lexeme rule and form-specific evidence records.
 - **E recommendation:** implemented with per-row attestation types and internally reconciled summary counts.
 
-Disposition table: completed in the final batch.
-
 ### Batch 7: classification and targets
 
 R1/R2 targets were made consistent across particle, pronoun and possessive-carrier forms. e0191/v003-v005 (`cock-up`, `cock-ups`, `cock up`) now target `cock`; closed `cockup`/`cockups` remain full-span. e0275/v001-v004 and v007-v010 (`piss-take`, `piss take`, `piss-taking`, `piss taking`, `piss-taker`, `piss-takers`, `piss taker`, `piss takers`) now target `piss`; v005-v006 (`take the piss`, `taking the piss`) already did. e0239/v001-v002 (`jou gat`, `se gat`) target `gat`, leaving the possessive/pronoun carrier audible. e0020/v008 (`god damn it`) was retired and tombstoned: the shorter `god damn` keeps `it` audible; v009 `god dammit` remains active because it has no separable carrier.
@@ -732,3 +730,81 @@ Disposition:
 - E-N01 confirmed and corrected: packaging facts recorded (sdist includes the nine files; wheel excludes `benchmarks/`); no distribution decision made; E-C03 remains OPEN.
 - E-N02 confirmed and fixed: three inputs bound and tested; LF pins extended to the whole project-data directory; renormalisation changes no blob; CRLF simulation passes.
 - D-07 confirmed and fixed: unlinked attestation is distinguished from linked attestation; 375 linked, 33 unlinked, 0 unattested. The unlinked rows remain pending legal lineage review.
+
+### Disposition table, metrics and final identity (round 2)
+
+No round-2 finding was rejected outright. N-03 is partly not adopted, with the evidence below. An independent re-review of the remediated head (catalog `0.8.0-draft`) is required before any gate claim.
+
+**(a) Per-finding disposition.** Fix commits are on `research/92-project-catalog-qualification`: Batch 6 `ae35a63`, Batch 7 `54404d4`, Batch 8 `21a8ebc`, version bump `84aec22`.
+
+| Finding | Status | Fix commit | Remaining |
+| --- | --- | --- | --- |
+| C N-01 (Wiktionary-only strong, severe and slur entries) | Confirmed | ae35a63 | At `62f7e0a`, 137 strong, severe and slur entries were Wiktionary-only. 111 are now corroborated by editorial references: 85 with an offensive, vulgar, taboo or derogatory label and 26 listed without such a label. 26 with no editorial listing are routed contextual, and e0232 and e0140 are downgraded for weak labels, so 28 entries changed. Remaining: the 26 Wiktionary-only contextual entries are listed in the test's `RESIDUAL_WIKTIONARY_ONLY`; 54 moderate and mild entries remain Wiktionary-only; the scripted page reads carry a terms-of-use risk; label extraction was heuristic. |
+| C N-02 (retired unsupported forms) | Confirmed | ae35a63 | Retired e0043/v004, e0097/v002 and e0010/v005-v009. |
+| C N-03 (anatomical tier, knob) | Partly not adopted | 54404d4 | `knob` stays moderate. Cambridge labels `knob` "offensive" exactly as it labels `dick`, `cock` and `prick`, which are moderate here. The Ofcom 2016 UK "strong" rating is one UK-only study that cannot be re-verified here. The whole-family regional uplift is OPEN for maintainer and independent linguistic review. |
+| C N-04 (carrier targets) | Confirmed | 54404d4 | None known beyond the written policy's judgment-based application. |
+| C N-05 (shitfuck inflections) | Confirmed | ae35a63 | The inflections are attested at lexeme level by Green's Dictionary of Slang. |
+| C N-06 (absorption of shorter forms) | Confirmed | 54404d4 | `big ass` is contextual (literal donkey reading); `big-ass` is unchanged. `piece of crap` and `take the piss` keep absorbing. |
+| E N-01 (packaging facts) | Confirmed | 21a8ebc | The sdist build is verified by the coordinator; the wheel exclusion is from configuration. No distribution decision. |
+| E N-02 (bindings, LF pins) | Confirmed | 21a8ebc | Freeze identity binds the rights records. |
+| E N-03 (provenance spelling and lexeme rule) | Confirmed | ae35a63 with the linking in 21a8ebc | Cambridge evidence restored for e0051, e0052 and e0143; own-form pages added for e0114/v004 and v007 and others; one written spelling rule; the e0248 retirement reason corrected to an A1 euphemism. |
+| E recommendation (attestation type) | Done | ae35a63 | Per-row attestation types and reconciled summary counts. |
+| D D-07 (variant-level linking) | Confirmed | 21a8ebc | 375 linked, 33 unlinked, 0 unattested of 408 rows. |
+| E-C03 (upstream notice sufficiency) | OPEN | none (unchanged) | Maintainer and legal decision. |
+
+**(b) Exposed-development metrics.** Catalog `0.8.0-draft` against `62f7e0a` (`0.7.0-draft`) and the round-1 baseline `2f14924` (`0.6.18-draft`). These are regression results over the 2,012 exposed rows plus the gap audit. They are exposed development evidence only: not a formal TEST, not a qualification claim. The figures are recorded from the coordinator's run and were not recomputed in this batch.
+
+| Metric | 2f14924 | 62f7e0a | 0.8.0-draft |
+| --- | --- | --- | --- |
+| G2 severe | 40/46 | 40/46 | 40/46 (fail) |
+| G2 strong | 93/123 | 94/123 | 94/123 (fail) |
+| G2 moderate | 84/114 | 82/114 | 82/114 (fail) |
+| G2 mild | 44/80 | 41/80 | 41/80 (fail) |
+| G2 slur | 100/132 | 99/132 | 99/132 (fail) |
+| G2 deity | 21/35 | 19/35 | 19/35 (insufficient) |
+| G3 original all-candidate synthetic sentences | 14/3,337 | 13/3,337 | 13/3,337 (fail) |
+| G3 public-domain | 1/5,071 | 1/5,071 | 1/5,071 |
+| G4 exact | 181/261 (fail) | 183/257 (pass) | 183/257 (pass) |
+| G4 within one | 259/261 | 255/257 | 255/257 (pass) |
+| G5 | 264/316 (fail) | 262/316 (fail) | 261/316 (fail) |
+| G6 recall | 43/50 (fail) | 43/50 (fail) | 43/50 (fail) |
+| G6 precision | 43/47 | 43/50 (pass) | 43/54 (pass) |
+| G6 false positives | 4 | 7 | 11 |
+| T5 historical primary target | 50/69 | 44/69 | 44/69 |
+| T5 target conflicts | 62 occurrences in 49 rows | 26 occurrences in 21 rows | 23 occurrences in 20 rows |
+| Gap counts: severity-disagreement / positive-coverage / label-review / negative-candidate / context-routing / unconditional-coverage / target-span | 80 / 161 / 27 / 18 / 11 / 6 / 19 | 74 / 166 / 27 / 16 / 14 / 7 / 25 | 74 / 167 / 27 / 16 / 18 / 7 / 25 |
+
+G3 unconditional hits stay at 0 on both sources throughout. No G2 cell changed in round 2.
+
+Attribution of the round-2 changes relative to `62f7e0a`:
+
+- G5 falls by one and positive-coverage rises by one because of `t2-dev-030` ("the bolt gashed my shin"). That historical positive's label expects a coarse reading of "gashed". The form was retired because the cited page carries no sexual sense. The label is defective, so the retirement is correct, and the metric change is reported rather than hidden.
+- G6 false positives rise by four, and context-routing rises by four, because of `t4-test-042`, `t4-test-066`, `t4-test-076` and `t4-test-077`. Those historical rows expect bare nonce compounds (`shitbag`, `prickhead`, `shitgibbon`, `fuckknuckle`) to match unconditionally. They are now contextual because no editorial dictionary lists them. These are deliberate D1 routing decisions, not tuning to the corpus.
+
+Recall figures are exposed-development evidence. Routing and retirement changes that lower coverage are reported here rather than hidden.
+
+**(c) Final identity.** Recomputed from the repository at `84aec22`.
+
+- Version: `0.8.0-draft`.
+- SHA-256 of `catalog.json`: `a602bf57923566380a6c7aa2568b9735e60c6b989d07e3294aa0efb3afb8b174`.
+- Git blob: `917eb8ae28ca1c8b7f15038d4c0fc80dadaeb908`.
+- Active identities: 311. Active forms (variants): 1,181. Active profiles: 1,244.
+- Provenance source keys: 378, of which 377 are `reference-only-no-import` and 1 is `upstream-provenance-unresolved`.
+- Retired entry IDs: 5. Retired variant IDs: 30.
+
+**(d) Retired since `62f7e0a` (IDs only).** Variants: e0010/v005, e0010/v006, e0010/v007, e0010/v008, e0010/v009, e0020/v008, e0043/v004, e0097/v002. No entries were retired in this interval.
+
+- No coarse sense in the retained form: e0010/v005-v009 (bastard derivatives, five variants), e0043/v004 (retarding), and e0097/v002 (gashed, whose cited page carries no sexual sense).
+- Carrier phrase covered by a shorter variant: e0020/v008 (`god damn it`); the shorter `god damn` variant keeps `it` audible and covers the form.
+
+**(e) Open items.**
+
+- E-C03 (upstream notice sufficiency) is open for maintainer and legal decision.
+- 26 Wiktionary-only contextual entries and 54 moderate and mild Wiktionary-only entries await editorial corroboration.
+- The whole anatomical-family tier question (`dick`, `cock`, `prick`, `knob`, `bastard` against the Ofcom 2016 rating) is open.
+- Ofcom 2016 ratings cannot be verified here (HTTP 403).
+- Scripted dictionary page reads and their terms of use are open for review.
+- 33 unlinked attestation rows remain (D-07).
+- US and CA scope is sparse.
+- An independent re-review of the `0.8.0-draft` head is required.
+- No qualification, admission or holdout claim is made.

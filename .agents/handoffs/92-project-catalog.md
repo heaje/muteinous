@@ -1,17 +1,18 @@
 # Issue #92 unfinished-work handoff
 
-## Current state (round 1 remediation, bookkeeping)
+## Current state (round 2 remediation, bookkeeping)
 
 - Branch `research/92-project-catalog-qualification`, PR #168 (draft). The last pushed head is recorded in the coordinator's PR comment; this section does not hardcode it.
-- Current catalog `0.8.0-draft`: SHA-256 `a602bf57923566380a6c7aa2568b9735e60c6b989d07e3294aa0efb3afb8b174`, Git blob `917eb8ae28ca1c8b7f15038d4c0fc80dadaeb908`. 311 identities, 1,181 forms, 1,244 profiles, 378 provenance keys, 5 retired entries, 30 retired variants.
-- Remediation, one line per batch: 2f14924 review fixes D-01 to D-06; e344b69 and 049dec4 Batch 1 routing, tier and target policy; e5c4852 Batch 2 preset membership, regional scope and identities; f7eb0f9 Batch 3 Wiktionary attestation and validator; 0471a05 Batch 4 ID-only upstream audit and rights records; 464e806 freeze-test portability fix; 78fc8ae Batch 5 coverage (C-10) and 0.7.0-draft.
+- Current catalog `0.8.0-draft`: SHA-256 `a602bf57923566380a6c7aa2568b9735e60c6b989d07e3294aa0efb3afb8b174`, Git blob `917eb8ae28ca1c8b7f15038d4c0fc80dadaeb908`. 311 identities, 1,181 forms, 1,244 profiles, 378 provenance keys (377 reference-only, 1 upstream-unresolved), 5 retired entries, 30 retired variants.
+- Round 1 (history): 2f14924 review fixes; e344b69 and 049dec4 Batch 1; e5c4852 Batch 2; f7eb0f9 Batch 3; 0471a05 Batch 4; 464e806 freeze-test portability; 78fc8ae Batch 5 (0.7.0-draft); 54cc4be, e349c6d docs.
+- Round 2, one line per batch: 6 = ae35a63 (editorial attestation quality, attestation types); 7 = 54404d4 (target-token policy, classification records); 8 = 21a8ebc (rights tooling: freeze bindings, LF pins, linked/unlinked attestation); 9a = 84aec22 (version bump to 0.8.0-draft, snapshot refresh).
 - Reproduce from a clean checkout at the pushed head:
   - Tests: `uv run python -I -B -m unittest discover -s benchmarks/word_catalog`.
   - Regression: `uv run python benchmarks/word_catalog/regression.py`.
   - Gap audit: `uv run python -I -B benchmarks/word_catalog/project_development_gaps.py`.
-  - Predecessor snapshot: `python -I -B benchmarks/word_catalog/project_predecessor_audit.py --predecessor <restricted pinned predecessor TOML> --verify-snapshot`. The raw predecessor bytes are restricted and never committed; the blob is pinned in the tool.
-  - Upstream snapshot: `python -I -B benchmarks/word_catalog/project_upstream_audit.py --list NAME=PATH` (six times, one per pinned list) `--baseline-catalog <catalog from commit 893960b, blob d2e02cde...> --verify-snapshot`. The six public lists are public blobs; each is verified by Git blob before use, and the pins are in the tool.
-- Remaining: independent linguistic re-review of the changed classifications; corroboration of Wiktionary-attested forms by editorial dictionaries; E-C03 maintainer and legal decision (open); G1 rights sign-off not given; Ofcom 2016 ratings unverified; sparse US and CA scope; no admission, qualification or holdout claim.
+  - Predecessor snapshot: `python -I -B benchmarks/word_catalog/project_predecessor_audit.py --predecessor <restricted pinned predecessor TOML> --verify-snapshot`. The TOML is fetched only by an authorised blob read (blob `3d459bc5…`, verified against the pin) into a restricted location; it is never committed.
+  - Upstream snapshot: `python -I -B benchmarks/word_catalog/project_upstream_audit.py --list NAME=PATH` (six pinned public lists, each verified by Git blob) `--baseline-catalog <catalog at 893960b, blob d2e02cde…>` `--verify-snapshot`.
+- Remaining: E-C03 maintainer and legal decision (OPEN); independent re-review of the `0.8.0-draft` head; editorial corroboration of 26 contextual and 54 moderate/mild Wiktionary-only entries; the anatomical-family tier question; 33 unlinked attestation rows; sparse US/CA scope. No qualification, admission or holdout claim.
 
 Issue: https://github.com/heaje/muteinous/issues/92
 PR: https://github.com/heaje/muteinous/pull/168
