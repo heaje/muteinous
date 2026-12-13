@@ -74,6 +74,35 @@ DOWNGRADED_BATCH6 = {
     "e0201", "e0228", "e0229", "e0230", "e0232", "e0242", "e0244",
     "e0245", "e0246", "e0247", "e0257", "e0268", "e0271", "e0273",
 }
+R2_FULL_SPAN_EXCEPTIONS = {
+    "e0022": "deity name/exclamation: R4 keeps the complete expression as its target.",
+    "e0059": "lexicalized noun compound: shit-disturber is not a carrier phrase.",
+    "e0084": "fixed epithet: shit-for-brains has no independently coarse constituent.",
+    "e0139": "fixed slur compound: jungle-bunny is an epithet, not a carrier phrase.",
+    "e0140": "fixed slur compound: porch-monkey is an epithet, not a carrier phrase.",
+    "e0169": "lexicalized adjective compound: shit-kicking is not a particle phrase.",
+    "e0211": "non-compositional idiom: meat-curtains has no independently coarse constituent.",
+    "e0228": "fixed slur compound: spear-chucker is an epithet, not a carrier phrase.",
+    "e0229": "fixed slur compound: camel-jockey is an epithet, not a carrier phrase.",
+    "e0230": "fixed slur compound: curry-muncher is an epithet, not a carrier phrase.",
+    "e0232": "fixed slur compound: nig-nog is an epithet, not a carrier phrase.",
+    "e0250": "lexicalized noun compound: knob-end is not a particle phrase.",
+    "e0253": "non-compositional idiom: wedding-tackle has no independently coarse constituent.",
+    "e0262": "fixed slur compound: bull-dyke is an epithet, not a carrier phrase.",
+    "e0263": "fixed epithet: fag-hag is a lexicalized compound, not a carrier phrase.",
+    "e0268": "fixed slur compound: rice-eater is an epithet, not a carrier phrase.",
+    "e0269": "fixed slur compound: frog-eater is an epithet, not a carrier phrase.",
+    "e0272": "fixed slur compound: nigger-lover is an epithet, not a carrier phrase.",
+    "e0273": "fixed slur compound: camel-fucker is an epithet, not a carrier phrase.",
+    "e0278": "fixed epithet: trailer-trash is a lexicalized compound, not a carrier phrase.",
+    "e0279": "fixed epithet: white-trash is a lexicalized compound, not a carrier phrase.",
+    "e0291": "non-compositional idiom: get-stuffed has no independently coarse constituent.",
+    "e0299": "non-compositional phrasal idiom: toss-off has no independently coarse constituent.",
+    "e0300": "fixed slur compound: jook-sing is an epithet, not a carrier phrase.",
+    "e0305": "fixed epithet: he-she is a lexicalized compound, not a carrier phrase.",
+    "e0307": "fixed slur compound: batty-boy is an epithet, not a carrier phrase.",
+    "e0308": "non-compositional idiom: beef-curtains has no independently coarse constituent.",
+}
 
 
 class ProjectCatalogTests(unittest.TestCase):
@@ -727,12 +756,23 @@ class ProjectCatalogTests(unittest.TestCase):
             ("Holy shit", "shit"), ("Thank God", "god"), ("I swear to God", "god"),
             ("Oh my God", "god"), ("take the piss", "piss"), ("Screw you", "screw"),
             ("fuck all", "fuck"), ("big ass", "ass"), ("kick ass", "ass"),
+            ("cock-up", "cock"), ("cock-ups", "cock"), ("cock up", "cock"),
+            ("piss-take", "piss"), ("piss take", "piss"),
+            ("piss-taking", "piss"), ("piss taking", "piss"),
+            ("piss-taker", "piss"), ("piss-takers", "piss"),
+            ("piss taker", "piss"), ("piss takers", "piss"),
+            ("jou gat", "gat"), ("se gat", "gat"),
         ):
             with self.subTest(text=text):
                 self.assertEqual(targets(text), {expected})
         for text in ("fuck-up", "fuck up"):
             with self.subTest(text=text):
                 self.assertEqual(targets(text), {"fuck"})
+        for text in ("cockup", "cockups"):
+            with self.subTest(text=text):
+                full = [m for m in matcher.find(text) if m.entry_id == "e0191"]
+                self.assertTrue(full)
+                self.assertTrue(all((m.target_start, m.target_end) == (m.start, m.end) for m in full))
         for text in ("piss poor", "piss-poor", "jerk off", "toss off"):
             with self.subTest(text=text):
                 full = [m for m in matcher.find(text) if (m.start, m.end) == (0, len(text))]
@@ -744,13 +784,70 @@ class ProjectCatalogTests(unittest.TestCase):
         self.assertFalse(hits[(0, 14)].contextual)
 
     def test_retired_variants_are_tombstoned_and_inactive(self):
-        retired = {"e0277/v005", "e0012/v003", "e0012/v004"}
+        retired = {"e0277/v005", "e0012/v003", "e0012/v004", "e0020/v008"}
         raw_ids = json.loads(DATA.read_text(encoding="utf-8"))["retired_variant_ids"]
         self.assertTrue(retired <= set(raw_ids))
         self.assertEqual(raw_ids, sorted(raw_ids))
         self.assertTrue(retired <= self.catalog.retired_variant_ids)
         active = {f"{e.id}/{v.id}" for e in self.catalog.entries for v in e.variants}
         self.assertFalse(retired & active)
+
+    def test_full_span_multitoken_variants_are_documented(self):
+        self.assertTrue(all(len(reason) >= 10 for reason in R2_FULL_SPAN_EXCEPTIONS.values()))
+        category_prefixes = (
+            "deity name/exclamation:", "fixed epithet:", "fixed slur compound:",
+            "lexicalized noun compound:", "lexicalized adjective compound:",
+            "non-compositional idiom:", "non-compositional phrasal idiom:",
+        )
+        self.assertTrue(all(reason.startswith(category_prefixes)
+                            for reason in R2_FULL_SPAN_EXCEPTIONS.values()))
+        violations = []
+        matched_exceptions = set()
+        for entry in self.catalog.entries:
+            has_closed_form = any(
+                " " not in variant.text and "-" not in variant.text
+                for variant in entry.variants
+            )
+            for variant in entry.variants:
+                tokens = _tokens(_normalized(variant.text)[0])
+                if len(tokens) < 2 or variant.target_token is not None or has_closed_form:
+                    continue
+                if entry.id in R2_FULL_SPAN_EXCEPTIONS:
+                    matched_exceptions.add(entry.id)
+                else:
+                    violations.append(f"{entry.id}/{variant.id} {variant.text!r} target=None")
+        self.assertEqual(violations, [])
+        self.assertEqual(matched_exceptions, set(R2_FULL_SPAN_EXCEPTIONS))
+
+    def test_literal_big_ass_is_contextual_but_unambiguous_phrases_still_absorb(self):
+        matcher = ResearchMatcher(self.catalog, REGIONS, "strict")
+
+        literal = matcher.find("Get a big ass for the farm.")
+        big_ass = [m for m in literal if (m.entry_id, m.variant_id) == ("e0197", "v002")]
+        self.assertEqual(len(big_ass), 1)
+        self.assertTrue(big_ass[0].contextual)
+        self.assertEqual("Get a big ass for the farm."[big_ass[0].target_start:big_ass[0].target_end], "ass")
+
+        attributive_text = "a big-ass truck"
+        attributive = [
+            m for m in matcher.find(attributive_text)
+            if (m.entry_id, m.variant_id) == ("e0197", "v001")
+        ]
+        self.assertEqual(len(attributive), 1)
+        self.assertFalse(attributive[0].contextual)
+        self.assertEqual(attributive_text[attributive[0].target_start:attributive[0].target_end], "ass")
+
+        for text, phrase_id, short_id, target in (
+            ("piece of crap", ("e0116", "v001"), "e0017", "crap"),
+            ("take the piss", ("e0275", "v005"), "e0011", "piss"),
+        ):
+            with self.subTest(text=text):
+                matches = matcher.find(text)
+                phrase = [m for m in matches if (m.entry_id, m.variant_id) == phrase_id]
+                self.assertEqual(len(phrase), 1)
+                self.assertFalse(phrase[0].contextual)
+                self.assertEqual(text[phrase[0].target_start:phrase[0].target_end], target)
+                self.assertFalse(any(m.entry_id == short_id for m in matches))
 
     def test_specific_unconditional_phrase_resolves_contextual_short_form(self):
         def profile(tier, contextual):

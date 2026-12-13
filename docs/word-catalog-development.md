@@ -695,3 +695,24 @@ The upstream-overlap snapshot now records `attestation_type` per row, without ch
 - **E recommendation:** implemented with per-row attestation types and internally reconciled summary counts.
 
 Disposition table: completed in the final batch.
+
+### Batch 7: classification and targets
+
+R1/R2 targets were made consistent across particle, pronoun and possessive-carrier forms. e0191/v003-v005 (`cock-up`, `cock-ups`, `cock up`) now target `cock`; closed `cockup`/`cockups` remain full-span. e0275/v001-v004 and v007-v010 (`piss-take`, `piss take`, `piss-taking`, `piss taking`, `piss-taker`, `piss-takers`, `piss taker`, `piss takers`) now target `piss`; v005-v006 (`take the piss`, `taking the piss`) already did. e0239/v001-v002 (`jou gat`, `se gat`) target `gat`, leaving the possessive/pronoun carrier audible. e0020/v008 (`god damn it`) was retired and tombstoned: the shorter `god damn` keeps `it` audible; v009 `god dammit` remains active because it has no separable carrier.
+
+R2's “closed spelling” is mechanical: a variant with no space or hyphen is a closed single-token form. The test's `R2_FULL_SPAN_EXCEPTIONS` documents remaining full-span multi-token forms by category—non-compositional idioms without an independently coarse constituent, fixed epithets/slur compounds, R4 deity-name/exclamations, and lexicalized noun/adjective compounds whose second element is not a particle. No other category is inferred.
+
+The N-06 absorption rule changes exactly three phrase families: `piece of crap` over `crap`, `big ass` over `ass`, and `take/taking the piss` over `piss`. `piece of crap` and `take the piss` remain unconditional and absorb their shorter matches because no benign literal reading is at issue. e0197/v002 (`big ass`) is contextual because “a big ass” can mean a large donkey; e0197/v001 (`big-ass`) remains unconditional. Tests cover the literal phrase and attributive form, and verify the two unambiguous phrase families still absorb.
+
+Records-only decisions:
+
+- e0159 `knob` remains moderate in uk-ie and au-nz. Cambridge labels the penis sense and term-of-address use “offensive,” as it does `dick`, `cock` and `prick`, which are moderate here. The 2016 Ofcom UK audience rating (“strong”) is one UK-only three-level study that cannot be reverified here, so it is not used to raise one member of the anatomical family alone. The prior stacking rationale is withdrawn: e0159 has no core profile. A possible uk-ie regional uplift for the family `dick`/`cock`/`prick`/`knob`/`bastard` is an open maintainer/independent-linguistic question.
+- e0309 `punani` remains strong; Collins' “vulgar” label corroborates it, so Ofcom is no longer the only basis.
+- e0312 `fenian` remains a contextual moderate slur. Collins labels a sense derogatory; the historical group name motivates contextual routing and the moderate tier. The A1 judgment is that it qualifies as a regional sectarian slur only in context.
+
+Disposition:
+
+- **N-03:** partly not adopted. The tier is unchanged for peer-consistency with Cambridge's “offensive” label across the anatomical family; the stacking rationale is withdrawn. Whole-family regional uplift remains open.
+- **N-04:** confirmed; carrier phrases now target their coarse constituent, and `god damn it` is retired in favor of the shorter phrase.
+- **N-06:** confirmed; the three absorption decisions and the literal-donkey exception are recorded above.
+- **punani/fenian:** verified and unchanged in classification; Collins corroboration and the contextual rationale are recorded above.

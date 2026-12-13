@@ -4376,26 +4376,6 @@
           ]
         },
         {
-          "id": "v008",
-          "text": "god damn it",
-          "strategy": "phrase",
-          "target_token": null,
-          "profiles": [
-            {
-              "scope": "core",
-              "presets": [
-                "moderate",
-                "strict"
-              ],
-              "tier": "moderate",
-              "category": "deity",
-              "contextual": true,
-              "exclusions": [],
-              "source": "wiktionary-e0020-goddamn"
-            }
-          ]
-        },
-        {
           "id": "v009",
           "text": "god dammit",
           "strategy": "phrase",
@@ -18528,7 +18508,7 @@
           "id": "v003",
           "text": "cock-up",
           "strategy": "whole",
-          "target_token": null,
+          "target_token": 0,
           "profiles": [
             {
               "scope": "uk-ie",
@@ -18549,7 +18529,7 @@
           "id": "v004",
           "text": "cock-ups",
           "strategy": "whole",
-          "target_token": null,
+          "target_token": 0,
           "profiles": [
             {
               "scope": "uk-ie",
@@ -18570,7 +18550,7 @@
           "id": "v005",
           "text": "cock up",
           "strategy": "phrase",
-          "target_token": null,
+          "target_token": 0,
           "profiles": [
             {
               "scope": "uk-ie",
@@ -18897,7 +18877,7 @@
               ],
               "tier": "moderate",
               "category": "profanity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0197-big-ass"
             }
@@ -21635,7 +21615,7 @@
           "id": "v001",
           "text": "jou gat",
           "strategy": "phrase",
-          "target_token": null,
+          "target_token": 1,
           "profiles": [
             {
               "scope": "za",
@@ -21655,7 +21635,7 @@
           "id": "v002",
           "text": "se gat",
           "strategy": "phrase",
-          "target_token": null,
+          "target_token": 1,
           "profiles": [
             {
               "scope": "za",
@@ -24077,7 +24057,7 @@
           "id": "v001",
           "text": "piss-take",
           "strategy": "whole",
-          "target_token": null,
+          "target_token": 0,
           "profiles": [
             {
               "scope": "uk-ie",
@@ -24109,7 +24089,7 @@
           "id": "v002",
           "text": "piss take",
           "strategy": "phrase",
-          "target_token": null,
+          "target_token": 0,
           "profiles": [
             {
               "scope": "uk-ie",
@@ -24141,7 +24121,7 @@
           "id": "v003",
           "text": "piss-taking",
           "strategy": "whole",
-          "target_token": null,
+          "target_token": 0,
           "profiles": [
             {
               "scope": "uk-ie",
@@ -24173,7 +24153,7 @@
           "id": "v004",
           "text": "piss taking",
           "strategy": "phrase",
-          "target_token": null,
+          "target_token": 0,
           "profiles": [
             {
               "scope": "uk-ie",
@@ -24295,7 +24275,7 @@
               "exclusions": []
             }
           ],
-          "target_token": null
+          "target_token": 0
         },
         {
           "id": "v008",
@@ -24327,7 +24307,7 @@
               "exclusions": []
             }
           ],
-          "target_token": null
+          "target_token": 0
         },
         {
           "id": "v009",
@@ -24359,7 +24339,7 @@
               "exclusions": []
             }
           ],
-          "target_token": null
+          "target_token": 0
         },
         {
           "id": "v010",
@@ -24391,7 +24371,7 @@
               "exclusions": []
             }
           ],
-          "target_token": null
+          "target_token": 0
         }
       ]
     },
@@ -26687,6 +26667,7 @@
     "e0015/v016",
     "e0015/v017",
     "e0019/v018",
+    "e0020/v008",
     "e0023/v004",
     "e0043/v004",
     "e0097/v002",
