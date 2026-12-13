@@ -492,7 +492,7 @@ A test covers both checks with a temporary catalog and provenance fixture.
 **Disposition.**
 
 - C-04 confirmed. The data gives 749 variants whose only source was `original-lexical-judgment` at e5c4852, not the 748 in the brief. 733 are now attested through Wiktionary-based records (form, lemma or manual). 10 are retired, and 6 sit inside the retired entries e0187 and e0248. A further 6 variants that also cite another source had only their judgment profile moved.
-- E-C01 confirmed for the 31 listed IDs. 30 now cite a Wiktionary-based record, and e0015/v012 is retired. The "125 listed variants" part of E-C01 is not in the batch inputs and is not addressed here.
+- E-C01 confirmed for the 31 listed IDs. 30 now cite a Wiktionary-based record, and e0015/v012 is retired. The "125 listed variants" part of E-C01 (list B) was verified by the coordinator on 2026-12-12 against the published list in independent review comment E (PR #168, issuecomment-7662647878): all 125 are still active, none still cites `original-lexical-judgment` (each cites a Wiktionary attestation record from Batch 3), and none was retired.
 - E-C04 confirmed and fixed: the kaffir and hell-phrase profiles cite their own records.
 
 ### Batch 4: rights tooling and records
@@ -614,7 +614,7 @@ No reviewer finding was rejected outright. Two findings were partly not adopted,
 | C-08 | Confirmed (duplicate regional profiles removed; three entries rescoped) | e5c4852 | An AU/NZ extension of the rescoped forms needs independent evidence. |
 | C-09 | Confirmed in part: merge, retirement and stale-exclusion removal done; nonce compounds retained as Wiktionary-attested rather than retired. The alternative was not taken, because Wiktionary has entries for each spelling | e5c4852; retention in the Batch 2 and Batch 3 sections | A maintainer may still prefer retirement; the attestation is secondary-source. |
 | C-10 | Confirmed in part: 12 identities and 4 inflections added with attestation; other candidates rejected with reasons | 78fc8ae | Sparse US and CA cells (6 and 7 scope-only identities). |
-| E-C01 | Confirmed | f7eb0f9 | The 31 listed IDs were checked in this repository: 30 now cite a Wiktionary-based record. e0015/v012 is retired, so the coordinator's "none retired" should read "one retired". The 125-ID part was not in the repository inputs and is not verified here. |
+| E-C01 | Confirmed | f7eb0f9 | 31 overlap IDs: 30 attested through Wiktionary-based records, and e0015/v012 retired. 125 list-B IDs: all attested, per the coordinator's 2026-12-12 verification against review comment E (issuecomment-7662647878): all active, none still cites `original-lexical-judgment`, none retired. |
 | E-C02 | Confirmed | 0471a05 (folded comparison, ID-only upstream tool, committed snapshot); 78fc8ae (snapshot refresh) | Dispositions are attestation states, not a legal decision. |
 | E-C03 | OPEN | Recorded in 0471a05 | Maintainer and legal decision. No decision has been made. |
 | E-C04 | Confirmed | f7eb0f9 | Those forms are attested through Wiktionary records. |
@@ -636,7 +636,7 @@ The widened discovery (D-05) exposed a Windows-only portability defect in the le
 - T5 historical primary target: 50/69 to 44/69. Deity carriers now keep only the divine name audible. That is a deliberate policy change, and the historical whole-phrase labels do not share it. Target conflicts: 62 occurrences in 49 rows to 26 occurrences in 21 rows.
 - Gap counts: severity-disagreement 80 to 74; positive-coverage 161 to 166; label-review 27 to 27; negative-candidate 18 to 16; context-routing 11 to 14; unconditional-coverage 6 to 7; target-span 19 to 25.
 
-Recall losses come from retiring unattested forms and from reclassification. The coordinator attributes them to those causes, and row-level attribution was not recomputed here. Six exposed rows are no longer gap rows: t1-test-158 (he-she), t1-test-339 (bumboy), t2-test-054, t2-test-055 and t2-test-056 (the shitfuck inflections), and t8-test-008 (nonce). Those forms are exactly the Batch 5 additions, which were drawn from the same exposed gap list. Their closure is therefore not independent validation: each form is individually attested, but the exposed rows cannot count as independent evidence of coverage. The earlier wording "not from tuning to the corpus" does not hold for these rows.
+Recall losses come from retiring unattested forms and from reclassification. The coordinator attributes them to those causes, and row-level attribution was not recomputed here. Six exposed rows are no longer gap rows: t1-test-158 (he-she), t1-test-339 (bumboy), t2-test-054, t2-test-055 and t2-test-056 (the shitfuck inflections), and t8-test-008 (nonce). Those forms are exactly the Batch 5 additions, which were drawn from the same exposed gap list as the Ofcom omission list. Each form is attested independently, but the additions are not blind to the exposed rows, so their closure is not independent validation: the exposed rows cannot count as independent evidence of coverage. The earlier wording "not from tuning to the corpus" does not hold for these rows.
 
 **(c) Final catalog identity.** Computed from `project_data/catalog.json` at this batch.
 
