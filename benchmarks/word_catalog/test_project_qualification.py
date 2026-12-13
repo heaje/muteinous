@@ -34,6 +34,72 @@ class QualificationGateTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "source absent"):
                 inventory(catalog, path)
 
+    def test_reviewed_variants_must_be_active_and_cite_their_source(self):
+        def profile(source):
+            return {"scope": "core", "presets": ["strict"], "tier": "mild", "category": "profanity",
+                    "contextual": False, "exclusions": [], "source": source}
+
+        def record(reviewed):
+            return {"kind": "individual-lexical-reference", "references": ["https://example.invalid/x"],
+                    "rights_status": "reference-only-no-import", "notes": "fixture note",
+                    "reviewed_variant_ids": reviewed}
+
+        catalog_raw = {
+            "catalog_id": "fixture", "version": "1", "retired_entry_ids": [],
+            "retired_variant_ids": [], "entry_aliases": {}, "variant_aliases": {},
+            "entries": [{"id": "e1", "variants": [
+                {"id": "v001", "text": "blorf", "strategy": "whole", "target_token": None,
+                 "profiles": [profile("lexical-review-fixture")]},
+                {"id": "v002", "text": "blorfs", "strategy": "whole", "target_token": None,
+                 "profiles": [profile("other-fixture")]},
+            ]}],
+        }
+        base = {
+            "schema": 1, "catalog_id": "fixture", "source_policy": "fixture",
+            "sources": {
+                "hushpatch-ordinary-vocabulary": {
+                    "kind": "authorized-predecessor-overlap", "references": ["https://example.invalid/h"],
+                    "rights_status": "upstream-provenance-unresolved", "notes": "fixture note"},
+                "other-fixture": record(["e1/v002"]),
+                "lexical-review-fixture": record(["e1/v001"]),
+            },
+        }
+        cases = (
+            ("e1/v001", None),
+            ("e1/v003", "not active"),
+            ("e1/v002", "does not cite"),
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "fixture.json"
+            catalog_path = Path(tmp) / "catalog.json"
+            catalog_path.write_text(json.dumps(catalog_raw), encoding="utf-8")
+            catalog = load_project_catalog(catalog_path)
+            for reviewed, expected in cases:
+                with self.subTest(reviewed=reviewed):
+                    raw = json.loads(json.dumps(base))
+                    raw["sources"]["lexical-review-fixture"]["reviewed_variant_ids"] = [reviewed]
+                    path.write_text(json.dumps(raw), encoding="utf-8")
+                    if expected is None:
+                        self.assertIn("lexical-review-fixture", inventory(catalog, path)["source_counts"])
+                    else:
+                        with self.assertRaisesRegex(ValueError, expected):
+                            inventory(catalog, path)
+
+    def test_no_active_profile_cites_original_lexical_judgment(self):
+        report = inventory(load_project_catalog(DEFAULT_CATALOG))
+        self.assertNotIn("original-lexical-judgment", report["source_counts"])
+
+    def test_active_profile_sources_are_reference_only_with_references(self):
+        catalog = load_project_catalog(DEFAULT_CATALOG)
+        sources = json.loads(PROVENANCE.read_bytes())["sources"]
+        for entry in catalog.entries:
+            for variant in entry.variants:
+                for profile in variant.profiles:
+                    with self.subTest(variant=f"{entry.id}/{variant.id}", source=profile.source):
+                        record = sources[profile.source]
+                        self.assertEqual(record["rights_status"], "reference-only-no-import")
+                        self.assertTrue(record["references"])
+
     def test_wilson_boundary(self):
         self.assertEqual(variant_gate(Counts(72, 72))["status"], "fail")
         self.assertEqual(variant_gate(Counts(73, 73))["status"], "pass")

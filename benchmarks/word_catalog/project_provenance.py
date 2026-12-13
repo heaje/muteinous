@@ -54,6 +54,17 @@ def inventory(catalog: ProjectCatalog, path: Path = PROVENANCE) -> dict[str, Any
             or any(not isinstance(url, str) or not url.startswith("https://") for url in record["references"])
         ):
             raise ValueError(f"invalid provenance record: {key}")
+    # Every reviewed variant must be active and must cite the reviewing source.
+    active = {f"{e.id}/{v.id}": v for e in catalog.entries for v in e.variants}
+    for key, record in sources.items():
+        reviewed = record.get("reviewed_variant_ids", [])
+        if not isinstance(reviewed, list) or any(not isinstance(vid, str) for vid in reviewed):
+            raise ValueError(f"invalid reviewed variant list: {key}")
+        for vid in reviewed:
+            if vid not in active:
+                raise ValueError(f"reviewed variant is not active: {key}: {vid}")
+            if not any(p.source == key for p in active[vid].profiles):
+                raise ValueError(f"reviewed variant does not cite its source: {key}: {vid}")
     # Historical review obligations and notices survive source reattribution.
     if "hushpatch-ordinary-vocabulary" not in sources:
         raise ValueError("historical predecessor source absent from provenance inventory")

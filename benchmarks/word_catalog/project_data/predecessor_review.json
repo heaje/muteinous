@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "catalog_version": "0.6.18-draft",
-  "catalog_git_blob": "d901a2499ff17f512d39569c15d8249b2c00ec83",
+  "catalog_git_blob": "1b295a7fd2ee94cf68209c387c983000309be00e",
   "predecessor_git_blob": "3d459bc57b90a363f2e01b8a12c8e97e836cd7ed",
   "source_counts": {
     "headwords": 54,
@@ -11,9 +11,9 @@
     "allow": 13
   },
   "summary": {
-    "rows": 145,
+    "rows": 144,
     "tagged_variants": 0,
-    "untagged_exact": 145,
+    "untagged_exact": 144,
     "tagged_without_exact": 0,
     "exact_exclusion_overlap_variants": 0
   },
@@ -201,15 +201,6 @@
     },
     {
       "id": "e0015/v011",
-      "declared_predecessor_profiles": 0,
-      "exact_lexical_overlap": [
-        "explicit-form"
-      ],
-      "exact_exclusion_overlap_count": 0,
-      "has_target": false
-    },
-    {
-      "id": "e0015/v012",
       "declared_predecessor_profiles": 0,
       "exact_lexical_overlap": [
         "explicit-form"

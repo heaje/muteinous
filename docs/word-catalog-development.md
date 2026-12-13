@@ -446,3 +446,49 @@ Other contextual terms with a plausible ordinary-insult reading (tramp, greaser,
 - C-06 confirmed: fruitcake retired.
 - C-08 confirmed: duplicate regional profiles removed and three entries rescoped.
 - C-09 confirmed: merge, retirement and stale exclusions; nonce compounds retained pending Batch 3.
+
+### Batch 3: independent lexical attestation (D1)
+
+**Method.** On 2026-12-12 the review ran a read-only Wiktionary API existence and usage-label scan over every form whose only source was `original-lexical-judgment`, and over each form's hyphen, space, closed and capitalised spellings. Requests used a generic User-Agent. No definitions, quotations or label text were stored. Each variant was classified as:
+
+- form: attested by its own entry or a spelling variant of it (569 variants);
+- lemma: possessives, elisions and regular inflections attested through the lemma entry of the same family (168 variants);
+- manual: checked by hand against entry pages (2 variants: `e0114/v001` sweet Jesus, against Wiktionary and OED; `e0023/v003` oh Lord, against Collins and a Cambridge entry page).
+
+In total 739 variants moved off `original-lexical-judgment`. Their attestations are 225 new `wiktionary-*` provenance records, plus the two E-C04 records below. Six of the 739 variants (`e0057/v005`-`v008`, `e0162/v001`-`v002`) also cite another source on a separate profile; only their judgment profile moved. Across the catalog 770 profiles were reattributed.
+
+**Retirements.** Ten variants and two entries were retired, with no aliases:
+
+- e0015/v012 `dammnit`: unattested misspelling.
+- e0019/v018 `for-gods-sake`: hyphenated form not attested.
+- e0023/v004 `lord preserve us`, e0114/v003 `lord almighty` and e0114/v006 `lord-almighty`: no exact attestation.
+- e0151/v003 `mongy`.
+- e0216/v003-v006 `sissy boy`, `sissy-boy`, `sissy boys`, `sissy-boys`: compositional, with ordinary-insult readings.
+- Entry e0187 (`twatface`, `twatfaces`): no dictionary attestation of the noun; Wiktionary has only the adjective `twatfaced`.
+- Entry e0248 (`ladygarden` and three forms): a harmless euphemism under A1, and the closed spelling is unattested.
+
+**E-C04.** `e0063/v001` and `v002` (`kaffir`, `kaffirs`) cited the DSAE index page, which does not contain the headword. They now cite `wiktionary-e0063-kaffir`. `dsae-kaffir` stays in provenance, and no active profile cites it. `e0016/v003` (`what in the hell`), `v006` (`hell yeah`) and `v014` (`holy hell`) now cite `wiktionary-e0016-hell-phrases` instead of `lexical-review-hell`.
+
+**Provenance validator.** `project_provenance.inventory` now rejects a `reviewed_variant_ids` entry that is not an active variant, or whose profiles do not cite the reviewing source. The first run found nine violations. Each was fixed by removing the id from the reviewed list; no key or link was deleted:
+
+- lexical-review-crap: e0017/v001 (the profile cites `lexical-review-crap-dice`);
+- lexical-review-skank: e0036/v001-v003 (the key has no remaining profiles, so its list is now empty);
+- lexical-review-prick: e0012/v003 and v004, retired in Batch 1;
+- lexical-review-hell: e0016/v003, v006 and v014 (moved to the new key).
+
+A test covers both checks with a temporary catalog and provenance fixture.
+
+**Contract checks.** No active profile cites `original-lexical-judgment`, and every active profile's source record is reference-only with non-empty references. The predecessor snapshot loses one exact-overlap row, for e0015/v012, which is now retired.
+
+**Limits.**
+
+- Wiktionary is user-edited. This is weaker attestation than an editorial dictionary, and existence plus usage labels do not validate tier, category, A1 classification or targets.
+- The DSAE, DCHP, Cambridge, Collins, Merriam-Webster and Oxford pages were not scraped; terms were looked up only for the two manual entries. Corroboration against those sources remains an independent-reviewer task.
+- The attestations in this batch remain weaker attestation until the retained-pending-legal disposition in Batch 4.
+- Gap-audit and regression figures are recorded by the coordinator, not in this batch.
+
+**Disposition.**
+
+- C-04 confirmed. The data gives 749 variants whose only source was `original-lexical-judgment` at e5c4852, not the 748 in the brief. 733 are now attested through Wiktionary-based records (form, lemma or manual). 10 are retired, and 6 sit inside the retired entries e0187 and e0248. A further 6 variants that also cite another source had only their judgment profile moved.
+- E-C01 confirmed for the 31 listed IDs. 30 now cite a Wiktionary-based record, and e0015/v012 is retired. The "125 listed variants" part of E-C01 is not in the batch inputs and is not addressed here.
+- E-C04 confirmed and fixed: the kaffir and hell-phrase profiles cite their own records.
