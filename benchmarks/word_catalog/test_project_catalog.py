@@ -602,9 +602,6 @@ class ProjectCatalogTests(unittest.TestCase):
             self.assertEqual([(m.entry_id, m.target_start, m.target_end) for m in hits], [(eid, 0, 4)])
 
     def test_declared_unconditional_forms_stay_unconditional(self):
-        # Batch 1 remainder: these share a target with a different tier or category
-        # entry (e0115/e0190 vs severe fuck; e0275 vs crude piss), so the conflict stays.
-        known_conflicts = {"e0115/v002", "e0190/v001", "e0190/v002", "e0275/v005", "e0275/v006"}
         matcher = ResearchMatcher(self.catalog, REGIONS, "strict")
         demoted = set()
         for entry in self.catalog.entries:
@@ -616,7 +613,7 @@ class ProjectCatalogTests(unittest.TestCase):
                        or (entry.id, variant.id) in m.equivalent_identities]
                 if not own or any(m.contextual for m in own):
                     demoted.add(f"{entry.id}/{variant.id}")
-        self.assertEqual(demoted, known_conflicts)
+        self.assertEqual(demoted, set())
 
     def test_hyphen_and_space_variants_share_target(self):
         pairs = 0
