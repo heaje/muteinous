@@ -89,13 +89,11 @@ def _validate_output(output: Path, roots: dict[str, Path]) -> Path:
     resolved = output.resolve()
     repository = Path(__file__).resolve().parents[2]
     for forbidden in (repository, *roots.values()):
-        try:
-            resolved.relative_to(forbidden)
-        except ValueError:
-            continue
-        raise ValueError("output must resolve outside the repository and input roots")
-    if (resolved / "manifest.json").exists():
-        raise ValueError("output manifest already exists")
+        forbidden = forbidden.resolve()
+        if resolved.is_relative_to(forbidden) or forbidden.is_relative_to(resolved):
+            raise ValueError("output must resolve outside and separate from the repository and input roots")
+    if resolved.exists() and any(resolved.iterdir()):
+        raise ValueError("output directory must be new or empty")
     return resolved
 
 
@@ -235,7 +233,7 @@ def _write_json_atomic(path: Path, value: Any) -> None:
             temporary = output.name
             json.dump(value, output, ensure_ascii=False, allow_nan=False, indent=2)
             output.write("\n")
-        os.replace(temporary, path)
+        os.link(temporary, path)
     finally:
         if temporary is not None and os.path.exists(temporary):
             os.unlink(temporary)
@@ -249,6 +247,7 @@ def sample(
     group_depth: int = 1,
     exclude_manifests: list[Path] | None = None,
 ) -> dict[str, Any]:
+    roots = {label: root.resolve() for label, root in roots.items()}
     output = _validate_output(output, roots)
     excluded_paths, excluded_hashes = _excluded(exclude_manifests or [])
     by_root, found, unreadable = _enumerate(roots, group_depth, excluded_paths)
@@ -287,7 +286,8 @@ def sample(
     clips = []
     for index, (candidate, digest) in enumerate(chosen, start=1):
         clip_id = f"c{index:04d}"
-        shutil.copyfile(candidate.path, clips_directory / f"{clip_id}.wav")
+        with candidate.path.open("rb") as source, (clips_directory / f"{clip_id}.wav").open("xb") as target:
+            shutil.copyfileobj(source, target)
         clips.append(
             {
                 "clip_id": clip_id,
