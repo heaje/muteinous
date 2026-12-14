@@ -32,7 +32,7 @@ Read status and limitations before detailed measurements. Follow the issue and c
 
 | Area | Status, protocol and retained evidence |
 | --- | --- |
-| Speech recognition and natural-speech qualification | [Qualification protocol](speech-qualification-protocol.md), [reference harness](../benchmarks/speech_reference/README.md), [#104](https://github.com/heaje/muteinous/issues/104), [#162](https://github.com/heaje/muteinous/issues/162) |
+| Speech recognition and natural-speech qualification | [Qualification protocol](speech-qualification-protocol.md), [reference harness](../benchmarks/speech_reference/README.md), [local interface design](speech-reference-interface.md), [interface usage](../benchmarks/speech_reference/interface-usage.md), [#104](https://github.com/heaje/muteinous/issues/104), [#162](https://github.com/heaje/muteinous/issues/162) |
 | Speech throughput and historical execution research | [Throughput evaluation](speech-throughput-evaluation.md), [harness](../benchmarks/speech_throughput/README.md), [historical GPU evaluation](gpu-speech-evaluation.md) |
 | Aligner research and separate adoption gates | [Replacement evaluation](aligner-replacement-evaluation.md), [comparison harness](../benchmarks/aligner_replacement/README.md), [adoption proposal](aligner-adoption-proposal.md), [#120](https://github.com/heaje/muteinous/issues/120) |
 | Runtime and model provenance | [Evidence and unresolved restrictions](speech-runtime-provenance-evidence.md), [#160](https://github.com/heaje/muteinous/issues/160), [#161](https://github.com/heaje/muteinous/issues/161) |

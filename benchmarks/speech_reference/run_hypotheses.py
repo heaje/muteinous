@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import concurrent.futures
 import ctypes
+import hashlib
 import json
 import os
 import platform
@@ -17,7 +18,8 @@ from pathlib import Path
 from typing import Any, Callable
 
 import numpy as np
-from schema import load_annotation, load_manifest
+from schema import clip_binding, fingerprint, load_annotation, load_manifest
+from record_lock import record_lock
 
 from muteinous.core.audio.pcm import BLOCK_FRAMES, PCMFormat
 from muteinous.core.audio.resample import PREPARATION_IDENTITY, prepare_analysis_audio
@@ -33,7 +35,12 @@ _REPRESENTATIONS = {1: "u8", 2: "s16", 3: "s24", 4: "s32"}
 _CLIP_ID = re.compile(r"c\d{4,}\Z")
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _FAILED = "clip-processing-error"
+_SOURCE_IDENTITY_MISMATCH = "source-identity-mismatch"
 _LOCAL = threading.local()
+
+
+class _SourceIdentityMismatch(ValueError):
+    pass
 
 
 def _arguments() -> argparse.Namespace:
@@ -132,12 +139,12 @@ class _TimedStage:
     @staticmethod
     def _call(key: str, function: Callable[..., Any], *args: Any) -> Any:
         started = time.perf_counter()
-        try:
-            return function(*args)
-        finally:
-            setattr(
-                _LOCAL, key, getattr(_LOCAL, key, 0.0) + time.perf_counter() - started
-            )
+        result = function(*args)
+        # A stage that raises leaves its timing unset. A stage that completed keeps its
+        # timing even when a later stage of the same clip fails.
+        previous = getattr(_LOCAL, key, None) or 0.0
+        setattr(_LOCAL, key, previous + time.perf_counter() - started)
+        return result
 
 
 class _TimedPipeline:
@@ -151,15 +158,25 @@ class _TimedPipeline:
 
 
 def _record(
-    clip: dict[str, Any], args: argparse.Namespace, pipeline: Any
+    clip: dict[str, Any], args: argparse.Namespace, pipeline: Any, dataset: str
 ) -> dict[str, Any] | None:
     clip_id = clip["clip_id"]
     if not isinstance(clip_id, str) or not _CLIP_ID.fullmatch(clip_id):
         raise ValueError("invalid clip id")
     started = time.perf_counter()
-    _LOCAL.recognition_seconds = _LOCAL.alignment_seconds = 0.0
+    # Null: this clip had no completed call of the stage (never reached, or it raised).
+    _LOCAL.recognition_seconds = _LOCAL.alignment_seconds = None
+    binding = {
+        "dataset_fingerprint": dataset,
+        "source_sha256": clip["source_sha256"].lower(),
+    }
+    reference_id: dict[str, str] = {}
     try:
-        samples, info = _wav_samples(args.clips_dir / f"{clip_id}.wav")
+        path = args.clips_dir / f"{clip_id}.wav"
+        with path.open("rb") as source:
+            if hashlib.file_digest(source, "sha256").hexdigest() != binding["source_sha256"]:
+                raise _SourceIdentityMismatch("clip audio identity mismatch")
+        samples, info = _wav_samples(path)
         duration = info.frames / info.rate
         words: list[dict[str, Any]] = []
         transcript: str | None = None
@@ -184,6 +201,8 @@ def _record(
             annotation = load_annotation(args.annotations / f"{clip_id}.json", duration)
             if annotation["clip_id"] != clip_id:
                 raise ValueError("annotation id mismatch")
+            clip_binding(annotation, clip, dataset)
+            reference_id["reference_fingerprint"] = fingerprint(annotation)
             if (
                 annotation["status"] != "complete"
                 or annotation["content"] != "speech"
@@ -215,6 +234,8 @@ def _record(
         return {
             "schema": 1,
             "clip_id": clip_id,
+            **binding,
+            **reference_id,
             "mode": args.mode,
             "assessment_kind": kind,
             "transcript": transcript,
@@ -225,10 +246,11 @@ def _record(
             "alignment_seconds": _LOCAL.alignment_seconds,
             "elapsed_seconds": time.perf_counter() - started,
         }
-    except Exception:
-        return {
+    except Exception as error:
+        record = {
             "schema": 1,
             "clip_id": clip_id,
+            **reference_id,
             "mode": args.mode,
             "assessment_kind": SpeechAssessmentKind.FAILED.value,
             "transcript": None,
@@ -238,23 +260,36 @@ def _record(
             "recognition_seconds": _LOCAL.recognition_seconds,
             "alignment_seconds": _LOCAL.alignment_seconds,
             "elapsed_seconds": time.perf_counter() - started,
-            "failure_code": _FAILED,
+            "failure_code": (
+                _SOURCE_IDENTITY_MISMATCH
+                if isinstance(error, _SourceIdentityMismatch) else _FAILED
+            ),
         }
+        if not isinstance(error, _SourceIdentityMismatch):
+            record.update(binding)
+        return record
 
 
-def run(
+def _run_unlocked(
     args: argparse.Namespace,
     pipeline_factory: Callable[[argparse.Namespace], Any] | None = None,
 ) -> int:
     clips_dir = args.clips_dir.resolve()
     output = args.out.resolve()
-    for parent in (clips_dir, _REPO_ROOT):
-        try:
-            output.relative_to(parent)
-        except ValueError:
-            continue
-        raise ValueError("--out must resolve outside clips and repository")
+    protected = [clips_dir, _REPO_ROOT, args.manifest.resolve()]
+    if args.annotations is not None:
+        protected.append(args.annotations.resolve())
+    if any(output.is_relative_to(path) or path.is_relative_to(output) for path in protected):
+        raise ValueError("--out must be disjoint from repository and inputs")
+    if output.exists() and (not output.is_dir() or any(output.iterdir())):
+        raise ValueError("use a new empty hypothesis output directory")
     manifest = load_manifest(args.manifest)
+    dataset = fingerprint(manifest)
+    for clip in manifest["clips"]:
+        path = clips_dir / f"{clip['clip_id']}.wav"
+        with path.open("rb") as source:
+            if hashlib.file_digest(source, "sha256").hexdigest() != clip["source_sha256"].lower():
+                raise ValueError("clip audio identity mismatch")
     output.mkdir(parents=True, exist_ok=True)
     if pipeline_factory is None:
         store = ModelStore(args.models_root)
@@ -266,20 +301,18 @@ def run(
     started = time.perf_counter()
     clips = manifest["clips"]
     if args.workers == 1:
-        records = [_record(clip, args, timed) for clip in clips]
+        records = [_record(clip, args, timed, dataset) for clip in clips]
     else:
         with concurrent.futures.ThreadPoolExecutor(max_workers=args.workers) as pool:
-            records = list(pool.map(lambda clip: _record(clip, args, timed), clips))
+            records = list(pool.map(lambda clip: _record(clip, args, timed, dataset), clips))
     records = [record for record in records if record is not None]
-    (output / "hypotheses.jsonl").write_text(
-        "".join(
-            json.dumps(record, ensure_ascii=False, allow_nan=False) + "\n"
-            for record in records
-        ),
-        encoding="utf-8",
-    )
+    with (output / "hypotheses.jsonl").open("x", encoding="utf-8") as destination:
+        for record in records:
+            destination.write(json.dumps(record, ensure_ascii=False, allow_nan=False) + "\n")
     run_record = {
         "schema": 1,
+        "dataset_fingerprint": dataset,
+        "hypotheses_id": hashlib.sha256((output / "hypotheses.jsonl").read_bytes()).hexdigest(),
         "mode": args.mode,
         "peak_working_set_bytes": _memory_peak_bytes(),
         "total_wall_seconds": time.perf_counter() - started,
@@ -292,14 +325,23 @@ def run(
             "aligner": dict(pipeline.aligner.identity),
         },
     }
-    (output / "run.json").write_text(
-        json.dumps(run_record, indent=2, allow_nan=False) + "\n", encoding="utf-8"
-    )
+    with (output / "run.json").open("x", encoding="utf-8") as destination:
+        destination.write(json.dumps(run_record, indent=2, allow_nan=False) + "\n")
     counts: dict[str, int] = {}
     for record in records:
         counts[record["assessment_kind"]] = counts.get(record["assessment_kind"], 0) + 1
     print(json.dumps({"counts": counts}, sort_keys=True))
     return 0
+
+
+def run(
+    args: argparse.Namespace,
+    pipeline_factory: Callable[[argparse.Namespace], Any] | None = None,
+) -> int:
+    if args.mode != "reference-aligned":
+        return _run_unlocked(args, pipeline_factory)
+    with record_lock(args.annotations):
+        return _run_unlocked(args, pipeline_factory)
 
 
 if __name__ == "__main__":

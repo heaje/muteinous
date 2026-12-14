@@ -48,6 +48,11 @@ tasks:
     deps: [ready]
     cmds:
       - '"{{.PYTHON}}" -m pytest -n logical --durations=10 {{.CLI_ARGS}}'
+  speech-reference-check:
+    desc: Run private-data-free speech-reference harness contracts
+    deps: [ready]
+    cmds:
+      - '"{{.PYTHON}}" -m unittest discover -s benchmarks/speech_reference -p "test_*.py"'
   build:
     desc: Build and validate wheel and source distribution
     deps: [ready]
@@ -68,6 +73,7 @@ tasks:
       - task: typecheck
       - task: decisions
       - task: test
+      - task: speech-reference-check
       - task: build
       - task: version-preview
   clean:

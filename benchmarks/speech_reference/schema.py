@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import os
@@ -17,6 +18,8 @@ NON_SPEECH_KIND_VALUES = frozenset(
     {"silence", "effect", "music", "vocal-effort", "ambience", "other"}
 )
 ANNOTATION_STATUSES = frozenset({"draft", "complete"})
+SPEAKER_VALUES = frozenset({"one", "multiple", "unknown"})
+OVERLAP_VALUES = frozenset({"yes", "no", "unknown"})
 _ALPHANUMERIC_TOKEN = re.compile(r"[^\W_]+(?:['’][^\W_]+)?")
 
 
@@ -38,6 +41,60 @@ def _finite_number(value: Any) -> bool:
         and not isinstance(value, bool)
         and math.isfinite(value)
     )
+
+
+def fingerprint(value: Any) -> str:
+    """Canonical private identity of a manifest or annotation record."""
+    return hashlib.sha256(
+        json.dumps(
+            value, sort_keys=True, ensure_ascii=False, separators=(",", ":"), allow_nan=False
+        ).encode("utf-8")
+    ).hexdigest()
+
+
+def clip_binding(
+    record: dict[str, Any], clip: dict[str, Any], dataset: str, *, required: bool = False
+) -> bool:
+    """Legacy unbound evidence is readable for pilot use, never held-out evidence."""
+    expected = {
+        "dataset_fingerprint": dataset,
+        "source_sha256": clip["source_sha256"].lower(),
+    }
+    if not any(key in record for key in expected):
+        if required:
+            raise ValueError("missing dataset/audio identity")
+        return False
+    if any(record.get(key) != value for key, value in expected.items()):
+        raise ValueError("dataset/audio identity mismatch")
+    return True
+
+
+def reference_binding(
+    record: dict[str, Any], annotation: dict[str, Any], *, required: bool = False
+) -> bool:
+    if "reference_fingerprint" not in record:
+        if required:
+            raise ValueError("missing reference annotation identity")
+        return False
+    if record["reference_fingerprint"] != fingerprint(annotation):
+        raise ValueError("reference annotation identity mismatch")
+    return True
+
+
+def run_binding(
+    metadata: dict[str, Any] | None, dataset: str, hypotheses_id: str,
+    *, required: bool = False,
+) -> bool:
+    expected = {"dataset_fingerprint": dataset, "hypotheses_id": hypotheses_id}
+    if metadata is not None and not isinstance(metadata, dict):
+        raise ValueError("invalid run metadata")
+    if metadata is None or not any(key in metadata for key in expected):
+        if required:
+            raise ValueError("missing hypothesis run identity")
+        return False
+    if any(metadata.get(key) != value for key, value in expected.items()):
+        raise ValueError("hypothesis run identity mismatch")
+    return True
 
 
 def load_manifest(path: str | Path) -> dict[str, Any]:
@@ -111,8 +168,9 @@ def load_manifest(path: str | Path) -> dict[str, Any]:
 def validate_annotation(
     obj: Any, duration_seconds: float, require_complete: bool
 ) -> dict[str, Any]:
-    if not _mapping(obj) or type(obj.get("schema")) is not int or obj["schema"] != 1:
+    if not _mapping(obj) or type(obj.get("schema")) is not int or obj["schema"] not in (1, 2):
         raise ValueError("invalid annotation schema")
+    legacy = obj["schema"] == 1
     if not _finite_number(duration_seconds) or duration_seconds < 0:
         raise ValueError("invalid clip duration")
     if not isinstance(obj.get("clip_id"), str) or not re.fullmatch(
@@ -124,7 +182,10 @@ def validate_annotation(
         or obj["status"] not in ANNOTATION_STATUSES
     ):
         raise ValueError("invalid annotation status")
-    if not isinstance(obj.get("content"), str) or obj["content"] not in CONTENT_VALUES:
+    content = obj.get("content")
+    if not (not legacy and obj["status"] == "draft" and content is None) and (
+        not isinstance(content, str) or content not in CONTENT_VALUES
+    ):
         raise ValueError("invalid annotation content")
     if obj.get("language") is not None and (
         not isinstance(obj["language"], str) or obj["language"] not in LANGUAGE_VALUES
@@ -136,14 +197,28 @@ def validate_annotation(
     ):
         raise ValueError("invalid non-speech kind")
     speaker_count = obj.get("speaker_count")
-    if (
-        isinstance(speaker_count, bool)
-        or not isinstance(speaker_count, int)
-        or speaker_count < 0
-    ):
-        raise ValueError("invalid speaker count")
-    if not isinstance(obj.get("overlap"), bool):
-        raise ValueError("invalid overlap flag")
+    if legacy:
+        if (
+            isinstance(speaker_count, bool)
+            or not isinstance(speaker_count, int)
+            or speaker_count < 0
+        ):
+            raise ValueError("invalid speaker count")
+        if not isinstance(obj.get("overlap"), bool):
+            raise ValueError("invalid overlap flag")
+    else:
+        speaker = obj.get("speaker")
+        overlap = obj.get("overlap")
+        if speaker is not None and (
+            not isinstance(speaker, str) or speaker not in SPEAKER_VALUES
+        ):
+            raise ValueError("invalid speaker classification")
+        if overlap is not None and (
+            not isinstance(overlap, str) or overlap not in OVERLAP_VALUES
+        ):
+            raise ValueError("invalid overlap classification")
+        if "speaker_count" in obj:
+            raise ValueError("schema 2 does not use speaker_count")
     if not isinstance(obj.get("quality_note"), str) or len(obj["quality_note"]) > 500:
         raise ValueError("invalid quality note")
     if not isinstance(obj.get("annotated_at"), str) or not obj["annotated_at"]:
@@ -197,16 +272,16 @@ def validate_annotation(
     if obj["status"] == "complete":
         if obj["content"] == "non-speech":
             if (
-                obj["language"] is not None
-                or obj["non_speech_kind"] is None
+                obj.get("language") is not None
+                or obj.get("non_speech_kind") is None
                 or words
-                or speaker_count != 0
+                or (speaker_count != 0 if legacy else obj.get("speaker") is not None or obj.get("overlap") is not None)
             ):
                 raise ValueError("incomplete non-speech annotation")
         elif (
-            obj["language"] is None
-            or obj["non_speech_kind"] is not None
-            or speaker_count < 1
+            obj.get("language") is None
+            or obj.get("non_speech_kind") is not None
+            or (speaker_count < 1 if legacy else obj.get("speaker") is None or obj.get("overlap") is None)
         ):
             raise ValueError("incomplete speech annotation")
         elif obj["language"] == "english":
@@ -218,6 +293,24 @@ def validate_annotation(
             ):
                 raise ValueError("English word text must contain an alphanumeric token")
     return obj
+
+
+def speaker_classification(annotation: dict[str, Any]) -> str | None:
+    """Interpret legacy counts without inventing counts for new annotations."""
+    if annotation["content"] != "speech":
+        return None
+    if annotation["schema"] == 1:
+        return "one" if annotation["speaker_count"] == 1 else "multiple"
+    return annotation["speaker"]
+
+
+def overlap_classification(annotation: dict[str, Any]) -> str | None:
+    """Overlap applies only to speech; legacy flags on non-speech are ignored."""
+    if annotation["content"] != "speech":
+        return None
+    if annotation["schema"] == 1:
+        return "yes" if annotation["overlap"] else "no"
+    return annotation["overlap"]
 
 
 def load_annotation(path: str | Path, duration_seconds: float) -> dict[str, Any]:
@@ -241,6 +334,8 @@ def write_annotation_atomic(directory: str | Path, obj: dict[str, Any]) -> Path:
             temporary = output.name
             json.dump(obj, output, ensure_ascii=False, allow_nan=False, indent=2)
             output.write("\n")
+            output.flush()
+            os.fsync(output.fileno())
         os.replace(temporary, destination)
     finally:
         if temporary is not None and os.path.exists(temporary):
