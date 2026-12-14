@@ -10,7 +10,12 @@ Independently create new English lexical, variant, benign, contextual, phrase-ta
 
 Include profanity, vulgarity, slurs and demonstrably coarse expressions; exclude ordinary insults and harmless euphemisms. Ordinary words and harmless euphemisms are not unconditional positives: forms whose objectionable use depends on sense belong as contextual (T4), with the benign sense recorded, not as unconditional T1 profanity. Every claimed sense and gloss must be traceable to a cited source; do not invent senses or glosses. Omit unverifiable items or mark them underdetermined. Distinguish contextually objectionable uses from legitimate literal, religious, clinical, historical or reclaimed uses. Label ambiguity for contextual evaluation; narrow verified deterministic exclusions are permitted. Every applicable positive built-in form is included in Strict; Light and Moderate membership remains explicit. Do not use catalog or development material to select examples.
 
-Light/Moderate criteria: [PLACEHOLDER — the coordinator will insert the approved example-free criteria before delivery.]
+Light/Moderate criteria (maintainer-approved 2026-12-14): Presets are user-facing strictness levels. Judge each positive form separately for core-only and for each single-region-plus-core scope, using how objectionable it is for general audiences in that scope. Do not derive membership from the severity tier. Do not assume Light is a subset of Moderate.
+- Strict: every qualifying positive form applicable in the scope.
+- Moderate: forms that most general audiences in the scope would object to hearing in ordinary public, workplace or broadcast-style settings. This covers coarse, vulgar, abusive or slur uses, whatever their intensity.
+- Light: forms that would still be unacceptable to nearly all audiences in the scope. This covers slurs against people, the most abusive or violent coarse terms, and forms whose use is hard to justify in almost any context.
+- In neither Light nor Moderate: forms only objectionable to some audiences or settings, such as mild or religious-exclamation uses, or forms that depend heavily on context.
+- Record a one-line rationale per scope membership; mark any uncertainty as underdetermined instead of guessing. Do not use matcher output.
 
 ## Required minimum coverage
 
