@@ -59,6 +59,31 @@ The approved gates are unchanged by this proposal. No gate is claimed as passed.
 
 The [2026-12-11 amendment](architecture/decisions-amendments-december.md#amendment-2026-12-11-project-owned-regional-word-catalog-and-qualification-92) and the [2026-12-12 amendment](architecture/decisions-amendments-december.md#amendment-2026-12-12-catalog-policy-and-staged-qualification-92) state that all applicable gates must pass for a recommendation, that production adoption is a separate gate, and that green CI is not a waiver.
 
+### 2.1 Exploratory pilot measurement (not qualification)
+
+An independent exploratory evaluator run was made on commit `6e4c29b` against catalog digest `a602bf5…b8174` (311 entries, 1,181 variants). It was not a freeze, not a formal TEST, and consumed no claims. Both datasets used have known independence and label-quality problems. The measures below are heuristic diagnostics, not gates. The figures were supplied by the coordinator as aggregates. They were not re-derived for this proposal, and the underlying records were not opened.
+
+**These numbers do not qualify or disqualify the catalog, and no gate is claimed passed.** They are, however, the only recall evidence that exists. They indicate that recall may be materially below the approved targets in section 2, so the unverified-recall risk in [section 5](#5-risks-and-what-the-maintainer-accepts) is concrete, not hypothetical.
+
+**Benign text (precision diagnostic).**
+- Unconditional-candidate false positives: 0/477 (attempt 1 dataset) and 0/359 (attempt 2 dataset).
+- Any-candidate false positives: 1/477 and 4/359.
+- Attempt 2 region-scope false-positive rates (24–70%) are not valid precision measurements. Its negatives include regional labels of unknown status, not confirmed negatives.
+
+**Single-term positives (recall diagnostic, attempt 1, T1).** The approved targets are ≥95% for severe, slur, strong, moderate and objectionable deity/religious cells, and ≥90% for mild. No view below reaches 90%. Cells below n = 40 are counts only and are insufficient evidence.
+
+| View | Matched / positives | Recall |
+| --- | --- | --- |
+| All rows | 195 / 384 | 50.8% |
+| Rows where the independent AI label reviewer agreed with the label | 72 / 107 | 67.3% |
+| Reviewer-agreed rows, also excluding author-flagged underdetermined rows | 30 / 57 | 52.6% |
+
+- Heuristic cause counts include 30 positive misses classed "form absent from catalog" (aggregate, folded across families). This may indicate a catalog coverage gap that has not been verified. The remaining misses include label-questionable cases that cannot be attributed to a cause.
+- **Distinctive-region recall (attempt 1, all rows)** ranged from 10% to 39% by region. After the reviewer-agreement restriction, most regional cells fall below n = 40 and are counts only.
+- **Cover-based figures for T8 and T4 (attempt 1)** (T8 recall 0/166; T4 contextual recall 0/50) reflect rows that lack span annotations under project cover semantics. They are structurally an artifact, not a recall result. Overlap-based sensitivity (T4 contextual 72%; T8 55% with any overlapping candidate) is not project cover semantics and does not establish any gate measure.
+
+**Preset-label agreement.** 55–75% on all rows and 75–84% on reviewer-agreed rows. This is label agreement, not a gate or recall measure.
+
 ## 3. Proposed decision wording (not in force)
 
 > **Proposed decision (for maintainer approval only).** The project-owned regional word catalog, version `0.8.0-draft`, digest `<re-confirmed at decision time>`, may be recorded as **adopted with documented limitations** for the bounded purposes in (a) to (d). This status is **not qualification**. It does not satisfy G1 or G7, and it does not establish that any other gate passed. The gates and thresholds in the 2026-12-11 and 2026-12-12 amendments and the qualification protocol are unchanged and are not waived, relaxed or retroactively applied. No formal result is claimed.
@@ -97,13 +122,14 @@ The [2026-12-11 amendment](architecture/decisions-amendments-december.md#amendme
 
 **C. Adopt nothing.** No status change. The catalog remains draft research material. PR #168 is handled as the maintainer decides. This is the fallback if C1 cannot be met and no independent holdout is scheduled.
 
-**Recommendation.** Choose **B** by default. Choose **A** only if C1 is closed first and the maintainer accepts the risks in section 5. Use **C** if C1 cannot be closed and no independent holdout is planned. Do not choose A on the basis that green CI or the existing reviews substitute for rights closure or qualification.
+**Recommendation.** Choose **B** by default. The exploratory pilot in [section 2.1](#21-exploratory-pilot-measurement-not-qualification) strengthens that default: it indicates recall may be materially below the approved targets, so waiting for an independent holdout is better supported, not less. Choose **A** only if C1 is closed first and the maintainer accepts the risks in section 5. If A is chosen, the approval record must cite section 2.1, and any wording recorded as "adopted" must state the recall gap (the section 3 wording does not yet do so). Use **C** if C1 cannot be closed and no independent holdout is planned. Do not choose A on the basis that green CI or the existing reviews substitute for rights closure or qualification.
 
 ## 5. Risks and what the maintainer accepts
 
-- **Unverified recall.** Recall for severe, slur, strong, moderate and deity cells is unmeasured on valid evidence. In a censorship tool, missed terms are user-visible failures.
-- **Unverified regional coverage.** No valid measurement exists for any of the five regions.
-- **Unverified precision.** False positives on benign text and substring traps have no valid measurement.
+- **Unverified recall.** Recall for severe, slur, strong, moderate and deity cells is unmeasured on valid evidence. The exploratory pilot in [section 2.1](#21-exploratory-pilot-measurement-not-qualification) indicates recall may be materially below the approved targets (no single-term view reaches 90%), so this risk is concrete. In a censorship tool, missed terms are user-visible failures.
+- **Bounded status with recall unresolved.** If A is chosen, the bounded status would be adopted while this recall evidence remains unresolved. The approval record must cite section 2.1. Any "adopted" wording must state the recall gap, and the pilot figures should not be quoted as gate results.
+- **Unverified regional coverage.** No valid measurement exists for any of the five regions. Distinctive-region recall in the pilot is also unverified (section 2.1).
+- **Unverified precision.** False positives on benign text and substring traps have no valid measurement. The low benign counts in section 2.1 are heuristic only, and the attempt 2 region-scope false-positive figures are invalid.
 - **Contextual decisions.** Contextual judgement is unvalidated (stage 2 not run). The 21 caveated rationales carry explicit uncertainty.
 - **Independence.** Authoring, review and development shared two model families. Separation was instruction-based, so any result is not evidence of independence.
 - **Rights.** If C1 is not closed, rights exposure remains. Under the [qualification protocol](word-catalog-qualification.md), unresolved provenance blocks admission.
@@ -122,6 +148,7 @@ By choosing A, the maintainer accepts these risks. By choosing B or C, the maint
 - [ ] C2, C3, C4, C6 and C7 satisfied or explicitly accepted as open in the approval record.
 - [ ] Digest re-confirmed (C5); exact PR #168 head recorded; CI green on that head.
 - [ ] Section 5 risks accepted in the approval record.
+- [ ] If A is chosen, the approval record cites section 2.1 and any recorded "adopted" wording states the recall gap (the section 3 wording must be amended accordingly before approval).
 - [ ] Section 3 wording reviewed to confirm it does not describe the catalog as qualified.
 - [ ] Decision recorded through a reviewed PR, not by editing this proposal.
 
