@@ -98,12 +98,17 @@ An independent exploratory evaluator run was made on commit `6e4c29b` against ca
 
 ### 3.1 Conditions before this status takes effect
 
-- **C1 Rights (mandatory; not waivable).** Either (i) an independent rights reviewer, not an author of the material, records G1 closure for E-C03 and for the reported terms concerns against the exact digest, or (ii) uncertain material is removed or replaced under the [2026-12-12 amendment's D1/E1 answer](architecture/decisions-amendments-december.md#amendment-2026-12-12-catalog-policy-and-staged-qualification-92), preserving stable IDs and tombstones. Any change creates a new digest, which requires renewed CI and a renewed rights check of the changed material. If C1 cannot be met, this option is unavailable.
+- **C1 Rights (mandatory; not waivable).** C1 may be satisfied by any one of the following routes.
+  - **(i) Independent G1 closure.** An independent rights reviewer, not an author of the material, records G1 closure for E-C03 and for the reported terms concerns against the exact digest.
+  - **(ii) Removal under D1/E1.** Uncertain material is removed or replaced under the [2026-12-12 amendment's D1/E1 answer](architecture/decisions-amendments-december.md#amendment-2026-12-12-catalog-policy-and-staged-qualification-92), preserving stable IDs and tombstones.
+  - **(iii) Recorded maintainer risk acceptance.** The maintainer's recorded acceptance of E-C03 and the terms position, as set out in [section 3.3](#33-maintainer-decisions-recorded), together with a fresh independent rights re-review against the exact digest that finds no other unresolved rights item. Route (iii) is a maintainer risk acceptance. It does **not** make G1 pass. The status stays *adopted with documented limitations* and is never *qualified*.
+
+  Any change creates a new digest, which requires renewed CI and a renewed rights check of the changed material. If C1 cannot be met, this option is unavailable.
 - **C2 E-R2-01.** Exact-form attestation for `e0114/v004` and `e0114/v007` is recorded, or those entries are removed under the C1 mechanism.
-- **C3 Contextual rationales.** The 21 caveated rationales remain contextual (routed to judgement, not unconditional). Their uncertainty caveats are recorded in the catalog review record. The approving maintainer explicitly accepts that they are unvalidated, or removes them.
-- **C4 Matcher fix `91fe02b`.** Exact-head CI is green and recorded. Local full-suite and exposed-regression results are either run and recorded as aggregate development evidence, or the approval record states that they are unverified.
+- **C3 Contextual rationales.** The 21 caveated rationales remain contextual (routed to judgement, not unconditional). Their uncertainty caveats are recorded in the catalog review record. The approving maintainer explicitly accepts that they are unvalidated, or removes them. **Status: decided and recorded, not waived** (section 3.3): they stay routed contextual, with caveats recorded.
+- **C4 Matcher fix `91fe02b`.** Exact-head CI is green and recorded. Local full-suite and exposed-regression results are either run and recorded as aggregate development evidence, or the approval record states that they are unverified. **Status: decided and recorded, not waived** (section 3.3): local full-suite and exposed-regression results for `91fe02b` are unverified, exact-head CI is relied on, and the gap is recorded.
 - **C5 Identity.** The digest is re-confirmed and the exact PR #168 head is recorded at approval time.
-- **C6 Role limitation.** The approving record explicitly acknowledges that roles were not separated by verified isolation.
+- **C6 Role limitation.** The approving record explicitly acknowledges that roles were not separated by verified isolation. **Status: decided and recorded, not waived** (section 3.3): the maintainer has made this acknowledgement.
 - **C7 Exposure.** Both holdout attempts and all material exposed to compiled lists are recorded as development-only and excluded from any future holdout.
 - **C8 Wording review.** The final decision wording is independently reviewed to confirm it states the recall gap and does not imply qualification.
 
@@ -115,6 +120,20 @@ An independent exploratory evaluator run was made on commit `6e4c29b` against ca
 - **Review trigger:** a register entry in the coordination snapshot with a review date set at approval. Any rights complaint, any catalog data change, or any new holdout result reopens it.
 - **Future holdout:** a new independent holdout is authored only when genuinely separate people or accounts with verified isolation are available, under the [runbook](word-catalog-independent-review-runbook.md). Catalog authors, holdout authors, label reviewers and evaluators must be disjoint. No historical row may be reused.
 - **Stage separation unchanged:** stage 2 and stage 3 remain required for production qualification under #95/#97.
+
+### 3.3 Maintainer decisions recorded
+
+Recorded 2026-12-15 from maintainer decisions made on 2026-12-14 and 2026-12-15. The maintainer, who owns the repository, made these as **risk acceptances**. They are **not legal advice, not legal clearance and not a G1 pass**. No legal advice was obtained. **G1 is not passed** anywhere in this proposal. The status stays **adopted with documented limitations** under section 3, never *qualified*. Final approval of any option remains the maintainer's. Sections 1 and 2 describe the state on 2026-12-14 and are not updated by this section.
+
+1. **E-C03, upstream notice and lineage: accepted for bounded use.** The maintainer accepts the currently retained notice, the monkeyplug BSD-3 notice in `benchmarks/word_catalog/project_data/NOTICES.md`, as sufficient for the draft's use under option A's bounded purposes (section 3, items (a) to (e)). This covers the Hushpatch-derived ordinary vocabulary, the 322 public-list overlap forms and the 86 predecessor-only rows. The open sub-questions remain open: the Areeb/montag/unlicensed 2015 cleanvid lineage; the AI-assisted commits and the GPL-3.0 label; non-US rights in the Chapman edition; and the game-derived rows. The maintainer will revisit this before any release or distribution beyond development. The sdist carries catalog data, per the round-2 independent rights reviewer, and the wheel excludes `benchmarks/` by configuration. Sdist and wheel builds from this branch are therefore development artifacts, not a release of the catalog, until G1 is separately closed.
+2. **E-R2-02, scripted-read terms position: accepted.** The maintainer accepts the position recorded in the [development guide](word-catalog-development.md#scripted-reading-disclosure-recorded-2026-12-14). The disclosure stands. There will be no further scripted reads of Dictionary.com, Collins, Cambridge or American Heritage. Any future corroboration will be manual or licensed, and use stays development-only. The 246 variants that rest solely on those sites' records are retained with this risk accepted. The figure of 246 is the maintainer's count and is not re-derived in this document.
+3. **C3, C4 and C6: decided and recorded, not waived.**
+   - **C3:** the 21 caveated contextual rationales stay routed contextual, with their uncertainty caveats recorded.
+   - **C4:** local full-suite and exposed-regression results for matcher fix `91fe02b` are unverified locally. Exact-head CI is relied on, and this gap is recorded.
+   - **C6:** the maintainer acknowledges that authoring, review and development roles were not separated by verified isolation. The same two model families (Anthropic and OpenAI) were used, and the access restrictions were instruction-based.
+4. **Fresh reviewers for C1 and C8.** The maintainer decided that the C1 rights re-review and the C8 wording review will each be run by a fresh subagent under a different identity. The same model-family limitation is recorded, as in section 5. As of this recording neither review has been run. C1 route (iii) and C8 remain open until those reviews are run and recorded.
+
+**Not covered by these decisions.** C2 (E-R2-01), C5 (identity at approval time) and C7 (exposure) are not covered by the 2026-12-15 decisions and keep the status stated in section 1 and section 3.1. Nothing in this section changes the gate table in section 2.
 
 ## 4. Alternatives
 
@@ -146,8 +165,8 @@ By choosing A, the maintainer accepts these risks. By choosing B or C, the maint
 **Approval checklist (to complete only if the maintainer approves an option):**
 
 - [ ] Maintainer selects A, B or C.
-- [ ] C1 rights outcome recorded with independent reviewer identity and exact digest (required for A).
-- [ ] C2, C3, C4, C6 and C7 satisfied or explicitly accepted as open in the approval record.
+- [ ] C1 rights outcome recorded with reviewer identity and exact digest (required for A). Route (iii) needs the maintainer acceptance in section 3.3 and the fresh rights re-review, which has not been run; C1 is not satisfied until it is.
+- [ ] C2 and C7 satisfied or explicitly accepted in the approval record. C3, C4 and C6 are decided and recorded in section 3.3 (not waived) and must be cited in the approval record. The 2026-12-15 decisions do not cover C2 or C7.
 - [ ] Digest re-confirmed (C5); exact PR #168 head recorded; CI green on that head.
 - [ ] Section 5 risks accepted in the approval record.
 - [ ] If A is chosen, the approval record cites section 2.1 and any recorded "adopted" wording states the recall gap.

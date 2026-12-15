@@ -32,6 +32,17 @@ Scripted or automated reading of Dictionary.com, Collins, Cambridge and American
 
 The independent reviewer's terms assessment is: Dictionary.com is the clearest conflict; Collins and Cambridge depend on the reading of personal/non-commercial and automated-access terms; Green's allows reading. That assessment remains a maintainer terms decision. This disclosure is not legal clearance, and it does not close any open item.
 
+### Maintainer decisions recorded 2026-12-15
+
+On 2026-12-14 and 2026-12-15 the maintainer, who owns the repository, recorded risk acceptances on the items below. They are not legal advice, not legal clearance and not a G1 pass, and no legal advice was obtained. **G1 remains not passed.** The full record and its limits are in the [limited-evidence decision proposal, section 3.3](word-catalog-limited-evidence-decision-proposal.md#33-maintainer-decisions-recorded).
+
+- **E-C03:** the retained monkeyplug BSD-3 notice (`benchmarks/word_catalog/project_data/NOTICES.md`) is accepted as sufficient for development use under option A's bounded purposes. The Hushpatch-derived ordinary vocabulary, the 322 public-list overlap forms and the 86 predecessor-only rows are kept. The open sub-questions in the E-C03 section below stay open. The maintainer will revisit before any release or distribution beyond development. Sdist and wheel builds from this branch are development artifacts, not a catalog release, until G1 is separately closed.
+- **Scripted reads:** the disclosure above stands. There will be no further scripted reads of Dictionary.com, Collins, Cambridge or American Heritage. Future corroboration is manual or licensed and development-only. The 246 variants that rest solely on those sites' records are retained with this risk accepted.
+- **C3, C4 and C6 (decided, not waived):** the 21 caveated contextual rationales stay routed contextual, with caveats recorded. Local full-suite and exposed-regression results for `91fe02b` are unverified locally; CI-green is relied on and the gap is recorded. The maintainer acknowledges that authoring, review and development roles were not separated by verified isolation (same two model families, instruction-based restrictions).
+- **Reviews:** the C1 rights re-review and the C8 wording review will be run by fresh subagents under different identities, with the same model-family limitation recorded. Neither has been run yet, so C1 and C8 remain open.
+
+This subsection records decisions only. It does not edit the existing rows above and does not close any item.
+
 ## Outstanding development and qualification
 
 The draft is a starting seed, not comprehensive. Expand coverage across every region, verify actual upstream rights and notices, review all classifications (including ambiguous slurs, deity and regional boundaries), resolve regional conflicts and stable-ID migration, review remaining historical labels, implement complete revised scoring and freeze, and gather new independently authored evidence. Do not relabel self-authored development examples as independent TEST. Do not use regional sample counts as evidence of recall.
