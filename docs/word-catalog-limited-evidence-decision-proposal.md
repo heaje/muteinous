@@ -131,9 +131,18 @@ Recorded 2026-12-15 from maintainer decisions made on 2026-12-14 and 2026-12-15.
    - **C3:** the 21 caveated contextual rationales stay routed contextual, with their uncertainty caveats recorded.
    - **C4:** local full-suite and exposed-regression results for matcher fix `91fe02b` are unverified locally. Exact-head CI is relied on, and this gap is recorded.
    - **C6:** the maintainer acknowledges that authoring, review and development roles were not separated by verified isolation. The same two model families (Anthropic and OpenAI) were used, and the access restrictions were instruction-based.
-4. **Fresh reviewers for C1 and C8.** The maintainer decided that the C1 rights re-review and the C8 wording review will each be run by a fresh subagent under a different identity. The same model-family limitation is recorded, as in section 5. As of this recording neither review has been run. C1 route (iii) and C8 remain open until those reviews are run and recorded.
+4. **Fresh reviewers for C1 and C8.** The maintainer decided that the C1 rights re-review and the C8 wording review will each be run by a fresh subagent under a different identity. The same model-family limitation is recorded, as in section 5. Their results are recorded in section 3.4, pending maintainer acceptance.
 
 **Not covered by these decisions.** C2 (E-R2-01), C5 (identity at approval time) and C7 (exposure) are not covered by the 2026-12-15 decisions and keep the status stated in section 1 and section 3.1. Nothing in this section changes the gate table in section 2.
+
+### 3.4 Independent review results (2026-12-15)
+
+These are AI reviews by fresh subagents in the same model families as the authors, not human independence. C1 route (iii) and C8 are satisfied under the maintainer's route-(iii) definition **only if the maintainer accepts these reviews**.
+
+1. **C8 wording review — PASS.** Fresh subagent `wording-reviewer-2026-12-15` (OpenAI GPT-6 Luna; same model families as authors) reviewed at head `2720f00`. It checked recall-gap wording, absence of qualification claims, the gate table, pilot arithmetic, internal consistency and links; no findings. No tests were run.
+2. **C1 route (iii) rights re-review — PASS** for “no other unresolved rights/provenance item beyond those recorded.” Fresh subagent `rights-reviewer-2026-12-15` (OpenAI GPT-6 Luna; same model-family limitation) reviewed at head `2720f00`, catalog SHA-256 `a602bf57923566380a6c7aa2568b9735e60c6b989d07e3294aa0efb3afb8b174`. It executed HEAD/digest verification, diff since `6b73e50`, one Wiktionary API heading request for the e0114 page (no text stored), and `git diff --check`; it inspected copied-text, decision wording and prior findings. It did **not** run loader count, integrity checks or tests. This review gives no legal clearance and no G1 pass.
+
+C2 (E-R2-01 independent re-confirmation) is covered by this rights re-review only for the e0114 record; C5 (identity at approval time) and C7 (exposure record) remain to be completed in the approval record. The reviews do not change any gate status. The proposal remains **Proposed – not approved, not in force**; G1 has not passed and the catalog is not qualified.
 
 ## 4. Alternatives
 
@@ -165,12 +174,12 @@ By choosing A, the maintainer accepts these risks. By choosing B or C, the maint
 **Approval checklist (to complete only if the maintainer approves an option):**
 
 - [ ] Maintainer selects A, B or C.
-- [ ] C1 rights outcome recorded with reviewer identity and exact digest (required for A). Route (iii) needs the maintainer acceptance in section 3.3 and the fresh rights re-review, which has not been run; C1 is not satisfied until it is.
+- [ ] C1 rights outcome recorded with reviewer identity and exact digest (required for A). Review run 2026-12-15, pending maintainer acceptance.
 - [ ] C2 and C7 satisfied or explicitly accepted in the approval record. C3, C4 and C6 are decided and recorded in section 3.3 (not waived) and must be cited in the approval record. The 2026-12-15 decisions do not cover C2 or C7.
 - [ ] Digest re-confirmed (C5); exact PR #168 head recorded; CI green on that head.
 - [ ] Section 5 risks accepted in the approval record.
 - [ ] If A is chosen, the approval record cites section 2.1 and any recorded "adopted" wording states the recall gap.
-- [ ] C8 complete: the final decision wording is independently reviewed to confirm it states the recall gap and does not imply qualification.
+- [ ] C8 complete: review run 2026-12-15, pending maintainer acceptance; final decision wording must state the recall gap and not imply qualification.
 - [ ] Section 3 wording reviewed to confirm it does not describe the catalog as qualified.
 - [ ] Decision recorded through a reviewed PR, not by editing this proposal.
 
