@@ -26,6 +26,12 @@ Hushpatch was accessed at commit `62c55c4d91fcef3f14a592698acd07e5666fb890` via 
 
 These references were consulted 2026-12-11 local. Severity, inflections, context and preset memberships are original provisional judgments; the regional evidence does not establish representative coverage. Core uses explicit whole forms and phrases rather than unrestricted predecessor substring stems. Some core terms have region-specific meanings not yet modeled. No linguistic labels or false-positive datasets have been independently validated.
 
+### Scripted reading disclosure (recorded 2026-12-14)
+
+Scripted or automated reading of Dictionary.com, Collins, Cambridge and American Heritage pages was used in earlier rounds. Round 2 recorded approximately 183 URLs: Collins 56, Cambridge 49, Green's Dictionary of Slang 25, Dictionary.com 19, American Heritage 10, plus 24 Wiktionary titles. The independent reviewer made roughly 245 earlier fetches. No page text was stored in the repository; only URLs, headword existence and short label words were recorded. Such scripted reads are now stopped. Any further corroboration will be manual or licensed.
+
+The independent reviewer's terms assessment is: Dictionary.com is the clearest conflict; Collins and Cambridge depend on the reading of personal/non-commercial and automated-access terms; Green's allows reading. That assessment remains a maintainer terms decision. This disclosure is not legal clearance, and it does not close any open item.
+
 ## Outstanding development and qualification
 
 The draft is a starting seed, not comprehensive. Expand coverage across every region, verify actual upstream rights and notices, review all classifications (including ambiguous slurs, deity and regional boundaries), resolve regional conflicts and stable-ID migration, review remaining historical labels, implement complete revised scoring and freeze, and gather new independently authored evidence. Do not relabel self-authored development examples as independent TEST. Do not use regional sample counts as evidence of recall.
@@ -755,6 +761,8 @@ No round-2 finding was rejected outright. N-03 is partly not adopted, with the e
 | E recommendation (attestation type) | Done | ae35a63 | Per-row attestation types and reconciled summary counts. |
 | D D-07 (variant-level linking) | Confirmed | 21a8ebc | 375 linked, 33 unlinked, 0 unattested of 408 rows. e0114/v004 and v007 are absent from the 408-row snapshot, so this correction does not change those counts; reviewed-ID membership alone does not establish attestation. |
 | E-C03 (upstream notice sufficiency) | OPEN | none (unchanged) | Maintainer and legal decision. |
+
+Addendum 2026-12-14: the E-R2-01 item for e0114/v004 and v007 was addressed by citing the Wiktionary entry Holy Mother of God in the record wiktionary-e0114-sweet-jesus and listing both variants as reviewed; independent re-review is still required, and this does not close G1.
 
 **(b) Exposed-development metrics.** Catalog `0.8.0-draft` against `62f7e0a` (`0.7.0-draft`) and the round-1 baseline `2f14924` (`0.6.18-draft`). These are regression results over the 2,012 exposed rows plus the gap audit. They are exposed development evidence only: not a formal TEST, not a qualification claim. The figures are recorded from the coordinator's run and were not recomputed in this batch.
 

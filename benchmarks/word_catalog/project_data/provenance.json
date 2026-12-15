@@ -3042,17 +3042,20 @@
     "wiktionary-e0114-sweet-jesus": {
       "kind": "individual-lexical-reference",
       "references": [
+        "https://en.wiktionary.org/wiki/Holy_Mother_of_God",
         "https://en.wiktionary.org/wiki/Jesus_wept",
         "https://en.wiktionary.org/wiki/sweet_Jesus",
         "https://www.oed.com/dictionary/sweet-jesus_int",
         "https://www.catholicculture.org/culture/library/dictionary/index.cfm?id=34997"
       ],
       "rights_status": "reference-only-no-import",
-      "notes": "D1 review 2026-12-12: Wiktionary entries attest the exact forms sweet Jesus and Jesus wept, but do not attest holy mother of God or its hyphenated spelling. Catholic Culture's Catholic Dictionary entry supports only the component religious title Mother of God; it does not attest the full phrase holy mother of God or a coarse exclamation. Evidence for the full form as an objectionable exclamation and for the hyphenated spelling remains unresolved. These references do not establish catalog inclusion; reviewed-ID membership alone is not attestation. No definitions, quotations, labels tables or lists copied. Classification and routing remain project judgments.",
+      "notes": "D1 review 2026-12-12; E-R2-01 update 2026-12-14: Wiktionary entries attest the exact forms sweet Jesus and Jesus wept. The Wiktionary entry Holy Mother of God (checked 2026-12-14 for page existence and section heading only; no text stored) has an English interjection sense carrying a blasphemous usage label, so it attests v004 (holy mother of god) and, under the orthographic-variant rule (closed, spaced, hyphenated or case variants of the same lexeme), v007 (holy-mother-of-god). Catholic Culture's Catholic Dictionary entry supports only the component religious title Mother of God; it does not attest the full phrase or a coarse exclamation and is not relied on for v004 or v007. The page attests the sense and label only; the contextual moderate deity classification and routing remain project judgments pending independent review. Reviewed-ID membership reflects the cited pages and does not by itself establish catalog inclusion. No definitions, quotations, labels tables or lists copied.",
       "reviewed_variant_ids": [
         "e0114/v001",
         "e0114/v002",
-        "e0114/v005"
+        "e0114/v004",
+        "e0114/v005",
+        "e0114/v007"
       ]
     },
     "wiktionary-e0115-holy-shit": {

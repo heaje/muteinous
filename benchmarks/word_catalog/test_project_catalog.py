@@ -1132,3 +1132,14 @@ class ProjectCatalogTests(unittest.TestCase):
         shitfuck = next(entry for entry in self.catalog.entries if entry.id == "e0183")
         record = sources[shitfuck.variants[0].profiles[0].source]
         self.assertIn("noun, verb and exclamation", record["notes"])
+
+    def test_provenance_e0114_holy_mother_links_wiktionary_interjection_page(self):
+        sources = json.loads(PROVENANCE.read_bytes())["sources"]
+        record = sources["wiktionary-e0114-sweet-jesus"]
+        self.assertIn("https://en.wiktionary.org/wiki/Holy_Mother_of_God", record["references"])
+        self.assertTrue({"e0114/v004", "e0114/v007"} <= set(record["reviewed_variant_ids"]))
+        entry = next(entry for entry in self.catalog.entries if entry.id == "e0114")
+        for variant_id in ("v004", "v007"):
+            variant = next(v for v in entry.variants if v.id == variant_id)
+            with self.subTest(variant=variant_id):
+                self.assertTrue(all(p.source == "wiktionary-e0114-sweet-jesus" for p in variant.profiles))
