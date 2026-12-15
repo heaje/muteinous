@@ -1,6 +1,6 @@
 # Limited-evidence decision option for the regional word catalog (#92)
 
-> **Proposed – not approved, not in force.** This is a written option for maintainer decision. It records no decision, creates no amendment, changes no gate, threshold or status, and is not a qualification result. Prepared 2026-12-14 on branch `research/92-project-catalog-qualification` (PR #168), base commit `6e4c29b5eb0c06c80c21d26074c853c2f3354756`.
+> **Proposed – not approved, not in force.** This is a written option for maintainer decision. It records no decision, creates no amendment, changes no gate, threshold or status, and is not a qualification result. On 2026-12-14 the maintainer selected option A in principle; it takes effect only after the approval checklist in section 6 is completed, C1 (rights) is satisfied, and the amended wording below is reviewed. No condition is waived. Prepared 2026-12-14 on branch `research/92-project-catalog-qualification` (PR #168), base commit `6e4c29b5eb0c06c80c21d26074c853c2f3354756`.
 
 Related: [qualification protocol](word-catalog-qualification.md) · [independent qualification runbook](word-catalog-independent-review-runbook.md) · [2026-12-11 amendment](architecture/decisions-amendments-december.md#amendment-2026-12-11-project-owned-regional-word-catalog-and-qualification-92) · [2026-12-12 amendment](architecture/decisions-amendments-december.md#amendment-2026-12-12-catalog-policy-and-staged-qualification-92)
 
@@ -86,12 +86,13 @@ An independent exploratory evaluator run was made on commit `6e4c29b` against ca
 
 ## 3. Proposed decision wording (not in force)
 
-> **Proposed decision (for maintainer approval only).** The project-owned regional word catalog, version `0.8.0-draft`, digest `<re-confirmed at decision time>`, may be recorded as **adopted with documented limitations** for the bounded purposes in (a) to (d). This status is **not qualification**. It does not satisfy G1 or G7, and it does not establish that any other gate passed. The gates and thresholds in the 2026-12-11 and 2026-12-12 amendments and the qualification protocol are unchanged and are not waived, relaxed or retroactively applied. No formal result is claimed.
+> **Proposed decision (for maintainer approval only).** The project-owned regional word catalog, version `0.8.0-draft`, digest `<re-confirmed at decision time>`, may be recorded as **adopted with documented limitations** for the bounded purposes in (a) to (e). This status is **not qualification**. It does not satisfy G1 or G7, and it does not establish that any other gate passed. The gates and thresholds in the 2026-12-11 and 2026-12-12 amendments and the qualification protocol are unchanged and are not waived, relaxed or retroactively applied. No formal result is claimed.
 >
 > (a) The catalog is the working reference draft for development, regression testing and the reference matcher in the repository and CI.
 > (b) It is not enabled as a default or user-facing filtering configuration. Production configuration remains under #167 and #95.
 > (c) Catalog text is not published or redistributed in a release until G1 closure is recorded for the exact published content.
 > (d) No document, release note or interface states or implies that the catalog or the filter is qualified or validated.
+> (e) The catalog's recall against the approved targets has not been established. An exploratory, non-qualifying pilot found single-term recall well below the approved targets (see [section 2.1](#21-exploratory-pilot-measurement-not-qualification)). The catalog must not be described as meeting any recall target.
 >
 > Stage 2 (#95/#97), stage 3, production integration, final acceptance, merge and closure of #92 remain separate gates. Issue #92 stays open and PR #168 stays draft until those gates are separately satisfied.
 
@@ -104,6 +105,7 @@ An independent exploratory evaluator run was made on commit `6e4c29b` against ca
 - **C5 Identity.** The digest is re-confirmed and the exact PR #168 head is recorded at approval time.
 - **C6 Role limitation.** The approving record explicitly acknowledges that roles were not separated by verified isolation.
 - **C7 Exposure.** Both holdout attempts and all material exposed to compiled lists are recorded as development-only and excluded from any future holdout.
+- **C8 Wording review.** The final decision wording is independently reviewed to confirm it states the recall gap and does not imply qualification.
 
 ### 3.2 Monitoring and follow-up
 
@@ -116,13 +118,13 @@ An independent exploratory evaluator run was made on commit `6e4c29b` against ca
 
 ## 4. Alternatives
 
-**A. Adopt with documented limitations (section 3).** Available only after C1 is met and C2–C7 are satisfied or explicitly accepted. This is a bounded repository status, not a qualification.
+**A. Adopt with documented limitations (section 3).** Available only after C1 and C8 are met and C2–C7 are satisfied or explicitly accepted. This is a bounded repository status, not a qualification.
 
 **B. Wait for an independent holdout.** The catalog stays `0.8.0-draft`. No adoption status is recorded. PR #168 stays draft. Work proceeds on the remaining rights items and reviews. A formal TEST waits for genuinely independent roles.
 
 **C. Adopt nothing.** No status change. The catalog remains draft research material. PR #168 is handled as the maintainer decides. This is the fallback if C1 cannot be met and no independent holdout is scheduled.
 
-**Recommendation.** Choose **B** by default. The exploratory pilot in [section 2.1](#21-exploratory-pilot-measurement-not-qualification) strengthens that default: it indicates recall may be materially below the approved targets, so waiting for an independent holdout is better supported, not less. Choose **A** only if C1 is closed first and the maintainer accepts the risks in section 5. If A is chosen, the approval record must cite section 2.1, and any wording recorded as "adopted" must state the recall gap (the section 3 wording does not yet do so). Use **C** if C1 cannot be closed and no independent holdout is planned. Do not choose A on the basis that green CI or the existing reviews substitute for rights closure or qualification.
+**Recommendation.** Choose **B** by default. The exploratory pilot in [section 2.1](#21-exploratory-pilot-measurement-not-qualification) strengthens that default: it indicates recall may be materially below the approved targets, so waiting for an independent holdout is better supported, not less. Choose **A** only if C1 is closed first and the maintainer accepts the risks in section 5. If A is chosen, the approval record must cite section 2.1, and any wording recorded as "adopted" must state the recall gap (the section 3 wording now does so, subject to C8). Use **C** if C1 cannot be closed and no independent holdout is planned. Do not choose A on the basis that green CI or the existing reviews substitute for rights closure or qualification.
 
 ## 5. Risks and what the maintainer accepts
 
@@ -148,7 +150,8 @@ By choosing A, the maintainer accepts these risks. By choosing B or C, the maint
 - [ ] C2, C3, C4, C6 and C7 satisfied or explicitly accepted as open in the approval record.
 - [ ] Digest re-confirmed (C5); exact PR #168 head recorded; CI green on that head.
 - [ ] Section 5 risks accepted in the approval record.
-- [ ] If A is chosen, the approval record cites section 2.1 and any recorded "adopted" wording states the recall gap (the section 3 wording must be amended accordingly before approval).
+- [ ] If A is chosen, the approval record cites section 2.1 and any recorded "adopted" wording states the recall gap.
+- [ ] C8 complete: the final decision wording is independently reviewed to confirm it states the recall gap and does not imply qualification.
 - [ ] Section 3 wording reviewed to confirm it does not describe the catalog as qualified.
 - [ ] Decision recorded through a reviewed PR, not by editing this proposal.
 
