@@ -2,7 +2,7 @@
 
 [Canonical amendment](architecture/decisions-amendments-december.md#amendment-2026-12-11-project-owned-regional-word-catalog-and-qualification-92) · [Historical research](word-catalog-results.md) · [Historical protocol](word-catalog-evaluation-protocol-detail.md)
 
-Status: approved maintainer direction ([WC-D01–WC-D18](https://github.com/heaje/muteinous/issues/92#issuecomment-7643096459)), documented as a draft pending independent review. A preliminary research catalog exists; no new independent dataset, freeze or formal qualification exists. The old comparative protocol remains evidence of the exploratory research, not a qualification result.
+**Formal qualification is NOT completed.** The maintainer approved a bounded status, **adopted with documented limitations**, for project-owned catalog `0.8.0-draft` (SHA-256 `a602bf57923566380a6c7aa2568b9735e60c6b989d07e3294aa0efb3afb8b174`), recorded in the [2026-12-15 amendment](architecture/decisions-amendments-december.md#amendment-2026-12-15-bounded-status-for-the-regional-word-catalog-92); it takes effect only when PR #168 is merged by the maintainer. This bounded status is not qualification: G1 and G7 remain unmet, no other gate is claimed passed, and all thresholds remain unchanged and not waived. See the [unmet gate table](#gates-for-the-new-catalog), [proposal and limitations](word-catalog-limited-evidence-decision-proposal.md#2-gate-status-against-the-approved-criteria). The old comparative protocol remains evidence of exploratory research, not a qualification result.
 
 ## Gates for the new catalog
 

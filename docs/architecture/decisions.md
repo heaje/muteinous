@@ -1079,13 +1079,13 @@ Related records: [11-29 Issue #53](decisions-amendments-m1-m2.md#approved-issue-
 
 Coverage: [D172](decision-coverage-filtering.md#d172).
 
-Related amendments: [2026-12-11 word-catalog amendment](decisions-amendments-december.md#amendment-2026-12-11-project-owned-regional-word-catalog-and-qualification-92) · [2026-12-12 catalog policy amendment](decisions-amendments-december.md#amendment-2026-12-12-catalog-policy-and-staged-qualification-92).
+Related amendments: [2026-12-11 word-catalog amendment](decisions-amendments-december.md#amendment-2026-12-11-project-owned-regional-word-catalog-and-qualification-92) · [2026-12-12 catalog policy amendment](decisions-amendments-december.md#amendment-2026-12-12-catalog-policy-and-staged-qualification-92) · [2026-12-15 bounded catalog status](decisions-amendments-december.md#amendment-2026-12-15-bounded-status-for-the-regional-word-catalog-92).
 
 ### [D173 — Deterministic matching and contextual classification routing](decisions-filtering.md#d173--deterministic-matching-and-contextual-classification-routing)
 
 Coverage: [D173](decision-coverage-filtering.md#d173).
 
-Related amendments: [2026-12-11 word-catalog amendment](decisions-amendments-december.md#amendment-2026-12-11-project-owned-regional-word-catalog-and-qualification-92) · [2026-12-12 catalog policy amendment](decisions-amendments-december.md#amendment-2026-12-12-catalog-policy-and-staged-qualification-92).
+Related amendments: [2026-12-11 word-catalog amendment](decisions-amendments-december.md#amendment-2026-12-11-project-owned-regional-word-catalog-and-qualification-92) · [2026-12-12 catalog policy amendment](decisions-amendments-december.md#amendment-2026-12-12-catalog-policy-and-staged-qualification-92) · [2026-12-15 bounded catalog status](decisions-amendments-december.md#amendment-2026-12-15-bounded-status-for-the-regional-word-catalog-92).
 
 ### [D174 — Language evidence and complete edit isolation](decisions-filtering.md#d174--language-evidence-and-complete-edit-isolation)
 
@@ -1149,7 +1149,7 @@ Coverage: [D182](decision-coverage-filtering.md#d182).
 
 Coverage: [D183](decision-coverage-filtering.md#d183).
 
-Related amendments: [2026-12-11 word-catalog amendment](decisions-amendments-december.md#amendment-2026-12-11-project-owned-regional-word-catalog-and-qualification-92) · [2026-12-12 catalog policy amendment](decisions-amendments-december.md#amendment-2026-12-12-catalog-policy-and-staged-qualification-92).
+Related amendments: [2026-12-11 word-catalog amendment](decisions-amendments-december.md#amendment-2026-12-11-project-owned-regional-word-catalog-and-qualification-92) · [2026-12-12 catalog policy amendment](decisions-amendments-december.md#amendment-2026-12-12-catalog-policy-and-staged-qualification-92) · [2026-12-15 bounded catalog status](decisions-amendments-december.md#amendment-2026-12-15-bounded-status-for-the-regional-word-catalog-92).
 
 ## [Amendment 2026-12-05: speech-analysis throughput resource declaration and preparation identity](decisions-amendments-december.md#amendment-2026-12-05-speech-analysis-throughput-resource-declaration-and-preparation-identity)
 
@@ -1174,3 +1174,5 @@ Related amendments: [2026-12-11 word-catalog amendment](decisions-amendments-dec
 ## [Process rules](decisions-history.md#process-rules)
 
 ## [Amendment 2026-12-12: catalog policy and staged qualification (#92)](decisions-amendments-december.md#amendment-2026-12-12-catalog-policy-and-staged-qualification-92)
+
+## [Amendment 2026-12-15: bounded status for the regional word catalog (#92)](decisions-amendments-december.md#amendment-2026-12-15-bounded-status-for-the-regional-word-catalog-92)

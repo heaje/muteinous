@@ -17,6 +17,14 @@ The following is the retained Phase 1 snapshot of cross-task obligations, not li
 
 ## Deferred verification
 
+### Issue 92 — project-owned regional word catalog (2026-12-15)
+
+Maintainer-approved option A records bounded status **adopted with documented limitations**, effective only on maintainer merge of draft [PR #168](https://github.com/heaje/muteinous/pull/168). Exact identity: catalog `0.8.0-draft`, SHA-256 `a602bf57923566380a6c7aa2568b9735e60c6b989d07e3294aa0efb3afb8b174`; approval-time branch head `f87ddcb8ff45ff51b4bb9d66510629b81cff8634`; subsequent commits documentation-only. #92 remains open. This is not qualification: G1/G7 unmet; no other gate passes; thresholds unchanged/not waived. Stage 2/3, production integration, final acceptance and any independent holdout remain separate. Do not publish/redistribute catalog text until G1 closes for the exact content.
+
+Maintainer acknowledgements recorded: C3-C7 recorded by the maintainer; C8 wording review PASS at 2720f00 by wording-reviewer-2026-12-15; C1 route (iii) rights re-review PASS at 2720f00 by rights-reviewer-2026-12-15. C2 E-R2-01 is covered by that rights re-review for the e0114 record only. Reviews are AI reviews in the authors' model families, not human independence. No legal clearance or G1 pass. Remaining: E-C03 lineage / AI-assisted GPL label / Chapman non-US / game-derived sub-questions; 21 caveated contextual rationales; local full-suite and exposed-regression metrics for `91fe02b` unverified; role independence absent; formal recall gap and no target established/met; manual G7 target/identity review incomplete.
+
+Two holdout attempts (1,592 and 537 cases) were unusable as formal TEST. Both attempts and all material exposed to compiled lists are development-only and barred from any future holdout. Raw datasets were deleted 2026-12-15 after preserving a hash-only fingerprint inventory for overlap checks. No formal qualification was performed. macOS portability CI could not run: runner never assigned, three attempts cancelled after 15 minutes; maintainer accepted Windows+Linux results only. Record this as unavailable, not passing. [Amendment](architecture/decisions-amendments-december.md#amendment-2026-12-15-bounded-status-for-the-regional-word-catalog-92) · [proposal and gate table](word-catalog-limited-evidence-decision-proposal.md#2-gate-status-against-the-approved-criteria) · [development guide](word-catalog-development.md).
+
 ### M2 qualification and later integration
 
 #### issue 103

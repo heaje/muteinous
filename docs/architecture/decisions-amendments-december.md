@@ -148,3 +148,27 @@ See [catalog requirements](../word-catalog-requirements.md), [historical evaluat
 - **F3a — Strict.** Every qualifying built-in profile explicitly includes Strict; other memberships need not be nested. Individual overrides remain authoritative. Independently authored labels must reflect this policy. No automatic inference from severity.
 
 See [stage-specific protocol](../word-catalog-qualification.md) and [catalog requirements](../word-catalog-requirements.md).
+
+## Amendment 2026-12-15: bounded status for the regional word catalog (#92)
+
+**Status: approved by the maintainer, effective on merge.** Records the option-A status approved on 2026-12-15 for the project-owned regional word catalog `0.8.0-draft`, SHA-256 `a602bf57923566380a6c7aa2568b9735e60c6b989d07e3294aa0efb3afb8b174`, at approval-time PR #168 head `f87ddcb8ff45ff51b4bb9d66510629b81cff8634`. Later commits are documentation-only. The bounded status takes effect only when PR #168 is merged by the maintainer; #92 remains open and PR #168 remains draft until then.
+
+- **WC-D19 — bounded catalog status.** The exact status and limits below are approved, with effect only on maintainer merge of PR #168. This records neither qualification nor production integration and does not change a gate or threshold. Affected decisions: D172, D173 and D183 (adoption and acceptance gates).
+
+> The project-owned regional word catalog, version `0.8.0-draft`, digest `a602bf57923566380a6c7aa2568b9735e60c6b989d07e3294aa0efb3afb8b174`, may be recorded as **adopted with documented limitations** for the bounded purposes in (a) to (e). This status is **not qualification**. It does not satisfy G1 or G7, and it does not establish that any other gate passed. The gates and thresholds in the 2026-12-11 and 2026-12-12 amendments and the qualification protocol are unchanged and are not waived, relaxed or retroactively applied. No formal result is claimed.
+>
+> (a) The catalog is the working reference draft for development, regression testing and the reference matcher in the repository and CI.
+> (b) It is not enabled as a default or user-facing filtering configuration. Production configuration remains under #167 and #95.
+> (c) Catalog text is not published or redistributed in a release until G1 closure is recorded for the exact published content.
+> (d) No document, release note or interface states or implies that the catalog or the filter is qualified or validated.
+> (e) The catalog's recall against the approved targets has not been established. An exploratory, non-qualifying pilot found single-term recall well below the approved targets (see [section 2.1](../word-catalog-limited-evidence-decision-proposal.md#21-exploratory-pilot-measurement-not-qualification)). The catalog must not be described as meeting any recall target.
+
+Item (e) differs from the proposal only in link markup (a relative path to the proposal); the text is otherwise identical.
+
+Stage 2 (#95/#97), stage 3, production integration, final acceptance, merge and closure of #92 remain separate gates. Issue #92 stays open and PR #168 stays draft until those gates are separately satisfied. The maintainer accepted C1 route (iii), C2 (E-R2-01, covered by the rights re-review for that record), C3–C8, and the documented limitations in the approval record. C1 route (iii) is risk acceptance, not legal clearance or a G1 pass. The C1 rights re-review and C8 wording review passed at `2720f00`; both were AI reviews in the authors' model families, not human independence. Both holdout attempts and all exposed compiled-list material are development-only and excluded from any future holdout; raw datasets were deleted 2026-12-15 after retaining a hash-only fingerprint inventory for overlap checks.
+
+**macOS portability exception.** The approval-time head `f87ddcb8ff45ff51b4bb9d66510629b81cff8634` has no macOS portability check: the macOS runner (label `macos-26`) was never assigned, and three attempts were cancelled after 15 minutes. The earlier macOS pass at `91fe02b` ([run 49067576706](https://github.com/heaje/muteinous/actions/runs/49067576706), as recorded in the [development evidence](../word-catalog-development.md)) does not cover `f87ddcb`. The maintainer accepted the documented exception for this record to the [testing policy](../testing.md) requirement (docs/testing.md:34) that the three named checks "must be required in repository settings"; the macOS check did not run for this head. The maintainer accepted Windows and Linux results only. The exception is not a pass and does not establish macOS portability for `f87ddcb` or any later head. No thresholds, gates, production integration or release permissions change.
+
+**Coordinator reconciliation.** The D172, D173 and D183 coverage rows in [decision-coverage-filtering.md](decision-coverage-filtering.md) were updated with this record by the coordinator, as the merge-time reconciliation under the [coverage tracker](decision-coverage.md#updating-this-tracker). That update claims no implementation or verification evidence.
+
+See the [limited-evidence proposal](../word-catalog-limited-evidence-decision-proposal.md), [qualification protocol](../word-catalog-qualification.md), [development evidence](../word-catalog-development.md) and [coverage](decision-coverage-filtering.md).

@@ -1,6 +1,6 @@
 # Limited-evidence decision option for the regional word catalog (#92)
 
-> **Proposed – not approved, not in force.** This is a written option for maintainer decision. It records no decision, creates no amendment, changes no gate, threshold or status, and is not a qualification result. On 2026-12-14 the maintainer selected option A in principle; it takes effect only after the approval checklist in section 6 is completed, C1 (rights) is satisfied, and the amended wording below is reviewed. No condition is waived. Prepared 2026-12-14 on branch `research/92-project-catalog-qualification` (PR #168), base commit `6e4c29b5eb0c06c80c21d26074c853c2f3354756`.
+> **Approved by the maintainer 2026-12-15 (option A); recorded in the amendment; effective on merge.** This bounded status is not a qualification result and changes no gate or threshold. It takes effect only when PR #168 is merged by the maintainer. No condition is waived, except the documented exception for this record: the maintainer-accepted macOS CI exception in section 6, under which the macOS portability check did not run for the approval-time head `f87ddcb`. Prepared 2026-12-14 on branch `research/92-project-catalog-qualification` (PR #168), base commit `6e4c29b5eb0c06c80c21d26074c853c2f3354756`.
 
 Related: [qualification protocol](word-catalog-qualification.md) · [independent qualification runbook](word-catalog-independent-review-runbook.md) · [2026-12-11 amendment](architecture/decisions-amendments-december.md#amendment-2026-12-11-project-owned-regional-word-catalog-and-qualification-92) · [2026-12-12 amendment](architecture/decisions-amendments-december.md#amendment-2026-12-12-catalog-policy-and-staged-qualification-92)
 
@@ -8,7 +8,7 @@ Facts in section 1 were supplied by the coordinator as aggregate counts and stat
 
 ## 1. Context and why the formal gates are unmet
 
-**Catalog under consideration.** Project-owned English catalog, version `0.8.0-draft`, SHA-256 `a602bf57923566380a6c7aa2568b9735e60c6b989d07e3294aa0efb3afb8b174`. The final exact digest must be re-confirmed at decision time. CI is green on the PR #168 head; the exact head must be recorded at approval time.
+**Approved catalog identity.** Project-owned regional catalog, version `0.8.0-draft`, SHA-256 `a602bf57923566380a6c7aa2568b9735e60c6b989d07e3294aa0efb3afb8b174`, at approval-time PR #168 head `f87ddcb8ff45ff51b4bb9d66510629b81cff8634`. The bounded status takes effect only on maintainer merge of PR #168.
 
 **Evidence that exists.**
 - Development corpus regression and unit tests. This is exposed development evidence only.
@@ -84,9 +84,9 @@ An independent exploratory evaluator run was made on commit `6e4c29b` against ca
 
 **Preset-label agreement.** 55–75% on all rows and 75–84% on reviewer-agreed rows. This is label agreement, not a gate or recall measure.
 
-## 3. Proposed decision wording (not in force)
+## 3. Approved bounded decision wording (effective on merge)
 
-> **Proposed decision (for maintainer approval only).** The project-owned regional word catalog, version `0.8.0-draft`, digest `<re-confirmed at decision time>`, may be recorded as **adopted with documented limitations** for the bounded purposes in (a) to (e). This status is **not qualification**. It does not satisfy G1 or G7, and it does not establish that any other gate passed. The gates and thresholds in the 2026-12-11 and 2026-12-12 amendments and the qualification protocol are unchanged and are not waived, relaxed or retroactively applied. No formal result is claimed.
+> The project-owned regional word catalog, version `0.8.0-draft`, digest `a602bf57923566380a6c7aa2568b9735e60c6b989d07e3294aa0efb3afb8b174`, may be recorded as **adopted with documented limitations** for the bounded purposes in (a) to (e). This status is **not qualification**. It does not satisfy G1 or G7, and it does not establish that any other gate passed. The gates and thresholds in the 2026-12-11 and 2026-12-12 amendments and the qualification protocol are unchanged and are not waived, relaxed or retroactively applied. No formal result is claimed.
 >
 > (a) The catalog is the working reference draft for development, regression testing and the reference matcher in the repository and CI.
 > (b) It is not enabled as a default or user-facing filtering configuration. Production configuration remains under #167 and #95.
@@ -96,21 +96,21 @@ An independent exploratory evaluator run was made on commit `6e4c29b` against ca
 >
 > Stage 2 (#95/#97), stage 3, production integration, final acceptance, merge and closure of #92 remain separate gates. Issue #92 stays open and PR #168 stays draft until those gates are separately satisfied.
 
-### 3.1 Conditions before this status takes effect
+### 3.1 Conditions for approval (recorded 2026-12-15; C2 covered for e0114 only)
 
-- **C1 Rights (mandatory; not waivable).** C1 may be satisfied by any one of the following routes.
+- **C1 Rights (mandatory; not waivable).** C1 was satisfied by route (iii), with the rights re-review PASS at `2720f00`. The routes considered were the following.
   - **(i) Independent G1 closure.** An independent rights reviewer, not an author of the material, records G1 closure for E-C03 and for the reported terms concerns against the exact digest.
   - **(ii) Removal under D1/E1.** Uncertain material is removed or replaced under the [2026-12-12 amendment's D1/E1 answer](architecture/decisions-amendments-december.md#amendment-2026-12-12-catalog-policy-and-staged-qualification-92), preserving stable IDs and tombstones.
   - **(iii) Recorded maintainer risk acceptance.** The maintainer's recorded acceptance of E-C03 and the terms position, as set out in [section 3.3](#33-maintainer-decisions-recorded), together with a fresh independent rights re-review against the exact digest that finds no other unresolved rights item. Route (iii) is a maintainer risk acceptance. It does **not** make G1 pass. The status stays *adopted with documented limitations* and is never *qualified*.
 
-  Any change creates a new digest, which requires renewed CI and a renewed rights check of the changed material. If C1 cannot be met, this option is unavailable.
-- **C2 E-R2-01.** Exact-form attestation for `e0114/v004` and `e0114/v007` is recorded, or those entries are removed under the C1 mechanism.
+  Any change creates a new digest, which requires renewed CI and a renewed rights check of the changed material. Had C1 not been met, this option would have been unavailable.
+- **C2 E-R2-01.** Exact-form attestation for `e0114/v004` and `e0114/v007` is recorded, or those entries are removed under the C1 mechanism. **Status: covered by the rights re-review for the e0114 record only.**
 - **C3 Contextual rationales.** The 21 caveated rationales remain contextual (routed to judgement, not unconditional). Their uncertainty caveats are recorded in the catalog review record. The approving maintainer explicitly accepts that they are unvalidated, or removes them. **Status: decided and recorded, not waived** (section 3.3): they stay routed contextual, with caveats recorded.
 - **C4 Matcher fix `91fe02b`.** Exact-head CI is green and recorded. Local full-suite and exposed-regression results are either run and recorded as aggregate development evidence, or the approval record states that they are unverified. **Status: decided and recorded, not waived** (section 3.3): local full-suite and exposed-regression results for `91fe02b` are unverified, exact-head CI is relied on, and the gap is recorded.
-- **C5 Identity.** The digest is re-confirmed and the exact PR #168 head is recorded at approval time.
+- **C5 Identity.** The digest is re-confirmed and the exact PR #168 head is recorded at approval time. **Status: recorded (digest `a602bf5…`, approval-time head `f87ddcb`).**
 - **C6 Role limitation.** The approving record explicitly acknowledges that roles were not separated by verified isolation. **Status: decided and recorded, not waived** (section 3.3): the maintainer has made this acknowledgement.
-- **C7 Exposure.** Both holdout attempts and all material exposed to compiled lists are recorded as development-only and excluded from any future holdout.
-- **C8 Wording review.** The final decision wording is independently reviewed to confirm it states the recall gap and does not imply qualification.
+- **C7 Exposure.** Both holdout attempts and all material exposed to compiled lists are recorded as development-only and excluded from any future holdout. **Status: recorded.**
+- **C8 Wording review.** The final decision wording is independently reviewed to confirm it states the recall gap and does not imply qualification. **Status: PASS at `2720f00` by `wording-reviewer-2026-12-15`.**
 
 ### 3.2 Monitoring and follow-up
 
@@ -131,69 +131,68 @@ Recorded 2026-12-15 from maintainer decisions made on 2026-12-14 and 2026-12-15.
    - **C3:** the 21 caveated contextual rationales stay routed contextual, with their uncertainty caveats recorded.
    - **C4:** local full-suite and exposed-regression results for matcher fix `91fe02b` are unverified locally. Exact-head CI is relied on, and this gap is recorded.
    - **C6:** the maintainer acknowledges that authoring, review and development roles were not separated by verified isolation. The same two model families (Anthropic and OpenAI) were used, and the access restrictions were instruction-based.
-4. **Fresh reviewers for C1 and C8.** The maintainer decided that the C1 rights re-review and the C8 wording review will each be run by a fresh subagent under a different identity. The same model-family limitation is recorded, as in section 5. Their results are recorded in section 3.4, pending maintainer acceptance.
+4. **Fresh reviewers for C1 and C8.** C1 rights re-review and C8 wording review passed and were accepted by the maintainer; see section 3.4. The same model-family limitation is recorded.
 
-**Not covered by these decisions.** C2 (E-R2-01), C5 (identity at approval time) and C7 (exposure) are not covered by the 2026-12-15 decisions and keep the status stated in section 1 and section 3.1. Nothing in this section changes the gate table in section 2.
+**Other recorded approval items.** C2 (E-R2-01) review coverage applies to the e0114 record only; C5 identity and C7 exposure are recorded in the approval checklist. None changes gate status.
 
 ### 3.4 Independent review results (2026-12-15)
 
-These are AI reviews by fresh subagents in the same model families as the authors, not human independence. C1 route (iii) and C8 are satisfied under the maintainer's route-(iii) definition **only if the maintainer accepts these reviews**.
+These are AI reviews by fresh subagents in the same model families as the authors, not human independence. The maintainer accepted the results for C1 route (iii) and C8; they satisfy the option-A conditions as defined here, without establishing G1 or legal clearance.
 
 1. **C8 wording review — PASS.** Fresh subagent `wording-reviewer-2026-12-15` (OpenAI GPT-6 Luna; same model families as authors) reviewed at head `2720f00`. It checked recall-gap wording, absence of qualification claims, the gate table, pilot arithmetic, internal consistency and links; no findings. No tests were run.
 2. **C1 route (iii) rights re-review — PASS** for “no other unresolved rights/provenance item beyond those recorded.” Fresh subagent `rights-reviewer-2026-12-15` (OpenAI GPT-6 Luna; same model-family limitation) reviewed at head `2720f00`, catalog SHA-256 `a602bf57923566380a6c7aa2568b9735e60c6b989d07e3294aa0efb3afb8b174`. It executed HEAD/digest verification, diff since `6b73e50`, one Wiktionary API heading request for the e0114 page (no text stored), and `git diff --check`; it inspected copied-text, decision wording and prior findings. It did **not** run loader count, integrity checks or tests. This review gives no legal clearance and no G1 pass.
 
-C2 (E-R2-01 independent re-confirmation) is covered by this rights re-review only for the e0114 record; C5 (identity at approval time) and C7 (exposure record) remain to be completed in the approval record. The reviews do not change any gate status. The proposal remains **Proposed – not approved, not in force**; G1 has not passed and the catalog is not qualified.
+C2 (E-R2-01 independent re-confirmation) is covered by this rights re-review only for the e0114 record; C5 (identity at approval time) and C7 (exposure record) are recorded in the approval record. The reviews do not change any gate status. G1 has not passed and the catalog is not qualified.
 
 ## 4. Alternatives
 
-**A. Adopt with documented limitations (section 3).** Available only after C1 and C8 are met and C2–C7 are satisfied or explicitly accepted. This is a bounded repository status, not a qualification.
+**A. Adopt with documented limitations (section 3).** Approved by the maintainer; status takes effect only on PR #168 merge. This is a bounded repository status, not qualification.
 
-**B. Wait for an independent holdout.** The catalog stays `0.8.0-draft`. No adoption status is recorded. PR #168 stays draft. Work proceeds on the remaining rights items and reviews. A formal TEST waits for genuinely independent roles.
+**B. Wait for an independent holdout.** Historical alternative, not selected. A formal TEST would require genuinely independent roles.
 
-**C. Adopt nothing.** No status change. The catalog remains draft research material. PR #168 is handled as the maintainer decides. This is the fallback if C1 cannot be met and no independent holdout is scheduled.
+**C. Adopt nothing.** Historical alternative, not selected.
 
-**Recommendation.** Choose **B** by default. The exploratory pilot in [section 2.1](#21-exploratory-pilot-measurement-not-qualification) strengthens that default: it indicates recall may be materially below the approved targets, so waiting for an independent holdout is better supported, not less. Choose **A** only if C1 is closed first and the maintainer accepts the risks in section 5. If A is chosen, the approval record must cite section 2.1, and any wording recorded as "adopted" must state the recall gap (the section 3 wording now does so, subject to C8). Use **C** if C1 cannot be closed and no independent holdout is planned. Do not choose A on the basis that green CI or the existing reviews substitute for rights closure or qualification.
+**Historical recommendation.** The original recommendation was B; the maintainer subsequently approved A with the limitations and conditions recorded above. This does not substitute for rights closure or qualification.
 
 ## 5. Risks and what the maintainer accepts
 
 - **Unverified recall.** Recall for severe, slur, strong, moderate and deity cells is unmeasured on valid evidence. The exploratory pilot in [section 2.1](#21-exploratory-pilot-measurement-not-qualification) indicates recall may be materially below the approved targets (no single-term view reaches 90%), so this risk is concrete. In a censorship tool, missed terms are user-visible failures.
-- **Bounded status with recall unresolved.** If A is chosen, the bounded status would be adopted while this recall evidence remains unresolved. The approval record must cite section 2.1. Any "adopted" wording must state the recall gap, and the pilot figures should not be quoted as gate results.
+- **Bounded status with recall unresolved.** The bounded status is adopted while this recall evidence remains unresolved. The approval record cites section 2.1. The "adopted" wording states the recall gap, and the pilot figures are not quoted as gate results.
 - **Unverified regional coverage.** No valid measurement exists for any of the five regions. Distinctive-region recall in the pilot is also unverified (section 2.1).
 - **Unverified precision.** False positives on benign text and substring traps have no valid measurement. The low benign counts in section 2.1 are heuristic only, and the attempt 2 region-scope false-positive figures are invalid.
 - **Contextual decisions.** Contextual judgement is unvalidated (stage 2 not run). The 21 caveated rationales carry explicit uncertainty.
 - **Independence.** Authoring, review and development shared two model families. Separation was instruction-based, so any result is not evidence of independence.
-- **Rights.** If C1 is not closed, rights exposure remains. Under the [qualification protocol](word-catalog-qualification.md), unresolved provenance blocks admission.
-- **Local verification gap.** The matcher fix's full local suite and exposed-regression metrics are unverified unless C4 is met.
+- **Rights.** C1 was closed by route (iii) risk acceptance, not clearance; the rights exposure is accepted, not removed. Under the [qualification protocol](word-catalog-qualification.md), unresolved provenance blocks admission.
+- **Local verification gap.** The matcher fix's full local suite and exposed-regression metrics remain unverified; C4 records this gap.
 - **Label drift.** The word "adopted" can be read as qualification. Section 3's wording is intended to prevent that. Later downstream work could treat the status as settled.
 - **Gate pressure.** A bounded status could reduce urgency for a future independent holdout. The review trigger and the future holdout condition are intended to counter this.
 
-By choosing A, the maintainer accepts these risks. By choosing B or C, the maintainer accepts that no adopted status exists in the meantime.
+By approving A, the maintainer accepted these risks. Options B and C were not selected; under either, no adopted status would exist.
 
 ## 6. Approval checklist and follow-up documentation
 
-**Approval checklist (to complete only if the maintainer approves an option):**
+**Approval checklist (maintainer approval recorded 2026-12-15; effective on merge):**
 
-- [ ] Maintainer selects A, B or C.
-- [ ] C1 rights outcome recorded with reviewer identity and exact digest (required for A). Review run 2026-12-15, pending maintainer acceptance.
-- [ ] C2 and C7 satisfied or explicitly accepted in the approval record. C3, C4 and C6 are decided and recorded in section 3.3 (not waived) and must be cited in the approval record. The 2026-12-15 decisions do not cover C2 or C7.
-- [ ] Digest re-confirmed (C5); exact PR #168 head recorded; CI green on that head.
-- [ ] Section 5 risks accepted in the approval record.
-- [ ] If A is chosen, the approval record cites section 2.1 and any recorded "adopted" wording states the recall gap.
-- [ ] C8 complete: review run 2026-12-15, pending maintainer acceptance; final decision wording must state the recall gap and not imply qualification.
-- [ ] Section 3 wording reviewed to confirm it does not describe the catalog as qualified.
-- [ ] Decision recorded through a reviewed PR, not by editing this proposal.
+- [x] Maintainer selected A; bounded status is effective only when PR #168 is merged by the maintainer.
+- [x] C1 route (iii) recorded with reviewer identity and exact digest; rights review PASS at `2720f00`. Risk acceptance only; not clearance or G1 pass.
+- [x] C2 (E-R2-01) and C7 recorded/accepted; C2 review coverage is for the e0114 record only. C3, C4 and C6 are decided and recorded in section 3.3, not waived.
+- [x] C5 digest and exact approval-time PR head recorded; Windows and Linux CI accepted. macOS portability has no pass at `f87ddcb` (runner unassigned; three 15-minute attempts cancelled). The maintainer accepted the documented exception for this record to the [testing policy](testing.md) requirement (docs/testing.md:34) that the three named checks "must be required in repository settings"; the earlier macOS pass at `91fe02b` ([run 49067576706](https://github.com/heaje/muteinous/actions/runs/49067576706)) does not cover `f87ddcb`. This is the documented exception for this record; it is not a pass.
+- [x] Section 5 risks accepted; approval record cites section 2.1 and recall-gap wording.
+- [x] C8 wording review PASS at `2720f00`; section 3 preserves the recall gap and does not imply qualification.
+- [x] Decision recorded in the amendment through this reviewed PR; status is not in force until maintainer merge.
+- [ ] Before merging PR #168, release packaging is reconciled so official release builds exclude catalog data until G1 closes (see the [development guide](word-catalog-development.md) and [current state](../.agents/current-state.md)), or a separate maintainer decision is recorded.
 
-**Follow-up documentation if option A is approved.** None of the following is changed by this proposal.
+**Follow-up documentation for approved option A.** This proposal's history is retained; completed updates are listed below.
 
-1. [`architecture/decisions-amendments-december.md`](architecture/decisions-amendments-december.md): a new dated amendment record for the bounded status, linking the approval record. No existing amendment text is altered.
-2. [`architecture/decisions.md`](architecture/decisions.md): index entry for any affected word-catalog definition. Run `task decisions`.
-3. [`architecture/decision-coverage-filtering.md`](architecture/decision-coverage-filtering.md): coverage row for the #92 catalog. Reconciled by the merger or coordinator from accepted evidence.
-4. [`word-catalog-qualification.md`](word-catalog-qualification.md): status paragraph stating that formal qualification is not completed, with the bounded status and the unmet gate table linked.
-5. [`word-catalog-development.md`](word-catalog-development.md): catalog version and digest identity, limitations, and aggregate attempt outcomes as development-only evidence.
-6. [`word-catalog-requirements.md`](word-catalog-requirements.md): catalog version and digest identity, if recorded there.
-7. [`word-catalog-results.md`](word-catalog-results.md) and [`verification-evidence.md`](verification-evidence.md): retained disposition of both attempts and of this decision. Aggregate counts only.
-8. [`../.agents/current-state.md`](../.agents/current-state.md): outstanding verification register entries for G1, E-R2-01, the 21 rationales, the matcher-fix local verification, role independence and the future holdout.
+1. [`architecture/decisions-amendments-december.md`](architecture/decisions-amendments-december.md): amendment recorded; effective on merge.
+2. [`architecture/decisions.md`](architecture/decisions.md): matching index references added; `task decisions` remains to be run if the locked `.venv` exists.
+3. [`architecture/decision-coverage-filtering.md`](architecture/decision-coverage-filtering.md): research/qualification-only coverage updated; no implementation, G1/G7 unmet.
+4. [`word-catalog-qualification.md`](word-catalog-qualification.md): formal qualification incomplete, bounded status and unmet gate table linked.
+5. [`word-catalog-development.md`](word-catalog-development.md): version/digest, limits, reviews, aggregate disposition and macOS gap recorded.
+6. [`word-catalog-requirements.md`](word-catalog-requirements.md): no change; canonical status is linked from qualification and decision records.
+7. [`word-catalog-results.md`](word-catalog-results.md) and [`verification-evidence.md`](verification-evidence.md): verification disposition retained in verification evidence; result aggregates remain historical.
+8. [`../.agents/current-state.md`](../.agents/current-state.md): outstanding G1/E-C03, E-R2-01, caveated rationales, local verification gap, independence, recall, macOS and future holdout recorded.
 9. [`licensing-inventory.md`](licensing-inventory.md): only if C1 closure changes attributions or removes material.
-10. Outside the repository: PR #168 description and Issue #92 comment to record the decision, exact head and digest. Issue #92 remains open.
+10. Outside the repository: maintainer/coordinator to record exact decision/head/digest on PR #168 and Issue #92. Issue #92 remains open; PR #168 remains draft.
 
 **Not changed by any option in this proposal:** the qualification thresholds and criteria, the [independent qualification runbook](word-catalog-independent-review-runbook.md), the blind-author brief, and the stage separation in the 2026-12-12 amendment. Any change to these requires a separate explicit maintainer amendment.
