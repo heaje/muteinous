@@ -14,6 +14,8 @@ Formal qualification is **NOT completed**. The `0.8.0-draft` bounded status is a
 
 **Release packaging exclusion (PR #168, 9fced3a): done. Independent packaging review PASS.** The root `MANIFEST.in` prunes `benchmarks/word_catalog/project_data` from the sdist, so official release and development builds exclude catalog data while the repository keeps it (wheel already excludes `benchmarks/`). `scripts/check_package.py` fails on any `project_data` entry; covered by `tests/unit/test_check_package.py`. The root `.gitattributes` marks the directory `export-ignore`, so GitHub's auto-generated tag source archives and `git archive` exclude it; the repository contents and git history themselves still contain the catalog data (development-only; repository visibility is separate). Per WC-D19(c), catalog text stays unreleased until G1 closes for the exact published content. Full catalog suite run directly: 230 tests OK (exit 0); heavy-helper runs stall; CI is the required full check. [Development guide](../docs/word-catalog-development.md#maintainer-decisions-recorded-2026-12-15).
 
+2026-12-16 Phase 1 G1 records: retained upstream notices, Wiktionary facts-only attribution, Apache/public-visibility limitations, removal procedure, draft Hushpatch authority statement, Chapman and evidence-collection notes. G1 remains unmet; no gate passes. The staged plan uses a WC-D20 risk-acceptance route only at the release gate, a 15% withheld-share limit, no upstream outreach, and restricted-source rules; see the [development record](../docs/word-catalog-development.md) and [handoff](handoffs/92-project-catalog.md).
+
 ### M2 qualification and later integration
 
 | Tracking | Current gate / resumption |

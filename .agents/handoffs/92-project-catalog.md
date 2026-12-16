@@ -28,6 +28,10 @@ At a4133b2, coordinator verification found forms/variants identical (1,181), ret
 
 Everything below this point is a historical checkpoint log. Statements there about a pushed head, pending CI, or local git network being unavailable describe that checkpoint only.
 
+### G1 plan and Phase 1 documentation (2026-12-16)
+
+Phase 1 adds retained upstream license copies, Wiktionary facts-only acknowledgements, licensing limits, a takedown procedure, an unsigned Hushpatch authority-statement draft, and Chapman and evidence-collection records; catalog identity is intended to remain unchanged. The staged plan is stored outside the repository at `~/.opencode/plan/92-g1-rights-closure-plan.md`: G1 remains unmet until later fact-finding, evidence upgrades and a catalog-change window; WC-D20 risk acceptance is reserved for the release gate; the withheld-share limit is 15%; upstream outreach is skipped; and restricted-source rules remain in force. No gate passes. See the [development record](../../docs/word-catalog-development.md), [Hushpatch statement draft](../../docs/word-catalog-hushpatch-authority-statement.md), and [outstanding register](../current-state.md).
+
 Issue: https://github.com/heaje/muteinous/issues/92
 PR: https://github.com/heaje/muteinous/pull/168
 Branch: `research/92-project-catalog-qualification`
