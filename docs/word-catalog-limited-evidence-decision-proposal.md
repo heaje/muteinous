@@ -1,6 +1,6 @@
 # Limited-evidence decision option for the regional word catalog (#92)
 
-> **Approved by the maintainer 2026-12-15 (option A); recorded in the amendment; in force from the merge of PR #168.** This bounded status is not a qualification result and changes no gate or threshold. It is in force from the merge of PR #168. No condition is waived, except the documented exception for this record: the maintainer-accepted macOS CI exception in section 6, under which the macOS portability check did not run for the approval-time head `f87ddcb`. Prepared 2026-12-14 on branch `research/92-project-catalog-qualification` (PR #168), base commit `6e4c29b5eb0c06c80c21d26074c853c2f3354756`.
+> **Historical decision record.** This proposal records the maintainer's 2026-12-15 bounded-status decision as it stood at PR #168. Its process gates and release restrictions were superseded by [WC-D20](architecture/decisions-amendments-december.md#amendment-2026-12-16-ship-catalog-v1-scope-wc-d20); preserve this document as historical evidence, not current v1 policy.
 
 Related: [qualification protocol](word-catalog-qualification.md) · [independent qualification runbook](word-catalog-independent-review-runbook.md) · [2026-12-11 amendment](architecture/decisions-amendments-december.md#amendment-2026-12-11-project-owned-regional-word-catalog-and-qualification-92) · [2026-12-12 amendment](architecture/decisions-amendments-december.md#amendment-2026-12-12-catalog-policy-and-staged-qualification-92)
 

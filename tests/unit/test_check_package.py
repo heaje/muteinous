@@ -18,6 +18,8 @@ CATALOG_FILES = (
     "upstream_overlap_review.json",
     "NOTICES.md",
     "monkeyplug-BSD-3-Clause.txt",
+    "areebbeigh-BSD-notice.txt",
+    "montag-Apache-2.0.txt",
     "public_domain_dev.json",
     "synthetic_dev.json",
     ".gitattributes",
