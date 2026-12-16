@@ -1,0 +1,339 @@
+{
+  "source": {
+    "kind": "synthetic",
+    "author": "catalog-author development",
+    "selection": "Purposeful ambiguous and harmless contexts; author-reviewed only, never formal qualification."
+  },
+  "rows": [
+    {
+      "id": "synthetic-dev-religious-prayer",
+      "family": "T3",
+      "split": "regression",
+      "text": "The congregation prayed to God for peace.",
+      "expected": "no-match",
+      "subtype": "benign-sentence",
+      "source_kind": "synthetic",
+      "source_id": "project-authored-ambiguity",
+      "evidence_kind": "synthetic-development"
+    },
+    {
+      "id": "synthetic-dev-religious-reading",
+      "family": "T3",
+      "split": "regression",
+      "text": "The children studied the story of Jesus in church.",
+      "expected": "no-match",
+      "subtype": "benign-sentence",
+      "source_kind": "synthetic",
+      "source_id": "project-authored-ambiguity",
+      "evidence_kind": "synthetic-development"
+    },
+    {
+      "id": "synthetic-dev-religious-title",
+      "family": "T3",
+      "split": "regression",
+      "text": "The service ended with a hymn praising the Lord.",
+      "expected": "no-match",
+      "subtype": "benign-sentence",
+      "source_kind": "synthetic",
+      "source_id": "project-authored-ambiguity",
+      "evidence_kind": "synthetic-development"
+    },
+    {
+      "id": "synthetic-dev-medical",
+      "family": "T3",
+      "split": "regression",
+      "text": "The physician examined the patient's testicles after the injury.",
+      "expected": "no-match",
+      "subtype": "benign-sentence",
+      "source_kind": "synthetic",
+      "source_id": "project-authored-ambiguity",
+      "evidence_kind": "synthetic-development"
+    },
+    {
+      "id": "synthetic-dev-bird",
+      "family": "T3",
+      "split": "regression",
+      "text": "A blue tit landed on the feeder by the window.",
+      "expected": "no-match",
+      "subtype": "benign-sentence",
+      "source_kind": "synthetic",
+      "source_id": "project-authored-ambiguity",
+      "evidence_kind": "synthetic-development"
+    },
+    {
+      "id": "synthetic-dev-hardware",
+      "family": "T3",
+      "split": "regression",
+      "text": "Tighten the screw until the hinge is secure.",
+      "expected": "no-match",
+      "subtype": "benign-sentence",
+      "source_kind": "synthetic",
+      "source_id": "project-authored-ambiguity",
+      "evidence_kind": "synthetic-development"
+    },
+    {
+      "id": "synthetic-dev-surname",
+      "family": "T3",
+      "split": "regression",
+      "text": "Dick returned the book to the library.",
+      "expected": "no-match",
+      "subtype": "benign-sentence",
+      "source_kind": "synthetic",
+      "source_id": "project-authored-ambiguity",
+      "evidence_kind": "synthetic-development"
+    },
+    {
+      "id": "synthetic-dev-surname-two",
+      "family": "T3",
+      "split": "regression",
+      "text": "Mrs. Johnson signed the receipt for the parcel.",
+      "expected": "no-match",
+      "subtype": "benign-sentence",
+      "source_kind": "synthetic",
+      "source_id": "project-authored-ambiguity",
+      "evidence_kind": "synthetic-development"
+    },
+    {
+      "id": "synthetic-dev-ordinary-sport",
+      "family": "T3",
+      "split": "regression",
+      "text": "The coach collected the balls after practice.",
+      "expected": "no-match",
+      "subtype": "benign-sentence",
+      "source_kind": "synthetic",
+      "source_id": "project-authored-ambiguity",
+      "evidence_kind": "synthetic-development"
+    },
+    {
+      "id": "synthetic-dev-baked-goods",
+      "family": "T3",
+      "split": "regression",
+      "text": "She served fruitcake with tea at the meeting.",
+      "expected": "no-match",
+      "subtype": "benign-sentence",
+      "source_kind": "synthetic",
+      "source_id": "project-authored-ambiguity",
+      "evidence_kind": "synthetic-development"
+    },
+    {
+      "id": "synthetic-dev-music",
+      "family": "T3",
+      "split": "regression",
+      "text": "The band performed a song about a fairy in the woods.",
+      "expected": "no-match",
+      "subtype": "benign-sentence",
+      "source_kind": "synthetic",
+      "source_id": "project-authored-ambiguity",
+      "evidence_kind": "synthetic-development"
+    },
+    {
+      "id": "synthetic-dev-food",
+      "family": "T3",
+      "split": "regression",
+      "text": "The children ate crackers with cheese.",
+      "expected": "no-match",
+      "subtype": "benign-sentence",
+      "source_kind": "synthetic",
+      "source_id": "project-authored-ambiguity",
+      "evidence_kind": "synthetic-development"
+    },
+    {
+      "id": "synthetic-dev-cooking",
+      "family": "T3",
+      "split": "regression",
+      "text": "The chef chopped the breast meat for the soup.",
+      "expected": "no-match",
+      "subtype": "benign-sentence",
+      "source_kind": "synthetic",
+      "source_id": "project-authored-ambiguity",
+      "evidence_kind": "synthetic-development"
+    },
+    {
+      "id": "synthetic-dev-dentistry",
+      "family": "T3",
+      "split": "regression",
+      "text": "The dentist fitted a crown and checked the gum.",
+      "expected": "no-match",
+      "subtype": "benign-sentence",
+      "source_kind": "synthetic",
+      "source_id": "project-authored-ambiguity",
+      "evidence_kind": "synthetic-development"
+    },
+    {
+      "id": "synthetic-dev-tool",
+      "family": "T3",
+      "split": "regression",
+      "text": "The gardener set the spade beside the flower bed.",
+      "expected": "no-match",
+      "subtype": "benign-sentence",
+      "source_kind": "synthetic",
+      "source_id": "project-authored-ambiguity",
+      "evidence_kind": "synthetic-development"
+    },
+    {
+      "id": "synthetic-dev-animal",
+      "family": "T3",
+      "split": "regression",
+      "text": "A rooster was called a cock in the old book.",
+      "expected": "no-match",
+      "subtype": "benign-sentence",
+      "source_kind": "synthetic",
+      "source_id": "project-authored-ambiguity",
+      "evidence_kind": "synthetic-development"
+    },
+    {
+      "id": "synthetic-dev-wound",
+      "family": "T3",
+      "split": "regression",
+      "text": "The nurse treated the prick from the needle.",
+      "expected": "no-match",
+      "subtype": "benign-sentence",
+      "source_kind": "synthetic",
+      "source_id": "project-authored-ambiguity",
+      "evidence_kind": "synthetic-development"
+    },
+    {
+      "id": "synthetic-dev-identity",
+      "family": "T3",
+      "split": "regression",
+      "text": "The queer history group organized a public lecture.",
+      "expected": "no-match",
+      "subtype": "benign-sentence",
+      "source_kind": "synthetic",
+      "source_id": "project-authored-ambiguity",
+      "evidence_kind": "synthetic-development"
+    },
+    {
+      "id": "synthetic-dev-identity-two",
+      "family": "T3",
+      "split": "regression",
+      "text": "The gypsy moth is an older name for a species now called the spongy moth.",
+      "expected": "no-match",
+      "subtype": "benign-sentence",
+      "source_kind": "synthetic",
+      "source_id": "project-authored-ambiguity",
+      "evidence_kind": "synthetic-development"
+    },
+    {
+      "id": "synthetic-dev-architecture",
+      "family": "T3",
+      "split": "regression",
+      "text": "The hikers walked beside the dyke protecting the low fields.",
+      "expected": "no-match",
+      "subtype": "benign-sentence",
+      "source_kind": "synthetic",
+      "source_id": "project-authored-ambiguity",
+      "evidence_kind": "synthetic-development"
+    },
+    {
+      "id": "synthetic-dev-drink",
+      "family": "T3",
+      "split": "regression",
+      "text": "He took a sip instead of trying to chug the drink.",
+      "expected": "no-match",
+      "subtype": "benign-sentence",
+      "source_kind": "synthetic",
+      "source_id": "project-authored-ambiguity",
+      "evidence_kind": "synthetic-development"
+    },
+    {
+      "id": "synthetic-dev-botany",
+      "family": "T3",
+      "split": "regression",
+      "text": "The cook added kaffir lime leaves to the broth.",
+      "expected": "no-match",
+      "subtype": "benign-sentence",
+      "source_kind": "synthetic",
+      "source_id": "project-authored-ambiguity",
+      "evidence_kind": "synthetic-development"
+    },
+    {
+      "id": "synthetic-dev-south-africa-coffee",
+      "family": "T3",
+      "split": "regression",
+      "text": "They discussed moer koffie as a traditional way of making coffee.",
+      "expected": "no-match",
+      "subtype": "benign-sentence",
+      "source_kind": "synthetic",
+      "source_id": "project-authored-ambiguity",
+      "evidence_kind": "synthetic-development"
+    },
+    {
+      "id": "synthetic-dev-latin",
+      "family": "T3",
+      "split": "regression",
+      "text": "The scholar graduated summa cum laude.",
+      "expected": "no-match",
+      "subtype": "benign-sentence",
+      "source_kind": "synthetic",
+      "source_id": "project-authored-ambiguity",
+      "evidence_kind": "synthetic-development"
+    },
+    {
+      "id": "synthetic-dev-literal-blood",
+      "family": "T3",
+      "split": "regression",
+      "text": "The nurse discarded the bloody bandage in the proper bin.",
+      "expected": "no-match",
+      "subtype": "benign-sentence",
+      "source_kind": "synthetic",
+      "source_id": "project-authored-ambiguity",
+      "evidence_kind": "synthetic-development"
+    },
+    {
+      "id": "synthetic-dev-regional-animal",
+      "family": "T3",
+      "split": "regression",
+      "text": "The warden described the shag nesting by the sea.",
+      "expected": "no-match",
+      "subtype": "benign-sentence",
+      "source_kind": "synthetic",
+      "source_id": "project-authored-ambiguity",
+      "evidence_kind": "synthetic-development"
+    },
+    {
+      "id": "synthetic-dev-regional-fabric",
+      "family": "T3",
+      "split": "regression",
+      "text": "She bought a shag rug for the living room.",
+      "expected": "no-match",
+      "subtype": "benign-sentence",
+      "source_kind": "synthetic",
+      "source_id": "project-authored-ambiguity",
+      "evidence_kind": "synthetic-development"
+    },
+    {
+      "id": "synthetic-dev-historical-quotation",
+      "family": "T3",
+      "split": "regression",
+      "text": "The historian discussed the old term without using it as an insult.",
+      "expected": "no-match",
+      "subtype": "benign-sentence",
+      "source_kind": "synthetic",
+      "source_id": "project-authored-ambiguity",
+      "evidence_kind": "synthetic-development"
+    },
+    {
+      "id": "synthetic-dev-safe-minced",
+      "family": "T3",
+      "split": "regression",
+      "text": "Gosh, darn it, that was an unexpected turn of events.",
+      "expected": "no-match",
+      "subtype": "benign-sentence",
+      "source_kind": "synthetic",
+      "source_id": "project-authored-ambiguity",
+      "evidence_kind": "synthetic-development"
+    },
+    {
+      "id": "synthetic-dev-harmless",
+      "family": "T3",
+      "split": "regression",
+      "text": "The heavenly scent of fresh bread filled the kitchen.",
+      "expected": "no-match",
+      "subtype": "benign-sentence",
+      "source_kind": "synthetic",
+      "source_id": "project-authored-ambiguity",
+      "evidence_kind": "synthetic-development"
+    }
+  ]
+}

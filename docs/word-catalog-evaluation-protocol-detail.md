@@ -1,5 +1,9 @@
 # Word-catalog comparative evaluation protocol — protocol detail
 
+> **Current direction (2026-12-11):** The maintainer-approved [regional catalog and qualification amendment](architecture/decisions-amendments-december.md#amendment-2026-12-11-project-owned-regional-word-catalog-and-qualification-92) supersedes the earlier research-only decisions in its stated scope. The original research, exposure history and old measurements remain historical; no formal qualification or catalog admission has occurred.
+
+**Historical protocol:** for new qualification follow [the revised protocol](word-catalog-qualification.md). The numeric thresholds and sample rules below document PR #149's historical evaluation; superseded directions are retained for audit, not reused as gates.
+
 [Parent record and current limitations](word-catalog-evaluation.md) · [Documentation portal](README.md)
 
 Retained detailed research/evidence from the parent record. This relocation establishes no new qualification, adoption, execution or legal authorization. Read the parent record and current canonical decisions for the controlling requirements.

@@ -90,6 +90,12 @@ def main(argv: list[str] | None = None) -> int:
             parser.error(f"corpus load failed ({type(exc).__name__})")
         if _exposed_t1_test_rows(corpus):
             parser.error("freeze refused: corpus retains exposed v1 T1 TEST rows")
+        from regression import reject_historical_test
+
+        try:
+            reject_historical_test([row for row in corpus if row.get("split") == "test"])
+        except ValueError as exc:
+            parser.error(str(exc))
         try:
             catalogs, _, entry_counts = _loaded_candidates(
                 args.candidates_root,

@@ -1,10 +1,12 @@
 # Word-catalog data and identity requirements
 
-Status: requirements derived from approved decisions; research input, not an interface/schema decision. The #94 configuration work is merged, but no catalog has been admitted; #95 matcher work remains separate.
+> **Current direction (2026-12-11):** The maintainer-approved [regional catalog and qualification amendment](architecture/decisions-amendments-december.md#amendment-2026-12-11-project-owned-regional-word-catalog-and-qualification-92) supersedes the earlier research-only decisions in its stated scope. The original research, exposure history and old measurements remain historical; no production catalog admission has been granted; the bounded development status is recorded in the 2026-12-15 amendment.
+
+Status: requirements derived from approved decisions; research input, not an interface/schema decision. The #94 configuration work is merged, but no production catalog admission has been granted; the bounded development status is recorded in the 2026-12-15 amendment. #95 matcher work remains separate.
 
 ## Purpose and traceability
 
-This document records catalog data needs relevant to the merged #94 presets/configuration work and the still-outstanding #95 matcher work. It does not prescribe a storage format or implementation for the admitted catalog, and #94's merge does not constitute catalog adoption. The accepted [configuration contract](censorship-configuration.md) already defines lowercase stable entry IDs, the reserved custom-entry namespace, explicit preset membership and catalog ID plus version identity. The fuller catalog's content hash, variant IDs and migration/storage format are still research or design questions.
+This document records catalog data needs relevant to the merged #94 presets/configuration work and the still-outstanding #95 matcher work. It does not prescribe a storage format or implementation for a production-admitted catalog, and #94's merge does not constitute catalog adoption. The accepted [configuration contract](censorship-configuration.md) already defines lowercase stable entry IDs, the reserved custom-entry namespace, explicit preset membership and catalog ID plus version identity. The fuller catalog's content hash, variant IDs and migration/storage format are still research or design questions.
 
 | Requirement area | Source decisions | Consumer |
 | --- | --- | --- |
@@ -25,7 +27,7 @@ Variants inside an entry need stable sub-IDs so variant-level differences can be
 - Matching strategy: whole word, explicit stem or phrase; explicit variants/forms.
 - Entry- and variant-scoped exclusions, plus global exclusion phrases, with precedence as specified in the [evaluation protocol](word-catalog-evaluation.md#task-contract-and-reference-matcher).
 - Category, severity tier, and contextual versus unconditional classification (D173).
-- Set of regions where objectionable, with optional per-region severity. Selectable regions are the direction under maintainer review for this research; this is not yet a D172 amendment.
+- Explicit shared-core or regional applicability and justified regional classifications, severity, variants, exclusions and memberships. No duplicated stable identities; region data must not be silently inferred.
 - Target rule distinguishing an evidence phrase from a targeted word or whole phrase (D177).
 - Language tag (English only for now), provenance/attribution reference per entry or source, and status (`active` or `deprecated`).
 
@@ -36,17 +38,13 @@ Built-in Light, Moderate and Strict presets need stable preset IDs and version i
 - Rules over tiers are compact, but tier changes can silently change membership and must change the signature.
 - Explicit membership is stable but verbose.
 
-Recommendation for evaluation only: source rules could be evaluated at load, with resolved membership included in the catalog/preset version hash. This is not an approved design. The accepted configuration interface uses explicit resolved membership; the admitted catalog's source representation remains undecided.
+Recommendation for evaluation only: source rules could be evaluated at load, with resolved membership included in the catalog/preset version hash. This is not an approved design. The accepted configuration interface uses explicit resolved membership; the production-admitted catalog's source representation remains undecided.
 
 Preference resolution follows D172: effective preset, then global explicit entry preferences, then per-content preferences. Each preference is tri-state (`inherit`, `enable`, `disable`). Custom user entries need a namespace that cannot collide with built-in IDs and the minimum same fields; text, strategy and contextual flag are required, with a documented default for contextual classification.
 
-### Region selection (proposed)
+### Region selection
 
-Provide a global and per-content setting listing selected regions. The default is the user's own region; other regions can be enabled or disabled. Resolve the effective preset over the selected regions, then global explicit entry preferences, then per-content entry preferences (tri-state), so region selection and entry preferences are independent layers. An entry objectionable in no selected region is inactive for that user unless explicitly enabled. Changing selected regions changes the effective filtering and therefore the filtering-input validity signature (D180), triggering D181's inexpensive recalculation and pending-reevaluation behavior. Persist region identifiers, not surface text.
-
-### Proposed D172 amendment (for maintainer decision; not recorded in the decision log)
-
-Add selectable regions to effective filtering, defaulting to the user's region, with global and per-content region selection layered independently from global and per-content entry preferences. Preset evaluation uses selected regions before applying explicit entry preferences. Open questions for a separately approved region-selection change: how the user's region is determined (OS locale or explicit choice); initial region enumeration (US and UK/Commonwealth, and whether finer regions); per-content override semantics; how mixed-region content is handled; and how a missing entry region mapping behaves (treat as all regions, while reporting region data as absent).
+Use the shared English core and five regional extensions defined by the amendment. Initialize global selection from OS regional settings once with US fallback; persist selections. Content inherits the whole global set or replaces it with an independent set. Empty selection means core only. Union applicable explicit preset memberships before applying global and then content explicit entry preferences. Include effective region selection and catalog identity/version/content in filtering-input validity and reevaluation; do not equate it with actual edit-outcome identity. Production migration and settings work belongs to #167. Missing applicability or conflicting regional rules must be resolved and documented rather than silently guessing.
 
 Persist entry IDs and tri-state values, never surface text. When an entry is deprecated or removed, its stored choice becomes inactive and is reported, not silently dropped, consistent with D176 and D181.
 
@@ -74,8 +72,8 @@ Do not decide these here:
 - Storage format (for example TOML or JSON).
 - Content-hash definition and canonicalization.
 - Alias/tombstone mechanism.
-- How the user's region is determined (OS locale or explicit choice).
-- Initial region enumeration (US and UK/Commonwealth, and whether finer regions).
-- Per-content region override semantics and handling mixed-region content.
-- How a missing entry region mapping behaves (treat as all regions, report region data as absent).
-- Whether admitted catalog source data encodes presets as rules or explicit lists (the current interface consumes explicit membership).
+- Whether production-admitted catalog source data encodes presets as rules or explicit lists (the current interface consumes explicit membership).
+
+## Maintainer-approved refinements (2026-12-12)
+
+The [canonical amendment](architecture/decisions-amendments-december.md#amendment-2026-12-12-catalog-policy-and-staged-qualification-92) supersedes conflicting provisional interpretations above. Strict includes all built-in qualifying profiles explicitly. An individual-only baseline selects no preset; explicit global and then content overrides can enable any built-in entry regardless of regions, or disable every form. Keep exact mappings, specific same-target evidence and distinct independent targets, and route incompatible target/classification conflicts. This does not authorize production implementation in #92. Stage-specific qualification is defined in [the protocol](word-catalog-qualification.md).
