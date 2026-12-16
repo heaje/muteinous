@@ -4389,7 +4389,7 @@
               ],
               "tier": "moderate",
               "category": "deity",
-              "contextual": true,
+              "contextual": false,
               "exclusions": [],
               "source": "wiktionary-e0020-goddamn"
             }
@@ -4409,7 +4409,7 @@
               ],
               "tier": "moderate",
               "category": "deity",
-              "contextual": true,
+              "contextual": false,
               "exclusions": [],
               "source": "wiktionary-e0020-goddamn"
             }
@@ -10107,7 +10107,7 @@
               ],
               "tier": "strong",
               "category": "profanity",
-              "contextual": true,
+              "contextual": false,
               "exclusions": [],
               "source": "wiktionary-e0079-shitbag"
             }
@@ -10128,7 +10128,7 @@
               ],
               "tier": "strong",
               "category": "profanity",
-              "contextual": true,
+              "contextual": false,
               "exclusions": [],
               "source": "wiktionary-e0079-shitbag"
             }
@@ -10149,7 +10149,7 @@
               ],
               "tier": "strong",
               "category": "profanity",
-              "contextual": true,
+              "contextual": false,
               "exclusions": [],
               "source": "wiktionary-e0079-shitbag"
             }
@@ -18226,7 +18226,7 @@
               ],
               "tier": "strong",
               "category": "profanity",
-              "contextual": true,
+              "contextual": false,
               "exclusions": [],
               "source": "wiktionary-e0186-prickhead"
             }
@@ -18247,7 +18247,7 @@
               ],
               "tier": "strong",
               "category": "profanity",
-              "contextual": true,
+              "contextual": false,
               "exclusions": [],
               "source": "wiktionary-e0186-prickhead"
             }
@@ -19965,11 +19965,10 @@
             {
               "scope": "core",
               "presets": [
-                "light",
                 "moderate",
                 "strict"
               ],
-              "tier": "strong",
+              "tier": "moderate",
               "category": "slur",
               "contextual": true,
               "exclusions": [],
@@ -19986,11 +19985,10 @@
             {
               "scope": "core",
               "presets": [
-                "light",
                 "moderate",
                 "strict"
               ],
-              "tier": "strong",
+              "tier": "moderate",
               "category": "slur",
               "contextual": true,
               "exclusions": [],
@@ -20241,11 +20239,10 @@
             {
               "scope": "core",
               "presets": [
-                "light",
                 "moderate",
                 "strict"
               ],
-              "tier": "strong",
+              "tier": "moderate",
               "category": "slur",
               "contextual": true,
               "exclusions": [],
@@ -20262,11 +20259,10 @@
             {
               "scope": "core",
               "presets": [
-                "light",
                 "moderate",
                 "strict"
               ],
-              "tier": "strong",
+              "tier": "moderate",
               "category": "slur",
               "contextual": true,
               "exclusions": [],
@@ -20282,11 +20278,10 @@
             {
               "scope": "core",
               "presets": [
-                "light",
                 "moderate",
                 "strict"
               ],
-              "tier": "strong",
+              "tier": "moderate",
               "category": "slur",
               "contextual": true,
               "exclusions": [],
@@ -20303,11 +20298,10 @@
             {
               "scope": "core",
               "presets": [
-                "light",
                 "moderate",
                 "strict"
               ],
-              "tier": "strong",
+              "tier": "moderate",
               "category": "slur",
               "contextual": true,
               "exclusions": [],
@@ -21829,7 +21823,7 @@
                 "moderate",
                 "strict"
               ],
-              "contextual": true,
+              "contextual": false,
               "source": "wiktionary-e0244-cockknocker",
               "exclusions": []
             }
@@ -21850,7 +21844,7 @@
                 "moderate",
                 "strict"
               ],
-              "contextual": true,
+              "contextual": false,
               "source": "wiktionary-e0244-cockknocker",
               "exclusions": []
             }
@@ -22931,10 +22925,9 @@
           "profiles": [
             {
               "scope": "core",
-              "tier": "strong",
+              "tier": "moderate",
               "category": "slur",
               "presets": [
-                "light",
                 "moderate",
                 "strict"
               ],
@@ -22952,10 +22945,9 @@
           "profiles": [
             {
               "scope": "core",
-              "tier": "strong",
+              "tier": "moderate",
               "category": "slur",
               "presets": [
-                "light",
                 "moderate",
                 "strict"
               ],
@@ -22978,10 +22970,9 @@
           "profiles": [
             {
               "scope": "core",
-              "tier": "strong",
+              "tier": "moderate",
               "category": "slur",
               "presets": [
-                "light",
                 "moderate",
                 "strict"
               ],
@@ -22999,10 +22990,9 @@
           "profiles": [
             {
               "scope": "core",
-              "tier": "strong",
+              "tier": "moderate",
               "category": "slur",
               "presets": [
-                "light",
                 "moderate",
                 "strict"
               ],
@@ -23019,10 +23009,9 @@
           "profiles": [
             {
               "scope": "core",
-              "tier": "strong",
+              "tier": "moderate",
               "category": "slur",
               "presets": [
-                "light",
                 "moderate",
                 "strict"
               ],
@@ -23040,10 +23029,9 @@
           "profiles": [
             {
               "scope": "core",
-              "tier": "strong",
+              "tier": "moderate",
               "category": "slur",
               "presets": [
-                "light",
                 "moderate",
                 "strict"
               ],
@@ -23376,10 +23364,9 @@
           "profiles": [
             {
               "scope": "core",
-              "tier": "strong",
+              "tier": "moderate",
               "category": "slur",
               "presets": [
-                "light",
                 "moderate",
                 "strict"
               ],
@@ -23397,10 +23384,9 @@
           "profiles": [
             {
               "scope": "core",
-              "tier": "strong",
+              "tier": "moderate",
               "category": "slur",
               "presets": [
-                "light",
                 "moderate",
                 "strict"
               ],
@@ -23417,10 +23403,9 @@
           "profiles": [
             {
               "scope": "core",
-              "tier": "strong",
+              "tier": "moderate",
               "category": "slur",
               "presets": [
-                "light",
                 "moderate",
                 "strict"
               ],
@@ -23438,10 +23423,9 @@
           "profiles": [
             {
               "scope": "core",
-              "tier": "strong",
+              "tier": "moderate",
               "category": "slur",
               "presets": [
-                "light",
                 "moderate",
                 "strict"
               ],
@@ -23690,10 +23674,9 @@
           "profiles": [
             {
               "scope": "core",
-              "tier": "strong",
+              "tier": "moderate",
               "category": "slur",
               "presets": [
-                "light",
                 "moderate",
                 "strict"
               ],
@@ -23711,10 +23694,9 @@
           "profiles": [
             {
               "scope": "core",
-              "tier": "strong",
+              "tier": "moderate",
               "category": "slur",
               "presets": [
-                "light",
                 "moderate",
                 "strict"
               ],
@@ -23732,10 +23714,9 @@
           "profiles": [
             {
               "scope": "core",
-              "tier": "strong",
+              "tier": "moderate",
               "category": "slur",
               "presets": [
-                "light",
                 "moderate",
                 "strict"
               ],
@@ -23753,10 +23734,9 @@
           "profiles": [
             {
               "scope": "core",
-              "tier": "strong",
+              "tier": "moderate",
               "category": "slur",
               "presets": [
-                "light",
                 "moderate",
                 "strict"
               ],
@@ -23779,10 +23759,9 @@
           "profiles": [
             {
               "scope": "core",
-              "tier": "strong",
+              "tier": "moderate",
               "category": "slur",
               "presets": [
-                "light",
                 "moderate",
                 "strict"
               ],
@@ -23800,10 +23779,9 @@
           "profiles": [
             {
               "scope": "core",
-              "tier": "strong",
+              "tier": "moderate",
               "category": "slur",
               "presets": [
-                "light",
                 "moderate",
                 "strict"
               ],

@@ -35,18 +35,15 @@ EDITORIAL_DOMAINS = {
     "macmillandictionary.com", "ldoceonline.com", "greensdictofslang.com",
     "dsae.co.za", "dchp.arts.ubc.ca",
 }
+ROUND2_EDITORIAL_LISTINGS = {"e0079", "e0125", "e0186", "e0192", "e0244"}
 RESIDUAL_WIKTIONARY_ONLY = {
     "e0076": "No listed editorial dictionary supplied corroboration; retain contextual pending review.",
-    "e0079": "No listed editorial dictionary supplied corroboration; retain contextual pending review.",
     "e0080": "No listed editorial dictionary supplied corroboration; retain contextual pending review.",
     "e0089": "No listed editorial dictionary supplied corroboration; retain contextual pending review.",
-    "e0125": "No listed editorial dictionary supplied corroboration; retain contextual pending review.",
     "e0184": "No listed editorial dictionary supplied corroboration; retain contextual pending review.",
     "e0185": "No listed editorial dictionary supplied corroboration; retain contextual pending review.",
-    "e0186": "No listed editorial dictionary supplied corroboration; retain contextual pending review.",
     "e0188": "No listed editorial dictionary supplied corroboration; retain contextual pending review.",
     "e0189": "No listed editorial dictionary supplied corroboration; retain contextual pending review.",
-    "e0192": "No listed editorial dictionary supplied corroboration; retain contextual pending review.",
     "e0193": "No listed editorial dictionary supplied corroboration; retain contextual pending review.",
     "e0194": "No listed editorial dictionary supplied corroboration; retain contextual pending review.",
     "e0201": "No listed editorial dictionary supplied corroboration; retain contextual pending review.",
@@ -54,7 +51,6 @@ RESIDUAL_WIKTIONARY_ONLY = {
     "e0229": "No listed editorial dictionary supplied corroboration; retain contextual pending review.",
     "e0230": "No listed editorial dictionary supplied corroboration; retain contextual pending review.",
     "e0242": "No listed editorial dictionary supplied corroboration; retain contextual pending review.",
-    "e0244": "No listed editorial dictionary supplied corroboration; retain contextual pending review.",
     "e0245": "No listed editorial dictionary supplied corroboration; retain contextual pending review.",
     "e0246": "No listed editorial dictionary supplied corroboration; retain contextual pending review.",
     "e0247": "No listed editorial dictionary supplied corroboration; retain contextual pending review.",
@@ -69,9 +65,9 @@ RETIRED_BATCH6 = {
     "e0010/v007", "e0010/v008", "e0010/v009",
 }
 DOWNGRADED_BATCH6 = {
-    "e0076", "e0079", "e0080", "e0089", "e0125", "e0140", "e0184",
-    "e0185", "e0186", "e0188", "e0189", "e0192", "e0193", "e0194",
-    "e0201", "e0228", "e0229", "e0230", "e0232", "e0242", "e0244",
+    "e0076", "e0080", "e0089", "e0125", "e0140", "e0184",
+    "e0185", "e0188", "e0189", "e0192", "e0193", "e0194",
+    "e0201", "e0228", "e0229", "e0230", "e0232", "e0242",
     "e0245", "e0246", "e0247", "e0257", "e0268", "e0271", "e0273",
 }
 R2_FULL_SPAN_EXCEPTIONS = {
@@ -849,6 +845,34 @@ class ProjectCatalogTests(unittest.TestCase):
                 self.assertEqual(text[phrase[0].target_start:phrase[0].target_end], target)
                 self.assertFalse(any(m.entry_id == short_id for m in matches))
 
+    def test_round_two_routing_and_light_preset_corrections(self):
+        matcher = ResearchMatcher(self.catalog, REGIONS, "strict")
+        for text, expected_id in (
+            ("God dammit.", ("e0020", "v009")),
+            ("God-damned fool.", ("e0020", "v010")),
+            ("He called him a shitbag.", ("e0079", "v001")),
+            ("Total prickhead.", ("e0186", "v001")),
+            ("He's a cockknocker.", ("e0244", "v001")),
+        ):
+            with self.subTest(text=text):
+                matches = matcher.find(text)
+                selected = [m for m in matches if (m.entry_id, m.variant_id) == expected_id]
+                self.assertEqual(len(selected), 1)
+                self.assertFalse(selected[0].contextual)
+
+        light_exclusions = {
+            "e0218", "e0222", "e0260", "e0261", "e0265", "e0269", "e0270",
+        }
+        for entry in self.catalog.entries:
+            if entry.id not in light_exclusions:
+                continue
+            for variant in entry.variants:
+                for profile in variant.profiles:
+                    self.assertEqual(profile.tier, "moderate")
+                    self.assertNotIn("light", profile.presets)
+                    self.assertIn("moderate", profile.presets)
+                    self.assertIn("strict", profile.presets)
+
     def test_specific_unconditional_phrase_resolves_contextual_short_form(self):
         def profile(tier, contextual):
             return {"scope": "core", "presets": ["strict"], "tier": tier,
@@ -958,6 +982,13 @@ class ProjectCatalogTests(unittest.TestCase):
             "e0292": (("moderate", "strict"), "moderate regional slur; group exception"),
             "e0298": (("moderate", "strict"), "mild regional contempt term; group exception"),
             "e0302": (("strict",), "moderate contextual regional anatomical sense; Strict only"),
+            "e0218": (("moderate", "strict"), "moderate pending editorial offensive-label evidence"),
+            "e0222": (("moderate", "strict"), "moderate pending editorial offensive-label evidence"),
+            "e0260": (("moderate", "strict"), "moderate pending editorial offensive-label evidence"),
+            "e0261": (("moderate", "strict"), "moderate pending editorial offensive-label evidence"),
+            "e0265": (("moderate", "strict"), "moderate pending editorial offensive-label evidence"),
+            "e0269": (("moderate", "strict"), "moderate pending editorial offensive-label evidence"),
+            "e0270": (("moderate", "strict"), "moderate pending editorial offensive-label evidence"),
         }
 
         def rule(profile):
@@ -1098,6 +1129,9 @@ class ProjectCatalogTests(unittest.TestCase):
                 for p in profiles for ref in sources[p.source]["references"]
             )
             if has_editorial:
+                self.assertNotIn(entry.id, RESIDUAL_WIKTIONARY_ONLY)
+                continue
+            if entry.id in ROUND2_EDITORIAL_LISTINGS:
                 self.assertNotIn(entry.id, RESIDUAL_WIKTIONARY_ONLY)
                 continue
             self.assertTrue(all(p.contextual for p in profiles), entry.id)
