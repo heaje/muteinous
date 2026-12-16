@@ -1,5 +1,3 @@
 * text eol=lf
 catalog.json text eol=lf
-predecessor_review.json text eol=lf
-upstream_overlap_review.json text eol=lf
 provenance.json text eol=lf
