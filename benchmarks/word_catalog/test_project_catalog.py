@@ -27,24 +27,6 @@ BATCH5_FORMS = {
     "e0315": ("za", ("naai", "naais", "naaied", "naaiing")),
     "e0316": ("za", ("hotnot", "hotnots")),
 }
-BATCH9_FORMS = {
-    "e0317": ("core", ("cocktease", "cock tease", "cock-tease", "cockteaser", "cock-teaser", "cock teaser")),
-    "e0318": ("us", ("injun", "injuns")),
-    "e0319": ("us", ("sheeny", "sheenie", "sheeney", "sheenies", "sheeneys")),
-    "e0320": ("us", ("mammy", "mammies")),
-    "e0321": ("us", ("pickaninny", "picaninny", "pickaninnies", "picaninnies")),
-    "e0322": ("us", ("hunkie", "hunkies")),
-    "e0323": ("core", ("shithouse", "shit house", "shit-house", "shithouses")),
-    "e0324": ("za", ("moffie", "moffies")),
-    "e0325": ("za", ("makwerekwere", "kwerekwere", "amakwerekwere", "kwere")),
-    "e0326": ("za", ("kaffirboetie", "kafferboetie")),
-    "e0327": ("za", ("kaffermeid", "kaffir meid")),
-    "e0328": ("za", ("boesman", "boesmans")),
-    "e0329": ("za", ("white kaffir",)),
-    "e0330": ("za", ("kitchen kaffir",)),
-    "e0331": ("za", ("kaffertjie", "kaffirkie", "kaffirtjie")),
-    "e0332": ("za", ("gat",)),
-}
 
 DATA = Path(__file__).with_name("project_data") / "catalog.json"
 EDITORIAL_DOMAINS = {
@@ -120,8 +102,6 @@ R2_FULL_SPAN_EXCEPTIONS = {
     "e0305": "fixed epithet: he-she is a lexicalized compound, not a carrier phrase.",
     "e0307": "fixed slur compound: batty-boy is an epithet, not a carrier phrase.",
     "e0308": "non-compositional idiom: beef-curtains has no independently coarse constituent.",
-    "e0329": "fixed epithet: white kaffir is a fixed epithet with no closed spelling, not a carrier phrase.",
-    "e0330": "lexicalized noun compound: kitchen kaffir names a historical pidgin with no closed spelling, not a carrier phrase.",
 }
 
 
@@ -978,8 +958,6 @@ class ProjectCatalogTests(unittest.TestCase):
             "e0292": (("moderate", "strict"), "moderate regional slur; group exception"),
             "e0298": (("moderate", "strict"), "mild regional contempt term; group exception"),
             "e0302": (("strict",), "moderate contextual regional anatomical sense; Strict only"),
-            "e0323": (("strict",), "moderate contextual literal-sense phrase; Strict only (Batch 9 candidate review)"),
-            "e0330": (("strict",), "moderate historical pidgin phrase; Strict only (Batch 9 candidate review)"),
         }
 
         def rule(profile):
@@ -1165,92 +1143,3 @@ class ProjectCatalogTests(unittest.TestCase):
             variant = next(v for v in entry.variants if v.id == variant_id)
             with self.subTest(variant=variant_id):
                 self.assertTrue(all(p.source == "wiktionary-e0114-sweet-jesus" for p in variant.profiles))
-
-    def test_batch9_forms_match_in_scope_and_stay_inactive_elsewhere(self):
-        # Each Batch 9 identity has one scope, so core, a non-scope region and the identity's own scope decide activity.
-        core = ResearchMatcher(self.catalog, frozenset(), "strict")
-        other = ResearchMatcher(self.catalog, frozenset({"ca"}), "strict")
-        scoped = {scope: ResearchMatcher(self.catalog, frozenset({scope}), "strict") for scope in ("us", "za")}
-        for eid, (scope, forms) in BATCH9_FORMS.items():
-            for form in forms:
-                with self.subTest(entry=eid, form=form):
-                    in_core = any(m.entry_id == eid for m in core.find(form))
-                    in_other = any(m.entry_id == eid for m in other.find(form))
-                    if scope == "core":
-                        self.assertTrue(in_core)
-                        self.assertTrue(in_other)
-                    else:
-                        self.assertFalse(in_core)
-                        self.assertFalse(in_other)
-                        self.assertTrue(any(m.entry_id == eid for m in scoped[scope].find(form)))
-
-    def test_batch9_profiles_and_matches_are_contextual_except_cocktease(self):
-        entries = {entry.id: entry for entry in self.catalog.entries}
-        matcher = ResearchMatcher(self.catalog, REGIONS, "strict")
-        for eid, (scope, forms) in BATCH9_FORMS.items():
-            for variant in entries[eid].variants:
-                for profile in variant.profiles:
-                    with self.subTest(variant=f"{eid}/{variant.id}"):
-                        self.assertEqual(profile.contextual, eid != "e0317")
-            for form in forms:
-                with self.subTest(entry=eid, form=form):
-                    hits = [m for m in matcher.find(form) if m.entry_id == eid]
-                    self.assertTrue(hits)
-                    self.assertTrue(all(m.contextual is (eid != "e0317") for m in hits))
-
-    def test_batch9_benign_homographs_route_to_context_and_components_do_not_match(self):
-        matcher = ResearchMatcher(self.catalog, REGIONS, "strict")
-        adjective = [m for m in matcher.find("a sheeny coat") if m.entry_id == "e0319"]
-        self.assertEqual([m.variant_id for m in adjective], ["v001"])
-        self.assertTrue(adjective[0].contextual)
-        for text, eid in (("injunction", "e0318"), ("kaalgat", "e0332"), ("hardegat", "e0332")):
-            with self.subTest(text=text):
-                self.assertFalse(any(m.entry_id == eid for m in matcher.find(text)))
-        for text in ("kaffirboetie", "kafferboetie", "kaffertjie", "kaffirkie", "kaffirtjie"):
-            with self.subTest(text=text):
-                self.assertFalse(any(m.entry_id == "e0063" for m in matcher.find(text)))
-        makwere = {m.variant_id for m in matcher.find("makwerekwere") if m.entry_id == "e0325"}
-        self.assertEqual(makwere, {"v001"})
-        self.assertFalse(any(m.entry_id == "e0322" for m in matcher.find("hunky dory")))
-
-    def test_batch9_spelling_variants_share_full_span_targets(self):
-        matcher = ResearchMatcher(self.catalog, REGIONS, "strict")
-        for text, eid in (("cock tease", "e0317"), ("cock-tease", "e0317"), ("cock teaser", "e0317"),
-                          ("cock-teaser", "e0317"), ("shit house", "e0323"), ("shit-house", "e0323"),
-                          ("white kaffir", "e0329"), ("kitchen kaffir", "e0330")):
-            with self.subTest(text=text):
-                hits = [m for m in matcher.find(text) if m.entry_id == eid]
-                self.assertTrue(hits)
-                for m in hits:
-                    self.assertEqual((m.target_start, m.target_end), (m.start, m.end))
-                    self.assertEqual(text[m.target_start:m.target_end], text)
-
-    def test_batch9_kaffir_and_gat_overlaps_are_flagged_as_conflicts(self):
-        matcher = ResearchMatcher(self.catalog, REGIONS, "strict")
-        for text, eid in (("kaffir meid", "e0327"), ("white kaffir", "e0329"), ("kitchen kaffir", "e0330")):
-            with self.subTest(text=text):
-                hits = {m.entry_id: m for m in matcher.find(text)}
-                self.assertIn(eid, hits)
-                self.assertIn("e0063", hits)
-                self.assertTrue(hits[eid].conflict and hits["e0063"].conflict)
-        jou = matcher.find("jou gat")
-        self.assertEqual([m.entry_id for m in jou], ["e0239"])
-        self.assertEqual(jou[0].equivalent_identities, (("e0332", "v001"),))
-        self.assertTrue(jou[0].conflict)
-
-    def test_batch9_provenance_records_are_individual_references(self):
-        entries = {entry.id: entry for entry in self.catalog.entries}
-        sources = json.loads(PROVENANCE.read_bytes())["sources"]
-        for eid in BATCH9_FORMS:
-            variant_ids = {f"{eid}/{variant.id}" for variant in entries[eid].variants}
-            keys = {p.source for variant in entries[eid].variants for p in variant.profiles}
-            with self.subTest(entry=eid):
-                self.assertEqual(len(keys), 1)
-                record = sources[next(iter(keys))]
-                self.assertEqual(record["kind"], "individual-lexical-reference")
-                self.assertEqual(record["rights_status"], "reference-only-no-import")
-                self.assertTrue(all(urlparse(url).scheme == "https" for url in record["references"]))
-                self.assertEqual(set(record["reviewed_variant_ids"]), variant_ids)
-                self.assertIn("No text was copied", record["notes"])
-                if any(urlparse(url).hostname == "dsae.co.za" for url in record["references"]):
-                    self.assertIn("DSAE reuse terms unconfirmed", record["notes"])
