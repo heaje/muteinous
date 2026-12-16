@@ -1,12 +1,12 @@
 # Word-catalog data and identity requirements
 
-> **Current direction (2026-12-11):** The maintainer-approved [regional catalog and qualification amendment](architecture/decisions-amendments-december.md#amendment-2026-12-11-project-owned-regional-word-catalog-and-qualification-92) supersedes the earlier research-only decisions in its stated scope. The original research, exposure history and old measurements remain historical; no formal qualification or catalog admission has occurred.
+> **Current direction (2026-12-11):** The maintainer-approved [regional catalog and qualification amendment](architecture/decisions-amendments-december.md#amendment-2026-12-11-project-owned-regional-word-catalog-and-qualification-92) supersedes the earlier research-only decisions in its stated scope. The original research, exposure history and old measurements remain historical; no production catalog admission has been granted; the bounded development status is recorded in the 2026-12-15 amendment.
 
-Status: requirements derived from approved decisions; research input, not an interface/schema decision. The #94 configuration work is merged, but no catalog has been admitted; #95 matcher work remains separate.
+Status: requirements derived from approved decisions; research input, not an interface/schema decision. The #94 configuration work is merged, but no production catalog admission has been granted; the bounded development status is recorded in the 2026-12-15 amendment. #95 matcher work remains separate.
 
 ## Purpose and traceability
 
-This document records catalog data needs relevant to the merged #94 presets/configuration work and the still-outstanding #95 matcher work. It does not prescribe a storage format or implementation for the admitted catalog, and #94's merge does not constitute catalog adoption. The accepted [configuration contract](censorship-configuration.md) already defines lowercase stable entry IDs, the reserved custom-entry namespace, explicit preset membership and catalog ID plus version identity. The fuller catalog's content hash, variant IDs and migration/storage format are still research or design questions.
+This document records catalog data needs relevant to the merged #94 presets/configuration work and the still-outstanding #95 matcher work. It does not prescribe a storage format or implementation for a production-admitted catalog, and #94's merge does not constitute catalog adoption. The accepted [configuration contract](censorship-configuration.md) already defines lowercase stable entry IDs, the reserved custom-entry namespace, explicit preset membership and catalog ID plus version identity. The fuller catalog's content hash, variant IDs and migration/storage format are still research or design questions.
 
 | Requirement area | Source decisions | Consumer |
 | --- | --- | --- |
@@ -38,7 +38,7 @@ Built-in Light, Moderate and Strict presets need stable preset IDs and version i
 - Rules over tiers are compact, but tier changes can silently change membership and must change the signature.
 - Explicit membership is stable but verbose.
 
-Recommendation for evaluation only: source rules could be evaluated at load, with resolved membership included in the catalog/preset version hash. This is not an approved design. The accepted configuration interface uses explicit resolved membership; the admitted catalog's source representation remains undecided.
+Recommendation for evaluation only: source rules could be evaluated at load, with resolved membership included in the catalog/preset version hash. This is not an approved design. The accepted configuration interface uses explicit resolved membership; the production-admitted catalog's source representation remains undecided.
 
 Preference resolution follows D172: effective preset, then global explicit entry preferences, then per-content preferences. Each preference is tri-state (`inherit`, `enable`, `disable`). Custom user entries need a namespace that cannot collide with built-in IDs and the minimum same fields; text, strategy and contextual flag are required, with a documented default for contextual classification.
 
@@ -72,7 +72,7 @@ Do not decide these here:
 - Storage format (for example TOML or JSON).
 - Content-hash definition and canonicalization.
 - Alias/tombstone mechanism.
-- Whether admitted catalog source data encodes presets as rules or explicit lists (the current interface consumes explicit membership).
+- Whether production-admitted catalog source data encodes presets as rules or explicit lists (the current interface consumes explicit membership).
 
 ## Maintainer-approved refinements (2026-12-12)
 

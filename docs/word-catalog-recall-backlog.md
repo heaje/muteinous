@@ -1,6 +1,6 @@
 # Word catalog recall backlog (#92)
 
-Status: backlog note only. This is **not** qualification, **not** a recall claim, and **no gate was changed**. The approved catalog stands at 0.8.0-draft, SHA-256 `a602bf57923566380a6c7aa2568b9735e60c6b989d07e3294aa0efb3afb8b174`. Recall batch 9 (identities e0317–e0332, catalog 0.9.0-draft, commit `e0e0739`) was reverted on the maintainer's decision of 2026-12-15. The approval and decision text in [word-catalog-development.md](word-catalog-development.md) is unchanged.
+Status: backlog note only. This is **not** qualification, **not** a recall claim, and **no gate was changed**. The approved catalog stands at 0.8.0-draft, SHA-256 `40f84f07fb358062f799bdb998de943645b81bc4e208c7a813c4acfc2db0aaf5`. Recall batch 9 (identities e0317–e0332, catalog 0.9.0-draft, commit `e0e0739` (PR-branch commit; reverted by 4df21b0)) was reverted on the maintainer's decision of 2026-12-15. The approval and decision text in [word-catalog-development.md](word-catalog-development.md) is unchanged. See also the [2026-12-15 bounded-status amendment](architecture/decisions-amendments-december.md#amendment-2026-12-15-bounded-status-for-the-regional-word-catalog-92).
 
 ## Purpose
 
@@ -16,14 +16,14 @@ An exploratory pilot showed low recall. Recall batch 9 was an attempt to improve
 ## Outcomes by region
 
 - **Canada:** 7 candidates. 2 English and 5 Quebec French forms were out of scope. None were authored.
-- **United States:** 14 candidates. 7 identities were authored in batch 9 and then reverted (see the table below).
+- **United States:** 14 candidates. 5 US-scope identities (e0318-e0322) and 2 core identities (e0317, e0323) were authored in batch 9 and then reverted (see the table below).
 - **South Africa:** 14 identities / 25 forms. 9 identities were authored in batch 9 and then reverted (see the table below).
 
 ## The 16 identities authored in batch 9 and reverted
 
 Scope, tier and category are as recorded in the reverted catalog. "Source" is the source key recorded in the catalog. Reviewer concerns are the independent reviewers' main points. Where none is listed, the reviewers' records did not itemise a concern for that identity.
 
-| ID | Identity | Region scope | Proposed tier / category | Source | Main reviewer concern |
+| ID | Identity | Region scope | Tier / category as reverted | Source | Main reviewer concern |
 |---|---|---|---|---|---|
 | e0317 | cocktease | core | moderate / sexual-anatomical | MW | None itemised |
 | e0318 | Injun | us | strong / slur | MW | Light placement needs rationale; US scope lacks regional basis |

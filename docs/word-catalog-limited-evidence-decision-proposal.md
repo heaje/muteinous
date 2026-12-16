@@ -1,6 +1,6 @@
 # Limited-evidence decision option for the regional word catalog (#92)
 
-> **Approved by the maintainer 2026-12-15 (option A); recorded in the amendment; effective on merge.** This bounded status is not a qualification result and changes no gate or threshold. It takes effect only when PR #168 is merged by the maintainer. No condition is waived, except the documented exception for this record: the maintainer-accepted macOS CI exception in section 6, under which the macOS portability check did not run for the approval-time head `f87ddcb`. Prepared 2026-12-14 on branch `research/92-project-catalog-qualification` (PR #168), base commit `6e4c29b5eb0c06c80c21d26074c853c2f3354756`.
+> **Approved by the maintainer 2026-12-15 (option A); recorded in the amendment; in force from the merge of PR #168.** This bounded status is not a qualification result and changes no gate or threshold. It is in force from the merge of PR #168. No condition is waived, except the documented exception for this record: the maintainer-accepted macOS CI exception in section 6, under which the macOS portability check did not run for the approval-time head `f87ddcb`. Prepared 2026-12-14 on branch `research/92-project-catalog-qualification` (PR #168), base commit `6e4c29b5eb0c06c80c21d26074c853c2f3354756`.
 
 Related: [qualification protocol](word-catalog-qualification.md) · [independent qualification runbook](word-catalog-independent-review-runbook.md) · [2026-12-11 amendment](architecture/decisions-amendments-december.md#amendment-2026-12-11-project-owned-regional-word-catalog-and-qualification-92) · [2026-12-12 amendment](architecture/decisions-amendments-december.md#amendment-2026-12-12-catalog-policy-and-staged-qualification-92)
 
@@ -8,7 +8,7 @@ Facts in section 1 were supplied by the coordinator as aggregate counts and stat
 
 ## 1. Context and why the formal gates are unmet
 
-**Approved catalog identity.** Project-owned regional catalog, version `0.8.0-draft`, SHA-256 `a602bf57923566380a6c7aa2568b9735e60c6b989d07e3294aa0efb3afb8b174`, at approval-time PR #168 head `f87ddcb8ff45ff51b4bb9d66510629b81cff8634`. The bounded status takes effect only on maintainer merge of PR #168.
+**Approved catalog identity.** Project-owned regional catalog, version `0.8.0-draft`, SHA-256 `40f84f07fb358062f799bdb998de943645b81bc4e208c7a813c4acfc2db0aaf5`, blob `f20b81628619b3172ebcff007d7c1157738f8b48`, at approval-time PR #168 head `f87ddcb8ff45ff51b4bb9d66510629b81cff8634`. The bounded status is in force from the merge of PR #168.
 
 **Evidence that exists.**
 - Development corpus regression and unit tests. This is exposed development evidence only.
@@ -61,7 +61,7 @@ The [2026-12-11 amendment](architecture/decisions-amendments-december.md#amendme
 
 ### 2.1 Exploratory pilot measurement (not qualification)
 
-An independent exploratory evaluator run was made on commit `6e4c29b` against catalog digest `a602bf5…b8174` (311 entries, 1,181 variants). It was not a freeze, not a formal TEST, and consumed no claims. Both datasets used have known independence and label-quality problems. The measures below are heuristic diagnostics, not gates. The figures were supplied by the coordinator as aggregates. They were not re-derived for this proposal, and the underlying records were not opened.
+An exploratory evaluator run was made on commit `6e4c29b` against catalog digest `a602bf5…b8174` (311 entries, 1,181 variants); role independence was not verified (see C6). It was not a freeze, not a formal TEST, and consumed no claims. Both datasets used have known independence and label-quality problems. The measures below are heuristic diagnostics, not gates. The figures were supplied by the coordinator as aggregates. They were not re-derived for this proposal, and the underlying records were not opened. Recall batch 9 and its reverted identities are recorded in the [recall backlog](word-catalog-recall-backlog.md).
 
 **These numbers do not qualify or disqualify the catalog, and no gate is claimed passed.** They are, however, the only recall evidence that exists. They indicate that recall may be materially below the approved targets in section 2, so the unverified-recall risk in [section 5](#5-risks-and-what-the-maintainer-accepts) is concrete, not hypothetical.
 
@@ -84,9 +84,9 @@ An independent exploratory evaluator run was made on commit `6e4c29b` against ca
 
 **Preset-label agreement.** 55–75% on all rows and 75–84% on reviewer-agreed rows. This is label agreement, not a gate or recall measure.
 
-## 3. Approved bounded decision wording (effective on merge)
+## 3. Approved bounded decision wording (in force from the merge of PR #168)
 
-> The project-owned regional word catalog, version `0.8.0-draft`, digest `a602bf57923566380a6c7aa2568b9735e60c6b989d07e3294aa0efb3afb8b174`, may be recorded as **adopted with documented limitations** for the bounded purposes in (a) to (e). This status is **not qualification**. It does not satisfy G1 or G7, and it does not establish that any other gate passed. The gates and thresholds in the 2026-12-11 and 2026-12-12 amendments and the qualification protocol are unchanged and are not waived, relaxed or retroactively applied. No formal result is claimed.
+> The project-owned regional word catalog, version `0.8.0-draft`, digest `40f84f07fb358062f799bdb998de943645b81bc4e208c7a813c4acfc2db0aaf5`, may be recorded as **adopted with documented limitations** for the bounded purposes in (a) to (e). This status is **not qualification**. It does not satisfy G1 or G7, and it does not establish that any other gate passed. The gates and thresholds in the 2026-12-11 and 2026-12-12 amendments and the qualification protocol are unchanged and are not waived, relaxed or retroactively applied. No formal result is claimed.
 >
 > (a) The catalog is the working reference draft for development, regression testing and the reference matcher in the repository and CI.
 > (b) It is not enabled as a default or user-facing filtering configuration. Production configuration remains under #167 and #95.
@@ -94,7 +94,7 @@ An independent exploratory evaluator run was made on commit `6e4c29b` against ca
 > (d) No document, release note or interface states or implies that the catalog or the filter is qualified or validated.
 > (e) The catalog's recall against the approved targets has not been established. An exploratory, non-qualifying pilot found single-term recall well below the approved targets (see [section 2.1](#21-exploratory-pilot-measurement-not-qualification)). The catalog must not be described as meeting any recall target.
 >
-> Stage 2 (#95/#97), stage 3, production integration, final acceptance, merge and closure of #92 remain separate gates. Issue #92 stays open and PR #168 stays draft until those gates are separately satisfied.
+> Stage 2 (#95/#97), stage 3, production integration, final acceptance, merge and closure of #92 remain separate gates. Issue #92 remains open after the merge of PR #168 until those gates are separately satisfied; merging PR #168 does not close #92.
 
 ### 3.1 Conditions for approval (recorded 2026-12-15; C2 covered for e0114 only)
 
@@ -123,7 +123,7 @@ An independent exploratory evaluator run was made on commit `6e4c29b` against ca
 
 ### 3.3 Maintainer decisions recorded
 
-Recorded 2026-12-15 from maintainer decisions made on 2026-12-14 and 2026-12-15. The maintainer, who owns the repository, made these as **risk acceptances**. They are **not legal advice, not legal clearance and not a G1 pass**. No legal advice was obtained. **G1 is not passed** anywhere in this proposal. The status stays **adopted with documented limitations** under section 3, never *qualified*. Final approval of any option remains the maintainer's. Sections 1 and 2 describe the state on 2026-12-14 and are not updated by this section.
+Recorded 2026-12-15 from maintainer decisions made on 2026-12-14 and 2026-12-15. The maintainer, who owns the repository, made these as **risk acceptances**. They are **not legal advice, not legal clearance and not a G1 pass**. No legal advice was obtained. **G1 is not passed** anywhere in this proposal. The status stays **adopted with documented limitations** under section 3, never *qualified*. Here, “adopted” means only the bounded development status in (a)–(e), not production adoption under D172 or qualification. Final approval of any option remains the maintainer's. Sections 1 and 2 describe the state on 2026-12-14 and are not updated by this section.
 
 1. **E-C03, upstream notice and lineage: accepted for bounded use.** The maintainer accepts the currently retained notice, the monkeyplug BSD-3 notice in `benchmarks/word_catalog/project_data/NOTICES.md`, as sufficient for the draft's use under option A's bounded purposes (section 3, items (a) to (e)). This covers the Hushpatch-derived ordinary vocabulary, the 322 public-list overlap forms and the 86 predecessor-only rows. The open sub-questions remain open: the Areeb/montag/unlicensed 2015 cleanvid lineage; the AI-assisted commits and the GPL-3.0 label; non-US rights in the Chapman edition; and the game-derived rows. The maintainer will revisit this before any release or distribution beyond development. The sdist carries catalog data, per the round-2 independent rights reviewer, and the wheel excludes `benchmarks/` by configuration. Sdist and wheel builds from this branch are therefore development artifacts, not a release of the catalog, until G1 is separately closed.
 2. **E-R2-02, scripted-read terms position: accepted.** The maintainer accepts the position recorded in the [development guide](word-catalog-development.md#scripted-reading-disclosure-recorded-2026-12-14). The disclosure stands. There will be no further scripted reads of Dictionary.com, Collins, Cambridge or American Heritage. Any future corroboration will be manual or licensed, and use stays development-only. The 246 variants that rest solely on those sites' records are retained with this risk accepted. The figure of 246 is the maintainer's count and is not re-derived in this document.
@@ -135,18 +135,25 @@ Recorded 2026-12-15 from maintainer decisions made on 2026-12-14 and 2026-12-15.
 
 **Other recorded approval items.** C2 (E-R2-01) review coverage applies to the e0114 record only; C5 identity and C7 exposure are recorded in the approval checklist. None changes gate status.
 
+Approved 2026-12-15 at SHA-256 `a602bf57923566380a6c7aa2568b9735e60c6b989d07e3294aa0efb3afb8b174`; the same day the maintainer authorized applying the four findings of the independent round-2 review (PR comment 7665058639); the catalog identity became `40f84f07fb358062f799bdb998de943645b81bc4e208c7a813c4acfc2db0aaf5` (blob `f20b81628619b3172ebcff007d7c1157738f8b48`) at `a4133b2` with no new forms, sources or references; the approved wording (a)–(e) is unchanged.
+
 ### 3.4 Independent review results (2026-12-15)
 
 These are AI reviews by fresh subagents in the same model families as the authors, not human independence. The maintainer accepted the results for C1 route (iii) and C8; they satisfy the option-A conditions as defined here, without establishing G1 or legal clearance.
 
 1. **C8 wording review — PASS.** Fresh subagent `wording-reviewer-2026-12-15` (OpenAI GPT-6 Luna; same model families as authors) reviewed at head `2720f00`. It checked recall-gap wording, absence of qualification claims, the gate table, pilot arithmetic, internal consistency and links; no findings. No tests were run.
-2. **C1 route (iii) rights re-review — PASS** for “no other unresolved rights/provenance item beyond those recorded.” Fresh subagent `rights-reviewer-2026-12-15` (OpenAI GPT-6 Luna; same model-family limitation) reviewed at head `2720f00`, catalog SHA-256 `a602bf57923566380a6c7aa2568b9735e60c6b989d07e3294aa0efb3afb8b174`. It executed HEAD/digest verification, diff since `6b73e50`, one Wiktionary API heading request for the e0114 page (no text stored), and `git diff --check`; it inspected copied-text, decision wording and prior findings. It did **not** run loader count, integrity checks or tests. This review gives no legal clearance and no G1 pass.
+2. **C1 route (iii) rights re-review — PASS** for “no other unresolved rights/provenance item beyond those recorded.” Fresh subagent `rights-reviewer-2026-12-15` (OpenAI GPT-6 Luna; same model-family limitation) reviewed at head `2720f00`, catalog SHA-256 `40f84f07fb358062f799bdb998de943645b81bc4e208c7a813c4acfc2db0aaf5`. It executed HEAD/digest verification, diff since `6b73e50`, one Wiktionary API heading request for the e0114 page (no text stored), and `git diff --check`; it inspected copied-text, decision wording and prior findings. It did **not** run loader count, integrity checks or tests. This review gives no legal clearance and no G1 pass.
 
 C2 (E-R2-01 independent re-confirmation) is covered by this rights re-review only for the e0114 record; C5 (identity at approval time) and C7 (exposure record) are recorded in the approval record. The reviews do not change any gate status. G1 has not passed and the catalog is not qualified.
 
+3. **Round-2 linguistic re-check — PASS by inspection.** `linguistic-reviewer-c-2026-12-15` (OpenAI GPT-6 Luna, same model families as authors) performed no runtime probe.
+4. **Round-2 rights delta re-check — REVISE, risk accepted.** `rights-reviewer-c-2026-12-15` (same model-family limitation) found notes for e0186 and e0244 rely on a Dictionary.com listing reported by the earlier independent reviewer; it was not re-fetched and no new URL or text was stored. The maintainer decided 2026-12-15 to keep that reliance. This is risk acceptance, not legal clearance or a G1 pass.
+
+Script verification against `9fced3a` found forms/variants (1,181), retired entries/aliases, reference URLs (1,233) and source keys (378) unchanged; only note text in 12 provenance records changed. Audit snapshots differed only in `catalog_git_blob`; audits were rerun (exit 0). Public-overlap values (250 exact, 322 public, 408 union, 86 predecessor-only) and E-C03 sub-questions are unchanged. C1 route (iii) is satisfied for the new digest on this basis.
+
 ## 4. Alternatives
 
-**A. Adopt with documented limitations (section 3).** Approved by the maintainer; status takes effect only on PR #168 merge. This is a bounded repository status, not qualification.
+**A. Adopt with documented limitations (section 3).** Approved by the maintainer; status is in force from the merge of PR #168. This is a bounded repository status, not qualification.
 
 **B. Wait for an independent holdout.** Historical alternative, not selected. A formal TEST would require genuinely independent roles.
 
@@ -171,21 +178,21 @@ By approving A, the maintainer accepted these risks. Options B and C were not se
 
 ## 6. Approval checklist and follow-up documentation
 
-**Approval checklist (maintainer approval recorded 2026-12-15; effective on merge):**
+**Approval checklist (maintainer approval recorded 2026-12-15; in force from the merge of PR #168):**
 
-- [x] Maintainer selected A; bounded status is effective only when PR #168 is merged by the maintainer.
+- [x] Maintainer selected A; bounded status is in force from the merge of PR #168.
 - [x] C1 route (iii) recorded with reviewer identity and exact digest; rights review PASS at `2720f00`. Risk acceptance only; not clearance or G1 pass.
 - [x] C2 (E-R2-01) and C7 recorded/accepted; C2 review coverage is for the e0114 record only. C3, C4 and C6 are decided and recorded in section 3.3, not waived.
-- [x] C5 digest and exact approval-time PR head recorded; Windows and Linux CI accepted. macOS portability has no pass at `f87ddcb` (runner unassigned; three 15-minute attempts cancelled). The maintainer accepted the documented exception for this record to the [testing policy](testing.md) requirement (docs/testing.md:34) that the three named checks "must be required in repository settings"; the earlier macOS pass at `91fe02b` ([run 49067576706](https://github.com/heaje/muteinous/actions/runs/49067576706)) does not cover `f87ddcb`. This is the documented exception for this record; it is not a pass.
+- [x] C5 digest and exact approval-time PR head recorded; Windows and Linux CI accepted. This applies to approval-time head `f87ddcb`; PR heads `9fced3a` and `a4133b2` passed all three required checks. macOS portability has no pass at `f87ddcb` (runner unassigned; three 15-minute attempts cancelled). The maintainer accepted the documented exception for this record to the [testing policy](testing.md) requirement (docs/testing.md:34) that the three named checks "must be required in repository settings"; the earlier macOS pass at `91fe02b` ([run 49067576706](https://github.com/heaje/muteinous/actions/runs/49067576706)) does not cover `f87ddcb`. This is the documented exception for this record; it is not a pass.
 - [x] Section 5 risks accepted; approval record cites section 2.1 and recall-gap wording.
 - [x] C8 wording review PASS at `2720f00`; section 3 preserves the recall gap and does not imply qualification.
-- [x] Decision recorded in the amendment through this reviewed PR; status is not in force until maintainer merge.
-- [ ] Before merging PR #168, release packaging is reconciled so official release builds exclude catalog data until G1 closes (see the [development guide](word-catalog-development.md) and [current state](../.agents/current-state.md)), or a separate maintainer decision is recorded.
+- [x] Decision recorded in the amendment through this reviewed PR; status is in force from the merge of PR #168.
+- [x] Release packaging reconciled in 9fced3a (MANIFEST.in prune, root .gitattributes export-ignore, scripts/check_package.py gate); a scratch-clone sdist build in independent review found no project_data entries.
 
 **Follow-up documentation for approved option A.** This proposal's history is retained; completed updates are listed below.
 
-1. [`architecture/decisions-amendments-december.md`](architecture/decisions-amendments-december.md): amendment recorded; effective on merge.
-2. [`architecture/decisions.md`](architecture/decisions.md): matching index references added; `task decisions` remains to be run if the locked `.venv` exists.
+1. [`architecture/decisions-amendments-december.md`](architecture/decisions-amendments-december.md): amendment recorded; in force from the merge of PR #168.
+2. [`architecture/decisions.md`](architecture/decisions.md): matching index references added; `task decisions` runs in the Windows PR workflow and passed in CI.
 3. [`architecture/decision-coverage-filtering.md`](architecture/decision-coverage-filtering.md): research/qualification-only coverage updated; no implementation, G1/G7 unmet.
 4. [`word-catalog-qualification.md`](word-catalog-qualification.md): formal qualification incomplete, bounded status and unmet gate table linked.
 5. [`word-catalog-development.md`](word-catalog-development.md): version/digest, limits, reviews, aggregate disposition and macOS gap recorded.
@@ -193,6 +200,6 @@ By approving A, the maintainer accepted these risks. Options B and C were not se
 7. [`word-catalog-results.md`](word-catalog-results.md) and [`verification-evidence.md`](verification-evidence.md): verification disposition retained in verification evidence; result aggregates remain historical.
 8. [`../.agents/current-state.md`](../.agents/current-state.md): outstanding G1/E-C03, E-R2-01, caveated rationales, local verification gap, independence, recall, macOS and future holdout recorded.
 9. [`licensing-inventory.md`](licensing-inventory.md): only if C1 closure changes attributions or removes material.
-10. Outside the repository: maintainer/coordinator to record exact decision/head/digest on PR #168 and Issue #92. Issue #92 remains open; PR #168 remains draft.
+10. Outside the repository: maintainer/coordinator to record exact decision/head/digest on PR #168 and Issue #92. Issue #92 remains open after the merge of PR #168 until those gates are separately satisfied; merging PR #168 does not close #92.
 
 **Not changed by any option in this proposal:** the qualification thresholds and criteria, the [independent qualification runbook](word-catalog-independent-review-runbook.md), the blind-author brief, and the stage separation in the 2026-12-12 amendment. Any change to these requires a separate explicit maintainer amendment.
