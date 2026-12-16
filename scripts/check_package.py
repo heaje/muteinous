@@ -9,6 +9,8 @@ from pathlib import Path, PurePosixPath
 from tarfile import open as open_tar
 from zipfile import ZipFile
 
+CATALOG_DATA = "/benchmarks/word_catalog/project_data/"
+
 
 def metadata_version(data: bytes) -> str:
     version = BytesParser().parsebytes(data)["Version"]
@@ -87,6 +89,26 @@ def validate_licenses(wheel: Path, sdist: Path, root: Path) -> None:
                     )
 
 
+def validate_catalog_excluded(wheel: Path, sdist: Path) -> None:
+    """Fail if either artifact carries word-catalog data (WC-D19(c), until G1 closes)."""
+    with ZipFile(wheel) as archive:
+        wheel_names = archive.namelist()
+    with open_tar(sdist, "r:gz") as archive:
+        sdist_names = archive.getnames()
+    for label, names in (
+        ("Wheel", wheel_names),
+        ("Source distribution", sdist_names),
+    ):
+        offending = next(
+            (name for name in names if CATALOG_DATA in f"/{name.rstrip('/')}/"),
+            None,
+        )
+        if offending is not None:
+            raise RuntimeError(
+                f"{label} contains word-catalog project data: {offending}"
+            )
+
+
 def main() -> None:
     root = Path(__file__).resolve().parents[1]
     expected = subprocess.check_output(
@@ -115,6 +137,7 @@ def main() -> None:
             raise RuntimeError("Expected one wheel and one source distribution")
         validate_versions(wheels[0], sdists[0], expected)
         validate_licenses(wheels[0], sdists[0], root)
+        validate_catalog_excluded(wheels[0], sdists[0])
         environment = work / "venv"
         subprocess.run(
             [
