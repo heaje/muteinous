@@ -1,5 +1,6 @@
 """Development tests for the project catalog, not qualification evidence."""
 
+import hashlib
 import json
 import tempfile
 import unittest
@@ -447,8 +448,7 @@ class ProjectCatalogTests(unittest.TestCase):
         self.assertFalse(core.find(text))
         self.assertFalse(ResearchMatcher(self.catalog, frozenset({"uk-ie"}), "strict", {"e0153": False}).find(text))
         au = ResearchMatcher(self.catalog, frozenset({"au-nz"}), "strict")
-        self.assertEqual(au.find("norks")[0].entry_id, "e0280")
-        self.assertTrue(au.find("norks")[0].contextual)
+        self.assertFalse(au.find("norks"))
         self.assertFalse(core.find("norks"))
         self.assertFalse(au.find("Norfolk"))
         hit = uk.find("bollocksed up")[0]
@@ -465,7 +465,7 @@ class ProjectCatalogTests(unittest.TestCase):
         self.assertEqual(core.find("enshittification")[0].entry_id, "e0283")
         self.assertFalse(core.find("shatter"))
         self.assertFalse(core.find("quim"))
-        self.assertTrue(ResearchMatcher(self.catalog, frozenset({"uk-ie"}), "strict").find("quim")[0].contextual)
+        self.assertFalse(ResearchMatcher(self.catalog, frozenset({"uk-ie"}), "strict").find("quim"))
 
     def test_unicode_coordinates_repeated_forms_and_explicit_stem(self):
         profile = {"scope": "core", "presets": ["strict"], "tier": "mild",
@@ -727,7 +727,7 @@ class ProjectCatalogTests(unittest.TestCase):
             "e0047/v001", "e0202/v001", "e0046/v001", "e0134/v001", "e0137/v001", "e0137/v002",
             "e0228/v001", "e0228/v002", "e0228/v003", "e0228/v004",
             "e0229/v001", "e0229/v002", "e0229/v003", "e0229/v004", "e0229/v005", "e0229/v006",
-            "e0199/v003", "e0199/v004", "e0157/v003", "e0157/v004",
+            "e0157/v003", "e0157/v004",
             "e0091/v003", "e0091/v004", "e0092/v003", "e0092/v004", "e0094/v003", "e0094/v004",
         )
         for vid in homographs:
@@ -750,7 +750,7 @@ class ProjectCatalogTests(unittest.TestCase):
 
         for text, expected in (
             ("Holy shit", "shit"), ("Thank God", "god"), ("I swear to God", "god"),
-            ("Oh my God", "god"), ("take the piss", "piss"), ("Screw you", "screw"),
+            ("Oh my God", "god"), ("take the piss", "piss"),
             ("fuck all", "fuck"), ("big ass", "ass"), ("kick ass", "ass"),
             ("cock-up", "cock"), ("cock-ups", "cock"), ("cock up", "cock"),
             ("piss-take", "piss"), ("piss take", "piss"),
@@ -761,6 +761,7 @@ class ProjectCatalogTests(unittest.TestCase):
         ):
             with self.subTest(text=text):
                 self.assertEqual(targets(text), {expected})
+        self.assertFalse(matcher.find("Screw you"))
         for text in ("fuck-up", "fuck up"):
             with self.subTest(text=text):
                 self.assertEqual(targets(text), {"fuck"})
@@ -1047,6 +1048,99 @@ class ProjectCatalogTests(unittest.TestCase):
         self.assertFalse(core.find("fruitcake"))
         self.assertFalse(any(m.variant_id == "v015" and m.entry_id == "e0015"
                              for m in core.find("damn fine")))
+
+    def test_v1_catalog_identity_retirements_and_reviewed_scope_changes(self):
+        raw = json.loads(DATA.read_text(encoding="utf-8"))
+        entries = {entry.id: entry for entry in self.catalog.entries}
+        retired = {"e0018", "e0199", "e0280", "e0282"}
+        active_ids = set(entries)
+        catalog_bytes = DATA.read_bytes()
+        self.assertEqual(raw["version"], "1.0.0")
+        self.assertEqual(
+            hashlib.sha256(catalog_bytes).hexdigest(),
+            "ab77bf5b9d68ff4b025371a153b2f4dd74d2261b486f951429106d0cd93af25c",
+        )
+        self.assertEqual(
+            hashlib.sha1(
+                b"blob " + str(len(catalog_bytes)).encode("ascii") + b"\0" + catalog_bytes
+            ).hexdigest(),
+            "277ed5c33f1008c06aa7361347f2379093b9eb6f",
+        )
+        self.assertEqual(len(entries), 307)
+        self.assertEqual(sum(len(entry.variants) for entry in entries.values()), 1169)
+        self.assertEqual(
+            sum(len(variant.profiles) for entry in entries.values() for variant in entry.variants),
+            1226,
+        )
+        sources = json.loads(PROVENANCE.read_text(encoding="utf-8"))["sources"]
+        self.assertEqual(len(sources), 374)
+        self.assertEqual(
+            {
+                preset: sum(any(
+                    preset in profile.presets
+                    for variant in entry.variants for profile in variant.profiles
+                ) for entry in self.catalog.entries)
+                for preset in ("light", "moderate", "strict")
+            },
+            {"light": 183, "moderate": 273, "strict": 307},
+        )
+        self.assertEqual(
+            {
+                region: sum(any(
+                    profile.scope == region
+                    for variant in entry.variants for profile in variant.profiles
+                ) for entry in self.catalog.entries)
+                for region in ("us", "ca", "uk-ie", "au-nz", "za")
+            },
+            {"us": 7, "ca": 8, "uk-ie": 49, "au-nz": 18, "za": 20},
+        )
+        self.assertEqual(len(raw["retired_entry_ids"]), 9)
+        self.assertTrue(retired <= set(raw["retired_entry_ids"]))
+        self.assertFalse(retired & active_ids)
+        retired_variants = {
+            "e0018/v001", "e0018/v002", "e0018/v003", "e0018/v004",
+            "e0199/v001", "e0199/v002", "e0199/v003", "e0199/v004",
+            "e0280/v001", "e0280/v002", "e0282/v001", "e0282/v002",
+        }
+        self.assertTrue(retired_variants <= set(raw["retired_variant_ids"]))
+        self.assertEqual(len(raw["retired_variant_ids"]), 42)
+
+        core = ResearchMatcher(self.catalog, frozenset(), "strict")
+        uk = ResearchMatcher(self.catalog, frozenset({"uk-ie"}), "strict")
+        au = ResearchMatcher(self.catalog, frozenset({"au-nz"}), "strict")
+        for term in ("scumbag", "screw you", "screw-you", "nork", "norks", "quim"):
+            with self.subTest(term=term):
+                self.assertFalse(core.find(term))
+                self.assertFalse(uk.find(term))
+                self.assertFalse(au.find(term))
+
+        piss_poor = {
+            variant.id: variant
+            for variant in entries["e0011"].variants
+            if variant.id in {"v025", "v026"}
+        }
+        self.assertEqual({variant.text for variant in piss_poor.values()}, {"piss-poor", "piss poor"})
+        self.assertEqual(set(piss_poor), {"v025", "v026"})
+        self.assertTrue(all(
+            profile.contextual for variant in piss_poor.values()
+            for profile in variant.profiles
+        ))
+        for term in ("piss-poor", "piss poor"):
+            hits = [
+                hit for hit in core.find(term)
+                if hit.entry_id == "e0011" and hit.variant_id in {"v025", "v026"}
+            ]
+            self.assertEqual(len(hits), 1)
+            self.assertTrue(hits[0].contextual)
+
+        peasouper = entries["e0235"]
+        self.assertTrue(all(
+            {profile.scope for profile in variant.profiles} == {"ca"}
+            for variant in peasouper.variants
+        ))
+        self.assertTrue(ResearchMatcher(self.catalog, frozenset({"ca"}), "strict").find("peasouper"))
+        self.assertFalse(au.find("peasouper"))
+        self.assertTrue({"e0016", "e0195", "e0196", "e0277"} <= active_ids)
 
     def test_identity_merge_aliases_resolve_to_merged_entry(self):
         enabled = ResearchMatcher(self.catalog, frozenset(), None, {"e0243": True})

@@ -2,7 +2,15 @@
 
 [Quality status](word-catalog-qualification.md) · [Requirements](word-catalog-requirements.md) · [Reference harness](../benchmarks/word_catalog/README.md) · [Historical results](word-catalog-results.md)
 
-The project-owned catalog is `benchmarks/word_catalog/project_data/catalog.json`, currently `0.8.0-draft`. Its data and semantics are unchanged by harness maintenance. It retains the US, Canada, UK/Ireland, Australia/New Zealand and South Africa regions and all Hushpatch-derived entries.
+The project-owned catalog is `benchmarks/word_catalog/project_data/catalog.json`, version `1.0.0`. It is v1, expected to improve, not qualified. It retains the US, Canada, UK/Ireland, Australia/New Zealand and South Africa regions and all Hushpatch-derived entries.
+
+Current identity: SHA-256 `ab77bf5b9d68ff4b025371a153b2f4dd74d2261b486f951429106d0cd93af25c`; Git blob `277ed5c33f1008c06aa7361347f2379093b9eb6f`. The catalog has 307 entries, 1,169 forms and 1,226 profiles; preset entry counts are Light 183, Moderate 273 and Strict 307. Regional entry counts are US 7, Canada 8, UK/Ireland 49, AU/NZ 18 and South Africa 20.
+
+## V1 changelog
+
+- Bumped the version to `1.0.0`; retired `e0018` (`scumbag`), `e0199` (`screw you` / `screw-you`), `e0280` (`nork`) and `e0282` (`quim`).
+- Made `e0011/v025–v026` (`piss-poor` / `piss poor`) contextual and removed only the AU/NZ profile from `e0235` (`peasouper`).
+- Left `e0016`, `e0195`, `e0196` and `e0277` unchanged. The provenance scan identified more than ten additional entries with explicit regional-applicability caveats, so no other entries were removed: `e0053` (`jack off`), `e0054` (`arsehole`, `arse`), `e0055` (`bollock`), `e0056` (`bloody`), `e0153` (`arse`), `e0156` (`sod`), `e0157` (`bell-end`), `e0165` (`wog`), `e0167` (`abo`), `e0175` (`gobshite`), `e0233` (`feck`), `e0234` (`pillock`), `e0274` (`slag`), `e0275` (`piss take`), `e0278` (`trailer trash`) and `e0281` (`schlong`).
 
 ## Current v1 bar
 
@@ -20,4 +28,4 @@ No candidate catalog adapter or formal evaluation workflow is retained. Producti
 
 ## Historical references
 
-Prior qualification protocols, author/reviewer runbooks, holdout attempts, exposure controls and comparative measurements are historical only. Short retired-document pointers remain at the former protocol paths where needed by older records. The catalog's content has not been modified in this harness trim.
+Prior qualification protocols, author/reviewer runbooks, holdout attempts, exposure controls and comparative measurements are historical only. Short retired-document pointers remain at the former protocol paths where needed by older records.
