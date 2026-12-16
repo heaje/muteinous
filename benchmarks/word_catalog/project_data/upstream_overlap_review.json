@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "catalog_version": "0.8.0-draft",
-  "catalog_git_blob": "917eb8ae28ca1c8b7f15038d4c0fc80dadaeb908",
+  "catalog_version": "0.9.0-draft",
+  "catalog_git_blob": "8f8362a9b1ccf86d0ecb022732534169befcf32a",
   "baseline": {
     "git_blob": "d2e02cdeeeea6a2f99f26d2fbc53109c6f3197f9",
     "commit": "893960b3990901ff41a2c00e0df0a0e919e18a92"
@@ -10,57 +10,57 @@
     "areebbeigh-2018": {
       "git_blob": "6dd62a8cfa274001667d72c69d8919c1f5a8793e",
       "normalized_forms": 408,
-      "exact_overlap_variants": 84,
+      "exact_overlap_variants": 85,
       "folded_only_variants": 23
     },
     "cleanvid-2015": {
       "git_blob": "98f91fdc41fe9800ca14e0a122990b32596158b5",
       "normalized_forms": 280,
-      "exact_overlap_variants": 110,
+      "exact_overlap_variants": 111,
       "folded_only_variants": 12
     },
     "cleanvid-2021-monkeyplug-2021": {
       "git_blob": "66ab07af4fe575b08a4a7a0448b3f07fdb2076f5",
       "normalized_forms": 749,
-      "exact_overlap_variants": 190,
+      "exact_overlap_variants": 193,
       "folded_only_variants": 59
     },
     "monkeyplug-f3554684": {
       "git_blob": "6dbe75a96fc93dbc49854e239957289d7ddf0f22",
       "normalized_forms": 750,
-      "exact_overlap_variants": 190,
+      "exact_overlap_variants": 193,
       "folded_only_variants": 60
     },
     "montag-2018": {
       "git_blob": "133d4a6f699f8149cfe04e035e64c11725bf0029",
       "normalized_forms": 680,
-      "exact_overlap_variants": 147,
+      "exact_overlap_variants": 148,
       "folded_only_variants": 43
     },
     "montag-2021": {
       "git_blob": "eabbf38f36987d9bfe7e1ebba6d46adad9a8fa24",
       "normalized_forms": 749,
-      "exact_overlap_variants": 190,
+      "exact_overlap_variants": 193,
       "folded_only_variants": 59
     }
   },
   "summary": {
-    "active_variants": 1181,
-    "public_overlap_variants": 322,
-    "exact_overlap_variants": 250,
+    "active_variants": 1224,
+    "public_overlap_variants": 326,
+    "exact_overlap_variants": 254,
     "folded_only_variants": 72,
     "predecessor_overlap_variants": 174,
     "predecessor_without_public_overlap": 86,
-    "union_variants": 408,
+    "union_variants": 412,
     "retired_since_baseline_overlap_variants": 0,
-    "rows": 408,
+    "rows": 412,
     "disposition": {
-      "attested-retained-pending-legal-lineage-decision": 375,
+      "attested-retained-pending-legal-lineage-decision": 379,
       "source-cited-unlinked-retained-pending-legal-lineage-decision": 33,
       "unattested-original-judgment": 0
     },
     "attestation_type": {
-      "editorial-dictionary": 236,
+      "editorial-dictionary": 240,
       "wiktionary-only": 169,
       "mixed": 3
     }
@@ -5187,6 +5187,54 @@
       "folded_only": [],
       "predecessor": [],
       "disposition": "source-cited-unlinked-retained-pending-legal-lineage-decision",
+      "attestation_type": "editorial-dictionary"
+    },
+    {
+      "id": "e0317/v001",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision",
+      "attestation_type": "editorial-dictionary"
+    },
+    {
+      "id": "e0318/v001",
+      "exact": [
+        "areebbeigh-2018",
+        "montag-2018"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision",
+      "attestation_type": "editorial-dictionary"
+    },
+    {
+      "id": "e0323/v001",
+      "exact": [
+        "cleanvid-2015",
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision",
+      "attestation_type": "editorial-dictionary"
+    },
+    {
+      "id": "e0323/v004",
+      "exact": [
+        "cleanvid-2021-monkeyplug-2021",
+        "monkeyplug-f3554684",
+        "montag-2021"
+      ],
+      "folded_only": [],
+      "predecessor": [],
+      "disposition": "attested-retained-pending-legal-lineage-decision",
       "attestation_type": "editorial-dictionary"
     }
   ],

@@ -837,3 +837,14 @@ Recall figures are exposed-development evidence. Routing and retirement changes 
 - US and CA scope is sparse.
 - An independent re-review of the `0.8.0-draft` head is required.
 - No qualification, admission or holdout claim is made.
+
+## Batch 9 (recall) record
+
+Recorded 2026-12-15. Counts only; no definitions, quotations, examples or lists are recorded here. This is a development draft. It makes no gate, threshold, qualification or admission claim.
+
+- **Catalog.** Version `0.9.0-draft`; SHA-256 `8449af596de62efe2222740c5522ee17772b36eb3000b4296e9df7b2bd3aba2d`; Git blob `8f8362a9b1ccf86d0ecb022732534169befcf32a`.
+- **Identities.** 16 new, IDs e0317 to e0332, giving 327 active identities: 2 core, 5 US and 9 ZA new identities. No retired ID was reused. Retired entries (5) and retired variants (30) are unchanged.
+- **Variants and profiles.** 43 new variants and 43 new profiles: 6 unconditional (one identity) and 37 contextual. Totals are 1,224 variants and 1,287 profiles. Two identities are Strict only.
+- **Provenance.** 16 new `individual-lexical-reference` records, for 394 records in total. 393 are `reference-only-no-import`; the one `upstream-provenance-unresolved` record is unchanged.
+- **Routing and overlap.** Four existing identities share a token with new forms (e0004, e0029, e0063 and e0239). Five matches are conflict-flagged: three new phrase forms against e0063, and two existing e0239 phrases that share a target with the new e0332.
+- **Snapshots.** `predecessor_review.json` and `upstream_overlap_review.json` were not regenerated for `0.9.0-draft`. Their snapshot tests are expected to fail until the snapshot worker regenerates them.

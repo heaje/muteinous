@@ -1,6 +1,6 @@
 {
   "catalog_id": "muteinous-english-research",
-  "version": "0.8.0-draft",
+  "version": "0.9.0-draft",
   "entries": [
     {
       "id": "e0001",
@@ -26628,6 +26628,972 @@
               "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0316-hotnot"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0317",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "cocktease",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "contextual": false,
+              "exclusions": [],
+              "source": "mw-e0317-cocktease"
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "cock tease",
+          "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "contextual": false,
+              "exclusions": [],
+              "source": "mw-e0317-cocktease"
+            }
+          ]
+        },
+        {
+          "id": "v003",
+          "text": "cock-tease",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "contextual": false,
+              "exclusions": [],
+              "source": "mw-e0317-cocktease"
+            }
+          ]
+        },
+        {
+          "id": "v004",
+          "text": "cockteaser",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "contextual": false,
+              "exclusions": [],
+              "source": "mw-e0317-cocktease"
+            }
+          ]
+        },
+        {
+          "id": "v005",
+          "text": "cock-teaser",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "contextual": false,
+              "exclusions": [],
+              "source": "mw-e0317-cocktease"
+            }
+          ]
+        },
+        {
+          "id": "v006",
+          "text": "cock teaser",
+          "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "contextual": false,
+              "exclusions": [],
+              "source": "mw-e0317-cocktease"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0318",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "injun",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "us",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "mw-e0318-injun"
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "injuns",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "us",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "mw-e0318-injun"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0319",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "sheeny",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "us",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "mw-e0319-sheeny"
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "sheenie",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "us",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "mw-e0319-sheeny"
+            }
+          ]
+        },
+        {
+          "id": "v003",
+          "text": "sheeney",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "us",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "mw-e0319-sheeny"
+            }
+          ]
+        },
+        {
+          "id": "v004",
+          "text": "sheenies",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "us",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "mw-e0319-sheeny"
+            }
+          ]
+        },
+        {
+          "id": "v005",
+          "text": "sheeneys",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "us",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "mw-e0319-sheeny"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0320",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "mammy",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "us",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "mw-e0320-mammy"
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "mammies",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "us",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "mw-e0320-mammy"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0321",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "pickaninny",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "us",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "mw-e0321-pickaninny"
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "picaninny",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "us",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "mw-e0321-pickaninny"
+            }
+          ]
+        },
+        {
+          "id": "v003",
+          "text": "pickaninnies",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "us",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "mw-e0321-pickaninny"
+            }
+          ]
+        },
+        {
+          "id": "v004",
+          "text": "picaninnies",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "us",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "mw-e0321-pickaninny"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0322",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "hunkie",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "us",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "mw-e0322-hunky"
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "hunkies",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "us",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "mw-e0322-hunky"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0323",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "shithouse",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "crude",
+              "contextual": true,
+              "exclusions": [],
+              "source": "mw-e0323-shithouse"
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "shit house",
+          "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "crude",
+              "contextual": true,
+              "exclusions": [],
+              "source": "mw-e0323-shithouse"
+            }
+          ]
+        },
+        {
+          "id": "v003",
+          "text": "shit-house",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "crude",
+              "contextual": true,
+              "exclusions": [],
+              "source": "mw-e0323-shithouse"
+            }
+          ]
+        },
+        {
+          "id": "v004",
+          "text": "shithouses",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "crude",
+              "contextual": true,
+              "exclusions": [],
+              "source": "mw-e0323-shithouse"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0324",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "moffie",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "za",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "dsae-e0324-moffie"
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "moffies",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "za",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "dsae-e0324-moffie"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0325",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "makwerekwere",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "za",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "dsae-e0325-makwerekwere"
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "kwerekwere",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "za",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "dsae-e0325-makwerekwere"
+            }
+          ]
+        },
+        {
+          "id": "v003",
+          "text": "amakwerekwere",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "za",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "dsae-e0325-makwerekwere"
+            }
+          ]
+        },
+        {
+          "id": "v004",
+          "text": "kwere",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "za",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "dsae-e0325-makwerekwere"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0326",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "kaffirboetie",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "za",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "dsae-e0326-kaffirboetie"
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "kafferboetie",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "za",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "dsae-e0326-kaffirboetie"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0327",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "kaffermeid",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "za",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "dsae-e0327-kaffermeid"
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "kaffir meid",
+          "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "za",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "dsae-e0327-kaffermeid"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0328",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "boesman",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "za",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "dsae-e0328-boesman"
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "boesmans",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "za",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "dsae-e0328-boesman"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0329",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "white kaffir",
+          "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "za",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "strong",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "dsae-e0329-white-kaffir"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0330",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "kitchen kaffir",
+          "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "za",
+              "presets": [
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "dsae-e0330-kitchen-kaffir"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0331",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "kaffertjie",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "za",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "dsae-e0331-kaffertjie"
+            }
+          ]
+        },
+        {
+          "id": "v002",
+          "text": "kaffirkie",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "za",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "dsae-e0331-kaffertjie"
+            }
+          ]
+        },
+        {
+          "id": "v003",
+          "text": "kaffirtjie",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "za",
+              "presets": [
+                "light",
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "slur",
+              "contextual": true,
+              "exclusions": [],
+              "source": "dsae-e0331-kaffertjie"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0332",
+      "variants": [
+        {
+          "id": "v001",
+          "text": "gat",
+          "strategy": "whole",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "za",
+              "presets": [
+                "moderate",
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "sexual-anatomical",
+              "contextual": true,
+              "exclusions": [],
+              "source": "dsae-e0332-gat"
             }
           ]
         }
