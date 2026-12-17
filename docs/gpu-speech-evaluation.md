@@ -1,10 +1,10 @@
 # GPU speech recognition: evaluated and not adopted
 
-On 2026-12-08 the maintainer decided not to run speech recognition or context judgment on a GPU, because the gain did not justify the extra complexity and models. The decision is [Amendment 2026-12-08](architecture/decisions-amendments-december.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu). This page records the evidence ([#125](https://github.com/heaje/muteinous/issues/125)). The test code was not merged to main.
+On 2026-12-08 the maintainer decided not to run speech recognition or context judgment on a GPU, because the gain did not justify the extra complexity and models. The decision is [Amendment 2026-12-08](architecture/decisions-amendments-december.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu). This page records the evidence ([#125](https://github.com/heaje/muteinous/issues/125)). The harness is preserved on branch `archive/gpu-speech-research-125`.
 
 ## What was tested
 
-Parakeet TDT 0.6B v2 in full precision, with the encoder on ONNX Runtime WebGPU and the decoder on the CPU, batched, against the existing CPU path. One machine: Windows 11, Ryzen 9 9900X (24 logical CPUs), Radeon RX 7900 XT. Full figures and limitations: [results at 199e914](https://github.com/heaje/muteinous/blob/199e914f322e9ab4cc167cbbb707a8df96799f5c/benchmarks/parakeet_gpu/RESULTS.md). Earlier runtime research: [at 964edc4](https://github.com/heaje/muteinous/blob/964edc464dbb6c9d8e9b990db47c805598535e4c/docs/runtime-consolidation-research.md).
+Parakeet TDT 0.6B v2 in full precision, with the encoder on ONNX Runtime WebGPU and the decoder on the CPU, batched, against the existing CPU path. One machine: Windows 11, Ryzen 9 9900X (24 logical CPUs), Radeon RX 7900 XT. Full figures and limitations: [results](gpu-speech-results.md); [reproduction recipe](gpu-speech-recipe.md). Earlier runtime research: [runtime consolidation research](runtime-consolidation-research.md).
 
 ## Whole game on the test machine (14,380 clips)
 
