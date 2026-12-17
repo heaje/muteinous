@@ -25,7 +25,7 @@ A catalog needs stable opaque entry IDs that are never derived from surface text
 Variants inside an entry need stable sub-IDs so variant-level differences can be represented, as permitted by D173. Per-entry data needs:
 
 - Matching strategy: whole word, explicit stem or phrase; explicit variants/forms.
-- Entry- and variant-scoped exclusions, plus global exclusion phrases, with precedence as specified in the [evaluation protocol](word-catalog-evaluation.md#task-contract-and-reference-matcher).
+- Entry- and variant-scoped exclusions, plus global exclusion phrases, with precedence covered by the retained reference-matcher regressions.
 - Category, severity tier, and contextual versus unconditional classification (D173).
 - Explicit shared-core or regional applicability and justified regional classifications, severity, variants, exclusions and memberships. No duplicated stable identities; region data must not be silently inferred.
 - Target rule distinguishing an evidence phrase from a targeted word or whole phrase (D177).
@@ -50,7 +50,7 @@ Persist entry IDs and tri-state values, never surface text. When an entry is dep
 
 ## Matcher needs (#95)
 
-The matcher needs Unicode normalization and boundary handling, exact mapping of spans to original code-point offsets, and deterministic precedence as specified by the [evaluation protocol](word-catalog-evaluation.md#task-contract-and-reference-matcher). The matcher must expose the entry and variant IDs so region data can be applied after matching, during entry selection, not inside matching. Automatic inflection must be qualified separately; prefer explicit variants over automatic suffix rules.
+The reference matcher exercises Unicode normalization and boundary handling, exact mapping of spans to original code-point offsets, and deterministic precedence. Production matching requirements remain owned by #95; this reference implementation is not a production contract. The matcher exposes entry and variant IDs so region data can be applied after matching, during entry selection, not inside matching. Automatic inflection must be qualified separately; prefer explicit variants over automatic suffix rules.
 
 Represent the matched evidence span separately from the targeted span. Per-occurrence stable identity inputs include content ID, segment ID, span, entry ID and variant ID; repeated occurrences must not be conflated. Unresolved classification conflicts route to the judge, consistent with D173 and D175.
 

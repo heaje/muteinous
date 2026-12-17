@@ -972,7 +972,7 @@ class ProjectCatalogTests(unittest.TestCase):
         self.assertEqual(compatible[0].equivalent_identities, (("e1", "v002"),))
 
     def test_preset_membership_follows_documented_rule_or_listed_exception(self):
-        # Evaluation hypothesis (docs/word-catalog-evaluation-protocol-detail.md): Light holds
+        # Catalog expectation: Light holds
         # strong and severe items plus slurs; Moderate adds moderate items; Strict adds mild
         # items and deity exclamations.
         exceptions = {

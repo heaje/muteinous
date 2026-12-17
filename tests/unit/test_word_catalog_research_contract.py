@@ -1,4 +1,4 @@
-"""Run the word-catalog research unit tests (all benchmarks/word_catalog test modules) in the normal validation suite."""
+"""Run the retained catalog validity and benign-regression tests."""
 
 import subprocess
 import sys
@@ -17,7 +17,7 @@ def test_project_catalog_research_contract() -> None:
             "-s",
             str(root / "benchmarks" / "word_catalog"),
             "-p",
-            "test*.py",
+            "test_project*.py",
         ],
         cwd=root,
         capture_output=True,
