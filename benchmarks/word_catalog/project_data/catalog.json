@@ -1,6 +1,6 @@
 {
   "catalog_id": "muteinous-english-research",
-  "version": "0.8.0-draft",
+  "version": "1.0.0",
   "entries": [
     {
       "id": "e0001",
@@ -2694,7 +2694,7 @@
               ],
               "tier": "moderate",
               "category": "crude",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "cambridge-piss-poor"
             }
@@ -2714,7 +2714,7 @@
               ],
               "tier": "moderate",
               "category": "crude",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "cambridge-piss-poor"
             }
@@ -3818,87 +3818,6 @@
               "contextual": true,
               "exclusions": [],
               "source": "lexical-review-crap-dice"
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "id": "e0018",
-      "variants": [
-        {
-          "id": "v001",
-          "text": "scumbag",
-          "strategy": "whole",
-          "target_token": null,
-          "profiles": [
-            {
-              "scope": "core",
-              "presets": [
-                "strict"
-              ],
-              "tier": "mild",
-              "category": "profanity",
-              "contextual": false,
-              "exclusions": [],
-              "source": "wiktionary-e0018-scumbag"
-            }
-          ]
-        },
-        {
-          "id": "v002",
-          "text": "scumbags",
-          "strategy": "whole",
-          "target_token": null,
-          "profiles": [
-            {
-              "scope": "core",
-              "presets": [
-                "strict"
-              ],
-              "tier": "mild",
-              "category": "profanity",
-              "contextual": false,
-              "exclusions": [],
-              "source": "wiktionary-e0018-scumbag"
-            }
-          ]
-        },
-        {
-          "id": "v003",
-          "text": "scumbag's",
-          "strategy": "whole",
-          "target_token": null,
-          "profiles": [
-            {
-              "scope": "core",
-              "presets": [
-                "strict"
-              ],
-              "tier": "mild",
-              "category": "profanity",
-              "contextual": false,
-              "exclusions": [],
-              "source": "wiktionary-e0018-scumbag"
-            }
-          ]
-        },
-        {
-          "id": "v004",
-          "text": "scumbag’s",
-          "strategy": "whole",
-          "target_token": null,
-          "profiles": [
-            {
-              "scope": "core",
-              "presets": [
-                "strict"
-              ],
-              "tier": "mild",
-              "category": "profanity",
-              "contextual": false,
-              "exclusions": [],
-              "source": "wiktionary-e0018-scumbag"
             }
           ]
         }
@@ -18951,91 +18870,6 @@
       ]
     },
     {
-      "id": "e0199",
-      "variants": [
-        {
-          "id": "v001",
-          "text": "screw you",
-          "strategy": "phrase",
-          "target_token": 0,
-          "profiles": [
-            {
-              "scope": "core",
-              "presets": [
-                "moderate",
-                "strict"
-              ],
-              "tier": "moderate",
-              "category": "profanity",
-              "contextual": false,
-              "exclusions": [],
-              "source": "wiktionary-e0199-screw-you"
-            }
-          ]
-        },
-        {
-          "id": "v002",
-          "text": "screw-you",
-          "strategy": "whole",
-          "target_token": 0,
-          "profiles": [
-            {
-              "scope": "core",
-              "presets": [
-                "moderate",
-                "strict"
-              ],
-              "tier": "moderate",
-              "category": "profanity",
-              "contextual": false,
-              "exclusions": [],
-              "source": "wiktionary-e0199-screw-you"
-            }
-          ]
-        },
-        {
-          "id": "v003",
-          "text": "screw off",
-          "strategy": "phrase",
-          "target_token": 0,
-          "profiles": [
-            {
-              "scope": "core",
-              "presets": [
-                "moderate",
-                "strict"
-              ],
-              "tier": "moderate",
-              "category": "profanity",
-              "contextual": true,
-              "exclusions": [],
-              "source": "wiktionary-e0199-screw-you"
-            }
-          ]
-        },
-        {
-          "id": "v004",
-          "text": "screw-off",
-          "strategy": "whole",
-          "target_token": 0,
-          "profiles": [
-            {
-              "scope": "core",
-              "presets": [
-                "moderate",
-                "strict"
-              ],
-              "tier": "moderate",
-              "category": "profanity",
-              "contextual": true,
-              "exclusions": [],
-              "source": "wiktionary-e0199-screw-you"
-            }
-          ]
-        }
-      ]
-    },
-    {
       "id": "e0200",
       "variants": [
         {
@@ -21229,19 +21063,6 @@
               "contextual": true,
               "exclusions": [],
               "source": "dchp-peasouper"
-            },
-            {
-              "scope": "au-nz",
-              "presets": [
-                "light",
-                "moderate",
-                "strict"
-              ],
-              "tier": "strong",
-              "category": "slur",
-              "contextual": true,
-              "exclusions": [],
-              "source": "dchp-peasouper"
             }
           ]
         },
@@ -21253,21 +21074,6 @@
           "profiles": [
             {
               "scope": "ca",
-              "presets": [
-                "light",
-                "moderate",
-                "strict"
-              ],
-              "tier": "strong",
-              "category": "slur",
-              "contextual": true,
-              "exclusions": [
-                "pea soup recipe"
-              ],
-              "source": "dchp-peasouper"
-            },
-            {
-              "scope": "au-nz",
               "presets": [
                 "light",
                 "moderate",
@@ -21303,21 +21109,6 @@
                 "pea soup recipe"
               ],
               "source": "dchp-peasouper"
-            },
-            {
-              "scope": "au-nz",
-              "presets": [
-                "light",
-                "moderate",
-                "strict"
-              ],
-              "tier": "strong",
-              "category": "slur",
-              "contextual": true,
-              "exclusions": [
-                "pea soup recipe"
-              ],
-              "source": "dchp-peasouper"
             }
           ]
         },
@@ -21329,19 +21120,6 @@
           "profiles": [
             {
               "scope": "ca",
-              "presets": [
-                "light",
-                "moderate",
-                "strict"
-              ],
-              "tier": "strong",
-              "category": "slur",
-              "contextual": true,
-              "exclusions": [],
-              "source": "dchp-peasouper"
-            },
-            {
-              "scope": "au-nz",
               "presets": [
                 "light",
                 "moderate",
@@ -21375,21 +21153,6 @@
                 "pea soup recipe"
               ],
               "source": "dchp-peasouper"
-            },
-            {
-              "scope": "au-nz",
-              "presets": [
-                "light",
-                "moderate",
-                "strict"
-              ],
-              "tier": "strong",
-              "category": "slur",
-              "contextual": true,
-              "exclusions": [
-                "pea soup recipe"
-              ],
-              "source": "dchp-peasouper"
             }
           ]
         },
@@ -21401,21 +21164,6 @@
           "profiles": [
             {
               "scope": "ca",
-              "presets": [
-                "light",
-                "moderate",
-                "strict"
-              ],
-              "tier": "strong",
-              "category": "slur",
-              "contextual": true,
-              "exclusions": [
-                "pea soup recipe"
-              ],
-              "source": "dchp-peasouper"
-            },
-            {
-              "scope": "au-nz",
               "presets": [
                 "light",
                 "moderate",
@@ -24641,51 +24389,6 @@
       ]
     },
     {
-      "id": "e0280",
-      "variants": [
-        {
-          "id": "v001",
-          "text": "nork",
-          "strategy": "whole",
-          "target_token": null,
-          "profiles": [
-            {
-              "scope": "au-nz",
-              "presets": [
-                "moderate",
-                "strict"
-              ],
-              "tier": "moderate",
-              "category": "sexual-anatomical",
-              "contextual": true,
-              "exclusions": [],
-              "source": "collins-nork"
-            }
-          ]
-        },
-        {
-          "id": "v002",
-          "text": "norks",
-          "strategy": "whole",
-          "target_token": null,
-          "profiles": [
-            {
-              "scope": "au-nz",
-              "presets": [
-                "moderate",
-                "strict"
-              ],
-              "tier": "moderate",
-              "category": "sexual-anatomical",
-              "contextual": true,
-              "exclusions": [],
-              "source": "collins-nork"
-            }
-          ]
-        }
-      ]
-    },
-    {
       "id": "e0281",
       "variants": [
         {
@@ -24725,53 +24428,6 @@
               "contextual": true,
               "exclusions": [],
               "source": "collins-schlong"
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "id": "e0282",
-      "variants": [
-        {
-          "id": "v001",
-          "text": "quim",
-          "strategy": "whole",
-          "target_token": null,
-          "profiles": [
-            {
-              "scope": "uk-ie",
-              "presets": [
-                "light",
-                "moderate",
-                "strict"
-              ],
-              "tier": "strong",
-              "category": "sexual-anatomical",
-              "contextual": true,
-              "exclusions": [],
-              "source": "collins-quim"
-            }
-          ]
-        },
-        {
-          "id": "v002",
-          "text": "quims",
-          "strategy": "whole",
-          "target_token": null,
-          "profiles": [
-            {
-              "scope": "uk-ie",
-              "presets": [
-                "light",
-                "moderate",
-                "strict"
-              ],
-              "tier": "strong",
-              "category": "sexual-anatomical",
-              "contextual": true,
-              "exclusions": [],
-              "source": "collins-quim"
             }
           ]
         }
@@ -26613,11 +26269,15 @@
     }
   ],
   "retired_entry_ids": [
+    "e0018",
     "e0024",
     "e0187",
+    "e0199",
     "e0217",
     "e0243",
-    "e0248"
+    "e0248",
+    "e0280",
+    "e0282"
   ],
   "entry_aliases": {
     "e0024": "e0016",
@@ -26644,6 +26304,10 @@
     "e0015/v015",
     "e0015/v016",
     "e0015/v017",
+    "e0018/v001",
+    "e0018/v002",
+    "e0018/v003",
+    "e0018/v004",
     "e0019/v018",
     "e0020/v008",
     "e0023/v004",
@@ -26652,12 +26316,20 @@
     "e0114/v003",
     "e0114/v006",
     "e0151/v003",
+    "e0199/v001",
+    "e0199/v002",
+    "e0199/v003",
+    "e0199/v004",
     "e0207/v002",
     "e0207/v003",
     "e0216/v003",
     "e0216/v004",
     "e0216/v005",
     "e0216/v006",
-    "e0277/v005"
+    "e0277/v005",
+    "e0280/v001",
+    "e0280/v002",
+    "e0282/v001",
+    "e0282/v002"
   ]
 }

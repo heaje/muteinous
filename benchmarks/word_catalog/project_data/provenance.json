@@ -400,15 +400,6 @@
       "rights_status": "reference-only-no-import",
       "notes": "Collins describes both senses as mainly British or British and also gives the about variant. Use UK/Ireland provisional profile for both; source does not establish Irish or shared-core applicability. Classification and grammatical inflections original provisional judgments."
     },
-    "collins-nork": {
-      "kind": "lexical-research",
-      "references": [
-        "https://www.collinsdictionary.com/dictionary/english/nork",
-        "https://pmc.ncbi.nlm.nih.gov/articles/PMC4794474/"
-      ],
-      "rights_status": "reference-only-no-import",
-      "notes": "Collins labels the anatomical slang Australian and vulgar, normally plural. Keith Allan, Pragmatics in language change and lexical creativity (2016), DOI 10.1186/s40064-016-1836-y, corroborates Australian usage, not frequency or severity. New Zealand applicability remains provisional. No text or list imported."
-    },
     "cambridge-shat": {
       "kind": "lexical-research",
       "references": [
@@ -461,14 +452,6 @@
       ],
       "rights_status": "reference-only-no-import",
       "notes": "US vulgar anatomical usage; provisional regional scope and contextual classification, no definition imported."
-    },
-    "collins-quim": {
-      "kind": "lexical-research",
-      "references": [
-        "https://www.collinsdictionary.com/dictionary/english/quim"
-      ],
-      "rights_status": "reference-only-no-import",
-      "notes": "British vulgar anatomical usage; also documented American usage. UK/Ireland profile provisional, not a claim of exclusivity."
     },
     "dchp-enshittification": {
       "kind": "lexical-research",
@@ -1851,21 +1834,6 @@
         "e0017/v005",
         "e0017/v006",
         "e0017/v007"
-      ]
-    },
-    "wiktionary-e0018-scumbag": {
-      "kind": "individual-lexical-reference",
-      "references": [
-        "https://en.wiktionary.org/wiki/scumbag",
-        "https://en.wiktionary.org/wiki/scumbags"
-      ],
-      "rights_status": "reference-only-no-import",
-      "notes": "D1 review 2026-12-12 (independent attestation): headword/form existence and usage labels checked on the listed Wiktionary entries (user-edited secondary source; weaker than an editorial dictionary; CC BY-SA, no definitions, quotations, labels tables or lists copied). Ordinary inflections, possessives and clipped forms of the attested lemma are inferred from the lemma entry and not individually listed. Tier, category, contextual routing and targets remain project judgments. Independent review should corroborate with an editorial dictionary where possible.",
-      "reviewed_variant_ids": [
-        "e0018/v001",
-        "e0018/v002",
-        "e0018/v003",
-        "e0018/v004"
       ]
     },
     "wiktionary-e0019-god": {
@@ -4194,23 +4162,6 @@
         "e0198/v001",
         "e0198/v002",
         "e0198/v003"
-      ]
-    },
-    "wiktionary-e0199-screw-you": {
-      "kind": "individual-lexical-reference",
-      "references": [
-        "https://en.wiktionary.org/wiki/screw_you",
-        "https://en.wiktionary.org/wiki/screw-you",
-        "https://en.wiktionary.org/wiki/screw_off",
-        "https://en.wiktionary.org/wiki/screw-off"
-      ],
-      "rights_status": "reference-only-no-import",
-      "notes": "D1 review 2026-12-12 (independent attestation): headword/form existence and usage labels checked on the listed Wiktionary entries (user-edited secondary source; weaker than an editorial dictionary; CC BY-SA, no definitions, quotations, labels tables or lists copied). Ordinary inflections, possessives and clipped forms of the attested lemma are inferred from the lemma entry and not individually listed. Tier, category, contextual routing and targets remain project judgments. Independent review should corroborate with an editorial dictionary where possible.",
-      "reviewed_variant_ids": [
-        "e0199/v001",
-        "e0199/v002",
-        "e0199/v003",
-        "e0199/v004"
       ]
     },
     "wiktionary-e0200-buttfuck": {
