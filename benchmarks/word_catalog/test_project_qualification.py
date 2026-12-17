@@ -1,5 +1,6 @@
 """Focused numerical and historical-evidence safeguards; no formal TEST."""
 
+import hashlib
 import json
 import tempfile
 import unittest
@@ -92,12 +93,28 @@ class QualificationGateTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "unused provenance source: orphan-fixture"):
                 inventory(catalog, path)
 
-    def test_notices_name_the_retained_notice_and_open_items(self):
+    def test_notices_credit_upstream_projects_and_include_license_copies(self):
         notices = NOTICE.with_name("NOTICES.md")
         self.assertTrue(notices.is_file())
         text = notices.read_text(encoding="utf-8")
-        self.assertIn(NOTICE.name, text)
-        self.assertIn("E-C03", text)
+        expected_blobs = {
+            "monkeyplug-BSD-3-Clause.txt": "f1bd87dbc90489ddff7f70a62b05b23f3b4062c3",
+            "areebbeigh-BSD-notice.txt": "36f0109db9817688ebfddb5bfd95b31a614fb6a1",
+            "montag-Apache-2.0.txt": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64",
+        }
+        for project in ("monkeyplug", "cleanvid", "montag"):
+            self.assertIn(project, text)
+        for filename, expected_blob in expected_blobs.items():
+            with self.subTest(filename=filename):
+                notice = notices.with_name(filename)
+                self.assertTrue(notice.is_file())
+                self.assertIn(filename, text)
+                content = notice.read_bytes()
+                self.assertNotIn(b"\r", content)
+                actual_blob = hashlib.sha1(
+                    b"blob " + str(len(content)).encode("ascii") + b"\0" + content
+                ).hexdigest()
+                self.assertEqual(actual_blob, expected_blob)
 
     def test_no_active_profile_cites_original_lexical_judgment(self):
         report = inventory(load_project_catalog(DEFAULT_CATALOG))
