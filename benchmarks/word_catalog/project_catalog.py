@@ -10,7 +10,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
-from matcher import _normalized, _tokens, find
+from matcher import _find_prepared, _normalized, _tokens
 from model import Catalog, Entry
 
 REGIONS = frozenset(("us", "ca", "uk-ie", "au-nz", "za"))
@@ -302,8 +302,10 @@ class ResearchMatcher:
 
     def find(self, text: str) -> list[ProjectMatch]:
         candidates: dict[tuple[str, str, int, int], tuple[Variant, list[Profile]]] = {}
+        normalized, starts, ends = _normalized(text)
+        tokens = _tokens(normalized)
         for eid, variant, profile, reference in self.rules:
-            for match in find(reference, text):
+            for match in _find_prepared(reference, normalized, starts, ends, tokens):
                 key = eid, variant.id, match.start, match.end
                 if key not in candidates:
                     candidates[key] = variant, []

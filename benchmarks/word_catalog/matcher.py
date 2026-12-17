@@ -72,7 +72,14 @@ def _phrase_hits(text: str, phrase: str) -> list[tuple[int, int]]:
 def _phrase_hits_tokens(text: str, wanted: tuple[str, ...]) -> list[tuple[int, int]]:
     if not wanted:
         return []
-    toks = _tokens(text)
+    return _phrase_hits_pre_tokenized(text, wanted, _tokens(text))
+
+
+def _phrase_hits_pre_tokenized(
+    text: str, wanted: tuple[str, ...], toks: list[tuple[str, int, int]]
+) -> list[tuple[int, int]]:
+    if not wanted:
+        return []
     found = []
     for i in range(len(toks) - len(wanted) + 1):
         group = toks[i : i + len(wanted)]
@@ -140,23 +147,23 @@ def _index(catalog: Catalog) -> _Index:
     return saved[1]
 
 
-def find(catalog: Catalog, text: str) -> list[Match]:
-    """Find matches using whole boundaries, word-prefix stems and token phrases.
-
-    Apostrophes are word characters only as part of word runs; hyphens and all
-    other punctuation split runs. Exclusions suppress any intersecting evidence.
-    """
-    norm, starts, ends = _normalized(text)
+def _find_prepared(
+    catalog: Catalog,
+    norm: str,
+    starts: list[int],
+    ends: list[int],
+    tokens: list[tuple[str, int, int]],
+) -> list[Match]:
     raw: list[tuple[int, int, int, Match]] = []
     index = _index(catalog)
     for pattern in index.patterns:
         term = pattern.normalized
         hits: list[tuple[int, int]] = []
         if pattern.kind == "phrase":
-            hits = _phrase_hits_tokens(norm, pattern.phrase_tokens)
+            hits = _phrase_hits_pre_tokenized(norm, pattern.phrase_tokens, tokens)
         elif pattern.kind == "stem":
             if term:
-                for token, a, b in _tokens(norm):
+                for token, a, b in tokens:
                     if token.startswith(term):
                         hits.append((a, b))
         else:
@@ -179,7 +186,7 @@ def find(catalog: Catalog, text: str) -> list[Match]:
     blocked = [
         (owner, a, b)
         for owner, phrase_tokens in index.exclusions
-        for a, b in _phrase_hits_tokens(norm, phrase_tokens)
+        for a, b in _phrase_hits_pre_tokenized(norm, phrase_tokens, tokens)
     ]
     raw = [
         x
@@ -197,3 +204,13 @@ def find(catalog: Catalog, text: str) -> list[Match]:
         ):
             selected.append(candidate)
     return [x[3] for x in sorted(selected, key=lambda x: (x[0], x[2]))]
+
+
+def find(catalog: Catalog, text: str) -> list[Match]:
+    """Find matches using whole boundaries, word-prefix stems and token phrases.
+
+    Apostrophes are word characters only as part of word runs; hyphens and all
+    other punctuation split runs. Exclusions suppress any intersecting evidence.
+    """
+    norm, starts, ends = _normalized(text)
+    return _find_prepared(catalog, norm, starts, ends, _tokens(norm))
