@@ -1,4 +1,2 @@
-# Word-catalog data stays in the repository but is not distributed in sdists until
-# G1 closes for the exact published content (WC-D19(c)). The wheel already excludes
-# benchmarks/ because it packages only src/.
-prune benchmarks/word_catalog/project_data
+# The production catalog and its required notices/licenses are package data.
+# Development-only provenance and benign regression sets remain under benchmarks/.

@@ -99,24 +99,24 @@ The v1 catalog has 307 entries, 1,169 forms and 1,226 profiles. Downstream
 code must identify and select the catalog by ID and version, not by these
 counts.
 
-- `MANIFEST.in` prunes `benchmarks/word_catalog/project_data` from source
-  distributions; the wheel excludes `benchmarks/`.
-- Root `.gitattributes` marks `benchmarks/word_catalog/project_data`
-  `export-ignore`, excluding it from Git archives.
-- `scripts/check_package.py:validate_catalog_excluded` reads wheel and sdist
-  member names and rejects a name containing the path fragment
-  `/benchmarks/word_catalog/project_data/`. This check is path-based: it does
-  not inspect file contents or other locations.
-- The exclusion comments still cite the superseded G1 rationale; the actual
-  exclusions remain in effect until the artifact work in #178 changes them.
+- The five release files live at
+  `src/muteinous/core/filtering/data/word_catalog/` and are package data in
+  both wheel and sdist. Development-only provenance and benign sets remain
+  under `benchmarks/word_catalog/project_data/`.
+- Root `.gitattributes` excludes only that development directory from Git
+  archives; package data is not excluded.
+- `scripts/check_package.py:validate_catalog` checks all five files in both
+  artifacts byte-for-byte against repository source, verifies the v1 digest
+  and checks upstream credit names in `NOTICES.md`.
 - `scripts/check_package.py:main` builds exactly one wheel and one sdist,
   verifies their version metadata and Apache-2.0 license metadata/files,
-  invokes the catalog-exclusion check, then installs the wheel in an isolated
+  invokes the catalog-inclusion check, then installs the wheel in an isolated
   environment and smoke-tests its import and installed version. It copies the
   artifacts to `dist/`.
-- `tests/unit/test_check_package.py` covers excluded project-data paths in
-  wheel and sdist archives. Neither the checker nor that test inspects a frozen
-  bundle or installer. The root `NOTICE` and `LICENSE` are checked; retained
+- `tests/unit/test_check_package.py` covers complete artifact contents and
+  rejects missing or altered data in wheel and sdist archives. Neither the
+  checker nor its tests inspect a frozen bundle or installer. The root `NOTICE`
+  and `LICENSE` are checked; retained
   catalog notices are not wired into `NOTICE` or a licensing inventory by this
   checker.
 
@@ -128,8 +128,8 @@ of the upstream licenses. G1 is not a publication blocker for this v1 scope.
 The catalog is version `1.0.0`. The package-checker facts above describe
 current implementation only, not a new release gate.
 
-The current catalog has 307 entries and is not qualified, included in the wheel
-or sdist, or wired into production. The retained benign checks found zero
+The current catalog has 307 entries, is included in the wheel and sdist, but is
+not qualified or wired into production. The retained benign checks found zero
 unconditional hits, with 13 contextual referrals in the synthetic set and 2 in
 the public-domain set. These are catalog regression results, not judge outcomes
 or downstream qualification. #92 catalog tracking is complete; [#178](https://github.com/heaje/muteinous/issues/178)
@@ -145,7 +145,7 @@ not block shipping catalog v1 as scoped by WC-D20.
 
 As optional development evidence, a CI-only test could compare the production matcher with
 the reference matcher over the exposed development corpus, loading the pinned
-v1 catalog only from `benchmarks/word_catalog/project_data/`. Bind the oracle to the
+  v1 catalog only from `src/muteinous/core/filtering/data/word_catalog/`. Bind the oracle to the
 catalog with one digest constant updated by the existing re-pin procedure. Compare
 target sets, or require divergences to be recorded and reviewed. This is
 development evidence only; it is not a v1 release gate. Any production or
@@ -153,5 +153,5 @@ release inclusion follows the applicable approvals and WC-D20 notices.
 
 ## Probes executed
 
-1. `python -I -B -c "import sys; sys.path.insert(0, 'benchmarks/word_catalog'); from pathlib import Path; from project_catalog import load_project_catalog, ResearchMatcher, REGIONS; c=load_project_catalog(Path('benchmarks/word_catalog/project_data/catalog.json')); pairs=[(e.id,a.id,a.text,a.target_token,b.id,b.text,b.target_token) for e in c.entries for a in e.variants if '-' in a.text for b in e.variants if '-' not in b.text and ' '.join(a.text.replace('-', ' ').casefold().split()) == ' '.join(b.text.casefold().split()) and a.target_token != b.target_token]; print('mismatched_hyphen_space_pairs=', pairs); m=ResearchMatcher(c, REGIONS, 'strict'); text='son of a bitch'; print('nested_targets=', [(x.entry_id, x.variant_id, text[x.start:x.end], text[x.target_start:x.target_end], x.contextual, x.conflict) for x in m.find(text)])"` — result: `mismatched_hyphen_space_pairs= []`; `son of a bitch` returned the full phrase target and the constituent `bitch` target, with no conflicts. Thus no differing target-token pair was found in this catalog by the probe; the consistency question remains open for production policy.
+1. `python -I -B -c "import sys; sys.path.insert(0, 'benchmarks/word_catalog'); from pathlib import Path; from project_catalog import load_project_catalog, ResearchMatcher, REGIONS; c=load_project_catalog(Path('src/muteinous/core/filtering/data/word_catalog/catalog.json')); pairs=[(e.id,a.id,a.text,a.target_token,b.id,b.text,b.target_token) for e in c.entries for a in e.variants if '-' in a.text for b in e.variants if '-' not in b.text and ' '.join(a.text.replace('-', ' ').casefold().split()) == ' '.join(b.text.casefold().split()) and a.target_token != b.target_token]; print('mismatched_hyphen_space_pairs=', pairs); m=ResearchMatcher(c, REGIONS, 'strict'); text='son of a bitch'; print('nested_targets=', [(x.entry_id, x.variant_id, text[x.start:x.end], text[x.target_start:x.target_end], x.contextual, x.conflict) for x in m.find(text)])"` — result: `mismatched_hyphen_space_pairs= []`; `son of a bitch` returned the full phrase target and the constituent `bitch` target, with no conflicts. Thus no differing target-token pair was found in this catalog by the probe; the consistency question remains open for production policy.
 2. `python -I -B -m unittest discover -s benchmarks/word_catalog` — 230 tests passed. Relevant target, contextual-routing and scope behaviors are also covered by the named tests in the inventory above.

@@ -2,7 +2,7 @@
 
 [Current clarification](architecture/decisions-amendments-december.md#amendment-2026-12-17-clarify-catalog-v1-benign-set-gate-and-tracking-status-92) · [Current scope (WC-D20)](architecture/decisions-amendments-december.md#amendment-2026-12-16-ship-catalog-v1-scope-wc-d20) · [Historical results](word-catalog-results.md) · [Catalog requirements](word-catalog-requirements.md)
 
-The project catalog is v1, expected to improve, version `1.0.0`, with 307 entries. It is not qualified and is not wired into production. Its text is not included in the wheel or sdist. This is not a legal-clearance or downstream judge-outcome claim.
+The project catalog is v1, expected to improve, version `1.0.0`, with 307 entries. It is included in the wheel and sdist but is not qualified and is not wired into production. This is not a legal-clearance or downstream judge-outcome claim.
 
 Before shipping v1:
 

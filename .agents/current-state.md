@@ -4,7 +4,7 @@ This is the cross-task coordination index, not a progress log. Verify live issue
 
 ## Next
 
-M1/M2 implementation is accepted; qualification and release readiness remain incomplete. M3 foundations #94/#96 are accepted but provisional or synthetic-fixture qualified only. Follow the [M3 work units](https://github.com/heaje/muteinous/issues?q=is%3Aissue+is%3Aopen+milestone%3A%22M3+%E2%80%94+Automated+Filtering+and+Censorship+Preview%22), not this index for live task assignment. #92 is closed with catalog v1 in the repository, not production-wired or included in wheel/sdist; artifact inclusion and notices belong to #178, matching to #95 and regional configuration to #167. #93 context-model research does not authorize adoption. Audiobook PoC #72–#74 is on hold and branch-only; no synchronization or production adoption without authorization. #64 multimedia feasibility prioritizes codecs/reconstruction; #65 Oodle lower priority. [Full coordination context](../docs/verification-evidence.md#next).
+M1/M2 implementation is accepted; qualification and release readiness remain incomplete. M3 foundations #94/#96 are accepted but provisional or synthetic-fixture qualified only. Follow the [M3 work units](https://github.com/heaje/muteinous/issues?q=is%3Aissue+is%3Aopen+milestone%3A%22M3+%E2%80%94+Automated+Filtering+and+Censorship+Preview%22), not this index for live task assignment. #92 is closed with catalog v1 included in wheel/sdist, but not production-wired, qualified, or legally cleared; matching belongs to #95 and regional configuration to #167. #93 context-model research does not authorize adoption. Audiobook PoC #72–#74 is on hold and branch-only; no synchronization or production adoption without authorization. #64 multimedia feasibility prioritizes codecs/reconstruction; #65 Oodle lower priority. [Full coordination context](../docs/verification-evidence.md#next).
 
 ## Deferred verification
 
@@ -12,7 +12,7 @@ M1/M2 implementation is accepted; qualification and release readiness remain inc
 
 Catalog v1 (`1.0.0`) is "expected to improve," not qualified; #92 is closed. The [development status](../docs/word-catalog-development.md) records the five-region reference catalog. Retained benign sets have zero unconditional hits, with 13 synthetic and 2 public-domain contextual referrals; downstream judgment outcomes are unverified. Previous qualification gates and evidence are historical. [WC-D20](../docs/architecture/decisions-amendments-december.md#amendment-2026-12-16-ship-catalog-v1-scope-wc-d20) permits v1 publication with required notices; [#178](https://github.com/heaje/muteinous/issues/178) owns artifact inclusion and tests.
 
-The wheel and sdist currently exclude the catalog; WC-D20 permits publication with required notices but does not itself implement packaging. PR #177 addressed the catalog-suite timeout and passed CI; earlier failures remain historical.
+The wheel and sdist include catalog v1 and required notices/license copies, but the catalog is not wired into production, not qualified, and has no legal-clearance claim. PR #177 addressed the catalog-suite timeout and passed CI; earlier failures remain historical.
 
 ### M2 qualification and later integration
 

@@ -8,13 +8,14 @@ from project_catalog import REGIONS, ResearchMatcher, load_project_catalog
 from regression import load_public_domain_development, load_synthetic_development
 
 
-CATALOG = Path(__file__).with_name("project_data") / "catalog.json"
-PROJECT_DATA = Path(__file__).with_name("project_data")
+CATALOG_DATA = Path(__file__).parents[2] / "src/muteinous/core/filtering/data/word_catalog"
+CATALOG = CATALOG_DATA / "catalog.json"
+CATALOG_FILES = CATALOG_DATA
 
 
 class BenignTextTests(unittest.TestCase):
     def test_notices_credit_upstream_projects_and_keep_license_copies(self) -> None:
-        notices = (PROJECT_DATA / "NOTICES.md").read_text(encoding="utf-8")
+        notices = (CATALOG_FILES / "NOTICES.md").read_text(encoding="utf-8")
         for project in ("monkeyplug", "cleanvid", "montag"):
             with self.subTest(project=project):
                 self.assertIn(project, notices)
@@ -26,7 +27,7 @@ class BenignTextTests(unittest.TestCase):
         for filename, expected_blob in expected_blobs.items():
             with self.subTest(license_file=filename):
                 self.assertIn(filename, notices)
-                content = (PROJECT_DATA / filename).read_bytes()
+                content = (CATALOG_FILES / filename).read_bytes()
                 self.assertNotIn(b"\r", content)
                 actual_blob = hashlib.sha1(
                     b"blob " + str(len(content)).encode("ascii") + b"\0" + content

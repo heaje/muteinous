@@ -1,5 +1,6 @@
 """Build from the locked environment and smoke-test the resulting distributions."""
 
+import hashlib
 import shutil
 import subprocess
 import sys
@@ -9,7 +10,15 @@ from pathlib import Path, PurePosixPath
 from tarfile import open as open_tar
 from zipfile import ZipFile
 
-CATALOG_DATA = "/benchmarks/word_catalog/project_data/"
+CATALOG_PATH = "muteinous/core/filtering/data/word_catalog"
+CATALOG_SHA256 = "ab77bf5b9d68ff4b025371a153b2f4dd74d2261b486f951429106d0cd93af25c"
+CATALOG_FILES = (
+    "catalog.json",
+    "NOTICES.md",
+    "monkeyplug-BSD-3-Clause.txt",
+    "areebbeigh-BSD-notice.txt",
+    "montag-Apache-2.0.txt",
+)
 
 
 def metadata_version(data: bytes) -> str:
@@ -89,24 +98,61 @@ def validate_licenses(wheel: Path, sdist: Path, root: Path) -> None:
                     )
 
 
-def validate_catalog_excluded(wheel: Path, sdist: Path) -> None:
-    """Fail if either artifact carries word-catalog data (WC-D19(c), until G1 closes)."""
-    with ZipFile(wheel) as archive:
-        wheel_names = archive.namelist()
-    with open_tar(sdist, "r:gz") as archive:
-        sdist_names = archive.getnames()
-    for label, names in (
-        ("Wheel", wheel_names),
-        ("Source distribution", sdist_names),
+def validate_catalog(wheel: Path, sdist: Path, root: Path) -> None:
+    """Require the exact v1 catalog, credit and license copies in both artifacts."""
+    expected = {
+        f"{CATALOG_PATH}/{name}": (
+            root / "src/muteinous/core/filtering/data/word_catalog" / name
+        ).read_bytes()
+        for name in CATALOG_FILES
+    }
+    if (
+        hashlib.sha256(expected[f"{CATALOG_PATH}/catalog.json"]).hexdigest()
+        != CATALOG_SHA256
     ):
-        offending = next(
-            (name for name in names if CATALOG_DATA in f"/{name.rstrip('/')}/"),
-            None,
+        raise RuntimeError(
+            "Repository catalog identity does not match expected v1 digest"
         )
-        if offending is not None:
-            raise RuntimeError(
-                f"{label} contains word-catalog project data: {offending}"
-            )
+    if not all(
+        project in expected[f"{CATALOG_PATH}/NOTICES.md"].decode("utf-8")
+        for project in ("monkeyplug", "cleanvid", "montag")
+    ):
+        raise RuntimeError("Catalog notices do not name all credited upstream projects")
+    with ZipFile(wheel) as archive:
+        for name, contents in expected.items():
+            try:
+                actual = archive.read(name)
+            except KeyError as error:
+                raise RuntimeError(
+                    f"Wheel is missing word-catalog file: {name}"
+                ) from error
+            if actual != contents:
+                raise RuntimeError(f"Wheel has incorrect word-catalog contents: {name}")
+    with open_tar(sdist, "r:gz") as archive:
+        members = {
+            PurePosixPath(member.name).as_posix(): member
+            for member in archive.getmembers()
+        }
+        prefix = next(
+            (
+                PurePosixPath(name).parts[0] + "/"
+                for name in members
+                if name.endswith("/PKG-INFO")
+            ),
+            "",
+        )
+        for name, contents in expected.items():
+            member = members.get(prefix + "src/" + name)
+            stream = archive.extractfile(member) if member is not None else None
+            if stream is None:
+                raise RuntimeError(
+                    f"Source distribution is missing word-catalog file: {name}"
+                )
+            with stream:
+                if stream.read() != contents:
+                    raise RuntimeError(
+                        f"Source distribution has incorrect word-catalog contents: {name}"
+                    )
 
 
 def main() -> None:
@@ -137,7 +183,7 @@ def main() -> None:
             raise RuntimeError("Expected one wheel and one source distribution")
         validate_versions(wheels[0], sdists[0], expected)
         validate_licenses(wheels[0], sdists[0], root)
-        validate_catalog_excluded(wheels[0], sdists[0])
+        validate_catalog(wheels[0], sdists[0], root)
         environment = work / "venv"
         subprocess.run(
             [

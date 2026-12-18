@@ -33,7 +33,8 @@ unchanged.
 | `test_project_quality.py` | KEEP | Benign no-match check across all presets and supported region configurations. |
 | Candidate adapters, corpus/score runners, freeze/marker/claim machinery, holdout validators, audit tools, metrics and sample tooling | REMOVE | Exclusive to candidate comparison or dropped qualification gates; no kept contract depends on them. |
 | Obsolete test modules | REMOVE | Test only removed adapters, runners, freeze/replay, holdout or formal metrics. |
-| `project_data/catalog.json`, `NOTICES.md`, licenses, `synthetic_dev.json`, `public_domain_dev.json` | KEEP | Catalog, required attribution/licenses and retained benign controls. |
+| Package `data/word_catalog/catalog.json`, `NOTICES.md`, license copies | KEEP | Published catalog and required attribution; not wired into production. |
+| `project_data/provenance.json`, `synthetic_dev.json`, `public_domain_dev.json` | KEEP | Development-only source inventory and benign controls; not shipped. |
 | `project_data/predecessor_review.json`, `upstream_overlap_review.json` | REMOVE | Audit snapshots were consumed only by removed review tooling, not retained validation or notices. |
 | `tests/fixtures/word_catalog_eval/` | REMOVE | Historical corpus served the retired candidate and formal holdout harness, not v1 regression tests. |
 

@@ -1,2 +1,3 @@
-# Exclude word-catalog project data from git archive and GitHub tag source archives (WC-D19(c), until G1 closes). Repository contents and history are unchanged.
+# Keep development-only catalog provenance and benign regression sets out of Git source archives.
 benchmarks/word_catalog/project_data export-ignore
+src/muteinous/core/filtering/data/word_catalog/* text eol=lf
