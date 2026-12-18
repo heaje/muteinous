@@ -91,10 +91,19 @@ clip-relative seconds. Keep annotation files and the source manifest private.
 Both modes use installed local models; the runner does not download models.
 `--annotations` is required only in reference-aligned mode. When supplied in
 ASR mode, it is used to bind the run to the current annotations.
+`--aligner-backend` selects `wav2vec2` (the unchanged default) or `nemo_int8`.
+The NeMo research candidate reads its local files from `--nemo-dir`; that option
+is required with `--aligner-backend nemo_int8`. Both choices keep Parakeet as
+the ASR recognizer. Reference-aligned mode normalizes reference words using the
+selected aligner's normalization, and `run.json` records the selected backend
+and the constructed aligner identity.
 
 ```powershell
 .venv\Scripts\python.exe benchmarks\speech_reference\run_hypotheses.py --models-root <installed-models> --manifest <private-root>\pilot\manifest.json --clips-dir <private-root>\pilot\clips --annotations <private-root>\pilot\annotations --out <private-root>\pilot\asr --mode asr --threads 1 --workers 1
 ```
+
+For the local NeMo CTC INT8 research candidate, add
+`--aligner-backend nemo_int8 --nemo-dir <installed-nemo-candidate>`.
 
 Reference-aligned mode aligns completed English reference transcripts rather
 than recognizing audio:
@@ -242,6 +251,7 @@ not margin recommendations. Issue #124 owns margin policy.
 Held-out qualification has not occurred and no thresholds are frozen. Recorded
 held-out design preferences are documented in the
 [protocol](../../docs/speech-qualification-protocol.md); they are preferences,
-not approved criteria. Verify NeMo runner support before any held-out run and
-commit the criteria freeze before inspecting held-out output. Pilot data is not
-reused. See PR #166 for interface verification and limitations.
+not approved criteria. The runner supports selecting the NeMo CTC INT8 candidate,
+but this support is unverified on real models; commit the criteria freeze before
+inspecting held-out output. Pilot data is not reused. See PR #166 for interface
+verification and limitations.

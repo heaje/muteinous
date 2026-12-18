@@ -26,9 +26,16 @@ from muteinous.core.audio.resample import PREPARATION_IDENTITY, prepare_analysis
 from muteinous.core.speech.analysis import SpeechAssessmentKind, analyze_clip
 from muteinous.infrastructure.inference.models import ModelStore
 from muteinous.infrastructure.inference.pipeline import (
+    AlignerBackend,
     build_speech_pipeline,
     plan_speech_analysis,
 )
+from muteinous.infrastructure.inference.manifest import (
+    ModelFile,
+    ModelManifest,
+    ModelSettings,
+)
+from muteinous.infrastructure.inference.models import ResolvedModel
 from muteinous.models.segment import SegmentKey
 
 _REPRESENTATIONS = {1: "u8", 2: "s16", 3: "s24", 4: "s32"}
@@ -50,6 +57,12 @@ def _arguments() -> argparse.Namespace:
     parser.add_argument("--clips-dir", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--mode", choices=("asr", "reference-aligned"), required=True)
+    parser.add_argument(
+        "--aligner-backend",
+        choices=("wav2vec2", "nemo_int8"),
+        default="wav2vec2",
+    )
+    parser.add_argument("--nemo-dir", type=Path)
     parser.add_argument("--annotations", type=Path)
     parser.add_argument("--threads", type=int, default=1)
     parser.add_argument("--workers", type=int, default=1)
@@ -58,7 +71,77 @@ def _arguments() -> argparse.Namespace:
         parser.error("--threads and --workers must be positive")
     if args.mode == "reference-aligned" and args.annotations is None:
         parser.error("--annotations is required for reference-aligned mode")
+    if args.aligner_backend == "nemo_int8" and args.nemo_dir is None:
+        parser.error("--nemo-dir is required for the nemo_int8 aligner backend")
     return args
+
+
+def _nemo_backend(directory: Path) -> tuple[AlignerBackend, ResolvedModel]:
+    """Build the local research candidate view used by the aligner comparison harness."""
+    selected = (
+        directory / "model.int8.onnx",
+        directory / "tokens.txt",
+        directory / "bpe.vocab",
+    )
+    files = tuple(
+        ModelFile(path.name, path.name, max(1, path.stat().st_size), "0" * 64)
+        for path in selected
+    )
+    manifest = ModelManifest(
+        "research-nemo-int8",
+        "aligner",
+        "research-local",
+        "local/research",
+        "local",
+        files,
+        "research-only",
+        ModelSettings(precision="int8"),
+    )
+    resolved = ResolvedModel(manifest, directory, selected)
+    from muteinous.infrastructure.inference.nemo_ctc import (
+        NemoCtcAligner,
+        nemo_ctc_identity,
+    )
+
+    return (
+        AlignerBackend(
+            manifest,
+            lambda model: nemo_ctc_identity(model, "int8"),
+            lambda model, threads: NemoCtcAligner(model, threads=threads),
+        ),
+        resolved,
+    )
+
+
+class _ResearchModelStore:
+    """Use the installed Parakeet store and a caller-supplied local candidate."""
+
+    def __init__(self, installed: ModelStore, candidate: ResolvedModel):
+        self.installed = installed
+        self.candidate = candidate
+
+    def check_active(self, manifest: ModelManifest) -> str | None:
+        if manifest.model_id == self.candidate.manifest.model_id:
+            return None
+        return self.installed.check_active(manifest)
+
+    def resolve_active(self, manifest: ModelManifest) -> ResolvedModel:
+        if manifest.model_id == self.candidate.manifest.model_id:
+            return self.candidate
+        return self.installed.resolve_active(manifest)
+
+
+def _build_selected_pipeline(args: argparse.Namespace) -> Any:
+    store = ModelStore(args.models_root)
+    if getattr(args, "aligner_backend", "wav2vec2") == "wav2vec2":
+        plan = plan_speech_analysis(store)
+        return build_speech_pipeline(plan, store, threads=args.threads)
+    backend, candidate = _nemo_backend(args.nemo_dir)
+    research_store = _ResearchModelStore(store, candidate)
+    plan = plan_speech_analysis(research_store, aligner_backend=backend)
+    return build_speech_pipeline(
+        plan, research_store, threads=args.threads, aligner_backend=backend
+    )
 
 
 def _wav_samples(path: Path) -> tuple[np.ndarray, PCMFormat]:
@@ -215,7 +298,14 @@ def _record(
                 words = []
                 transcript = ""
             else:
-                from muteinous.infrastructure.inference.wav2vec2 import normalize_word
+                if getattr(args, "aligner_backend", "wav2vec2") == "nemo_int8":
+                    from muteinous.infrastructure.inference.nemo_ctc import (
+                        normalize_word,
+                    )
+                else:
+                    from muteinous.infrastructure.inference.wav2vec2 import (
+                        normalize_word,
+                    )
 
                 aligned_input = tuple(
                     normalize_word(word["text"]) or "" for word in reference
@@ -292,9 +382,7 @@ def _run_unlocked(
                 raise ValueError("clip audio identity mismatch")
     output.mkdir(parents=True, exist_ok=True)
     if pipeline_factory is None:
-        store = ModelStore(args.models_root)
-        plan = plan_speech_analysis(store)
-        pipeline = build_speech_pipeline(plan, store, threads=args.threads)
+        pipeline = _build_selected_pipeline(args)
     else:
         pipeline = pipeline_factory(args)
     timed = _TimedPipeline(pipeline)
@@ -324,6 +412,7 @@ def _run_unlocked(
             "recognizer": dict(pipeline.recognizer.identity),
             "aligner": dict(pipeline.aligner.identity),
         },
+        "aligner_backend": getattr(args, "aligner_backend", "wav2vec2"),
     }
     with (output / "run.json").open("x", encoding="utf-8") as destination:
         destination.write(json.dumps(run_record, indent=2, allow_nan=False) + "\n")
