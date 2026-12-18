@@ -4,6 +4,8 @@
 
 Retained detailed research/evidence from the parent record. This relocation establishes no new qualification, adoption, execution or legal authorization. Read the parent record and current canonical decisions for the controlling requirements.
 
+**Superseded 2026-12-17:** Any references below to independent legal review as a requirement are historical, not a current gate. See the [per-artifact maintainer licensing amendment](architecture/decisions-amendments-december.md#amendment-2026-12-17-per-artifact-maintainer-licensing-decision); the maintainer decides per-artifact admission/distribution and records license facts, notices and accepted residual risk. No license-imposed, technical, provenance/authenticity or expected-hash obligation is waived.
+
 ## Reproduction notes
 
 These are historical reproduction instructions, not authority to repeat acquisition or execution. Verify the [unresolved restrictions](speech-runtime-provenance-evidence.md#unresolved-items-and-restrictions) and obtain applicable maintainer authorization before further acquisition or execution.

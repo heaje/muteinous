@@ -4,6 +4,8 @@
 
 Retained detailed research/evidence from the parent record. This relocation establishes no new qualification, adoption, execution or legal authorization. Read the parent record and current canonical decisions for the controlling requirements.
 
+**Superseded 2026-12-17:** Historical “for legal review” questions below are not requirements for a separate/independent reviewer. The maintainer decides per-artifact admission/distribution under the [per-artifact licensing amendment](architecture/decisions-amendments-december.md#amendment-2026-12-17-per-artifact-maintainer-licensing-decision), recording license facts, notices and accepted residual risk. No license-imposed obligation or technical/provenance/authenticity/hash check is waived.
+
 ## Python runtime to bundle (task 3)
 
 | Candidate | Provenance / builder | Authenticity artifacts published | License notices shipped | `vcruntime140` treatment | Relocatability / freezer fit |

@@ -4,6 +4,8 @@
 
 Retained detailed research/evidence from the parent record. This relocation establishes no new qualification, adoption, execution or legal authorization. Read the parent record and current canonical decisions for the controlling requirements.
 
+**Status clarification (2026-12-17):** References below to independent legal review for retained runtime/model provenance are superseded by the [per-artifact maintainer licensing amendment](architecture/decisions-amendments-december.md#amendment-2026-12-17-per-artifact-maintainer-licensing-decision). They do not waive applicable evidence or license-imposed obligations.
+
 GPU experiments are historical under the CPU-only decision; CPU prefix reuse and the real-dialogue spot check remain research evidence, not production adoption.
 
 ## Runtime findings relevant to Issue #105
