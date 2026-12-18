@@ -8,13 +8,17 @@
 > Hushpatch-derived entry.
 > Catalog text may ship with the required credit line and upstream license
 > copies. The v1 quality bar and attribution requirements are in WC-D20;
-> earlier qualification and release gates are historical where superseded.
+> the 2026-12-17 clarification specifies that the benign gate is zero
+> unconditional hits in each retained set, with contextual referrals reported
+> separately. Earlier qualification and release gates are historical where
+> superseded. #92 catalog tracking is complete; v1 remains unqualified.
 > Before shipping, the maintainer spot-checks representative preset assignments
 > and regional terms, a separate agent reviews first, existing catalog
-> regression and validity tests pass, and the existing benign sets have no
-> false positives; no recall minimum applies.
-> Production adoption into configuration and matching proceeds through #94,
-> #95 and #167 under their own approvals. This document records reference
+> regression and validity tests pass, and each retained benign set has zero
+> unconditional hits, with contextual referrals reported separately; no recall
+> minimum applies. Production artifact work is tracked by #178.
+> Production configuration and matching proceed through #95 and #167 under
+> their own approvals. This document records reference
 > behavior and questions; amendments and downstream decisions control.
 
 ## Semantics inventory
@@ -25,9 +29,9 @@ the research implementation.
 
 | Rule family | Controlling amendment | Reference code and test evidence | Consumer | Status |
 | --- | --- | --- | --- | --- |
-| Target sets and spans | [2026-12-12, F2a](architecture/decisions-amendments-december.md#amendment-2026-12-12-catalog-policy-and-staged-qualification-92); [2026-12-11, D177](architecture/decisions-amendments-december.md#amendment-2026-12-11-project-owned-regional-word-catalog-and-qualification-92) | `benchmarks/word_catalog/project_catalog.py`: `ResearchMatcher.find` computes evidence and target spans, coalesces identical target spans, prefers more specific same-entry/same-target evidence, and marks incompatible same-target classifications; `test_project_catalog.py`: `test_target_span_and_context`, `test_overlap_conflicts_and_equivalent_targets`, `test_unconditional_target_not_demoted_by_nested_contextual_target`, `test_overlapping_contextual_targets_conflict_and_both_survive`, `test_specific_unconditional_phrase_resolves_contextual_short_form`. `project_score.py:evaluate` keeps evidence coverage separate from target-set metrics; `project_holdout.py:_validate_phrase_targets` requires distinct target spans within the evidence span. | #95 matcher; #97 judge | Decided: keep evidence distinct from target; distinct valid targets coexist even with overlapping evidence; collapse duplicate same-target evidence; prefer more specific same-entry evidence; route incompatible target/classification conflicts for resolution. Reference behavior only: the concrete conflict/coalescing implementation and order of results. |
-| Contextual routing | [2026-12-12, B1 and C1](architecture/decisions-amendments-december.md#amendment-2026-12-12-catalog-policy-and-staged-qualification-92); [2026-12-11, D173](architecture/decisions-amendments-december.md#amendment-2026-12-11-project-owned-regional-word-catalog-and-qualification-92) | `project_catalog.py:ProjectMatch.contextual` and `ResearchMatcher.find`; `test_project_catalog.py:test_ambiguous_lexical_senses_are_contextual`, `test_overlapping_contextual_targets_conflict_and_both_survive`, `test_unconditional_target_not_demoted_by_nested_contextual_target`; `project_score.py:evaluate` computes G3a from unconditional candidates while retaining `original_all_candidate_G3` separately. | #95 matcher; #97 judge | Decided: profile classification determines contextual versus unconditional routing; unresolved contextual conflicts go to judgment; a contextual candidate alone is not a final censor decision. The cited stage metrics remain historical evaluation details, not v1 release gates. Reference behavior only: the implementation's particular conflict flag and candidate representation. |
-| Presets and scope | [2026-12-12, F1b and F3a](architecture/decisions-amendments-december.md#amendment-2026-12-12-catalog-policy-and-staged-qualification-92); [2026-12-11, WC-D06](architecture/decisions-amendments-december.md#amendment-2026-12-11-project-owned-regional-word-catalog-and-qualification-92) | `project_catalog.py:effective_regions` and `ResearchMatcher.__init__`; `test_project_catalog.py:test_region_replacement_and_presets`, `test_explicit_preferences_override_and_unknown_ids_inert`, `test_individual_only_configuration_and_content_precedence`, `test_five_region_research_and_explicit_control`; `project_holdout.py:_validate_scope_presets`. | #167 regional config; #95 matcher | Decided: selected regions contribute the union of their explicit memberships and core; an empty selection is core only; Strict membership is explicitly listed on each qualifying built-in profile, not inferred from severity; baseline may be individual-only; explicit enable activates all declared variants, preferring applicable profiles and using declared fallback profiles for otherwise inactive forms; explicit disable suppresses all forms; F1b leaves contextual judging and exclusions unchanged for explicitly enabled forms. Reference behavior only: in `ResearchMatcher.__init__`, explicit enable bypasses preset-membership filtering for every selected profile, including profiles selected by fallback; region filtering is bypassed only on the fallback path when a variant has no applicable profile; a selected profile's contextual flag and exclusions still apply. `docs/word-catalog-development.md` line 9 describes the fallback as a draft choice to check against #167/#95. |
+| Target sets and spans | [2026-12-12, F2a](architecture/decisions-amendments-december.md#amendment-2026-12-12-catalog-policy-and-staged-qualification-92); [2026-12-11, D177](architecture/decisions-amendments-december.md#amendment-2026-12-11-project-owned-regional-word-catalog-and-qualification-92) | [`ResearchMatcher.find`](../benchmarks/word_catalog/project_catalog.py) computes evidence and target spans, coalesces identical target spans, prefers more specific same-entry/same-target evidence, and marks incompatible same-target classifications; [tests](../benchmarks/word_catalog/test_project_catalog.py) exercise target spans, overlaps and conflicts. | #95 matcher; #97 judge | Decided: keep evidence distinct from target; distinct valid targets coexist even with overlapping evidence; collapse duplicate same-target evidence; prefer more specific same-entry evidence; route incompatible target/classification conflicts for resolution. Reference behavior only: the concrete conflict/coalescing implementation and order of results. |
+| Contextual routing | [2026-12-12, B1 and C1](architecture/decisions-amendments-december.md#amendment-2026-12-12-catalog-policy-and-staged-qualification-92); [2026-12-11, D173](architecture/decisions-amendments-december.md#amendment-2026-12-11-project-owned-regional-word-catalog-and-qualification-92) | [`ProjectMatch.contextual` and `ResearchMatcher.find`](../benchmarks/word_catalog/project_catalog.py); [contextual and overlap tests](../benchmarks/word_catalog/test_project_catalog.py). Historical scoring tools were removed in the harness trim. | #95 matcher; #97 judge | Decided: profile classification determines contextual versus unconditional routing; unresolved contextual conflicts go to judgment; a contextual candidate alone is not a final censor decision. Current benign checks have zero unconditional hits, with contextual referrals reported separately; no judge outcomes are established. Reference behavior only: the implementation's particular conflict flag and candidate representation. |
+| Presets and scope | [2026-12-12, F1b and F3a](architecture/decisions-amendments-december.md#amendment-2026-12-12-catalog-policy-and-staged-qualification-92); [2026-12-11, WC-D06](architecture/decisions-amendments-december.md#amendment-2026-12-11-project-owned-regional-word-catalog-and-qualification-92) | [`effective_regions` and `ResearchMatcher`](../benchmarks/word_catalog/project_catalog.py); [regional and preference tests](../benchmarks/word_catalog/test_project_catalog.py). | #167 regional config; #95 matcher | Decided: selected regions contribute the union of their explicit memberships and core; an empty selection is core only; Strict membership is explicitly listed on each qualifying built-in profile, not inferred from severity; baseline may be individual-only; explicit enable activates all declared variants, preferring applicable profiles and using declared fallback profiles for otherwise inactive forms; explicit disable suppresses all forms; F1b leaves contextual judging and exclusions unchanged for explicitly enabled forms. Reference behavior only: explicit enable bypasses preset-membership filtering for every selected profile; region filtering is bypassed only on the fallback path when a variant has no applicable profile. Production fallback mechanics remain an open question below. |
 | Identity | [2026-12-12, D180/D181](architecture/decisions-amendments-december.md#amendment-2026-12-12-catalog-policy-and-staged-qualification-92); [2026-12-11, D180/D181](architecture/decisions-amendments-december.md#amendment-2026-12-11-project-owned-regional-word-catalog-and-qualification-92) | `project_catalog.py:load_project_catalog` enforces active/retired ID separation and computes SHA-256 over raw bytes; `test_project_catalog.py:test_duplicate_and_retired_id_refused`, `test_retired_variants_are_tombstoned_and_inactive`, `test_explicit_preferences_override_and_unknown_ids_inert`; `src/muteinous/core/filtering/catalog.py:Catalog` accepts catalog ID/version and explicit preset memberships; `src/muteinous/core/filtering/effective.py:resolve` applies preferences and fingerprints catalog ID/version plus effective IDs. | #100 catalog identity; #167 regional config; #95 matcher | Decided: stable opaque entry/variant IDs; retired IDs are not reused; unknown preferences are inert; a material entry-set or membership change requires a new version. The current v1 catalog contains 9 retired entry IDs and 42 retired variant IDs. Reference behavior only: its precise JSON schema, IDs, aliases and raw-byte hashing. Its SHA-256 is over the pinned LF JSON bytes and is not a production identity. |
 
 ### Evidence notes
@@ -37,10 +41,8 @@ the research implementation.
   calculates target spans from `target_token`. Separate targets survive even
   when evidence overlaps. Overlapping targets are marked conflicting only
   when both are contextual.
-- `project_score.py:evaluate` reports contextual and unconditional candidate
-  workload separately. The G3a count excludes contextual candidates except
-  substring traps; the legacy all-candidate metric remains a distinct report.
-  These candidate metrics do not turn contextual candidates into final
+- Historical scoring and holdout tools were removed in the v1 harness trim.
+  Their candidate metrics did not turn contextual candidates into final
   censor/keep decisions.
 - The accepted #94 `Catalog` currently models ID, version, preset IDs and
   entries with explicit membership. `EffectiveConfiguration.policy_fingerprint`
@@ -105,6 +107,8 @@ counts.
   member names and rejects a name containing the path fragment
   `/benchmarks/word_catalog/project_data/`. This check is path-based: it does
   not inspect file contents or other locations.
+- The exclusion comments still cite the superseded G1 rationale; the actual
+  exclusions remain in effect until the artifact work in #178 changes them.
 - `scripts/check_package.py:main` builds exactly one wheel and one sdist,
   verifies their version metadata and Apache-2.0 license metadata/files,
   invokes the catalog-exclusion check, then installs the wheel in an isolated
@@ -123,6 +127,13 @@ WC-D20 permits catalog text in a release with one short credit line in
 of the upstream licenses. G1 is not a publication blocker for this v1 scope.
 The catalog is version `1.0.0`. The package-checker facts above describe
 current implementation only, not a new release gate.
+
+The current catalog has 307 entries and is not qualified, included in the wheel
+or sdist, or wired into production. The retained benign checks found zero
+unconditional hits, with 13 contextual referrals in the synthetic set and 2 in
+the public-domain set. These are catalog regression results, not judge outcomes
+or downstream qualification. #92 catalog tracking is complete; [#178](https://github.com/heaje/muteinous/issues/178)
+owns production artifact inclusion, notices and artifact-level tests.
 
 Production configuration and matching are not authorized by this handoff.
 Proceed with catalog representation and configuration in #94/#167, matcher
