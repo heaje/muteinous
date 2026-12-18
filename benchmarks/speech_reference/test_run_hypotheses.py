@@ -6,14 +6,18 @@ import io
 import json
 import math
 import multiprocessing
+import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 import wave
 from argparse import Namespace
 from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
 import score
+import run_hypotheses
 from run_hypotheses import run
 from schema import load_manifest
 import record_lock
@@ -217,6 +221,8 @@ class RunHypothesesTests(unittest.TestCase):
             annotations=self.annotations,
             threads=1,
             workers=workers,
+            aligner_backend="wav2vec2",
+            nemo_dir=None,
         )
 
     def execute(self, args):
@@ -247,6 +253,81 @@ class RunHypothesesTests(unittest.TestCase):
         )
         self.assertNotIn("hello", stdout.getvalue())
         self.assertNotIn(str(self.root), stdout.getvalue())
+
+    def test_run_metadata_records_selected_aligner_backend_and_identity(self):
+        self.setup_manifest(["c0001"])
+        args = self.args()
+        args.aligner_backend = "nemo_int8"
+        self.execute(args)
+        metadata = json.loads((self.out / "run.json").read_text(encoding="utf-8"))
+        self.assertEqual(metadata["aligner_backend"], "nemo_int8")
+        self.assertEqual(metadata["model_identities"]["aligner"], {"model": "fake-aligner"})
+        self.assertEqual(
+            metadata["model_identities"]["recognizer"], {"model": "fake-recognizer"}
+        )
+
+    def test_reference_alignment_uses_selected_backend_normalization(self):
+        self.setup_manifest(["c0001"])
+        (self.annotations / "c0001.json").write_text(
+            json.dumps(self.annotation("c0001"))
+        )
+        args = self.args("reference-aligned")
+        args.aligner_backend = "nemo_int8"
+        with patch(
+            "muteinous.infrastructure.inference.nemo_ctc.normalize_word",
+            side_effect=lambda word: f"candidate:{word}",
+        ):
+            self.execute(args)
+        self.assertEqual(
+            self.pipeline.aligner.calls,
+            [("candidate:Hello,", "candidate:world!")],
+        )
+
+    def test_cli_aligner_selection_defaults_to_wav2vec_and_requires_candidate_dir(self):
+        base = [
+            "--models-root", str(self.root),
+            "--manifest", str(self.root / "manifest.json"),
+            "--clips-dir", str(self.clips),
+            "--out", str(self.out),
+            "--mode", "asr",
+        ]
+        with patch.object(sys, "argv", ["run_hypotheses.py", *base]):
+            self.assertEqual(run_hypotheses._arguments().aligner_backend, "wav2vec2")
+        with patch.object(
+            sys,
+            "argv",
+            ["run_hypotheses.py", *base, "--aligner-backend", "nemo_int8"],
+        ):
+            with self.assertRaises(SystemExit):
+                run_hypotheses._arguments()
+
+    def test_candidate_selection_composes_candidate_with_existing_recognizer_store(self):
+        args = Namespace(
+            models_root=self.root,
+            threads=1,
+            aligner_backend="nemo_int8",
+            nemo_dir=self.root / "nemo",
+        )
+        candidate = SimpleNamespace(
+            manifest=SimpleNamespace(model_id="research-nemo-int8")
+        )
+        backend, plan = object(), object()
+        installed = object()
+        with (
+            patch.object(run_hypotheses, "ModelStore", return_value=installed),
+            patch.object(run_hypotheses, "_nemo_backend", return_value=(backend, candidate)),
+            patch.object(run_hypotheses, "plan_speech_analysis", return_value=plan) as make_plan,
+            patch.object(
+                run_hypotheses, "build_speech_pipeline", return_value=self.pipeline
+            ) as build,
+        ):
+            result = run_hypotheses._build_selected_pipeline(args)
+        self.assertIs(result, self.pipeline)
+        self.assertIs(make_plan.call_args.kwargs["aligner_backend"], backend)
+        research_store = make_plan.call_args.args[0]
+        self.assertIs(research_store.installed, installed)
+        self.assertIs(research_store.candidate, candidate)
+        self.assertIs(build.call_args.kwargs["aligner_backend"], backend)
 
     def test_reference_alignment_filters_clips_and_preserves_mapping(self):
         ids = ["c0001", "c0002", "c0003"]
