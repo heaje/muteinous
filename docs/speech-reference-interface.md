@@ -6,9 +6,8 @@ production desktop application. The 2026-12-11 approval covers this design only;
 it was not implementation acceptance or held-out qualification. The maintainer
 subsequently accepted implementation head `74402c33`, merged in
 [PR #166](https://github.com/heaje/muteinous/pull/166). [#162](https://github.com/heaje/muteinous/issues/162)
-remains open pending disposition of a later Windows CI failure and confirmation
-of independent review scope. Interface acceptance is separate from speech
-qualification; held-out work also requires frozen criteria and separate authorization.
+closed 2026-12-18 after the Windows CI failure was addressed in [PR #181](https://github.com/heaje/muteinous/pull/181) and the maintainer accepted the independent-review coverage limit ([closure](https://github.com/heaje/muteinous/issues/162#issuecomment-7831163369)).
+Interface acceptance is separate from speech qualification; held-out work also requires frozen criteria and separate authorization.
 
 | Decision | Approved behavior |
 | --- | --- |
