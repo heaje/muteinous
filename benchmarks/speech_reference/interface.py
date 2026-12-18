@@ -228,6 +228,15 @@ class Handler(BaseHTTPRequestHandler):
     def do_HEAD(self) -> None:
         self.do_GET()
 
+    def discard_rejected_body(self) -> None:
+        """Consume only a small, explicitly declared request body."""
+        lengths = self.headers.get_all("Content-Length", [])
+        if len(lengths) != 1 or not re.fullmatch(r"[0-9]{1,7}", lengths[0]):
+            return
+        size = int(lengths[0])
+        if 0 < size <= MAX_BODY:
+            self.rfile.read(size)
+
     def do_GET(self) -> None:
         if not self.valid_host():
             self.json_response({"error": "Local origin required."}, 403)
@@ -279,6 +288,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         if not self.valid_host(write=True) or self.headers.get_content_type() != "application/json":
+            self.discard_rejected_body()
+            self.close_connection = True
             self.json_response({"error": "Local JSON request required."}, 403)
             return
         try:

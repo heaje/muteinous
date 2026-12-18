@@ -516,6 +516,15 @@ class PreviewOriginTests(unittest.TestCase):
                                        "openchamber-preview.localhost:49790",
                                        origin=server.origin, body=b"{}"), 200)
 
+    def test_refused_post_with_body_returns_403_without_mutation(self) -> None:
+        with self.serve(PREVIEW) as server:
+            host = "openchamber-preview.localhost:49790"
+            self.assertEqual(self.send(
+                server, "POST", self.item_path(), host,
+                origin="http://evil.localhost:49790", body=self.save_body(),
+            ), 403)
+            self.assertEqual(self.session.view(0)["status"], "not-started")
+
     def test_unapproved_host_origin_and_fetch_site_are_refused(self) -> None:
         host = "openchamber-preview.localhost:49790"
         cases = [
