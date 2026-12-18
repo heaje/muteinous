@@ -1,6 +1,6 @@
 # Human-reference speech qualification — Issue #104
 
-**Status: no thresholds frozen; pilot only (private, unpublished); no held-out data collected; the #162 interface was accepted in [PR #166](https://github.com/heaje/muteinous/pull/166), and #162 closed 2026-12-18 after CI remediation in [PR #181](https://github.com/heaje/muteinous/pull/181) and maintainer acceptance of the independent-review coverage limit ([closure](https://github.com/heaje/muteinous/issues/162#issuecomment-7831163369)). Acceptance is not qualification.**
+**Status: criteria freeze proposed below (effective only when this revision is merged); pilot only (private, unpublished); no held-out model output has been inspected. The #162 interface was accepted in [PR #166](https://github.com/heaje/muteinous/pull/166), and #162 closed 2026-12-18 after CI remediation in [PR #181](https://github.com/heaje/muteinous/pull/181) and maintainer acceptance of the independent-review coverage limit ([closure](https://github.com/heaje/muteinous/issues/162#issuecomment-7831163369)). Acceptance is not qualification.**
 
 ## Purpose and scope
 
@@ -34,9 +34,30 @@ Use multiple separately authorized games, with opaque roots representing games a
 
 Pilot and held-out sets must be disjoint by content hash and source path. The held-out set must never be inspected against model output before criteria are frozen.
 
-### Held-out design preferences (recorded preferences, not frozen criteria; 2026-12-11)
+### Held-out design preferences (recorded 2026-12-11)
 
 The maintainer's recorded preferences are about 60 English clips and about 140 clips total, with English clips selected by source root and a slice of non-speech and unsupported-language clips. Recognition and coverage gates should be expressed as “no worse than the current setup,” comparing today's pipeline with the NeMo candidate on the same held-out clips; the runner supports selecting the NeMo CTC INT8 candidate, but this support is unverified on real models. Listening should cover both model-recognized and reference-aligned modes. A sensitivity WER that includes English speech the gate skipped, returned silent, or failed was also recorded as a preference; the current scorer does not implement it, and its exact definition remains undecided. One judge is preferred; #162 requires seeded mixed ordering concealing model identity. This is not a fully blinded timing experiment; #120 reviewer confirmation remains outstanding. The cut-cleanliness bar and all numeric thresholds remain undecided. Any pipeline run on private audio requires explicit maintainer approval. Commit the criteria freeze before inspecting any held-out model output; pilot clips are not reused.
+
+## Criteria freeze (maintainer-approved plan, 2026-12-17)
+
+The maintainer approved this plan in chat on 2026-12-17. This freeze takes effect **only when this revision is merged**. No held-out model output has been inspected.
+
+- Use approximately 60 English clips and approximately 140 clips total, including non-speech/silence and unsupported-language examples. Include at least 3 separately authorized game roots and allocate clips across roots as evenly as availability permits. Stratify where available and report unrepresented strata; do not claim coverage for them.
+- Keep pilot and held-out sets disjoint by both content hash and source path; burned pilot clips are not reused.
+- Compare the current setup and candidate on the same held-out clips and annotations. Use the same Parakeet recognizer in both arms: this comparison changes alignment/listening only, not the recognizer. For recognition, report WER and exact-line rate; for coverage, report English recognition and assessment-kind coverage; and for listening, compare clean-cut rate in both model-recognized-transcript and reference-transcript-alignment modes. The candidate must be no worse on each gate. Report residual-word and neighbor-damage rates separately; they are not composite components.
+- Select listening targets with at least 3 letters in both modes, document exclusions, and retain the accepted seeded mixed-order, model-identity-concealed judging procedure. One annotator is used; results are not consensus and retain the single-annotator limitations above.
+- Keep source material, paths, annotations, transcripts, and per-clip outputs private. Publish aggregates only with maintainer approval. Each private-audio run still requires separate explicit approval; record model artifact file hashes manually for each run.
+- No composite score is used. This freeze does not authorize any run, held-out inspection, publication, or model adoption.
+
+### Details the maintainer should confirm before any held-out output is inspected
+
+These operational rules make the gates usable but were not part of the maintainer-approved plan:
+
+- **Ties and “no worse”:** equality passes. Compare point estimates on the same eligible clips: candidate WER must be less than or equal to current WER; candidate exact-line rate, coverage rates, and clean-cut rates must be greater than or equal to current rates. No significance or confidence-interval claim is made. Show denominators and existing `small_n` flags; flag small samples rather than treating them as evidence of equivalence.
+- **Sensitivity WER:** the exact metric is undecided and the scorer does not implement it. Proposed rule: include all complete English-speech clips; treat a skipped, silent, or failed ASR result as deletions of its certain reference tokens; retain the ordinary normalization and exclude uncertain words from the denominator as in headline WER. Confirm this definition or omit the metric.
+- **Uncertainty:** proposed rule is descriptive point estimates only, without inferential uncertainty estimates; report denominators, counts, and `small_n` flags. Confirm before scoring.
+- **Per-game quotas:** exact counts are undecided. Proposed rule is to distribute each sample as evenly as possible across the authorized roots, subject to clip availability, and report actual counts. If three roots or the approximate totals cannot be met, stop for maintainer direction rather than silently lowering the minimum.
+- **Small-n rate gates:** the point-estimate rule above applies even for small denominators; report the small-n flag and denominator, and do not describe a pass as evidence of equivalence. Confirm whether this is acceptable before held-out scoring.
 
 ## Annotation specification (historical v1 and approved v2)
 
