@@ -4,6 +4,8 @@
 
 Retained detailed research/evidence from the parent record. This relocation establishes no new qualification, adoption, execution or legal authorization. Read the parent record and current canonical decisions for the controlling requirements.
 
+**Superseded 2026-12-17:** Historical statements that legal review remains a prerequisite are not current gates. See the [per-artifact maintainer licensing amendment](architecture/decisions-amendments-december.md#amendment-2026-12-17-per-artifact-maintainer-licensing-decision); the maintainer makes and records the exact-artifact admission/distribution decision without waiving obligations or claiming legal clearance.
+
 ## 3. Candidates and provenance
 
 Sizes and SHA-256 values below distinguish locally verified downloaded bytes

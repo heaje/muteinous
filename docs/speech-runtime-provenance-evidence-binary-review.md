@@ -4,6 +4,8 @@
 
 Retained detailed research/evidence from the parent record. This relocation establishes no new qualification, adoption, execution or legal authorization. Read the parent record and current canonical decisions for the controlling requirements.
 
+**Superseded 2026-12-17:** Any historical “legal review” requirement below is not a separate/independent reviewer gate. See the [per-artifact maintainer licensing amendment](architecture/decisions-amendments-december.md#amendment-2026-12-17-per-artifact-maintainer-licensing-decision); the maintainer decides per-artifact admission/distribution and records facts, notices and accepted residual risk without waiving obligations or claiming clearance.
+
 ### Follow-up 2026-12-09: authorized static review of the 1.28.2 archive and sherpa binaries
 
 **Method and limits.** The worker-run static follow-up was reviewed by the coordinator. The maintainer authorized acquisition of the archive and two locked sherpa wheels only. Each file's size and SHA-256 was verified before extraction; extraction rejected absolute/drive/traversal paths and links (`tar filter="data"`). Nothing was executed, imported or loaded in this static follow-up. ASCII and UTF-16LE strings (minimum length 4) and PE import tables were parsed with standard-library Python. A string marker or source path specific to a library is evidence that code from it is compiled in; absence of a marker is **not** evidence of absence, since C libraries and header-only code can leave no path or RTTI strings. Microsoft `onnxruntime` 1.32.0 wheel binaries were not re-scanned. Downloaded files and scripts are not committed.

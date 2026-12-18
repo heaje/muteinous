@@ -2,6 +2,8 @@
 
 Initial repository inspection for [#62](https://github.com/heaje/muteinous/issues/62), based on main `794bcbec448ecb1d9b9e97a536273fcd38f4a560` (2026-11-28). This is an inventory and limited technical review, not legal clearance.
 
+**Status note (2026-12-17):** Historical references below to independent legal review or a legal-review gate are superseded: the maintainer decides admission/distribution per exact artifact and records license facts, notices and accepted residual risk under the [per-artifact licensing amendment](architecture/decisions-amendments-december.md#amendment-2026-12-17-per-artifact-maintainer-licensing-decision). The decision does not establish clearance or waive any license-imposed, provenance, authenticity or expected-hash obligation. Current ownership/status is in [#120](https://github.com/heaje/muteinous/issues/120), [#140](https://github.com/heaje/muteinous/issues/140), [#160](https://github.com/heaje/muteinous/issues/160) and [#161](https://github.com/heaje/muteinous/issues/161).
+
 ## Source provenance
 
 The GitHub main commit listing returned 38 commits, all attributed to `heaje`, with no Co-authored-by trailers in that listing. The repository previously had no root LICENSE or declared package license. The maintainer confirmed on 2026-11-28 that all repository material (source, documentation, tests and fixtures), including AI-assisted work produced under their direction, is their own work; there is no imported material, other contributions or third-party fixtures, and they have authority to license it all under Apache-2.0. NOTICE uses the collective attribution "The Muteinous Authors"; contributors retain their own copyright.

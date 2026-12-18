@@ -60,7 +60,8 @@ results for both aligners under a rule with a 150 ms head start (section 5I);
 neither result establishes equal timing accuracy.
 Attribution duties appear concrete: identify NVIDIA's original model, state
 that the conversion/quantization modified it, and carry the CC BY 4.0 license
-link/text as required after legal review.
+link/text as applicable. The maintainer records the per-artifact decision and
+applicable notices under the [2026-12-17 amendment](architecture/decisions-amendments-december.md#amendment-2026-12-17-per-artifact-maintainer-licensing-decision).
 
 The hand-marked sample in section 5H found NeMo INT8 raw ends much earlier than
 the baseline's on these acted voice lines; this difference was larger than in
@@ -77,8 +78,8 @@ similar outcomes do not establish equal timing accuracy; the rule was chosen
 from earlier data, and the listener, source, and sample are limited. The
 current research cap is 30 seconds because of full-attention memory growth.
 Project-owned feature extraction and tokenizer code need maintenance.
-Whisper-path results, GPU recognizer evidence, training-data licensing
-assessment, and independent legal review are still unavailable. Like the
+Whisper-path results, GPU recognizer evidence and training-data licensing
+assessment are unavailable. Like the
 baseline, CTC alignment alone assigns timings to supplied words on non-speech.
 
 Do not select MFA as the primary replacement: it misses invented names,
@@ -130,8 +131,11 @@ allows no hosted or self-converted model for now.
   in section 3. NeMo's conversion chain, hashes and attribution requirements
   are more concrete than baseline's undeclared converted artifact. MFA's
   package has unresolved bundled-content provenance/notices. Neither research
-  evidence nor a declared license is legal clearance; independent legal review
-  remains required.
+  evidence nor a declared license is legal clearance. Under the
+  [2026-12-17 amendment](architecture/decisions-amendments-december.md#amendment-2026-12-17-per-artifact-maintainer-licensing-decision),
+  the maintainer decides admission/distribution per exact artifact and records
+  license facts, notices and accepted residual risk; provenance, authenticity
+  and expected-hash verification remain required.
 - **Admission checks:** Synthetic known-transcript scoring favors NeMo coverage
   and speed over baseline, while the baseline has less early end bias in that
   isolated-word test. Hand-marked acted lines in section 5H show a larger
@@ -223,8 +227,10 @@ stated local workload; other platforms and hardware untested. The CPU-only
 aligner placement gate is satisfied by the maintainer's 2026-12-06 reading,
 not a waiver; the production construction check must reject non-CPU placement
 with `PlacementError` on AMD, Intel, and NVIDIA machines. No full-scan aligner
-timing was measured. MFA history dependence is unexplained. Legal review,
-training-data rights/attribution and required notices remain open. NeMo end
+timing was measured. MFA history dependence is unexplained. Training-data
+license facts, attribution and required notices remain open for the
+maintainer's per-artifact decision under the
+[2026-12-17 amendment](architecture/decisions-amendments-december.md#amendment-2026-12-17-per-artifact-maintainer-licensing-decision). NeMo end
 time policy, long-clip handling, production placement-test coverage,
 recognizer vendor qualification under #78, other-OS qualification, and
 whether the hand marks and listening satisfy human-reference qualification
@@ -252,8 +258,10 @@ Historical proposed questions at the time of the study (superseded where answere
 
 1. Decide whether to accept the adapter's end-time clamp as a documented
    boundary rule or replace it with D68-strict rejection.
-2. Decide notice carriage (installer/UI attribution) and complete independent
-   legal review; approve any product acquisition/distribution of artifacts.
+2. Decide notice carriage (installer/UI attribution) and approve any product
+   acquisition/distribution of artifacts. **Superseded 2026-12-17:** separate
+   independent legal review is not required; see the
+   [per-artifact maintainer licensing amendment](architecture/decisions-amendments-december.md#amendment-2026-12-17-per-artifact-maintainer-licensing-decision).
 3. Give the explicit go-ahead to begin implementation and a separate go-ahead
    for acquisition of `whisper.cpp` and its 574 MB model.
 4. Decide whether the hand marks and listening satisfy the required
@@ -267,12 +275,12 @@ Historical proposed questions at the time of the study (superseded where answere
    at the next word start becomes a muting design decision. Maintainer approval
    and a decision-log entry are required for that design decision.
 
-### Current remaining gates
+### Current remaining gates (status 2026-12-17; live status: [#120](https://github.com/heaje/muteinous/issues/120))
 
 - NeMo INT8 remains a candidate; wav2vec2 remains the production baseline. Strict D68 validation rejects out-of-range timing; arbitrary end-time clamping is not approved. FP32 is a separately qualified and approved alternative, not automatic fallback.
 - Complete #104 with authorized held-out human-reference transcripts and timing/boundaries under 120-D03 C. Existing marks and listening do not satisfy that gate. [PR #136](https://github.com/heaje/muteinous/pull/136) merged the [protocol](speech-qualification-protocol.md) and offline tools; the human-task interface was accepted in [PR #166](https://github.com/heaje/muteinous/pull/166), and #162 closed 2026-12-18 after CI remediation in [PR #181](https://github.com/heaje/muteinous/pull/181) and maintainer acceptance of the independent-review coverage limit ([closure](https://github.com/heaje/muteinous/issues/162#issuecomment-7831163369)). This does not qualify speech or authorize held-out work. The maintainer confirmed listening cut usability in place of hand-placed boundaries for #104; it does not establish millisecond accuracy, and [#120 reviewer confirmation](https://github.com/heaje/muteinous/issues/120#issuecomment-7625978571) is outstanding. Verify NeMo runner support and freeze criteria before held-out output inspection. The single-annotator, unblinded pilot remains provisional after the fade fix; no retest was chosen.
 - Qualify overlapping windows, timing geometry, bounded memory, deterministic sequential/concurrent CPU execution, supported OS/hardware and CPU provider placement/refusal safeguards. No GPU path, vendor gate, Whisper, Vulkan or WebGPU acquisition/integration remains required.
-- Complete applicable artifact provenance, notices and independent legal review; obtain separate research/verification readiness and explicit implementation authorization, then separate admission, acquisition and activation approval. #125 is completed without runtime consolidation; #110 remains separate.
+- Complete applicable artifact provenance and notices and obtain separate research/verification readiness and explicit implementation authorization, then separate admission, acquisition and activation approval. The maintainer makes and records the per-artifact licensing decision under the [2026-12-17 amendment](architecture/decisions-amendments-december.md#amendment-2026-12-17-per-artifact-maintainer-licensing-decision); separate independent legal review is not required. #125 completed without runtime consolidation; #110 remains separate.
 - #124 owns bounded censorship-boundary research, not a replacement for alignment accuracy or approval of a production edit policy. Preserve material adverse findings and coordinate #99/#108.
 
 ## 8. Reproduction

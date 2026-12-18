@@ -4,6 +4,8 @@
 
 Retained detailed research/evidence from the parent record. This relocation establishes no new qualification, adoption, execution or legal authorization. Read the parent record and current canonical decisions for the controlling requirements.
 
+**Superseded 2026-12-17:** Historical “for legal review” statements below do not require independent legal review. The maintainer decides per-artifact admission/distribution and records the license facts, notices and accepted residual risk under the [per-artifact licensing amendment](architecture/decisions-amendments-december.md#amendment-2026-12-17-per-artifact-maintainer-licensing-decision). Applicable license obligations and technical artifact evidence remain.
+
 ## Freezer comparison (task 2)
 
 | Criterion | PyInstaller | Nuitka | cx_Freeze | Briefcase |
