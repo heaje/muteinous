@@ -53,7 +53,64 @@ The maintainer accepted PR #166 interface head `74402c33a4a7a96b9752f0762634274d
 
 | Tracking | Outstanding scope / resumption |
 | --- | --- |
-| [#159](https://github.com/heaje/muteinous/issues/159) | Real speech restart/reuse: [#103 closure](https://github.com/heaje/muteinous/issues/103#issuecomment-7575986038) transferred this check; #105 closed without it. PR #85 provides synthetic persistence evidence and PR #135 real scan-only evidence. Pending: separately authorized real installation and current CPU runtime; independent processes, signature/source validity, observed reuse without inference, aggregate-only evidence and independent acceptance. Separate from #104/PR #136 and #140; maintainer/coordinator owns scheduling. |
+| [#159](https://github.com/heaje/muteinous/issues/159) | Real speech restart/reuse: [#103 closure](https://github.com/heaje/muteinous/issues/103#issuecomment-7575986038) transferred this check; #105 closed without it. PR #85 provides synthetic persistence evidence and PR #135 real scan-only evidence. A bounded real run is recorded below; independent acceptance and any residual obligations remain live in #159. Separate from #104/PR #136 and #140. |
+
+**2026-12-18 bounded real speech restart/reuse experiment:** A research-only
+harness is retained in [`benchmarks/speech_restart/`](../benchmarks/speech_restart/README.md).
+It follows the PR #135 process-separated scan harness pattern and uses the
+video-game plugin's WAV scan job plus the existing installation persistence
+composition. The tested harness commit (the run's repository SHA) was
+`4a85f8b2ef3b6c55256fd37b7b054a9ad1288511`. Ten shortest fully-decodable WAVs
+in voice-like directories were selected from one installation, identified only
+as “Installation A.” All three separate processes scanned 10/10 candidates
+with zero failures, each produced 10 recognized clips containing 10 recognized
+words, and used scan configuration `{"formats":["wav"],"schema":1}`. The
+recognizer/aligner signature SHA-256 was
+`9c8e6a62c859b3060792055f86349a70dec4813a2b008c3405b6cbaae51122de`.
+
+The baseline ModelStore verified all six files:
+
+| Model identity | Runtime | File SHA-256 |
+| --- | --- | --- |
+| Parakeet TDT 0.6B v2 int8 recognizer | sherpa-onnx 2.0.3 | `encoder.int8.onnx`: `92a10bd9c23936ea0566c29f963bc57c2a5df4261b6a8921c39abea66557ca8b` |
+| same | same | `decoder.int8.onnx`: `4d097bae3bac5c96018d5293ba39f1b657296102b142affda40378f38b020f41` |
+| same | same | `joiner.int8.onnx`: `77a29f3e5ac7d37074e0af465391b80f314015d5b97f0f90c6c7767f1d56f428` |
+| same | same | `tokens.txt`: `ec182b70dd42113aff6c5372c75cac58c952443eb22322f57bbd7f53977d497d` |
+| wav2vec2-base-960h ONNX int8 aligner | ONNX Runtime 1.32.0 | `model.onnx`: `00b7cc69516c1ab63c429e63a2b543e4d42bb77441ec5b98ee935de175b00de1` |
+| same | same | `vocab.json`: `4178db26b3c7570f6a47f14ac6a1c7b32950b8c2800fb097287e53776934f1c5` |
+
+Run environment and execution settings were Python 3.14.10, NumPy 2.5.5,
+Windows 11 (OS version `10.0.26300`), 24 logical / 12 physical CPUs, and RAM
+class up to 32 GiB. The run used 10 workers and one thread per worker.
+
+| Phase | Recognized clips / words | Recognizer calls | Aligner calls | Source fingerprints |
+| --- | ---: | ---: | ---: | --- |
+| A — publish | 10 / 10 | 10 | 10 | 10 |
+| B — restart/reuse | 10 / 10 | 0 | 0 | 10 |
+| C — independent fresh store and analysis | 10 / 10 | 10 | 10 | 10 |
+
+All three phases required nonempty valid recognized results. Within each phase,
+the complete speech source-fingerprint mapping equaled both the current scan
+mapping and its persisted/reopened scan mapping; the complete mappings also
+matched across A, B, and C (10 entries in each). These full mappings are folded
+into the phase result digest; raw keys and values are not retained in this
+repository. Thus persisted reuse produced no inference calls, and the reopened
+results matched both the published phase and an independent fresh analysis.
+The harness bounds each phase to 180 seconds for this run (20 minutes maximum
+by default), closes child stdin, redirects output to private log files, marks
+progress, and kills a timed-out Windows process tree. The earlier attempt's
+captured Phase C failure was a missing fresh-store directory before
+`ResultStore` initialization. The original seven-hour idle wait itself cannot
+be conclusively attributed: no live process trace or log survived its forced
+termination. There is no evidence to identify a pipe or lock as its cause.
+No title, source path, clip ID, transcript, or raw result is retained in this
+repository.
+
+The independent analysis comparison establishes persisted-result equality only;
+it is not timing or recognition-accuracy evidence. This experiment does not
+establish atomic source snapshots, power-loss durability, broad game coverage,
+or human-reference qualification. Independent acceptance and any residual
+obligations remain in live [#159](https://github.com/heaje/muteinous/issues/159).
 
 #### issue 105
 
