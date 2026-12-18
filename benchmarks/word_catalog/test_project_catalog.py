@@ -29,7 +29,7 @@ BATCH5_FORMS = {
     "e0316": ("za", ("hotnot", "hotnots")),
 }
 
-DATA = Path(__file__).with_name("project_data") / "catalog.json"
+DATA = Path(__file__).parents[2] / "src/muteinous/core/filtering/data/word_catalog/catalog.json"
 EDITORIAL_DOMAINS = {
     "cambridge.org", "collinsdictionary.com", "merriam-webster.com", "oed.com",
     "oxfordlearnersdictionaries.com", "dictionary.com", "ahdictionary.com",

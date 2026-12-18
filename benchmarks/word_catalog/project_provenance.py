@@ -9,8 +9,10 @@ from typing import Any
 
 from project_catalog import ProjectCatalog
 
-PROVENANCE = Path(__file__).with_name("project_data") / "provenance.json"
-NOTICE = Path(__file__).with_name("project_data") / "monkeyplug-BSD-3-Clause.txt"
+PROJECT_DATA = Path(__file__).with_name("project_data")
+CATALOG_DATA = Path(__file__).parents[2] / "src/muteinous/core/filtering/data/word_catalog"
+PROVENANCE = PROJECT_DATA / "provenance.json"
+NOTICE = CATALOG_DATA / "monkeyplug-BSD-3-Clause.txt"
 RIGHTS = frozenset({
     "reference-only-no-import", "original-provisional-classification",
     "upstream-provenance-unresolved",
