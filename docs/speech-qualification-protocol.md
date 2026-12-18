@@ -1,6 +1,6 @@
 # Human-reference speech qualification — Issue #104
 
-**Status: criteria freeze recorded below (effective on merge of this revision); pilot only (private, unpublished); no held-out model output has been inspected. The #162 interface was accepted in [PR #166](https://github.com/heaje/muteinous/pull/166), and #162 closed 2026-12-18 after CI remediation in [PR #181](https://github.com/heaje/muteinous/pull/181) and maintainer acceptance of the independent-review coverage limit ([closure](https://github.com/heaje/muteinous/issues/162#issuecomment-7831163369)). Acceptance is not qualification.**
+**Status: criteria freeze recorded below; see [#104](https://github.com/heaje/muteinous/issues/104) for live qualification status. As of 2026-12-17, no held-out model output had been inspected; later status lives in #104 and the evidence record. The #162 interface was accepted in [PR #166](https://github.com/heaje/muteinous/pull/166), and #162 closed 2026-12-18 after CI remediation in [PR #181](https://github.com/heaje/muteinous/pull/181) and maintainer acceptance of the independent-review coverage limit ([closure](https://github.com/heaje/muteinous/issues/162#issuecomment-7831163369)). Acceptance is not qualification.**
 
 ## Purpose and scope
 
@@ -10,7 +10,7 @@ SAPI/synthetic fixtures from [`scripts/qualify_speech.py`](../scripts/qualify_sp
 
 ## Corpus and authorization
 
-The primary corpus may use privately recorded voice lines from any currently installed titles the maintainer authorizes. Record privately; never name titles publicly. No audio downloads or external data access are authorized by this protocol.
+The maintainer's 2026-12-17 standing authorization covers local qualification runs using privately recorded voice lines from installed games. Record privately; never name titles publicly. No audio downloads or external data access are authorized by this protocol.
 
 An optional open-corpus candidate is AlignBench from the [FuseAlign preprint](https://arxiv.org/abs/2609.33650), described in the paper as CC BY 4.0 and using audio from People's Speech, VoxPopuli, and AMI. The paper's Appendix E.1 lists 73 clips (0.83 h, median 53 s) from People's Speech (CC BY only), VoxPopuli (CC0), and AMI (CC BY 4.0); the audio is not relicensed. The paper says “We will release,” but no actual release was found, so availability and terms remain unverified; it must not be used until verified and authorized. TED-LIUM 3 is rejected (CC BY-NC-ND; segment-level only). LibriSpeech and MLS are recognition-only and do not supply the required word-boundary reference.
 
@@ -30,17 +30,17 @@ Use seeded stratified sampling across:
 | Non-speech/silence | Vocal and non-vocal non-speech, plus silence |
 | Over 120 seconds | Not assessed; retain as an explicit coverage category, not a scored recognizer sample |
 
-Use multiple separately authorized games, with opaque roots representing games and balanced root allocation where possible. Assess game-level representation and folder/duration coverage privately; consider varied characters, pitch, accents, delivery, recording/compression, background sounds, and target word length/position. No quotas or numerical thresholds are set here. The sampler stratifies by root, folder and duration, so content strata require annotation and private coverage review; it cannot guarantee their coverage. Check coverage per stratum after annotation; meeting a minimum may require targeted resampling or a schema extension, and must be resolved before the held-out set.
+Use multiple authorized games, with opaque roots representing games and balanced root allocation where possible. Assess game-level representation and folder/duration coverage privately; consider varied characters, pitch, accents, delivery, recording/compression, background sounds, and target word length/position. The sampler has no quotas of its own; clip allocation and numerical gates are specified in the criteria freeze below. The sampler stratifies by root, folder and duration, so content strata require annotation and private coverage review; it cannot guarantee their coverage. Check coverage per stratum after annotation; meeting a minimum may require targeted resampling or a schema extension, and must be resolved before the held-out set.
 
 Pilot and held-out sets must be disjoint by content hash and source path. The held-out set must never be inspected against model output before criteria are frozen.
 
 ### Held-out design preferences (recorded 2026-12-11)
 
-The maintainer's recorded preferences are about 60 English clips and about 140 clips total, with English clips selected by source root and a slice of non-speech and unsupported-language clips. Recognition and coverage gates should be expressed as “no worse than the current setup,” comparing today's pipeline with the candidate on the same held-out clips; the runner supports selecting the NeMo CTC INT8 candidate, but this support is unverified on real models. Listening should cover both model-recognized and reference-aligned modes. A sensitivity WER including English speech the gate skipped, returned silent, or failed was also recorded as a preference; its frozen definition is below. One judge is preferred; #162 requires seeded mixed ordering concealing model identity. This is not a fully blinded timing experiment; #120 reviewer confirmation remains outstanding. The frozen comparative gates and metric rules are in the [criteria freeze](#criteria-freeze-maintainer-approved-plan-2026-12-17). The maintainer's 2026-12-17 standing authorization covers qualification runs using audio from installed games; publication still requires separate approval. Pilot clips are not reused.
+The maintainer's recorded preferences are about 60 English clips and about 140 clips total, with English clips selected by source root and a slice of non-speech and unsupported-language clips. Recognition and coverage gates should be expressed as “no worse than the current setup,” comparing today's pipeline with the candidate on the same held-out clips; the runner supports selecting the NeMo CTC INT8 candidate, but as of 2026-12-17 this support was unverified on real models. Listening should cover both model-recognized and reference-aligned modes. A sensitivity WER including English speech the gate skipped, returned silent, or failed was also recorded as a preference; its frozen definition is below. One judge is preferred; #162 requires seeded mixed ordering concealing model identity. This is not a fully blinded timing experiment; #120 reviewer confirmation was outstanding as of 2026-12-17. The frozen comparative gates and metric rules are in the [criteria freeze](#criteria-freeze-maintainer-approved-plan-2026-12-17). The maintainer's 2026-12-17 standing authorization covers qualification runs using audio from installed games; publication still requires separate approval. Pilot clips are not reused.
 
 ## Criteria freeze (maintainer-approved plan, 2026-12-17)
 
-The maintainer approved this plan in chat on 2026-12-17. This freeze takes effect **only when this revision is merged**. No held-out model output has been inspected.
+The maintainer approved this plan in chat on 2026-12-17. This freeze is in effect from the revision that introduced this section; amend it only through a dated, reviewed change. As of 2026-12-17, no held-out model output had been inspected; later status lives in [#104](https://github.com/heaje/muteinous/issues/104) and the [evidence record](verification-evidence.md#issue-104).
 
 - Use approximately 60 English clips and approximately 140 clips total, including non-speech/silence and unsupported-language examples. Use all eligible separately authorized game roots available, with a minimum of 3; distribute clips across roots as evenly as possible. If fewer than 3 eligible roots are available, stop and ask the maintainer. Stratify where available and report unrepresented strata; do not claim coverage for them.
 - Keep pilot and held-out sets disjoint by both content hash and source path; burned pilot clips are not reused.
@@ -97,27 +97,26 @@ Only complete annotations are scored. Times are clip-relative seconds. A manifes
 
 ### Annotator limitation
 
-There is no second annotator and no retest: the maintainer chose neither in 2026-12. Annotator noise is therefore unmeasured. Optional manually entered timing results are provisional differences from one annotator's marks, not human consensus. Listening judgments are also from one annotator. No numeric timing acceptance threshold is justified. On 2026-12-11, the maintainer confirmed that listening judgments replace hand-placed boundaries for #104; #120 reviewer confirmation remains outstanding. The single-annotator caveat still applies.
+The maintainer chose neither a second annotator nor a retest in 2026-12. Annotator noise is therefore unmeasured. Optional manually entered timing results are provisional differences from one annotator's marks, not human consensus. Listening judgments are also from one annotator. No numeric timing acceptance threshold is justified. On 2026-12-11, the maintainer confirmed that listening judgments replace hand-placed boundaries for #104; #120 reviewer confirmation was outstanding as of 2026-12-17. The single-annotator caveat still applies.
 
 ## Phases and evidence
 
 1. **Pilot:** the sampler, runner, scorer, and listening-cut preparation/summary tools were used on private pilot data; aggregates remain unpublished. Local pages used for the pilot are not part of this repository. An inverted pre-cut fade in generated pilot cuts could produce clicks and potentially affect judgments; the defect is fixed, but impact on existing judgments is unknown, so they remain provisional. This does not establish validation on real audio or significance, and does not select a retest. `--head-ms` and `--tail-ms` are plain parameters (default 0), not recommendations; #124 owns margin choices. Pilot data is burned and not reused for held-out scoring.
-2. **Criteria freeze:** date and commit a revision of this document, including numeric gates, before inspecting held-out model output.
-3. **Held-out scoring and listening:** score once against the frozen criteria. After separately authorized pipeline runs, use the implemented prepare and summarize tools with the accepted local judging interface on chosen English targets for both model-recognized transcripts and reference-transcript alignment. Record privately the exact protocol revision, model artifact file hashes (recorded manually by the maintainer because `run.json` omits artifact file hashes), preparation identity (`numpy-kaiser-polyphase v2`), device, worker/thread settings, and configured cut margins. `run.json` records the dataset fingerprint and hypothesis-file hash. Paired selection is restricted to clips where all compared runs produced the same normalized full word sequence; this conditions the sample and paired results do not represent the unrestricted clip population.
+2. **Criteria freeze:** the dated criteria freeze is recorded above; amend it only by a dated, reviewed change before inspecting held-out model output.
+3. **Held-out scoring and listening:** score once against the frozen criteria. Use the maintainer's 2026-12-17 standing authorization for local qualification runs on installed-game audio. Use the implemented prepare and summarize tools with the accepted local judging interface on chosen English targets for both model-recognized transcripts and reference-transcript alignment. Record privately the exact protocol revision, model artifact file hashes (recorded manually by the maintainer because `run.json` omits artifact file hashes), preparation identity (`numpy-kaiser-polyphase v2`), device, worker/thread settings, and configured cut margins. `run.json` records the dataset fingerprint and hypothesis-file hash. Paired selection is restricted to clips where all compared runs produced the same normalized full word sequence; this conditions the sample and paired results do not represent the unrestricted clip population.
 4. **Publication:** publish aggregates only after maintainer approval. Describe failure examples by category only; do not publish transcripts, clip IDs, or paths.
 
 ## Metrics and decision rules
 
 Report dimensions separately; never combine them into a composite.
 
-Recognition metrics (WER, exact-line rate, and fully-missed English lines) and
+Recognition metrics (headline and sensitivity WER, exact-line rate, and fully-missed English lines) and
 ASR timing include only complete annotations for English speech clips whose
 ASR-mode hypothesis is assessed `speech-recognized` or
 `no-speech-recognized`. Thus headline WER excludes English speech the gate
-skipped, returned silent, or failed (as documented). A sensitivity WER for
-these clips is a recorded preference, but the current scorer does not implement
-it and its exact definition remains undecided. Reference-aligned hypotheses
-contribute to timing only.
+skipped, returned silent, or failed (as documented). The criteria freeze defines
+sensitivity WER for these clips; as of 2026-12-17 the scorer did not implement
+that metric. Reference-aligned hypotheses contribute to timing only.
 `recognition_excluded` counts only complete English-speech clips in ASR mode
 that produced no recognition result; these are never silently counted as
 deletions. Non-speech, unsupported-language, and reference-aligned outcomes
@@ -166,11 +165,11 @@ extension may be needed before selecting/finalizing the held-out set.
 | Coverage | Counts per assessment kind, including `not-assessed`, `failed`, and `bounded_output`; report unaligned hypothesis-word share separately for each timing mode. |
 | Resources | RTF by duration bucket and overall peak working set from `run.json` only; per-clip memory is not recorded. Also report production-default workers and audio limit from the [speech guide](speech-recognition.md#scheduled-speech-analysis-job), and thread/worker determinism. |
 
-Recognition, coverage, non-speech, unsupported-language, and listening cut-usability criteria are numeric gates to set after the pilot and freeze before held-out scoring (each: **TBD at freeze**). Optional manual word-time metrics are report-only and provisional. A failed gate is a valid outcome, not grounds to tune on the held-out set.
+Recognition, coverage, non-speech, unsupported-language, and listening cut-usability results remain separate dimensions; the comparative recognition, coverage, and listening gates are defined in the criteria freeze above. Optional manual word-time metrics are report-only and provisional. A failed gate is a valid outcome, not grounds to tune on the held-out set.
 
 ### Deviation from issue wording
 
-Issue #104 calls for human-reference transcripts and timing/boundary evaluation. 120-D03 C requires completing #104 before NeMo adoption; it does not itself specify hand-placed boundaries. On 2026-12-11, the maintainer confirmed that listening judgments replace hand-placed boundaries for #104; #120 reviewer confirmation remains outstanding. The single-annotator caveat still applies.
+Issue #104 calls for human-reference transcripts and timing/boundary evaluation. 120-D03 C requires completing #104 before NeMo adoption; it does not itself specify hand-placed boundaries. On 2026-12-11, the maintainer confirmed that listening judgments replace hand-placed boundaries for #104; #120 reviewer confirmation was outstanding as of 2026-12-17. The single-annotator caveat still applies.
 
 The listening stage overlaps the #124 listening protocol but does not set margins, caps, or edit policy; #124 owns those.
 
@@ -178,7 +177,7 @@ The listening stage overlaps the #124 listening protocol but does not set margin
 
 All audio, source paths, manifests, annotations, transcripts, and per-clip outputs remain private and outside the repository. Retain only approved aggregates, with no transcripts, clip IDs, or paths.
 
-The sampler, runner, scorer, and listening-cut preparation/summary tools are implemented under [`benchmarks/speech_reference/`](../benchmarks/speech_reference/README.md); see the harness instructions for their workflow. The local interface was accepted and merged in [PR #166](https://github.com/heaje/muteinous/pull/166); #162 closed 2026-12-18 after its CI failure was addressed in [PR #181](https://github.com/heaje/muteinous/pull/181) and the maintainer accepted the independent-review coverage limit ([closure](https://github.com/heaje/muteinous/issues/162#issuecomment-7831163369)). No held-out qualification is claimed. The pilot used throwaway local pages, not part of this repository. A fixed inverted pre-cut fade defect could have affected pilot listening judgments; impact on existing judgments is unknown, and they remain provisional. No held-out qualification or real-audio validation is claimed.
+The sampler, runner, scorer, and listening-cut preparation/summary tools are implemented under [`benchmarks/speech_reference/`](../benchmarks/speech_reference/README.md); see the harness instructions for their workflow. The local interface was accepted and merged in [PR #166](https://github.com/heaje/muteinous/pull/166); #162 closed 2026-12-18 after its CI failure was addressed in [PR #181](https://github.com/heaje/muteinous/pull/181) and the maintainer accepted the independent-review coverage limit ([closure](https://github.com/heaje/muteinous/issues/162#issuecomment-7831163369)). This protocol does not itself establish held-out qualification; see [#104](https://github.com/heaje/muteinous/issues/104) and the evidence record for qualification status. The pilot used throwaway local pages, not part of this repository. A fixed inverted pre-cut fade defect could have affected pilot listening judgments; impact on existing judgments is unknown, and they remain provisional. This protocol does not establish held-out qualification or real-audio validation.
 
 | Tool | Responsibility |
 | --- | --- |
@@ -190,11 +189,11 @@ The sampler, runner, scorer, and listening-cut preparation/summary tools are imp
 
 ## Open items for maintainer
 
-- #162 interface acceptance and independent verification remain separate from held-out qualification. No held-out qualification has occurred; thresholds remain undecided.
-- Confirm with #120 reviewers that replacing hand-placed boundaries with listening cut-usability judgments is acceptable for #104; the maintainer confirmed this approach on 2026-12-11.
-- Existing listening judgments are provisional after the fade fix; impact is unknown. No retest was chosen; any reconsideration, further real-audio validation, and target selection require separate decisions; agree configured margins with #124 (parameters, not recommendations). Thresholds remain TBD.
+- #162 interface acceptance and independent verification remain separate from held-out qualification. As of 2026-12-17, no held-out model output had been inspected; qualification status is tracked in #104 and the evidence record.
+- #120 reviewer confirmation that replacing hand-placed boundaries with listening cut-usability judgments is acceptable for #104 was outstanding as of 2026-12-17; the maintainer confirmed this approach on 2026-12-11.
+- Existing listening judgments remain provisional because of the fade fix; its impact is unknown. No retest was chosen as of 2026-12-17; any reconsideration, further real-audio validation, and target selection require separate decisions; agree configured margins with #124 (parameters, not recommendations).
 - Verify AlignBench release and exact terms before any use.
 - Confirm the privately authorized installed-title list.
-- NeMo CTC INT8 runner selection is implemented but unverified on real models; finalize and commit the criteria freeze before inspecting held-out model output.
-- Native Linux/macOS inference and other hardware remain unverified.
+- As of 2026-12-17, NeMo CTC INT8 runner selection was implemented but unverified on real models. Criteria are frozen in the dated section above; current qualification and held-out inspection status is tracked in #104 and the evidence record.
+- Native Linux/macOS inference and other hardware were unverified as of 2026-12-17; see #104 for live verification status.
 - Silero is not covered.
