@@ -2,7 +2,7 @@
 
 [Quality status](word-catalog-qualification.md) · [Requirements](word-catalog-requirements.md) · [Reference harness](../benchmarks/word_catalog/README.md) · [Historical results](word-catalog-results.md)
 
-The project-owned catalog is `benchmarks/word_catalog/project_data/catalog.json`, version `1.0.0`. It is v1, expected to improve, not qualified. It retains the US, Canada, UK/Ireland, Australia/New Zealand and South Africa regions and all Hushpatch-derived entries.
+The project-owned catalog is `benchmarks/word_catalog/project_data/catalog.json`, version `1.0.0`. It is v1, expected to improve, not qualified. It retains the US, Canada, UK/Ireland, Australia/New Zealand and South Africa regions and all Hushpatch-derived entries. The catalog tracking work in #92 is complete under the [2026-12-17 clarification](architecture/decisions-amendments-december.md#amendment-2026-12-17-clarify-catalog-v1-benign-set-gate-and-tracking-status-92); completion is not qualification or production adoption.
 
 Current identity: SHA-256 `ab77bf5b9d68ff4b025371a153b2f4dd74d2261b486f951429106d0cd93af25c`; Git blob `277ed5c33f1008c06aa7361347f2379093b9eb6f`. The catalog has 307 entries, 1,169 forms and 1,226 profiles; preset entry counts are Light 183, Moderate 273 and Strict 307. Regional entry counts are US 7, Canada 8, UK/Ireland 49, AU/NZ 18 and South Africa 20.
 
@@ -14,7 +14,7 @@ Current identity: SHA-256 `ab77bf5b9d68ff4b025371a153b2f4dd74d2261b486f951429106
 
 ## Current v1 bar
 
-WC-D20 governs: maintainer spot-check of representative preset assignments and regional terms; separate-agent review first; passing catalog validity/regression tests; and no false positives in the retained synthetic and public-domain benign sets. Report and track recall without a minimum. The old formal-run, holdout, freeze/replay, candidate-comparison and reviewer-sample machinery is retired. Historical measurements and decisions are retained in [the results report](word-catalog-results.md) and Git history.
+WC-D20 governs: maintainer spot-check of representative preset assignments and regional terms; separate-agent review first; passing catalog validity/regression tests; and zero unconditional benign hits in each retained synthetic and public-domain benign set. Contextual referrals may occur and are reported separately; the current counts are 13 synthetic and 2 public-domain. Judge outcomes are not established. Report and track recall without a minimum. The old formal-run, holdout, freeze/replay, candidate-comparison and reviewer-sample machinery is retired. Historical measurements and decisions are retained in [the results report](word-catalog-results.md) and Git history. PR #177 succeeded after a timing failure; the timing failure is retained as execution history, not treated as a v1 gate failure.
 
 ## Kept data and code
 

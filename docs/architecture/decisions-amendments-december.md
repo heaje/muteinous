@@ -1,4 +1,4 @@
-# December 5–11 amendments
+# December amendments
 
 [Decision index](decisions.md) · [Coverage index](decision-coverage.md)
 
@@ -177,6 +177,8 @@ See the [limited-evidence proposal](../word-catalog-limited-evidence-decision-pr
 
 ## Amendment 2026-12-16: ship catalog v1 scope (WC-D20)
 
+> **Current interpretation (2026-12-17):** The [clarification](#amendment-2026-12-17-clarify-catalog-v1-benign-set-gate-and-tracking-status-92) specifies zero unconditional benign hits per retained set, with contextual referrals reported separately, and records #92's completed tracking status. The pre-shipment review and spot-check requirements remain.
+
 **Status: Decided by the maintainer for #92.** This amendment supersedes only process and release-gate requirements in WC-D08–D14, WC-D16, the formal TEST and holdout/role-independence rules, and the release-blocking portions of WC-D19. It leaves all catalog-content and model decisions in force, including WC-D15's exclusion of “heavenly.” The amendment controls over the 2026-12-11, 2026-12-12 and 2026-12-15 catalog process and gate text where they conflict.
 
 - **V1 content.** Ship all five approved regions (US, Canada, UK/Ireland, AU/NZ and South Africa). Keep every Hushpatch-derived entry, including entries overlapping monkeyplug, cleanvid and montag. The catalog is version `1.0.0` (`v1, expected to improve`; formerly named `0.8.0-draft`).
@@ -187,3 +189,14 @@ See the [limited-evidence proposal](../word-catalog-limited-evidence-decision-pr
 **Decision-ID reconciliation.** The 2026-12-11 text groups WC-D13 and WC-D14 with the qualification gates, so their gate portions are superseded as well as WC-D09–D12 and WC-D16. WC-D08's required multi-cycle review process is superseded only to the extent it conflicts with the simpler review bar above. WC-D15's “heavenly” content exclusion is expressly retained. No content rules in WC-D01–D07 or WC-D17–D18 are changed.
 
 See [qualification status](../word-catalog-qualification.md), [historical limited-evidence proposal](../word-catalog-limited-evidence-decision-proposal.md), and [coverage](decision-coverage-filtering.md).
+
+## Amendment 2026-12-17: clarify catalog v1 benign-set gate and tracking status (#92)
+
+**Status: Maintainer clarification for #92.** Clarifies WC-D20's v1 benign-set gate and records the current bounded evidence and disposition. It supersedes WC-D20's historical issue-open status sentence; the pre-shipment separate review and maintainer spot-check requirements remain. It does not add a recall threshold, establish qualification, authorize production integration, or make legal-clearance claims.
+
+- **Benign-set gate.** The gate means zero unconditional benign hits in each of the retained synthetic and public-domain benign regression sets. Contextual referrals are permitted and must be reported separately; they are not unconditional hits or final censor decisions. Any judge outcomes would be separate evidence and are not established by these catalog checks.
+- **Current evidence.** Catalog v1 is `1.0.0`, has 307 entries, and remains an unqualified reference catalog. The current regression evidence records zero unconditional benign hits, 13 contextual referrals in the synthetic set, and 2 in the public-domain set. Earlier Windows runs experienced catalog test timeouts; PR #177 optimized the reference matcher and its subsequent CI passed. Preserve the earlier failures as execution history.
+- **Scope and disposition.** The catalog text is not included in the wheel or sdist and is not wired into production. The v1 checks and completion of #92 do not establish production matching, contextual judge outcomes, or downstream qualification. If catalog text is shipped, the WC-D20 credit line in `NOTICES.md` and upstream license copies are required. The previously documented G1/publication blocker and formal qualification gates are historical for v1, not current release blockers.
+- **Tracking.** #92 catalog tracking is complete; it is not an open qualification or production-adoption gate. [#178](https://github.com/heaje/muteinous/issues/178) owns production artifact inclusion, notices and artifact tests. Production configuration, matching, and judgment remain separate work and approvals.
+
+See [v1 quality status](../word-catalog-qualification.md), [development evidence](../word-catalog-development.md), [production handoff](../word-catalog-production-handoff.md), and [coverage](decision-coverage-filtering.md).

@@ -3,10 +3,12 @@
 Design approved by the maintainer on 2026-12-11. This specification controls the
 replacement for the rejected pilot pages. It is a research tool, not the
 production desktop application. The 2026-12-11 approval covers this design only;
-it is not implementation acceptance or held-out qualification. Implementation
-review, technical verification and maintainer acceptance are tracked in
-[PR #166](https://github.com/heaje/muteinous/pull/166) (#162), separately from
-speech qualification. Held-out work requires #162 acceptance and separate authorization.
+it was not implementation acceptance or held-out qualification. The maintainer
+subsequently accepted implementation head `74402c33`, merged in
+[PR #166](https://github.com/heaje/muteinous/pull/166). [#162](https://github.com/heaje/muteinous/issues/162)
+remains open pending disposition of a later Windows CI failure and confirmation
+of independent review scope. Interface acceptance is separate from speech
+qualification; held-out work also requires frozen criteria and separate authorization.
 
 | Decision | Approved behavior |
 | --- | --- |
