@@ -1,6 +1,6 @@
 # Human-reference speech qualification — Issue #104
 
-**Status: criteria freeze recorded below; see [#104](https://github.com/heaje/muteinous/issues/104) for live qualification status. As of 2026-12-17, no held-out model output had been inspected; later status lives in #104 and the evidence record. The #162 interface was accepted in [PR #166](https://github.com/heaje/muteinous/pull/166), and #162 closed 2026-12-18 after CI remediation in [PR #181](https://github.com/heaje/muteinous/pull/181) and maintainer acceptance of the independent-review coverage limit ([closure](https://github.com/heaje/muteinous/issues/162#issuecomment-7831163369)). Acceptance is not qualification.**
+**Status: criteria freeze recorded below; see [#104](https://github.com/heaje/muteinous/issues/104) for live qualification status. The 2026-12-19 speech-boundary development evidence is aggregate-only, not #104 held-out evidence or qualification ([record](speech-boundary-research-2026-12.md)). The #162 interface was accepted in [PR #166](https://github.com/heaje/muteinous/pull/166), and #162 closed 2026-12-18 after CI remediation in [PR #181](https://github.com/heaje/muteinous/pull/181) and maintainer acceptance of the independent-review coverage limit ([closure](https://github.com/heaje/muteinous/issues/162#issuecomment-7831163369)). Acceptance is not qualification.**
 
 ## Purpose and scope
 
@@ -101,7 +101,7 @@ The maintainer chose neither a second annotator nor a retest in 2026-12. Annotat
 
 ## Phases and evidence
 
-1. **Pilot:** the sampler, runner, scorer, and listening-cut preparation/summary tools were used on private pilot data; aggregates remain unpublished. Local pages used for the pilot are not part of this repository. An inverted pre-cut fade in generated pilot cuts could produce clicks and potentially affect judgments; the defect is fixed, but impact on existing judgments is unknown, so they remain provisional. This does not establish validation on real audio or significance, and does not select a retest. `--head-ms` and `--tail-ms` are plain parameters (default 0), not recommendations; #124 owns margin choices. Pilot data is burned and not reused for held-out scoring.
+1. **Pilot:** the sampler, runner, scorer, and listening-cut preparation/summary tools were used on private pilot data; its aggregates remain unpublished. This is separate from the 2026-12-19 boundary-development evidence ([record](speech-boundary-research-2026-12.md)), which is not #104 qualification or held-out evidence. Local pages used for the pilot are not part of this repository. An inverted pre-cut fade in generated pilot cuts could produce clicks and potentially affect judgments; the defect is fixed, but impact on existing judgments is unknown, so they remain provisional. This does not establish validation on real audio or significance, and does not select a retest. `--head-ms` and `--tail-ms` are plain parameters (default 0), not recommendations; #124 owns margin choices. Pilot data is burned and not reused for held-out scoring.
 2. **Criteria freeze:** the dated criteria freeze is recorded above; amend it only by a dated, reviewed change before inspecting held-out model output.
 3. **Held-out scoring and listening:** score once against the frozen criteria. Use the maintainer's 2026-12-17 standing authorization for local qualification runs on installed-game audio. Use the implemented prepare and summarize tools with the accepted local judging interface on chosen English targets for both model-recognized transcripts and reference-transcript alignment. Record privately the exact protocol revision, model artifact file hashes (recorded manually by the maintainer because `run.json` omits artifact file hashes), preparation identity (`numpy-kaiser-polyphase v2`), device, worker/thread settings, and configured cut margins. `run.json` records the dataset fingerprint and hypothesis-file hash. Paired selection is restricted to clips where all compared runs produced the same normalized full word sequence; this conditions the sample and paired results do not represent the unrestricted clip population.
 4. **Publication:** publish aggregates only after maintainer approval. Describe failure examples by category only; do not publish transcripts, clip IDs, or paths.
@@ -189,11 +189,11 @@ The sampler, runner, scorer, and listening-cut preparation/summary tools are imp
 
 ## Open items for maintainer
 
-- #162 interface acceptance and independent verification remain separate from held-out qualification. As of 2026-12-17, no held-out model output had been inspected; qualification status is tracked in #104 and the evidence record.
-- #120 reviewer confirmation that replacing hand-placed boundaries with listening cut-usability judgments is acceptable for #104 was outstanding as of 2026-12-17; the maintainer confirmed this approach on 2026-12-11.
+- #162 interface acceptance and independent verification remain separate from held-out qualification. The 2026-12-19 development study used no #104 held-out pool; qualification status is tracked in #104 and the evidence record.
+- #120 reviewer confirmation that replacing hand-placed boundaries with listening cut-usability judgments is tracked in #120; the maintainer confirmed this approach on 2026-12-11.
 - Existing listening judgments remain provisional because of the fade fix; its impact is unknown. No retest was chosen as of 2026-12-17; any reconsideration, further real-audio validation, and target selection require separate decisions; agree configured margins with #124 (parameters, not recommendations).
 - Verify AlignBench release and exact terms before any use.
 - Confirm the privately authorized installed-title list.
-- As of 2026-12-17, NeMo CTC INT8 runner selection was implemented but unverified on real models. Criteria are frozen in the dated section above; current qualification and held-out inspection status is tracked in #104 and the evidence record.
+- NeMo CTC INT8 runner selection was implemented but unverified on real models as of 2026-12-17. Criteria are frozen in the dated section above; current qualification and held-out inspection status is tracked in #104 and the evidence record.
 - Native Linux/macOS inference and other hardware were unverified as of 2026-12-17; see #104 for live verification status.
 - Silero is not covered.
