@@ -92,7 +92,7 @@ async function reloadWithUnsavedWork(label) {
   expectingReloadBeforeUnload = true;
   reloadsWithWarning++;
   await send("Page.reload");
-  await wait("document.querySelectorAll('.session-card').length===3 && !document.querySelector('#dashboard').hidden", label);
+   await wait("document.querySelectorAll('.session-card').length===3 && !document.querySelector('#dashboard').hidden", label);
   expectingReloadBeforeUnload = false;
 }
 
@@ -139,7 +139,7 @@ try {
   const version = await send("Browser.getVersion");
   await send("Page.addScriptToEvaluateOnNewDocument", {source: "(() => {const NativeAudio=window.Audio;window.verificationMedia=[];window.Audio=function(...args){const audio=new NativeAudio(...args);window.verificationMedia.push(audio);return audio;};window.Audio.prototype=NativeAudio.prototype;})()"});
   await send("Page.navigate", {url:origin});
-  await wait("document.querySelectorAll('.session-card').length===3", "dashboard sessions");
+   await wait("document.querySelectorAll('.session-card').length===3", "dashboard sessions");
   assert.equal(await evaluate("(async()=>{const {reconcile}=await import('/transcript.js');const w=(text,uncertain=false,filler=false)=>({text,uncertain,filler,alternatives:[],start:null,end:null});let r=reconcile('go go now','go now',[w('go',true),w('go',false,true),w('now')],{start:0,end:3,type:'deleteByCut'});if(!r.words[0].filler||r.words[0].uncertain)return false;r=reconcile('go go now','go now',[w('go',true),w('go',false,true),w('now')]);if(r.words[0].filler||r.words[0].uncertain||r.lost!==2)return false;r=reconcile('go, go','go! go',[w('go',true),w('go',false,true)],{start:2,end:3,type:'insertText'});if(!r.words[0].uncertain||!r.words[1].filler)return false;r=reconcile(\"don't\",\"don’t\",[w(\"don't\",true)],{start:3,end:4,type:'insertText'});if(!r.words[0].uncertain)return false;r=reconcile('well known now','well-known now',[w('well',true),w('known',false,true),w('now',true)],{start:4,end:5,type:'insertText'});return r.words[0].text==='well-known'&&!r.words[0].uncertain&&r.words[1].uncertain;})()"),true,"transcript occurrence preservation");
   await click('.session-card[data-session-kind="annotation"] button.primary');
   await wait("!document.querySelector('#workspace').hidden", "annotation workspace");
@@ -264,6 +264,7 @@ try {
   await wait("document.querySelector('#save-status').textContent==='Saved locally'", "optional boundary saved");
   await click("#dashboard-button");
   await wait("!document.querySelector('#dashboard').hidden", "saved boundary reload dashboard");
+  await wait("document.activeElement===document.querySelector('#dashboard h2')", "dashboard return moves focus to its heading");
   await click('.session-card[data-session-kind="listening"] .item-list button');
   await wait("!document.querySelector('#workspace').hidden", "saved boundary reopened");
   await click("#boundary-toggle");
@@ -293,9 +294,6 @@ try {
   assert.equal(record.status,"complete");
   assert.equal(record.values.residue,"unknown");
   assert.equal(record.values.human_boundary,null);
-  await click("#dashboard-button");
-  await wait("!document.querySelector('#dashboard').hidden", "return to dashboard");
-  assert.equal(await evaluate("document.activeElement===document.querySelector('#dashboard h2')"),true,"dashboard heading receives focus");
   await value('.session-card[data-session-kind="annotation"] select', "skipped", "change");
   assert.equal(await evaluate("document.querySelector('.session-card[data-session-kind=\"annotation\"] .item-list button').textContent.includes('Skipped')"),true,"status filter shows skipped items");
   await value('.session-card[data-session-kind="annotation"] select', "uncertain", "change");
@@ -385,7 +383,7 @@ try {
     // A reload with nothing unsaved shows no unsaved-work warning.
     const warningsBefore = dialogs.filter(({type}) => type === "beforeunload").length;
     await send("Page.reload");
-    await wait("document.querySelectorAll('.session-card').length===3 && !document.querySelector('#dashboard').hidden", "clean reload dashboard");
+     await wait("document.querySelectorAll('.session-card').length===3 && !document.querySelector('#dashboard').hidden", "clean reload dashboard");
     assert.equal(dialogs.filter(({type}) => type === "beforeunload").length, warningsBefore, "clean reload shows no unsaved-work warning");
     await wait("!document.querySelector('#dashboard').hidden", "dashboard before failed reload regression");
    await evaluate("document.querySelector('.session-card[data-session-kind=\"listening\"] .item-list button:first-child').click()");

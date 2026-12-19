@@ -26,6 +26,24 @@ run must contain `items.json` and `audio/`. Configure only separately authorized
 already prepared inputs. Annotation-only and single-run listening configurations
 are supported. Different modes use separate listening sessions.
 
+For an independent human boundary study, configure a separate `boundary-study`
+session pointing at the standard sample dataset (the directory containing
+`manifest.json` and `clips/`), for example:
+
+```json
+{"kind":"boundary-study","dataset":"C:/private-evaluation/sample"}
+```
+
+Use a required dedicated state root disjoint from the dataset and from every
+other interface state root. This mode presents only original audio and the
+waveform; it does not read annotation or listening records. Its versioned
+`boundary-study/<clip_id>.json` records are isolated from annotations, judgments,
+the scorer, and listening summaries. Completed records contain one human-selected
+target and independently entered left/right neighbors with optional boundaries;
+neighbors may instead be explicitly absent or uncertain. Skipped records require
+a reason. Do not point this mode at real private data without separate
+authorization.
+
 To prepare paired listening runs, first prepare cuts using the harness README; add repeated `--paired-hypotheses` paths for the other candidate runs to restrict initial selection to the intersection of equivalent sequences with valid target intervals. This restriction conditions the sample: selected clips are those on which all compared runs produced the same normalized full word sequence, so paired results do not represent the unrestricted clip population.
 Prepare the second run using its own hypotheses, same dataset/mode and
 minimum-letter setting, and `--paired-with C:/private-evaluation/cuts-a`.
@@ -55,21 +73,50 @@ state and original files. No model acquisition, external resources or telemetry.
 
 The server always binds `127.0.0.1` and, by default, accepts only its own
 loopback origin. To use a local preview relay (for example
-`http://openchamber-preview.localhost:49790`), opt in with one exact origin:
+`http://openchamber-preview.localhost:49790`), opt in with one loopback origin:
 
 ```powershell
 .venv\Scripts\python.exe benchmarks\speech_reference\interface.py --config C:/private-evaluation/interface.json --state C:/private-evaluation/ui-state --port 8765 --allow-origin http://openchamber-preview.localhost:49790
 ```
 
-The value must be `http://localhost:PORT`, `http://127.0.0.1:PORT`, or
-`http://NAME.localhost:PORT` with an explicit port, and nothing else (no
-path, query, fragment, userinfo, wildcard or uppercase). Only that one origin is
-added; the local origin keeps working, and other Host or Origin values are
-refused. Host and Origin headers may each be the local or the approved origin,
-so a relay that rewrites either one still works; POST saves still require an
-Origin. The Sec-Fetch-Site guard is unchanged. The preview port can change
-when the relay restarts; if it does, restart the server with the new origin.
+The configured value must use exactly `localhost`, `127.0.0.1`, or
+`openchamber-preview.localhost` with an explicit valid port, and nothing else
+(no path, query, fragment, userinfo, wildcard or uppercase). Opting in permits
+those three exact hostnames at any valid port; the server's own local origin
+continues to work without the flag. HTTP's default port 80 is accepted when
+omitted. Other Host or Origin hostnames (including deceptive suffixes) are
+refused. Host and Origin headers may each use an approved loopback hostname, so
+a relay that rewrites either one still works; POST saves still require an
+Origin. The Sec-Fetch-Site guard is unchanged.
 Without the flag, no preview origin is accepted.
+
+## Assisted diagnostic mode
+
+This opt-in session kind consumes already-produced local ASR hypotheses; server
+startup never runs a model. It requires matching `hypotheses.jsonl` and
+`run.json` files whose dataset fingerprint and hypothesis digest match. Keep
+this mode in its own configuration and dedicated state directory:
+
+```json
+{
+  "schema": 1,
+  "sessions": [{
+    "kind": "assisted-diagnostic",
+    "dataset": "C:/private-study/dataset",
+    "hypotheses": "C:/private-study/asr/hypotheses.jsonl",
+    "run_metadata": "C:/private-study/asr/run.json"
+  }]
+}
+```
+
+The UI identifies suggested starting positions as visible, the aligner identity
+as concealed, and final marks as the reviewer's decision. Reviewers may replace
+all words and boundaries. Proposals and human corrections are stored
+separately; model identity and proposal digests stay private and are not shown
+to reviewers. This mode does not
+alter model-free annotation or the model-blind listening queue. The interface
+does not decide whether these records satisfy any qualification gate; the frozen
+protocol and any separate methodological decision govern that use.
 
 ## Annotate and listen
 

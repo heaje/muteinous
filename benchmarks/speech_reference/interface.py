@@ -26,9 +26,32 @@ SESSION_PATH = re.compile(
     r"(?:/(original|censored))?"
 )
 MAX_BODY = 1024 * 1024
-PREVIEW_ORIGIN = re.compile(
-    r"http://((?:[a-z0-9-]+\.)*localhost|127\.0\.0\.1):([1-9][0-9]{0,4})"
+ALLOWED_LOOPBACK_HOSTS = frozenset(
+    {"localhost", "127.0.0.1", "openchamber-preview.localhost"}
 )
+PREVIEW_ORIGIN = re.compile(
+    r"http://(localhost|127\.0\.0\.1|openchamber-preview\.localhost):([1-9][0-9]{0,4})"
+)
+LOOPBACK_AUTHORITY = re.compile(
+    r"(localhost|127\.0\.0\.1|openchamber-preview\.localhost)(?::([1-9][0-9]{0,4}))?"
+)
+
+
+def loopback_authority(value: str) -> tuple[str, int] | None:
+    """Parse an exact loopback HTTP authority; omitted HTTP port means 80."""
+    match = LOOPBACK_AUTHORITY.fullmatch(value)
+    if not match:
+        return None
+    port = int(match.group(2) or "80")
+    if not 1 <= port <= 65535:
+        return None
+    return match.group(1), port
+
+
+def loopback_origin(value: str | None) -> tuple[str, int] | None:
+    if value is None or not value.startswith("http://"):
+        return None
+    return loopback_authority(value.removeprefix("http://"))
 
 
 def preview_origin(value: str) -> str:
@@ -126,9 +149,13 @@ class Server(ThreadingHTTPServer):
         self.state_lock = threading.RLock()
         super().__init__(("127.0.0.1", port), Handler)
         self.origin = f"http://127.0.0.1:{self.server_port}"
-        # The local origin always stays accepted; the optional one is an explicit
-        # opt-in for a single preview origin (for example, a relay's port).
-        self.allowed_origins = (self.origin,) + ((allow_origin,) if allow_origin else ())
+        # The local origin always stays accepted. Preview opt-in is bound to
+        # the exact approved hostname, while allowing its relay-assigned port
+        # to change between server starts.
+        match = PREVIEW_ORIGIN.fullmatch(allow_origin or "")
+        self.preview_enabled = bool(
+            match and 1 <= int(match.group(2)) <= 65535
+        )
 
     def server_bind(self) -> None:
         # Windows defaults to SO_REUSEADDR, which can let another listener
@@ -169,13 +196,29 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(raw)
 
     def valid_host(self, write: bool = False) -> bool:
-        origins = self.server.allowed_origins
+        local_authority = loopback_origin(self.server.origin)
         origin = self.headers.get("Origin")
-        # Host and Origin are each checked against the same allowed set, so a
-        # relay that rewrites either one to the local origin still works.
+        host_authority = loopback_authority(self.headers.get("Host", ""))
+        origin_authority = loopback_origin(origin)
+        host_allowed = bool(
+            host_authority
+            and (
+                self.server.preview_enabled
+                and host_authority[0] in ALLOWED_LOOPBACK_HOSTS
+                or host_authority == local_authority
+            )
+        )
+        origin_allowed = bool(
+            origin_authority
+            and (
+                self.server.preview_enabled
+                and origin_authority[0] in ALLOWED_LOOPBACK_HOSTS
+                or origin_authority == local_authority
+            )
+        )
         return (
-            self.headers.get("Host") in {value.removeprefix("http://") for value in origins}
-            and (origin in origins if write else origin in (None, *origins))
+            host_allowed
+            and (origin_allowed if write else origin is None or origin_allowed)
             and self.headers.get("Sec-Fetch-Site") in (None, "same-origin", "none")
         )
 
@@ -339,7 +382,7 @@ def main() -> int:
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument(
         "--allow-origin", type=preview_origin, metavar="ORIGIN",
-        help="also accept this exact loopback preview origin (port may change)",
+        help="opt in to exact localhost, 127.0.0.1, and preview.localhost origins",
     )
     args = parser.parse_args()
     try:

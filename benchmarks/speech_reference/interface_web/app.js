@@ -195,7 +195,9 @@ function base() { return sessionBase(current.session.id); }
 function editable() { return !!current && current.status !== "complete" && !busy; }
 
 function heading(session) {
-  const kind = session.kind === "annotation" ? "Annotation" : "Listening";
+  const kind = session.kind === "annotation" ? "Annotation" :
+    session.kind === "boundary-study" ? "Boundary study" :
+    session.kind === "assisted-diagnostic" ? "Assisted diagnostic" : "Listening";
   const ordinal = sessions.filter(item => item.kind === session.kind && item.id <= session.id).length;
   return kind + " session " + ordinal;
 }
@@ -203,8 +205,11 @@ function heading(session) {
 function renderDashboard() {
   const list = $("session-list");
   list.replaceChildren();
-  for (const kind of ["annotation", "listening"]) {
-    list.append(node("h3", kind === "annotation" ? "Speech annotation" : "Censorship evaluation"));
+  for (const kind of ["annotation", "boundary-study", "assisted-diagnostic", "listening"]) {
+    list.append(node("h3", kind === "annotation" ? "Speech annotation" :
+      kind === "boundary-study" ? "Human boundary study" :
+      kind === "assisted-diagnostic" ? "Assisted diagnostic" :
+      "Censorship evaluation"));
     const group = sessions.filter(session => session.kind === kind);
     if (!group.length) list.append(node("p", "No configured sessions.", "hint"));
     for (const session of group) {
@@ -324,9 +329,36 @@ async function openItem(session, index, {discard = false} = {}) {
     $("dashboard-button").hidden = false;
     $("item-heading").textContent = heading(session) + " · Item " + (index + 1) + " of " + session.items.length;
     $("item-heading").focus();
-    $("target-heading").hidden = session.kind !== "listening";
+      $("target-heading").hidden = session.kind !== "listening";
     $("target-heading").textContent = session.kind === "listening" ? "Target word: " + item.target : "";
-    player.load(prefix, index, item.duration, session.kind === "listening", item.values.human_boundary);
+    player.load(prefix, index, item.duration, session.kind === "listening", item.values.human_boundary, session.kind === "boundary-study");
+      $("boundary-study-fields").hidden = session.kind !== "boundary-study";
+    $("assisted-diagnostic-fields").hidden = session.kind !== "assisted-diagnostic";
+    if (session.kind === "assisted-diagnostic") {
+      const words = item.proposal.words.map((word, i) => ({
+        text: item.values.corrections[i].text,
+        start: item.values.corrections[i].start,
+        end: item.values.corrections[i].end,
+        proposedText: word.word,
+        proposedStart: word.start,
+        proposedEnd: word.end,
+      }));
+      item.assistedWords = words;
+      player.loadAssistedWords(words, (wordIndex, correction) => {
+        Object.assign(item.values.corrections[wordIndex], {
+          text: correction.text,
+          start: correction.start,
+          end: correction.end,
+        });
+        const inputs = $("assisted-words").querySelectorAll("fieldset");
+        const row = inputs[wordIndex];
+        if (row) {
+          row.querySelector('[data-edge="start-value"]').value = correction.start ?? "";
+          row.querySelector('[data-edge="end-value"]').value = correction.end ?? "";
+        }
+        changed();
+      });
+    }
     renderFields();
     recoverBackups();
     saveStatus();
@@ -346,9 +378,12 @@ function setControls() {
   $("dashboard-button").disabled = busy;
   if (!current) return;
   const complete = current.status === "complete";
+  $("skip").textContent = ["boundary-study", "assisted-diagnostic"].includes(current.session.kind)
+    ? "Skip with reason and continue" : "Save draft and skip";
   $("previous").disabled = busy || current.index === 0;
   $("next").disabled = busy || current.index === current.session.items.length - 1;
   $("fields").inert = busy || complete;
+  $("assisted-words").inert = busy || complete;
   $("save").disabled = busy || complete;
   $("skip").disabled = busy || complete;
   $("complete").disabled = busy || complete;
@@ -434,9 +469,26 @@ async function flush() {
   return true;
 }
 
-function validationMessage() {
+function validationMessage(status = "complete") {
   const values = current.values;
-  if (current.session.kind === "listening") {
+  if (current.session.kind === "assisted-diagnostic") {
+    if (status === "skipped" && !values.skip_reason) return "Choose a reason for skipping this clip.";
+    if (status !== "skipped" && (
+      !values.corrections.length ||
+      values.corrections.some(word => !word.text.trim() || word.start === null || word.end === null)
+    )) return "Review every proposed word and provide valid start and end times, or skip the clip.";
+  } else if (current.session.kind === "boundary-study") {
+    if (status === "skipped" && !values.skip_reason) return "Choose a reason for skipping this clip.";
+    if (status !== "skipped") {
+      const target = values.target;
+      if (!target.text.trim() || target.start === null || target.end === null) return "Enter the target word and assign its waveform selection.";
+      for (const side of ["left", "right"]) {
+        const word = values[side];
+        if (word.state === "marked" && (!word.text.trim() || word.start === null || word.end === null))
+          return "Enter each neighboring word and mark it, or explicitly choose absent or uncertain.";
+      }
+    }
+  } else if (current.session.kind === "listening") {
     if (!values.residue || !values.neighbor_damage) return "Answer both listening questions. You can choose Can’t tell.";
   } else {
     if (!values.content) return "Choose speech or non-speech.";
@@ -451,8 +503,8 @@ function validationMessage() {
 
 async function explicitSave(status, advance = false) {
   if (!current || busy) return;
-  if (status === "complete") {
-    const problem = validationMessage();
+  if (status === "complete" || (status === "skipped" && ["boundary-study", "assisted-diagnostic"].includes(current.session.kind))) {
+    const problem = validationMessage(status);
     if (problem) {
       errorAt("validation-error", problem);
       return;
@@ -654,9 +706,130 @@ function listeningFields(parent) {
 
 function renderFields() {
   $("fields").replaceChildren();
-  if (current.session.kind === "annotation") annotationFields($("fields"));
+  $("boundary-study-fields").hidden = current.session.kind !== "boundary-study";
+  $("assisted-diagnostic-fields").hidden = current.session.kind !== "assisted-diagnostic";
+  if (current.session.kind === "boundary-study") boundaryStudyFields();
+  else if (current.session.kind === "assisted-diagnostic") assistedDiagnosticFields();
+  else if (current.session.kind === "annotation") annotationFields($("fields"));
   else listeningFields($("fields"));
   setControls();
+}
+
+function assistedDiagnosticFields() {
+  $("assisted-source").textContent = current.proposal.source;
+  $("assisted-skip-reason").value = current.values.skip_reason || "";
+  $("assisted-skip-reason").onchange = event => {
+    current.values.skip_reason = event.target.value || null;
+    changed();
+  };
+  const list = $("assisted-words");
+  list.replaceChildren();
+  current.proposal.words.forEach((proposal, index) => {
+    const correction = current.values.corrections[index];
+    const fieldset = node("fieldset", "", "assisted-word");
+    fieldset.append(node("legend", "Word " + (index + 1)));
+    fieldset.append(node("p",
+      "Model draft: “" + proposal.word + "” · " +
+      (proposal.start === null ? "untimed" :
+        proposal.start.toFixed(3) + "–" + proposal.end.toFixed(3) + " s"),
+      "hint"));
+    const textLabel = node("label", "Reviewed word");
+    const text = node("input");
+    text.value = correction.text;
+    text.oninput = () => { correction.text = text.value; changed(); };
+    textLabel.append(text);
+    fieldset.append(textLabel);
+    for (const edge of ["start", "end"]) {
+      const label = node("label", "Reviewed " + edge + " (seconds)");
+      const input = node("input");
+      input.type = "number";
+      input.min = "0";
+      input.max = String(current.duration);
+      input.step = "0.001";
+      input.value = correction[edge] ?? "";
+      input.dataset.edge = edge + "-value";
+      input.oninput = () => {
+        const value = input.value === "" ? null : Number(input.value);
+        correction[edge] = value;
+        current.assistedWords[index][edge] = value;
+        changed();
+        player.update();
+      };
+      label.append(input);
+      const controls = node("div", "", "actions");
+      const selectMarker = button("Select " + edge + " marker", () => player.selectAssistedBoundary(index, edge));
+      selectMarker.id = "assisted-" + index + "-" + edge + "-select";
+      const earlier = button(edge + " −10 ms", () => {
+          player.selectAssistedBoundary(index, edge);
+          player.nudgeAssistedBoundary(-0.01);
+        });
+      earlier.id = "assisted-" + index + "-" + edge + "-earlier";
+      const later = button(edge + " +10 ms", () => {
+          player.selectAssistedBoundary(index, edge);
+          player.nudgeAssistedBoundary(0.01);
+        });
+      later.id = "assisted-" + index + "-" + edge + "-later";
+      controls.append(selectMarker, earlier, later);
+      fieldset.append(label, controls);
+    }
+    const replay = button("Replay reviewed word", () => {
+      player.selectAssistedBoundary(index, "start");
+      player.playRegion(false, "original");
+    });
+    replay.id = "assisted-" + index + "-replay";
+    fieldset.append(replay);
+    list.append(fieldset);
+  });
+}
+
+function boundaryStudyFields() {
+  const words = $("boundary-words");
+  words.replaceChildren();
+  $("skip-reason").value = current.values.skip_reason || "";
+  $("skip-reason").onchange = event => {
+    current.values.skip_reason = event.target.value || null;
+    changed();
+  };
+  for (const name of ["left", "target", "right"]) {
+    const word = current.values[name];
+    const section = node("fieldset");
+    section.append(node("legend", name === "left" ? "Immediate left word" :
+      name === "right" ? "Immediate right word" : "One target word"));
+    if (name !== "target") {
+      const state = node("select");
+      for (const [value, label] of [["marked", "Word present"], ["absent", "No neighboring word"], ["uncertain", "Neighbor uncertain"]]) {
+        const option = node("option", label);
+        option.value = value;
+        state.append(option);
+      }
+      state.value = word.state;
+      state.onchange = () => {
+        word.state = state.value;
+        if (state.value !== "marked") Object.assign(word, {text: "", start: null, end: null});
+        changed(); renderFields();
+      };
+      section.append(state);
+    }
+    if (word.state === "marked") {
+      const label = node("label", "Word heard");
+      const text = node("input");
+      text.value = word.text;
+      text.oninput = () => { word.text = text.value; changed(); };
+      label.append(text);
+      section.append(label);
+      const assignment = button("Use waveform selection for " + name, () => {
+        if (!player.selection || player.selection.end <= player.selection.start) return;
+        word.start = player.selection.start;
+        word.end = player.selection.end;
+        changed(); renderFields();
+      });
+      section.append(assignment);
+      const marks = node("p", word.start === null ? "No start/end marks assigned." :
+        "Start " + word.start.toFixed(3) + " s · End " + word.end.toFixed(3) + " s", "hint");
+      section.append(marks);
+    }
+    words.append(section);
+  }
 }
 
 $("dashboard-button").onclick = dashboard;

@@ -32,6 +32,9 @@ export class Player {
     this.waveRequest = null;
     this.drag = null;
     this.base = null;
+    this.assistedWords = null;
+    this.onAssistedChange = null;
+    this.assistedSelection = null;
     this.canvas = $("wave");
     this.context = this.canvas.getContext("2d");
     for (const [variant, audio] of Object.entries(this.audios)) {
@@ -95,6 +98,10 @@ export class Player {
     $("region-clear").onclick = () => {
       this.cancelModes(); this.selection = null; this.update();
     };
+    $("selection-start-earlier").onclick = () => this.nudgeSelection("start", -0.01);
+    $("selection-start-later").onclick = () => this.nudgeSelection("start", 0.01);
+    $("selection-end-earlier").onclick = () => this.nudgeSelection("end", -0.01);
+    $("selection-end-later").onclick = () => this.nudgeSelection("end", 0.01);
     $("boundary-toggle").onclick = () => {
       this.boundaryVisible = !this.boundaryVisible;
       $("boundary-controls").hidden = !this.boundaryVisible;
@@ -129,6 +136,12 @@ export class Player {
     this.canvas.onpointerup = event => this.pointerUp(event);
     this.canvas.onpointercancel = () => {
       if (this.drag?.marker) this.boundary = this.drag.before;
+      if (this.drag?.selectionEdge) this.selection = this.drag.beforeSelection;
+      if (this.drag?.assistedBoundary) {
+        const {wordIndex} = this.drag.assistedBoundary;
+        this.assistedWords[wordIndex] = this.drag.beforeAssistedWord;
+        this.onAssistedChange?.(wordIndex, {...this.drag.beforeAssistedWord});
+      }
       this.drag = null;
       this.update();
     };
@@ -161,7 +174,7 @@ export class Player {
     }
   }
 
-  load(base, index, duration, listening, boundary) {
+  load(base, index, duration, listening, boundary, boundaryStudy = false) {
     this.stop();
     this.base = base;
     this.index = index;
@@ -175,9 +188,14 @@ export class Player {
     this.drag = null;
     this.data = [];
     this.listening = listening;
+    this.boundaryStudy = boundaryStudy;
+    this.assistedWords = null;
+    this.onAssistedChange = null;
+    this.assistedSelection = null;
     this.error();
     $("comparison-controls").hidden = !listening;
     $("boundary-section").hidden = !listening;
+    $("audio-label").textContent = "Original audio";
     $("boundary-controls").hidden = true;
     $("boundary-toggle").setAttribute("aria-expanded", "false");
     this.audios.original.src = base + "/audio/" + index + "/original";
@@ -189,6 +207,39 @@ export class Player {
       audio.preservesPitch = true;
     }
     this.viewport(0, duration);
+    this.update();
+  }
+
+  loadAssistedWords(words, onChange) {
+    this.assistedWords = words;
+    this.onAssistedChange = onChange;
+    this.assistedSelection = null;
+    this.update();
+  }
+
+  selectAssistedBoundary(wordIndex, edge) {
+    if (!this.assistedWords || !this.assistedWords[wordIndex]) return;
+    this.assistedSelection = {wordIndex, edge};
+    const word = this.assistedWords[wordIndex];
+    if (word.start !== null && word.end !== null) {
+      this.selection = {start: word.start, end: word.end};
+    }
+    this.update();
+  }
+
+  nudgeAssistedBoundary(delta) {
+    const selected = this.assistedSelection;
+    if (!selected || !this.editable || !this.assistedWords) return;
+    const word = this.assistedWords[selected.wordIndex];
+    if (!word || word.start === null || word.end === null) return;
+    const gap = Math.min(0.001, word.end - word.start);
+    if (selected.edge === "start") {
+      word.start = clamp(word.start + delta, 0, word.end - gap);
+    } else {
+      word.end = clamp(word.end + delta, word.start + gap, this.duration);
+    }
+    this.selection = {start: word.start, end: word.end};
+    this.onAssistedChange?.(selected.wordIndex, {...word});
     this.update();
   }
 
@@ -218,6 +269,27 @@ export class Player {
     this.compare = false;
     this.region = null;
     $("region-loop").setAttribute("aria-pressed", "false");
+  }
+
+  nudgeSelection(edge, delta) {
+    if (!this.boundaryStudy || !this.selection || !this.editable) return;
+    const before = this.selection;
+    const gap = Math.min(0.001, before.end - before.start);
+    const next = {...before};
+    if (edge === "start") {
+      next.start = clamp(before.start + delta, 0, before.end - gap);
+    } else {
+      next.end = clamp(before.end + delta, before.start + gap, this.duration);
+    }
+    if (!(next.start < next.end)) return;
+    if (this.region || this.compare || !this.audio.paused) {
+      this.operation++;
+      this.pendingMove = null;
+      this.audio.pause();
+      this.cancelModes();
+    }
+    this.selection = next;
+    this.update();
   }
 
   async ready(audio, operation) {
@@ -400,13 +472,39 @@ export class Player {
     if (!this.duration || event.button !== 0) return;
     const time = this.timeAt(event);
     const x = this.x(time);
+    let selectionEdge = null;
+    let assistedBoundary = null;
+    if (this.assistedWords && this.editable) {
+      let nearest = 12;
+      this.assistedWords.forEach((word, wordIndex) => {
+        if (word.start === null || word.end === null) return;
+        for (const edge of ["start", "end"]) {
+          const distance = Math.abs(this.x(word[edge]) - x);
+          if (distance < nearest) {
+            nearest = distance;
+            assistedBoundary = {wordIndex, edge};
+          }
+        }
+      });
+    }
+    if (this.boundaryStudy && this.editable && this.selection) {
+      const distances = ["start", "end"].map(edge => [edge, Math.abs(this.x(this.selection[edge]) - x)]);
+      distances.sort((a, b) => a[1] - b[1]);
+      if (distances[0][1] < 12) selectionEdge = distances[0][0];
+    }
     let marker = null;
-    if (this.boundary && this.boundaryVisible && this.editable) {
+    if (!selectionEdge && this.boundary && this.boundaryVisible && this.editable) {
       const distances = ["start", "end"].map(edge => [edge, Math.abs(this.x(this.boundary[edge]) - x)]);
       distances.sort((a, b) => a[1] - b[1]);
       if (distances[0][1] < 12) marker = distances[0][0];
     }
-    this.drag = {time, x, marker, before: this.boundary ? {...this.boundary} : null};
+    this.drag = {
+      time, x, marker, selectionEdge, assistedBoundary,
+      before: this.boundary ? {...this.boundary} : null,
+      beforeSelection: this.selection ? {...this.selection} : null,
+      beforeAssistedWord: assistedBoundary && this.assistedWords
+        ? {...this.assistedWords[assistedBoundary.wordIndex]} : null,
+    };
     this.canvas.setPointerCapture(event.pointerId);
   }
 
@@ -419,6 +517,24 @@ export class Player {
       if (this.drag.marker === "start") draft.start = clamp(t, 0, draft.end - gap);
       else draft.end = clamp(t, draft.start + gap, this.duration);
       this.boundary = draft;
+    } else if (this.drag.assistedBoundary) {
+      const {wordIndex, edge} = this.drag.assistedBoundary;
+      const word = this.assistedWords[wordIndex];
+      const gap = Math.min(0.001, word.end - word.start);
+      if (edge === "start") word.start = clamp(t, 0, word.end - gap);
+      else word.end = clamp(t, word.start + gap, this.duration);
+      this.assistedSelection = {wordIndex, edge};
+      this.selection = {start: word.start, end: word.end};
+      this.onAssistedChange?.(wordIndex, {...word});
+    } else if (this.drag.selectionEdge) {
+      const draft = {...this.drag.beforeSelection};
+      const gap = Math.min(0.001, draft.end - draft.start);
+      if (this.drag.selectionEdge === "start") {
+        draft.start = clamp(t, 0, draft.end - gap);
+      } else {
+        draft.end = clamp(t, draft.start + gap, this.duration);
+      }
+      this.selection = draft;
     } else if (Math.abs(this.x(t) - this.drag.x) >= 4) {
       this.selection = {start: Math.min(t, this.drag.time), end: Math.max(t, this.drag.time)};
     }
@@ -432,6 +548,11 @@ export class Player {
     this.drag = null;
     if (drag.marker) {
       if (this.boundary) this.changeBoundary({...this.boundary});
+    } else if (drag.assistedBoundary) {
+      this.update();
+    } else if (drag.selectionEdge) {
+      // Fine-editing a selection does not assign it to a word.
+      this.update();
     } else {
       this.cancelModes();
       const time = this.timeAt(event);
@@ -468,6 +589,11 @@ export class Player {
     $("boundary-label").textContent = this.boundary
       ? "Human estimate: " + clock(this.boundary.start) + " – " + clock(this.boundary.end)
       : "No human marks";
+    $("selection-edge-controls").hidden = !this.boundaryStudy || !selection;
+    for (const id of [
+      "selection-start-earlier", "selection-start-later",
+      "selection-end-earlier", "selection-end-later",
+    ]) $(id).disabled = !selection || !this.editable;
     this.draw();
   }
 
@@ -499,6 +625,30 @@ export class Player {
     if (this.selection && this.end > this.start) {
       ctx.fillStyle = color("--selection");
       ctx.fillRect(this.x(this.selection.start), 0, this.x(this.selection.end) - this.x(this.selection.start), height);
+      if (this.boundaryStudy) {
+        ctx.strokeStyle = color("--accent");
+        ctx.lineWidth = 3;
+        for (const edge of ["start", "end"]) {
+          const x = this.x(this.selection[edge]);
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke();
+          ctx.fillRect(x - 5, 0, 10, 12);
+        }
+      }
+    }
+    if (this.assistedWords) {
+      ctx.lineWidth = 2;
+      this.assistedWords.forEach((word, wordIndex) => {
+        if (word.start === null || word.end === null) return;
+        for (const edge of ["start", "end"]) {
+          const x = this.x(word[edge]);
+          const selected = this.assistedSelection?.wordIndex === wordIndex &&
+            this.assistedSelection?.edge === edge;
+          ctx.strokeStyle = selected ? color("--marker") : color("--accent");
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke();
+          ctx.fillStyle = selected ? color("--marker") : color("--accent");
+          ctx.fillRect(x - 4, 0, 8, 10);
+        }
+      });
     }
     if (this.boundaryVisible && this.boundary && this.end > this.start) {
       ctx.strokeStyle = color("--marker");
