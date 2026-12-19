@@ -68,3 +68,32 @@ No private audio access or execution, acquisition, production adapter,
 margin policy, or publication is authorized. #104 criteria freeze and qualification
 remain outstanding; #120 reviewer confirmation of listening-based qualification
 remains outstanding; #124 owns cut margins and caps.
+
+## Amendment (2026-12-18): separate assisted diagnostic mode
+
+**Maintainer-approved scope:** add a separately configured, separately persisted
+assisted diagnostic mode that presents local model-proposed words and timings
+as optional starting points for human review. The reviewer may retain, change,
+or replace all suggested words and boundaries. The existing annotation
+workspace remains model-free, and the existing model-blind listening queue
+continues to show only original audio without model-derived overlays.
+
+The assisted mode uses its own dedicated state directory and consumes bound,
+precomputed local hypotheses plus their run metadata. The interface identifies
+the proposal source and preserves the original proposal separately from every
+human correction. Human reviewers may correct words and adjust each proposed
+start or end boundary independently on the original waveform, with audibly
+replayable intervals. Skipping remains available for unsuitable or
+non-speech clips. It does not modify annotation, boundary-study, or
+model-blind-listening records.
+
+The diagnostic UI identifies the suggested starting positions as visible, the
+aligner identity as concealed, and final marks as the reviewer's decision.
+Proposal and model identities remain privately recorded with the proposal.
+Proposed values and human corrections are stored separately. This amendment
+makes no determination about whether resulting
+records satisfy any frozen qualification gate: that use remains governed by the
+applicable protocol and requires a separate methodological decision where the
+protocol does not already decide it. This amendment does not qualify a model,
+authorize held-out evaluation, or authorize publication. Any use of private
+audio remains subject to the harness's authorization and privacy requirements.

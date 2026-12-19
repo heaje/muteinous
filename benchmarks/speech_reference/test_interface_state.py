@@ -369,6 +369,22 @@ class SessionTests(unittest.TestCase):
             (state / ".writer.lock").write_bytes(b"\0")
             session = Sessions(config, state).get(0)
             queue = session.queue.copy()
+            with Server(Sessions(config, state)) as server:
+                worker = threading.Thread(target=server.serve_forever)
+                worker.start()
+                try:
+                    response = urllib.request.urlopen(
+                        server.origin + "/api/state/" + server.sessions.state_id
+                        + "/session/0/audio/0/censored"
+                    )
+                    try:
+                        self.assertEqual(response.status, 200)
+                        self.assertEqual(response.read(4), b"RIFF")
+                    finally:
+                        response.close()
+                finally:
+                    server.shutdown()
+                    worker.join()
             for i in range(2):
                 view = session.view(i)
                 self.assertNotIn("run_id", json.dumps(view))
@@ -505,6 +521,39 @@ class PreviewOriginTests(unittest.TestCase):
             self.assertEqual(self.send(server, "POST", self.cursor_path(), local,
                                        origin=server.origin, body=b"{}"), 200)
 
+    def test_preview_opt_in_accepts_exact_loopback_hosts_across_ports(self) -> None:
+        with self.serve(PREVIEW) as server:
+            for hostname in (
+                "localhost",
+                "127.0.0.1",
+                "openchamber-preview.localhost",
+            ):
+                with self.subTest(hostname=hostname):
+                    host = f"{hostname}:49791"
+                    origin = f"http://{host}"
+                    self.assertEqual(self.send(server, "GET", "/", host, site="none"), 200)
+                    self.assertEqual(self.send(
+                        server, "POST", self.cursor_path(), host, origin=origin,
+                        body=b"{}",
+                    ), 200)
+
+            # HTTP authorities and Origins omit port 80 by default.
+            self.assertEqual(self.send(server, "GET", "/", "localhost", site="none"), 200)
+            self.assertEqual(self.send(
+                server, "POST", self.cursor_path(), "localhost",
+                origin="http://localhost", body=b"{}",
+            ), 200)
+
+    def test_unconfigured_loopback_hosts_remain_refused(self) -> None:
+        with self.serve() as server:
+            self.assertEqual(self.send(
+                server, "GET", "/", "localhost:49791", site="none",
+            ), 403)
+            self.assertEqual(self.send(
+                server, "POST", self.cursor_path(), "127.0.0.1:49791",
+                origin="http://127.0.0.1:49791", body=b"{}",
+            ), 403)
+
     def test_relay_rewritten_host_or_origin_is_accepted_only_for_approved_pair(self) -> None:
         with self.serve(PREVIEW) as server:
             local = f"127.0.0.1:{server.server_port}"
@@ -529,9 +578,11 @@ class PreviewOriginTests(unittest.TestCase):
         host = "openchamber-preview.localhost:49790"
         cases = [
             ("wrong host", "evil.localhost:49790", PREVIEW, "same-origin"),
-            ("wrong port host", "openchamber-preview.localhost:49791", PREVIEW, "same-origin"),
             ("wrong origin host", host, "http://evil.localhost:49790", "same-origin"),
-            ("wrong origin port", host, "http://openchamber-preview.localhost:49791", "same-origin"),
+            ("external origin", host, "http://evil.example:49790", "same-origin"),
+            ("deceptive host suffix", "openchamber-preview.localhost.evil:49790", PREVIEW, "same-origin"),
+            ("deceptive origin suffix", host, "http://openchamber-preview.localhost.evil:49790", "same-origin"),
+            ("invalid origin port", host, "http://openchamber-preview.localhost:65536", "same-origin"),
             ("https origin", host, "https://openchamber-preview.localhost:49790", "same-origin"),
             ("missing origin", host, None, "same-origin"),
             ("cross-site fetch", host, PREVIEW, "cross-site"),
@@ -555,6 +606,7 @@ class PreviewOriginTests(unittest.TestCase):
             "http://localhost:3000/", "http://localhost:3000/app", "http://localhost:3000?x=1",
             "http://localhost:3000#x", "http://user@localhost:3000", "http://LOCALHOST:3000",
             "http://*.localhost:3000", "http://localhost:0", "http://localhost:65536",
+            "http://evil.localhost:3000",
             "http://[::1]:3000", "http://localhost:3000 ", "http://localhost:03000",
         ):
             with self.subTest(value), self.assertRaises(argparse.ArgumentTypeError):

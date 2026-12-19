@@ -42,7 +42,7 @@
           </div>
           <p id="audio-label">Original audio</p>
           <div id="audio-error" class="error" role="alert" hidden></div>
-          <canvas id="wave" width="1000" height="150" aria-label="Original waveform. Click to seek or drag to select a region."></canvas>
+          <canvas id="wave" width="1000" height="150" aria-label="Original waveform. Click to seek or drag to select a region. In boundary study, drag either selected edge to adjust it; precise keyboard-accessible controls are below."></canvas>
           <div class="time-row">
             <output id="position">0:00.000</output>
             <input id="seek" type="range" min="0" max="1" step="0.001" value="0" aria-label="Playback position">
@@ -82,6 +82,23 @@
               <button id="region-loop" type="button" disabled aria-pressed="false">Loop selection</button>
               <button id="region-clear" type="button" disabled>Clear selection</button>
             </div>
+            <div id="selection-edge-controls" hidden>
+              <p class="hint">Boundary study: drag a highlighted selection edge, or use the 10 ms controls. Each control moves only its named edge; then assign the revised selection to a word.</p>
+              <fieldset class="selection-edge">
+                <legend>Selected start edge</legend>
+                <div class="actions">
+                  <button id="selection-start-earlier" type="button" aria-label="Move selected start 10 milliseconds earlier">Start −10 ms</button>
+                  <button id="selection-start-later" type="button" aria-label="Move selected start 10 milliseconds later">Start +10 ms</button>
+                </div>
+              </fieldset>
+              <fieldset class="selection-edge">
+                <legend>Selected end edge</legend>
+                <div class="actions">
+                  <button id="selection-end-earlier" type="button" aria-label="Move selected end 10 milliseconds earlier">End −10 ms</button>
+                  <button id="selection-end-later" type="button" aria-label="Move selected end 10 milliseconds later">End +10 ms</button>
+                </div>
+              </fieldset>
+            </div>
           </div>
           <section id="boundary-section" hidden>
             <button id="boundary-toggle" type="button" aria-expanded="false">Optional: mark target boundaries</button>
@@ -98,6 +115,35 @@
           </section>
         </section>
         <section class="panel" aria-label="Answers">
+          <div id="boundary-study-fields" hidden>
+            <h3>Human boundary reference</h3>
+            <p>Choose one target word from the audio. No transcript or model answer is shown. English suitability is optional; skip clips that are unsuitable or contain no speech.</p>
+            <div id="boundary-words"></div>
+            <label>Skip reason
+              <select id="skip-reason">
+                <option value="">Choose only when skipping</option>
+                <option value="no-speech">No speech</option>
+                <option value="non-english">Not English</option>
+                <option value="unintelligible">Unintelligible</option>
+                <option value="other">Other unsuitable audio</option>
+              </select>
+            </label>
+          </div>
+          <div id="assisted-diagnostic-fields" hidden>
+            <h3>Assisted diagnostic — optional model draft</h3>
+            <p id="assisted-source" class="hint"></p>
+            <p>Suggested starting positions are visible; the aligner identity is concealed. Review the audio and freely retain, change, or replace words and times. Final marks are your decision. Select a start or end marker on the waveform, drag it, or nudge it by 10 ms. Replays use the current word interval. Your corrections are saved separately from the unchanged proposal.</p>
+            <div id="assisted-words"></div>
+            <label>Skip reason
+              <select id="assisted-skip-reason">
+                <option value="">Choose only when skipping</option>
+                <option value="no-speech">No speech</option>
+                <option value="non-english">Not English</option>
+                <option value="unintelligible">Unintelligible</option>
+                <option value="other">Other unsuitable audio</option>
+              </select>
+            </label>
+          </div>
           <div id="fields"></div>
           <div id="validation-error" class="error" role="alert" hidden></div>
           <div id="recover-draft" role="status" aria-live="polite"></div>

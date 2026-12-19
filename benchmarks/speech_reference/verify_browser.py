@@ -24,6 +24,7 @@ from pathlib import Path
 from interface import Server
 from interface_state import Sessions
 from listen_cuts import prepare
+from schema import fingerprint, load_manifest
 from test_listen_cuts import fixture
 
 
@@ -150,6 +151,75 @@ def main() -> int:
                         [node, str(Path(__file__).with_suffix(".mjs")),
                          str(browser), server.origin, str(root / "profile")],
                         check=True, timeout=100,
+                    )
+                finally:
+                    server.shutdown()
+                    worker.join()
+            boundary_config = root / "boundary-config.json"
+            boundary_config.write_text(json.dumps({
+                "schema": 1,
+                "sessions": [{"kind": "boundary-study", "dataset": str(root / "dataset")}],
+            }), encoding="utf-8")
+            with Server(Sessions(boundary_config, root / "boundary-state")) as server:
+                worker = threading.Thread(target=server.serve_forever)
+                worker.start()
+                try:
+                    subprocess.run(
+                        [node, str(Path(__file__).with_name("verify_boundary_study.mjs")),
+                         str(browser), server.origin, str(root / "boundary-profile")],
+                        check=True, timeout=60,
+                    )
+                finally:
+                    server.shutdown()
+                    worker.join()
+            dataset = root / "dataset"
+            manifest = load_manifest(dataset / "manifest.json")
+            dataset_id = fingerprint(manifest)
+            prediction_dir = root / "assisted-predictions"
+            prediction_dir.mkdir()
+            clip = manifest["clips"][0]
+            proposal = {
+                "schema": 1,
+                "clip_id": clip["clip_id"],
+                "dataset_fingerprint": dataset_id,
+                "source_sha256": clip["source_sha256"].lower(),
+                "mode": "asr",
+                "assessment_kind": "speech-recognized",
+                "words": [
+                    {"word": "Alpha", "start": 0.3, "end": 0.7},
+                    {"word": "beta", "start": 0.9, "end": 1.3},
+                ],
+            }
+            hypotheses = prediction_dir / "hypotheses.jsonl"
+            hypotheses.write_text(json.dumps(proposal) + "\n", encoding="utf-8")
+            (prediction_dir / "run.json").write_text(json.dumps({
+                "schema": 1,
+                "dataset_fingerprint": dataset_id,
+                "hypotheses_id": hashlib.sha256(hypotheses.read_bytes()).hexdigest(),
+                "mode": "asr",
+                "model_identities": {
+                    "recognizer": {"model_id": "synthetic-verifier"},
+                    "aligner": {"model_id": "synthetic-verifier-aligner"},
+                },
+            }), encoding="utf-8")
+            assisted_config = root / "assisted-config.json"
+            assisted_config.write_text(json.dumps({
+                "schema": 1,
+                "sessions": [{
+                    "kind": "assisted-diagnostic",
+                    "dataset": str(dataset),
+                    "hypotheses": str(hypotheses),
+                    "run_metadata": str(prediction_dir / "run.json"),
+                }],
+            }), encoding="utf-8")
+            with Server(Sessions(assisted_config, root / "assisted-state")) as server:
+                worker = threading.Thread(target=server.serve_forever)
+                worker.start()
+                try:
+                    subprocess.run(
+                        [node, str(Path(__file__).with_name("verify_assisted_diagnostic.mjs")),
+                         str(browser), server.origin, str(root / "assisted-profile")],
+                        check=True, timeout=90,
                     )
                 finally:
                     server.shutdown()
