@@ -1680,6 +1680,83 @@ class ScoreContracts(unittest.TestCase):
         self.assertAlmostEqual(sensitivity["rate"], 1 / 3)
         self.assertEqual(sensitivity["excluded"]["missing_hypothesis"], 0)
 
+    def test_mixed_modes_without_run_mode_are_refused_for_heldout_only(self):
+        clips = [self.manifest_clip("c0001"), self.manifest_clip("c0002")]
+        full = {
+            "schema": 1,
+            "seed": 1,
+            "created": "2026-01-01T00:00:00Z",
+            "roots": {"synthetic": str(self.root)},
+            "clips": clips,
+        }
+        manifest = self.root / "mixed-manifest.json"
+        manifest.write_text(json.dumps(full), encoding="utf8")
+        dataset = fingerprint(full)
+        annotations = {
+            "c0001": self.annotation("c0001", [self.word("hello")]),
+            "c0002": self.annotation("c0002", [self.word("known")]),
+        }
+        for clip in clips:
+            annotation = annotations[clip["clip_id"]]
+            annotation.pop("speaker_count")
+            annotation.pop("overlap")
+            annotation.update(
+                schema=2,
+                speaker="one",
+                overlap="no",
+                dataset_fingerprint=dataset,
+                source_sha256=clip["source_sha256"],
+            )
+            write_annotation_atomic(self.annotations, annotation)
+        asr = self.hypothesis("c0001", [{"word": "hello"}]) | {
+            "dataset_fingerprint": dataset,
+            "source_sha256": "0" * 64,
+        }
+        reference = self.hypothesis(
+            "c0002",
+            [{"word": "known", "start": 0.1, "end": 0.3}],
+            mode="reference-aligned",
+        ) | {
+            "dataset_fingerprint": dataset,
+            "source_sha256": "0" * 64,
+            "reference_fingerprint": fingerprint(annotations["c0002"]),
+        }
+        source = self.root / "mixed-hypotheses.jsonl"
+        source.write_text(json.dumps(asr) + "\n" + json.dumps(reference) + "\n", encoding="utf8")
+        # Bound run identity without a mode: the record modes are the only evidence.
+        run_json = self.root / "mixed-run.json"
+        run_json.write_text(
+            json.dumps(
+                {
+                    "dataset_fingerprint": dataset,
+                    "hypotheses_id": hashlib.sha256(source.read_bytes()).hexdigest(),
+                }
+            ),
+            encoding="utf8",
+        )
+
+        def argv(label, out):
+            return [
+                "--manifest", str(manifest), "--annotations", str(self.annotations),
+                "--hypotheses", str(source), "--run-json", str(run_json),
+                "--label", label, "--protocol-revision", "test", "--out", str(out),
+            ]
+
+        heldout_out = self.root / "mixed-heldout.json"
+        with self.assertRaises(ValueError) as caught:
+            score.main(argv("held-out", heldout_out))
+        self.assertIn("held-out hypotheses mix run modes", str(caught.exception))
+        for leaked in ("c0001", "c0002", "hello", "known"):
+            self.assertNotIn(leaked, str(caught.exception))
+        self.assertFalse(heldout_out.exists())
+
+        # Pilot behavior is unchanged: the same mixed records still score.
+        pilot_out = self.root / "mixed-pilot.json"
+        self.assertEqual(score.main(argv("pilot", pilot_out)), 0)
+        pilot = json.loads(pilot_out.read_text(encoding="utf8"))
+        self.assertEqual(pilot["schema"], 2)
+        self.assertEqual(pilot["counts"]["reference_aligned_records"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

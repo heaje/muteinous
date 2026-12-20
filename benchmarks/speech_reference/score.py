@@ -532,6 +532,11 @@ def _score_unlocked(
         annotation_records[clip["clip_id"]] = (clip, annotation)
     scored = []
     hypothesis_modes = {record["mode"] for record in hyps.values()}
+    # A held-out run has one mode. A bound run.json without a mode cannot fix it, so mixed
+    # records are refused; otherwise a reference-aligned record could satisfy presence for
+    # an eligible clip and drop it silently from ASR WER.
+    if required and len(hypothesis_modes) > 1:
+        raise ValueError("held-out hypotheses mix run modes")
     reference_only = (
         run_mode == "reference-aligned"
         if run_mode is not None
