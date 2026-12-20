@@ -382,5 +382,5 @@ its own; for that study the protocol fixes at least three eligible installed-gam
 60 selected English speech clips. The earlier planned total of about 140 clips, which
 included non-speech and unsupported-language clips, is replaced and does not apply to
 the new study. No held-out selection or inference is
-authorized until every section 7 precondition is met. Known pilot clips are excluded from the
-study pool; the pilot exclusion inventory is lost, so pilot overlap is unmeasured and not ruled out ([2026-12-20 amendment](../../docs/speech-qualification-protocol.md#amendment-2026-12-20-pilot-inventory-limit)). #104 remains open. See PR #166 for interface verification and limitations.
+authorized until every section 7 precondition is met. Upon merge of the [2026-12-20 amendment](../../docs/speech-qualification-protocol.md#amendment-2026-12-20-pilot-inventory-limit), pilot clips identified before the finalized pool and before inference are excluded from the
+study pool. Pilot overlap first identified after inference is disclosed as an aggregate and is not removed. The pilot exclusion inventory is lost, so pilot overlap is unmeasured and not ruled out. Before that merge, the frozen and 2026-12-19 pilot-disjointness and inventory rules apply. #104 remains open. See PR #166 for interface verification and limitations.
