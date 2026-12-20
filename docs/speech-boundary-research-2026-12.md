@@ -40,10 +40,25 @@ On the same 40 words and with 80/80 margins, NeMo INT8 cuts had no target audio 
 
 The 2026-12 #104 held-out listening, cut with 0 ms margins, did not meet the frozen criteria for NeMo (clean about 9% vs about 22% for wav2vec2). These rates therefore describe raw aligner spans, not margin-cut output. The development listening results do not replace or qualify #104.
 
+## Third listening result: wav2vec2 with 80/140 ms margins (2026-12-19)
+
+A separate later development session used one judge, who had already heard the target words. It listened to wav2vec2 cuts of the same 40 words with 80 ms before and 140 ms after margins and compared them with the 80/80 cuts above.
+
+| Measure | 80/80 ms | 80/140 ms |
+| --- | ---: | ---: |
+| Cuts with no target audio left | 90% | 97.5% (39/40) |
+| No neighbor damage | 97.5% (39/40) | 50% (20/40) |
+| Clean cuts | 87.5% | 47.5% (19/40) |
+
+On the same words, 18 cuts were clean only at 80/80, 2 only at 80/140, 17 at both, and 3 at neither (exact McNemar p about 4e-4, favoring 80/80). Target audio remained in 1 cut at 80/140 versus 4 at 80/80; with so few cases this difference is not significant. Of the 17 cuts with known neighbor damage at 80/140, 15 were damaged on the "after" side (3 cuts had unknown damage). All 15 were words whose tail reached the next word's human-marked start; at 140 ms, 34 of 40 targets overlap that start.
+
+The 80/80 default therefore remains the best-tested setting. No margin was changed, #124 defaults are unchanged, and no decision changed. This is one judge in a development session, not qualification and not #104 held-out evidence.
+
 ## Status implications and boundaries
 
 - #120 closed not planned 2026-12-19; NeMo INT8 not adopted. The 2026-12 [#104](https://github.com/heaje/muteinous/issues/104) held-out listening did not meet the frozen criteria for NeMo. This development evidence with margins also favors wav2vec2. No model is adopted.
 - #124 margin defaults are unchanged. The provisional 80/80 default left no target audio in 90% and caused neighbor damage in 2.5% of development cuts; the remaining weakness is end-of-word residue. No margin numbers or models are adopted.
+- The 2026-12-19 wav2vec2 80/140 ms listening result left the 80/80 default as the best-tested setting: target audio remained in fewer cuts (1 versus 4), but neighbor damage rose to 50% of cuts, mostly from tails reaching the next word's start. No margin is changed.
 - Qualification under the final margin policy requires a fresh pool, not the used held-out pool.
 - Limits include one annotator/judge, 42 clips, easier listening targets than #104, cross-validated word-aware corrections within this pooled development sample, and model-based language screening plus maintainer review. The fixed-offset result was out-of-sample across rounds, while the 70/10 ms margin choice was in-sample. None of these measurements establishes general accuracy, qualification, or a production policy.
 

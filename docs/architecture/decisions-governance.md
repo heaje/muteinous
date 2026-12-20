@@ -20,6 +20,7 @@ Reference-based navigation, not a determination of amendment scope. Read the [fu
 - [Amendment 2026-12-07: Replacement aligner maintainer interview (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120)
 - [Amendment 2026-12-10: Windows code signing route (#141)](decisions-amendments-december.md#amendment-2026-12-10-windows-code-signing-route-141)
 - [Amendment 2026-12-17: per-artifact maintainer licensing decision](decisions-amendments-december.md#amendment-2026-12-17-per-artifact-maintainer-licensing-decision)
+- [Amendment 2026-12-19: first release gate and U1-U4 ownership (#120, #160)](decisions-amendments-december.md#amendment-2026-12-19-first-release-gate-and-u1-u4-ownership-120-160)
 
 ## Numbered decisions
 

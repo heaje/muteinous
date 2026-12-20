@@ -29,7 +29,7 @@ available research artifacts. It never downloads models. CPU provider evidence
 comes from ONNX Runtime. Any retained GPU availability reporting is historical
 research behavior, not a qualification requirement under the 2026-12-08
 CPU-only amendment. The accepted backend seam and candidate adapters remain
-research-only; #120 controls admission.
+research-only; #120 closed not planned 2026-12-19, and no admission is authorized here ([adoption proposal](../../docs/aligner-adoption-proposal.md)).
 For a local WAV root use `--root <root> --sample 150 --seed 1`. No real-audio
 accuracy claim is made. The standard WAV decoder and
 `prepare_analysis_audio` implement production audio preparation. Do not combine
