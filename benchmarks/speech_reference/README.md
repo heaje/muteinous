@@ -367,7 +367,7 @@ not margin recommendations. Issue #124 owns margin policy.
 
 ## Limits and status
 
-Held-out qualification has not occurred. The comparative recognition, coverage and
+No successful #104 qualification has been established. The comparative recognition, coverage and
 listening criteria were frozen on 2026-12-17 in the
 [protocol](../../docs/speech-qualification-protocol.md). An earlier 0 ms held-out
 listening did not meet the frozen NeMo criteria
