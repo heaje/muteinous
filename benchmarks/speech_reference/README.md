@@ -378,7 +378,9 @@ in [#104](https://github.com/heaje/muteinous/issues/104).
 
 The 2026-12-19 descriptive single-arm amendment takes effect on merge of
 [PR #195](https://github.com/heaje/muteinous/pull/195). The sampler has no quotas of
-its own; for that study the protocol fixes at least three eligible installed-game roots
-and about 60 English clips (about 140 in total). No held-out selection or inference is
+its own; for that study the protocol fixes at least three eligible installed-game roots and
+60 selected English speech clips. The earlier planned total of about 140 clips, which
+included non-speech and unsupported-language clips, is replaced and does not apply to
+the new study. No held-out selection or inference is
 authorized until every section 7 precondition is met. Pilot clips are excluded from the
 study pool. #104 remains open. See PR #166 for interface verification and limitations.

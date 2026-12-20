@@ -12,7 +12,7 @@ SAPI/synthetic fixtures from [`scripts/qualify_speech.py`](../scripts/qualify_sp
 
 ## Corpus and authorization
 
-The maintainer's 2026-12-17 standing authorization covers local qualification runs using privately recorded audio from installed games. The 2026-12-17 record used the narrower phrase "voice lines"; the maintainer restated the scope as audio from any installed game on 2026-12-20, and the 2026-12-19 amendment's Games bullet applies that scope. Record privately; never name titles publicly. No audio downloads or external data access are authorized by this protocol. For the 2026-12-19 single-arm study, the amendment's Games bullet covers audio from any installed game; that is study scope only and does not authorize publication.
+The maintainer's 2026-12-17 standing authorization covers local qualification runs using privately recorded voice lines from installed games. Record privately; never name titles publicly. No audio downloads or external data access are authorized by this protocol. The maintainer's 2026-12-19 #104 direction authorizes audio from any installed game for the #104 study work; it is not a new general authorization and does not authorize publication.
 
 An optional open-corpus candidate is AlignBench from the [FuseAlign preprint](https://arxiv.org/abs/2609.33650), described in the paper as CC BY 4.0 and using audio from People's Speech, VoxPopuli, and AMI. The paper's Appendix E.1 lists 73 clips (0.83 h, median 53 s) from People's Speech (CC BY only), VoxPopuli (CC0), and AMI (CC BY 4.0); the audio is not relicensed. The paper says “We will release,” but no actual release was found, so availability and terms remain unverified; it must not be used until verified and authorized. TED-LIUM 3 is rejected (CC BY-NC-ND; segment-level only). LibriSpeech and MLS are recognition-only and do not supply the required word-boundary reference.
 
@@ -172,7 +172,7 @@ This section is a checklist of eight prerequisites. Items 2 and 3 are implemente
 
 Until all eight items are met, this amendment authorizes no held-out selection, inference, listening, scoring, or publication.
 
-Separate from this study: cut margins, caps and edit policy remain with [#124](https://github.com/heaje/muteinous/issues/124) and are not set here. The following #104 obligations are not measured by this study and remain open in #104: held-out recognition and coverage results, language behavior, overlap and multi-speaker performance, non-speech false positives, memory, native Linux/macOS inference, and the NeMo runner.
+Separate from this study: cut margins, caps and edit policy remain with [#124](https://github.com/heaje/muteinous/issues/124) and are not set here. This study descriptively reports recognition, coverage, and `run.json` resource dimensions on its own sample, as specified above. That reporting does not close broader #104 qualification. The following remain open in #104 and are not established by this study: unsupported and mixed-language behavior (no such clips are in the study); non-speech and silence (no non-speech slice is sampled); overlap and multi-speaker qualification; memory and hardware generalization (per-clip memory is not recorded, and hardware and per-machine behavior is tracked in #188 and #189); native Linux/macOS inference; and the NeMo runner.
 
 ## Annotation specification (historical v1 and approved v2)
 
