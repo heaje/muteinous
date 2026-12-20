@@ -41,7 +41,7 @@ The maintainer accepted PR #166 interface head `74402c33a4a7a96b9752f0762634274d
 
 | Tracking | Outstanding scope / resumption |
 | --- | --- |
-| [#103](https://github.com/heaje/muteinous/issues/103) | Verified read-only on one Windows machine (2026-12-09; evidence in the issue comments: [Steam pass](https://github.com/heaje/muteinous/issues/103#issuecomment-7560702126), [GOG and Epic pass](https://github.com/heaje/muteinous/issues/103#issuecomment-7574858101), [scope note](https://github.com/heaje/muteinous/issues/103#issuecomment-7575735733)): Steam, GOG and Epic discovery (Epic needed the current-launcher fix in [PR #138](https://github.com/heaje/muteinous/pull/138) / [#137](https://github.com/heaje/muteinous/issues/137)), manual selection, bounded probe and cancellation, WAV scan coverage on 11 installs, and scan-only durable restart/reuse on seven Steam originals (harness: [PR #135](https://github.com/heaje/muteinous/pull/135)). Not pursued by maintainer decision: real AST (no known game uses it; synthetic-only), cold-cache timings, stale-source/added/removed on real installs (synthetic-only) and restart/reuse on GOG/Epic installs (no WAV game available). Real speech restart/reuse was deferred to #104/#105 at closure; it now has a separate explicit owner [#159](https://github.com/heaje/muteinous/issues/159), with #104 qualification and #140 packaging independent; UNC/network paths in launcher metadata (including mapped drives and links to network targets) are refused by automatic discovery, manual selection unchanged: [#139](https://github.com/heaje/muteinous/issues/139) / [PR #144](https://github.com/heaje/muteinous/pull/144). Blocked OS calls and check/open races remain limits; no atomic source snapshot. Never modify registry/game data. #103 is closed completed; the recorded evidence limits and deferred speech obligations remain. See [WAV](wav-scanning.md), [AST](ast-scanning.md), [scanning](scanning.md). |
+| [#103](https://github.com/heaje/muteinous/issues/103) | Verified read-only on one Windows machine (2026-12-09; evidence in the issue comments: [Steam pass](https://github.com/heaje/muteinous/issues/103#issuecomment-7560702126), [GOG and Epic pass](https://github.com/heaje/muteinous/issues/103#issuecomment-7574858101), [scope note](https://github.com/heaje/muteinous/issues/103#issuecomment-7575735733)): Steam, GOG and Epic discovery (Epic needed the current-launcher fix in [PR #138](https://github.com/heaje/muteinous/pull/138) / [#137](https://github.com/heaje/muteinous/issues/137)), manual selection, bounded probe and cancellation, WAV scan coverage on 11 installs, and scan-only durable restart/reuse on seven Steam originals (harness: [PR #135](https://github.com/heaje/muteinous/pull/135)). Not pursued by maintainer decision: real AST (no known game uses it; synthetic-only), cold-cache timings, stale-source/added/removed on real installs (synthetic-only) and restart/reuse on GOG/Epic installs (no WAV game available). Real speech restart/reuse was deferred to #104/#105 at closure and subsequently accepted in the bounded Windows run tracked by [#159](https://github.com/heaje/muteinous/issues/159) (closed 2026-12-19; [evidence and limits](#issue-159)); #104 qualification and #140 packaging are independent. UNC/network paths in launcher metadata (including mapped drives and links to network targets) are refused by automatic discovery, manual selection unchanged: [#139](https://github.com/heaje/muteinous/issues/139) / [PR #144](https://github.com/heaje/muteinous/pull/144). Blocked OS calls and check/open races remain limits; no atomic source snapshot. Never modify registry/game data. #103 is closed completed; the recorded evidence limits and deferred obligations remain. See [WAV](wav-scanning.md), [AST](ast-scanning.md), [scanning](scanning.md). |
 
 #### issue 104
 
@@ -53,7 +53,7 @@ The maintainer accepted PR #166 interface head `74402c33a4a7a96b9752f0762634274d
 
 | Tracking | Outstanding scope / resumption |
 | --- | --- |
-| [#159](https://github.com/heaje/muteinous/issues/159) | Real speech restart/reuse: [#103 closure](https://github.com/heaje/muteinous/issues/103#issuecomment-7575986038) transferred this check; #105 closed without it. PR #85 provides synthetic persistence evidence and PR #135 real scan-only evidence. A bounded real run is recorded below; independent acceptance and any residual obligations remain live in #159. Separate from #104/PR #136 and #140. |
+| [#159](https://github.com/heaje/muteinous/issues/159) closed 2026-12-19 | The maintainer accepted the bounded aggregate-only Windows real speech restart/reuse evidence from [PR #187](https://github.com/heaje/muteinous/pull/187). [#103 closure](https://github.com/heaje/muteinous/issues/103#issuecomment-7575986038) transferred this check; #105 closed without it. PR #85 provides synthetic persistence evidence and PR #135 real scan-only evidence. The accepted run and its limits are recorded below. Separate from #104/PR #136 and #140. |
 
 **2026-12-18 bounded real speech restart/reuse experiment:** A research-only
 harness is retained in [`benchmarks/speech_restart/`](../benchmarks/speech_restart/README.md).
@@ -109,8 +109,10 @@ repository.
 The independent analysis comparison establishes persisted-result equality only;
 it is not timing or recognition-accuracy evidence. This experiment does not
 establish atomic source snapshots, power-loss durability, broad game coverage,
-or human-reference qualification. Independent acceptance and any residual
-obligations remain in live [#159](https://github.com/heaje/muteinous/issues/159).
+or human-reference qualification. The maintainer accepted this bounded evidence
+and #159 closed 2026-12-19; that acceptance does not expand these limits or
+qualify speech. See [PR #187](https://github.com/heaje/muteinous/pull/187) and
+the [closed issue](https://github.com/heaje/muteinous/issues/159).
 
 #### issue 105
 
@@ -166,7 +168,7 @@ Keep real-game evidence local; record exact revisions, environments, methods, re
 
 ### Earlier verification and release gates
 
-**Tracking disposition (#155):** the maintainer/coordinator owns the following retained verification obligations under the [development policy](development.md#work-unit-and-review-policy) (see also the original issues and evidence). Register-only tracking for externally blocked or event-dependent checks does not waive them or authorize execution. The separately actionable speech obligations have focused open issues (#159–#161). The remaining older obligations are disposed below; create or reopen a focused issue when the maintainer authorizes a concrete verification work unit or evidence reveals a defect. No new milestone or release commitment is implied.
+**Tracking disposition (#155):** the maintainer/coordinator owns the following retained verification obligations under the [development policy](development.md#work-unit-and-review-policy) (see also the original issues and evidence). Register-only tracking for externally blocked or event-dependent checks does not waive them or authorize execution. The bounded #159 run was accepted and that issue closed 2026-12-19; the separately actionable retained speech obligations have focused open issues #160–#161. The remaining older obligations are disposed below; create or reopen a focused issue when the maintainer authorizes a concrete verification work unit or evidence reveals a defect. No new milestone or release commitment is implied.
 
 #### blake3
 
