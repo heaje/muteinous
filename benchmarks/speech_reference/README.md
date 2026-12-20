@@ -173,7 +173,7 @@ was not computed; it does not mean a zero rate.
 
 Held-out ASR scoring fails closed. A held-out run is ASR when its bound `run.json`
 states `mode: "asr"`, or, when that key is absent, when its hypotheses file is not
-entirely `reference-aligned`. Held-out hypotheses that mix modes are refused with a `ValueError` regardless of run metadata, so that rule only classifies homogeneous files. In an ASR held-out run, a complete English speech clip
+entirely `reference-aligned`. The primary held-out hypotheses file is refused with a `ValueError` when it mixes modes, regardless of run metadata, so that rule only classifies homogeneous files; the `--hypotheses-b` comparison file is not covered by this check. In an ASR held-out run, a complete English speech clip
 of 120 seconds or less with no hypothesis record stops scoring with a `ValueError`
 that names no clip, and no aggregate is written. A held-out run without a `mode` key
 and without any records cannot be classified from its records, so it is refused when
