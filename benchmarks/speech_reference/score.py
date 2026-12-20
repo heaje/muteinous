@@ -8,6 +8,15 @@ as written; v1 does not expand digits into spelled-out number words. Vocal-effor
 and sound-under-speech strata are not measured by this scorer in v1.
 Fillers (``filler=true``) are ordinary scored reference words.
 
+Sensitivity WER (``metrics.sensitivity_wer``) is a separate aggregate over all
+complete English speech clips in ASR mode. A skipped (``gate-skipped``), silent or
+failed result counts as deletions of its certain reference words; recognized
+results use the headline alignment. ``not-assessed`` (over the clip limit) is
+explicitly not scored. Uncertain words are excluded from its denominator.
+Held-out ASR scoring raises ``ValueError`` when an eligible complete English speech
+clip (120 s or less) has no hypothesis; pilot and reference-aligned coverage stay
+descriptive.
+
 Edit distance is word-level Levenshtein with deterministic backtrace; corpus
 rates sum error/word counts rather than averaging clip rates. Uncertain
 reference words are zero-cost wildcards and excluded from the WER denominator.
@@ -55,6 +64,8 @@ from record_lock import record_lock
 # legacy non-speech overlap flags from overlap strata, and refuses non-applicable
 # successful reference-aligned records. Schema 1 aggregates on disk are not comparable.
 AGGREGATE_SCHEMA = 2
+# Frozen protocol scope: clips over this many seconds are not assessed (120 s).
+PROTOCOL_ASSESSED_MAX_SECONDS = 120
 TOKEN_RE = re.compile(r"[^\W_]+(?:['’][^\W_]+)?", re.UNICODE)
 CLIP_ID_RE = re.compile(r"^c\d{4,}$")
 FILLERS = frozenset(
@@ -62,6 +73,23 @@ FILLERS = frozenset(
 )
 FILLER_TOKENS = frozenset((filler,) for filler in FILLERS)
 RUN_MODES = frozenset({"asr", "reference-aligned"})
+# Sensitivity WER scope (criteria freeze, 2026-12-17). Kinds outside these sets
+# are not part of the ASR contract and fail closed for English speech clips.
+SENSITIVITY_RECOGNIZED_KINDS = frozenset({"speech-recognized", "no-speech-recognized"})
+SENSITIVITY_DELETION_KINDS = frozenset({"gate-skipped", "silent", "failed"})
+SENSITIVITY_KIND_FIELDS = (
+    "speech-recognized",
+    "no-speech-recognized",
+    "gate-skipped",
+    "silent",
+    "failed",
+)
+SENSITIVITY_EXCLUSION_FIELDS = (
+    "missing_hypothesis",
+    "reference_aligned",
+    "not_assessed",
+    "non_speech_or_non_english",
+)
 RUN_FIELDS = (
     "peak_working_set_bytes",
     "total_wall_seconds",
@@ -347,6 +375,66 @@ def _wer_cell(cell: dict[str, Any]) -> None:
     cell["small_n"] = cell["n_clips"] < 5
 
 
+def _sensitivity_cell() -> dict[str, Any]:
+    return {
+        "n_clips": 0,
+        "reference_words": 0,
+        "uncertain_words_excluded": 0,
+        "substitutions": 0,
+        "deletions": 0,
+        "insertions": 0,
+        "clips_by_kind": dict.fromkeys(SENSITIVITY_KIND_FIELDS, 0),
+        "excluded": dict.fromkeys(SENSITIVITY_EXCLUSION_FIELDS, 0),
+    }
+
+
+def _add_sensitivity(
+    cell: dict[str, Any],
+    ref: list[dict[str, Any]],
+    hyp: dict[str, Any],
+    recognized_counts: dict[str, int],
+    english_speech: bool,
+) -> None:
+    """Add one clip to the sensitivity cell, or count why it is not scored."""
+    if not english_speech:
+        cell["excluded"]["non_speech_or_non_english"] += 1
+        return
+    if hyp["mode"] != "asr":
+        cell["excluded"]["reference_aligned"] += 1
+        return
+    kind = hyp["assessment_kind"]
+    if kind == "not-assessed":
+        cell["excluded"]["not_assessed"] += 1
+        return
+    certain = sum(not word["uncertain"] for word in ref)
+    if kind in SENSITIVITY_RECOGNIZED_KINDS:
+        counts = recognized_counts
+    elif kind in SENSITIVITY_DELETION_KINDS:
+        # Skipped, silent and failed results carry no hypothesis words; any words
+        # would be silently unused by the deletion rule, so they are refused.
+        if hyp.get("words"):
+            raise ValueError("skipped hypothesis record carries words")
+        counts = {"substitutions": 0, "deletions": certain, "insertions": 0}
+    else:
+        raise ValueError("unknown assessment kind for English speech")
+    cell["n_clips"] += 1
+    cell["clips_by_kind"][kind] += 1
+    cell["reference_words"] += certain
+    cell["uncertain_words_excluded"] += len(ref) - certain
+    for key in ("substitutions", "deletions", "insertions"):
+        cell[key] += counts[key]
+
+
+def _sensitivity_output(cell: dict[str, Any]) -> dict[str, Any]:
+    denominator = cell["reference_words"]
+    errors = cell["substitutions"] + cell["deletions"] + cell["insertions"]
+    return {
+        **cell,
+        "rate": errors / denominator if denominator else None,
+        "small_n": cell["n_clips"] < 5,
+    }
+
+
 def _bound_run_mode(metadata: dict[str, Any] | None, bound: bool) -> str | None:
     """Mode stated by run metadata bound to its hypotheses file.
 
@@ -444,13 +532,34 @@ def _score_unlocked(
         annotation_records[clip["clip_id"]] = (clip, annotation)
     scored = []
     hypothesis_modes = {record["mode"] for record in hyps.values()}
+    # A held-out run has one mode. A bound run.json without a mode cannot fix it, so mixed
+    # records are refused; otherwise a reference-aligned record could satisfy presence for
+    # an eligible clip and drop it silently from ASR WER.
+    if required and len(hypothesis_modes) > 1:
+        raise ValueError("held-out hypotheses mix run modes")
     reference_only = (
         run_mode == "reference-aligned"
         if run_mode is not None
         else hypothesis_modes == {"reference-aligned"}
     )
+    sensitivity = _sensitivity_cell()
     for clip_id, (clip, ann) in annotation_records.items():
         if clip_id not in hyps:
+            eligible_english = ann["content"] == "speech" and ann["language"] == "english"
+            if eligible_english:
+                sensitivity["excluded"]["missing_hypothesis"] += 1
+            # Held-out ASR scoring fails closed: every complete English speech clip in the
+            # 120 s scope needs a hypothesis, so the denominators cover the whole eligible set.
+            # Pilot and reference-aligned coverage stay descriptive.
+            if (
+                required
+                and not reference_only
+                and eligible_english
+                and float(clip["duration_seconds"]) <= PROTOCOL_ASSESSED_MAX_SECONDS
+            ):
+                raise ValueError(
+                    "held-out ASR scoring requires a hypothesis for each eligible English speech clip"
+                )
             if reference_only and (
                 ann["content"] != "speech" or ann["language"] != "english"
             ):
@@ -559,6 +668,7 @@ def _score_unlocked(
             count_words = 0
         if not english_speech:
             nonrecognition_insertions_total += len(hs)
+        _add_sensitivity(sensitivity, ref, hyp, rc, english_speech)
         clip_strata = ["all-scored"]
         content_language = (
             ("non-speech:" + str(ann["non_speech_kind"]))
@@ -951,6 +1061,7 @@ def _score_unlocked(
                 "uncertain_words": uncertain_count,
                 "uncertain_matched": uncertain_matched,
             },
+            "sensitivity_wer": _sensitivity_output(sensitivity),
             "strata": dict(stratum_data),
             "proper_noun_error_rate": proper_errors / proper_words
             if proper_words

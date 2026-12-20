@@ -1337,6 +1337,426 @@ class ScoreContracts(unittest.TestCase):
         self.assertEqual(metrics["unsupported_language"]["unsupported_speech_clips"], 1)
         self.assertEqual(metrics["unsupported_language"]["speech_recognized_rate"], 1)
 
+    def test_sensitivity_counts_skipped_silent_failed_as_reference_deletions(self):
+        annotations = {
+            "c0001": self.annotation("c0001", [self.word("known"), self.word("tail")]),
+            "c0002": self.annotation(
+                "c0002", [self.word("gated"), self.word("maybe", uncertain=True)]
+            ),
+            "c0003": self.annotation("c0003", [self.word("quiet")]),
+            "c0004": self.annotation("c0004", [self.word("broken"), self.word("again")]),
+            "c0005": self.annotation("c0005", [self.word("empty")]),
+        }
+        hypotheses = [
+            self.hypothesis("c0001", [{"word": "known"}, {"word": "other"}]),
+            self.hypothesis("c0002", [], assessment="gate-skipped"),
+            self.hypothesis("c0003", [], assessment="silent"),
+            self.hypothesis("c0004", [], assessment="failed"),
+            self.hypothesis("c0005", [], assessment="no-speech-recognized"),
+        ]
+        result = self.run_score(annotations, hypotheses)
+        # Headline WER is unchanged: only recognition-eligible clips count.
+        headline = result["metrics"]["wer"]
+        self.assertEqual(headline["reference_words"], 3)
+        self.assertAlmostEqual(headline["rate"], 2 / 3)
+        self.assertEqual(
+            result["counts"]["recognition_excluded"],
+            {"gate-skipped": 1, "silent": 1, "failed": 1},
+        )
+        sensitivity = result["metrics"]["sensitivity_wer"]
+        self.assertEqual(sensitivity["n_clips"], 5)
+        self.assertEqual(sensitivity["reference_words"], 7)
+        self.assertEqual(sensitivity["uncertain_words_excluded"], 1)
+        self.assertEqual(sensitivity["substitutions"], 1)
+        self.assertEqual(sensitivity["deletions"], 5)
+        self.assertEqual(sensitivity["insertions"], 0)
+        self.assertAlmostEqual(sensitivity["rate"], 6 / 7)
+        self.assertFalse(sensitivity["small_n"])
+        self.assertEqual(
+            sensitivity["clips_by_kind"],
+            {
+                "speech-recognized": 1,
+                "no-speech-recognized": 1,
+                "gate-skipped": 1,
+                "silent": 1,
+                "failed": 1,
+            },
+        )
+        self.assertEqual(
+            sensitivity["excluded"],
+            {
+                "missing_hypothesis": 0,
+                "reference_aligned": 0,
+                "not_assessed": 0,
+                "non_speech_or_non_english": 0,
+            },
+        )
+
+    def test_sensitivity_exclusions_are_visible_and_not_scored(self):
+        annotations = {
+            "c0001": self.annotation("c0001", [self.word("late")]),
+            "c0002": self.annotation("c0002", [self.word("absent")]),
+            "c0003": self.annotation("c0003", [self.word("bonjour")], language="unsupported"),
+            "c0004": self.annotation(
+                "c0004", content="non-speech", language=None, kind="silence", speakers=0
+            ),
+            "c0005": self.annotation("c0005", [self.word("known")]),
+        }
+        hypotheses = [
+            self.hypothesis("c0001", [], assessment="not-assessed", duration=121),
+            self.hypothesis("c0003", [{"word": "bonjour"}]),
+            self.hypothesis("c0004", [], assessment="silent"),
+            self.hypothesis("c0005", [{"word": "known"}]),
+        ]
+        result = self.run_score(
+            annotations,
+            hypotheses,
+            clips=[
+                self.manifest_clip("c0001", 121),
+                self.manifest_clip("c0002", 2),
+                self.manifest_clip("c0003", 2),
+                self.manifest_clip("c0004", 2),
+                self.manifest_clip("c0005", 2),
+            ],
+        )
+        self.assertEqual(result["counts"]["missing_hypothesis"], 1)
+        self.assertEqual(result["metrics"]["wer"]["reference_words"], 1)
+        sensitivity = result["metrics"]["sensitivity_wer"]
+        self.assertEqual(sensitivity["n_clips"], 1)
+        self.assertEqual(sensitivity["reference_words"], 1)
+        self.assertEqual(sensitivity["rate"], 0)
+        self.assertEqual(sensitivity["clips_by_kind"]["speech-recognized"], 1)
+        self.assertEqual(
+            sensitivity["excluded"],
+            {
+                "missing_hypothesis": 1,
+                "reference_aligned": 0,
+                "not_assessed": 1,
+                "non_speech_or_non_english": 2,
+            },
+        )
+
+    def test_sensitivity_reference_aligned_records_are_excluded(self):
+        annotations = {
+            "c0001": self.annotation("c0001", [self.word("timed")]),
+            "c0002": self.annotation("c0002", [self.word("failed")]),
+        }
+        hypotheses = [
+            self.hypothesis(
+                "c0001",
+                [{"word": "timed", "start": 0.1, "end": 0.3}],
+                mode="reference-aligned",
+            ),
+            self.hypothesis("c0002", [], assessment="failed", mode="reference-aligned"),
+        ]
+        result = self.run_score(annotations, hypotheses)
+        sensitivity = result["metrics"]["sensitivity_wer"]
+        self.assertEqual(sensitivity["n_clips"], 0)
+        self.assertEqual(sensitivity["reference_words"], 0)
+        self.assertIsNone(sensitivity["rate"])
+        self.assertTrue(sensitivity["small_n"])
+        self.assertEqual(sensitivity["excluded"]["reference_aligned"], 2)
+        self.assertEqual(result["metrics"]["wer"]["reference_words"], 0)
+
+    def test_sensitivity_all_uncertain_clip_has_empty_denominator(self):
+        annotation = self.annotation("c0001", [self.word("maybe", uncertain=True)])
+        result = self.run_score(
+            {"c0001": annotation},
+            [self.hypothesis("c0001", [], assessment="gate-skipped")],
+        )
+        sensitivity = result["metrics"]["sensitivity_wer"]
+        self.assertEqual(sensitivity["n_clips"], 1)
+        self.assertEqual(sensitivity["reference_words"], 0)
+        self.assertEqual(sensitivity["uncertain_words_excluded"], 1)
+        self.assertIsNone(sensitivity["rate"])
+
+    def test_sensitivity_refuses_unknown_kind_and_words_on_skipped_records(self):
+        annotation = self.annotation("c0001", [self.word("hello")])
+        with self.assertRaisesRegex(ValueError, "unknown assessment kind"):
+            self.run_score(
+                {"c0001": annotation},
+                [self.hypothesis("c0001", [], assessment="stale-source")],
+            )
+        with self.assertRaisesRegex(ValueError, "carries words"):
+            self.run_score(
+                {"c0001": annotation},
+                [self.hypothesis("c0001", [{"word": "hello"}], assessment="silent")],
+            )
+
+    def test_heldout_sensitivity_uses_bound_schema2_records(self):
+        clip = self.manifest_clip("c0001")
+        manifest = {"clips": [clip]}
+        binding = {
+            "dataset_fingerprint": fingerprint(manifest),
+            "source_sha256": clip["source_sha256"],
+        }
+        annotation = self.annotation("c0001", [self.word("hello"), self.word("there")])
+        annotation.pop("speaker_count")
+        annotation.pop("overlap")
+        annotation.update(schema=2, speaker="one", overlap="no", **binding)
+        write_annotation_atomic(self.annotations, annotation)
+        hypothesis = self.hypothesis("c0001", [], assessment="gate-skipped")
+        hypothesis.update(binding)
+        source = self.root / "hypotheses.jsonl"
+        source.write_text(json.dumps(hypothesis) + "\n", encoding="utf-8")
+        metadata = {
+            "dataset_fingerprint": binding["dataset_fingerprint"],
+            "hypotheses_id": hashlib.sha256(source.read_bytes()).hexdigest(),
+        }
+        result = score.score(
+            manifest, self.annotations, source, "held-out", "test", metadata
+        )
+        self.assertTrue(result["source_identities_verified"])
+        sensitivity = result["metrics"]["sensitivity_wer"]
+        self.assertEqual(sensitivity["rate"], 1)
+        self.assertEqual(sensitivity["n_clips"], 1)
+        self.assertEqual(sensitivity["reference_words"], 2)
+        self.assertEqual(result["metrics"]["wer"]["reference_words"], 0)
+
+    def heldout_score(self, clips, annotations, records, metadata_mode="asr"):
+        """Score held-out records bound to one dataset and run.
+
+        Complete annotations become schema 2 and bound to their clip; records are bound to
+        their clip, and reference-aligned records carry their annotation fingerprint.
+        ``metadata_mode`` is written to run.json as ``mode``; ``None`` omits the key.
+        """
+        manifest = {"clips": clips}
+        dataset = fingerprint(manifest)
+        by_id = {clip["clip_id"]: clip for clip in clips}
+        for clip in clips:
+            annotation = annotations[clip["clip_id"]]
+            if annotation["status"] == "complete":
+                annotation.pop("speaker_count", None)
+                annotation.pop("overlap", None)
+                annotation.update(
+                    schema=2,
+                    speaker="one",
+                    overlap="no",
+                    dataset_fingerprint=dataset,
+                    source_sha256=clip["source_sha256"],
+                )
+            write_annotation_atomic(self.annotations, annotation)
+        lines = []
+        for record in records:
+            clip = by_id[record["clip_id"]]
+            record.update(
+                dataset_fingerprint=dataset, source_sha256=clip["source_sha256"]
+            )
+            if record["mode"] == "reference-aligned":
+                record["reference_fingerprint"] = fingerprint(annotations[record["clip_id"]])
+            lines.append(json.dumps(record) + "\n")
+        source = self.root / "hypotheses.jsonl"
+        source.write_text("".join(lines), encoding="utf-8")
+        metadata = {
+            "dataset_fingerprint": dataset,
+            "hypotheses_id": hashlib.sha256(source.read_bytes()).hexdigest(),
+        }
+        if metadata_mode is not None:
+            metadata["mode"] = metadata_mode
+        return score.score(manifest, self.annotations, source, "held-out", "test", metadata)
+
+    def test_heldout_asr_missing_eligible_clip_fails_closed(self):
+        clips = [self.manifest_clip("c0001"), self.manifest_clip("c0002")]
+        annotations = {
+            "c0001": self.annotation("c0001", [self.word("hello")]),
+            "c0002": self.annotation("c0002", [self.word("absent")]),
+        }
+        records = [self.hypothesis("c0001", [{"word": "hello"}])]
+        with self.assertRaises(ValueError) as caught:
+            self.heldout_score(clips, annotations, records, metadata_mode="asr")
+        self.assertIn("requires a hypothesis for each eligible English speech clip", str(caught.exception))
+        self.assertNotIn("c0002", str(caught.exception))
+
+    def test_heldout_asr_without_mode_fails_closed_on_record_derived_asr(self):
+        clips = [self.manifest_clip("c0001"), self.manifest_clip("c0002")]
+        annotations = {
+            "c0001": self.annotation("c0001", [self.word("hello")]),
+            "c0002": self.annotation("c0002", [self.word("absent")]),
+        }
+        records = [self.hypothesis("c0001", [{"word": "hello"}])]
+        with self.assertRaisesRegex(ValueError, "requires a hypothesis"):
+            self.heldout_score(clips, annotations, records, metadata_mode=None)
+
+    def test_heldout_undetermined_mode_with_no_records_fails_closed(self):
+        clips = [self.manifest_clip("c0001")]
+        annotations = {"c0001": self.annotation("c0001", [self.word("hello")])}
+        with self.assertRaisesRegex(ValueError, "requires a hypothesis"):
+            self.heldout_score(clips, annotations, [], metadata_mode=None)
+
+    def test_heldout_asr_over_120_seconds_missing_clip_stays_descriptive(self):
+        clips = [self.manifest_clip("c0001"), self.manifest_clip("c0002", 121)]
+        annotations = {
+            "c0001": self.annotation("c0001", [self.word("hello")]),
+            "c0002": self.annotation("c0002", [self.word("late")]),
+        }
+        records = [self.hypothesis("c0001", [{"word": "hello"}])]
+        result = self.heldout_score(clips, annotations, records, metadata_mode="asr")
+        self.assertTrue(result["source_identities_verified"])
+        self.assertEqual(result["counts"]["missing_hypothesis"], 1)
+        self.assertEqual(result["metrics"]["sensitivity_wer"]["n_clips"], 1)
+        self.assertEqual(
+            result["metrics"]["sensitivity_wer"]["excluded"]["missing_hypothesis"], 1
+        )
+        self.assertEqual(result["metrics"]["wer"]["reference_words"], 1)
+
+    def test_heldout_asr_120_second_clip_is_in_scope(self):
+        clips = [self.manifest_clip("c0001", 120)]
+        annotations = {"c0001": self.annotation("c0001", [self.word("edge")])}
+        with self.assertRaisesRegex(ValueError, "requires a hypothesis"):
+            self.heldout_score(clips, annotations, [], metadata_mode="asr")
+
+    def test_heldout_asr_draft_and_non_english_missing_clips_are_not_eligible(self):
+        clips = [
+            self.manifest_clip("c0001"),
+            self.manifest_clip("c0002"),
+            self.manifest_clip("c0003"),
+        ]
+        annotations = {
+            "c0001": self.annotation("c0001", [self.word("hello")]),
+            "c0002": self.annotation("c0002", [self.word("draft")], status="draft"),
+            "c0003": self.annotation("c0003", [self.word("bonjour")], language="unsupported"),
+        }
+        records = [self.hypothesis("c0001", [{"word": "hello"}])]
+        result = self.heldout_score(clips, annotations, records, metadata_mode="asr")
+        self.assertEqual(result["counts"]["draft_annotations"], 1)
+        self.assertEqual(result["counts"]["missing_hypothesis"], 1)
+        self.assertEqual(
+            result["metrics"]["sensitivity_wer"]["excluded"]["missing_hypothesis"], 0
+        )
+
+    def test_heldout_reference_aligned_missing_clip_stays_descriptive(self):
+        clips = [self.manifest_clip("c0001"), self.manifest_clip("c0002")]
+        annotations = {
+            "c0001": self.annotation("c0001", [self.word("known")]),
+            "c0002": self.annotation("c0002", [self.word("absent")]),
+        }
+        records = [
+            self.hypothesis(
+                "c0001",
+                [{"word": "known", "start": 0.1, "end": 0.3}],
+                mode="reference-aligned",
+            )
+        ]
+        result = self.heldout_score(
+            clips, annotations, records, metadata_mode="reference-aligned"
+        )
+        self.assertTrue(result["source_identities_verified"])
+        self.assertEqual(result["counts"]["missing_hypothesis"], 1)
+        self.assertEqual(result["metrics"]["wer"]["reference_words"], 0)
+
+    def test_pilot_missing_eligible_clip_stays_descriptive(self):
+        result = self.run_score(
+            {
+                "c0001": self.annotation("c0001", [self.word("hello")]),
+                "c0002": self.annotation("c0002", [self.word("absent")]),
+            },
+            [self.hypothesis("c0001", [{"word": "hello"}])],
+        )
+        self.assertEqual(result["counts"]["missing_hypothesis"], 1)
+        self.assertEqual(
+            result["metrics"]["sensitivity_wer"]["excluded"]["missing_hypothesis"], 1
+        )
+
+    def test_heldout_asr_complete_run_keeps_headline_and_sensitivity(self):
+        clips = [self.manifest_clip("c0001"), self.manifest_clip("c0002")]
+        annotations = {
+            "c0001": self.annotation("c0001", [self.word("known"), self.word("tail")]),
+            "c0002": self.annotation("c0002", [self.word("alpha")]),
+        }
+        records = [
+            self.hypothesis("c0001", [{"word": "known"}, {"word": "other"}]),
+            self.hypothesis("c0002", [{"word": "alpha"}]),
+        ]
+        result = self.heldout_score(clips, annotations, records, metadata_mode="asr")
+        self.assertTrue(result["source_identities_verified"])
+        self.assertEqual(result["counts"]["missing_hypothesis"], 0)
+        headline = result["metrics"]["wer"]
+        self.assertEqual(headline["reference_words"], 3)
+        self.assertEqual(headline["substitutions"], 1)
+        self.assertAlmostEqual(headline["rate"], 1 / 3)
+        sensitivity = result["metrics"]["sensitivity_wer"]
+        self.assertEqual(sensitivity["n_clips"], 2)
+        self.assertEqual(sensitivity["reference_words"], 3)
+        self.assertAlmostEqual(sensitivity["rate"], 1 / 3)
+        self.assertEqual(sensitivity["excluded"]["missing_hypothesis"], 0)
+
+    def test_mixed_modes_without_run_mode_are_refused_for_heldout_only(self):
+        clips = [self.manifest_clip("c0001"), self.manifest_clip("c0002")]
+        full = {
+            "schema": 1,
+            "seed": 1,
+            "created": "2026-01-01T00:00:00Z",
+            "roots": {"synthetic": str(self.root)},
+            "clips": clips,
+        }
+        manifest = self.root / "mixed-manifest.json"
+        manifest.write_text(json.dumps(full), encoding="utf8")
+        dataset = fingerprint(full)
+        annotations = {
+            "c0001": self.annotation("c0001", [self.word("hello")]),
+            "c0002": self.annotation("c0002", [self.word("known")]),
+        }
+        for clip in clips:
+            annotation = annotations[clip["clip_id"]]
+            annotation.pop("speaker_count")
+            annotation.pop("overlap")
+            annotation.update(
+                schema=2,
+                speaker="one",
+                overlap="no",
+                dataset_fingerprint=dataset,
+                source_sha256=clip["source_sha256"],
+            )
+            write_annotation_atomic(self.annotations, annotation)
+        asr = self.hypothesis("c0001", [{"word": "hello"}]) | {
+            "dataset_fingerprint": dataset,
+            "source_sha256": "0" * 64,
+        }
+        reference = self.hypothesis(
+            "c0002",
+            [{"word": "known", "start": 0.1, "end": 0.3}],
+            mode="reference-aligned",
+        ) | {
+            "dataset_fingerprint": dataset,
+            "source_sha256": "0" * 64,
+            "reference_fingerprint": fingerprint(annotations["c0002"]),
+        }
+        source = self.root / "mixed-hypotheses.jsonl"
+        source.write_text(json.dumps(asr) + "\n" + json.dumps(reference) + "\n", encoding="utf8")
+        # Bound run identity without a mode: the record modes are the only evidence.
+        run_json = self.root / "mixed-run.json"
+        run_json.write_text(
+            json.dumps(
+                {
+                    "dataset_fingerprint": dataset,
+                    "hypotheses_id": hashlib.sha256(source.read_bytes()).hexdigest(),
+                }
+            ),
+            encoding="utf8",
+        )
+
+        def argv(label, out):
+            return [
+                "--manifest", str(manifest), "--annotations", str(self.annotations),
+                "--hypotheses", str(source), "--run-json", str(run_json),
+                "--label", label, "--protocol-revision", "test", "--out", str(out),
+            ]
+
+        heldout_out = self.root / "mixed-heldout.json"
+        with self.assertRaises(ValueError) as caught:
+            score.main(argv("held-out", heldout_out))
+        self.assertIn("held-out hypotheses mix run modes", str(caught.exception))
+        for leaked in ("c0001", "c0002", "hello", "known"):
+            self.assertNotIn(leaked, str(caught.exception))
+        self.assertFalse(heldout_out.exists())
+
+        # Pilot behavior is unchanged: the same mixed records still score.
+        pilot_out = self.root / "mixed-pilot.json"
+        self.assertEqual(score.main(argv("pilot", pilot_out)), 0)
+        pilot = json.loads(pilot_out.read_text(encoding="utf8"))
+        self.assertEqual(pilot["schema"], 2)
+        self.assertEqual(pilot["counts"]["reference_aligned_records"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()
