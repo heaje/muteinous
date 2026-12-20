@@ -152,6 +152,20 @@ comparable without re-scoring; distinguish aggregates by their `schema` value an
 do not re-label historical schema 1 files. Other fields are not covered by this
 note.
 
+`metrics.sensitivity_wer` is a separate descriptive aggregate; headline `metrics.wer`
+is unchanged. It covers every complete English speech clip with an ASR-mode record.
+`speech-recognized` and `no-speech-recognized` use the headline alignment. A
+`gate-skipped`, `silent` or `failed` result counts as deletions of each certain
+reference word, and its hypothesis words must be empty. Uncertain words are excluded
+from the denominator, and `rate` is null when that denominator is zero. `not-assessed`
+clips (over the clip limit) are explicitly not scored. `excluded` counts, without
+scoring, English speech clips with no hypothesis (`missing_hypothesis`),
+reference-aligned records (`reference_aligned`), not-assessed clips
+(`not_assessed`), and non-speech or non-English clips (`non_speech_or_non_english`).
+`n_clips`, `clips_by_kind` and `small_n` (`n_clips` below 5) describe the scored clips.
+For complete English speech clips in ASR mode only, a kind outside the ASR contract, or a `gate-skipped`, `silent` or `failed` record carrying words, fails the run; other records are not checked by this block.
+The block has no pass/fail or uncertainty fields.
+
 ### 5. Prepare and summarize listening cuts
 
 `listen_cuts.py prepare` creates private original/cut audio and `items.json`.
