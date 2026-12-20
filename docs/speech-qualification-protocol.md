@@ -109,7 +109,7 @@ The maintainer confirmed these rules on 2026-12-17:
 Recognition and coverage (ASR-mode run):
 
 - Headline WER with substitutions, deletions, and insertions, by stratum; proper-noun error rate; exact-line rate; fully missed lines; uncertain-word total and matched counts (uncertain words are excluded from the WER denominator and have no separate error rate); English recognition; assessment kinds, including `not-assessed`, `failed`, and `bounded_output`; unaligned-word share per mode; and every denominator (`n_clips`, `n_words`, `wer_applicable`).
-- Sensitivity WER uses the frozen definition: all complete English-speech clips, with skipped, silent, or failed ASR results treated as deletions of their certain reference tokens, and ordinary normalization. It must be implemented and verified with synthetic tests before the study. This amendment provides no "not measured" fallback. The implementation is separate work and is not claimed as merged.
+- Sensitivity WER uses the frozen definition: all complete English-speech clips, with skipped, silent, or failed ASR results treated as deletions of their certain reference tokens, and ordinary normalization. It must be implemented and verified with synthetic tests before the study. This amendment provides no "not measured" fallback. The implementation is supplied by this unmerged #104 change (the sensitivity WER scorer in [`score.py`](../benchmarks/speech_reference/score.py)); it remains subject to review and merge and is not already merged.
 
 Listening (each mode reported separately):
 
@@ -159,7 +159,7 @@ This study does not measure, and does not close, the following original #104 obl
 ### 7. Preconditions before held-out selection or inference
 
 1. This amendment is reviewed and merged through a reviewed docs change.
-2. Sensitivity WER, per the frozen definition, must be implemented and tested with synthetic cases before the study. This amendment does not claim that the implementation is merged.
+2. Sensitivity WER, per the frozen definition, must be implemented and tested with synthetic cases before the study. The implementation is supplied by this unmerged #104 change, remains subject to review and merge, and is not already merged.
 3. The #104 research adapter (the opt-in mode of `benchmarks/speech_reference/listen_cuts.py prepare`, which calls `pcm.censor_blocks`) must be implemented, tested with the equivalence and known-answer tests above, and merged before the study. This amendment does not claim that it is merged. No `src/` production change is made.
 4. Every required exclusion inventory is verified complete, including handling of multiple inventories.
 5. The language-screen model, version, and threshold, and the seeded lists, are recorded privately before any held-out quality is inspected.

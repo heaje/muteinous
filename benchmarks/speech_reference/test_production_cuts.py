@@ -45,6 +45,30 @@ def _direct(raw: bytes, channels: int, rate: int, width: int, frames: int,
     )
 
 
+def _cut_values(raw: bytes, channels: int, width: int, rate: int, frames: int,
+                start: float, end: float) -> list[list[int]]:
+    """Render one production cut to a WAV and decode it into per-frame channel samples."""
+    with tempfile.TemporaryDirectory() as temp:
+        destination = Path(temp) / "cut.wav"
+        listen_cuts._write_cut(
+            raw, channels, rate, width, frames, destination, start, end, 80, 80,
+            renderer=PRODUCTION,
+        )
+        with wave.open(str(destination), "rb") as stream:
+            rendered = stream.readframes(frames)
+    step = channels * width
+    return [
+        [
+            listen_cuts._decode(
+                rendered[frame * step + channel * width : frame * step + (channel + 1) * width],
+                width,
+            )
+            for channel in range(channels)
+        ]
+        for frame in range(frames)
+    ]
+
+
 def _prepare(manifest: Path, clips: Path, hyp: Path, annotations: Path,
              out: Path, **options: object) -> dict:
     values = dict(
@@ -85,7 +109,7 @@ def _bound(root: Path) -> tuple[Path, Path, Path, Path]:
 class ProductionRendererTests(unittest.TestCase):
     def test_render_matches_direct_censor_blocks_for_formats_rates_and_edges(self) -> None:
         for rate in (1000, 8000, 44100, 48000):
-            for channels in (1, 2):
+            for channels in (1, 2, 3):
                 for width in (1, 2, 3, 4):
                     frames = round(rate * 0.2)
                     duration = frames / rate
@@ -148,6 +172,64 @@ class ProductionRendererTests(unittest.TestCase):
         self.assertEqual(values[1280:], [10000] * (frames - 1280))
         self.assertTrue(all(a > b > 0 for a, b in zip(values[920:928], values[921:928])))
         self.assertTrue(all(a < b for a, b in zip(values[1272:1280], values[1273:1280])))
+
+    def test_fade_known_answers_at_one_khz_for_short_and_zero_margins(self) -> None:
+        # Synthetic 1 kHz mono s16 at constant level 10000. Each expected list is written out
+        # from the declared contract, not from pcm.py: 80 ms padding rounded outward to whole
+        # frames, 8 ms cosine fades clipped to the available margin, and a silent muted core
+        # between the fades. A side with zero margin has no fade and its core reaches the
+        # clip edge. Outer fade frames are full level and the first fade frame is nonzero.
+        level, width, rate, channels = 10000, 2, 1000, 1
+        cases = {
+            # Two-frame word at 2 ms: the leading margin is clipped to 2 frames, so the fade is 2 frames.
+            "two-frame word with clipped leading fade": (
+                200, 0.002, 0.004,
+                [10000, 5000] + [0] * 74
+                + [381, 1464, 3087, 5000, 6913, 8536, 9619, 10000] + [10000] * 116,
+            ),
+            # Word starts at clip frame 0: no leading fade, the muted core starts at frame 0.
+            "zero leading margin at clip start": (
+                200, 0.0, 0.002,
+                [0] * 74 + [381, 1464, 3087, 5000, 6913, 8536, 9619, 10000] + [10000] * 118,
+            ),
+            # Word ends at clip end: no trailing fade, the muted core runs to the final frame.
+            "zero trailing margin at clip end": (
+                200, 0.19, 0.2,
+                [10000] * 110 + [10000, 9619, 8536, 6913, 5000, 3087, 1464, 381] + [0] * 82,
+            ),
+            # Trailing margin clipped to 5 frames (under 8 ms) at clip end: 5-frame trailing fade.
+            "short trailing margin at clip end": (
+                200, 0.19, 0.195,
+                [10000] * 110 + [10000, 9619, 8536, 6913, 5000, 3087, 1464, 381] + [0] * 77
+                + [955, 3455, 6545, 9045, 10000],
+            ),
+        }
+        for name, (frames, start, end, expected) in cases.items():
+            with self.subTest(case=name):
+                self.assertEqual(len(expected), frames)
+                raw = level.to_bytes(width, "little", signed=True) * frames
+                values = _cut_values(raw, channels, width, rate, frames, start, end)
+                self.assertEqual([frame[0] for frame in values], expected)
+
+    def test_three_channel_fades_are_applied_per_channel(self) -> None:
+        # Channels at levels (10000, -6000, 3000) with the 2-frame leading fade of the word
+        # [0.002, 0.004). Gain is shared; every channel is rounded to whole samples.
+        frames, rate, width, channels = 200, 1000, 2, 3
+        levels = (10000, -6000, 3000)
+        raw = b"".join(level.to_bytes(width, "little", signed=True) for level in levels) * frames
+        values = _cut_values(raw, channels, width, rate, frames, 0.002, 0.004)
+        self.assertEqual(values[0], [10000, -6000, 3000])
+        self.assertEqual(values[1], [5000, -3000, 1500])
+        self.assertEqual(values[2:76], [[0, 0, 0]] * 74)
+        self.assertEqual(
+            [frame[1] for frame in values[76:84]],
+            [-228, -879, -1852, -3000, -4148, -5121, -5772, -6000],
+        )
+        self.assertEqual(
+            [frame[2] for frame in values[76:84]],
+            [114, 439, 926, 1500, 2074, 2561, 2886, 3000],
+        )
+        self.assertEqual(values[84:], [[10000, -6000, 3000]] * 116)
 
     def test_default_stays_legacy_and_production_keeps_original_bytes(self) -> None:
         with tempfile.TemporaryDirectory() as temp:

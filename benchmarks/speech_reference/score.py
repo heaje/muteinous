@@ -13,6 +13,9 @@ complete English speech clips in ASR mode. A skipped (``gate-skipped``), silent 
 failed result counts as deletions of its certain reference words; recognized
 results use the headline alignment. ``not-assessed`` (over the clip limit) is
 explicitly not scored. Uncertain words are excluded from its denominator.
+Held-out ASR scoring raises ``ValueError`` when an eligible complete English speech
+clip (120 s or less) has no hypothesis; pilot and reference-aligned coverage stay
+descriptive.
 
 Edit distance is word-level Levenshtein with deterministic backtrace; corpus
 rates sum error/word counts rather than averaging clip rates. Uncertain
@@ -61,6 +64,8 @@ from record_lock import record_lock
 # legacy non-speech overlap flags from overlap strata, and refuses non-applicable
 # successful reference-aligned records. Schema 1 aggregates on disk are not comparable.
 AGGREGATE_SCHEMA = 2
+# Frozen protocol scope: clips over this many seconds are not assessed (120 s).
+PROTOCOL_ASSESSED_MAX_SECONDS = 120
 TOKEN_RE = re.compile(r"[^\W_]+(?:['’][^\W_]+)?", re.UNICODE)
 CLIP_ID_RE = re.compile(r"^c\d{4,}$")
 FILLERS = frozenset(
@@ -535,8 +540,21 @@ def _score_unlocked(
     sensitivity = _sensitivity_cell()
     for clip_id, (clip, ann) in annotation_records.items():
         if clip_id not in hyps:
-            if ann["content"] == "speech" and ann["language"] == "english":
+            eligible_english = ann["content"] == "speech" and ann["language"] == "english"
+            if eligible_english:
                 sensitivity["excluded"]["missing_hypothesis"] += 1
+            # Held-out ASR scoring fails closed: every complete English speech clip in the
+            # 120 s scope needs a hypothesis, so the denominators cover the whole eligible set.
+            # Pilot and reference-aligned coverage stay descriptive.
+            if (
+                required
+                and not reference_only
+                and eligible_english
+                and float(clip["duration_seconds"]) <= PROTOCOL_ASSESSED_MAX_SECONDS
+            ):
+                raise ValueError(
+                    "held-out ASR scoring requires a hypothesis for each eligible English speech clip"
+                )
             if reference_only and (
                 ann["content"] != "speech" or ann["language"] != "english"
             ):

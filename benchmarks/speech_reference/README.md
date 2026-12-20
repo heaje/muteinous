@@ -166,6 +166,21 @@ reference-aligned records (`reference_aligned`), not-assessed clips
 For complete English speech clips in ASR mode only, a kind outside the ASR contract, or a `gate-skipped`, `silent` or `failed` record carrying words, fails the run; other records are not checked by this block.
 The block has no pass/fail or uncertainty fields.
 
+`metrics.sensitivity_wer` is an additive field within schema 2. Aggregates written
+before it was added carry `schema: 2` but no `sensitivity_wer` key, so consumers
+must check that the key is present before reading it. Its absence means the block
+was not computed; it does not mean a zero rate.
+
+Held-out ASR scoring fails closed. A held-out run is ASR when its bound `run.json`
+states `mode: "asr"`, or, when that key is absent, when its hypotheses file is not
+entirely `reference-aligned`. In an ASR held-out run, a complete English speech clip
+of 120 seconds or less with no hypothesis record stops scoring with a `ValueError`
+that names no clip, and no aggregate is written. A held-out run without a `mode` key
+and without any records cannot be classified from its records, so it is refused when
+any eligible clip exists. Clips over 120 seconds, non-English and non-speech clips,
+pilot runs, and reference-aligned held-out runs still count missing records
+descriptively in `missing_hypothesis`.
+
 ### 5. Prepare and summarize listening cuts
 
 `listen_cuts.py prepare` creates private original/cut audio and `items.json`.
