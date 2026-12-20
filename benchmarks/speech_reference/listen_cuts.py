@@ -28,6 +28,8 @@ from schema import (
 )
 from score import FILLERS, tokens
 from record_lock import record_locks
+from muteinous.core.audio import pcm as _pcm_module
+from muteinous.core.audio.pcm import BLOCK_FRAMES, PCMFormat, censor_blocks
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _RESIDUE = ("none", "start", "end", "both", "most")
@@ -35,6 +37,16 @@ _DAMAGE = ("no", "before", "after", "both")
 _UNKNOWN = "unknown"
 _WIDTHS = {1, 2, 3, 4}
 _ID = re.compile(r"i\d{4,}\Z")
+# "legacy" is the default linear 5 ms renderer; items without cut_renderer metadata are legacy.
+LEGACY_RENDERER = "legacy"
+# Research-only opt-in: production censor_blocks with the AudioSettings defaults
+# (core/filtering/settings.py). Fixed here so the listened cut cannot drift silently.
+PRODUCTION_RENDERER = "production-censor-blocks"
+RENDERERS = (LEGACY_RENDERER, PRODUCTION_RENDERER)
+_PRODUCTION_MARGIN_MS = 80
+_PRODUCTION_FADE_MS = 8
+_PRODUCTION_CURVE = "cosine"
+_REPRESENTATIONS = {1: "u8", 2: "s16", 3: "s24", 4: "s32"}
 
 
 def _inside(path: Path, root: Path) -> bool:
@@ -122,19 +134,129 @@ def _cut_wav(
     )
 
 
-def _write_cut(
+def _production_fields() -> dict[str, Any]:
+    return {
+        "name": PRODUCTION_RENDERER,
+        "before_ms": _PRODUCTION_MARGIN_MS,
+        "after_ms": _PRODUCTION_MARGIN_MS,
+        "fade_ms": _PRODUCTION_FADE_MS,
+        "curve": _PRODUCTION_CURVE,
+        "block_frames": BLOCK_FRAMES,
+    }
+
+
+def _production_record() -> dict[str, Any]:
+    """Renderer identity stored in items.json; the digest names the pcm.py code used."""
+    return {
+        **_production_fields(),
+        "pcm_module_sha256": hashlib.sha256(
+            Path(_pcm_module.__file__).read_bytes()
+        ).hexdigest(),
+    }
+
+
+def _valid_renderer(record: Any, head_ms: int, tail_ms: int) -> bool:
+    fields = _production_fields()
+    digest = record.get("pcm_module_sha256") if isinstance(record, dict) else None
+    return (
+        isinstance(record, dict)
+        and set(record) == {*fields, "pcm_module_sha256"}
+        and all(
+            type(record[key]) is type(value) and record[key] == value
+            for key, value in fields.items()
+        )
+        and isinstance(digest, str)
+        and re.fullmatch(r"[0-9a-f]{64}", digest) is not None
+        and (head_ms, tail_ms) == (_PRODUCTION_MARGIN_MS, _PRODUCTION_MARGIN_MS)
+    )
+
+
+def _render_production(
     raw: bytes,
     channels: int,
     rate: int,
     width: int,
     frames: int,
-    destination: Path,
+    start: float,
+    end: float,
+) -> bytes:
+    """Research-only: one cut through the production censor_blocks path.
+
+    The clip is fed to censor_blocks in BLOCK_FRAMES-sized slices. Block size applies
+    per block inside censor_blocks, not per call. Each call still holds the whole
+    clip: ``raw`` is the decoded clip, the slices are copies, the censor_blocks output
+    is joined into one bytes object, and _wav_bytes copies that into a BytesIO whose
+    getvalue() adds another copy. The caller also holds the original file bytes. No
+    peak has been measured and no memory bound is implied. No streaming refactor is
+    made here.
+    """
+    if width not in _REPRESENTATIONS:
+        raise ValueError("unsupported WAV format")
+    info = PCMFormat(
+        rate=rate,
+        channels=channels,
+        representation=_REPRESENTATIONS[width],
+        frames=frames,
+    )
+    step = BLOCK_FRAMES * info.frame_bytes
+    blocks = (raw[offset : offset + step] for offset in range(0, len(raw), step))
+    margin = _PRODUCTION_MARGIN_MS / 1000
+    return b"".join(
+        censor_blocks(
+            info,
+            blocks,
+            [(start, end)],
+            before=margin,
+            after=margin,
+            fade=_PRODUCTION_FADE_MS / 1000,
+            curve=_PRODUCTION_CURVE,
+        )
+    )
+
+
+def _wav_bytes(channels: int, width: int, rate: int, samples: bytes | bytearray) -> bytes:
+    """Encode PCM as WAV in memory so no intermediate cut is written to disk.
+
+    The result is a complete copy of the cut (BytesIO.getvalue), held alongside the
+    PCM it was built from. Memory is not bounded; see _render_production.
+    """
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as output:
+        output.setnchannels(channels)
+        output.setsampwidth(width)
+        output.setframerate(rate)
+        output.writeframes(samples)
+    return buffer.getvalue()
+
+
+def _render_cut(
+    raw: bytes,
+    channels: int,
+    rate: int,
+    width: int,
+    frames: int,
     start: float,
     end: float,
     head_ms: int,
     tail_ms: int,
-) -> tuple[float, float, float]:
+    renderer: str = LEGACY_RENDERER,
+) -> tuple[bytes, float, float, float]:
+    """Return (cut WAV bytes, cut_start, cut_end, duration) without touching disk."""
+    if renderer not in RENDERERS:
+        raise ValueError("unknown cut renderer")
     duration = frames / rate
+    if renderer == PRODUCTION_RENDERER:
+        if (head_ms, tail_ms) != (_PRODUCTION_MARGIN_MS, _PRODUCTION_MARGIN_MS):
+            raise ValueError("production renderer requires fixed 80 ms margins")
+        samples = _render_production(raw, channels, rate, width, frames, start, end)
+        # Outer bounds of the rendered region; the 8 ms fades lie inside them.
+        margin = _PRODUCTION_MARGIN_MS / 1000
+        return (
+            _wav_bytes(channels, width, rate, samples),
+            max(0.0, start - margin),
+            min(duration, end + margin),
+            duration,
+        )
     cut_start = max(0.0, start - head_ms / 1000)
     cut_end = min(duration, end + tail_ms / 1000)
     first = max(0, min(frames, round(cut_start * rate)))
@@ -163,12 +285,27 @@ def _write_cut(
             samples[i : i + width] = _encode(
                 round(_decode(samples[i : i + width], width) * gain), width
             )
+    return _wav_bytes(channels, width, rate, samples), cut_start, cut_end, duration
+
+
+def _write_cut(
+    raw: bytes,
+    channels: int,
+    rate: int,
+    width: int,
+    frames: int,
+    destination: Path,
+    start: float,
+    end: float,
+    head_ms: int,
+    tail_ms: int,
+    renderer: str = LEGACY_RENDERER,
+) -> tuple[float, float, float]:
+    wav, cut_start, cut_end, duration = _render_cut(
+        raw, channels, rate, width, frames, start, end, head_ms, tail_ms, renderer
+    )
     destination.parent.mkdir(parents=True, exist_ok=True)
-    with wave.open(str(destination), "wb") as output:
-        output.setnchannels(channels)
-        output.setsampwidth(width)
-        output.setframerate(rate)
-        output.writeframes(samples)
+    destination.write_bytes(wav)
     return cut_start, cut_end, duration
 
 
@@ -564,6 +701,15 @@ def _prepare(args: argparse.Namespace) -> dict[str, Any]:
         raise ValueError("listening targets require at least three letters")
     if args.head_ms < 0 or args.tail_ms < 0:
         raise ValueError("margins must be nonnegative")
+    renderer = getattr(args, "cut_renderer", LEGACY_RENDERER)
+    if renderer not in RENDERERS:
+        raise ValueError("unknown cut renderer")
+    if renderer == PRODUCTION_RENDERER and (args.head_ms, args.tail_ms) != (
+        _PRODUCTION_MARGIN_MS,
+        _PRODUCTION_MARGIN_MS,
+    ):
+        raise ValueError("production renderer requires fixed 80 ms margins")
+    renderer_record = None if renderer == LEGACY_RENDERER else _production_record()
     manifest = load_manifest(args.manifest)
     dataset_id = hashlib.sha256(args.manifest.read_bytes()).hexdigest()
     dataset = fingerprint(manifest)
@@ -583,6 +729,8 @@ def _prepare(args: argparse.Namespace) -> dict[str, Any]:
         or paired["min_letters"] != args.min_letters
     ):
         raise ValueError("paired comparison inputs differ")
+    if paired and paired.get("cut_renderer") != renderer_record:
+        raise ValueError("paired cut renderer differs from predecessor")
     requested = {
         (item["clip_id"], item["word_index"]): item for item in paired["items"]
     } if paired else {}
@@ -802,6 +950,7 @@ def _prepare(args: argparse.Namespace) -> dict[str, Any]:
             target["end"],
             args.head_ms,
             args.tail_ms,
+            renderer=renderer,
         )
         (output / "audio" / f"{item_id}_orig.wav").write_bytes(original)
         items.append(
@@ -854,6 +1003,8 @@ def _prepare(args: argparse.Namespace) -> dict[str, Any]:
         "run_id": secrets.token_hex(8),
         "items": items,
     }
+    if renderer_record is not None:
+        result["cut_renderer"] = renderer_record
     _atomic_json(output / "items.json", result)
     print(
         json.dumps(
@@ -952,6 +1103,13 @@ def load_items(directory: Path) -> dict[str, Any]:
             or not data["paired_with_run_id"]
         ):
             raise ValueError("invalid predecessor run identity")
+    if data["schema"] == 2:
+        if "cut_renderer" in data and not _valid_renderer(
+            data["cut_renderer"], data["head_ms"], data["tail_ms"]
+        ):
+            raise ValueError("invalid cut renderer")
+    elif "cut_renderer" in data:
+        raise ValueError("invalid cut renderer")
     seen = set()
     for item in data["items"]:
         if (
@@ -989,6 +1147,52 @@ def load_items(directory: Path) -> dict[str, Any]:
                 ):
                     raise ValueError("invalid target identity")
     return data
+
+
+def verify_cut_renders(items_dir: Path) -> int:
+    """Verify each prepared cut against its original audio and recorded parameters.
+
+    Research reproduction check. The stored ``_cut.wav`` is hashed against
+    ``cut_sha256``; the cut is then re-rendered in memory from the original and the
+    recorded parameters and must reproduce the stored bytes and recorded interval.
+    The comparison is of full WAV file bytes, headers included, as written by the
+    runtime's ``wave`` module, so a match also depends on a compatible Python and
+    ``wave`` output, not only on the PCM samples. Nothing is written. Raises
+    ValueError on any mismatch and otherwise returns the number of verified items.
+    It buffers one item at a time: the original, the stored cut and the re-rendered
+    WAV are held in memory together, with no memory bound implied.
+    """
+    data = load_items(items_dir)
+    if data["schema"] != 2:
+        raise ValueError("cut re-render verification requires schema 2 items")
+    renderer = LEGACY_RENDERER if data.get("cut_renderer") is None else PRODUCTION_RENDERER
+    for item in data["items"]:
+        original = (items_dir / "audio" / f"{item['item_id']}_orig.wav").read_bytes()
+        if hashlib.sha256(original).hexdigest() != item["original_sha256"]:
+            raise ValueError("prepared original audio identity mismatch")
+        stored = (items_dir / "audio" / f"{item['item_id']}_cut.wav").read_bytes()
+        if hashlib.sha256(stored).hexdigest() != item["cut_sha256"]:
+            raise ValueError("prepared cut identity mismatch")
+        raw, channels, rate, width, frames = _pcm_data(original)
+        rendered, cut_start, cut_end, duration = _render_cut(
+            raw,
+            channels,
+            rate,
+            width,
+            frames,
+            item["start"],
+            item["end"],
+            data["head_ms"],
+            data["tail_ms"],
+            renderer=renderer,
+        )
+        if rendered != stored or (cut_start, cut_end, duration) != (
+            item["cut_start"],
+            item["cut_end"],
+            item["clip_duration"],
+        ):
+            raise ValueError("re-rendered cut does not match prepared cut")
+    return len(data["items"])
 
 
 def validate_judgment(
@@ -1106,6 +1310,8 @@ def _summarize(args: argparse.Namespace) -> dict[str, Any]:
         raise ValueError("held-out summaries require current prepared-item identities")
     if items_file["schema"] == 2:
         items_file = load_items(args.items_dir)
+    elif "cut_renderer" in items_file:
+        raise ValueError("invalid cut renderer")
     if args.label == "held-out" and items_file.get("source_identities_verified") is not True:
         raise ValueError("held-out summaries require verified dataset/audio and hypothesis run identities")
     freshness_options = (
@@ -1187,6 +1393,9 @@ def _summarize(args: argparse.Namespace) -> dict[str, Any]:
             if lineage.get("run_id") != items_file["paired_with_run_id"]:
                 raise ValueError("held-out replay lineage run mismatch")
             _validate_lineage(lineage, items_file.get("annotation_fingerprints", {}))
+            predecessor = load_items(Path(lineage["items_dir"]))
+            if predecessor.get("cut_renderer") != items_file.get("cut_renderer"):
+                raise ValueError("held-out replay cut renderer differs from predecessor")
     run_id = items_file.get("run_id")
     items = items_file.get("items")
     if not isinstance(items, list):
@@ -1275,6 +1484,9 @@ def _summarize(args: argparse.Namespace) -> dict[str, Any]:
         },
         "selection": items_file.get("exclusions", {}),
     }
+    if items_file.get("cut_renderer") is not None:
+        # Legacy aggregates carry no marker; absence means the legacy renderer.
+        aggregate["markers"]["cut_renderer"] = items_file["cut_renderer"]["name"]
     _privacy_check(aggregate)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     _exclusive_json(args.out, aggregate)
@@ -1386,6 +1598,9 @@ def main(argv: list[str] | None = None) -> int:
     prep.add_argument("--limit-clips", type=int)
     prep.add_argument("--paired-with", type=Path)
     prep.add_argument("--paired-hypotheses", type=Path, action="append")
+    prep.add_argument("--cut-renderer", choices=RENDERERS, default=LEGACY_RENDERER)
+    verify = commands.add_parser("verify-renders")
+    verify.add_argument("--items-dir", required=True, type=Path)
     summary = commands.add_parser("summarize")
     summary.add_argument("--items-dir", required=True, type=Path)
     summary.add_argument("--judgments-dir", type=Path)
@@ -1399,7 +1614,13 @@ def main(argv: list[str] | None = None) -> int:
     summary.add_argument("--paired-hypotheses", type=Path, action="append")
     args = parser.parse_args(argv)
     try:
-        prepare(args) if args.command == "prepare" else summarize(args)
+        if args.command == "prepare":
+            prepare(args)
+        elif args.command == "summarize":
+            summarize(args)
+        else:
+            verified = verify_cut_renders(args.items_dir)
+            print(json.dumps({"items_verified": verified}, sort_keys=True))
         return 0
     except (OSError, ValueError, wave.Error, json.JSONDecodeError) as error:
         detail = str(error) if isinstance(error, ValueError) else type(error).__name__

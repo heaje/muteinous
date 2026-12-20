@@ -181,6 +181,96 @@ The local interface consumes prepared items/audio and writes judgment files in s
 .venv\Scripts\python.exe benchmarks\speech_reference\listen_cuts.py prepare --manifest <private-root>\pilot\manifest.json --clips-dir <private-root>\pilot\clips --hypotheses <private-root>\pilot\asr\hypotheses.jsonl --annotations <private-root>\pilot\annotations --mode asr --out <private-root>\pilot\asr\cuts --seed <seed>
 ```
 
+#### Research-only production-equivalent renderer (opt-in)
+
+`--cut-renderer legacy` is the default. Its cut waveform and WAV format are
+unchanged: the margin-extended interval is silenced and a 5 ms linear ramp lies
+outside it. The in-memory buffering is not unchanged: every renderer, and
+verification, now builds the complete cut WAV in memory (see Limits below).
+`--cut-renderer production-censor-blocks` is an explicit research option that renders each cut
+through the production `censor_blocks` in `src/muteinous/core/audio/pcm.py`;
+no production code is changed. Its fixed parameters are:
+
+- `--head-ms 80 --tail-ms 80`, required; any other margin is refused before
+  output is written. These are production `AudioSettings` defaults, not
+  recommendations; #124 owns margin policy.
+- `before` and `after` of 80 ms, `fade` of 8 ms, `curve` `cosine`, and 4096-frame
+  (`BLOCK_FRAMES`) blocks, with one target per cut.
+
+The target and its 80 ms padding are silenced except that the outer 8 ms of each
+padding is a cosine fade from original audio to silence (and back), so the fades
+lie inside the padding. `cut_start` and `cut_end` are the outer bounds of that
+padding, clamped to the clip. Accepted WAV input is the PCM the harness already
+reads: uncompressed (`NONE`) samples of 1 to 4 bytes, that is unsigned 8-bit and
+16-, 24- and 32-bit integer, mono or multichannel, interleaved. Other WAV
+formats, including float, are refused by the reader, so this harness does not
+exercise float representations.
+
+Production items record the renderer as a top-level `cut_renderer` object in
+`items.json`: `name` (`production-censor-blocks`), `before_ms` 80, `after_ms` 80,
+`fade_ms` 8, `curve` `cosine`, `block_frames` 4096, and `pcm_module_sha256`, the
+SHA-256 of the `pcm.py` bytes read at preparation. An item without
+`cut_renderer` is legacy, so existing and legacy items keep their recorded
+metadata shape and cut bytes. A
+`cut_renderer` on a schema 1 file, or one whose fields differ from these values,
+is refused when the file loads.
+
+A replay (`--paired-with`) must use the same renderer, including the recorded
+`pcm_module_sha256`, as its predecessor; a mismatch is refused at `prepare`. A
+held-out summary of a replay also checks that the recorded predecessor carries
+the same renderer. Aggregates add `markers.cut_renderer` only for production
+items; legacy aggregates carry no marker and keep their existing fields.
+
+Renderer equality is enforced only along a `--paired-with` replay chain.
+Independently prepared runs are not compared by the interface or by `summarize`:
+two separate `prepare` runs, including one legacy and one production run, can
+both be loaded and judged, and the interface has no renderer check. This is a
+documented boundary, not an enforced one. Single-run #104 sessions do not mix
+renderers, and no interface behaviour changes with this renderer.
+
+To re-render a prepared set from its local originals and recorded parameters:
+
+```powershell
+.venv\Scripts\python.exe benchmarks\speech_reference\listen_cuts.py verify-renders --items-dir <private-root>\pilot\cuts
+```
+
+This prints `{"items_verified": N}`. For each item it checks the original's
+hash against `original_sha256`, the stored `audio/<item_id>_cut.wav` against
+`cut_sha256`, and then re-renders the cut in memory from the original and the
+recorded parameters. The re-rendered bytes must equal the stored cut, and its
+interval must equal `cut_start`, `cut_end` and `clip_duration`. Any mismatch
+fails the run. The re-render writes no file, not even a temporary one, and the
+command does not read judgments.
+
+The comparison is of full WAV file bytes, headers included, not only of PCM
+samples. The RIFF and `fmt`/`data` headers are written by the runtime's Python
+`wave` module. A reproduction therefore depends on a compatible Python and
+`wave` implementation as well as the same PCM. A mismatch on another runtime can
+occur with identical samples, so it does not by itself show that the audio
+differs. The `pcm_module_sha256` digest identifies only the `pcm.py` file; it does
+not establish the Python, `wave`, or platform environment.
+
+Memory: rendering and verification buffer whole clips in memory. The legacy
+renderer already held the full clip and a `bytearray` copy of it; the change adds
+a complete cut WAV built in a `BytesIO` and returned as bytes, so every
+renderer now also holds that WAV copy. Verification holds the original, the
+stored cut and the re-rendered WAV together, per item. The production path adds
+further copies: the block slices, the joined `censor_blocks` output, and the
+`BytesIO.getvalue()` copy. Block-sized processing applies per block inside
+`censor_blocks`, not per call; each call still holds the whole clip. `prepare`
+also holds the original and decoded bytes of every selected clip in
+`audio_by_clip` before rendering, so its memory grows with the selected clip set.
+Verification processes one item at a time. No peak has been measured, and no
+memory bound is implied.
+
+Limits: the production path is covered only by synthetic tests. It has not been
+validated on real audio, and it is not held-out evidence. Using it for
+qualification requires the frozen criteria and maintainer authorization. It
+measures cut usability for one target at a time, not boundary accuracy.
+`pcm_module_sha256` identifies the `pcm.py` file used; it does not establish the
+Python, `wave`, or platform environment. Verification uses the local original
+audio and does not establish that the original is the authorized source.
+
 New `items.json` uses schema 2 and includes `dataset_id`, `hypotheses_id`, `run_metadata_id` (SHA-256 fingerprints, the last null if absent), and per-target `sequence_id`, `original_sha256` and `cut_sha256` content fingerprints. The historical schema 1 fields are `run_id` (a generated
 run identifier), `mode` (`asr` or `reference-aligned`), `head_ms` and `tail_ms`
 (integer cut margins in milliseconds), `seed` (integer sampling seed),
