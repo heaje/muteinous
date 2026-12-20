@@ -64,9 +64,16 @@ are adopted here. The sampler cannot guarantee all desired characteristics.
 Preserve pilot/held-out disjointness and equivalent comparison targets;
 independently selected targets are not a fair paired comparison.
 
-No private audio access or execution, acquisition, production adapter,
-margin policy, or publication is authorized. #104 criteria freeze and qualification
-remain outstanding; #120 reviewer confirmation: see [#120](https://github.com/heaje/muteinous/issues/120) (closed not planned 2026-12-19; NeMo INT8 not adopted, see [record](speech-boundary-research-2026-12.md)); #124 owns cut margins and caps.
+**Historical authorization statement (2026-12-11):** when this design was approved, no
+private audio access or execution, acquisition, production adapter, margin policy, or
+publication was authorized, and the #104 criteria freeze and qualification were
+outstanding. That statement is historical only. Current authorization and criteria are
+governed by the [qualification protocol](speech-qualification-protocol.md): the criteria
+were frozen 2026-12-17, and the 2026-12-19 single-arm amendment takes effect on merge of
+[PR #195](https://github.com/heaje/muteinous/pull/195). The research-only
+`--cut-renderer production-censor-blocks` option is not a production adapter. This
+document authorizes no production adapter, adoption, margin policy, or publication.
+#120 closed not planned 2026-12-19 (NeMo INT8 not adopted, see [record](speech-boundary-research-2026-12.md)); #124 owns cut margins and caps.
 
 ## Amendment (2026-12-18): separate assisted diagnostic mode
 

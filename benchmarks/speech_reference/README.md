@@ -30,7 +30,7 @@ standalone ancestor directories are not locked.
 Run the sampler on one or more labeled WAV roots. Labels are opaque identifiers,
 not public title names. `--group-depth` (default `1`) uses that many directory
 components below each root as the folder group; `0` groups the whole root.
-Allocation balances root representation subject to availability, then stratifies by folder and duration. Use multiple separately authorized games with opaque root labels. Review game-level and acoustic/content diversity privately; no quotas or numerical thresholds are selected.
+Allocation balances root representation subject to availability, then stratifies by folder and duration. Use multiple separately authorized games with opaque root labels. Review game-level and acoustic/content diversity privately. The sampler has no quotas of its own; the protocol sets the study's root and clip counts.
 
 ```powershell
 .venv\Scripts\python.exe benchmarks\speech_reference\sample.py --root A=<private-root>\audio-a --root B=<private-root>\audio-b --out <private-root>\pilot --count <count> --seed <seed> --group-depth 1
@@ -201,7 +201,7 @@ The local interface consumes prepared items/audio and writes judgment files in s
 `--cut-renderer legacy` is the default. Its cut waveform and WAV format are
 unchanged: the margin-extended interval is silenced and a 5 ms linear ramp lies
 outside it. The in-memory buffering is not unchanged: every renderer, and
-verification, now builds the complete cut WAV in memory (see Limits below).
+verification, now builds the complete cut WAV in memory (see the "Memory:" paragraph below).
 `--cut-renderer production-censor-blocks` is an explicit research option that renders each cut
 through the production `censor_blocks` in `src/muteinous/core/audio/pcm.py`;
 no production code is changed. Its fixed parameters are:
@@ -367,10 +367,18 @@ not margin recommendations. Issue #124 owns margin policy.
 
 ## Limits and status
 
-Held-out qualification has not occurred and no thresholds are frozen. Recorded
-held-out design preferences are documented in the
-[protocol](../../docs/speech-qualification-protocol.md); they are preferences,
-not approved criteria. The runner supports selecting the NeMo CTC INT8 candidate,
-but this support is unverified on real models; commit the criteria freeze before
-inspecting held-out output. Pilot data is not reused. See PR #166 for interface
-verification and limitations.
+Held-out qualification has not occurred. The comparative recognition, coverage and
+listening criteria were frozen on 2026-12-17 in the
+[protocol](../../docs/speech-qualification-protocol.md). An earlier 0 ms held-out
+listening did not meet the frozen NeMo criteria
+([record](../../docs/speech-boundary-research-2026-12.md)); NeMo INT8 is not adopted
+(#120 closed not planned 2026-12-19). As of 2026-12-17, NeMo CTC INT8 runner
+selection was unverified on real models; its current verification status is tracked
+in [#104](https://github.com/heaje/muteinous/issues/104).
+
+The 2026-12-19 descriptive single-arm amendment takes effect on merge of
+[PR #195](https://github.com/heaje/muteinous/pull/195). The sampler has no quotas of
+its own; for that study the protocol fixes at least three eligible installed-game roots
+and about 60 English clips (about 140 in total). No held-out selection or inference is
+authorized until every section 7 precondition is met. Pilot clips are excluded from the
+study pool. #104 remains open. See PR #166 for interface verification and limitations.
