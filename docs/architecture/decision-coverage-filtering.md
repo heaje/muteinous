@@ -58,7 +58,7 @@
 
 | Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
 | --- | --- | --- | --- | --- |
-| D178 | M3 / initial; recovery conditional | No implementation evidence | [#99](https://github.com/heaje/muteinous/issues/99) | Approved requirements; new behavior not evidenced by M3.0. Existing M1/M2 evidence remains in applicable earlier rows. 2026-12-07 [interview amendment](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120): [#124](https://github.com/heaje/muteinous/issues/124) research/verification pending, no new implementation or verification evidence. PR #117 provides research-only alternate-aligner adapters and limited comparison evidence, not detection of required unaligned targets or an adopted retry policy. #120 and #104 remain separate qualification/admission work. |
+| D178 | M3 / initial; recovery conditional | No implementation evidence | [#99](https://github.com/heaje/muteinous/issues/99) | Approved requirements; new behavior not evidenced by M3.0. Existing M1/M2 evidence remains in applicable earlier rows. 2026-12-07 [interview amendment](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120): [#124](https://github.com/heaje/muteinous/issues/124) research/verification pending, no new implementation or verification evidence. PR #117 provides research-only alternate-aligner adapters and limited comparison evidence, not detection of required unaligned targets or an adopted retry policy. #120 and #104 remain separate qualification/admission work. #120 closed not planned 2026-12-19; NeMo INT8 not adopted ([record](../speech-boundary-research-2026-12.md)). |
 
 ## D179
 

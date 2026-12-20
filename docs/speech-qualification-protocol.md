@@ -6,7 +6,7 @@
 
 This protocol specifies a human-reference assessment of natural-speech recognition, word timing, and analysis coverage. It is a design, not evidence or a claim of qualification. It does not establish production readiness, censorship quality, multilingual support, or adoption of another aligner.
 
-SAPI/synthetic fixtures from [`scripts/qualify_speech.py`](../scripts/qualify_speech.py), an earlier synthetic listening check, and marks in the [aligner evaluation](aligner-replacement-evaluation.md) are **not human reference**. Completing this work is required by #120's NeMo adoption gate (120-D03 C), but does not itself approve adoption or implementation. #124 remains the owner of censorship-boundary margins, caps, and edit policy; this protocol's listening stage evaluates cut usability without taking over those decisions. #105 provenance/runtime work and #82 throughput work are not taken over.
+SAPI/synthetic fixtures from [`scripts/qualify_speech.py`](../scripts/qualify_speech.py), an earlier synthetic listening check, and marks in the [aligner evaluation](aligner-replacement-evaluation.md) are **not human reference**. Completing this work was required by #120's NeMo adoption gate (120-D03 C), but does not itself approve adoption or implementation. #120 closed not planned 2026-12-19; NeMo INT8 not adopted ([record](speech-boundary-research-2026-12.md)). #124 remains the owner of censorship-boundary margins, caps, and edit policy; this protocol's listening stage evaluates cut usability without taking over those decisions. #105 provenance/runtime work and #82 throughput work are not taken over.
 
 ## Corpus and authorization
 
@@ -190,7 +190,7 @@ The sampler, runner, scorer, and listening-cut preparation/summary tools are imp
 ## Open items for maintainer
 
 - #162 interface acceptance and independent verification remain separate from held-out qualification. The 2026-12-19 development study used no #104 held-out pool; qualification status is tracked in #104 and the evidence record.
-- #120 reviewer confirmation that replacing hand-placed boundaries with listening cut-usability judgments is tracked in #120; the maintainer confirmed this approach on 2026-12-11.
+- #120 reviewer confirmation that replacing hand-placed boundaries with listening cut-usability judgments was tracked in #120; the maintainer confirmed this approach on 2026-12-11. #120 closed not planned 2026-12-19; NeMo INT8 not adopted ([record](speech-boundary-research-2026-12.md)).
 - Existing listening judgments remain provisional because of the fade fix; its impact is unknown. No retest was chosen as of 2026-12-17; any reconsideration, further real-audio validation, and target selection require separate decisions; agree configured margins with #124 (parameters, not recommendations).
 - Verify AlignBench release and exact terms before any use.
 - Confirm the privately authorized installed-title list.
