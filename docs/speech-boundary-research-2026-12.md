@@ -1,6 +1,6 @@
 # Speech-boundary development research — 2026-12-19
 
-**Status:** Aggregate-only development evidence; no qualification or adoption. Live qualification and task status are tracked in [#104](https://github.com/heaje/muteinous/issues/104), [#120](https://github.com/heaje/muteinous/issues/120), and [#124](https://github.com/heaje/muteinous/issues/124). This record changes no decision, model, or margin default.
+**Status:** Aggregate-only development evidence; no qualification or adoption. Live qualification and task status are tracked in [#104](https://github.com/heaje/muteinous/issues/104) and [#124](https://github.com/heaje/muteinous/issues/124). [#120](https://github.com/heaje/muteinous/issues/120) closed not planned 2026-12-19; NeMo INT8 not adopted. This record changes no decision, model, or margin default.
 
 This evidence was collected on a private sample and is limited to the conditions below. It is not #104 held-out evidence: no tuning was performed on the #104 held-out pool. The sample's source material and all item-level data remain private.
 
@@ -42,7 +42,7 @@ The 2026-12 #104 held-out listening, cut with 0 ms margins, did not meet the fro
 
 ## Status implications and boundaries
 
-- #120 NeMo adoption remains blocked: the #104 gate failed, and this development evidence with margins also favors wav2vec2. No model is adopted.
+- #120 closed not planned 2026-12-19; NeMo INT8 not adopted. The 2026-12 [#104](https://github.com/heaje/muteinous/issues/104) held-out listening did not meet the frozen criteria for NeMo. This development evidence with margins also favors wav2vec2. No model is adopted.
 - #124 margin defaults are unchanged. The provisional 80/80 default left no target audio in 90% and caused neighbor damage in 2.5% of development cuts; the remaining weakness is end-of-word residue. No margin numbers or models are adopted.
 - Qualification under the final margin policy requires a fresh pool, not the used held-out pool.
 - Limits include one annotator/judge, 42 clips, easier listening targets than #104, cross-validated word-aware corrections within this pooled development sample, and model-based language screening plus maintainer review. The fixed-offset result was out-of-sample across rounds, while the 70/10 ms margin choice was in-sample. None of these measurements establishes general accuracy, qualification, or a production policy.

@@ -66,8 +66,7 @@ independently selected targets are not a fair paired comparison.
 
 No private audio access or execution, acquisition, production adapter,
 margin policy, or publication is authorized. #104 criteria freeze and qualification
-remain outstanding; #120 reviewer confirmation of listening-based qualification
-remains outstanding; #124 owns cut margins and caps.
+remain outstanding; #120 reviewer confirmation: see [#120](https://github.com/heaje/muteinous/issues/120) (closed not planned 2026-12-19; NeMo INT8 not adopted, see [record](speech-boundary-research-2026-12.md)); #124 owns cut margins and caps.
 
 ## Amendment (2026-12-18): separate assisted diagnostic mode
 

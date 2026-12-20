@@ -34,7 +34,7 @@ The main earlier evidence is the M2.0 investigation report (one Windows machine,
 | --- | --- | --- | --- | --- | --- |
 | CPU recognizer | Parakeet TDT 0.6B v2 int8, `csukuangfj/…-v2-int8@84b478d5` (661 MB), English | `sherpa-onnx` 2.0.3 with `sherpa-onnx-core` 2.0.3 (its own ORT 1.28.2) | In-process Python binding | CPU only | Implemented, one real-installation run |
 | GPU recognizer | Whisper Large-v3 Turbo q5_0, `ggerganov/whisper.cpp@5359861c` (574 MB), used with language `en` | whisper.cpp, user-supplied executable | One CLI process per clip, WAV in, JSON out, placement parsed from logs | Vulkan | Implemented, never qualified (#78) |
-| Aligner | wav2vec2-base-960h ONNX (378 MB; FP32, although the manifest label says `int8`, #105 U4) | `onnxruntime` 1.32.0 | In-process session, shared across workers | CPU only | Production default; replacement planned (#120) |
+| Aligner | wav2vec2-base-960h ONNX (378 MB; FP32, although the manifest label says `int8`, #105 U4) | `onnxruntime` 1.32.0 | In-process session, shared across workers | CPU only | Production default; NeMo replacement not adopted; #120 closed not planned 2026-12-19; NeMo INT8 not adopted ([record](speech-boundary-research-2026-12.md)) |
 | Aligner research adapters | NeMo CTC; MFA | `onnxruntime`; `sherpa-onnx` | In `src/`, not registered by default | CPU | Research only |
 | Context judge | None admitted; #93 recommends Phi-4-mini | Plain ORT (research) | Not integrated | CPU default | Research only |
 
@@ -310,7 +310,7 @@ flowchart TD
 | [#104](https://github.com/heaje/muteinous/issues/104) | Not duplicated here. Request: make the human-reference set usable for recognizer comparisons (transcripts and listed words), not only alignment timing. |
 | [#105](https://github.com/heaje/muteinous/issues/105) | S1 would make U5, U7 and the sherpa side of U8 moot for the shipped set; it does not close them, and the ONNX Runtime wheel's embedded copy remains. New questions: licence of the `onnx-community` Whisper conversion; notices for `onnx-asr`'s bundled ONNX files, the WebGPU plugin and its Dawn code; the MIT against CC-BY-4.0 statement on `ggml-org/parakeet-GGUF`. `github.com/microsoft/onnxruntime` answered again on 2026-12-07, so U6 can be rechecked. U8 remains unauthorized. |
 | [#110](https://github.com/heaje/muteinous/issues/110) | Owns combined memory. Include the lifecycle shapes: recognizer and judge in one GPU worker, in separate processes, or run one after the other. |
-| [#120](https://github.com/heaje/muteinous/issues/120) | NeMo on the locked ORT fits every strategy. Neither E1 nor E2 is a prerequisite. If both a recognizer runtime change and the aligner switch are adopted, consider activating them together so stored results are invalidated once (D46). |
+| [#120](https://github.com/heaje/muteinous/issues/120) | NeMo on the locked ORT fits every strategy. Neither E1 nor E2 is a prerequisite. If both a recognizer runtime change and the aligner switch are adopted, consider activating them together so stored results are invalidated once (D46). #120 was closed not planned 2026-12-19; NeMo INT8 was not adopted ([record](speech-boundary-research-2026-12.md)). |
 
 ## 10. Remaining uncertainties
 
