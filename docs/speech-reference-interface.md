@@ -64,6 +64,8 @@ are adopted here. The sampler cannot guarantee all desired characteristics.
 Preserve pilot/held-out disjointness and equivalent comparison targets;
 independently selected targets are not a fair paired comparison.
 
+**Dated note (2026-12-20; effective only on the reviewed merge of the [2026-12-20 amendment](speech-qualification-protocol.md#amendment-2026-12-20-pilot-inventory-limit)):** upon that merge, the pilot-disjointness part of the sentence above is limited for the 2026-12-19 single-arm study only, as that amendment states: the study may contain pilot clips; pilot overlap is unmeasured and, if a possible overlap is later learned, it is disclosed as a limitation without changing completed data. Before that merge, the sentence applies unchanged. Either way, disjointness from the used #104 held-out pool and from the 2026-12 boundary-development and margin-development material remains required. No other design in this document is changed.
+
 **Historical authorization statement (2026-12-11):** when this design was approved, no
 private audio access or execution, acquisition, production adapter, margin policy, or
 publication was authorized, and the #104 criteria freeze and qualification were
