@@ -149,13 +149,6 @@ class Server(ThreadingHTTPServer):
         self.state_lock = threading.RLock()
         super().__init__(("127.0.0.1", port), Handler)
         self.origin = f"http://127.0.0.1:{self.server_port}"
-        # The local origin always stays accepted. Preview opt-in is bound to
-        # the exact approved hostname, while allowing its relay-assigned port
-        # to change between server starts.
-        match = PREVIEW_ORIGIN.fullmatch(allow_origin or "")
-        self.preview_enabled = bool(
-            match and 1 <= int(match.group(2)) <= 65535
-        )
 
     def server_bind(self) -> None:
         # Windows defaults to SO_REUSEADDR, which can let another listener
@@ -196,30 +189,31 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(raw)
 
     def valid_host(self, write: bool = False) -> bool:
-        local_authority = loopback_origin(self.server.origin)
         origin = self.headers.get("Origin")
         host_authority = loopback_authority(self.headers.get("Host", ""))
         origin_authority = loopback_origin(origin)
         host_allowed = bool(
-            host_authority
-            and (
-                self.server.preview_enabled
-                and host_authority[0] in ALLOWED_LOOPBACK_HOSTS
-                or host_authority == local_authority
-            )
+            host_authority and host_authority[0] in ALLOWED_LOOPBACK_HOSTS
         )
         origin_allowed = bool(
             origin_authority
-            and (
-                self.server.preview_enabled
-                and origin_authority[0] in ALLOWED_LOOPBACK_HOSTS
-                or origin_authority == local_authority
-            )
+            and origin_authority[0] in ALLOWED_LOOPBACK_HOSTS
+        )
+        site = self.headers.get("Sec-Fetch-Site")
+        page_navigation = (
+            not write
+            and self.command in ("GET", "HEAD")
+            and urlsplit(self.path).path == "/"
+            and self.headers.get("Sec-Fetch-Mode") == "navigate"
+            and self.headers.get("Sec-Fetch-Dest") == "document"
         )
         return (
             host_allowed
             and (origin_allowed if write else origin is None or origin_allowed)
-            and self.headers.get("Sec-Fetch-Site") in (None, "same-origin", "none")
+            and (
+                site in (None, "same-origin", "none")
+                or page_navigation and site in ("same-site", "cross-site")
+            )
         )
 
     def file_response(self, path: Path, mime: str, ranges: bool = False) -> None:
@@ -382,7 +376,7 @@ def main() -> int:
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument(
         "--allow-origin", type=preview_origin, metavar="ORIGIN",
-        help="opt in to exact localhost, 127.0.0.1, and preview.localhost origins",
+        help="accepted for compatibility; loopback origins are allowed by default",
     )
     args = parser.parse_args()
     try:
