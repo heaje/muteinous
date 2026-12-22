@@ -598,6 +598,24 @@ class PreviewOriginTests(unittest.TestCase):
                 body=b"{}", mode="navigate", dest="document",
             ), 403)
 
+    def test_same_site_cross_origin_api_and_post_are_refused(self) -> None:
+        with self.serve() as server:
+            host = f"localhost:{server.server_port}"
+            headers = {
+                "origin": "http://localhost:3000",
+                "site": "same-site",
+                "mode": "cors",
+                "dest": "empty",
+            }
+            self.assertEqual(self.send(
+                server, "GET", "/api/sessions", host, **headers,
+            ), 403)
+            self.assertEqual(self.send(
+                server, "POST", self.cursor_path(), host, body=b"{}", **headers,
+            ), 403)
+            self.assertFalse(self.session.cursor_file.exists())
+            self.assertEqual(self.session.view(0)["status"], "not-started")
+
     def test_relay_rewritten_host_or_origin_is_accepted_only_for_approved_pair(self) -> None:
         with self.serve(PREVIEW) as server:
             local = f"127.0.0.1:{server.server_port}"

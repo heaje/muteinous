@@ -88,8 +88,9 @@ Other Host or Origin hostnames (including deceptive suffixes) are refused.
 Host and Origin headers may each use an approved loopback hostname, so a relay
 that rewrites either one still works; POST saves still require an allowed Origin.
 Cross-site and same-site requests are allowed only for GET/HEAD top-level
-document navigations to `/`. Cross-site/same-site fetches, subresources,
-iframes and all POSTs remain refused.
+document navigations to `/`. Cross-site and same-site requests are refused for
+fetches, subresources, iframes, and POSTs. Same-origin POST saves with an allowed
+Origin remain accepted.
 
 ## Assisted diagnostic mode
 
