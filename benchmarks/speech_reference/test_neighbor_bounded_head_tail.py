@@ -56,14 +56,14 @@ class NeighborBoundedHeadTailTests(unittest.TestCase):
             samples = stream.readframes(frames)
         self.assertAlmostEqual(cut_start, 0.24)
         self.assertAlmostEqual(cut_end, 0.48)
-        # With a constant source, the 8 ms cosine fade ends at the cut start (240).
+        # The outer 8 ms cosine fade starts at cut_start, frame 240.
         self.assertEqual(
             [listen_cuts._decode(samples[i * width : (i + 1) * width], width)
-             for i in range(232, 240)],
+             for i in range(240, 248)],
             [10000, 9619, 8536, 6913, 5000, 3087, 1464, 381],
         )
         self.assertEqual(samples[300 * width : 400 * width], b"\0" * (100 * width))
-        self.assertEqual(samples[:232 * width], raw[:232 * width])
+        self.assertEqual(samples[:240 * width], raw[:240 * width])
         self.assertEqual(samples[480 * width :], raw[480 * width :])
         edge = listen_cuts._render_cut(
             raw, 1, rate, width, frames, 0.05, 0.1, 80, 80,
