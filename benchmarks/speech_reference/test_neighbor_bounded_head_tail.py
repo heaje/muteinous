@@ -65,6 +65,31 @@ class NeighborBoundedHeadTailTests(unittest.TestCase):
         self.assertEqual(samples[300 * width : 400 * width], b"\0" * (100 * width))
         self.assertEqual(samples[:240 * width], raw[:240 * width])
         self.assertEqual(samples[480 * width :], raw[480 * width :])
+        for before_ms, expected_start in ((0, 0.3), (4, 0.296)):
+            with self.subTest(before_ms=before_ms):
+                cut, cut_start, cut_end, duration = listen_cuts._render_cut(
+                    raw, 1, rate, width, frames, 0.3, 0.4, 80, 80,
+                    renderer=listen_cuts.NEIGHBOR_HEAD_TAIL_RENDERER,
+                    before_ms=before_ms, after_ms=80,
+                )
+                with wave.open(io.BytesIO(cut), "rb") as stream:
+                    self.assertEqual(
+                        (stream.getnchannels(), stream.getframerate(),
+                         stream.getsampwidth(), stream.getnframes()),
+                        (1, rate, width, frames),
+                    )
+                    rendered = stream.readframes(frames)
+                self.assertAlmostEqual(cut_start, expected_start, delta=1 / rate)
+                self.assertAlmostEqual(cut_end, 0.48)
+                first = round(cut_start * rate)
+                last = round(cut_end * rate)
+                target_first, target_last = round(0.3 * rate), round(0.4 * rate)
+                self.assertEqual(
+                    rendered[target_first * width : target_last * width],
+                    b"\0" * ((target_last - target_first) * width),
+                )
+                self.assertEqual(rendered[: first * width], raw[: first * width])
+                self.assertEqual(rendered[last * width :], raw[last * width :])
         edge = listen_cuts._render_cut(
             raw, 1, rate, width, frames, 0.05, 0.1, 80, 80,
             renderer=listen_cuts.NEIGHBOR_HEAD_TAIL_RENDERER,
