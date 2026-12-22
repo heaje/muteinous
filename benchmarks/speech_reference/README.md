@@ -230,6 +230,16 @@ metadata shape and cut bytes. A
 `cut_renderer` on a schema 1 file, or one whose fields differ from these values,
 is refused when the file loads.
 
+The separate opt-in `neighbor-capped-tail` arm also requires
+`--head-ms 80 --tail-ms 80`, plus an explicit `--guard-ms`; its `--max-extra-ms`
+defaults to 60. It keeps the 80 ms head and baseline tail, adding at most the
+configured extra tail while ending at least the guard distance before the
+immediately following timed word. A last, untimed, invalid, touching, or
+overlapping next word adds no extra tail. The recorded renderer parameters and
+per-item applied extra/cap-bound marker are verified on re-render. It can replay
+the same selected targets from a production-renderer set; other renderer
+transitions remain refused. This is research-only and does not change production.
+
 A replay (`--paired-with`) must use the same renderer, including the recorded
 `pcm_module_sha256`, as its predecessor; a mismatch is refused at `prepare`. A
 held-out summary of a replay also checks that the recorded predecessor carries
