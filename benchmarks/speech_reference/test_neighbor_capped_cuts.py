@@ -63,7 +63,8 @@ class NeighborCappedTailTests(unittest.TestCase):
             with wave.open(str(destination), "rb") as rendered:
                 actual = rendered.readframes(frames)
         self.assertEqual(actual, expected)
-        self.assertEqual((cut_start, cut_end), (0.02, 0.32))
+        self.assertAlmostEqual(cut_start, 0.02)
+        self.assertAlmostEqual(cut_end, 0.32)
         self.assertEqual(actual[100 * width : 200 * width], b"\0" * (100 * width))
         # At clip edge, production censor_blocks clamps the actual rendered bounds.
         edge = listen_cuts._render_cut(
