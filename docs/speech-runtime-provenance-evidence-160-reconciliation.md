@@ -39,7 +39,7 @@ numpy 2.5.5, protobuf 7.36.2, flatbuffers 25.12.19 and packaging 26.4 are unchan
 
 **Inferred/unverified:** The DLL binary-side identity facts therefore carry over from the 2.0.3 evidence for this exact DLL. The compare file list may be incomplete; because `cmake/` and `.github/` sort first, the cmake list is likely complete.
 
-**Still open:** Which workflow run and inputs produced the archive and build authenticity remain unknown; public pages cannot answer the exact run/inputs without upstream contact, which is barred by the 2026-12-05 maintainer decision. The sherpa-core development-use-only restriction remains open.
+**Still open:** Which workflow run and inputs produced the archive and build authenticity remain unknown; public pages cannot answer the exact run/inputs without upstream contact, which is barred by the 2026-12-05 maintainer decision. The 2026-12-05 development-use-only restriction is superseded only for the exact DLL by the 2026-12-22 decision; U5 provenance and notice obligations remain open.
 
 **Needs approval:** Any further acquisition or inspection beyond the approved static pass, and any distribution decision.
 
@@ -133,7 +133,7 @@ numpy 2.5.5, protobuf 7.36.2, flatbuffers 25.12.19 and packaging 26.4 are unchan
 
 **Inferred/unverified:** No release-time decision or record is established here.
 
-**Still open:** U13 remains open for exact-artifact identity/facts/notices/actions and the maintainer's release-time decision under the 2026-12-17 amendment; independent legal review is not a gate.
+**Still open:** U13 remains open for the #140 release-time record of exact-artifact identity/facts/notices/actions and accepted residual risk under the 2026-12-17 amendment. The 2026-12-22 per-artifact decision for the exact DLL does not complete that record or close U13; independent legal review is not a gate.
 
 **Needs approval:** Exact-bundle inspection and release-time disposition, owned by #140.
 
@@ -149,6 +149,10 @@ numpy 2.5.5, protobuf 7.36.2, flatbuffers 25.12.19 and packaging 26.4 are unchan
 
 ## Coordination notes
 
+### 2026-12-22 maintainer decision
+
+The maintainer chose option 2 for the first release: accept the exact sherpa-core 2.0.4 `onnxruntime.dll` (17,799,168 B; SHA-256 `7f66f939a881baf4f46a2216496798edf4a1429878b646d12674aa62f27d8a25`; ORT 1.28.2 rebuild; `git-commit-id=33ca962`) and lift the 2026-12-05 development-use-only distribution restriction for that file only. A different DLL/hash needs a new decision. This per-artifact decision under the [2026-12-17 amendment](architecture/decisions-amendments-december.md#amendment-2026-12-17-per-artifact-maintainer-licensing-decision) is [recorded in #140](https://github.com/heaje/muteinous/issues/140#issuecomment-7940594093); it is not coordinator clearance and establishes no license, provenance or notice conclusion. License-imposed duties and provenance/authenticity/expected-hash verification are not waived. Accepted residual risks are the builder repository's lack of a declared license; unknown/unobtainable build run and inputs (upstream contact remains barred); the unsigned DLL; no license/notice file in the core wheel; and unassessed sufficiency of archive notices. #140 owns release-time identity/hash, license facts, notices to ship and the residual-risk statement. Open items include U5 provenance/notices; U14/U15 notices, including MPL-2.0/Eigen and any corresponding-source offer; U7/U9 other sherpa binaries; blake3 notices; frozen-layout tests; and load order with Microsoft's separate `onnxruntime.dll`.
+
 The sherpa-onnx v2.0.4 CHANGELOG first 60 lines describe Vosk streaming ASR support in C++/examples, Piper/Vietnamese additions and “Cap ONNX Runtime threads at the CPUs the process may use (#4394)”; no license/notice statement was found. The thread cap is a runtime behavior change relevant to worker/thread settings (#131 limits, #123); it should be checked separately and is not a provenance finding. Cause of the 1.13 MB core-wheel growth was not found in public pages. **Inferred, unverified:** plausible contributors include Vosk and fst lookahead/ngram.
 
 Parakeet/sherpa construction or inference and frozen-layout tests remain unauthorized; #140 owns frozen layout. U13 here supplies per-artifact facts only; #140 owns the maintainer release-time record. The #160 issue-body statements predating the 2026-12-17 and 2026-12-19 amendments are superseded as described above.
@@ -160,7 +164,7 @@ The approved activity was limited to public-page reads; downloading the four loc
 Prioritized next evidence steps:
 
 1. **Needs separate approval:** Frozen-layout and Parakeet/sherpa session tests; #140 owns frozen layout.
-2. **Needs maintainer decision (#140):** First-release runtime question—accept the sherpa-core ORT build per the 2026-12-17 amendment, retain the development-use-only restriction, or use another runtime.
+2. **Decision recorded 2026-12-22:** Option 2 accepts the exact sherpa-core ORT DLL and lifts its distribution restriction only for that artifact. #140 still owns the release-time identity/hash, license facts, notices and residual-risk record; see the dated decision subsection above.
 3. **Still open:** U4 label decision remains deferred.
 4. **Still open:** U1–U3 wav2vec2 license/attribution items remain unanswerable without upstream contact.
 
