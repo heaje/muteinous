@@ -108,3 +108,35 @@ Report plain counts with denominators and unknown counts, separately for each mo
 One judge, not blinded to target, and previously heard items; this is in-sample, with small n per class. There are no timing-error distributions because there is no human timing reference. Damage to the preceding word via the head margin is recorded, but head rules are not tested. Repeated-word, multiword/phrase (#108), missing-neighbor-timing, and silence strata are not exercised (counts only). Adaptive caps, head-start tuning, and acoustic quiet-gap evidence remain open #124 scope. Earlier development evidence in this file that wav2vec2 may report word starts late is a hypothesis for why g may need to exceed 40 ms, not a finding here. No claim extends to other aligners, games, or populations.
 
 Publishing any aggregate from this round needs separate maintainer approval of exact wording and a separate reviewed docs change. No production/default/margin/aligner change, #99 implementation, or stored-timing change follows. A separate decision follows results: use a fresh pool, make a new amendment with different X/g, or stop. Stops are technical only: harness verification failure, hash/lineage mismatch, private-data leak, or unexpected render failure. Report stops; make no post-hoc exclusions.
+
+## Predeclared design: fresh-pool confirmation of bounded cuts (draft, 2026-12-22)
+
+**Status:** Draft design for a #124 research round; nothing is authorized to start. No sampling, annotation, inference, or listening may start until (a) this note is reviewed and merged and (b) the maintainer separately authorizes private-data use, round scope, and any acquisition. No result exists. No production/default/margin/model/aligner change, #99 implementation, or stored-timing change is authorized. Refs #124 only.
+
+### Why and fixed arms
+
+The tail round on the 32 limited-study clips was in-sample: its rule was chosen after aggregate inspection on those clips; one judge was not blinded to the target word; and no timing was assessed. Its aggregates are held privately and are not published here. A fresh, separately annotated and authorized pool is required for any confirmation. A head-side rule was not tested in that round; only the tail changed.
+
+Per mode (ASR and reference-aligned separately), compare:
+
+- **A:** production 80/80 (`production-censor-blocks`).
+- **B:** neighbor-bounded-tail (head 80 ms, X = 60 ms, g = 40 ms).
+- **C:** neighbor-bounded-head-tail (head rule Z = 60 ms, g = 40 ms; tail as B).
+
+For C, head = 80 + Z for a first word; for a timed valid previous word, head = max(0, min(80 + Z, ts − g − pe)); for an untimed, invalid, touching, or overlapping previous word, head = 80 ms. Never skip an untimed word; the target is never shortened. The renderer refuses without an explicit guard. X, Z, and g are fixed before listening; other values require a new dated amendment.
+
+### Pool, sample, and procedure
+
+Draw from eligible installed-game roots under the protocol. Exclude by path and content hash all retained inventories: the 300-clip used held-out pool, the 32 limited-study clips, annotated sessions, and 42-clip boundary-development material. Check normalized transcripts against the used #104 pool. The pilot and margin-development inventories are lost, so overlap with them is unmeasured; disclose this limitation and make no claim of proven independence from them. Counts are held privately.
+
+The fixed target is about 100 selected clips per mode, adjusted to eligible inventory yield. Report realized numbers and denominators. Record the seed, draw, and spare list before annotation. No result-dependent stopping; report technical stops without post-hoc exclusions.
+
+Annotate transcripts and target words in the interface. Listening is listening-only; no reference timings are claimed. Use a concealed, seeded, mixed queue of A, B, and C per mode; the interface supports three runs. The maintainer is the single judge, with the target word visible. Label results single-judge and target-visible. Include identical-cut items across arms and report a judge-consistency count. No retest.
+
+### Descriptive reporting and limits
+
+Report plain counts only: no thresholds, p-values, confidence intervals, pooled or composite rates, or pass/fail labels. Per mode and arm report removed/residue (none/beginning/end/both/most/unknown), neighbor damage (no/before/after/both/unknown), and skipped/uncertain. Include matched-target A/B, A/C, and B/C outcome tables split by identical/differing cut; results by rule class (tail class and head class); applied head/tail millisecond distributions; and equal-cut consistency. Report strata separately: final words, first words, multiword/phrase (if any), repeated words, and untimed/invalid neighbors. Silence is not a target word; exclude it with disclosure. These are descriptive only and cannot qualify a policy; a production-default change is a separate maintainer decision.
+
+Limits: one judge, target-visible; installed-game material only; aligner/model conditional; unmeasured overlap with lost inventories; sample size not powered; rare classes may be small; no timing accuracy.
+
+Private audio, transcripts, and per-line marks stay local. Publishing any aggregate needs separate maintainer approval of exact sanitized wording and a separate reviewed docs change.
