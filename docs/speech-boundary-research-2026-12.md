@@ -131,7 +131,7 @@ Draw from eligible installed-game roots under the protocol. Exclude by path and 
 
 The fixed target is about 100 selected clips per mode, adjusted to eligible inventory yield. Report realized numbers and denominators. Record the seed, draw, and spare list before annotation. No result-dependent stopping; report technical stops without post-hoc exclusions.
 
-Annotate only transcripts and target words in the interface; do not mark reference word start/end times. Listening is listening-only; no reference timings are claimed. Use a concealed, seeded, mixed queue of A, B, and C per mode; the interface supports three runs. The maintainer is the single judge, with the target word visible. Label results single-judge and target-visible. Include identical-cut items across arms and report a judge-consistency count. No retest.
+The maintainer annotates transcripts and the speech classification required by the interface only, without marking reference word start/end times. Targets are selected automatically by seeded `listen_cuts.py prepare` from eligible words with at least 3 letters, using `--min-letters 3` and `--targets-per-clip 1`; the latter must be passed explicitly because its default is 2. For each mode, arms B and C replay arm A's targets via `--paired-with`. Listening is listening-only; no reference timings are claimed. Use a concealed, seeded, mixed queue of A, B, and C per mode; the interface supports three runs. The maintainer is the single judge, with the target word visible. Label results single-judge and target-visible. Include identical-cut items across arms and report a judge-consistency count. No retest.
 
 ### Descriptive reporting and limits
 
