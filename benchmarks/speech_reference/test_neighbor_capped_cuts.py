@@ -1,10 +1,9 @@
-"""Synthetic contracts for the bounded neighboring-word research renderer."""
+"""Synthetic contracts for the neighboring-word-bounded research renderer."""
 
 from __future__ import annotations
 
 import contextlib
 import io
-import json
 import tempfile
 import unittest
 import wave
@@ -17,73 +16,125 @@ from test_production_cuts import _prepare
 from test_listen_cuts import fixture
 
 
-class NeighborCappedTailTests(unittest.TestCase):
-    def test_cap_known_answers_and_invalid_or_missing_neighbors(self) -> None:
-        extra = listen_cuts.neighbor_capped_extra_tail_ms
-        self.assertEqual(extra(0.1, 0.2, {"start": 0.5, "end": 0.6}, 1.0, 60, 10), 60)
-        self.assertAlmostEqual(extra(0.1, 0.2, {"start": 0.33, "end": 0.4}, 1.0, 60, 10), 40)
-        self.assertEqual(extra(0.1, 0.2, {"start": 0.28, "end": 0.4}, 1.0, 60, 10), 0)
-        self.assertEqual(extra(0.1, 0.2, None, 1.0, 60, 10), 0)
-        self.assertEqual(extra(0.1, 0.2, {"start": None, "end": None}, 1.0, 60, 10), 0)
-        # An untimed immediate successor is not skipped in favor of a later word.
-        words = [
+class NeighborBoundedTailTests(unittest.TestCase):
+    def test_tail_rule_known_answers_for_neighbor_and_final_cases(self) -> None:
+        tail = listen_cuts.neighbor_bounded_tail_seconds
+        duration, maximum, guard = 1.0, 60, 40
+        self.assertEqual(
+            tail(0.2, {"start": 0.6, "end": 0.7}, duration, maximum, guard),
+            (0.14, "bounded-extended"),
+        )
+        partial, partial_class = tail(
+            0.2, {"start": 0.35, "end": 0.4}, duration, maximum, guard
+        )
+        self.assertAlmostEqual(partial, 0.11)
+        self.assertEqual(partial_class, "bounded-extended")
+        same, same_class = tail(0.2, {"start": 0.32, "end": 0.4}, duration, maximum, guard)
+        self.assertAlmostEqual(same, 0.08)
+        self.assertEqual(same_class, "bounded-baseline-range")
+        self.assertEqual(
+            tail(0.2, {"start": 0.27, "end": 0.3}, duration, maximum, guard),
+            (0.03, "bounded-shortened"),
+        )
+        self.assertEqual(
+            tail(0.2, {"start": 0.24, "end": 0.3}, duration, maximum, guard),
+            (0.0, "bounded-shortened"),
+        )
+        self.assertEqual(tail(0.2, None, duration, maximum, guard, is_last=True), (0.14, "final"))
+
+    def test_untimed_next_is_not_skipped_and_invalid_neighbors_keep_baseline(self) -> None:
+        tail = listen_cuts.neighbor_bounded_tail_seconds
+        sequence = [
             {"start": 0.1, "end": 0.2},
             {"start": None, "end": None},
             {"start": 0.4, "end": 0.5},
         ]
-        self.assertEqual(extra(0.1, 0.2, words[1], 1.0, 60, 10), 0)
-        self.assertEqual(extra(0.1, 0.2, {"start": 0.2, "end": 0.3}, 1.0, 60, 10), 0)
-        self.assertEqual(extra(0.1, 0.2, {"start": 0.19, "end": 0.3}, 1.0, 60, 10), 0)
-        self.assertEqual(extra(float("nan"), 0.2, {"start": 0.4, "end": 0.5}, 1.0, 60, 10), 0)
-        self.assertEqual(extra(0.1, 0.2, {"start": 0.4, "end": 0.5}, 1.0, float("inf"), 10), 0)
+        self.assertEqual(tail(0.2, sequence[1], 1.0, 60, 40), (0.08, "next-untimed"))
+        self.assertEqual(
+            tail(0.2, {"start": 0.2, "end": 0.3}, 1.0, 60, 40),
+            (0.08, "next-invalid"),
+        )
+        self.assertEqual(
+            tail(0.2, {"start": 0.19, "end": 0.3}, 1.0, 60, 40),
+            (0.08, "next-invalid"),
+        )
+        self.assertEqual(
+            tail(0.2, {"start": float("inf"), "end": 0.5}, 1.0, 60, 40),
+            (0.08, "next-invalid"),
+        )
 
-    def test_neighbor_render_matches_direct_censor_blocks_and_clamps_edge(self) -> None:
+    def test_zero_and_short_tails_have_independent_known_frame_answers(self) -> None:
+        rate, width, frames = 1000, 2, 1000
+        level = 10000
+        raw = level.to_bytes(width, "little", signed=True) * frames
+        # Independent cosine known answers at 1 kHz: the 8 ms pre-fade in the
+        # 80 ms head margin is [10000, 9619, ..., 381]. A zero tail has no
+        # trailing fade; a 2 ms tail has two gains of 1/2 and 1.
+        fade_out = [10000, 9619, 8536, 6913, 5000, 3087, 1464, 381]
+        cases = {
+            0: [level] * 120 + fade_out + [0] * 172 + [level] * 700,
+            2: [level] * 120 + fade_out + [0] * 172 + [5000, level] + [level] * 698,
+        }
+        for tail_ms, expected in cases.items():
+            with self.subTest(tail_ms=tail_ms):
+                rendered, _, cut_end, _ = listen_cuts._render_cut(
+                    raw,
+                    1,
+                    rate,
+                    width,
+                    frames,
+                    0.2,
+                    0.3,
+                    80,
+                    80,
+                    renderer=listen_cuts.NEIGHBOR_RENDERER,
+                    after_ms=tail_ms,
+                )
+                with wave.open(io.BytesIO(rendered), "rb") as stream:
+                    samples = stream.readframes(frames)
+                values = [
+                    listen_cuts._decode(samples[i * width : (i + 1) * width], width)
+                    for i in range(frames)
+                ]
+                self.assertEqual(values, expected)
+                self.assertAlmostEqual(cut_end, 0.3 + tail_ms / 1000)
+
+    def test_renderer_byte_equivalence_clamp_and_item_metadata(self) -> None:
         rate, channels, width, frames = 1000, 1, 2, 1000
         raw = (10000).to_bytes(width, "little", signed=True) * frames
-        extra_ms = 40
-        info = PCMFormat(rate=rate, channels=channels, representation="s16", frames=frames)
-        step = BLOCK_FRAMES * info.frame_bytes
-        expected = b"".join(
-            censor_blocks(
-                info,
-                [raw[offset : offset + step] for offset in range(0, len(raw), step)],
-                [(0.1, 0.2)],
-                before=0.080,
-                after=0.080 + extra_ms / 1000,
-                fade=0.008,
-                curve="cosine",
-            )
-        )
-        with tempfile.TemporaryDirectory() as temp:
-            destination = Path(temp) / "cut.wav"
-            cut_start, cut_end, _ = listen_cuts._write_cut(
-                raw, channels, rate, width, frames, destination, 0.1, 0.2,
-                80, 80, renderer=listen_cuts.NEIGHBOR_RENDERER, extra_ms=extra_ms,
-            )
-            with wave.open(str(destination), "rb") as rendered:
-                actual = rendered.readframes(frames)
-        self.assertEqual(actual, expected)
-        self.assertAlmostEqual(cut_start, 0.02)
-        self.assertAlmostEqual(cut_end, 0.32)
-        self.assertEqual(actual[100 * width : 200 * width], b"\0" * (100 * width))
-        no_extra = listen_cuts._render_cut(
-            raw, channels, rate, width, frames, 0.1, 0.2, 80, 80,
-            renderer=listen_cuts.NEIGHBOR_RENDERER, extra_ms=0,
-        )
-        baseline = listen_cuts._render_cut(
-            raw, channels, rate, width, frames, 0.1, 0.2, 80, 80,
-            renderer=listen_cuts.PRODUCTION_RENDERER,
-        )
-        self.assertEqual(no_extra[0], baseline[0])
-        self.assertAlmostEqual(no_extra[2], 0.28)
-        # At clip edge, production censor_blocks clamps the actual rendered bounds.
+        for tail_ms in (0, 30, 140):
+            with self.subTest(tail_ms=tail_ms):
+                wrapped = listen_cuts._render_cut(
+                    raw, channels, rate, width, frames, 0.1, 0.2, 80, 80,
+                    renderer=listen_cuts.NEIGHBOR_RENDERER, after_ms=tail_ms,
+                )
+                info = PCMFormat(
+                    rate=rate, channels=channels, representation="s16", frames=frames
+                )
+                step = BLOCK_FRAMES * info.frame_bytes
+                direct = b"".join(
+                    censor_blocks(
+                        info,
+                        [raw[offset : offset + step] for offset in range(0, len(raw), step)],
+                        [(0.1, 0.2)],
+                        before=0.080,
+                        after=tail_ms / 1000,
+                        fade=0.008,
+                        curve="cosine",
+                    )
+                )
+                with wave.open(io.BytesIO(wrapped[0]), "rb") as stream:
+                    actual = stream.readframes(frames)
+                self.assertEqual(actual, direct)
+                self.assertEqual(actual[100 * width : 200 * width], b"\0" * (100 * width))
+                self.assertAlmostEqual(wrapped[2], 0.2 + tail_ms / 1000)
+
         edge = listen_cuts._render_cut(
             raw, channels, rate, width, frames, 0.9, 0.95, 80, 80,
-            renderer=listen_cuts.NEIGHBOR_RENDERER, extra_ms=60,
+            renderer=listen_cuts.NEIGHBOR_RENDERER, after_ms=140,
         )
         self.assertEqual(edge[2], 1.0)
 
-    def test_prepare_replay_metadata_verification_and_summary(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             manifest, clips, hypotheses, annotations = fixture(root)
@@ -97,29 +148,31 @@ class NeighborCappedTailTests(unittest.TestCase):
                     manifest, clips, hypotheses, annotations, root / "missing-guard",
                     cut_renderer=listen_cuts.NEIGHBOR_RENDERER, head_ms=80, tail_ms=80,
                 )
-            neighbor = _prepare(
-                manifest, clips, hypotheses, annotations, root / "neighbor",
+            bounded = _prepare(
+                manifest, clips, hypotheses, annotations, root / "bounded",
                 cut_renderer=listen_cuts.NEIGHBOR_RENDERER, head_ms=80, tail_ms=80,
-                max_extra_ms=60, guard_ms=10, paired_with=root / "production",
+                max_extra_ms=60, guard_ms=40, paired_with=root / "production",
             )
-            self.assertEqual(neighbor["cut_renderer"]["name"], "neighbor-capped-tail")
-            self.assertEqual(neighbor["cut_renderer"]["max_extra_ms"], 60)
-            self.assertEqual(neighbor["cut_renderer"]["guard_ms"], 10)
+            self.assertEqual(bounded["cut_renderer"]["name"], "neighbor-bounded-tail")
+            self.assertEqual(bounded["cut_renderer"]["rule"], "bounded-tail v1")
             self.assertEqual(
-                {(item["clip_id"], item["word_index"]) for item in neighbor["items"]},
+                {(item["clip_id"], item["word_index"]) for item in bounded["items"]},
                 {(item["clip_id"], item["word_index"]) for item in production["items"]},
             )
-            self.assertTrue(all("extra_ms" in item and "cap_bound" in item for item in neighbor["items"]))
+            final = next(item for item in bounded["items"] if item["word_index"] == 5)
+            self.assertEqual(final["tail_class"], "final")
+            self.assertEqual(final["tail_ms"], 140)
+            self.assertTrue(final["tail_clamped"])
             self.assertEqual(
-                listen_cuts.verify_cut_renders(root / "neighbor"), len(neighbor["items"])
+                listen_cuts.verify_cut_renders(root / "bounded"), len(bounded["items"])
             )
-            (root / "neighbor" / "judgments").mkdir()
+            (root / "bounded" / "judgments").mkdir()
             aggregate = listen_cuts.summarize(Namespace(
-                items_dir=root / "neighbor", judgments_dir=root / "neighbor" / "judgments",
+                items_dir=root / "bounded", judgments_dir=root / "bounded" / "judgments",
                 out=root / "summary.json", markdown=None, label="pilot",
                 protocol_revision="synthetic",
             ))
-            self.assertEqual(aggregate["markers"]["cut_renderer"], "neighbor-capped-tail")
+            self.assertEqual(aggregate["markers"]["cut_renderer"], "neighbor-bounded-tail")
 
     def test_missing_guard_is_refused_by_cli(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
