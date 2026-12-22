@@ -242,6 +242,37 @@ verified on re-render. It can replay the same selected targets from a
 production-renderer set; other renderer transitions remain refused. This is
 research-only and does not change production.
 
+The opt-in `neighbor-bounded-head-tail` renderer reuses the same bounded-tail
+rule and `censor_blocks` path, and adds a mirror-image bounded head. It requires
+`--head-ms 80 --tail-ms 80` and an explicit `--guard-ms` (there is no guard
+default); `--max-extra-ms` remains the tail cap X, default 60, and the new
+`--max-head-extra-ms` is the head cap Z, default 60. For target start `ts`, end
+`te`, previous end `pe`, next start `ns`, and guard `g`, the head is `80 + Z`
+for the first word; otherwise, a timed valid immediate predecessor with
+`pe < ts` gives `max(0, min(80 + Z, ts − g − pe))`. An untimed, invalid,
+touching, or overlapping immediate predecessor gives 80 ms; it is never skipped.
+The tail is unchanged: the last word gets `80 + X`; otherwise a timed valid
+immediate successor with `ns > te` gives `max(0, min(80 + X, ns − g − te))`,
+and an untimed, invalid, touching, or overlapping successor gets 80 ms.
+The target interval is never shortened. Clip-edge clamping remains the
+production renderer's behavior, and the fade remains 8 ms cosine through
+`censor_blocks`.
+
+Its `cut_renderer` metadata records the renderer name, `before_ms` 80,
+`max_extra_ms`, `max_head_extra_ms`, `guard_ms`, fade/curve/block settings,
+`rule` (`bounded-head-tail v1`), and `pcm_module_sha256`. Each item keeps the
+existing `tail_ms`, `tail_class`, and `tail_clamped` fields and adds `head_ms`
+and `head_class` (`head-first-word`, `head-bounded-shortened`,
+`head-bounded-baseline-range`, `head-bounded-extended`,
+`head-previous-untimed`, or `head-previous-invalid`). Loads validate the head
+class against its applied value, just as for the tail. Replay to this renderer
+is permitted from production or `neighbor-bounded-tail`, with identical target
+intervals; other renderer transitions remain refused. `verify-renders` verifies
+both applied margins and the complete rendered WAV bytes.
+
+This arm is research-only, changes no default or production behavior, and has
+produced no evidence.
+
 A replay (`--paired-with`) must use the same renderer, including the recorded
 `pcm_module_sha256`, as its predecessor; a mismatch is refused at `prepare`. A
 held-out summary of a replay also checks that the recorded predecessor carries
