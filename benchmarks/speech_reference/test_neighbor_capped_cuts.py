@@ -66,6 +66,16 @@ class NeighborCappedTailTests(unittest.TestCase):
         self.assertAlmostEqual(cut_start, 0.02)
         self.assertAlmostEqual(cut_end, 0.32)
         self.assertEqual(actual[100 * width : 200 * width], b"\0" * (100 * width))
+        no_extra = listen_cuts._render_cut(
+            raw, channels, rate, width, frames, 0.1, 0.2, 80, 80,
+            renderer=listen_cuts.NEIGHBOR_RENDERER, extra_ms=0,
+        )
+        baseline = listen_cuts._render_cut(
+            raw, channels, rate, width, frames, 0.1, 0.2, 80, 80,
+            renderer=listen_cuts.PRODUCTION_RENDERER,
+        )
+        self.assertEqual(no_extra[0], baseline[0])
+        self.assertAlmostEqual(no_extra[2], 0.28)
         # At clip edge, production censor_blocks clamps the actual rendered bounds.
         edge = listen_cuts._render_cut(
             raw, channels, rate, width, frames, 0.9, 0.95, 80, 80,
