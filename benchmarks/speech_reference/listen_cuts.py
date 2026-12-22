@@ -42,11 +42,72 @@ LEGACY_RENDERER = "legacy"
 # Research-only opt-in: production censor_blocks with the AudioSettings defaults
 # (core/filtering/settings.py). Fixed here so the listened cut cannot drift silently.
 PRODUCTION_RENDERER = "production-censor-blocks"
-RENDERERS = (LEGACY_RENDERER, PRODUCTION_RENDERER)
+NEIGHBOR_RENDERER = "neighbor-bounded-tail"
+RENDERERS = (LEGACY_RENDERER, PRODUCTION_RENDERER, NEIGHBOR_RENDERER)
 _PRODUCTION_MARGIN_MS = 80
 _PRODUCTION_FADE_MS = 8
 _PRODUCTION_CURVE = "cosine"
 _REPRESENTATIONS = {1: "u8", 2: "s16", 3: "s24", 4: "s32"}
+_BASELINE_MARGIN_SECONDS = 0.080
+
+
+def neighbor_bounded_tail_seconds(
+    target_end: Any,
+    next_word: Any,
+    clip_duration: Any,
+    max_extra_ms: Any,
+    guard_ms: Any,
+    *,
+    is_last: bool = False,
+) -> tuple[float, str]:
+    """Return (tail seconds, rule class) for the immediate successor only."""
+    values = (target_end, clip_duration, max_extra_ms, guard_ms)
+    if any(
+        not isinstance(value, (int, float))
+        or isinstance(value, bool)
+        or not math.isfinite(value)
+        for value in values
+    ):
+        return _BASELINE_MARGIN_SECONDS, "next-invalid"
+    if (
+        target_end < 0
+        or target_end > clip_duration
+        or clip_duration <= 0
+        or max_extra_ms < 0
+        or guard_ms < 0
+    ):
+        return _BASELINE_MARGIN_SECONDS, "next-invalid"
+    if is_last:
+        return _BASELINE_MARGIN_SECONDS + max_extra_ms / 1000, "final"
+    if not isinstance(next_word, dict):
+        return _BASELINE_MARGIN_SECONDS, "next-invalid"
+    next_start, next_end = next_word.get("start"), next_word.get("end")
+    if next_start is None and next_end is None:
+        return _BASELINE_MARGIN_SECONDS, "next-untimed"
+    if any(
+        not isinstance(value, (int, float))
+        or isinstance(value, bool)
+        or not math.isfinite(value)
+        for value in (next_start, next_end)
+    ):
+        return _BASELINE_MARGIN_SECONDS, "next-invalid"
+    if not (0 <= next_start < next_end <= clip_duration) or next_start <= target_end:
+        return _BASELINE_MARGIN_SECONDS, "next-invalid"
+    tail = max(
+        0.0,
+        min(
+            _BASELINE_MARGIN_SECONDS + max_extra_ms / 1000,
+            next_start - guard_ms / 1000 - target_end,
+        ),
+    )
+    # Keep decimal-second annotation values from misclassifying an exact
+    # 80 ms boundary due only to binary floating-point subtraction noise.
+    tail = round(tail, 12)
+    if tail < _BASELINE_MARGIN_SECONDS:
+        return tail, "bounded-shortened"
+    if tail > _BASELINE_MARGIN_SECONDS:
+        return tail, "bounded-extended"
+    return tail, "bounded-baseline-range"
 
 
 def _inside(path: Path, root: Path) -> bool:
@@ -155,7 +216,43 @@ def _production_record() -> dict[str, Any]:
     }
 
 
+def _neighbor_record(max_extra_ms: int, guard_ms: int) -> dict[str, Any]:
+    return {
+        "name": NEIGHBOR_RENDERER,
+        "before_ms": _PRODUCTION_MARGIN_MS,
+        "max_extra_ms": max_extra_ms,
+        "guard_ms": guard_ms,
+        "fade_ms": _PRODUCTION_FADE_MS,
+        "curve": _PRODUCTION_CURVE,
+        "block_frames": BLOCK_FRAMES,
+        "rule": "bounded-tail v1",
+        "pcm_module_sha256": hashlib.sha256(
+            Path(_pcm_module.__file__).read_bytes()
+        ).hexdigest(),
+    }
+
+
 def _valid_renderer(record: Any, head_ms: int, tail_ms: int) -> bool:
+    if isinstance(record, dict) and record.get("name") == NEIGHBOR_RENDERER:
+        expected_keys = {
+            "name", "before_ms", "max_extra_ms", "guard_ms", "fade_ms",
+            "curve", "block_frames", "rule", "pcm_module_sha256",
+        }
+        digest = record.get("pcm_module_sha256")
+        return (
+            set(record) == expected_keys
+            and all(type(record.get(key)) is int and record[key] >= 0
+                    for key in ("before_ms", "max_extra_ms", "guard_ms"))
+            and record["before_ms"] == 80
+            and record.get("fade_ms") == 8
+            and record.get("curve") == "cosine"
+            and record.get("block_frames") == BLOCK_FRAMES
+            and type(record.get("block_frames")) is int
+            and record.get("rule") == "bounded-tail v1"
+            and isinstance(digest, str)
+            and re.fullmatch(r"[0-9a-f]{64}", digest) is not None
+            and (head_ms, tail_ms) == (80, 80)
+        )
     fields = _production_fields()
     digest = record.get("pcm_module_sha256") if isinstance(record, dict) else None
     return (
@@ -171,6 +268,17 @@ def _valid_renderer(record: Any, head_ms: int, tail_ms: int) -> bool:
     )
 
 
+def _replay_renderer_compatible(predecessor: Any, renderer: Any) -> bool:
+    if predecessor == renderer:
+        return True
+    return (
+        isinstance(predecessor, dict)
+        and predecessor.get("name") == PRODUCTION_RENDERER
+        and isinstance(renderer, dict)
+        and renderer.get("name") == NEIGHBOR_RENDERER
+    )
+
+
 def _render_production(
     raw: bytes,
     channels: int,
@@ -179,6 +287,7 @@ def _render_production(
     frames: int,
     start: float,
     end: float,
+    after: float = _BASELINE_MARGIN_SECONDS,
 ) -> bytes:
     """Research-only: one cut through the production censor_blocks path.
 
@@ -207,7 +316,7 @@ def _render_production(
             blocks,
             [(start, end)],
             before=margin,
-            after=margin,
+            after=after,
             fade=_PRODUCTION_FADE_MS / 1000,
             curve=_PRODUCTION_CURVE,
         )
@@ -240,21 +349,31 @@ def _render_cut(
     head_ms: int,
     tail_ms: int,
     renderer: str = LEGACY_RENDERER,
+    after_ms: float | None = None,
 ) -> tuple[bytes, float, float, float]:
     """Return (cut WAV bytes, cut_start, cut_end, duration) without touching disk."""
     if renderer not in RENDERERS:
         raise ValueError("unknown cut renderer")
     duration = frames / rate
-    if renderer == PRODUCTION_RENDERER:
+    if renderer in (PRODUCTION_RENDERER, NEIGHBOR_RENDERER):
         if (head_ms, tail_ms) != (_PRODUCTION_MARGIN_MS, _PRODUCTION_MARGIN_MS):
             raise ValueError("production renderer requires fixed 80 ms margins")
-        samples = _render_production(raw, channels, rate, width, frames, start, end)
+        if after_ms is None:
+            after_ms = _PRODUCTION_MARGIN_MS
+        if not math.isfinite(after_ms) or after_ms < 0:
+            raise ValueError("invalid tail")
+        if renderer == PRODUCTION_RENDERER and after_ms != _PRODUCTION_MARGIN_MS:
+            raise ValueError("production renderer does not accept a changed tail")
+        samples = _render_production(
+            raw, channels, rate, width, frames, start, end,
+            after=after_ms / 1000,
+        )
         # Outer bounds of the rendered region; the 8 ms fades lie inside them.
         margin = _PRODUCTION_MARGIN_MS / 1000
         return (
             _wav_bytes(channels, width, rate, samples),
             max(0.0, start - margin),
-            min(duration, end + margin),
+            min(duration, end + after_ms / 1000),
             duration,
         )
     cut_start = max(0.0, start - head_ms / 1000)
@@ -300,9 +419,11 @@ def _write_cut(
     head_ms: int,
     tail_ms: int,
     renderer: str = LEGACY_RENDERER,
+    after_ms: float | None = None,
 ) -> tuple[float, float, float]:
     wav, cut_start, cut_end, duration = _render_cut(
-        raw, channels, rate, width, frames, start, end, head_ms, tail_ms, renderer
+        raw, channels, rate, width, frames, start, end, head_ms, tail_ms, renderer,
+        after_ms,
     )
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_bytes(wav)
@@ -704,12 +825,27 @@ def _prepare(args: argparse.Namespace) -> dict[str, Any]:
     renderer = getattr(args, "cut_renderer", LEGACY_RENDERER)
     if renderer not in RENDERERS:
         raise ValueError("unknown cut renderer")
-    if renderer == PRODUCTION_RENDERER and (args.head_ms, args.tail_ms) != (
+    max_extra_ms = getattr(args, "max_extra_ms", 60)
+    guard_ms = getattr(args, "guard_ms", None)
+    if renderer == NEIGHBOR_RENDERER and (
+        guard_ms is None
+        or type(max_extra_ms) is not int
+        or max_extra_ms < 0
+        or type(guard_ms) is not int
+        or guard_ms < 0
+    ):
+        raise ValueError("neighbor-bounded-tail requires nonnegative --guard-ms and --max-extra-ms")
+    if renderer in (PRODUCTION_RENDERER, NEIGHBOR_RENDERER) and (args.head_ms, args.tail_ms) != (
         _PRODUCTION_MARGIN_MS,
         _PRODUCTION_MARGIN_MS,
     ):
-        raise ValueError("production renderer requires fixed 80 ms margins")
-    renderer_record = None if renderer == LEGACY_RENDERER else _production_record()
+        raise ValueError("production renderers require fixed 80 ms margins")
+    renderer_record = (
+        None if renderer == LEGACY_RENDERER
+        else _neighbor_record(max_extra_ms, guard_ms)
+        if renderer == NEIGHBOR_RENDERER
+        else _production_record()
+    )
     manifest = load_manifest(args.manifest)
     dataset_id = hashlib.sha256(args.manifest.read_bytes()).hexdigest()
     dataset = fingerprint(manifest)
@@ -729,7 +865,7 @@ def _prepare(args: argparse.Namespace) -> dict[str, Any]:
         or paired["min_letters"] != args.min_letters
     ):
         raise ValueError("paired comparison inputs differ")
-    if paired and paired.get("cut_renderer") != renderer_record:
+    if paired and not _replay_renderer_compatible(paired.get("cut_renderer"), renderer_record):
         raise ValueError("paired cut renderer differs from predecessor")
     requested = {
         (item["clip_id"], item["word_index"]): item for item in paired["items"]
@@ -892,6 +1028,8 @@ def _prepare(args: argparse.Namespace) -> dict[str, Any]:
                 ):
                     target_exclusions["not requested by predecessor/not equivalent"] += 1
                     continue
+                if counterpart["start"] != start or counterpart["end"] != end:
+                    raise ValueError("paired target interval differs from predecessor")
             choices.append((index, text, float(start), float(end)))
         eligible_total += len(choices)
         rng.shuffle(choices)
@@ -905,6 +1043,15 @@ def _prepare(args: argparse.Namespace) -> dict[str, Any]:
             )
             audio_by_clip[cid] = (original, raw, channels, rate, width, frames)
         for index, text, start, end in choices:
+            next_word = words[index + 1] if index + 1 < len(words) else None
+            tail_seconds, tail_class = (
+                neighbor_bounded_tail_seconds(
+                    end, next_word, duration, max_extra_ms, guard_ms,
+                    is_last=index + 1 == len(words),
+                )
+                if renderer == NEIGHBOR_RENDERER
+                else (_BASELINE_MARGIN_SECONDS, "")
+            )
             selected.append(
                 {
                     "clip_id": cid,
@@ -915,6 +1062,9 @@ def _prepare(args: argparse.Namespace) -> dict[str, Any]:
                     "start": start,
                     "end": end,
                     "clip_duration": duration,
+                    "tail_ms": tail_seconds * 1000,
+                    "tail_class": tail_class,
+                    "tail_clamped": end + tail_seconds > duration,
                 }
             )
     if paired and len(selected) != len(requested):
@@ -951,6 +1101,7 @@ def _prepare(args: argparse.Namespace) -> dict[str, Any]:
             args.head_ms,
             args.tail_ms,
             renderer=renderer,
+            after_ms=target.get("tail_ms", _PRODUCTION_MARGIN_MS),
         )
         (output / "audio" / f"{item_id}_orig.wav").write_bytes(original)
         items.append(
@@ -969,6 +1120,14 @@ def _prepare(args: argparse.Namespace) -> dict[str, Any]:
                 "cut_start": cut_start,
                 "cut_end": cut_end,
                 "clip_duration": duration,
+                **(
+                    {
+                        "tail_ms": target["tail_ms"],
+                        "tail_class": target["tail_class"],
+                        "tail_clamped": target["tail_clamped"],
+                    }
+                    if renderer == NEIGHBOR_RENDERER else {}
+                ),
             }
         )
     result = {
@@ -1146,6 +1305,40 @@ def load_items(directory: Path) -> dict[str, Any]:
                     r"[0-9a-f]{64}", item[key]
                 ):
                     raise ValueError("invalid target identity")
+            record = data.get("cut_renderer")
+            if isinstance(record, dict) and record.get("name") == NEIGHBOR_RENDERER:
+                tail = item.get("tail_ms")
+                maximum = record["max_extra_ms"]
+                tail_class = item.get("tail_class")
+                valid_tail_class = (
+                    isinstance(tail, (int, float))
+                    and not isinstance(tail, bool)
+                    and math.isfinite(tail)
+                    and isinstance(tail_class, str)
+                    and (
+                        tail_class == "final"
+                        and tail == _PRODUCTION_MARGIN_MS + maximum
+                        or tail_class == "bounded-shortened"
+                        and tail < _PRODUCTION_MARGIN_MS
+                        or tail_class == "bounded-baseline-range"
+                        and tail == _PRODUCTION_MARGIN_MS
+                        or tail_class == "bounded-extended"
+                        and _PRODUCTION_MARGIN_MS < tail <= _PRODUCTION_MARGIN_MS + maximum
+                        or tail_class in {"next-untimed", "next-invalid"}
+                        and tail == _PRODUCTION_MARGIN_MS
+                    )
+                )
+                if (
+                    not isinstance(tail, (int, float))
+                    or isinstance(tail, bool)
+                    or not math.isfinite(tail)
+                    or not 0 <= tail <= _PRODUCTION_MARGIN_MS + maximum
+                    or not valid_tail_class
+                    or type(item.get("tail_clamped")) is not bool
+                    or item["tail_clamped"]
+                    != (item["end"] + tail / 1000 > item["clip_duration"])
+                ):
+                    raise ValueError("invalid neighbor-bounded item metadata")
     return data
 
 
@@ -1165,7 +1358,8 @@ def verify_cut_renders(items_dir: Path) -> int:
     data = load_items(items_dir)
     if data["schema"] != 2:
         raise ValueError("cut re-render verification requires schema 2 items")
-    renderer = LEGACY_RENDERER if data.get("cut_renderer") is None else PRODUCTION_RENDERER
+    renderer_record = data.get("cut_renderer")
+    renderer = LEGACY_RENDERER if renderer_record is None else renderer_record["name"]
     for item in data["items"]:
         original = (items_dir / "audio" / f"{item['item_id']}_orig.wav").read_bytes()
         if hashlib.sha256(original).hexdigest() != item["original_sha256"]:
@@ -1185,6 +1379,7 @@ def verify_cut_renders(items_dir: Path) -> int:
             data["head_ms"],
             data["tail_ms"],
             renderer=renderer,
+            after_ms=item.get("tail_ms", _PRODUCTION_MARGIN_MS),
         )
         if rendered != stored or (cut_start, cut_end, duration) != (
             item["cut_start"],
@@ -1394,7 +1589,9 @@ def _summarize(args: argparse.Namespace) -> dict[str, Any]:
                 raise ValueError("held-out replay lineage run mismatch")
             _validate_lineage(lineage, items_file.get("annotation_fingerprints", {}))
             predecessor = load_items(Path(lineage["items_dir"]))
-            if predecessor.get("cut_renderer") != items_file.get("cut_renderer"):
+            if not _replay_renderer_compatible(
+                predecessor.get("cut_renderer"), items_file.get("cut_renderer")
+            ):
                 raise ValueError("held-out replay cut renderer differs from predecessor")
     run_id = items_file.get("run_id")
     items = items_file.get("items")
@@ -1599,6 +1796,8 @@ def main(argv: list[str] | None = None) -> int:
     prep.add_argument("--paired-with", type=Path)
     prep.add_argument("--paired-hypotheses", type=Path, action="append")
     prep.add_argument("--cut-renderer", choices=RENDERERS, default=LEGACY_RENDERER)
+    prep.add_argument("--max-extra-ms", type=int, default=60)
+    prep.add_argument("--guard-ms", type=int)
     verify = commands.add_parser("verify-renders")
     verify.add_argument("--items-dir", required=True, type=Path)
     summary = commands.add_parser("summarize")

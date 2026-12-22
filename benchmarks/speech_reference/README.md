@@ -230,6 +230,18 @@ metadata shape and cut bytes. A
 `cut_renderer` on a schema 1 file, or one whose fields differ from these values,
 is refused when the file loads.
 
+The separate opt-in `neighbor-bounded-tail` arm also requires
+`--head-ms 80 --tail-ms 80`, plus an explicit `--guard-ms`; its `--max-extra-ms`
+defaults to 60. It keeps the 80 ms head and uses the rule `tail =
+max(0, min(80 ms + max-extra, next-start - guard - target-end))` for a valid,
+non-overlapping immediate successor. The last word gets the full 80 ms plus the
+extra cap; untimed, invalid, touching, or overlapping successors get the 80 ms
+baseline. A tight valid gap may shorten the tail to zero. The recorded rule
+version and per-item applied tail, rule class, and clip-edge clamp marker are
+verified on re-render. It can replay the same selected targets from a
+production-renderer set; other renderer transitions remain refused. This is
+research-only and does not change production.
+
 A replay (`--paired-with`) must use the same renderer, including the recorded
 `pcm_module_sha256`, as its predecessor; a mismatch is refused at `prepare`. A
 held-out summary of a replay also checks that the recorded predecessor carries
@@ -375,6 +387,8 @@ listening did not meet the frozen NeMo criteria
 (#120 closed not planned 2026-12-19). As of 2026-12-17, NeMo CTC INT8 runner
 selection was unverified on real models; its current verification status is tracked
 in [#104](https://github.com/heaje/muteinous/issues/104).
+
+**Status as of 2026-12-21:** PRs #195–#199 are merged, so the amendment conditions below ("takes effect on merge", "Upon merge", "Before that merge") are satisfied. The study issue ended on 2026-12-21 as a limited scope outcome, not qualification; see the dated [protocol status](../../docs/speech-qualification-protocol.md) and [closure record](../../docs/speech-boundary-research-2026-12.md#104-limited-study-closure-2026-12-21). The paragraph below is retained as dated history; its statements that #104 remains open and that preconditions must be met before the limited study are historical.
 
 The 2026-12-19 descriptive single-arm amendment takes effect on merge of
 [PR #195](https://github.com/heaje/muteinous/pull/195). The sampler has no quotas of

@@ -63,3 +63,48 @@ The 80/80 default therefore remains the best-tested setting. No margin was chang
 - Limits include one annotator/judge, 42 clips, easier listening targets than #104, cross-validated word-aware corrections within this pooled development sample, and model-based language screening plus maintainer review. The fixed-offset result was out-of-sample across rounds, while the 70/10 ms margin choice was in-sample. None of these measurements establishes general accuracy, qualification, or a production policy.
 
 The assisted-diagnostic boundary-correction mode is described in [the reference-interface usage guide](../benchmarks/speech_reference/interface-usage.md); implementation is in [PR #190](https://github.com/heaje/muteinous/pull/190). See the [qualification protocol](speech-qualification-protocol.md), [aligner adoption plan](aligner-adoption-proposal.md), and the live issues above for their respective scope and gates.
+
+## #104 limited-study closure (2026-12-21)
+
+#104 closed completed on 2026-12-21 as a limited scope outcome, not qualification ([issue and aggregate comment](https://github.com/heaje/muteinous/issues/104#issuecomment-7920019021)). Descriptive listening used 32 English clips against a 60-clip target (28 slots could not be filled), a wav2vec2 aligner, and production cut settings 80/80 ms with an 8 ms cosine fade. ASR and reference-aligned target-selection modes were judged separately by one judge (the maintainer), not blinded (mode order concealed). Targets were selected separately per mode and unpaired; the same target occurred on 10 of 32 clips, so mode differences cannot be attributed to recognizer, aligner, or selection.
+
+Counts out of 32 per mode: clean cut, ASR 10/32 and reference-aligned 21/32; any residue, 10/32 and 7/32; neighbor damage, 14/32 and 5/32. ASR-mode WER was 11/181 reference words. Timing was not assessed. There were no confidence intervals or significance tests. The duplicate check was incomplete (transcript text for only 48 of 300 prior held-out records); overlap with pilot/development/unresolved material is unknown. No non-English or non-speech clips were included, reviewer confirmation of the listening method was not obtained, and some supporting checks reported by reviewers were not independently re-verified. This was not a pass/fail decision and adopts no model, aligner, or margin policy; there is no production change. Repeating these headline figures in this repository is part of this reviewed docs change.
+
+Still open: #188/#189 per-machine CPU throughput and peak memory (part of #123); #200 overlapping/multiple speakers; #201 unsupported-language and silence/non-speech false positives; coverage was not measured; broader human-reference qualification was not performed. No further re-run was decided. #120 is closed not planned; its NeMo gate and reviewer confirmation are historical. These limits do not qualify any policy.
+
+## Predeclared design: neighbor-bounded tail development round (2026-12-21)
+
+**Status:** Design only; no result exists. This is development evidence, not qualification and not #104 held-out evidence. It takes effect on reviewed merge of this docs change; no listening may start before that. It changes no decision, model, margin default, or production behavior. Implementation is research-only harness code in [`benchmarks/speech_reference/`](../benchmarks/speech_reference/README.md#research-only-production-equivalent-renderer-opt-in), specifically [`listen_cuts.py`](../benchmarks/speech_reference/listen_cuts.py).
+
+### Question and interpretation
+
+Does a bounded, neighbor-aware tail reduce end-of-word residue and damage to the following word compared with the production 80/80 cut? The ideal reference is complete muting of the target with no damage to neighboring words, with **no threshold**. The maintainer set no numeric pass/fail criteria and none is introduced. Results are plain counts: no p-values, confidence intervals, composite or pooled rates, and no pass/fail labels.
+
+### Material and fixed arms
+
+Use the 32 clips from the limited #104 study with all targets already selected in both modes, exactly those same targets; identical-target clips are not deduplicated. These clips and earlier judgments are exposed development material, not held-out, and cannot qualify any policy. The rule was chosen after the maintainer saw offline aggregate inspection of earlier judgments on these clips, so evaluation is in-sample for the rule. Confirmation requires a fresh, separately annotated and authorized pool and a separate decision. Private data stays private; nothing leaves the machine; no new inference or model download occurs; stored hypotheses are reused.
+
+Each mode (ASR and reference-aligned) has two arms:
+
+- **A:** unchanged production-censor-blocks 80/80.
+- **B:** neighbor-bounded-tail, with X = 60 ms, g = 40 ms, head 80 ms, and 8 ms cosine fade through production `censor_blocks`.
+
+The B rule is exact: the last word of a sequence gets tail `80 + X`; when the immediate next word is timed and valid with `next_start > target_end`, tail is `max(0, min(80 + X, next_start − g − target_end))`. Thus the tail shortens when the next word starts soon and extends up to `80 + X` when there is room. If the next word is untimed, invalid, touching, or overlapping, tail stays 80 ms; never skip past an untimed word. The target interval is never shortened. Production rendering handles clip-edge clamping and fade placement within available margin (D34–D39). X and g are fixed before listening and may not change in response to results; other values require a new dated amendment and round.
+
+### Procedure and reporting
+
+For each mode separately, run one concealed seeded session mixing A and B items in the existing interface (configuration shape: [interface usage](../benchmarks/speech_reference/interface-usage.md)). Prepare B with `listen_cuts.py prepare --paired-with <A dir> --cut-renderer neighbor-bounded-tail` on the same targets. Do not skip identical-cut B items: judge them like any other, giving a descriptive judge-consistency check. There is one judge (the maintainer), not blinded to the target word. Record independent residue answers (`none/start/end/both/most/unknown`) and neighbor-damage answers (`no/before/after/both/unknown`); no retest or repeat rating. Breaks are allowed; there is no data-dependent stopping. Per-arm aggregates use the existing `summarize`; paired A/B outcomes come from a private offline script over the two judgment sets by matched target, not part of the repository, with aggregate-count output only.
+
+Report plain counts with denominators and unknown counts, separately for each mode and never pooled across modes:
+
+- Per arm, clean-cut, residual-word, and neighbor-damage counts/rates with the existing known-answer denominators.
+- The same by B rule class (final / shortened / extended / baseline-range) and by whether B's rendered cut differs from A's.
+- Paired A/B outcome counts (both clean / A only / B only / neither; likewise residue-free and damage-free).
+- Applied-tail distribution; zero-tail and sub-fade (<8 ms) tail counts.
+- Number of items whose B cut equals A and agreement between the two judgments on those items.
+
+### Limits, boundaries, and stops
+
+One judge, not blinded to target, and previously heard items; this is in-sample, with small n per class. There are no timing-error distributions because there is no human timing reference. Damage to the preceding word via the head margin is recorded, but head rules are not tested. Repeated-word, multiword/phrase (#108), missing-neighbor-timing, and silence strata are not exercised (counts only). Adaptive caps, head-start tuning, and acoustic quiet-gap evidence remain open #124 scope. Earlier development evidence in this file that wav2vec2 may report word starts late is a hypothesis for why g may need to exceed 40 ms, not a finding here. No claim extends to other aligners, games, or populations.
+
+Publishing any aggregate from this round needs separate maintainer approval of exact wording and a separate reviewed docs change. No production/default/margin/aligner change, #99 implementation, or stored-timing change follows. A separate decision follows results: use a fresh pool, make a new amendment with different X/g, or stop. Stops are technical only: harness verification failure, hash/lineage mismatch, private-data leak, or unexpected render failure. Report stops; make no post-hoc exclusions.
