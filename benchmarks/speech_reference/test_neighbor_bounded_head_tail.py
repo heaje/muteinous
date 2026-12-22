@@ -88,6 +88,23 @@ class NeighborBoundedHeadTailTests(unittest.TestCase):
                     rendered[target_first * width : target_last * width],
                     b"\0" * ((target_last - target_first) * width),
                 )
+                if before_ms == 4:
+                    # down=min(8 fade frames, 4 head frames)=4. From
+                    # _gain((start+down-frame)/down), gain(k) is
+                    # (1+cos(pi*k/4))/2: 1, .85355, .5, .14645.
+                    self.assertEqual(
+                        [listen_cuts._decode(
+                            rendered[i * width : (i + 1) * width], width
+                        ) for i in range(296, 300)],
+                        [10000, 8536, 5000, 1464],
+                    )
+                else:
+                    # A zero head gives down=0: no leading fade, and target
+                    # frame 300 is already silent.
+                    self.assertEqual(
+                        rendered[299 * width : 300 * width],
+                        raw[299 * width : 300 * width],
+                    )
                 self.assertEqual(rendered[: first * width], raw[: first * width])
                 self.assertEqual(rendered[last * width :], raw[last * width :])
         edge = listen_cuts._render_cut(
