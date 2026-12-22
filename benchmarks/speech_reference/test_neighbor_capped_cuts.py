@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import io
+import json
 import tempfile
 import unittest
 import wave
@@ -188,6 +189,63 @@ class NeighborBoundedTailTests(unittest.TestCase):
             with contextlib.redirect_stderr(io.StringIO()):
                 self.assertEqual(listen_cuts.main(args), 2)
             self.assertFalse((root / "out").exists())
+
+    def test_replay_requires_identical_target_interval(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            manifest, clips, hypotheses, annotations = fixture(root)
+            production = _prepare(
+                manifest, clips, hypotheses, annotations, root / "production",
+                cut_renderer=listen_cuts.PRODUCTION_RENDERER, head_ms=80, tail_ms=80,
+                targets_per_clip=20,
+            )
+            accepted = _prepare(
+                manifest, clips, hypotheses, annotations, root / "bounded",
+                cut_renderer=listen_cuts.NEIGHBOR_RENDERER, head_ms=80, tail_ms=80,
+                max_extra_ms=60, guard_ms=40, paired_with=root / "production",
+            )
+            predecessor_by_target = {
+                (item["clip_id"], item["word_index"]): item for item in production["items"]
+            }
+            for item in accepted["items"]:
+                predecessor = predecessor_by_target[(item["clip_id"], item["word_index"])]
+                self.assertEqual((item["start"], item["end"]), (predecessor["start"], predecessor["end"]))
+
+            predecessor_path = root / "production" / "items.json"
+            predecessor_data = json.loads(predecessor_path.read_text(encoding="utf-8"))
+            predecessor_data["items"][0]["start"] += 0.001
+            predecessor_path.write_text(json.dumps(predecessor_data), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "paired target interval differs"):
+                _prepare(
+                    manifest, clips, hypotheses, annotations, root / "mismatched",
+                    cut_renderer=listen_cuts.NEIGHBOR_RENDERER, head_ms=80, tail_ms=80,
+                    max_extra_ms=60, guard_ms=40, paired_with=root / "production",
+                )
+
+    def test_contradictory_tail_class_is_refused_by_load_and_verify(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            manifest, clips, hypotheses, annotations = fixture(root)
+            _prepare(
+                manifest, clips, hypotheses, annotations, root / "production",
+                cut_renderer=listen_cuts.PRODUCTION_RENDERER, head_ms=80, tail_ms=80,
+                targets_per_clip=20,
+            )
+            bounded = _prepare(
+                manifest, clips, hypotheses, annotations, root / "bounded",
+                cut_renderer=listen_cuts.NEIGHBOR_RENDERER, head_ms=80, tail_ms=80,
+                max_extra_ms=60, guard_ms=40, paired_with=root / "production",
+            )
+            final = next(item for item in bounded["items"] if item["tail_class"] == "final")
+            path = root / "bounded" / "items.json"
+            data = json.loads(path.read_text(encoding="utf-8"))
+            item = next(item for item in data["items"] if item["item_id"] == final["item_id"])
+            item["tail_class"] = "bounded-shortened"
+            path.write_text(json.dumps(data), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "invalid neighbor-bounded item metadata"):
+                listen_cuts.load_items(root / "bounded")
+            with self.assertRaisesRegex(ValueError, "invalid neighbor-bounded item metadata"):
+                listen_cuts.verify_cut_renders(root / "bounded")
 
 
 if __name__ == "__main__":

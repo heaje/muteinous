@@ -1028,6 +1028,8 @@ def _prepare(args: argparse.Namespace) -> dict[str, Any]:
                 ):
                     target_exclusions["not requested by predecessor/not equivalent"] += 1
                     continue
+                if counterpart["start"] != start or counterpart["end"] != end:
+                    raise ValueError("paired target interval differs from predecessor")
             choices.append((index, text, float(start), float(end)))
         eligible_total += len(choices)
         rng.shuffle(choices)
@@ -1308,15 +1310,30 @@ def load_items(directory: Path) -> dict[str, Any]:
                 tail = item.get("tail_ms")
                 maximum = record["max_extra_ms"]
                 tail_class = item.get("tail_class")
+                valid_tail_class = (
+                    isinstance(tail, (int, float))
+                    and not isinstance(tail, bool)
+                    and math.isfinite(tail)
+                    and isinstance(tail_class, str)
+                    and (
+                        tail_class == "final"
+                        and tail == _PRODUCTION_MARGIN_MS + maximum
+                        or tail_class == "bounded-shortened"
+                        and tail < _PRODUCTION_MARGIN_MS
+                        or tail_class == "bounded-baseline-range"
+                        and tail == _PRODUCTION_MARGIN_MS
+                        or tail_class == "bounded-extended"
+                        and _PRODUCTION_MARGIN_MS < tail <= _PRODUCTION_MARGIN_MS + maximum
+                        or tail_class in {"next-untimed", "next-invalid"}
+                        and tail == _PRODUCTION_MARGIN_MS
+                    )
+                )
                 if (
                     not isinstance(tail, (int, float))
                     or isinstance(tail, bool)
                     or not math.isfinite(tail)
                     or not 0 <= tail <= _PRODUCTION_MARGIN_MS + maximum
-                    or tail_class not in {
-                        "final", "bounded-shortened", "bounded-baseline-range",
-                        "bounded-extended", "next-untimed", "next-invalid",
-                    }
+                    or not valid_tail_class
                     or type(item.get("tail_clamped")) is not bool
                     or item["tail_clamped"]
                     != (item["end"] + tail / 1000 > item["clip_duration"])
