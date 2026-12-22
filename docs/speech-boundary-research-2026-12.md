@@ -127,7 +127,7 @@ For C, head = 80 + Z for a first word; for a timed valid previous word, head = m
 
 ### Pool, sample, and procedure
 
-Draw from eligible installed-game roots under the protocol. Exclude by path and content hash all retained inventories: the 300-clip used held-out pool, the 32 limited-study clips, annotated sessions, and 42-clip boundary-development material. Check normalized transcripts against the used #104 pool. The pilot and margin-development inventories are lost, so overlap with them is unmeasured; disclose this limitation and make no claim of proven independence from them. Counts are held privately.
+Draw from eligible installed-game roots under the protocol; the machine-screened additions are concentrated as stated in the amendment below. Exclude by path and content hash all retained inventories: the 300-clip used held-out pool, the 32 limited-study clips, annotated sessions, and 42-clip boundary-development material. Check normalized transcripts against the used #104 pool. The pilot and margin-development inventories are lost, so overlap with them is unmeasured; disclose this limitation and make no claim of proven independence from them. Counts are held privately.
 
 The fixed target is about 100 English speech clips total, adjusted to eligible inventory yield. Report realized numbers and denominators. Record the seed, draw, and spare list before annotation. No result-dependent stopping; report technical stops without post-hoc exclusions.
 
@@ -136,6 +136,8 @@ The maintainer annotates transcripts and the speech classification required by t
 ### Amendment 2026-12-22: machine speech screen
 
 The first unscreened seeded draw was annotated and yielded too few English speech clips. Before any cut preparation or listening, the maintainer approved a local machine speech screen using the already-installed Parakeet speech recognizer over unheard eligible candidates to choose which further clips are transcribed. Screen criteria and seed are fixed and recorded privately before screening. Machine transcripts are not shown to the annotator. Exclusions are unchanged. English clips from the first draw are kept and combined with the screened clips. No downloads.
+
+Before the recognizer runs, candidates are filtered by source path and duration: path segments must look voice- or dialogue-like, other-language and music, sound-effect, or interface-like segments are rejected, and durations outside 0.3 to 30 seconds are rejected. The recognizer gate requires at least 2 recognized words of at least 3 letters; the per-root cap and duplicate-transcript removal also apply. The screen criteria were chosen after comparing them against already-labelled clips, so the estimated precision of the screen is optimistic. The screened clips came from only two installed-game roots, because only those had candidates passing the path rule. The screened sample is therefore concentrated, and results must not be read as representative across games, including for the combined set that also contains the English clips kept from the first draw.
 
 The screen uses Parakeet, which is also the recognizer evaluated in ASR mode. The sample therefore favors speech Parakeet can recognize and does not represent all game speech. This limitation applies equally to all arms within a matched target.
 
