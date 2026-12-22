@@ -388,6 +388,8 @@ listening did not meet the frozen NeMo criteria
 selection was unverified on real models; its current verification status is tracked
 in [#104](https://github.com/heaje/muteinous/issues/104).
 
+**Status as of 2026-12-21:** PRs #195–#199 are merged, so the amendment conditions below ("takes effect on merge", "Upon merge", "Before that merge") are satisfied. The study issue ended on 2026-12-21 as a limited scope outcome, not qualification; see the dated [protocol status](../../docs/speech-qualification-protocol.md) and [closure record](../../docs/speech-boundary-research-2026-12.md#104-limited-study-closure-2026-12-21). The paragraph below is retained as dated history; its statements that #104 remains open and that preconditions must be met before the limited study are historical.
+
 The 2026-12-19 descriptive single-arm amendment takes effect on merge of
 [PR #195](https://github.com/heaje/muteinous/pull/195). The sampler has no quotas of
 its own; for that study the protocol fixes at least three eligible installed-game roots and
