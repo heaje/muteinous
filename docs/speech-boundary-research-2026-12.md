@@ -111,13 +111,13 @@ Publishing any aggregate from this round needs separate maintainer approval of e
 
 ## Predeclared design: fresh-pool confirmation of bounded cuts (draft, 2026-12-22)
 
-**Status:** The initial design was recorded before the first sampling, annotation, or listening; the dated amendment below records a subsequent change. On 2026-12-22, the maintainer authorized private-data use and drawing a new sample from eligible installed-game roots for a round of about 100 English speech clips total, plus its annotation and listening. Merge of this note is not a precondition. If review changes the pool, sample, or cut rules after work has started, record that as a dated amendment and disclose it. No downloads or other external acquisition are authorized. No result exists. No production/default/margin/model/aligner change, #99 implementation, or stored-timing change is authorized. Refs #124 only.
+**Status:** The initial design was recorded before the first sampling, annotation, or listening; the dated amendments below record subsequent changes. On 2026-12-22, the maintainer authorized private-data use and drawing a new sample from eligible installed-game roots for a round of about 100 English speech clips total, plus its annotation and listening. Merge of this note is not a precondition. If review changes the pool, sample, or cut rules after work has started, record that as a dated amendment and disclose it. No downloads or other external acquisition are authorized. No result exists. No production/default/margin/model/aligner change, #99 implementation, or stored-timing change is authorized. Refs #124 only.
 
 ### Why and fixed arms
 
 The tail round on the 32 limited-study clips was in-sample: its rule was chosen after aggregate inspection on those clips; one judge was not blinded to the target word; and no timing was assessed. Its aggregates are held privately and are not published here. A fresh, separately annotated and authorized pool is required for any confirmation. A head-side rule was not tested in that round; only the tail changed.
 
-Per mode (ASR and reference-aligned separately), compare:
+For ASR mode, the only judged mode (see the reduced-listening-load amendment), compare:
 
 - **A:** production 80/80 (`production-censor-blocks`).
 - **B:** neighbor-bounded-tail (head 80 ms, X = 60 ms, g = 40 ms).
@@ -127,11 +127,11 @@ For C, head = 80 + Z for a first word; for a timed valid previous word, head = m
 
 ### Pool, sample, and procedure
 
-Draw from eligible installed-game roots under the protocol; the machine-screened additions are concentrated as stated in the amendment below. Exclude by path and content hash all retained inventories: the 300-clip used held-out pool, the 32 limited-study clips, annotated sessions, and 42-clip boundary-development material. Check normalized transcripts against the used #104 pool. The pilot and margin-development inventories are lost, so overlap with them is unmeasured; disclose this limitation and make no claim of proven independence from them. Counts are held privately.
+Draw from eligible installed-game roots under the protocol; the machine-screened additions are concentrated as stated in the machine speech screen amendment below. Exclude by path and content hash all retained inventories: the 300-clip used held-out pool, the 32 limited-study clips, annotated sessions, and 42-clip boundary-development material. Check normalized transcripts against the used #104 pool. The pilot and margin-development inventories are lost, so overlap with them is unmeasured; disclose this limitation and make no claim of proven independence from them. Counts are held privately.
 
 The fixed target is about 100 English speech clips total, adjusted to eligible inventory yield. Report realized numbers and denominators. Record the seed, draw, and spare list before annotation. No result-dependent stopping; report technical stops without post-hoc exclusions.
 
-The maintainer annotates transcripts and the speech classification required by the interface only, without marking reference word start/end times. Targets are selected automatically by seeded `listen_cuts.py prepare` from eligible words with at least 3 letters, using `--min-letters 3` and `--targets-per-clip 1`; the latter must be passed explicitly because its default is 2. For each mode, arms B and C replay arm A's targets via `--paired-with`. Listening is listening-only; no reference timings are claimed. Use a concealed, seeded, mixed queue of A, B, and C per mode; the interface supports three runs. The maintainer is the single judge, with the target word visible. Label results single-judge and target-visible. Include identical-cut items across arms and report a judge-consistency count. No retest.
+The maintainer annotates transcripts and the speech classification required by the interface only, without marking reference word start/end times. Targets are selected automatically by seeded `listen_cuts.py prepare` from eligible words with at least 3 letters, using `--min-letters 3` and `--targets-per-clip 1`; the latter must be passed explicitly because its default is 2. For each mode prepared, arms B and C replay arm A's targets via `--paired-with`. Listening is listening-only; no reference timings are claimed. Use a concealed, seeded, mixed queue of A, B, and C for ASR mode, the only judged mode under the reduced-listening-load amendment; the interface supports three runs. The maintainer is the single judge, with the target word visible. Label results single-judge and target-visible. Include identical-cut items across arms and report a judge-consistency count. No retest.
 
 ### Amendment 2026-12-22: machine speech screen
 
@@ -141,9 +141,15 @@ Before the recognizer runs, candidates are filtered by source path and duration:
 
 The screen uses Parakeet, which is also the recognizer evaluated in ASR mode. The sample therefore favors speech Parakeet can recognize and does not represent all game speech. This limitation applies equally to all arms within a matched target.
 
+### Amendment 2026-12-22: reduced listening load
+
+After listening to a small part of the ASR-mode queue, and before any answers were examined or summarized, the maintainer reduced the round because the full listening load was excessive. Only ASR mode is judged. Reference-aligned mode is prepared but not judged, so no result exists for it. ASR mode is limited to 50 targets, each judged under all three arms (A, B, and C). The 50 are every target already started, plus further targets taken in the existing seeded queue order, chosen without reference to any answer. Completed judgments are kept. Arms and rule values are unchanged.
+
+Consequences: counts are smaller, especially for rare cases such as start-of-word leftovers and neighbor-bounded classes, so some per-class counts may be very small or zero. No conclusion is possible for reference-aligned mode.
+
 ### Descriptive reporting and limits
 
-Report plain counts only: no thresholds, p-values, confidence intervals, pooled or composite rates, or pass/fail labels. Per mode and arm report removed/residue (none/beginning/end/both/most/unknown), neighbor damage (no/before/after/both/unknown), and skipped/uncertain. Include matched-target A/B, A/C, and B/C outcome tables split by identical/differing cut; results by rule class (tail class and head class); applied head/tail millisecond distributions; and equal-cut consistency. Report strata separately: final words, first words, multiword/phrase (if any), repeated words, and untimed/invalid neighbors. Silence is not a target word; exclude it with disclosure. These are descriptive only and cannot qualify a policy; a production-default change is a separate maintainer decision.
+Report plain counts only: no thresholds, p-values, confidence intervals, pooled or composite rates, or pass/fail labels. For ASR mode, per arm report removed/residue (none/beginning/end/both/most/unknown), neighbor damage (no/before/after/both/unknown), and skipped/uncertain. Include matched-target A/B, A/C, and B/C outcome tables split by identical/differing cut; results by rule class (tail class and head class); applied head/tail millisecond distributions; and equal-cut consistency. Report strata separately: final words, first words, multiword/phrase (if any), repeated words, and untimed/invalid neighbors. Silence is not a target word; exclude it with disclosure. These are descriptive only and cannot qualify a policy; a production-default change is a separate maintainer decision.
 
 Limits: one judge, target-visible; installed-game material only; aligner/model conditional; unmeasured overlap with lost inventories; sample size not powered; rare classes may be small; no timing accuracy.
 
