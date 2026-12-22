@@ -36,8 +36,8 @@ The following are the new lock packages versus main `9355c58`, with versions fro
 | --- | ---: | --- |
 | numpy | 2.5.5 | BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0 |
 | onnxruntime | 1.32.0 | MIT License |
-| sherpa-onnx (`sherpa_onnx`) | 2.0.3 | Apache licensed, as found in the LICENSE file |
-| sherpa-onnx-core | 2.0.3 | Apache-2.0 |
+| sherpa-onnx (`sherpa_onnx`) | 2.0.4 (2.0.3 evidenced in #105; see [reconciliation](speech-runtime-provenance-evidence-160-reconciliation.md)) | Apache licensed, as found in the LICENSE file |
+| sherpa-onnx-core | 2.0.4 (2.0.3 evidenced in #105; see [reconciliation](speech-runtime-provenance-evidence-160-reconciliation.md)) | Apache-2.0 |
 | flatbuffers | 25.12.19 | Apache 2.0 |
 | protobuf | 7.36.2 | 3-Clause BSD License |
 
