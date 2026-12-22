@@ -585,8 +585,8 @@ class PreviewOriginTests(unittest.TestCase):
             for mode in ("cors", "no-cors"):
                 with self.subTest(mode=mode):
                     self.assertEqual(self.send(
-                        server, "GET", "/", host, site="cross-site", mode=mode,
-                        dest="document",
+                        server, "GET", "/api/sessions", host, site="cross-site",
+                        mode=mode, dest="empty",
                     ), 403)
             self.assertEqual(self.send(
                 server, "GET", "/", host, site="cross-site", mode="navigate",
