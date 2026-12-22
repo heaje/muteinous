@@ -111,7 +111,7 @@ Publishing any aggregate from this round needs separate maintainer approval of e
 
 ## Predeclared design: fresh-pool confirmation of bounded cuts (draft, 2026-12-22)
 
-**Status:** Draft design for a #124 research round; nothing is authorized to start. No sampling, annotation, inference, or listening may start until (a) this note is reviewed and merged and (b) the maintainer separately authorizes private-data use, round scope, and any acquisition. No result exists. No production/default/margin/model/aligner change, #99 implementation, or stored-timing change is authorized. Refs #124 only.
+**Status:** This design is recorded before any sampling, annotation, or listening for this round. On 2026-12-22, the maintainer authorized private-data use and drawing a new sample from eligible installed-game roots for a round of about 100 selected clips, plus its annotation and listening. Merge of this note is not a precondition. If review changes the pool, sample, or cut rules after work has started, record that as a dated amendment and disclose it. No downloads or other external acquisition are authorized. No result exists. No production/default/margin/model/aligner change, #99 implementation, or stored-timing change is authorized. Refs #124 only.
 
 ### Why and fixed arms
 
@@ -131,7 +131,7 @@ Draw from eligible installed-game roots under the protocol. Exclude by path and 
 
 The fixed target is about 100 selected clips per mode, adjusted to eligible inventory yield. Report realized numbers and denominators. Record the seed, draw, and spare list before annotation. No result-dependent stopping; report technical stops without post-hoc exclusions.
 
-Annotate transcripts and target words in the interface. Listening is listening-only; no reference timings are claimed. Use a concealed, seeded, mixed queue of A, B, and C per mode; the interface supports three runs. The maintainer is the single judge, with the target word visible. Label results single-judge and target-visible. Include identical-cut items across arms and report a judge-consistency count. No retest.
+Annotate only transcripts and target words in the interface; do not mark reference word start/end times. Listening is listening-only; no reference timings are claimed. Use a concealed, seeded, mixed queue of A, B, and C per mode; the interface supports three runs. The maintainer is the single judge, with the target word visible. Label results single-judge and target-visible. Include identical-cut items across arms and report a judge-consistency count. No retest.
 
 ### Descriptive reporting and limits
 
