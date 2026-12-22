@@ -111,7 +111,7 @@ Publishing any aggregate from this round needs separate maintainer approval of e
 
 ## Predeclared design: fresh-pool confirmation of bounded cuts (draft, 2026-12-22)
 
-**Status:** This design is recorded before any sampling, annotation, or listening for this round. On 2026-12-22, the maintainer authorized private-data use and drawing a new sample from eligible installed-game roots for a round of about 100 selected clips, plus its annotation and listening. Merge of this note is not a precondition. If review changes the pool, sample, or cut rules after work has started, record that as a dated amendment and disclose it. No downloads or other external acquisition are authorized. No result exists. No production/default/margin/model/aligner change, #99 implementation, or stored-timing change is authorized. Refs #124 only.
+**Status:** The initial design was recorded before the first sampling, annotation, or listening; the dated amendment below records a subsequent change. On 2026-12-22, the maintainer authorized private-data use and drawing a new sample from eligible installed-game roots for a round of about 100 English speech clips total, plus its annotation and listening. Merge of this note is not a precondition. If review changes the pool, sample, or cut rules after work has started, record that as a dated amendment and disclose it. No downloads or other external acquisition are authorized. No result exists. No production/default/margin/model/aligner change, #99 implementation, or stored-timing change is authorized. Refs #124 only.
 
 ### Why and fixed arms
 
@@ -129,9 +129,15 @@ For C, head = 80 + Z for a first word; for a timed valid previous word, head = m
 
 Draw from eligible installed-game roots under the protocol. Exclude by path and content hash all retained inventories: the 300-clip used held-out pool, the 32 limited-study clips, annotated sessions, and 42-clip boundary-development material. Check normalized transcripts against the used #104 pool. The pilot and margin-development inventories are lost, so overlap with them is unmeasured; disclose this limitation and make no claim of proven independence from them. Counts are held privately.
 
-The fixed target is about 100 selected clips per mode, adjusted to eligible inventory yield. Report realized numbers and denominators. Record the seed, draw, and spare list before annotation. No result-dependent stopping; report technical stops without post-hoc exclusions.
+The fixed target is about 100 English speech clips total, adjusted to eligible inventory yield. Report realized numbers and denominators. Record the seed, draw, and spare list before annotation. No result-dependent stopping; report technical stops without post-hoc exclusions.
 
 The maintainer annotates transcripts and the speech classification required by the interface only, without marking reference word start/end times. Targets are selected automatically by seeded `listen_cuts.py prepare` from eligible words with at least 3 letters, using `--min-letters 3` and `--targets-per-clip 1`; the latter must be passed explicitly because its default is 2. For each mode, arms B and C replay arm A's targets via `--paired-with`. Listening is listening-only; no reference timings are claimed. Use a concealed, seeded, mixed queue of A, B, and C per mode; the interface supports three runs. The maintainer is the single judge, with the target word visible. Label results single-judge and target-visible. Include identical-cut items across arms and report a judge-consistency count. No retest.
+
+### Amendment 2026-12-22: machine speech screen
+
+The first unscreened seeded draw was annotated and yielded too few English speech clips. Before any cut preparation or listening, the maintainer approved a local machine speech screen using the already-installed Parakeet speech recognizer over unheard eligible candidates to choose which further clips are transcribed. Screen criteria and seed are fixed and recorded privately before screening. Machine transcripts are not shown to the annotator. Exclusions are unchanged. English clips from the first draw are kept and combined with the screened clips. No downloads.
+
+The screen uses Parakeet, which is also the recognizer evaluated in ASR mode. The sample therefore favors speech Parakeet can recognize and does not represent all game speech. This limitation applies equally to all arms within a matched target.
 
 ### Descriptive reporting and limits
 
