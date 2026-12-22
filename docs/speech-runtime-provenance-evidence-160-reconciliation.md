@@ -1,8 +1,8 @@
-# Speech runtime provenance evidence — #160 reconciliation (2026-12-21)
+# Speech runtime provenance evidence — #160 reconciliation (2026-12-22Z)
 
 [Parent record and current limitations](speech-runtime-provenance-evidence.md) · [Documentation portal](README.md)
 
-Retained evidence for [#160](https://github.com/heaje/muteinous/issues/160), reconciling the #105 evidence with the lock at `bee61cfa9d1ba5e11983d4535324a071fa923797` and read-only public-source observations made 2026-12-21. This is evidence only: no clearance, waiver, artifact admission, distribution decision or authorization is claimed. It changes no manifest, lock or code. Read the parent record, [licensing policy](licensing.md) and current amendments for controlling requirements.
+Retained evidence for [#160](https://github.com/heaje/muteinous/issues/160), reconciling the #105 evidence with the lock at `bee61cfa9d1ba5e11983d4535324a071fa923797` and read-only observations through 2026-12-22Z (local date 2026-12-21). This is evidence only: no clearance, waiver, artifact admission, distribution decision or authorization is claimed. It changes no manifest, lock or code. Read the parent record, [licensing policy](licensing.md) and current amendments for controlling requirements.
 
 ## Scope, ownership and authorization
 
@@ -12,7 +12,7 @@ The [2026-12-17 amendment](architecture/decisions-amendments-december.md#amendme
 
 Ownership is as set out by those amendments: #160 owns retained runtime/recognizer provenance (U1–U7, non-frozen U8, U9, U12–U14 and U16); #140 owns U10, U15, frozen-layout U8, exact-bundle notices/authenticity and the release-time record (including the U13 decision record); #161 owns U11 and native Linux/macOS; #141 owns signing only. The #160 issue body, last edited 2026-12-11, predates both amendments: its #120 ownership claim for U1–U4 and independent legal-review gate for U13 are superseded.
 
-Maintainer approvals on 2026-12-21: public web-page lookups are fine; review targets sherpa-onnx/core 2.0.4; the U4 manifest-label decision is deferred. A separate approval authorized STATIC inspection of the three locked wheels described below. No execution/import/load/install, upstream contact, dependency/lock/manifest changes, artifact admission or distribution was authorized or performed.
+Maintainer approvals on 2026-12-21 covered: (a) public web-page reads; (b) downloading the three locked wheels (sherpa-onnx 2.0.4, sherpa-onnx-core 2.0.4 and blake3 1.0.12) and locked Microsoft onnxruntime 1.32.0 wheel into new empty directories outside the repository, for static inspection only; (c) read-only Windows `Get-AuthenticodeSignature` checks of native files in those wheels (running the Windows signature checker, not the files); and (d) verification of the blake3 1.0.12 PyPI attestation with `pypi-attestations` installed in a throwaway virtual environment outside the repository (the wheel itself was not executed, imported or installed). Not approved: running/importing any wheel code, constructing the recognizer or running the model, frozen-layout tests (#140), upstream contact, or changes to manifest, lock, code or labels. The 2026-12-05 restrictions stand. The U4 label decision remains deferred; no admission or distribution decision is made here.
 
 ## Lock reconciliation
 
@@ -39,19 +39,29 @@ numpy 2.5.5, protobuf 7.36.2, flatbuffers 25.12.19 and packaging 26.4 are unchan
 
 **Inferred/unverified:** The DLL binary-side identity facts therefore carry over from the 2.0.3 evidence for this exact DLL. The compare file list may be incomplete; because `cmake/` and `.github/` sort first, the cmake list is likely complete.
 
-**Still open:** Which workflow run and inputs produced the archive, build authenticity, and the sherpa-core development-use-only restriction remain open as in the earlier U5 evidence. A matching DLL does not establish recipe or build-run identity.
+**Still open:** Which workflow run and inputs produced the archive and build authenticity remain unknown; public pages cannot answer the exact run/inputs without upstream contact, which is barred by the 2026-12-05 maintainer decision. The sherpa-core development-use-only restriction remains open.
 
 **Needs approval:** Any further acquisition or inspection beyond the approved static pass, and any distribution decision.
 
+### U6 — Microsoft ORT source and notice mapping
+
+**Observed:** The ORT 1.32.0 wheel's ThirdPartyNotices has 70 component entries, including Eigen with Mozilla Public License text and no LGPL/GPL entry headings. The ORT DLL marker counts and notice-file string counts are in the Appendix. The DLL differs in size/hash/build id from sherpa-core ORT 1.28.2.
+
+**Inferred/unverified:** Whether the ORT 1.32.0 notices are sufficient is undetermined. Replacement of the sherpa-core DLL is untested; it is a different build/ABI, and #125 bars alternate builds without maintainer authorization.
+
+**Still open:** Binary-to-notice mapping and source/notice obligations remain open.
+
+**Needs approval:** Any alternate runtime/build experiment or distribution action.
+
 ### U7 — compiled-in sherpa components
 
-**Observed:** The v2.0.4 cmake pins changed: kaldi-decoder v0.4.0 → v0.6.5 (`05ff4b0350eb6e18f670d0c78903b3c5dab436e4321dffd90ef14f26ea6d7c85`); kaldi-hmm-gmm v1.2.1 → v1.4.0 (`8bf0e2e13fe9f2a8d24ac6cc8ec74baba2e7d97dbe75da6b2733b0733b02d59b`); kaldi-native-fbank v1.23.1 → v1.23.3 (`1f14b426da8701b6e14acf6c72e7517f42710d7239dc2868e6610b8fc46ae4b0`); kaldifst v1.9.0 → v1.9.2 (`8007cfde794f6c5e287d0e5e22753c1cf3503c9b02512fbcd6dc5d75e5b41fa2`); openfst fork v1.8.5-2026-07-09 → v1.8.5-2026-11-21 (`9ea090fd9b17cf4edfbc47ab49f0645d1b70eb48cd21047c1897509c379a9ef1`). Openfst build options `HAVE_LOOKAHEAD` and `HAVE_NGRAM` changed OFF → ON, adding libraries `sherpa-onnx-fstlookahead` and `sherpa-onnx-fstngram`; source comments cite Vosk. New-pin license-file first-line reads: kaldi-decoder v0.6.5 and kaldi-native-fbank v1.23.3 LICENSE Apache-2.0 (11,358 B); kaldi-hmm-gmm v1.4.0 and kaldifst v1.9.2 LICENSE 11,728 B (Apache-2.0 text with Kaldi “Legal Notices” preamble; identical git blob `ee06cfc7`); openfst COPYING 559 B (Apache-2.0 header only). This was a heuristic read, not component-by-component license review.
+**Observed:** Public-page pin and component-root license evidence is summarized in the Appendix. OpenFST lookahead/ngram source directories and sampled headers are documented there; CMake comments attribute both options to Vosk. Root license-file blob hashes for kaldi-decoder, kaldi-hmm-gmm, kaldi-native-fbank, kaldifst and openfst are unchanged from the 2.0.3 pins.
 
 **Observed:** The 2.0.4 string scan found component markers and counts in the Appendix. `_deps` source-directory names include kaldi_decoder, kaldi_hmm_gmm, kaldi_native_fbank, kaldi_native_io, kaldifst, openfst and simple-sentencepiece, without version numbers; the binary strings do not confirm the cmake-pin versions. `json_abi_v3_12_0` occurs in sherpa binaries. OpenFst lookahead and ngram class names occur in `_sherpa_onnx.pyd`, `sherpa-onnx-c-api.dll` and `sherpa-onnx-cxx-api.dll`. “vosk” occurs once in the `.pyd`, in a config help string. MPL/GPL hits are short fragments, not license text; no component was identified. `espeak` matches are speaker/wespeaker substrings and deprecation strings stating espeak-ng is no longer used since v2.0.0. Utf8proc, kissfft and Eigen marker counts are zero.
 
 **Inferred/unverified:** The OpenFst class names are consistent with the cmake option change. simple-sentencepiece v0.7, kaldi_native_io v1.23.2, utf8proc v2.12.0, hclust-cpp, kissfft, nlohmann/json v3.12.0 and eigen appear unchanged because they are not in the modified-file list. Zero marker hits do not establish absence.
 
-**Still open:** Component versions are unconfirmed by these binary paths; the MPL/GPL fragments remain unexplained and are not license text. Component license/notice obligations remain open. The 2.0.3 U7 marker table does not transfer; this 2.0.4 scan is the current scan, but remains a string scan, not a component or license review.
+**Still open:** Binary paths do not confirm component versions; MPL/GPL fragments remain unexplained and are not license text. Component license/notice obligations remain open. The 2.0.4 scan remains a string scan, not a component/license review. Tag-unpinned code-search results do not prove absence.
 
 **Needs approval:** Further binary inspection beyond this static pass. Public-page source review of new component pins needs no approval.
 
@@ -59,31 +69,33 @@ numpy 2.5.5, protobuf 7.36.2, flatbuffers 25.12.19 and packaging 26.4 are unchan
 
 **Observed:** The sherpa-onnx 2.0.4 wheel contains its dist-info LICENSE (11,560 B); the size and SHA-256 match 2.0.3 evidence. The core wheel contains no license or notice-like file, consistent with the 2.0.3 Appendix C inventory. The blake3 1.0.12 wheel contains dist-info LICENSE and a CycloneDX SBOM (details in Appendix).
 
-**Inferred/unverified:** The v2.0.4 core-wheel workflow file is not in the modified-file list; it likely remains unchanged and copies only onnxruntime DLL, sherpa-onnx DLLs/libs and headers, not LICENSE/notices.
+**Observed:** The v2.0.4 core-wheel workflow is byte-identical to v2.0.3 (blob `71f421187bffdffd34db0439633e2ca677675ab4`); it copies ORT/sherpa DLLs/libs and headers and has no LICENSE/NOTICE copy step. The core wheel setup/manifest specifies no license file.
 
-**Still open:** Missing core-wheel notices and blake3 Rust-crate notices remain open; the SBOM is not a conclusion about required attribution or notices.
+**Inferred/unverified:** These source observations are consistent with the inspected core wheel's lack of license/notice file; they do not establish any legal conclusion.
+
+**Still open:** Missing core-wheel notices and blake3 third-party Rust crate notice texts remain open; the SBOM is not a conclusion about required attribution or notices.
 
 **Needs approval:** Any further acquisition/inspection or distribution decision.
 
 ### U12 — authenticity and provenance
 
-**Observed:** PyPI size and SHA-256 metadata for each locked Windows file listed above matches the lock, none is yanked. The blake3 1.0.12 provenance endpoint returned HTTP 200 and its attestation subject digest matches the lock hash; sherpa 2.0.4 and core 2.0.4 returned HTTP 404; onnxruntime 1.32.0 returned HTTP 404 on the 2026-12-21 recheck. Static inspection hash-checked all three downloaded wheels against the lock.
+**Observed:** PyPI size and SHA-256 metadata for each locked Windows file listed above matches the lock, none is yanked. The blake3 attestation was cryptographically verified with `pypi-attestations` 0.0.32 and its subject digest matches the lock hash; details and limits are in the Appendix. Authenticode reports Valid for the three ORT 1.32.0 native files and NotSigned for the eight sherpa/blake3 native wheel files.
 
-**Inferred/unverified:** Matching public metadata and a matching attestation subject digest do not establish a locally checked binary. The blake3 attestation signature was not cryptographically verified.
+**Inferred/unverified:** Signature status is a point-in-time OS result. The attestation identifies the workflow/publisher association, not artifact behavior; its exit code was not recorded.
 
-**Still open:** Authenticity beyond hash matching; the attestation and Authenticode signatures remain unverified.
+**Still open:** Authenticity beyond the recorded OS and attestation checks remains open.
 
-**Needs approval:** Read-only Authenticode/signature checks on 2.0.4 / 1.0.12 files and cryptographic verification of the blake3 PyPI attestation.
+**Needs approval:** Further authenticity checks or artifact admission/distribution decisions.
 
 ### U14 — ORT MPL/Eigen mapping
 
-**Observed:** The 2.0.3 notice mapping does not cover Microsoft ORT 1.32.0 wheel binaries; those binaries remain unscanned. The blake3 1.0.12 SBOM lists crate components and license expressions, including the eight registry-path crate identities (see Appendix).
+**Observed:** ORT 1.32.0 wheel binaries were scanned; the notices include an Eigen entry with MPL text, while the ORT DLL has Eigen/MPL/Mozilla/GNU/GPL marker counts 2/5/0/0/4. The MPL/GPL fragment context was not examined. The blake3 SBOM and embedded crate identities are summarized in the Appendix.
 
 **Inferred/unverified:** No new 1.32.0 component-to-notice mapping is established by this reconciliation.
 
 **Still open:** Full MPL-2.0 covered file set, binary correspondence and corresponding source remain unassessed.
 
-**Needs approval:** Microsoft ORT 1.32.0 wheel download and marker/ThirdPartyNotices MPL/Eigen mapping.
+**Needs approval:** Further exact-binary/notice mapping or distribution action.
 
 ### U1–U4 — wav2vec2 artifact and label
 
@@ -91,9 +103,9 @@ numpy 2.5.5, protobuf 7.36.2, flatbuffers 25.12.19 and packaging 26.4 are unchan
 
 **Inferred/unverified:** The quantize config does not establish which run produced `model.onnx`.
 
-**Still open:** U1 converted-weights license, U2 converter revision/terms and U3 LibriSpeech attribution flow-through remain open; no new license fact was found. For U4, pinned file is FP32 while manifest says `precision="int8"`. Maintainer deferred label decision on 2026-12-21; no code/manifest change. #124 remains open to record exact aligner identity (hash `00b7cc69...`) and runtime versions with evidence and describe “FP32 bytes labeled int8”. #104 closed 2026-12-21, and existing “wav2vec2 base INT8” wording remains in [speech qualification protocol](speech-qualification-protocol.md), [speech-boundary research](speech-boundary-research-2026-12.md) and [verification evidence](verification-evidence.md). Correcting the label changes D46 identity and invalidates compatible stored results; it needs maintainer decision and implementation work.
+**Still open:** U1 converted-weights license, U2 converter revision/terms and U3 LibriSpeech attribution flow-through remain unanswerable without upstream contact; no such contact is authorized and no new license fact was found. For U4, pinned file is FP32 while manifest says `precision="int8"`. Maintainer deferred label decision on 2026-12-21; no code/manifest change. #124 remains open to record exact aligner identity (hash `00b7cc69...`) and runtime versions with evidence and describe “FP32 bytes labeled int8”. #104 closed 2026-12-21, and existing “wav2vec2 base INT8” wording remains in [speech qualification protocol](speech-qualification-protocol.md), [speech-boundary research](speech-boundary-research-2026-12.md) and [verification evidence](verification-evidence.md). Correcting the label changes D46 identity and invalidates compatible stored results; it needs maintainer decision and implementation work.
 
-**Needs approval:** Any label correction, model acquisition or implementation action; none is authorized here.
+**Needs approval:** Upstream contact, any label correction, model acquisition or implementation action; none is authorized here.
 
 ### U16 — Parakeet model provenance
 
@@ -125,6 +137,16 @@ numpy 2.5.5, protobuf 7.36.2, flatbuffers 25.12.19 and packaging 26.4 are unchan
 
 **Needs approval:** Exact-bundle inspection and release-time disposition, owned by #140.
 
+## Follow-up evidence (2026-12-22Z)
+
+**Observed:** The locked Microsoft onnxruntime 1.32.0 wheel was statically inspected; size/hash match the lock and RECORD is consistent across 324 members. It declares MIT License and ships LICENSE, Privacy.md, and a 70-entry ThirdPartyNotices.txt. The Eigen entry includes Mozilla Public License text; no LGPL/GPL entry headings were observed. Mbed TLS names an Apache-or-GNU-General-Public-License choice without including the full text of that choice. Native binary details and notice string counts are in the Appendix.
+
+**Observed:** Windows Get-AuthenticodeSignature reported Valid for the three ORT 1.32.0 native files and NotSigned for the eight native wheel files from the sherpa-onnx 2.0.4, sherpa-onnx-core 2.0.4 and blake3 1.0.12 wheels. These are point-in-time OS results; certificates were not independently examined for revocation beyond the OS check.
+
+**Observed:** `pypi-attestations` 0.0.32 printed OK verifying the blake3 1.0.12 wheel and PyPI provenance file for the expected repository. The attested subject hash equals the lock hash. The verifier exit code was not recorded; Sigstore trust roots came from the public Sigstore service. This identifies an attested workflow, not what the wheel does.
+
+**Observed:** Public GitHub pages reviewed 2026-12-22T00:39Z–00:48Z documented nine sherpa v2.0.4 component pins and root license-file evidence (Appendix). Sampled OpenFST lookahead/ngram files have Apache-2.0 headers. The core-wheel workflow/setup contains no license-copy step or license-file setting. **Inferred, unverified:** Added Vosk/Kaldi decoder code is consistent with, but does not prove, a cause of core-wheel growth. The release notes have no licensing/notice statement.
+
 ## Coordination notes
 
 The sherpa-onnx v2.0.4 CHANGELOG first 60 lines describe Vosk streaming ASR support in C++/examples, Piper/Vietnamese additions and “Cap ONNX Runtime threads at the CPUs the process may use (#4394)”; no license/notice statement was found. The thread cap is a runtime behavior change relevant to worker/thread settings (#131 limits, #123); it should be checked separately and is not a provenance finding. Cause of the 1.13 MB core-wheel growth was not found in public pages. **Inferred, unverified:** plausible contributors include Vosk and fst lookahead/ngram.
@@ -133,21 +155,86 @@ Parakeet/sherpa construction or inference and frozen-layout tests remain unautho
 
 ## Evidence limits
 
-The three locked wheels (`sherpa_onnx-2.0.4-cp314-cp314-win_amd64`, `sherpa_onnx_core-2.0.4-py3-none-win_amd64`, `blake3-1.0.12-cp314-cp314-win_amd64`) were downloaded from the URLs in `uv.lock` on 2026-12-22T00:04Z (local date 2026-12-21), matched to lock size and SHA-256, and statically inspected using a path-checking standard-library extractor and PE header/string parsing. Nothing was executed, imported, loaded or installed. Authenticode signatures were not verified; only certificate-table presence was observed. Worker scratch outputs are not retained in the repository; the numbers below are the evidence retained here. Public pages do not prove historical build inputs or execution. Earlier 2.0.3 / 1.0.11 binary inventories, notice mapping, 2026-12-10 Authenticode check and U8 tests remain version-specific. First-line license reads and marker/config scans are not component-by-component license, notice or artifact reviews. No legal conclusion is made.
+The approved activity was limited to public-page reads; downloading the four locked wheels into new empty directories outside the repository for static inspection; read-only Windows `Get-AuthenticodeSignature` checks of native files; and blake3 PyPI attestation verification in a throwaway virtual environment outside the repository. No wheel code was executed, imported, loaded or installed. Running/importing wheel code, recognizer/model execution, frozen-layout tests (#140), upstream contact, or manifest/lock/code/label changes remain unapproved; the 2026-12-05 restrictions stand. Public-page observations do not prove historical build inputs or execution. Authenticode results are point-in-time OS results; the blake3 attestation verifier exit code is unavailable. The scratch directory is not retained. Marker scans, first-line license reads and sampled source headers are not component-by-component license, notice or artifact reviews. No legal conclusion is made.
 
 Prioritized next evidence steps:
 
-1. **Needs approval:** Download the Microsoft onnxruntime 1.32.0 wheel and map binary markers to ThirdPartyNotices MPL/Eigen (U6/U14).
-2. **Needs separate approval:** Read-only Authenticode/signature checks on 2.0.4 / 1.0.12 files (uses OS code).
-3. **Needs separate approval:** Cryptographically verify the blake3 1.0.12 PyPI attestation (requires sigstore tooling).
-4. **Needs separate approval:** Frozen-layout and Parakeet/sherpa session tests; #140 owns frozen layout.
-5. Public-page source review of new component sources at pinned tags for notices (no approval needed); optionally check public pages for the cause of the 1.13 MB core-wheel growth.
+1. **Needs separate approval:** Frozen-layout and Parakeet/sherpa session tests; #140 owns frozen layout.
+2. **Needs maintainer decision (#140):** First-release runtime question—accept the sherpa-core ORT build per the 2026-12-17 amendment, retain the development-use-only restriction, or use another runtime.
+3. **Still open:** U4 label decision remains deferred.
+4. **Still open:** U1–U3 wav2vec2 license/attribution items remain unanswerable without upstream contact.
 
 ## Static inspection of the locked wheels (2026-12-22Z)
 
 ### Appendix: detailed static findings
 
 **Observed:** The three wheel RECORD files were consistent: 13/13 hashed members matched for sherpa_onnx 2.0.4, 17/17 for sherpa_onnx_core 2.0.4, and 8/8 for blake3 1.0.12. METADATA declares sherpa_onnx license “Apache licensed, as found in the LICENSE file”, core Apache-2.0, blake3 `CC0-1.0 OR Apache-2.0`. The sherpa_onnx dist-info LICENSE is 11,560 B, SHA-256 `3ddf9be5c28fe27dad143a5dc76eea25222ad1dd68934a047064e56ed2fa40c5`, same size/hash as 2.0.3 evidence. The core wheel ships no license or notice-like file, also true for 2.0.3 (Appendix C). The blake3 dist-info LICENSE is 19,004 B, SHA-256 `ec0404d8e25af25dda85d3cfd110fe7e758852b84f26fba9f26ee9499b24fc12`, same as 1.0.11; it also ships `blake3-1.0.12.dist-info/sboms/blake3.cyclonedx.json`, 35,265 B, SHA-256 `2174d1512c35e79c50d73253b55b49ea2bf4afd26c3242e3e8f5209f640c9390`.
+
+### ORT 1.32.0 wheel
+
+**Observed:** Wheel `onnxruntime-1.32.0-cp314-cp314-win_amd64.whl` is 17,123,630 B with SHA-256 `2b08ee990d00ab2ee129c5e039f7339963335a4d76f5bd22bfb4f896ae1cec0a`, matching the lock; RECORD is consistent across 324 members. METADATA License is `MIT License`. `ThirdPartyNotices.txt` has 70 component entries. Its literal case-sensitive string counts are Mozilla Public License 2, MPL-2.0 0, Eigen 1, LGPL 0, GPL 0. Eigen's entry includes MPL text at lines 374–755. Mbed TLS lines 5524–5533 state the Apache License 2.0 OR GNU General Public... choice, without the full text of that choice.
+
+| Wheel member | Size (B) | SHA-256 |
+| --- | ---: | --- |
+| `onnxruntime/LICENSE` | 1,094 | `c250d6278f0b47a6439fb7592b08b58a55eb9f535aa49a1db63211c3f982b674` |
+| `onnxruntime/Privacy.md` | 6,635 | `8c26e1fc8581d9553e475250fe014e3d1e5ea4ae9f1cb084a068ff8601703dc9` |
+| `onnxruntime/ThirdPartyNotices.txt` | 341,120 | `bf8073fd6a112ac2a656bb60799652127e881689e51d37ad20df446cd5188b2d` |
+| `onnxruntime/capi/onnxruntime.dll` | 22,668,600 | `f529520505e46ba357e8042bb690f30135b2df01f5ff674b8d069f8201e091e9` |
+| `onnxruntime/capi/onnxruntime_providers_shared.dll` | 21,856 | `a3c19ef4c526f9d5f9275a6598ecac810189863c8503964ffaf2692c3be207c1` |
+| `onnxruntime/capi/onnxruntime_pybind11_state.pyd` | 23,518,520 | `5a645357c5d8ea5a853b01a7dd7158d3b6b86bd9833f786868e63fe559f9f4ba` |
+
+The ORT DLL PE timestamp is 2026-11-13T06:35:14Z; its build string is `git-commit-id=fab30a4`, version resource `1.32.0.20261112.6.fab30a4`, and CompanyName “Microsoft Corporation”. Its marker counts (Eigen/MPL/Mozilla/GNU/GPL) are 2/5/0/0/4; the context of the MPL/GPL fragments was not examined. It is not byte-identical to sherpa-core ORT 1.28.2 (size/hash differ; build ids fab30a4 and 33ca962).
+
+### Authenticode and blake3 attestation
+
+**Observed:** Authenticode statuses below are from Windows Get-AuthenticodeSignature. The three ORT files report Valid; signer CN=Microsoft Corporation (Redmond), issuer CN=Microsoft Code Signing PCA 2024, certificate validity 2026-04-16 to 2027-04-15 (local times as printed), and Microsoft Time-Stamp Service countersignature. The two thumbprints are shown by hash.
+
+| SHA-256 | File name(s) | Status | Signer thumbprint |
+| --- | --- | --- | --- |
+| `f529520505e46ba357e8042bb690f30135b2df01f5ff674b8d069f8201e091e9` | `onnxruntime.dll` | Valid | `AB172913A2960A224809EE8A0C371CD47A079B72` |
+| `a3c19ef4c526f9d5f9275a6598ecac810189863c8503964ffaf2692c3be207c1` | `onnxruntime_providers_shared.dll` | Valid | `1D77A9B9E8FE2075D9AD15123257FB90DB0DA4A1` |
+| `5a645357c5d8ea5a853b01a7dd7158d3b6b86bd9833f786868e63fe559f9f4ba` | `onnxruntime_pybind11_state.pyd` | Valid | `AB172913A2960A224809EE8A0C371CD47A079B72` |
+| `2fc9e3939354e87ca7ba58e6a50238ce65e60ceabfb50170b723d86f08220171` | `_sherpa_onnx.cp314-win_amd64.pyd` | NotSigned | — |
+| `7f66f939a881baf4f46a2216496798edf4a1429878b646d12674aa62f27d8a25` | `onnxruntime.dll` (sherpa core) | NotSigned | — |
+| `ed3560d8abd22766f97c873c00e51701fa92be2a2b9a20646e21a8cde681fb6a` | `sherpa-onnx-c-api.dll` | NotSigned | — |
+| `37e70596b71bcd733b4ae40013042c475ad21d96af6112e59961b628504206c9` | `sherpa-onnx-cxx-api.dll` | NotSigned | — |
+| `c524824a9daddf0467d91daccc34fa58fd2ffb1f21a21a874ce7e7edcbf8040f` | `blake3.cp314-win_amd64.pyd` | NotSigned | — |
+
+The groups above cover three signed ORT files and eight NotSigned wheel files; duplicate wheel paths with identical hashes are grouped. Certificate/revocation status was not independently examined beyond the OS check.
+
+**Observed:** `pypi-attestations` 0.0.32 `verify pypi --repository https://github.com/oconnor663/blake3-py` printed OK against the downloaded blake3 wheel and PyPI provenance file. Attested subject SHA-256 `5ffa7f81af17a79e6dfdd0fc6e55390ad17a0b1bd09d053f09c306a9ceb6ad53` equals the lock hash. Certificate identity is `https://github.com/oconnor663/blake3-py/.github/workflows/dists.yml@refs/tags/1.0.12`; issuer `CN=sigstore-intermediate,O=sigstore.dev`; commit `ec231df8692c2fb03ecf023dd9c6f1b8d9744d79`; Rekor log index `4284495870`, integrated time `2026-12-06T22:09:17Z`. Verifier exit code unavailable; trust roots came from the public Sigstore service. This indicates the attested workflow, not artifact behavior.
+
+### Sherpa component pins and public-page license evidence
+
+**Observed:** Public GitHub API pages for sherpa-onnx v2.0.4 documented these CMake pins and root file blob SHAs. The SHA is GitHub Contents API blob identity, not a locally computed file hash.
+
+| Component | Pin | Root license file; bytes; blob SHA |
+| --- | --- | --- |
+| kaldi-decoder | v0.6.5 | `LICENSE`; 11,358; `d645695673349e3947e8e5ae42332d0ac3164cd7` |
+| kaldi-hmm-gmm | v1.4.0 | `LICENSE`; 11,728; `ee06cfc772ef1c8ed22f28527fe4cee5aa06b246` |
+| kaldi-native-fbank | v1.23.3 | `LICENSE`; 11,358; `d645695673349e3947e8e5ae42332d0ac3164cd7` |
+| kaldifst | v1.9.2 | `LICENSE`; 11,728; `ee06cfc772ef1c8ed22f28527fe4cee5aa06b246` |
+| openfst | v1.8.5-2026-11-21 | `COPYING`; 559; `d0d7ee0b8011b1a38155219ba1497e03238c5faa` |
+| simple-sentencepiece | v0.7 | `LICENSE`; 11,357; `261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64` |
+| kaldi_native_io | v1.23.2 | `LICENSE`; 11,728; `ee06cfc772ef1c8ed22f28527fe4cee5aa06b246` |
+| utf8proc | v2.12.0 | `LICENSE.md`; 5,125; `f18b1f3abdcb55e82ecdd84f476e7f366b00183b` |
+| nlohmann/json | v3.12.0 | `LICENSE.MIT`; 1,076; `a1dacc8dbbd907c4b622ff1f08e279c27465dcbc` |
+
+**Observed:** The v2.0.4 CMake source URLs for those pins are:
+
+| Component | CMake source URL |
+| --- | --- |
+| kaldi-decoder | `https://github.com/k2-fsa/kaldi-decoder/archive/refs/tags/v0.6.5.tar.gz` |
+| kaldi-hmm-gmm | `https://github.com/csukuangfj/kaldi-hmm-gmm/archive/refs/tags/v1.4.0.tar.gz` |
+| kaldi-native-fbank | `https://github.com/csukuangfj/kaldi-native-fbank/archive/refs/tags/v1.23.3.tar.gz` |
+| kaldifst | `https://github.com/k2-fsa/kaldifst/archive/refs/tags/v1.9.2.tar.gz` |
+| openfst | `https://github.com/csukuangfj/openfst/archive/refs/tags/v1.8.5-2026-11-21.tar.gz` |
+| simple-sentencepiece | `https://github.com/pkufool/simple-sentencepiece/archive/refs/tags/v0.7.tar.gz` |
+| kaldi_native_io | `https://github.com/csukuangfj/kaldi_native_io/archive/refs/tags/v1.23.2.tar.gz` |
+| utf8proc | `https://github.com/JuliaStrings/utf8proc/archive/refs/tags/v2.12.0.tar.gz` |
+| nlohmann/json | `https://github.com/nlohmann/json/archive/refs/tags/v3.12.0.tar.gz` |
+
+The kaldi-hmm-gmm, kaldifst and kaldi_native_io files begin with a “Legal Notices” contribution-ownership preamble, followed by Apache-2.0 text. utf8proc states MIT “expat”. nlohmann/json also has a `LICENSES/` directory containing Apache-2.0, BSD-3-Clause, GPL-3.0-only and MIT text; this does not establish that GPL applies to any included component. Its root license is MIT. OpenFST enables lookahead and ngram directories; 11 sampled files (all source files in those directories and relevant headers) have Apache-2.0 headers, Copyright 2005-2024 Google LLC; this is not a review of every file. The 2.0.4 compare result was capped at 300 files; completeness was cross-checked against tagged trees. New Vosk/Kaldi decoder code includes `kaldi-decoder.cc` (+244 in PR #4368) and `online-recognizer-kaldi-impl.h` (+362 in PR #4432), consistent with but not proof of core-wheel growth. GitHub code search is not tag-specific, so no matching MPL/GPL/Mozilla results do not prove absence. The core-wheel workflow blob is unchanged from v2.0.3 and its setup/manifest specifies no license-file inclusion.
 
 ### Unique native binaries
 
