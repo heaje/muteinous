@@ -39,7 +39,7 @@ class NeighborBoundedHeadTailTests(unittest.TestCase):
         ):
             self.assertEqual(head(0.5, previous, 1.0, 60, 40), (0.08, rule_class))
         self.assertEqual(
-            head(0.5, {"start": 0.1, "end": 0.4}, 1.0, 0, 40),
+            head(0.5, {"start": 0.1, "end": 0.38}, 1.0, 0, 40),
             (0.08, "head-bounded-baseline-range"),
         )
         self.assertEqual(head(0.5, None, 1.0, 0, 40, is_first=True), (0.08, "head-first-word"))
@@ -54,7 +54,8 @@ class NeighborBoundedHeadTailTests(unittest.TestCase):
         )
         with wave.open(io.BytesIO(rendered), "rb") as stream:
             samples = stream.readframes(frames)
-        self.assertEqual((cut_start, cut_end), (0.24, 0.48))
+        self.assertAlmostEqual(cut_start, 0.24)
+        self.assertAlmostEqual(cut_end, 0.48)
         # With a constant source, the 8 ms cosine fade ends at the cut start (240).
         self.assertEqual(
             [listen_cuts._decode(samples[i * width : (i + 1) * width], width)

@@ -1246,7 +1246,7 @@ def _prepare(args: argparse.Namespace) -> dict[str, Any]:
                         "tail_class": target["tail_class"],
                         "tail_clamped": target["tail_clamped"],
                     }
-                    if renderer == NEIGHBOR_RENDERER else {}
+                    if renderer in (NEIGHBOR_RENDERER, NEIGHBOR_HEAD_TAIL_RENDERER) else {}
                 ),
                 **(
                     {
