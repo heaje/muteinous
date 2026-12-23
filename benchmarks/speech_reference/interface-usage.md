@@ -50,7 +50,7 @@ minimum-letter setting, and `--paired-with C:/private-evaluation/cuts-a`.
 Preparation refuses if selected occurrences are unavailable, original audio differs, or normalized sequences/targets differ. This conservative rule may refuse a comparison when
 recognition differs; resolve target-equivalence under #104/#120 before making
 paired claims. The minimum is three letters in either mode; digits and
-punctuation do not count. #124 owns margin policy. Paired runs can have different
+punctuation do not count. #124 owned margin policy until its research ended on 2026-12-22. Paired runs can have different
 `--head-ms` and `--tail-ms` values; each run records its margins in its
 `items.json`, and differing margins alter the cuts, so compare and record them
 when interpreting paired results.

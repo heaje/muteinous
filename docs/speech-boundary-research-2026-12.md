@@ -2,6 +2,8 @@
 
 **Status:** Aggregate-only development evidence; no qualification or adoption. Live qualification and task status are tracked in [#104](https://github.com/heaje/muteinous/issues/104) and [#124](https://github.com/heaje/muteinous/issues/124). [#120](https://github.com/heaje/muteinous/issues/120) closed not planned 2026-12-19; NeMo INT8 not adopted. This record changes no decision, model, or margin default.
 
+**Dated note (2026-12-22):** The remaining #124 research is ended by the [end of censorship boundary research amendment](architecture/decisions-amendments-december.md#amendment-2026-12-22-end-of-censorship-boundary-research-124). The maintainer accepted the fixed 80 ms start, 60 ms extra tail and 40 ms guard on this development evidence, with no pass mark and no further listening; this is not a formal qualification. No default, model, production behavior or margin changed. Statements in this file that #124 work is pending, open or planned are dated history.
+
 This evidence was collected on a private sample and is limited to the conditions below. It is not #104 held-out evidence: no tuning was performed on the #104 held-out pool. The sample's source material and all item-level data remain private.
 
 ## Method and limits
@@ -107,7 +109,7 @@ Report plain counts with denominators and unknown counts, separately for each mo
 
 ### Limits, boundaries, and stops
 
-One judge, not blinded to target, and previously heard items; this is in-sample, with small n per class. There are no timing-error distributions because there is no human timing reference. Damage to the preceding word via the head margin is recorded, but head rules are not tested. Repeated-word, multiword/phrase (#108), missing-neighbor-timing, and silence strata are not exercised (counts only). Adaptive caps, head-start tuning, and acoustic quiet-gap evidence remain open #124 scope. Earlier development evidence in this file that wav2vec2 may report word starts late is a hypothesis for why g may need to exceed 40 ms, not a finding here. No claim extends to other aligners, games, or populations.
+One judge, not blinded to target, and previously heard items; this is in-sample, with small n per class. There are no timing-error distributions because there is no human timing reference. Damage to the preceding word via the head margin is recorded, but head rules are not tested. Repeated-word, multiword/phrase (#108), missing-neighbor-timing, and silence strata are not exercised (counts only). Adaptive caps, head-start tuning, and acoustic quiet-gap evidence were open #124 scope until that research ended on 2026-12-22 ([amendment](architecture/decisions-amendments-december.md#amendment-2026-12-22-end-of-censorship-boundary-research-124)). Earlier development evidence in this file that wav2vec2 may report word starts late is a hypothesis for why g may need to exceed 40 ms, not a finding here. No claim extends to other aligners, games, or populations.
 
 Publishing any aggregate from this round needs separate maintainer approval of exact wording and a separate reviewed docs change. No production/default/margin/aligner change, #99 implementation, or stored-timing change follows. A separate decision follows results: use a fresh pool, make a new amendment with different X/g, or stop. Stops are technical only: harness verification failure, hash/lineage mismatch, private-data leak, or unexpected render failure. Report stops; make no post-hoc exclusions.
 
