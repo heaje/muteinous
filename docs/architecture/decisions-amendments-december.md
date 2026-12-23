@@ -211,6 +211,8 @@ See [D167–D171](decisions-governance.md#d167--license-muteinous-under-apache-2
 
 **Update 2026-12-18 (#178):** The unchanged catalog `1.0.0` and its WC-D20 credit (`NOTICES.md`) and upstream license copies are now included as package data in the built wheel and sdist and verified by `scripts/check_package.py`. It remains not wired into production, not qualified, and no legal-clearance claim is made; frozen-bundle inclusion is unverified and tracked by #140.
 
+**Update 2026-12-22 (#178 closed):** The maintainer decided to move the remaining frozen-bundle check to [#140](https://github.com/heaje/muteinous/issues/140) and close [#178](https://github.com/heaje/muteinous/issues/178) as completed for wheel and sdist ([PR #182](https://github.com/heaje/muteinous/pull/182)). This replaces #178's ownership in the tracking item above. #140 must verify the same catalog data, required WC-D20 credit and license copies in the exact frozen release bundle and record artifact identities and evidence, with unresolved rights or limitations kept explicit. Presence is not legal clearance or qualification.
+
 See [v1 quality status](../word-catalog-qualification.md), [development evidence](../word-catalog-development.md), [production handoff](../word-catalog-production-handoff.md), and [coverage](decision-coverage-filtering.md).
 
 ## Amendment 2026-12-19: first release gate and U1-U4 ownership (#120, #160)
