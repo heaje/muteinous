@@ -225,8 +225,9 @@ lineage.
 
 ## Technical verification
 
-`task speech-reference-check` exercises private-data-free contract tests.
-The browser verifier requires installed Node 22+, a Chromium-family browser,
+`task speech-reference-check` exercises private-data-free contract tests. It
+runs locally only; CI does not run it. The browser verifier is also manual, not
+a CI check. It requires installed Node 22+, a Chromium-family browser,
 and an installed local speech generator (Windows System.Speech or eSpeak):
 
 ```powershell
