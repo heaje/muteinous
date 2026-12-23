@@ -534,8 +534,13 @@ def _run(args: argparse.Namespace) -> int:
         store,
         threads=resolved.threads_per_worker,
     )
-    import onnxruntime as ort  # type: ignore[import-untyped]
-    import sherpa_onnx  # type: ignore[import-untyped]
+    from muteinous.infrastructure.inference.runtime import (
+        load_onnxruntime,
+        load_sherpa_onnx,
+    )
+
+    ort = load_onnxruntime()
+    sherpa_onnx = load_sherpa_onnx()
 
     providers = ort.get_available_providers()
     aligner_providers = list(pipeline.aligner.session.get_providers())  # type: ignore[attr-defined]

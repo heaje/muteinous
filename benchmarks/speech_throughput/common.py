@@ -447,8 +447,13 @@ def environment() -> dict[str, Any]:
     except OSError, subprocess.CalledProcessError:
         head, status = "unavailable", "unavailable"
     import numpy
-    import onnxruntime
-    import sherpa_onnx
+    from muteinous.infrastructure.inference.runtime import (
+        load_onnxruntime,
+        load_sherpa_onnx,
+    )
+
+    onnxruntime = load_onnxruntime()
+    sherpa_onnx = load_sherpa_onnx()
 
     return {
         "cpu": platform_cpu(),

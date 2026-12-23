@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-import sherpa_onnx
+from muteinous.infrastructure.inference.runtime import load_sherpa_onnx
 from common import build_pipeline, sampled, scan_root
 
 from muteinous.core.audio.resample import prepare_analysis_audio
@@ -75,7 +75,7 @@ def main() -> None:
     store = ModelStore(args.models_root)
     model = store.resolve_active(PARAKEET_TDT_0_6B_V2_INT8)
     paths = {path.name: path for path in model.files}
-    recognizer = sherpa_onnx.OfflineRecognizer.from_transducer(
+    recognizer = load_sherpa_onnx().OfflineRecognizer.from_transducer(
         encoder=str(paths["encoder.int8.onnx"]),
         decoder=str(paths["decoder.int8.onnx"]),
         joiner=str(paths["joiner.int8.onnx"]),

@@ -20,6 +20,7 @@ from muteinous.models.speech import WordTiming
 
 from .manifest import ModelManifest
 from .models import ResolvedModel
+from .runtime import load_onnxruntime
 from .symbol_policy import is_spoken_symbol
 from .wav2vec2 import PlacementError, forced_align, normalize_word
 
@@ -32,7 +33,7 @@ MIN_ALIGNMENT_SAMPLES = 160
 def nemo_ctc_identity(
     manifest: ModelManifest, precision: Literal["fp32", "int8"]
 ) -> Identity:
-    import onnxruntime as ort  # type: ignore[import-untyped]
+    ort = load_onnxruntime()
 
     return {
         "engine": "onnxruntime",
@@ -187,7 +188,7 @@ class NemoCtcAligner:
     def __init__(
         self, resolved: ResolvedModel, *, threads: int, session_factory: Any = None
     ) -> None:
-        import onnxruntime as ort
+        ort = load_onnxruntime()
 
         files = {path.name: path for path in resolved.files}
         model_names = [

@@ -25,6 +25,23 @@ Digests were independently verified on 2026-11-30 against the Hugging Face tree 
 
 Active models resolve offline. Inventory and sizes are checked each time; content hashing is performed once per model/revision per `ModelStore` instance and successful hash verification is cached. Call `invalidate_verification` after a possible same-size local mutation to force rehashing. Missing, inactive, corrupt or otherwise unverifiable models produce the typed `SetupBlocker` at required-model resolution rather than an implicit model switch.
 
+## ONNX Runtime telemetry
+
+Muteinous turns telemetry off by setting `ORT_DISABLE_TELEMETRY=1` for upstream 1DS builds, calling `disable_telemetry_events()` after each `onnxruntime` load, and calling sherpa's own Windows ONNX Runtime C API before it creates an environment. The current Windows copies use legacy TraceLogging ETW, not 1DS; they do not read the environment variable.
+
+On 2026-12-23, static binary inspection and a local ETW trace using `logman` and `tracerpt` (as a Performance Log Users member) checked each copy with zero audio input and cached pinned models. Counts were:
+
+| Runtime copy | Default | `ORT_DISABLE_TELEMETRY=1` | Disable call |
+| --- | ---: | ---: | ---: |
+| `onnxruntime` 1.32.0 | 15 | 15 | 4 |
+| sherpa-onnx 1.28.2 | 61 | 61 | 0 before any environment; 4 after |
+
+The four remaining 1.32.0 events are ProcessInfo, DriverInfo, RegisterEpLibraryStart and RegisterEpLibraryEnd. Observed fields include runtime version, CPU model, processor count, total memory, debugger-attached flag, execution-provider name, and GPU driver names and versions; no file paths, model data or audio-derived data appeared. A plan + build + one recognize and one align on one second of silence, traced 2026-12-23, emitted only these four events and none from sherpa.
+
+A second trace session started after the disable call turned later events back on in both copies; calling disable again stopped them. Loader calls occur during identity and recognizer/aligner session creation, not per inference. Upstream 1.32.0 also has an internal test signal, `ORT_RUNNING_UNIT_TESTS`, that stops provider registration (zero events in the same trace; absent from 1.28.2); Muteinous does not set it, and whether to do so is an open maintainer decision.
+
+These are ETW events; whether Windows uploads them depends on Windows diagnostic-data settings (upstream statement, not verified here), and no network observation was made. Non-Windows behavior is based on upstream documentation only, not verified. The 1.32.0 wheel's bundled [Privacy.md](https://github.com/microsoft/onnxruntime/blob/v1.32.0/docs/Privacy.md) says official releases use the 1DS SDK, but the installed Windows binary contains no 1DS code. Re-check the backend on every ONNX Runtime or sherpa-onnx upgrade; see also [v1.28.2 Privacy.md](https://github.com/microsoft/onnxruntime/blob/v1.28.2/docs/Privacy.md).
+
 ## Adding another recognizer engine
 
 A separately approved CPU recognizer engine provides two things:

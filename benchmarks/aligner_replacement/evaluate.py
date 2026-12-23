@@ -883,7 +883,9 @@ def run_parakeet_transcript(
         },
     }
     try:
-        import onnxruntime
+        from muteinous.infrastructure.inference.runtime import load_onnxruntime
+
+        onnxruntime = load_onnxruntime()
 
         aggregate["providers"] = onnxruntime.get_available_providers()
     except Exception:
@@ -1230,7 +1232,9 @@ def run_real_audio(
         "datasets": {dataset: dataset_summary},
     }
     try:
-        import onnxruntime
+        from muteinous.infrastructure.inference.runtime import load_onnxruntime
+
+        onnxruntime = load_onnxruntime()
 
         aggregate["providers"] = onnxruntime.get_available_providers()
     except Exception:
@@ -1697,7 +1701,9 @@ def main() -> None:
         )
     if args.sample < 1:
         parser.error("--sample must be at least 1")
-    import onnxruntime
+    from muteinous.infrastructure.inference.runtime import load_onnxruntime
+
+    onnxruntime = load_onnxruntime()
 
     if args.memory_worker_backend:
         if args.synthetic is None or args.memory_report is None:

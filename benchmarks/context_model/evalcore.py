@@ -19,12 +19,18 @@ _EXECUTION_PROVIDER="cpu"
 _WEBGPU_REGISTERED=False
 _WEBGPU_DEVICES=None
 
+def load_onnxruntime():
+ os.environ["ORT_DISABLE_TELEMETRY"]="1"
+ import onnxruntime as ort
+ ort.disable_telemetry_events()
+ return ort
+
 def configure_execution_provider(name="cpu"):
  global _EXECUTION_PROVIDER,_WEBGPU_REGISTERED,_WEBGPU_DEVICES
  if name not in ("cpu","webgpu"): raise ValueError(f"unsupported execution provider {name}")
  _EXECUTION_PROVIDER=name
  if name=="cpu": return {"provider":"CPUExecutionProvider","devices":[]}
- import onnxruntime as ort
+ ort=load_onnxruntime()
  import onnxruntime_ep_webgpu as webgpu
  if not _WEBGPU_REGISTERED:
   ort.register_execution_provider_library("webgpu_ep_registration",webgpu.get_library_path())
@@ -34,7 +40,7 @@ def configure_execution_provider(name="cpu"):
  return {"provider":webgpu.get_ep_name(),"devices":[{"ep_name":d.ep_name,"name":getattr(d.device,"name",None),"vendor":d.device.vendor,"type":str(d.device.type).split(".")[-1],"vendor_id":d.device.vendor_id,"device_id":d.device.device_id,"metadata":d.device.metadata} for d in _WEBGPU_DEVICES]}
 
 def execution_provider_info():
- import onnxruntime as ort
+ ort=load_onnxruntime()
  return {"selection":_EXECUTION_PROVIDER,"available_providers":ort.get_available_providers(),"devices":configure_execution_provider(_EXECUTION_PROVIDER)["devices"]}
 
 def _session_providers(ort):
@@ -86,7 +92,7 @@ def phi_aion_text(msgs):
 
 class PlainTextAdapter(BaseAdapter):
  def __init__(self,name,phi=False):
-  super().__init__(name); import onnxruntime as ort; from tokenizers import Tokenizer
+  super().__init__(name); ort=load_onnxruntime(); from tokenizers import Tokenizer
   self.ort=ort; self.phi=phi
   if phi: self.base=self.base/"cpu_and_mobile"/"cpu-int4-rtn-block-32-acc-level-4"
   self.tok=Tokenizer.from_file(str(self.base/"tokenizer.json")); self.yes,self.no=answer_ids(self.tok)
@@ -171,7 +177,7 @@ def _graph_files(onnx_dir):
 
 class SplitGraphAdapter(BaseAdapter):
  def __init__(self,name):
-  super().__init__(name); import onnxruntime as ort; from tokenizers import Tokenizer
+  super().__init__(name); ort=load_onnxruntime(); from tokenizers import Tokenizer
   self.ort=ort; self.tok=Tokenizer.from_file(str(_tokenizer_file(self.base))); self.yes,self.no=answer_ids(self.tok); self.opts=_session_options(ort); onnx=self.base/"onnx"
   if name.startswith("qwen35"): self.family="qwen"
   elif name.startswith("gemma4"): self.family="gemma"
@@ -220,7 +226,7 @@ class SplitGraphAdapter(BaseAdapter):
 
 class SmolLM3Adapter(BaseAdapter):
  def __init__(self,name):
-  super().__init__(name); import onnxruntime as ort; from tokenizers import Tokenizer
+  super().__init__(name); ort=load_onnxruntime(); from tokenizers import Tokenizer
   self.ort=ort; self.tok=Tokenizer.from_file(str(self.base/"tokenizer.json")); self.yes,self.no=answer_ids(self.tok)
   graphs=sorted((self.base/"onnx").glob("model*.onnx"))
   if len(graphs)!=1: raise RuntimeError(f"expected one SmolLM3 ONNX model, found {len(graphs)}")

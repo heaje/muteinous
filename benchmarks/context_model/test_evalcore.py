@@ -104,6 +104,9 @@ class PromptContractTests(unittest.TestCase):
         class FakeOrt:
             registrations = []
             @staticmethod
+            def disable_telemetry_events():
+                pass
+            @staticmethod
             def register_execution_provider_library(name, path):
                 FakeOrt.registrations.append((name, path))
             @staticmethod
