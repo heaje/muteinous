@@ -60,7 +60,7 @@ def preview_origin(value: str) -> str:
     if not match or not 1 <= int(match.group(2)) <= 65535:
         raise argparse.ArgumentTypeError(
             "expected an exact http://localhost:PORT, http://127.0.0.1:PORT, "
-            "or http://NAME.localhost:PORT origin"
+            "or http://openchamber-preview.localhost:PORT origin"
         )
     return value
 

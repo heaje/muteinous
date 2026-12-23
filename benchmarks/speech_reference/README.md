@@ -208,7 +208,7 @@ no production code is changed. Its fixed parameters are:
 
 - `--head-ms 80 --tail-ms 80`, required; any other margin is refused before
   output is written. These are production `AudioSettings` defaults, not
-  recommendations; #124 owns margin policy.
+  recommendations; #124 owned margin policy until its research ended on 2026-12-22.
 - `before` and `after` of 80 ms, `fade` of 8 ms, `curve` `cosine`, and 4096-frame
   (`BLOCK_FRAMES`) blocks, with one target per cut.
 
@@ -406,7 +406,7 @@ using that run's hypotheses and output directory. Summarize:
 Summaries report rates by target and clip-duration bucket with explicit denominators, uncertainty counts and small-denominator flags. Clean-cut uses completed judgments with both answers known; residue and damage use their own known-answer denominators. Empty denominators are null. Optional boundary counts are supplementary only; no private words, IDs, timings or paths are published. Listening measures cut usability, not boundary accuracy.
 `markers.paired_selection_conditions_sample` is `true`, `false`, or `null`; `null` means unknown rather than false, and pilot values come from recorded, unverified provenance. See the [usage guide](interface-usage.md#existing-harness-interoperability).
 `--head-ms` and `--tail-ms` are plain parameters, defaulting to zero; they are
-not margin recommendations. Issue #124 owns margin policy.
+not margin recommendations. Issue #124 owned margin policy until its research ended on 2026-12-22.
 
 ## Limits and status
 

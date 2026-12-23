@@ -75,7 +75,7 @@ were frozen 2026-12-17, and the 2026-12-19 single-arm amendment takes effect on 
 [PR #195](https://github.com/heaje/muteinous/pull/195). The research-only
 `--cut-renderer production-censor-blocks` option is not a production adapter. This
 document authorizes no production adapter, adoption, margin policy, or publication.
-#120 closed not planned 2026-12-19 (NeMo INT8 not adopted, see [record](speech-boundary-research-2026-12.md)); #124 owns cut margins and caps.
+#120 closed not planned 2026-12-19 (NeMo INT8 not adopted, see [record](speech-boundary-research-2026-12.md)); #124 owned cut margins and caps until its research ended on 2026-12-22.
 
 ## Amendment (2026-12-18): separate assisted diagnostic mode
 
