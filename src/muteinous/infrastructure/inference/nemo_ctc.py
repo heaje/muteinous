@@ -58,12 +58,14 @@ def _mel_filterbank() -> np.ndarray:
         logarithmic = (
             mel_break + np.log(np.maximum(hz, min_log_hz) / min_log_hz) / log_step
         )
-        return np.where(hz < min_log_hz, linear, logarithmic)
+        result: np.ndarray = np.where(hz < min_log_hz, linear, logarithmic)
+        return result
 
     def mel_to_hz(mel: np.ndarray) -> np.ndarray:
         linear = mel * min_log_hz / mel_break
         logarithmic = min_log_hz * np.exp(log_step * (mel - mel_break))
-        return np.where(mel < mel_break, linear, logarithmic)
+        result: np.ndarray = np.where(mel < mel_break, linear, logarithmic)
+        return result
 
     points = mel_to_hz(
         np.linspace(
@@ -77,7 +79,8 @@ def _mel_filterbank() -> np.ndarray:
     upper = ramps[2:] / widths[1:, None]
     weights = np.maximum(0.0, np.minimum(lower, upper))
     weights *= (2.0 / (points[2:] - points[:-2]))[:, None]
-    return weights.astype(np.float32)
+    result: np.ndarray = weights.astype(np.float32)
+    return result
 
 
 _MEL = _mel_filterbank()
