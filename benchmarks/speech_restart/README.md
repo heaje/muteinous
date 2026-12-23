@@ -34,3 +34,13 @@ Outputs go to the private disposable #159 root outside the repository.
 Equality only establishes equality of the persisted result and this independent
 run. It does not establish recognition accuracy, timing accuracy, atomic source
 snapshot behavior, or power-loss durability. See [retained evidence](../../docs/verification-evidence.md#issue-159).
+
+## Manual tests
+
+The harness's pytest tests live beside the tool in
+`test_speech_restart_harness.py`. Neither `task test` nor any CI job collects
+them; run them manually from the repository root:
+
+```powershell
+.venv\Scripts\python.exe -m pytest benchmarks\speech_restart\test_speech_restart_harness.py
+```

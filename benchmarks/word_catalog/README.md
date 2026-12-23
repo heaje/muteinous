@@ -6,6 +6,12 @@ and regression tests required by WC-D20. It is research-only; application code
 must not import this package. Production matching and region settings belong to
 #95 and #167 respectively.
 
+CI exception: `tests/unit/test_word_catalog_research_contract.py` keeps these
+focused tests in the required `task test` run, because they check the shipped
+word list while the app has no matcher yet (#95). The tests move into `tests/`
+to exercise the real matcher when #95 builds it. Other `benchmarks/` tests are
+not run by CI.
+
 Run the focused catalog tests with:
 
 ```text
