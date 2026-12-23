@@ -1,6 +1,6 @@
 # Language-heuristic measurement protocol — Issue #153
 
-**Status: proposed. The thresholds and choices under [Maintainer decisions](#maintainer-decisions) are not yet decided, nothing has been measured, and this document authorizes no access to any installation or private data.** [#153](https://github.com/heaje/muteinous/issues/153) stays open.
+**Status: not run. This document authorizes no access to any installation or private data, and [#153](https://github.com/heaje/muteinous/issues/153) stays open.** The maintainer's choices of 2026-12-23 are [recorded below](#maintainer-decisions-2026-12-23).
 
 ## Question
 
@@ -10,23 +10,29 @@ Background: [D54](architecture/decisions-language.md#d54--establish-content-lang
 
 ## Signals
 
-| Signal | Measured | Reason |
-| --- | --- | --- |
-| Locale pair with region allowlist | Yes | Reads the scanned relative path. |
-| Bare language-code directory | Yes | Same. |
-| Language-name token | Yes | Same. |
-| Conflicting path signals (`UNKNOWN` / `CONFLICT`) | Yes | Same. |
-| Source-text script signal | No | No scan or plugin supplies source text, so it has no real input. |
-| Tag classification, including the three-letter catch-all | No | No plugin supplies hints or portions. Path heuristics never reach the catch-all. |
+All of these are in scope. Two cannot be measured until something supplies their input.
 
-Unmeasured signals stay qualified on synthetic fixtures only, and the report says so. Heuristics never produce `MIXED`.
+| Signal | Input today | State |
+| --- | --- | --- |
+| Locale pair with region allowlist | Scanned relative path | Measurable |
+| Bare language-code directory | Scanned relative path | Measurable |
+| Language-name token | Scanned relative path | Measurable |
+| Conflicting path signals (`UNKNOWN` / `CONFLICT`) | Scanned relative path | Measurable |
+| Source-text script signal | None: no reader or plugin supplies source text | Needs extraction, not built |
+| Language tags, including the three-letter catch-all | None: no reader or plugin supplies hints or portions | Needs extraction, not built |
+
+The AST reader accepts only a fixed header with no text or language field. The WAV reader skips every chunk except `fmt ` and `data`. A WAV file can hold language tags or text in other chunks (`LIST`/`INFO` `ILNG`, `adtl`, `bext`, `iXML`); whether real installations use them is unknown. Path heuristics never reach the three-letter catch-all and never produce `MIXED`.
+
+Each run counts, per installation, the WAV files carrying each of those chunks (counts only, contents not retained), to show whether tag extraction would have any input.
+
+Extraction is separate work and is not part of #153's protocol change. Before text or tags are measured, a reviewed amendment to this document defines their strata (including any `MIXED` verdicts) and how labels apply, within the same per-installation clip limit. Whether the path baseline runs before extraction exists is not yet decided.
 
 ## Installations and sampling
 
-- The maintainer names the installations in the separate authorization. Proposed: at least three, at least two of them with non-English voice audio installed, and at least one English-only install. Titles stay private; the report calls them A, B, C.
+- The maintainer names the installations in the separate run authorization. Suggested mix: at least three, at least two of them with non-English voice audio installed, and at least one English-only install. Titles stay private; the report calls them A, B, C.
 - Only occurrences the current scanner produces are covered (the WAV and AST formats). Files it cannot read are counted, not sampled. The scan root is the folder the application would select, because heuristics see only paths relative to it.
 - Each installation is scanned read-only with no hints. Every occurrence is assessed, and exact counts are taken by verdict, basis and matched rule.
-- Listening samples are drawn uniformly at random, with a recorded seed, from each verdict stratum of each installation. A stratum smaller than its sample size is taken whole.
+- At most 170 clips are labelled per installation, drawn uniformly at random, with a recorded seed, from each verdict stratum. A stratum smaller than its sample size is taken whole.
 
 | Stratum | Clips per installation |
 | --- | --- |
@@ -35,7 +41,7 @@ Unmeasured signals stay qualified on synthetic fixtures only, and the report say
 | `UNKNOWN` / `NONE` | 60 |
 | `UNKNOWN` / `CONFLICT` | 20 |
 
-That is at most 170 clips per installation, roughly 15–20 minutes of listening for short voice lines (an estimate, not measured). No clips are added or replaced after labelling starts.
+For short voice lines this is roughly 15–20 minutes of listening per installation (an estimate, not measured). No clips are added or replaced after labelling starts.
 
 ## Ground truth
 
@@ -53,7 +59,7 @@ There is no transcription and no second labeller. These are one person's judgmen
 
 ## Metrics
 
-Per installation, for each stratum `s`: `N_s` is its occurrence count; `n_s` is the sampled clips excluding `unsure`; `e_s` is those labelled `english` or `mixed`; `f_s` is those labelled `not-english` or `mixed`. Estimated occurrences containing English are `E_s = N_s × e_s / n_s`, and containing non-English are `F_s = N_s × f_s / n_s`. A stratum with no occurrences contributes zero; one whose sampled clips are all `unsure` leaves every metric that uses it inconclusive.
+Per installation, for each stratum `s`: `N_s` is its occurrence count; `n_s` is the sampled clips excluding `unsure`; `e_s` is those labelled `english` or `mixed`; `f_s` is those labelled `not-english` or `mixed`. Estimated occurrences containing English are `E_s = N_s × e_s / n_s`, and containing non-English are `F_s = N_s × f_s / n_s`. A stratum with no occurrences contributes zero; one whose sampled clips are all `unsure` leaves every metric that uses it not measured.
 
 | ID | Metric | Numerator | Denominator |
 | --- | --- | --- | --- |
@@ -64,48 +70,46 @@ Per installation, for each stratum `s`: `N_s` is its occurrence count; `n_s` is 
 
 M4 is also split into the part classified `ENGLISH` and the part classified `UNKNOWN`. The `UNKNOWN` part is the issue's false unknowns. Label counts are reported for every stratum, so English left `UNKNOWN` (filtered, but unverified) is visible too. `mixed` counts in both directions: skipping it loses English, and calling it verified English is wrong.
 
-Each metric is reported with its raw sample counts, including `unsure` clips. A zero denominator is "not measured", not zero. Errors are also counted by matched rule. Installations are not pooled for pass or fail, because one large installation would hide the others.
+## Reporting, with no pass mark
 
-## Proposed thresholds
+The first run is a baseline. It has no thresholds and no pass or fail. The maintainer's note of 2026-12-23: "Let's evaluate what the current performance is like before coming up with arbitrary values".
 
-| Metric | Proposed rule, per installation |
-| --- | --- |
-| M1 | At most 1% |
-| M3 | At most 2% |
-| M2, M4 | Reported only |
+- Each metric is reported per installation with its raw sample counts, including `unsure` clips. A zero denominator is "not measured", not zero. Errors are also counted by matched rule.
+- M1 and M3 are also computed with every `unsure` clip included and counted against the heuristic: as English in the skipped stratum and as `not-english` in every other stratum.
+- Installations are not pooled, because one large installation would hide the others. If fewer than two have skipped occurrences, the report says the skip path was barely observed.
+- The samples are small. No English clip among 60 sampled skips is still compatible, at 95% confidence, with up to about 5% of skips being English even if draws were independent, and files in one folder are correlated. A small wrongly-read folder can be missed.
 
-The result is `pass`, `fail` or `inconclusive`. M1 and M3 are computed on the point estimate, then again with every `unsure` clip included and counted against the heuristic: as English in the skipped stratum and as `not-english` in every other stratum. If the two computations disagree on pass or fail, the metric is `inconclusive`. The skip path is inconclusive overall unless at least two installations have skipped occurrences.
-
-These samples screen for gross errors; they do not prove a rate. No English clip among 60 sampled skips is still compatible, at 95% confidence, with up to about 5% of skips being English even if draws were independent, and files in one folder are correlated. A small wrongly-read folder can be missed.
+Thresholds are decided after the maintainer sees the baseline, and recorded in a reviewed change. Testing the heuristics against them needs a fresh sample, since the baseline figures informed the choice.
 
 ## Private data
 
 - Installations are read-only. No downloads, network use or speech models are needed.
-- Paths, file and folder names, titles, audio, hashes, the clip-to-path map and per-clip labels stay in a private directory outside the repository and the installations. Delete the copied clips once the report is accepted.
-- The repository receives only counts, rates and matched-rule totals per anonymous installation, after the maintainer approves the exact figures and wording. No per-token counts, which would reveal which languages a game ships.
+- Paths, file and folder names, titles, audio, chunk contents, hashes, the clip-to-path map and per-clip labels stay in a private directory outside the repository and the installations. Delete the copied clips once the report is accepted.
+- The repository receives only counts and rates per anonymous installation, after the maintainer approves the exact figures and wording. No per-token counts, which would reveal which languages a game ships.
 
 ## Before any measurement
 
-1. The maintainer decides the items below, and the decisions are recorded here in a reviewed change.
-2. A small measurement harness is written with synthetic tests and reviewed in its own PR. It reuses the existing scan and `assess_language`, attributes each verdict to a matched rule, stops if that attribution disagrees with the verdict, samples, presents clips blind and writes aggregates. [`scripts/validate_installation.py`](../scripts/validate_installation.py) does not do this today.
-3. The maintainer separately authorizes the run and names the installations.
-4. The protocol revision, code revision, rules signature and seed are recorded before labelling.
+1. A small measurement harness is written with synthetic tests and reviewed in its own PR. It reuses the existing scan and `assess_language`, attributes each verdict to a matched rule, stops if that attribution disagrees with the verdict, counts WAV chunks, samples, presents clips blind and writes aggregates. [`scripts/validate_installation.py`](../scripts/validate_installation.py) does not do this today.
+2. The maintainer separately authorizes the run and names the installations.
+3. The protocol revision, code revision, rules signature and seed are recorded before labelling.
 
 ## From results to changes
 
 The results and their limits are reported in a new document in the repository. A measurement never changes behavior by itself.
 
-- **Pass:** the report may say the path signals met these thresholds on the sampled installations, and nothing wider. Whether that closes #153 is the maintainer's call.
-- **Fail:** a separate reviewed PR proposes a fix, for example narrowing or removing a token or rule, or no longer skipping speech analysis on a heuristic-only verdict. It must stay generic ([D132](architecture/decisions-discovery.md#d132--prohibit-maintained-game-specific-knowledge-in-the-codebase)), add synthetic tests, change the rules signature when rules change, update the [guide](language-assessment.md), and record a decision amendment if it changes a decided behavior.
-- **After a change:** the measured samples are now development evidence. Confirming the fix needs a fresh sample, preferably from installations not used before.
+- If a change is wanted, a separate reviewed PR proposes it, for example narrowing or removing a token or rule, or no longer skipping speech analysis on a heuristic-only verdict. It must stay generic ([D132](architecture/decisions-discovery.md#d132--prohibit-maintained-game-specific-knowledge-in-the-codebase)), add synthetic tests, change the rules signature when rules change, update the [guide](language-assessment.md), and record a decision amendment if it changes a decided behavior.
+- After a change, the measured samples are development evidence. Confirming the fix needs a fresh sample, preferably from installations not used before.
+- Whether the results close #153 is the maintainer's call.
 
 Unsupported-language behavior of speech recognition itself belongs to [#201](https://github.com/heaje/muteinous/issues/201), not this protocol.
 
-## Maintainer decisions
+## Maintainer decisions (2026-12-23)
 
-| Decision | Recommendation |
+| Choice | Decision |
 | --- | --- |
-| Measure path signals only, leaving the script signal and tags unqualified | Yes. Measuring them needs text or metadata extraction that does not exist. |
-| Thresholds | M1 at most 1%, M3 at most 2%, M2 and M4 report only. |
-| Sample size and installations | The table above, on at least three installations. |
-| Publication | Aggregates per anonymous installation, approved before commit. |
+| Signals | Measure path and name signals, the source-text script signal and language tags. |
+| Pass mark | None for now. Run a baseline first and decide thresholds from the results. |
+| Sample | Up to 170 clips per installation. |
+| Publication | Only counts and rates. |
+
+Not decided: whether the path baseline runs before text and tag extraction exists, the installations, and authorization to run.

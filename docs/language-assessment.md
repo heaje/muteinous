@@ -124,4 +124,4 @@ None of this extension is implemented or approved here; this records intended di
 
 Heuristic thresholds and tables are unqualified on real data; no plugin produces evidence; the rules signature is not persisted and speech results keep the verdict from their own run until speech runs again (#100); and locale pairs such as `it_IT` / `no_NO` with ambiguous base codes fall back to unknown. Canonical-encoding choices (frame-plus-rate audio coordinates, region/tag tables, and script threshold) are implementation-level and await maintainer review.
 
-The proposed measurement plan for real installations is the [language-heuristic measurement protocol](language-qualification-protocol.md) ([#153](https://github.com/heaje/muteinous/issues/153)); no measurement has been run or authorized.
+The measurement plan for real installations is the [language-heuristic measurement protocol](language-qualification-protocol.md) ([#153](https://github.com/heaje/muteinous/issues/153)); no measurement has been run or authorized.
