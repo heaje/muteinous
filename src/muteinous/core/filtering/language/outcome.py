@@ -452,7 +452,16 @@ def assess_language(
     portions: Mapping[str, tuple[LanguagePortion, ...]] | None = None,
     source_texts: Mapping[str, str] | None = None,
 ) -> LanguageAssessment:
-    """Assess scan occurrences. Text is native source text only; no transcript input exists."""
+    """Assess scan occurrences. Text is native source text only; no transcript input exists.
+
+    An omitted hint or portion mapping uses the evidence stored in the scan.
+    """
+    if asset_hints is None:
+        asset_hints = scan.asset_language_hints
+    if segment_hints is None:
+        segment_hints = scan.segment_language_hints
+    if portions is None:
+        portions = scan.language_portions
     outcomes: list[SegmentLanguageOutcome] = []
     for segment in scan.segments:
         sid = segment.id

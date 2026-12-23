@@ -1,12 +1,17 @@
 """Compact source-bound scan results; no audio or analysis cache."""
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
+from typing import TYPE_CHECKING
 
 from muteinous.core.audio.pcm import PCMFormat
 from muteinous.models.segment import Segment
 from muteinous.models.source import AssetFingerprints, SegmentAssets, SourceAssetId
+
+if TYPE_CHECKING:
+    # The language package assesses ScanResult, so a runtime import would cycle.
+    from muteinous.core.filtering.language.evidence import LanguagePortion
 
 
 class ScanFailureKind(StrEnum):
@@ -40,6 +45,9 @@ class ScanResult:
     Only fully read, worker-verified occurrences appear in these mappings.
     Matching identities do not establish freshness on later use. The source
     context is separate from the compatible occurrence namespace.
+
+    The optional language evidence (D64) refers to the sources identified by
+    this result's fingerprints and dependencies; it is not valid for others.
     """
 
     content_id: str
@@ -50,6 +58,11 @@ class ScanResult:
     fingerprints: AssetFingerprints
     failures: Mapping[SourceAssetId, ScanFailure]
     enumeration_failures: Mapping[str, ScanFailure]
+    asset_language_hints: Mapping[SourceAssetId, str] = field(default_factory=dict)
+    segment_language_hints: Mapping[str, str] = field(default_factory=dict)
+    language_portions: Mapping[str, tuple[LanguagePortion, ...]] = field(
+        default_factory=dict
+    )
 
     @property
     def complete(self) -> bool:

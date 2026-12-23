@@ -10,7 +10,7 @@
 
 | Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
 | --- | --- | --- | --- | --- |
-| D51 | Initial / as applicable | In progress | [#96](https://github.com/heaje/muteinous/issues/96) / [PR #148](https://github.com/heaje/muteinous/pull/148) | Assessment distinguishes English from unsupported and marks known unsupported occurrences skipped; assessment-level eligibility only, with no filtering pipeline integration. See the [guide](../language-assessment.md). |
+| D51 | Initial / as applicable | In progress | [#96](https://github.com/heaje/muteinous/issues/96) / [PR #148](https://github.com/heaje/muteinous/pull/148) | Assessment distinguishes English from unsupported and marks known unsupported occurrences skipped; the speech job also skips them ([#179](https://github.com/heaje/muteinous/issues/179)), with no edit or Apply integration. See the [guide](../language-assessment.md). |
 
 ## D52
 
@@ -18,7 +18,7 @@
 
 | Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
 | --- | --- | --- | --- | --- |
-| D52 | Initial / as applicable | In progress | [#96](https://github.com/heaje/muteinous/issues/96) / [PR #148](https://github.com/heaje/muteinous/pull/148) | Unknown-language occurrences are assessed as attempted with unverified coverage and are never reported as verified English; synthetic tests only ([tests](../../tests/unit/core/filtering/language/test_language_assessment.py)). |
+| D52 | Initial / as applicable | In progress | [#96](https://github.com/heaje/muteinous/issues/96) / [PR #148](https://github.com/heaje/muteinous/pull/148) | Unknown-language occurrences are assessed as attempted with unverified coverage and are never reported as verified English; the speech job analyzes and records them as unverified ([#179](https://github.com/heaje/muteinous/issues/179)). Synthetic tests only ([assessment](../../tests/unit/core/filtering/language/test_language_assessment.py), [speech job](../../tests/integration/plugins/video_games/scanning/test_language_speech.py)). |
 
 ## D53
 
@@ -114,7 +114,7 @@
 
 | Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
 | --- | --- | --- | --- | --- |
-| D64 | Initial / as applicable | In progress | [#96](https://github.com/heaje/muteinous/issues/96) / [PR #148](https://github.com/heaje/muteinous/pull/148) | Evidence is accepted as plain asset- and segment-scoped mappings, with `LanguagePortion` as the single value type for portions; it is not persisted in scan metadata. Hint precedence, the portion value type and tag classification are recorded in the [2026-12-10 amendment](decisions-amendments-december.md#amendment-2026-12-10-language-evidence-precedence-and-tag-classification-96). |
+| D64 | Initial / as applicable | In progress | [#96](https://github.com/heaje/muteinous/issues/96) / [PR #148](https://github.com/heaje/muteinous/pull/148) | Evidence is accepted as plain asset- and segment-scoped mappings, with `LanguagePortion` as the single value type for portions, persisted in scan metadata and retained only for unchanged source fingerprints ([#179](https://github.com/heaje/muteinous/issues/179), [tests](../../tests/integration/plugins/video_games/scanning/test_language_speech.py)). Hint precedence, the portion value type and tag classification are recorded in the [2026-12-10 amendment](decisions-amendments-december.md#amendment-2026-12-10-language-evidence-precedence-and-tag-classification-96). |
 
 ## D65
 
