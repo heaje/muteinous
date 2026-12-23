@@ -159,7 +159,7 @@ Private audio, transcripts, and per-line marks stay local. Publishing any aggreg
 
 ## Result: fresh-pool bounded-cut round (2026-12-22)
 
-**Status:** Descriptive aggregate counts only. This is not a qualification, and no production, default, margin, model, or aligner change is decided or authorized. The maintainer approved publishing these counts on 2026-12-22; this docs change is the reviewed publication that the design section requires.
+**Status:** Descriptive aggregate counts only. This is not a qualification, and no production, default, margin, model, or aligner change is decided or authorized. The maintainer approved publishing these counts on 2026-12-22; the design section also requires a reviewed docs change, so this takes effect on reviewed merge.
 
 **Scope:** ASR mode only, under the [reduced-listening-load amendment](#amendment-2026-12-22-reduced-listening-load). 50 targets, each heard with all three arms: A production 80/80, B neighbor-bounded-tail, and C neighbor-bounded-head-tail; 150 judgments. One judge (the maintainer) with the target word visible. Reference-aligned mode was not judged.
 
@@ -181,6 +181,6 @@ A target with residue at both ends counts in both residue rows.
 - In C, the start margin was shortened below 80 ms for 24 targets, and only 13 of those were residue-free.
 - When two arms produced identical audio for a target, the answers differed in 4 of 23 such pairs, so differences of a few targets between arms are not meaningful.
 
-**Limits:** One judge, target word visible. 50 targets, screened by the same recognizer used in ASR mode and concentrated in two installed-game roots; installed-game material only. No timing accuracy was assessed. The pilot and margin-development inventories were lost, so their overlap with this sample is unmeasured. Descriptive only: not a qualification, with no thresholds or significance tests.
+**Limits:** One judge, target word visible. 50 targets, drawn mostly from clips screened by the same recognizer used in ASR mode and concentrated in two installed-game roots; installed-game material only. No timing accuracy was assessed. The pilot and margin-development inventories were lost, so their overlap with this sample is unmeasured. ASR hypotheses used sherpa-onnx 2.0.4 (the earlier #104 provisional run recorded 2.0.3); all three arms share the same hypotheses. Descriptive only: not a qualification, with no thresholds or significance tests.
 
 **Maintainer conclusion** (the maintainer's judgment, not a study result): no further listening rounds of this kind are planned, and current quality is considered good enough. Reading the counts: the tail rule was favorable or neutral in this round; the start rule as designed did not help. Any production change, including adopting the tail rule, would be a separate explicit decision, and that decision has not been made.
