@@ -7,7 +7,7 @@ Last checked against the code: 2026-12-23. No Windows application or installer h
 - Muteinous has no accounts, advertising, analytics, crash reporting or update check of its own.
 - Its own code makes one kind of internet connection: downloading a speech model, and only when that download has been explicitly approved.
 - Its own code does not upload game files, audio, transcripts, word lists or settings.
-- It uses Microsoft's ONNX Runtime, which contains Windows telemetry that Muteinous does not currently turn off. See [ONNX Runtime telemetry](#onnx-runtime-telemetry-on-windows).
+- It uses Microsoft's ONNX Runtime, which contains Windows telemetry. Muteinous turns it off. See [ONNX Runtime telemetry](#onnx-runtime-telemetry-on-windows).
 
 ## Model downloads
 
@@ -19,9 +19,9 @@ Downloaded files are checked against pinned SHA-256 digests and then reused offl
 
 ## ONNX Runtime telemetry on Windows
 
-Speech analysis uses two copies of Microsoft's ONNX Runtime: the `onnxruntime` package (1.32.0) and the copy inside `sherpa-onnx-core` (ONNX Runtime 1.28.2). Both contain a Windows event tracing (ETW) telemetry provider, and Muteinous does not call the interface that turns it off. Windows can collect these events and send them to Microsoft, depending on your Windows diagnostic data settings (**Settings > Privacy & security > Diagnostics & feedback**). Microsoft handles that data under the [Microsoft Privacy Statement](https://go.microsoft.com/fwlink/?LinkID=824704); see also ONNX Runtime's [privacy notice](https://github.com/microsoft/onnxruntime/blob/v1.32.0/docs/Privacy.md).
+Speech analysis uses two copies of Microsoft's ONNX Runtime: the `onnxruntime` package (1.32.0) and the copy inside `sherpa-onnx-core` (ONNX Runtime 1.28.2). Both contain a Windows event tracing (ETW) telemetry provider. Muteinous turns it off: it sets an internal ONNX Runtime test setting (`ORT_RUNNING_UNIT_TESTS=1`) that stops the `onnxruntime` package from registering its provider, and calls the runtime's disable function on both copies. In a local trace on one Windows PC, speech analysis emitted no telemetry events. A diagnostic trace session that starts or changes while Muteinous is running can turn telemetry back on for the `sherpa-onnx-core` copy until Muteinous next loads a speech model. Windows can collect any events that are emitted and send them to Microsoft, depending on your Windows diagnostic data settings (**Settings > Privacy & security > Diagnostics & feedback**). Microsoft handles that data under the [Microsoft Privacy Statement](https://go.microsoft.com/fwlink/?LinkID=824704); see also ONNX Runtime's [privacy notice](https://github.com/microsoft/onnxruntime/blob/v1.32.0/docs/Privacy.md).
 
-This comes from inspecting the pinned Windows x64 binaries without running them: they contain the Windows telemetry provider and show no networking library or collector address. Network traffic and event contents were not captured. Other platforms were not inspected.
+This comes from inspecting the pinned Windows x64 binaries and from local event traces on one Windows PC on 2026-12-23. The binaries contain the Windows telemetry provider and show no networking library or collector address. Network traffic was not captured. The test setting is internal to ONNX Runtime and a new version could silently ignore it, so it has to be re-checked at each upgrade. Muteinous also sets `ORT_DISABLE_TELEMETRY=1`, which ONNX Runtime documents for its other telemetry system; the inspected Windows binaries do not read it. The linked notice also says official releases send telemetry over HTTPS through that other system; the inspected Windows x64 binaries showed no sign of this. The notice says Linux and macOS builds do send it that way, and documents `ORT_DISABLE_TELEMETRY=1` as a way to turn it off. Other platforms were not inspected.
 
 ## Data kept on your computer
 

@@ -29,7 +29,7 @@ The project currently has one maintainer, [@heaje](https://github.com/heaje), th
 
 ## Privacy
 
-Muteinous's [privacy statement](privacy.md) describes what is sent over a network: model downloads you approve, and Windows telemetry from Microsoft's ONNX Runtime, which Muteinous does not currently turn off. It links the privacy policies of the services and components involved.
+Muteinous's [privacy statement](privacy.md) describes what is sent over a network (model downloads you approve) and how Muteinous turns off the Windows telemetry in Microsoft's ONNX Runtime. It links the privacy policies of the services and components involved.
 
 ## Reporting a problem
 
