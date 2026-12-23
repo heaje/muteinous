@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import Any
 
 import numpy as np
-import sherpa_onnx  # type: ignore[import-untyped]
 
 from muteinous.core.speech.stages import (
     AnalysisCancelled,
@@ -17,6 +16,7 @@ from muteinous.core.speech.stages import (
 
 from .identities import parakeet_identity
 from .models import ResolvedModel
+from .runtime import load_sherpa_onnx
 
 
 class ParakeetRecognizer:
@@ -25,6 +25,7 @@ class ParakeetRecognizer:
     def __init__(
         self, resolved: ResolvedModel, *, threads: int, recognizer_factory: Any = None
     ) -> None:
+        sherpa_onnx = load_sherpa_onnx()
         paths = {path.name: path for path in resolved.files}
         factory = recognizer_factory or sherpa_onnx.OfflineRecognizer.from_transducer
         self.recognizer = factory(

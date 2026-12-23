@@ -20,6 +20,7 @@ from muteinous.models.speech import WordTiming
 
 from .identities import wav2vec2_identity
 from .models import ResolvedModel
+from .runtime import load_onnxruntime
 
 
 class PlacementError(RuntimeError):
@@ -176,7 +177,7 @@ class Wav2Vec2Aligner:
     def __init__(
         self, resolved: ResolvedModel, *, threads: int, session_factory: Any = None
     ) -> None:
-        import onnxruntime as ort  # type: ignore[import-untyped]
+        ort = load_onnxruntime()
 
         model_path = next(path for path in resolved.files if path.name == "model.onnx")
         vocab_path = next(path for path in resolved.files if path.name == "vocab.json")

@@ -25,6 +25,23 @@ Digests were independently verified on 2026-11-30 against the Hugging Face tree 
 
 Active models resolve offline. Inventory and sizes are checked each time; content hashing is performed once per model/revision per `ModelStore` instance and successful hash verification is cached. Call `invalidate_verification` after a possible same-size local mutation to force rehashing. Missing, inactive, corrupt or otherwise unverifiable models produce the typed `SetupBlocker` at required-model resolution rather than an implicit model switch.
 
+## ONNX Runtime telemetry
+
+Muteinous sets `ORT_DISABLE_TELEMETRY=1` for upstream 1DS builds and `ORT_RUNNING_UNIT_TESTS=1`, an internal upstream test setting chosen by the maintainer to prevent the ONNX Runtime 1.32.0 Windows provider from registering. A later version could silently ignore it, so the application also calls `disable_telemetry_events()` after every ONNX Runtime load. On Windows it calls sherpa's own C API with a NULL environment before any environment exists. The accepted Windows copies use legacy TraceLogging ETW, not 1DS.
+
+Static inspection and local ETW traces on 2026-12-23 (using `logman`/`tracerpt` as a Performance Log Users member, with zero audio input and cached pinned models) observed:
+
+| Runtime copy | Default | `ORT_DISABLE_TELEMETRY=1` | Disable call only | `ORT_RUNNING_UNIT_TESTS=1` |
+| --- | ---: | ---: | ---: | ---: |
+| `onnxruntime` 1.32.0 | 15 | 15 | 4 | 0 |
+| ONNX Runtime 1.28.2 in `sherpa-onnx-core` 2.0.4 | 61 | 61 | 0 before any environment; 4 after | 61 (no effect) |
+
+The four events that would return if 1.32.0 stopped honoring the internal setting are ProcessInfo, DriverInfo, RegisterEpLibraryStart and RegisterEpLibraryEnd. Their observed fields included runtime version, CPU model, processor count, total memory, debugger-attached flag, execution-provider name, and GPU driver names and versions; no file paths, model data or audio-derived data appeared. With the current application settings, plan + build + one recognize and one align on one second of silence emitted zero events, including none from sherpa.
+
+A later trace session can re-enable telemetry only in the sherpa copy, until its next loader call; the earlier observation that it re-enabled both copies used the disable call alone. Loader calls occur during identity and recognizer/aligner session creation, not per inference. These are ETW events; Windows upload behavior depends on diagnostic-data settings (upstream statement, not verified), and no network observation was made. Non-Windows behavior is based on upstream documentation only. The 1.32.0 wheel's [Privacy.md](https://github.com/microsoft/onnxruntime/blob/v1.32.0/docs/Privacy.md) says official releases use the 1DS SDK, but the installed Windows binary contains no 1DS code; see also [v1.28.2 Privacy.md](https://github.com/microsoft/onnxruntime/blob/v1.28.2/docs/Privacy.md).
+
+Re-check at each ONNX Runtime or sherpa-onnx upgrade, including any lock change. For the locked ONNX Runtime 1.32.0 and sherpa-onnx-core 2.0.4, tracing was verified only on Windows. As a Performance Log Users member or administrator, run `logman start <name> -p "{3a26b1ff-7484-7484-7484-15261f42614d}" 0xffffffffffffffff 0xff -o <file>.etl -ets`, run speech analysis once on a short clip, then `logman stop <name> -ets` and `tracerpt <file>.etl -o <file>.xml -of XML`. Expect no events from this provider. Also run a control process importing `onnxruntime` without importing Muteinous and confirm it does show events, so an empty trace is not mistaken for a broken trace; re-check whether the backend is ETW or 1DS.
+
 ## Adding another recognizer engine
 
 A separately approved CPU recognizer engine provides two things:

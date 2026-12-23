@@ -5,10 +5,11 @@ from __future__ import annotations
 from muteinous.core.speech.stages import Identity
 
 from .manifest import ModelManifest
+from .runtime import load_onnxruntime, load_sherpa_onnx
 
 
 def parakeet_identity(manifest: ModelManifest) -> Identity:
-    import sherpa_onnx  # type: ignore[import-untyped]
+    sherpa_onnx = load_sherpa_onnx()
 
     return {
         "engine": "sherpa-onnx",
@@ -22,7 +23,7 @@ def parakeet_identity(manifest: ModelManifest) -> Identity:
 
 
 def wav2vec2_identity(manifest: ModelManifest) -> Identity:
-    import onnxruntime as ort  # type: ignore[import-untyped]
+    ort = load_onnxruntime()
 
     return {
         "engine": "onnxruntime",

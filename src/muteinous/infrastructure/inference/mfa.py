@@ -20,11 +20,12 @@ from muteinous.models.speech import WordTiming
 
 from .manifest import ModelManifest
 from .models import ResolvedModel
+from .runtime import load_sherpa_onnx
 from .symbol_policy import is_spoken_symbol
 
 
 def mfa_identity(manifest: ModelManifest) -> Identity:
-    import sherpa_onnx  # type: ignore[import-untyped]
+    sherpa_onnx = load_sherpa_onnx()
 
     return {
         "engine": "sherpa-onnx-mfa",
@@ -36,7 +37,7 @@ def mfa_identity(manifest: ModelManifest) -> Identity:
 
 
 def _new_aligner(directory: Path) -> Any:
-    import sherpa_onnx
+    sherpa_onnx = load_sherpa_onnx()
 
     config = sherpa_onnx.ForcedAlignerConfig()
     config.model_dir = str(directory)
