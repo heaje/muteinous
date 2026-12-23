@@ -1,6 +1,6 @@
 # Language-heuristic measurement protocol — Issue #153
 
-**Status: not run. This document authorizes no access to any installation or private data, and [#153](https://github.com/heaje/muteinous/issues/153) stays open.** The maintainer's choices of 2026-12-23 are [recorded below](#maintainer-decisions-2026-12-23).
+**Status: the count step has run; no clips have been labelled and no results are published. [#153](https://github.com/heaje/muteinous/issues/153) stays open.** This document does not itself authorize access to any installation or private data. The maintainer's choices of 2026-12-23 are [recorded below](#maintainer-decisions-2026-12-23).
 
 ## Question
 
@@ -29,7 +29,7 @@ The path and name baseline runs first, without waiting for extraction. Extractio
 
 ## Installations and sampling
 
-- The maintainer names the installations in the separate run authorization. Suggested mix: at least three, at least two of them with non-English voice audio installed, and at least one English-only install. Titles stay private; the report calls them A, B, C.
+- The maintainer names the installations, or asks the coordinator to pick a representative set, in the separate run authorization. Suggested mix: at least three, at least two of them with non-English voice audio installed, and at least one English-only install. Titles stay private; the report identifies installations only by letter.
 - Only occurrences the current scanner produces are covered (the WAV and AST formats). Files it cannot read are counted, not sampled. The scan root is the folder the application would select, because heuristics see only paths relative to it.
 - Each installation is scanned read-only with no hints. Every occurrence is assessed, and exact counts are taken by verdict, basis and matched rule.
 - At most 170 clips are labelled per installation, drawn uniformly at random, with a recorded seed, from each verdict stratum. A stratum smaller than its sample size is taken whole.
@@ -89,9 +89,17 @@ Thresholds are decided after the maintainer sees the baseline, and recorded in a
 
 ## Before any measurement
 
-1. A small measurement harness is written with synthetic tests and reviewed in its own PR. It reuses the existing scan and `assess_language`, attributes each verdict to a matched rule, stops if that attribution disagrees with the verdict, counts WAV chunks, samples, presents clips blind and writes aggregates. [`scripts/validate_installation.py`](../scripts/validate_installation.py) does not do this today.
-2. The maintainer separately authorizes the run and names the installations.
+Real data comes first (maintainer decision of 2026-12-23): the count step may run with a rough local script, with no synthetic tests and no reviewed PR beforehand. The script is cleaned up, tested and reviewed later only if it proves worth keeping.
+
+1. The maintainer separately authorizes the run and which installations it reads.
+2. The script reuses the existing scan and `assess_language`, attributes each verdict to a matched rule, stops if that attribution disagrees with the verdict, and counts WAV chunks. [`scripts/validate_installation.py`](../scripts/validate_installation.py) does not do this today.
 3. The protocol revision, code revision, rules signature and seed are recorded before labelling.
+
+Drawing the sample, presenting clips blind and computing the metrics are not built.
+
+### Count run of 2026-12-23
+
+With the maintainer's authorization, a rough script outside the repository read four installations picked by the coordinator, called A–D. Code revision `b3854391b1b0ac318c6f137284679d023cc0dd0b`, rules signature `9ebc18463065304ed9dc3ddbf04e760fde28f2204c9dfb32711866f2cb88f23f` (`path-language-v1`). It scanned read-only with no hints, assessed every scanned occurrence, counted verdicts, bases and matched rules, counted WAV chunks, and counted the files the scanner could not read. Files it could not read were not assessed, so the counts cover only what the scanner could read. No clips were sampled, played or labelled, and M1–M4 were not computed. The output stays private; publishing any figure needs the maintainer's approval.
 
 ## From results to changes
 
@@ -112,5 +120,7 @@ Unsupported-language behavior of speech recognition itself belongs to [#201](htt
 | Pass mark | None for now. Run a baseline first and decide thresholds from the results. |
 | Sample | Up to 170 clips per installation. |
 | Publication | Only counts and rates. |
+| Tooling | Run on real installations first with a rough script, with no synthetic tests or reviewed harness PR before the run. Clean it up and test it later only if it proves worth keeping. |
+| Count run | Authorized: read-only scanning of installed games, with the coordinator picking a representative set. |
 
-Not decided: the installations and authorization to run.
+Not decided: drawing and labelling the listening sample, and which figures, if any, to publish.
