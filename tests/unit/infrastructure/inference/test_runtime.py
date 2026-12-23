@@ -9,6 +9,7 @@ from types import ModuleType
 
 import pytest
 
+from muteinous.infrastructure.inference import runtime
 from muteinous.infrastructure.inference.runtime import load_onnxruntime
 
 
@@ -65,6 +66,26 @@ def test_only_runtime_module_imports_onnx_packages() -> None:
             ):
                 violations.append(str(path))
     assert not violations
+
+
+@pytest.mark.portable
+def test_sherpa_loader_reasserts_telemetry_disable_on_windows(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    module = ModuleType("sherpa_onnx")
+    module.__file__ = str(Path("fake-sherpa") / "__init__.py")
+    calls: list[Path] = []
+    monkeypatch.setitem(sys.modules, "sherpa_onnx", module)
+    monkeypatch.setattr(runtime, "_disable_sherpa_telemetry", calls.append)
+
+    assert runtime.load_sherpa_onnx() is module
+    assert runtime.load_sherpa_onnx() is module
+    expected = (
+        [Path(module.__file__).parent / "lib" / "onnxruntime.dll"] * 2
+        if sys.platform == "win32"
+        else []
+    )
+    assert calls == expected
 
 
 def test_real_sherpa_loader_disables_telemetry() -> None:
