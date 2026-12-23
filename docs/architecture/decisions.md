@@ -1089,7 +1089,7 @@ Coverage: [D173](decision-coverage-filtering.md#d173).
 
 Current v1 benign-set interpretation: [2026-12-17 clarification](decisions-amendments-december.md#amendment-2026-12-17-clarify-catalog-v1-benign-set-gate-and-tracking-status-92).
 
-Related amendments: [2026-12-11 word-catalog amendment](decisions-amendments-december.md#amendment-2026-12-11-project-owned-regional-word-catalog-and-qualification-92) · [2026-12-12 catalog policy amendment](decisions-amendments-december.md#amendment-2026-12-12-catalog-policy-and-staged-qualification-92) · [2026-12-15 bounded catalog status](decisions-amendments-december.md#amendment-2026-12-15-bounded-status-for-the-regional-word-catalog-92) · [2026-12-16 v1 scope (WC-D20)](decisions-amendments-december.md#amendment-2026-12-16-ship-catalog-v1-scope-wc-d20).
+Related amendments: [2026-12-11 word-catalog amendment](decisions-amendments-december.md#amendment-2026-12-11-project-owned-regional-word-catalog-and-qualification-92) · [2026-12-12 catalog policy amendment](decisions-amendments-december.md#amendment-2026-12-12-catalog-policy-and-staged-qualification-92) · [2026-12-15 bounded catalog status](decisions-amendments-december.md#amendment-2026-12-15-bounded-status-for-the-regional-word-catalog-92) · [2026-12-16 v1 scope (WC-D20)](decisions-amendments-december.md#amendment-2026-12-16-ship-catalog-v1-scope-wc-d20) · [2026-12-23 phrase-level censoring unit (#108)](decisions-amendments-december.md#amendment-2026-12-23-phrase-level-censoring-unit-108).
 
 ### [D174 — Language evidence and complete edit isolation](decisions-filtering.md#d174--language-evidence-and-complete-edit-isolation)
 
@@ -1101,7 +1101,7 @@ Related records: [12-10 language evidence precedence and tag classification (#96
 
 Coverage: [D175](decision-coverage-filtering.md#d175).
 
-Related records: [12-08 CPU-only](decisions-amendments-december.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu).
+Related records: [12-08 CPU-only](decisions-amendments-december.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu) · [2026-12-23 phrase-level censoring unit (#108)](decisions-amendments-december.md#amendment-2026-12-23-phrase-level-censoring-unit-108).
 
 ### [D176 — Required context model and narrow initial contextual review](decisions-filtering.md#d176--required-context-model-and-narrow-initial-contextual-review)
 
@@ -1115,7 +1115,7 @@ Coverage: [D177](decision-coverage-filtering.md#d177).
 
 Historical bounded-status record: [2026-12-15](decisions-amendments-december.md#amendment-2026-12-15-bounded-status-for-the-regional-word-catalog-92), superseded as specified by WC-D20.
 
-Related records: [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120) · [12-22 end of censorship boundary research (#124)](decisions-amendments-december.md#amendment-2026-12-22-end-of-censorship-boundary-research-124).
+Related records: [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120) · [12-22 end of censorship boundary research (#124)](decisions-amendments-december.md#amendment-2026-12-22-end-of-censorship-boundary-research-124) · [2026-12-23 phrase-level censoring unit (#108)](decisions-amendments-december.md#amendment-2026-12-23-phrase-level-censoring-unit-108).
 
 Related amendments: [2026-12-11 word-catalog amendment](decisions-amendments-december.md#amendment-2026-12-11-project-owned-regional-word-catalog-and-qualification-92) · [2026-12-12 catalog policy amendment](decisions-amendments-december.md#amendment-2026-12-12-catalog-policy-and-staged-qualification-92).
 
@@ -1206,3 +1206,5 @@ Related amendments: [2026-12-11 word-catalog amendment](decisions-amendments-dec
 #### [Amendment 2026-12-23: split of #160 ownership (#140, #209, #210)](decisions-amendments-december.md#amendment-2026-12-23-split-of-160-ownership-140-209-210)
 
 #### [Amendment 2026-12-23: wav2vec2 aligner artifact decision and FP32 label (#209)](decisions-amendments-december.md#amendment-2026-12-23-wav2vec2-aligner-artifact-decision-and-fp32-label-209)
+
+#### [Amendment 2026-12-23: phrase-level censoring unit (#108)](decisions-amendments-december.md#amendment-2026-12-23-phrase-level-censoring-unit-108)

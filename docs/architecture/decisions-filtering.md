@@ -13,6 +13,7 @@ Reference-based navigation, not a determination of amendment scope. Read the [fu
 - [Amendment 2026-12-07: Replacement aligner maintainer interview (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120)
 - [Amendment 2026-12-08: speech recognition and context judgment run on the CPU](decisions-amendments-december.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu)
 - [Amendment 2026-12-10: language evidence precedence and tag classification (#96)](decisions-amendments-december.md#amendment-2026-12-10-language-evidence-precedence-and-tag-classification-96)
+- [Amendment 2026-12-23: phrase-level censoring unit (#108)](decisions-amendments-december.md#amendment-2026-12-23-phrase-level-censoring-unit-108)
 
 - [2026-12-11 word-catalog amendment](decisions-amendments-december.md#amendment-2026-12-11-project-owned-regional-word-catalog-and-qualification-92)
 
@@ -33,6 +34,8 @@ Reference-based navigation, not a determination of amendment scope. Read the [fu
 ### D173 — Deterministic matching and contextual classification routing
 
 > **Later amendment:** [2026-12-11 word-catalog amendment](decisions-amendments-december.md#amendment-2026-12-11-project-owned-regional-word-catalog-and-qualification-92) refines this decision in its stated scope; original text below remains historical where superseded.
+>
+> **Later amendment:** the [2026-12-23 phrase-level censoring unit amendment (#108)](decisions-amendments-december.md#amendment-2026-12-23-phrase-level-censoring-unit-108) sets which words a listed phrase targets, how nested targets combine and how spellings match.
 
 **Agreed (M3-D02, M3-D03, M3-D07).** Adapt and harden predecessor whole-word, explicitly designated stem, phrase, explicit-variant and exclusion strategies; do not copy unsafe behavior unchanged. Require Unicode-aware boundaries, exact source-coordinate mapping, deterministic precedence, and qualification of automatic inflection/suffix behavior. Explicitly classify each entry contextual or unconditional; apply effective preferences, qualified exclusions and specific classification/context rules under explicit deterministic precedence. Permit justified variant-level differences. Broad predecessor idioms are not infallible; unresolved contextual conflicts and candidates not reliably deterministically resolved go to the judge. Keep classification confidence distinct from alignment quality (D67).
 
@@ -45,6 +48,8 @@ Reference-based navigation, not a determination of amendment scope. Read the [fu
 ### D175 — Qualify contextual inference and retain valid uncertainty
 
 > **Current interpretation:** [Amendment 2026-12-08](decisions-amendments-december.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu) supersedes the GPU parts: speech recognition and context judgment run on the CPU only.
+>
+> **Later amendment:** the [2026-12-23 phrase-level censoring unit amendment (#108)](decisions-amendments-december.md#amendment-2026-12-23-phrase-level-censoring-unit-108) sets what is marked for the judge.
 
 **Agreed (M3-D08, M3-D09, M3-D10, M3-D11).** Compare Hushpatch's Phi-4-mini approach against suitable local alternatives under D183. Before comparative measurements establish representative held-out evaluation and measurable criteria: accuracy by category, false positives/negatives, uncertainty, throughput, latency, CPU resource use, memory, acquisition size, licensing and provenance. Obtain separate model/runtime adoption approval. Supply exact occurrence identity, bounded relevant sentence/segment context and trustworthy optional metadata; neighboring dialogue only when its relationship is reliably established. Do not conflate repeated occurrences. A valid model's low-confidence best guess is used and visibly flagged, with inspection and applicable overrides under D176. Failed or unavailable inference is unresolved, not a valid uncertain prediction; retain independently valid results and block affected preparation until resolved. Do not fabricate a classification.
 
@@ -59,6 +64,8 @@ Reference-based navigation, not a determination of amendment scope. Read the [fu
 ### D177 — Separate matching evidence and concrete censorship targets
 
 > **Later amendment:** [2026-12-11 word-catalog amendment](decisions-amendments-december.md#amendment-2026-12-11-project-owned-regional-word-catalog-and-qualification-92) refines this decision in its stated scope; original text below remains historical where superseded.
+>
+> **Later amendment:** the [2026-12-23 phrase-level censoring unit amendment (#108)](decisions-amendments-december.md#amendment-2026-12-23-phrase-level-censoring-unit-108) sets when the whole phrase or only the word is the target, and how nested targets combine.
 
 **Agreed (M3-D16, M3-D17).** Distinguish contextual evidence from actual censorship targets: a phrase may establish meaning but target one word; an explicitly enabled phrase entry may target the entire phrase. Require valid mappings for every required target; never invent timing. Separate concrete audio and native text instructions (D09, D22–D23) with shared core edit planning. Preserve segment-relative seconds and exact source Unicode ranges. Reuse shared PCM planning/editing for preview and eventual native reconstruction; avoid applying margins twice. Keep evidence and unresolved diagnostics separate from executable instructions. Required-edit completeness, source/coverage freshness and explicit Apply remain unchanged.
 
