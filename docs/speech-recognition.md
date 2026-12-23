@@ -34,7 +34,7 @@ Static inspection and local ETW traces on 2026-12-23 (using `logman`/`tracerpt` 
 | Runtime copy | Default | `ORT_DISABLE_TELEMETRY=1` | Disable call only | `ORT_RUNNING_UNIT_TESTS=1` |
 | --- | ---: | ---: | ---: | ---: |
 | `onnxruntime` 1.32.0 | 15 | 15 | 4 | 0 |
-| sherpa-onnx-core 2.0.4 | 61 | 61 | 0 before any environment; 4 after | 61 (no effect) |
+| ONNX Runtime 1.28.2 in `sherpa-onnx-core` 2.0.4 | 61 | 61 | 0 before any environment; 4 after | 61 (no effect) |
 
 The four events that would return if 1.32.0 stopped honoring the internal setting are ProcessInfo, DriverInfo, RegisterEpLibraryStart and RegisterEpLibraryEnd. Their observed fields included runtime version, CPU model, processor count, total memory, debugger-attached flag, execution-provider name, and GPU driver names and versions; no file paths, model data or audio-derived data appeared. With the current application settings, plan + build + one recognize and one align on one second of silence emitted zero events, including none from sherpa.
 
