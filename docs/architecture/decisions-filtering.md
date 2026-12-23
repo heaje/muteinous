@@ -43,6 +43,8 @@ Reference-based navigation, not a determination of amendment scope. Read the [fu
 ### D174 — Language evidence and complete edit isolation
 
 > **Current interpretation (2026-12-10):** The [language evidence precedence and tag classification amendment](decisions-amendments-december.md#amendment-2026-12-10-language-evidence-precedence-and-tag-classification-96) refines how known-unsupported content is determined and how conflicting or unclassified language evidence is treated; the requirements below otherwise stand. Original text is retained for history.
+>
+> **Later amendment:** The [2026-12-23 `jp` directory amendment (#153)](decisions-amendments-december.md#amendment-2026-12-23-treat-a-jp-directory-as-japanese-153) establishes one explicit country-code directory exception; qualification remains open.
 
 **Agreed (M3-D04, M3-D12, M3-D13).** Preserve D51–D65, including D52's attempted English filtering with unverified-coverage warning for unknown language. Prioritize trustworthy applicable explicit occurrence/asset metadata; use qualified generic naming, path and text heuristics second. Weak or conflicting evidence remains unknown; English-looking ASR output alone does not establish source language. For a known mixed-language occurrence, filter only reliably identified English portions with verified source mappings and safe actual edit boundaries; protect unsupported-language portions from the entire edit, including padding, fades and outward sample-frame rounding. If isolation cannot be established, skip and report under D55.
 
