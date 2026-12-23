@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import unicodedata
+from collections.abc import Set as AbstractSet
 from dataclasses import dataclass, field
 from enum import Enum
 from types import MappingProxyType
 from typing import Mapping
 
 from muteinous.core.filtering.catalog import CUSTOM_ID_PREFIX, is_valid_id
+from muteinous.core.filtering.regions import DEFAULT_REGION_ID
 
 MAX_MARGIN_MS = 1000  # Provisional pending M3.8 qualification.
 MAX_FADE_MS = 500  # Provisional pending M3.8 qualification.
@@ -77,6 +79,13 @@ def _enabled(value: object, name: str) -> bool:
     if not isinstance(value, bool):
         raise ConfigurationError(f"{name} must be a boolean.")
     return value
+
+
+def _regions(value: object) -> frozenset[str]:
+    # Unknown or retired IDs are kept; resolution ignores them.
+    if not isinstance(value, AbstractSet) or not all(map(is_valid_id, value)):
+        raise ConfigurationError("regions must be a set of valid identifiers.")
+    return frozenset(value)
 
 
 def _preferences(value: object, name: str) -> Mapping[str, Preference]:
@@ -206,6 +215,7 @@ class GlobalSettings:
     text: TextSettings = field(default_factory=TextSettings)
     entry_preferences: Mapping[str, Preference] = field(default_factory=dict)
     custom_entries: tuple[CustomEntry, ...] = ()
+    regions: frozenset[str] = frozenset({DEFAULT_REGION_ID})
 
     def __post_init__(self) -> None:
         if not is_valid_id(self.preset_id):
@@ -222,6 +232,7 @@ class GlobalSettings:
             _preferences(self.entry_preferences, "entry_preferences"),
         )
         object.__setattr__(self, "custom_entries", _custom_entries(self.custom_entries))
+        object.__setattr__(self, "regions", _regions(self.regions))
 
     def __hash__(self) -> int:
         return hash(
@@ -233,6 +244,7 @@ class GlobalSettings:
                 self.text,
                 tuple(self.entry_preferences.items()),
                 self.custom_entries,
+                self.regions,
             )
         )
 
@@ -245,6 +257,8 @@ class ContentSettings:
     audio: AudioOverrides = field(default_factory=AudioOverrides)
     text: TextOverrides = field(default_factory=TextOverrides)
     entry_preferences: Mapping[str, Preference] = field(default_factory=dict)
+    # None inherits the whole global set; any set, even empty, replaces it.
+    regions: frozenset[str] | None = None
 
     def __post_init__(self) -> None:
         if self.preset_id is not None and not is_valid_id(self.preset_id):
@@ -262,6 +276,8 @@ class ContentSettings:
             "entry_preferences",
             _preferences(self.entry_preferences, "entry_preferences"),
         )
+        if self.regions is not None:
+            object.__setattr__(self, "regions", _regions(self.regions))
 
     def __hash__(self) -> int:
         return hash(
@@ -272,6 +288,7 @@ class ContentSettings:
                 self.audio,
                 self.text,
                 tuple(self.entry_preferences.items()),
+                self.regions,
             )
         )
 
@@ -284,4 +301,5 @@ class ContentSettings:
             and self.audio == AudioOverrides()
             and self.text == TextOverrides()
             and not self.entry_preferences
+            and self.regions is None
         )

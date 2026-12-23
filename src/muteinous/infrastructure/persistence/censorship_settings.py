@@ -6,11 +6,13 @@ import json
 import os
 import tempfile
 import unicodedata
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import MappingProxyType
 from typing import Mapping
 
+from muteinous.core.filtering.regions import initial_region_ids
 from muteinous.core.filtering.settings import (
     AudioOverrides,
     AudioSettings,
@@ -24,9 +26,12 @@ from muteinous.core.filtering.settings import (
     TextSettings,
     TextStyle,
 )
+from muteinous.infrastructure.platform.region import detect_country_code
 
 SETTINGS_FILENAME = "censorship-settings.json"
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
+# Schema 1 has no region selections; loading it migrates the file.
+_PRE_REGION_SCHEMA_VERSION = 1
 
 
 class CensorshipSettingsError(ValueError):
@@ -120,19 +125,30 @@ def _preferences(value: object) -> dict[str, Preference]:
     return result
 
 
-def _decode_global(value: object) -> GlobalSettings:
-    raw = _object(
-        value,
-        {
-            "preset_id",
-            "audio_enabled",
-            "text_enabled",
-            "audio",
-            "text",
-            "entry_preferences",
-            "custom_entries",
-        },
-    )
+def _regions(value: object) -> frozenset[str]:
+    if not isinstance(value, list):
+        raise CensorshipSettingsError("Invalid regions.")
+    regions = frozenset(_str(item) for item in value)
+    if len(regions) != len(value):
+        raise CensorshipSettingsError("Invalid regions.")
+    return regions
+
+
+def _decode_global(
+    value: object, migrated_regions: frozenset[str] | None
+) -> GlobalSettings:
+    keys = {
+        "preset_id",
+        "audio_enabled",
+        "text_enabled",
+        "audio",
+        "text",
+        "entry_preferences",
+        "custom_entries",
+    }
+    if migrated_regions is None:
+        keys.add("regions")
+    raw = _object(value, keys)
     audio = _object(
         raw["audio"], {"before_ms", "after_ms", "fade_ms", "curve", "style"}
     )
@@ -158,22 +174,24 @@ def _decode_global(value: object) -> GlobalSettings:
         text=TextSettings(style=_enum(TextStyle, text["style"])),  # type: ignore[arg-type]
         entry_preferences=_preferences(raw["entry_preferences"]),
         custom_entries=tuple(custom),
+        regions=_regions(raw["regions"])
+        if migrated_regions is None
+        else migrated_regions,
     )
 
 
-def _decode_content(value: object) -> ContentSettings:
-    raw = _object(
-        value,
-        {
-            "preset_id",
-            "audio_enabled",
-            "text_enabled",
-            "audio",
-            "text",
-            "entry_preferences",
-        },
-        sparse=True,
-    )
+def _decode_content(value: object, *, has_regions: bool) -> ContentSettings:
+    keys = {
+        "preset_id",
+        "audio_enabled",
+        "text_enabled",
+        "audio",
+        "text",
+        "entry_preferences",
+    }
+    if has_regions:
+        keys.add("regions")
+    raw = _object(value, keys, sparse=True)
     audio_raw = _object(
         raw.get("audio", {}),
         {"before_ms", "after_ms", "fade_ms", "curve", "style"},
@@ -198,10 +216,14 @@ def _decode_content(value: object) -> ContentSettings:
         entry_preferences=_preferences(raw["entry_preferences"])
         if "entry_preferences" in raw
         else {},
+        regions=_regions(raw["regions"]) if "regions" in raw else None,
     )
 
 
-def _decode(path: Path) -> UserConfiguration:
+def _decode(
+    path: Path, detect_country: Callable[[], str | None]
+) -> tuple[UserConfiguration, bool]:
+    """Return the configuration and whether it was migrated from schema 1."""
     try:
         raw: object = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError, RecursionError) as exc:
@@ -212,16 +234,20 @@ def _decode(path: Path) -> UserConfiguration:
         if (
             isinstance(version, bool)
             or not isinstance(version, int)
-            or version != SCHEMA_VERSION
+            or version not in (_PRE_REGION_SCHEMA_VERSION, SCHEMA_VERSION)
         ):
             raise CensorshipSettingsError("Unknown censorship settings schema version.")
         if not isinstance(top["content"], dict):
             raise CensorshipSettingsError("Invalid content settings.")
+        migrate = version == _PRE_REGION_SCHEMA_VERSION
         content = {
-            _content_id(content_id): _decode_content(value)
+            _content_id(content_id): _decode_content(value, has_regions=not migrate)
             for content_id, value in top["content"].items()
         }
-        return UserConfiguration(_decode_global(top["global"]), content)
+        regions = initial_region_ids(detect_country()) if migrate else None
+        return UserConfiguration(
+            _decode_global(top["global"], regions), content
+        ), migrate
     except CensorshipSettingsError:
         raise
     except (ConfigurationError, ValueError, TypeError, KeyError) as exc:
@@ -248,6 +274,7 @@ def _global_data(settings: GlobalSettings) -> dict[str, object]:
             {"entry_id": entry.entry_id, "text": entry.text}
             for entry in settings.custom_entries
         ],
+        "regions": sorted(settings.regions),
     }
 
 
@@ -271,6 +298,8 @@ def _content_data(settings: ContentSettings) -> dict[str, object]:
     }
     if preferences:
         result["entry_preferences"] = preferences
+    if settings.regions is not None:
+        result["regions"] = sorted(settings.regions)
     return result
 
 
@@ -305,16 +334,29 @@ def _write(path: Path, configuration: UserConfiguration) -> None:
             os.unlink(temporary)
 
 
-def load_configuration(root: Path) -> UserConfiguration:
-    """Load settings or defaults if absent; absence does not create a file."""
+def load_configuration(
+    root: Path, *, detect_country: Callable[[], str | None] = detect_country_code
+) -> UserConfiguration:
+    """Load settings, persisting first-setup defaults or a schema migration.
+
+    The OS region is read only when no region selection is stored yet. Because
+    this can write, callers must provide one writer.
+    """
     path = Path(root) / SETTINGS_FILENAME
     try:
         path.stat()
     except FileNotFoundError:
-        return UserConfiguration()
+        configuration = UserConfiguration(
+            GlobalSettings(regions=initial_region_ids(detect_country()))
+        )
     except OSError as exc:
         raise CensorshipSettingsError("Cannot read censorship settings.") from exc
-    return _decode(path)
+    else:
+        configuration, migrated = _decode(path, detect_country)
+        if not migrated:
+            return configuration
+    save_configuration(root, configuration)
+    return configuration
 
 
 def save_configuration(root: Path, configuration: UserConfiguration) -> None:
