@@ -16,7 +16,8 @@
 > and regional terms, a separate agent reviews first, existing catalog
 > regression and validity tests pass, and each retained benign set has zero
 > unconditional hits, with contextual referrals reported separately; no recall
-> minimum applies. Production artifact work is tracked by #178.
+> minimum applies. Wheel and sdist inclusion is done (#178, closed
+> 2026-12-22); the frozen-bundle check is open with #140.
 > Production configuration and matching proceed through #95 and #167 under
 > their own approvals. This document records reference
 > behavior and questions; amendments and downstream decisions control.
@@ -132,8 +133,12 @@ The current catalog has 307 entries, is included in the wheel and sdist, but is
 not qualified or wired into production. The retained benign checks found zero
 unconditional hits, with 13 contextual referrals in the synthetic set and 2 in
 the public-domain set. These are catalog regression results, not judge outcomes
-or downstream qualification. #92 catalog tracking is complete; [#178](https://github.com/heaje/muteinous/issues/178)
-owns production artifact inclusion, notices and artifact-level tests.
+or downstream qualification. #92 catalog tracking is complete.
+[#178](https://github.com/heaje/muteinous/issues/178) closed on 2026-12-22 with
+wheel/sdist inclusion, notices and artifact-level tests
+([PR #182](https://github.com/heaje/muteinous/pull/182)). Verification of the
+same files in the exact frozen release bundle is open and unverified under
+[#140](https://github.com/heaje/muteinous/issues/140).
 
 Production configuration and matching are not authorized by this handoff.
 Proceed with catalog representation and configuration in #94/#167, matcher
