@@ -117,6 +117,8 @@ numpy 2.5.5, protobuf 7.36.2, flatbuffers 25.12.19 and packaging 26.4 are unchan
 
 **Still open:** Training-data license flow-through, exact run producing the pinned files, whether app/docs must surface attribution, and redistribution/download terms remain open. Model is not bundled; D144 on-demand download is not a waiver.
 
+Dated note (2026-12-23): the [maintainer decision](speech-runtime-provenance-evidence.md#parakeet-u16-maintainer-decision-2026-12-23) records the disposition of these items, mostly as accepted unknowns; it is not clearance. It supersedes the "still open" and "needs approval" statements in this section only as to disposition and the one approved run.
+
 **Needs approval:** Any model download, execution or further review beyond public-page observations.
 
 ### U8 — loader and sessions
@@ -128,6 +130,8 @@ numpy 2.5.5, protobuf 7.36.2, flatbuffers 25.12.19 and packaging 26.4 are unchan
 **Still open:** Parakeet/sherpa construction and inference remain untested; frozen-layout checks are owned by #140.
 
 **Needs approval:** Frozen-layout and Parakeet/sherpa session tests require separate authorization; no new execution is authorized.
+
+Dated note (2026-12-23): a separately approved [2.0.4 recognizer test](speech-runtime-provenance-evidence-binary-review.md#parakeet-recognizer-load-and-inference-test-2026-12-23-utc-210) under [#210](https://github.com/heaje/muteinous/issues/210) covered Parakeet construction, inference and loading. Frozen-layout checks remain unauthorized and open.
 
 ### U13 — release-time record
 
