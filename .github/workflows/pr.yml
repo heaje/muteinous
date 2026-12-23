@@ -21,7 +21,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@v10.4.2
         with:
-          version: '0.13.9'
+          version: '0.13.17'
       - uses: go-task/setup-task@v2
 
       - name: Report Windows runner CPU count
@@ -103,7 +103,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@v10.4.2
         with:
-          version: '0.13.9'
+          version: '0.13.17'
       - uses: go-task/setup-task@v2
 
       - name: Set up locked environment
