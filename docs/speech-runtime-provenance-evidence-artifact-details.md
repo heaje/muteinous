@@ -49,6 +49,38 @@ Conclusion F1: 94,396,454 × 4 B ≈ 377.6 MB, i.e. the file is the full-precisi
 
 Redistribution of the Work or Derivative Works requires: (a) giving recipients a copy of the License; (b) prominent notices on modified files; (c) retaining copyright, patent, trademark and attribution notices from the Source form; (d) reproducing the attribution content of any `NOTICE` file the Work includes. Neither the base nor the converted repository ships a NOTICE file. Muteinous does not redistribute or mirror the model (it downloads the pinned artifact from upstream after user approval, per D144), so these obligations would attach to any future bundling/mirroring decision; whether a format conversion is a "Derivative Work", and who the licensor of the converted bytes is, are legal questions not resolved here.
 
+### wav2vec2 aligner identity and runtime record (2026-12-23, #209)
+
+Recorded 2026-12-23T04:45–04:47Z on Windows 11 x64 (10.0.26300), at base commit `69964c8b50909e00afbe578ea2103a4658f43b29`, with the [U4 label correction](architecture/decisions-amendments-december.md#amendment-2026-12-23-wav2vec2-aligner-artifact-decision-and-fp32-label-209). The environment was set up from the committed `uv.lock` with `task setup` in uv offline mode. Previously cached model files were used; nothing was downloaded.
+
+**Files.** Recomputed with `Get-FileHash`; both match the manifest. The application's `ModelStore.resolve_active` also accepted them.
+
+| File | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `onnx/model.onnx` (cached as `model.onnx`) | 377,911,891 | `00b7cc69516c1ab63c429e63a2b543e4d42bb77441ec5b98ee935de175b00de1` |
+| `vocab.json` | 358 | `4178db26b3c7570f6a47f14ac6a1c7b32950b8c2800fb097287e53776934f1c5` |
+
+The model file is **FP32**. This rests on the F1 static parse of the same bytes above; the file was not parsed again. Before this change the manifest labeled these FP32 bytes `int8`, and earlier records that say “wav2vec2 base INT8” follow that label.
+
+**Runtime.** CPython 3.14.11; `onnxruntime` 1.32.0 (build `git-commit-id=fab30a4`, CPU execution provider); `numpy` 2.5.5. The recognizer side of the signature used `sherpa-onnx` and `sherpa-onnx-core` 2.0.4. Installed ONNX Runtime binaries, hashed from the environment, match those in the [locked-wheel inspection](speech-runtime-provenance-evidence-160-reconciliation.md#ort-1320-wheel):
+
+| Binary | SHA-256 |
+| --- | --- |
+| `onnxruntime.dll` | `f529520505e46ba357e8042bb690f30135b2df01f5ff674b8d069f8201e091e9` |
+| `onnxruntime_providers_shared.dll` | `a3c19ef4c526f9d5f9275a6598ecac810189863c8503964ffaf2692c3be207c1` |
+| `onnxruntime_pybind11_state.pyd` | `5a645357c5d8ea5a853b01a7dd7158d3b6b86bd9833f786868e63fe559f9f4ba` |
+
+**Identity.** The aligner identity is now:
+
+```json
+{"engine": "onnxruntime", "model": "wav2vec2-base-960h-onnx", "precision": "fp32",
+ "revision": "729c1a6730fb549c20a1c73a3d3f96f11020225e", "version": "1.32.0"}
+```
+
+In this environment the planned speech-analysis signature SHA-256 was `4a6c4782204d35ea559d3da2a74a71d851c39dc7d873aef7b19894c220163c23` with the `int8` label (measured before the edit) and `53c5686acba443fc4069e8d0106d20a5c7216413457cb647f0527077b32d3ead` with `fp32`. The recognizer identity, including `int8`, did not change.
+
+**Smoke check and limits.** The wav2vec2 aligner was constructed from the cached files, its identity equaled the planned one, and it returned one timing entry for one word over synthetic noise. This is not a timing or quality measurement. The Parakeet recognizer was not constructed. One Windows machine only; no Linux or macOS run, and no authenticity check beyond the hashes.
+
 ## Runtime Python dependency graph
 
 From wheel `METADATA` `Requires-Dist` (default extras) and [uv.lock](../uv.lock):

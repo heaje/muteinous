@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 ModelRole = Literal["recognizer-cpu", "aligner"]
-Precision = Literal["int8"]
+Precision = Literal["fp32", "int8"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -105,11 +105,10 @@ WAV2VEC2_BASE_960H_ONNX = ModelManifest(
     license_id="Apache-2.0",
     license_note=(
         "Inherited from the declared base model facebook/wav2vec2-base-960h "
-        "(Apache-2.0); the converted artifact itself declares no license. "
-        "Confirming the converted artifact's license remains an open "
-        "production-admission item."
+        "(Apache-2.0); the converted artifact itself declares no license, "
+        "and none has been verified for it."
     ),
-    settings=ModelSettings(precision="int8"),
+    settings=ModelSettings(precision="fp32"),
 )
 
 MODEL_MANIFESTS: tuple[ModelManifest, ...] = (
