@@ -17,18 +17,19 @@ from muteinous.infrastructure.inference.runtime import load_onnxruntime
 def test_package_import_overwrites_telemetry_environment() -> None:
     environment = os.environ.copy()
     environment["ORT_DISABLE_TELEMETRY"] = "0"
+    environment["ORT_RUNNING_UNIT_TESTS"] = "0"
     result = subprocess.run(
         [
             sys.executable,
             "-c",
-            "import os, muteinous; print(os.environ['ORT_DISABLE_TELEMETRY'])",
+            "import os, sys, muteinous; assert os.environ['ORT_DISABLE_TELEMETRY'] == '1'; assert os.environ['ORT_RUNNING_UNIT_TESTS'] == '1'; assert 'onnxruntime' not in sys.modules; assert 'sherpa_onnx' not in sys.modules; print('ok')",
         ],
         check=True,
         capture_output=True,
         text=True,
         env=environment,
     )
-    assert result.stdout.strip() == "1"
+    assert result.stdout.strip() == "ok"
 
 
 @pytest.mark.portable

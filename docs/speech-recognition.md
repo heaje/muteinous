@@ -27,20 +27,20 @@ Active models resolve offline. Inventory and sizes are checked each time; conten
 
 ## ONNX Runtime telemetry
 
-Muteinous turns telemetry off by setting `ORT_DISABLE_TELEMETRY=1` for upstream 1DS builds, calling `disable_telemetry_events()` after each `onnxruntime` load, and calling sherpa's own Windows ONNX Runtime C API before it creates an environment. The current Windows copies use legacy TraceLogging ETW, not 1DS; they do not read the environment variable.
+Muteinous sets `ORT_DISABLE_TELEMETRY=1` for upstream 1DS builds and `ORT_RUNNING_UNIT_TESTS=1`, an internal upstream test setting chosen by the maintainer to prevent the ONNX Runtime 1.32.0 Windows provider from registering. A later version could silently ignore it, so the application also calls `disable_telemetry_events()` after every ONNX Runtime load. On Windows it calls sherpa's own C API with a NULL environment before any environment exists. The accepted Windows copies use legacy TraceLogging ETW, not 1DS.
 
-On 2026-12-23, static binary inspection and a local ETW trace using `logman` and `tracerpt` (as a Performance Log Users member) checked each copy with zero audio input and cached pinned models. Counts were:
+Static inspection and local ETW traces on 2026-12-23 (using `logman`/`tracerpt` as a Performance Log Users member, with zero audio input and cached pinned models) observed:
 
-| Runtime copy | Default | `ORT_DISABLE_TELEMETRY=1` | Disable call |
-| --- | ---: | ---: | ---: |
-| `onnxruntime` 1.32.0 | 15 | 15 | 4 |
-| sherpa-onnx 1.28.2 | 61 | 61 | 0 before any environment; 4 after |
+| Runtime copy | Default | `ORT_DISABLE_TELEMETRY=1` | Disable call only | `ORT_RUNNING_UNIT_TESTS=1` |
+| --- | ---: | ---: | ---: | ---: |
+| `onnxruntime` 1.32.0 | 15 | 15 | 4 | 0 |
+| sherpa-onnx-core 2.0.4 | 61 | 61 | 0 before any environment; 4 after | 61 (no effect) |
 
-The four remaining 1.32.0 events are ProcessInfo, DriverInfo, RegisterEpLibraryStart and RegisterEpLibraryEnd. Observed fields include runtime version, CPU model, processor count, total memory, debugger-attached flag, execution-provider name, and GPU driver names and versions; no file paths, model data or audio-derived data appeared. A plan + build + one recognize and one align on one second of silence, traced 2026-12-23, emitted only these four events and none from sherpa.
+The four events that would return if 1.32.0 stopped honoring the internal setting are ProcessInfo, DriverInfo, RegisterEpLibraryStart and RegisterEpLibraryEnd. Their observed fields included runtime version, CPU model, processor count, total memory, debugger-attached flag, execution-provider name, and GPU driver names and versions; no file paths, model data or audio-derived data appeared. With the current application settings, plan + build + one recognize and one align on one second of silence emitted zero events, including none from sherpa.
 
-A second trace session started after the disable call turned later events back on in both copies; calling disable again stopped them. Loader calls occur during identity and recognizer/aligner session creation, not per inference. Upstream 1.32.0 also has an internal test signal, `ORT_RUNNING_UNIT_TESTS`, that stops provider registration (zero events in the same trace; absent from 1.28.2); Muteinous does not set it, and whether to do so is an open maintainer decision.
+A later trace session can re-enable telemetry only in the sherpa copy, until its next loader call; the earlier observation that it re-enabled both copies used the disable call alone. Loader calls occur during identity and recognizer/aligner session creation, not per inference. These are ETW events; Windows upload behavior depends on diagnostic-data settings (upstream statement, not verified), and no network observation was made. Non-Windows behavior is based on upstream documentation only. The 1.32.0 wheel's [Privacy.md](https://github.com/microsoft/onnxruntime/blob/v1.32.0/docs/Privacy.md) says official releases use the 1DS SDK, but the installed Windows binary contains no 1DS code; see also [v1.28.2 Privacy.md](https://github.com/microsoft/onnxruntime/blob/v1.28.2/docs/Privacy.md).
 
-These are ETW events; whether Windows uploads them depends on Windows diagnostic-data settings (upstream statement, not verified here), and no network observation was made. Non-Windows behavior is based on upstream documentation only, not verified. The 1.32.0 wheel's bundled [Privacy.md](https://github.com/microsoft/onnxruntime/blob/v1.32.0/docs/Privacy.md) says official releases use the 1DS SDK, but the installed Windows binary contains no 1DS code. Re-check the backend on every ONNX Runtime or sherpa-onnx upgrade; see also [v1.28.2 Privacy.md](https://github.com/microsoft/onnxruntime/blob/v1.28.2/docs/Privacy.md).
+Re-check at each ONNX Runtime or sherpa-onnx upgrade, including any lock change. For the locked ONNX Runtime 1.32.0 and sherpa-onnx-core 2.0.4, tracing was verified only on Windows. As a Performance Log Users member or administrator, run `logman start <name> -p "{3a26b1ff-7484-7484-7484-15261f42614d}" 0xffffffffffffffff 0xff -o <file>.etl -ets`, run speech analysis once on a short clip, then `logman stop <name> -ets` and `tracerpt <file>.etl -o <file>.xml -of XML`. Expect no events from this provider. Also run a control process importing `onnxruntime` without importing Muteinous and confirm it does show events, so an empty trace is not mistaken for a broken trace; re-check whether the backend is ETW or 1DS.
 
 ## Adding another recognizer engine
 

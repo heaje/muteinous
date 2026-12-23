@@ -21,6 +21,7 @@ _WEBGPU_DEVICES=None
 
 def load_onnxruntime():
  os.environ["ORT_DISABLE_TELEMETRY"]="1"
+ os.environ["ORT_RUNNING_UNIT_TESTS"]="1"
  import onnxruntime as ort
  ort.disable_telemetry_events()
  return ort
@@ -260,7 +261,7 @@ class SmolLM3Adapter(BaseAdapter):
 
 class GenAIAdapter(BaseAdapter):
  def __init__(self,name):
-  super().__init__(name); import onnxruntime_genai as og; from tokenizers import Tokenizer
+  super().__init__(name); load_onnxruntime(); import onnxruntime_genai as og; from tokenizers import Tokenizer
   self.og=og; self.tokdir=self.base/("cpu_and_mobile/cpu-int4-rtn-block-32-acc-level-4" if name=="phi4mini" else "")
   cfg=og.Config(str(self.tokdir)); cfg.clear_providers(); cfg.append_provider("CPUExecutionProvider"); self.model_obj=og.Model(cfg); self.tokenizer=og.Tokenizer(self.model_obj)
   self.tok=Tokenizer.from_file(str(self.tokdir/"tokenizer.json")); self.yes,self.no=answer_ids(self.tok)
