@@ -351,7 +351,9 @@ Related records: [12-02 D174](decisions-filtering.md#d174--language-evidence-and
 
 Coverage: [D54](decision-coverage-language.md#d54).
 
-Related records: [12-02 D174](decisions-filtering.md#d174--language-evidence-and-complete-edit-isolation) · [12-10 language evidence precedence and tag classification (#96)](decisions-amendments-december.md#amendment-2026-12-10-language-evidence-precedence-and-tag-classification-96).
+Related records: [12-02 D174](decisions-filtering.md#d174--language-evidence-and-complete-edit-isolation) · [12-10 language evidence precedence and tag classification (#96)](decisions-amendments-december.md#amendment-2026-12-10-language-evidence-precedence-and-tag-classification-96) · [12-23 `jp` directory (#153)](decisions-amendments-december.md#amendment-2026-12-23-treat-a-jp-directory-as-japanese-153).
+
+#### [Amendment 2026-12-23: treat a `jp` directory as Japanese (#153)](decisions-amendments-december.md#amendment-2026-12-23-treat-a-jp-directory-as-japanese-153)
 
 ## [D55 — Safely isolate English portions within a known mixed-language occurrence](decisions-language.md#d55--safely-isolate-english-portions-within-a-known-mixed-language-occurrence)
 
@@ -1099,7 +1101,7 @@ Related amendments: [2026-12-11 word-catalog amendment](decisions-amendments-dec
 
 Coverage: [D174](decision-coverage-filtering.md#d174).
 
-Related records: [12-10 language evidence precedence and tag classification (#96)](decisions-amendments-december.md#amendment-2026-12-10-language-evidence-precedence-and-tag-classification-96).
+Related records: [12-10 language evidence precedence and tag classification (#96)](decisions-amendments-december.md#amendment-2026-12-10-language-evidence-precedence-and-tag-classification-96) · [12-23 `jp` directory (#153)](decisions-amendments-december.md#amendment-2026-12-23-treat-a-jp-directory-as-japanese-153).
 
 ### [D175 — Qualify contextual inference and retain valid uncertainty](decisions-filtering.md#d175--qualify-contextual-inference-and-retain-valid-uncertainty)
 

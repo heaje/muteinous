@@ -26,7 +26,7 @@
 
 | Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
 | --- | --- | --- | --- | --- |
-| D174 | M3 / initial | In progress | [#96](https://github.com/heaje/muteinous/issues/96) / [PR #148](https://github.com/heaje/muteinous/pull/148) | Assessment, isolation and fingerprint are implemented as a core contract ([guide](../language-assessment.md)). Limits: heuristics unqualified on real installations ([#153](https://github.com/heaje/muteinous/issues/153)); evidence persistence and speech-job skipping added in [#179](https://github.com/heaje/muteinous/issues/179) (synthetic tests only), optional plugin hints not yet supplied, final boundary integration with M3.8 pending. |
+| D174 | M3 / initial | In progress | [#96](https://github.com/heaje/muteinous/issues/96) / [PR #148](https://github.com/heaje/muteinous/pull/148) | Assessment, isolation and fingerprint are implemented as a core contract ([guide](../language-assessment.md)). Limits: heuristics unqualified on real installations ([#153](https://github.com/heaje/muteinous/issues/153)); evidence persistence and speech-job skipping added in [#179](https://github.com/heaje/muteinous/issues/179) (synthetic tests only), optional plugin hints not yet supplied, final boundary integration with M3.8 pending. The `jp` rule is tested with synthetic fixtures only and is unqualified ([amendment](decisions-amendments-december.md#amendment-2026-12-23-treat-a-jp-directory-as-japanese-153)). |
 
 ## D175
 
