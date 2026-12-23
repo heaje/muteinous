@@ -28,8 +28,9 @@ Phi-4-mini at 81.7%, and Aion at 74.0%. The two slur-agreement items were not
 included in the agreement sample, so their exact effect on the baseline is
 unavailable. Phi-4-mini was significantly better
 than Aion on one labeller's labels in the 96-item disagreement-set test. This
-is one transcript and one labeller, not general accuracy qualification. Phrase-
-level censoring units are tracked in #108; judge value and role when
+is one transcript and one labeller, not general accuracy qualification. The
+phrase-level censoring unit was decided on 2026-12-23 without new evaluation
+([amendment](../../docs/architecture/decisions-amendments-december.md#amendment-2026-12-23-phrase-level-censoring-unit-108)); judge value and role when
 always-censor is a strong baseline are hypotheses for #109. Combined memory
 and latency alongside ASR and aligner are tracked in #110. These limitations
 are not resolved by a model choice.
@@ -48,7 +49,7 @@ comparisons; TEST reruns require the documented freeze gate.
 
 ## Recommendation
 
-The [2026-12-08 CPU-only decision](../../docs/architecture/decisions-amendments-december.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu) governs further qualification and adoption; earlier GPU measurements above are historical only. #93 research is complete, while #97/#108–#110 remain separate adoption/qualification work.
+The [2026-12-08 CPU-only decision](../../docs/architecture/decisions-amendments-december.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu) governs further qualification and adoption; earlier GPU measurements above are historical only. #93 research is complete, while #97/#109–#110 remain separate adoption/qualification work.
 
 Treat Phi-4-mini plain ORT with prefix reuse as the recommended starting point
 for a separate adoption decision only. Rerun with representative data and
