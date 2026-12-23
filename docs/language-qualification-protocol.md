@@ -1,6 +1,6 @@
 # Language-heuristic measurement protocol — Issue #153
 
-**Status: the count step has run; no clips have been labelled and no results are published. [#153](https://github.com/heaje/muteinous/issues/153) stays open.** This document does not itself authorize access to any installation or private data. The maintainer's choices of 2026-12-23 are [recorded below](#maintainer-decisions-2026-12-23).
+**Status: the count step has run; the protocol sample has not been drawn or labelled, and no results are published. After the count run, the maintainer spot-checked a handful of hand-picked file pairs by ear in the local interface; this was not the protocol's random sample, and no metrics were computed. [#153](https://github.com/heaje/muteinous/issues/153) stays open.** This document does not itself authorize access to any installation or private data. The maintainer's choices of 2026-12-23 are [recorded below](#maintainer-decisions-2026-12-23).
 
 ## Question
 
@@ -99,7 +99,7 @@ Drawing the sample, presenting clips blind and computing the metrics are not bui
 
 ### Count run of 2026-12-23
 
-With the maintainer's authorization, a rough script outside the repository read four installations picked by the coordinator, called A–D. Code revision `b3854391b1b0ac318c6f137284679d023cc0dd0b`, rules signature `9ebc18463065304ed9dc3ddbf04e760fde28f2204c9dfb32711866f2cb88f23f` (`path-language-v1`). It scanned read-only with no hints, assessed every scanned occurrence, counted verdicts, bases and matched rules, counted WAV chunks, and counted the files the scanner could not read. Files it could not read were not assessed, so the counts cover only what the scanner could read. No clips were sampled, played or labelled, and M1–M4 were not computed. The output stays private; publishing any figure needs the maintainer's approval.
+With the maintainer's authorization, a rough script outside the repository read four installations picked by the coordinator, called A–D. Code revision `b3854391b1b0ac318c6f137284679d023cc0dd0b`, rules signature `9ebc18463065304ed9dc3ddbf04e760fde28f2204c9dfb32711866f2cb88f23f` (`path-language-v1`). It scanned read-only with no hints, assessed every scanned occurrence, counted verdicts, bases and matched rules, counted WAV chunks, and counted the files the scanner could not read. Files it could not read were not assessed, so the counts cover only what the scanner could read. The script run itself did not sample, play or label clips, and M1–M4 were not computed. The output stays private; publishing any figure needs the maintainer's approval. After that run, the maintainer spot-checked a handful of hand-picked file pairs by ear in the local interface; this was not the protocol's random sample, and no metrics were computed.
 
 ## From results to changes
 

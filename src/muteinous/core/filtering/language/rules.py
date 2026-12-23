@@ -210,6 +210,8 @@ _BARE_DIRECTORY_LANGUAGES = frozenset(
     "de es fr ja ko pt ru zh pl cs nl sv tr "
     "deu fra jpn kor por rus zho ces nld swe tur".split()
 )
+# Country-code exceptions are limited to whole directory components.
+_COUNTRY_CODE_DIRECTORY_ALIASES = {"jp": "ja"}
 _THREE_LETTER_CODES = frozenset(_CODE_PAIRS.values())
 THREE_LETTER_CLASSIFICATION_RULE = "three-letter-codes-unsupported"
 # ISO 3166-1 alpha-2 country/territory codes used only as locale regions.
@@ -260,7 +262,7 @@ _NAMES = {
 }
 TEXT_MIN_LETTERS = 4
 TEXT_NON_LATIN_SHARE = 0.8
-PATH_RULES_VERSION = "path-language-v1"
+PATH_RULES_VERSION = "path-language-v2"
 RULES_SCHEMA = 1
 
 
@@ -314,6 +316,7 @@ def _path_signals(asset: object) -> set[LanguageClass]:
         directory = index < len(components) - 1
         if directory and re.fullmatch(r"[A-Za-z]{2,3}", component):
             code = component.lower()
+            code = _COUNTRY_CODE_DIRECTORY_ALIASES.get(code, code)
             if code in _BARE_DIRECTORY_LANGUAGES:
                 cls = classify_tag(code)
                 if cls is not None:
@@ -362,6 +365,9 @@ def language_rules_signature() -> RulesSignature:
         "region_codes": sorted(_REGION_CODES),
         "ambiguous_bare": sorted(_AMBIGUOUS_BARE),
         "bare_directory_languages": sorted(_BARE_DIRECTORY_LANGUAGES),
+        "country_code_directory_aliases": sorted(
+            _COUNTRY_CODE_DIRECTORY_ALIASES.items()
+        ),
         "names": sorted(_NAMES.items()),
         "text_min_letters": TEXT_MIN_LETTERS,
         "text_non_latin_share": TEXT_NON_LATIN_SHARE,

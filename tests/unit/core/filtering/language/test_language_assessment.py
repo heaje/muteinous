@@ -88,6 +88,7 @@ def test_recognized_language_tags(tag: str, expected: LanguageVerdict) -> None:
         "mis",
         "",
         "xx",
+        "jp",
         "latin",
         "english",
         "123",
@@ -391,6 +392,10 @@ def test_non_sequence_portions_value_is_one_malformed_portion() -> None:
         "DA_TA.wav",
         "voice/polish/x.wav",
         "voice/ja.wav",
+        "voice/jp.wav",
+        "voice/jp",
+        "voice/kr/x.wav",
+        "voice/cn/x.wav",
         "voice/he_llo.wav",
         "x/ja_extra_stuff",
     ],
@@ -404,6 +409,9 @@ def test_heuristic_traps_remain_unknown(path: str) -> None:
     [
         ("voice/ja/x.wav", LanguageVerdict.UNSUPPORTED),
         ("voice/JA/x.wav", LanguageVerdict.UNSUPPORTED),
+        ("voice/jp/x.wav", LanguageVerdict.UNSUPPORTED),
+        ("voice/JP/x.wav", LanguageVerdict.UNSUPPORTED),
+        ("voice/Jp/x.wav", LanguageVerdict.UNSUPPORTED),
         ("voice/jpn/x.wav", LanguageVerdict.UNSUPPORTED),
         ("voice/de/x.wav", LanguageVerdict.UNSUPPORTED),
         ("line_de_DE.wav", LanguageVerdict.UNSUPPORTED),
@@ -415,6 +423,22 @@ def test_heuristic_traps_remain_unknown(path: str) -> None:
 )
 def test_path_language_signals(path: str, expected: LanguageVerdict) -> None:
     assert _assess(make_scan((path,))).outcome("s0").verdict == expected
+
+
+def test_jp_directory_conflicts_with_english_path_signal() -> None:
+    outcome = _assess(make_scan(("voice/jp/english/line.wav",))).outcome("s0")
+    assert (outcome.verdict, outcome.basis) == (
+        LanguageVerdict.UNKNOWN,
+        EvidenceBasis.CONFLICT,
+    )
+    hinted = _assess(
+        make_scan(("voice/jp/line.wav",)),
+        _mappings(segment_hints={"s0": "en"}),
+    ).outcome("s0")
+    assert (hinted.verdict, hinted.basis) == (
+        LanguageVerdict.ENGLISH,
+        EvidenceBasis.SEGMENT_METADATA,
+    )
 
 
 @pytest.mark.parametrize(
@@ -685,6 +709,16 @@ def test_rules_signature_tracks_thresholds(monkeypatch: pytest.MonkeyPatch) -> N
     monkeypatch.setattr(rules, "TEXT_NON_LATIN_SHARE", 0.7)
     assert language_rules_signature() != first
     monkeypatch.setattr(rules, "TEXT_MIN_LETTERS", rules.TEXT_MIN_LETTERS + 1)
+    assert language_rules_signature() != first
+
+
+def test_rules_signature_tracks_country_code_directory_aliases(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from muteinous.core.filtering.language import rules
+
+    first = language_rules_signature()
+    monkeypatch.setitem(rules._COUNTRY_CODE_DIRECTORY_ALIASES, "jp", "ko")
     assert language_rules_signature() != first
 
 
