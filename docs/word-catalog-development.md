@@ -1,10 +1,10 @@
 # Word catalog v1 development
 
-[Quality status](word-catalog-qualification.md) · [Requirements](word-catalog-requirements.md) · [Reference harness](../benchmarks/word_catalog/README.md) · [Historical results](word-catalog-results.md)
+[Quality status](word-catalog-qualification.md) · [Requirements](word-catalog-requirements.md) · [Retained catalog data](../benchmarks/word_catalog/README.md) · [Historical results](word-catalog-results.md)
 
-The project-owned catalog is `src/muteinous/core/filtering/data/word_catalog/catalog.json`, version `1.0.0`. It is v1, expected to improve, not qualified. It retains the US, Canada, UK/Ireland, Australia/New Zealand and South Africa regions and all Hushpatch-derived entries. The catalog tracking work in #92 is complete under the [2026-12-17 clarification](architecture/decisions-amendments-december.md#amendment-2026-12-17-clarify-catalog-v1-benign-set-gate-and-tracking-status-92); completion is not qualification or production adoption.
+The project-owned catalog is `src/muteinous/core/filtering/data/word_catalog/catalog.json`, version `1.1.0`. It is v1, expected to improve, not qualified. It retains the US, Canada, UK/Ireland, Australia/New Zealand and South Africa regions and all Hushpatch-derived entries. Production loads this shipped catalog under the [2026-12-23 #95 amendment](architecture/decisions-amendments-december.md#amendment-2026-12-23-production-word-matcher-choices-95); this changes no qualification requirement. The catalog tracking work in #92 is complete under the [2026-12-17 clarification](architecture/decisions-amendments-december.md#amendment-2026-12-17-clarify-catalog-v1-benign-set-gate-and-tracking-status-92).
 
-Current identity: SHA-256 `ab77bf5b9d68ff4b025371a153b2f4dd74d2261b486f951429106d0cd93af25c`; Git blob `277ed5c33f1008c06aa7361347f2379093b9eb6f`. The catalog has 307 entries, 1,169 forms and 1,226 profiles; preset entry counts are Light 183, Moderate 273 and Strict 307. Regional entry counts are US 7, Canada 8, UK/Ireland 49, AU/NZ 18 and South Africa 20.
+Current identity: SHA-256 `c1bffda699153a590394c28474959ebfc2147608ec17fd8de61c80ba156d267a`; Git blob `0b1906c506252a1b716bdcab6c2245f3b1816700`. The catalog has 307 entries, 1,169 forms and 1,226 profiles; preset entry counts are Light 183, Moderate 273 and Strict 307. Regional entry counts are US 7, Canada 8, UK/Ireland 49, AU/NZ 18 and South Africa 20. This identity is included in the effective policy fingerprint.
 
 ## V1 changelog
 
@@ -18,13 +18,13 @@ WC-D20 governs: maintainer spot-check of representative preset assignments and r
 
 ## Kept data and code
 
-- `project_catalog.py` loads and validates catalog data and resolves explicit region/preset applicability.
-- `matcher.py` and `model.py` provide the research reference matcher; no code under `src/` imports it.
-- `project_provenance.py`, `project_data/provenance.json` and package `data/word_catalog/NOTICES.md`/license copies support source references and attribution.
+- Production [`word_catalog.py`](../src/muteinous/core/filtering/word_catalog.py) loads and validates the shipped catalog; [`matching.py`](../src/muteinous/core/filtering/matching.py) implements production matching and profile applicability.
+- The former reference matcher modules (`project_catalog.py`, `matcher.py` and `model.py`) have been removed; production behavior is covered by unit tests under `tests/unit/core/filtering/`.
+- Provenance data and package `data/word_catalog/NOTICES.md`/license copies support source references and attribution.
 - `project_data/synthetic_dev.json` and `project_data/public_domain_dev.json` are the benign regression sets; they are exposed development controls, not independent evidence.
 - The focused regression suite checks stable identities, explicit membership, variants, exclusions, F-ruling behavior and benign matching.
 
-No candidate catalog adapter or formal evaluation workflow is retained. Production matcher behavior belongs to #95; production region selection/configuration belongs to #167. This harness does not claim production integration or catalog adoption.
+No candidate catalog adapter or formal evaluation workflow is retained. Production matcher behavior belongs to #95; production region selection/configuration belongs to #167.
 
 ## Historical references
 

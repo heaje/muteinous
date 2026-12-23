@@ -18,6 +18,7 @@ Reference-based navigation, not a determination of amendment scope. Read the [fu
 - [2026-12-11 word-catalog amendment](decisions-amendments-december.md#amendment-2026-12-11-project-owned-regional-word-catalog-and-qualification-92)
 
 - [2026-12-12 catalog policy amendment](decisions-amendments-december.md#amendment-2026-12-12-catalog-policy-and-staged-qualification-92)
+- [2026-12-23 production word-matcher choices (#95)](decisions-amendments-december.md#amendment-2026-12-23-production-word-matcher-choices-95)
 
 ## Numbered decisions
 

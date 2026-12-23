@@ -11,7 +11,7 @@ from tarfile import open as open_tar
 from zipfile import ZipFile
 
 CATALOG_PATH = "muteinous/core/filtering/data/word_catalog"
-CATALOG_SHA256 = "ab77bf5b9d68ff4b025371a153b2f4dd74d2261b486f951429106d0cd93af25c"
+CATALOG_SHA256 = "c1bffda699153a590394c28474959ebfc2147608ec17fd8de61c80ba156d267a"
 CATALOG_FILES = (
     "catalog.json",
     "NOTICES.md",
@@ -99,7 +99,7 @@ def validate_licenses(wheel: Path, sdist: Path, root: Path) -> None:
 
 
 def validate_catalog(wheel: Path, sdist: Path, root: Path) -> None:
-    """Require the exact v1 catalog, credit and license copies in both artifacts."""
+    """Require the exact v1.1 catalog, credit and license copies in both artifacts."""
     expected = {
         f"{CATALOG_PATH}/{name}": (
             root / "src/muteinous/core/filtering/data/word_catalog" / name
@@ -111,7 +111,7 @@ def validate_catalog(wheel: Path, sdist: Path, root: Path) -> None:
         != CATALOG_SHA256
     ):
         raise RuntimeError(
-            "Repository catalog identity does not match expected v1 digest"
+            "Repository catalog identity does not match expected v1.1 digest"
         )
     if not all(
         project in expected[f"{CATALOG_PATH}/NOTICES.md"].decode("utf-8")

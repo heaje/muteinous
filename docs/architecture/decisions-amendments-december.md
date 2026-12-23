@@ -215,6 +215,20 @@ See [D167–D171](decisions-governance.md#d167--license-muteinous-under-apache-2
 
 See [v1 quality status](../word-catalog-qualification.md), [development evidence](../word-catalog-development.md), [production handoff](../word-catalog-production-handoff.md), and [coverage](decision-coverage-filtering.md).
 
+**Update 2026-12-23 (#95):** Production loading is recorded in the [#95 amendment](#amendment-2026-12-23-production-word-matcher-choices-95).
+
+## Amendment 2026-12-23: production word matcher choices (#95)
+
+**Status: Decided by the maintainer on 2026-12-23.** Resolves production matcher choices in the [word-catalog production handoff](../word-catalog-production-handoff.md). It changes no qualification requirement.
+
+- **Production catalog and entry selection.** The maintainer answered: "Yes, but don't add a \"not qualified\" label.  No label is needed". Production loads the shipped v1 catalog with `load_word_catalog`. This supersedes WC-D19(b), “It is not enabled as a default or user-facing filtering configuration,” only where that statement conflicts. Explicitly enabling an entry activates all its forms, regardless of preset. For each form, use applicable region profiles; if none apply, use all profiles declared for that form.
+- **Judge categories.** Map deity to `deity`, slur to `slur-ambiguous`, and profanity, crude and sexual-anatomical categories at mild or moderate tier to `profanity-mild`, or at strong or severe tier to `profanity-strong`.
+- **Retired entry choices.** A saved choice for a retired entry ID applies to its replacement unless the replacement has its own choice at that same level (global or content). Do not rewrite settings. Report choices that have no effect as inactive.
+- **Custom words.** Custom words match as a whole word or phrase, are always censored, and take precedence over the catalog on the same target. ASCII apostrophe (`'`) and U+2019 (`’`) are equivalent in custom words.
+- **Identity.** Include the catalog file's SHA-256 in the policy fingerprint. Keep the v1 JSON format and v001 IDs.
+
+**Implementation note (2026-12-23, #95):** Production matching implements the phrase-level censoring unit decided by [#108](#amendment-2026-12-23-phrase-level-censoring-unit-108). Its phrase marking remains untested and unqualified; #95 adds no evaluation or qualification.
+
 ## Amendment 2026-12-19: first release gate and U1-U4 ownership (#120, #160)
 
 **Status: Decided by the maintainer on 2026-12-19.** Records two explicit maintainer decisions that change release gating and the ownership of recorded licensing and provenance items. It changes no D-number requirement, admits no artifact and clears no license item. Original text is retained for history.

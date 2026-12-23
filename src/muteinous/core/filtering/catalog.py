@@ -55,6 +55,8 @@ class Catalog:
     version: str
     preset_ids: tuple[str, ...]
     entries: tuple[CatalogEntry, ...]
+    entry_aliases: tuple[tuple[str, str], ...] = ()
+    content_hash: str | None = None
 
     def __post_init__(self) -> None:
         validate_id(self.catalog_id, "catalog_id")
@@ -99,3 +101,16 @@ class Catalog:
                     raise CatalogError(
                         "entry preset_ids must be a subset of catalog presets."
                     )
+        if not isinstance(self.entry_aliases, tuple) or any(
+            not isinstance(pair, tuple)
+            or len(pair) != 2
+            or not all(is_valid_id(value) for value in pair)
+            for pair in self.entry_aliases
+        ):
+            raise CatalogError("entry_aliases must contain identifier pairs.")
+        if self.content_hash is not None and (
+            not isinstance(self.content_hash, str)
+            or len(self.content_hash) != 64
+            or any(c not in "0123456789abcdef" for c in self.content_hash)
+        ):
+            raise CatalogError("content_hash must be a lowercase SHA-256 digest.")
