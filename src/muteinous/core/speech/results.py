@@ -5,6 +5,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
 
+from muteinous.core.filtering.language import LanguageVerdict
 from muteinous.core.scan import ScanResult
 from muteinous.models.source import SourceAssetId, SourceFingerprint
 from muteinous.models.speech import SpeechAnalysisResult
@@ -43,7 +44,15 @@ class SpeechScanResult:
 
 
 def speech_coverage(scan: ScanResult, speech: SpeechScanResult) -> Mapping[str, int]:
+    """Count outcomes by kind, plus uninspected and language-unverified totals.
+
+    "language-unverified" overlaps the kind counts: those occurrences were
+    attempted as unknown language, whatever the attempt's outcome.
+    """
     counts = Counter(item.kind.value for item in speech.assessments.values())
+    counts["language-unverified"] = sum(
+        item.language == LanguageVerdict.UNKNOWN for item in speech.assessments.values()
+    )
     counts["unsupported/uninspected"] += len(scan.failures) + len(
         scan.enumeration_failures
     )

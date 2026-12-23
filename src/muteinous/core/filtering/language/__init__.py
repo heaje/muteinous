@@ -1,6 +1,6 @@
 """Shared scan-level language assessment API."""
 
-from .evidence import LanguagePortion
+from .evidence import LanguagePortion, with_language_evidence
 from .isolation import EditGuard, edit_extent_frames
 from .outcome import (
     CoverageStatus,
@@ -38,4 +38,5 @@ __all__ = [
     "edit_extent_frames",
     "language_rules_signature",
     "resolve_targets",
+    "with_language_evidence",
 ]

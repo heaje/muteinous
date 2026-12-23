@@ -7,6 +7,7 @@ from dataclasses import asdict
 from typing import Any
 
 from muteinous.core.audio.pcm import PCMFormat
+from muteinous.core.filtering.language import LanguagePortion, LanguageVerdict
 from muteinous.core.scan import AudioMetadata, ScanFailure, ScanFailureKind, ScanResult
 from muteinous.core.speech.analysis import SpeechAssessment, SpeechAssessmentKind
 from muteinous.core.speech.results import SpeechScanResult
@@ -41,8 +42,37 @@ def _failures(value: dict[str, Any]) -> dict[str, ScanFailure]:
     return failures
 
 
+def _tag(value: object) -> str:
+    if not isinstance(value, str):
+        raise ValueError("Invalid language hint")
+    return value
+
+
+def _portion(value: dict[str, Any]) -> LanguagePortion:
+    audio, text = value["audio"], value["text"]
+    if audio is not None:
+        start, end = audio
+        if not all(type(item) in (int, float) for item in audio):
+            raise ValueError("Invalid audio language range")
+        audio = (start, end)
+    if text is not None:
+        start, end = text
+        if not all(type(item) is int for item in text):
+            raise ValueError("Invalid text language range")
+        text = (start, end)
+    return LanguagePortion(_tag(value["tag"]), audio, text)
+
+
+def _assessment_value(assessment: SpeechAssessment) -> dict[str, object]:
+    value = asdict(assessment)
+    # Omitted when unrecorded so earlier saved results stay canonical.
+    if assessment.language is None:
+        del value["language"]
+    return value
+
+
 def scan_value(scan: ScanResult) -> dict[str, object]:
-    return {
+    value: dict[str, object] = {
         "schema": 1,
         "content_id": scan.content_id,
         "source_id": scan.source_id,
@@ -57,6 +87,17 @@ def scan_value(scan: ScanResult) -> dict[str, object]:
             key: asdict(item) for key, item in scan.enumeration_failures.items()
         },
     }
+    # Absent when empty: earlier saved scans have none and must round-trip.
+    if scan.asset_language_hints:
+        value["asset_language_hints"] = dict(scan.asset_language_hints)
+    if scan.segment_language_hints:
+        value["segment_language_hints"] = dict(scan.segment_language_hints)
+    if scan.language_portions:
+        value["language_portions"] = {
+            key: [asdict(portion) for portion in portions]
+            for key, portions in scan.language_portions.items()
+        }
+    return value
 
 
 def _decode_scan(value: dict[str, Any]) -> ScanResult:
@@ -97,6 +138,24 @@ def _decode_scan(value: dict[str, Any]) -> ScanResult:
     required = {asset for assets in dependencies.values() for asset in assets}
     if required != fingerprints.keys() or required.intersection(failures):
         raise ValueError("Inconsistent source evidence")
+    asset_hints = {
+        SourceAssetId(_text(key)): _tag(item)
+        for key, item in value.get("asset_language_hints", {}).items()
+    }
+    segment_hints = {
+        _text(key): _tag(item)
+        for key, item in value.get("segment_language_hints", {}).items()
+    }
+    portions = {
+        _text(key): tuple(_portion(item) for item in items)
+        for key, items in value.get("language_portions", {}).items()
+    }
+    if (
+        not asset_hints.keys() <= fingerprints.keys()
+        or not segment_hints.keys() <= ids
+        or not portions.keys() <= ids
+    ):
+        raise ValueError("Language evidence has no verified source")
     return ScanResult(
         _text(value["content_id"]),
         _text(value["source_id"]),
@@ -106,6 +165,9 @@ def _decode_scan(value: dict[str, Any]) -> ScanResult:
         fingerprints,
         failures,
         _failures(value["enumeration_failures"]),
+        asset_hints,
+        segment_hints,
+        portions,
     )
 
 
@@ -128,7 +190,9 @@ def speech_value(scan: ScanResult, speech: SpeechScanResult) -> dict[str, object
         "source_id": speech.source_id,
         "signature": asdict(speech.signature),
         "analyses": {key: asdict(item) for key, item in speech.analyses.items()},
-        "assessments": {key: asdict(item) for key, item in speech.assessments.items()},
+        "assessments": {
+            key: _assessment_value(item) for key, item in speech.assessments.items()
+        },
         "fingerprints": dict(speech.source_fingerprints),
     }
 
@@ -164,9 +228,13 @@ def decode_speech(raw: bytes) -> tuple[ScanResult, SpeechScanResult]:
                 bounded
             ) is not bool:
                 raise ValueError("Invalid speech assessment")
-            assessments[_text(key)] = SpeechAssessment(
-                SpeechAssessmentKind(item["kind"]), detail, bounded
-            )
+            kind = SpeechAssessmentKind(item["kind"])
+            language = LanguageVerdict(item["language"]) if "language" in item else None
+            if (kind == SpeechAssessmentKind.SKIPPED_UNSUPPORTED) != (
+                language == LanguageVerdict.UNSUPPORTED
+            ):
+                raise ValueError("Speech assessment and language disagree")
+            assessments[_text(key)] = SpeechAssessment(kind, detail, bounded, language)
         if assessments.keys() != scan.audio.keys():
             raise ValueError("Incomplete speech coverage")
         fingerprints = _fingerprints(value["fingerprints"])
@@ -194,6 +262,7 @@ def decode_speech(raw: bytes) -> tuple[ScanResult, SpeechScanResult]:
         verified_kinds = recognized | {
             SpeechAssessmentKind.SILENT,
             SpeechAssessmentKind.GATE_SKIPPED,
+            SpeechAssessmentKind.SKIPPED_UNSUPPORTED,
         }
         if analyses.keys() != {
             key for key, item in assessments.items() if item.kind in recognized

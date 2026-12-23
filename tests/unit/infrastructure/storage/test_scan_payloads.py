@@ -1,10 +1,12 @@
 """Persisted domain evidence must survive a round trip without losing validity."""
 
 import hashlib
+from dataclasses import replace
 
 import pytest
 
 from muteinous.core.audio.pcm import PCMFormat
+from muteinous.core.filtering.language import LanguagePortion
 from muteinous.core.scan import AudioMetadata, ScanResult
 from muteinous.core.speech.analysis import SpeechAssessment, SpeechAssessmentKind
 from muteinous.core.speech.results import SpeechScanResult
@@ -47,6 +49,71 @@ def test_scan_payload_rejects_incomplete_occurrence() -> None:
     value["dependencies"] = {}
     with pytest.raises(StorageError):
         decode_scan(canonical_json(value))
+
+
+def test_language_evidence_persists_deterministically() -> None:
+    scan = replace(
+        _scan(),
+        asset_language_hints={SourceAssetId("asset"): "ja"},
+        segment_language_hints={"clip": "en"},
+        language_portions={
+            "clip": (
+                LanguagePortion("en", audio=(0.0, 0.5)),
+                LanguagePortion("ja", text=(2, 4)),
+            )
+        },
+    )
+    raw = canonical_json(scan_value(scan))
+    assert decode_scan(raw) == scan
+    assert canonical_json(scan_value(decode_scan(raw))) == raw
+
+
+@pytest.mark.parametrize(
+    ("field", "evidence"),
+    [
+        ("asset_language_hints", {"other": "ja"}),
+        ("segment_language_hints", {"other": "ja"}),
+        ("language_portions", {"other": []}),
+    ],
+)
+def test_scan_payload_rejects_evidence_without_a_verified_source(
+    field: str, evidence: dict[str, object]
+) -> None:
+    value = scan_value(_scan())
+    value[field] = evidence
+    with pytest.raises(StorageError):
+        decode_scan(canonical_json(value))
+
+
+# Bytes written by the payload code before language evidence was added (679ccf1).
+_EARLIER_SCAN = (
+    b'{"audio":{"clip":{"loop":null,"native_encoding":"pcm","pcm":{"channel_mask":0,'
+    b'"channels":1,"frames":8000,"rate":8000,"representation":"s16"}}},'
+    b'"content_id":"content","dependencies":{"clip":["asset"]},'
+    b'"enumeration_failures":{},"failures":{},'
+    b'"fingerprints":{"asset":"blake3:example"},"schema":1,"segments":["clip"],'
+    b'"source_id":"original"}'
+)
+_EARLIER_SPEECH = (
+    b'{"analyses":{"clip":{"segment_key":{"content_id":"content",'
+    b'"segment_id":"clip"},"transcript":"one","words":[{"alignment_score":null,'
+    b'"end":0.5,"start":0.0,"text":"one"}]}},"assessments":{"clip":{'
+    b'"bounded_output":false,"detail":null,"kind":"speech-recognized"}},'
+    b'"content_id":"content","fingerprints":{"asset":"blake3:example"},"scan":'
+    + _EARLIER_SCAN
+    + b',"schema":1,"signature":{"canonical_json":"{}","sha256":'
+    b'"44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"},'
+    b'"source_id":"original"}'
+)
+
+
+def test_earlier_saved_scan_and_speech_remain_readable() -> None:
+    assert decode_scan(_EARLIER_SCAN) == _scan()
+    scan, speech = decode_speech(_EARLIER_SPEECH)
+    assert scan == _scan()
+    assert speech.analyses["clip"].transcript == "one"
+    # No language was recorded, which is not a verified-English claim.
+    assert speech.assessments["clip"].language is None
 
 
 def test_speech_payload_preserves_unaligned_words_and_duration() -> None:

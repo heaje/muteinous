@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import json
 import time
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
+from muteinous.core.filtering.language import LanguagePortion, with_language_evidence
 from muteinous.core.scan import AudioMetadata, ScanFailure, ScanFailureKind, ScanResult
 from muteinous.infrastructure.jobs.queue import (
     JobContext,
@@ -73,6 +74,9 @@ def submit_scan(
     check_original: OriginalCheck,
     formats: Sequence[AudioFormat] = AUDIO_FORMATS,
     previous: ScanResult | None = None,
+    asset_hints: Mapping[SourceAssetId, str] | None = None,
+    segment_hints: Mapping[str, str] | None = None,
+    portions: Mapping[str, tuple[LanguagePortion, ...]] | None = None,
 ) -> str:
     """Inventory and scan supported standalone audio originals in one job.
 
@@ -81,9 +85,16 @@ def submit_scan(
     from a path. A structurally validated previous scan is historical evidence;
     reuse requires a fresh inventory and actual content verification. No
     cross-installation equivalence or backup resolution is inferred.
+
+    Language evidence is optional. Keys are asset IDs or occurrence IDs; see
+    with_language_evidence for how it replaces or retains previous evidence.
     """
     root = root.absolute()
     formats = tuple(formats)
+    # Copy at submission: the caller may change its mappings while queued.
+    asset_hints = None if asset_hints is None else dict(asset_hints)
+    segment_hints = None if segment_hints is None else dict(segment_hints)
+    portions = None if portions is None else dict(portions)
     if previous is not None and (
         previous.content_id != namespace.content_id
         or previous.source_id != namespace.source_id
@@ -221,7 +232,7 @@ def submit_scan(
         reason = validate_scan_plan(submitted, check_original)
         if reason is not None:
             raise ValueError(reason)
-        return ScanResult(
+        scanned = ScanResult(
             namespace.content_id,
             namespace.source_id,
             tuple(segments),
@@ -230,6 +241,13 @@ def submit_scan(
             fingerprints,
             failures,
             enumeration_failures,
+        )
+        return with_language_evidence(
+            scanned,
+            previous,
+            asset_hints=asset_hints,
+            segment_hints=segment_hints,
+            portions=portions,
         )
 
     return queue.submit(plan, run)

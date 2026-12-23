@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from muteinous.core.audio.resample import PREPARATION_IDENTITY
+from muteinous.core.filtering.language import LanguageVerdict
 from muteinous.models.segment import SegmentKey
 from muteinous.models.speech import SpeechAnalysisResult
 
@@ -43,12 +44,20 @@ class SpeechAssessmentKind(StrEnum):
     FAILED = "failed"
     """Per-clip analysis failed; this does not establish speech absence."""
 
+    SKIPPED_UNSUPPORTED = "skipped-unsupported-language"
+    """Known unsupported language; not analyzed and says nothing about speech."""
+
 
 @dataclass(frozen=True, slots=True)
 class SpeechAssessment:
     kind: SpeechAssessmentKind
     detail: str | None = None
     bounded_output: bool = False
+    language: LanguageVerdict | None = None
+    """Language assessment applied to this occurrence; UNKNOWN means unverified.
+
+    None means none was recorded, never that the language was confirmed.
+    """
 
 
 @dataclass(frozen=True, slots=True)

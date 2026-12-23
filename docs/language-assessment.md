@@ -4,21 +4,21 @@ This guide describes the current implementation in [`core/filtering/language/`](
 
 ## Purpose and status
 
-Issue [#96](https://github.com/heaje/muteinous/issues/96) implements shared language assessment for the M3.5 filtering scope, following [D51–D65](architecture/decisions-language.md#d51--english-only-initial-filtering-with-language-extensible-foundations) and [D174](architecture/decisions-filtering.md#d174--language-evidence-and-complete-edit-isolation). The implementation is qualified only with generic synthetic tests, not on real installations. It adds assessment and target-isolation APIs, not Apply, native reconstruction, UI, or persistence.
+Issue [#96](https://github.com/heaje/muteinous/issues/96) implements shared language assessment for the M3.5 filtering scope, following [D51–D65](architecture/decisions-language.md#d51--english-only-initial-filtering-with-language-extensible-foundations) and [D174](architecture/decisions-filtering.md#d174--language-evidence-and-complete-edit-isolation). The implementation is qualified only with generic synthetic tests, not on real installations. It adds assessment and target-isolation APIs, not Apply, native reconstruction, or UI. Issue [#179](https://github.com/heaje/muteinous/issues/179) added [persisted evidence and speech-job eligibility](#persisted-evidence-and-speech-job-eligibility-179).
 
 ## API and ownership
 
 The package is [`src/muteinous/core/filtering/language/`](../src/muteinous/core/filtering/language/):
 
-- [`evidence.py`](../src/muteinous/core/filtering/language/evidence.py) defines `LanguagePortion`, the immutable value stored in the per-segment portions mapping.
+- [`evidence.py`](../src/muteinous/core/filtering/language/evidence.py) defines `LanguagePortion`, the immutable value stored in the per-segment portions mapping, and `with_language_evidence`, which binds evidence to a scan.
 - [`rules.py`](../src/muteinous/core/filtering/language/rules.py) defines tag interpretation, source-bound heuristics, and `RulesSignature`.
 - [`isolation.py`](../src/muteinous/core/filtering/language/isolation.py) defines `EditGuard` and conservative audio frame calculations.
 - [`outcome.py`](../src/muteinous/core/filtering/language/outcome.py) defines verdicts, outcomes, coverage, fingerprints, `assess_language`, classification, and `resolve_targets`.
 - [`__init__.py`](../src/muteinous/core/filtering/language/__init__.py) exports the public package API.
 
-Exports include `CoverageStatus`, `EditGuard`, `Eligibility`, `EvidenceBasis`, `LanguageAssessment`, `LanguageClass`, `LanguageCoverage`, `LanguageOutcomeFingerprint`, `LanguagePortion`, `LanguageVerdict`, `RulesSignature`, `SegmentLanguageOutcome`, `TargetDisposition`, `TargetResolution`, `assess_language`, `classify_tag`, `edit_extent_frames`, `language_rules_signature`, and `resolve_targets`.
+Exports include `CoverageStatus`, `EditGuard`, `Eligibility`, `EvidenceBasis`, `LanguageAssessment`, `LanguageClass`, `LanguageCoverage`, `LanguageOutcomeFingerprint`, `LanguagePortion`, `LanguageVerdict`, `RulesSignature`, `SegmentLanguageOutcome`, `TargetDisposition`, `TargetResolution`, `assess_language`, `classify_tag`, `edit_extent_frames`, `language_rules_signature`, `resolve_targets`, and `with_language_evidence`.
 
-The entry point is `assess_language(scan, *, asset_hints=None, segment_hints=None, portions=None, source_texts=None)`. Pass the optional evidence as plain asset-/segment-scoped mappings, with `None` equivalent to an empty mapping, as required by D64. In `portions`, tuple/list values are read element by element; a value that is not a tuple/list is treated as one malformed, unclassified portion with no usable ranges. `LanguagePortion` is the only evidence value type; the maintainer accepted its use as a mapping value on 2026-12-10 (96-D02 in the [amendment](architecture/decisions-amendments-december.md#amendment-2026-12-10-language-evidence-precedence-and-tag-classification-96)). `source_texts` contains exact source-backed text. ASR output is not an input: an English-looking transcript is not evidence that source material is English ([D174](architecture/decisions-filtering.md#d174--language-evidence-and-complete-edit-isolation)). Audio targets use segment-relative seconds ([D22](architecture/decisions-native-boundaries.md#d22--audio-instructions-use-time-ranges-shared-pcm-editor-resolves-sample-frames), [D32](architecture/decisions-audio-editing.md#d32--floating-point-seconds-for-segment-relative-word-timings)); native-text targets use exact source-text Python code-point ranges ([D23](architecture/decisions-native-boundaries.md#d23--text-edit-ranges-use-python-unicode-string-indices-into-exact-source-text)).
+The entry point is `assess_language(scan, *, asset_hints=None, segment_hints=None, portions=None, source_texts=None)`. Pass the optional evidence as plain asset-/segment-scoped mappings, as required by D64. An omitted (`None`) hint or portion mapping uses the evidence stored in the scan; an empty mapping ignores it. In `portions`, tuple/list values are read element by element; a value that is not a tuple/list is treated as one malformed, unclassified portion with no usable ranges. `LanguagePortion` is the only evidence value type; the maintainer accepted its use as a mapping value on 2026-12-10 (96-D02 in the [amendment](architecture/decisions-amendments-december.md#amendment-2026-12-10-language-evidence-precedence-and-tag-classification-96)). `source_texts` contains exact source-backed text. ASR output is not an input: an English-looking transcript is not evidence that source material is English ([D174](architecture/decisions-filtering.md#d174--language-evidence-and-complete-edit-isolation)). Audio targets use segment-relative seconds ([D22](architecture/decisions-native-boundaries.md#d22--audio-instructions-use-time-ranges-shared-pcm-editor-resolves-sample-frames), [D32](architecture/decisions-audio-editing.md#d32--floating-point-seconds-for-segment-relative-word-timings)); native-text targets use exact source-text Python code-point ranges ([D23](architecture/decisions-native-boundaries.md#d23--text-edit-ranges-use-python-unicode-string-indices-into-exact-source-text)).
 
 Example:
 
@@ -75,6 +75,31 @@ The integration contract checks the real PCM editor across rates, padding, fades
 
 The outcome fingerprint is compact sorted JSON with separators `(",", ":")`, ASCII escaping, and SHA-256 over UTF-8 bytes. Its top-level keys are `schema` (integer `1`) and `segments`. Segment records are sorted by `id` and contain `id`, `audio`, `text`, `coverage`, `audio_rate`, `audio_frames`, and `text_ranges`. Audio coordinates are integer `[start, end]` frame pairs with an integer sample rate; text coordinates are integer code-point pairs. `audio_rate` is `null` unless the audio modality is `PARTIAL`. Range arrays preserve effective range order. It excludes source text, transcripts, verdict/basis, guard/padding/targets, content ID, and the rules signature. The separate D63 rules signature payload contains `schema`, `codes`, `three_letter_classification_rule`, `region_codes`, `ambiguous_bare`, `bare_directory_languages`, `names`, `text_min_letters`, `text_non_latin_share`, and `path_rules_version`. A rules-signature change alone does not make installed filtering outdated: compare effective outcomes as required by D59–D60.
 
+## Persisted evidence and speech-job eligibility (#179)
+
+`submit_scan` and `InstallationPersistence.start_scan` take optional `asset_hints`, `segment_hints` and `portions`. Nothing requires them, and no plugin supplies them yet. The scan result stores them as supplied, in `asset_language_hints`, `segment_language_hints` and `language_portions`, and the [scan payload](../src/muteinous/infrastructure/storage/scan_payloads.py) persists the non-empty ones. Verdicts are not cached in scan metadata: they are recomputed from the stored evidence with the current rules, so a rule change applies without a rescan.
+
+Stored evidence is bound to the scan's source fingerprints and segment dependencies:
+
+- A supplied mapping replaces the previous scan's mapping; an empty mapping withdraws it.
+- An omitted mapping keeps previous entries only for an asset whose fingerprint is unchanged, or a segment whose dependencies and fingerprints are unchanged.
+- Entries for anything the scan did not verify are dropped. A source that is temporarily unreadable therefore loses its evidence, which the caller must supply again. A scan without a previous result (`reuse=False`, or a changed scan configuration) retains none.
+- The speech job verifies the source again before using a verdict; a changed source is `stale-source`.
+
+The [speech job](speech-recognition.md#assessment-and-coverage-meaning) assesses each segment from this evidence and the path heuristics (it has no source text):
+
+| Verdict | Speech job |
+| --- | --- |
+| `UNSUPPORTED` | Not analyzed: `skipped-unsupported-language`, not a failure, at any clip length. |
+| `UNKNOWN` | Analyzed; the assessment records `unknown`, counted as `language-unverified`. |
+| `ENGLISH`, `MIXED` | Analyzed (the whole clip); the assessment records the verdict. |
+
+A skip is never reused, so a segment that new evidence or rules make eligible is analyzed by the next speech job. Publishing a result that skips a previously analyzed clip drops that analysis from the current speech bundle, so making the clip eligible again repeats recognition.
+
+**Heuristic skips are unqualified.** A skip follows any `UNSUPPORTED` verdict, including one from path or name heuristics alone, which have not been evaluated on real installations ([#153](https://github.com/heaje/muteinous/issues/153)). A wrong guess (for example an English file under a directory named for another language) leaves English audio unanalyzed and therefore unfiltered. The skip is reported, and an English segment or asset hint overrides the heuristic.
+
+Saved scan and speech results from before #179 remain readable. Their speech assessments carry no language verdict, which means "not recorded", not "English".
+
 ## Integration contracts for other work units
 
 The following are **proposals pending the owner's confirmation**, not implemented cross-work-unit wiring:
@@ -84,7 +109,7 @@ The following are **proposals pending the owner's confirmation**, not implemente
 - **#100 (M3.9):** persist and compare the outcome fingerprint and rules signature.
 - **#101 / #102:** consume `LanguageCoverage`.
 
-Evidence persistence (D64 mappings in scan metadata) and plugin-supplied hints are not implemented. Callers currently pass the mappings directly in memory.
+Plugin-supplied hints are not implemented; callers pass the mappings to the scan.
 
 ## Extension path for additional languages
 
@@ -97,4 +122,4 @@ None of this extension is implemented or approved here; this records intended di
 
 ## Unverified / open items
 
-Heuristic thresholds and tables are unqualified on real data; evidence is not persisted or produced by plugins; the speech job does not skip known-unsupported audio yet (D59 reuse is a later optimization); and locale pairs such as `it_IT` / `no_NO` with ambiguous base codes fall back to unknown. Canonical-encoding choices (frame-plus-rate audio coordinates, region/tag tables, and script threshold) are implementation-level and await maintainer review.
+Heuristic thresholds and tables are unqualified on real data; no plugin produces evidence; the rules signature is not persisted and speech results keep the verdict from their own run until speech runs again (#100); and locale pairs such as `it_IT` / `no_NO` with ambiguous base codes fall back to unknown. Canonical-encoding choices (frame-plus-rate audio coordinates, region/tag tables, and script threshold) are implementation-level and await maintainer review.

@@ -16,6 +16,7 @@ from typing import Any, cast
 
 from muteinous.core.audio.pcm import PCMFormat
 from muteinous.core.audio.resample import prepare_analysis_audio
+from muteinous.core.filtering.language import LanguageVerdict, assess_language
 from muteinous.core.scan import ScanResult
 from muteinous.core.speech.analysis import (
     SpeechAssessment,
@@ -248,6 +249,9 @@ def submit_speech_analysis(
         analyses: dict[str, SpeechAnalysisResult] = {}
         assessments: dict[str, SpeechAssessment] = {}
         verified: dict[SourceAssetId, SourceFingerprint] = {}
+        # Reassessed on every run from current evidence and rules (D62); only
+        # applied to an occurrence after its source has been re-verified.
+        language = {item.segment_id: item for item in assess_language(scan).outcomes}
         total = len(occurrences)
         stop_workers = Event()
 
@@ -277,7 +281,10 @@ def submit_speech_analysis(
             pcm_data = occurrence["pcm"]
             pcm = PCMFormat(**cast(dict[str, Any], pcm_data))
             duration = pcm.frames / pcm.rate
-            if duration > pipeline.max_clip_seconds:
+            verdict = language[segment_id].verdict
+            unsupported = verdict == LanguageVerdict.UNSUPPORTED
+            # A language skip applies at any length, so it is reported as such.
+            if duration > pipeline.max_clip_seconds and not unsupported:
                 return (
                     segment_id,
                     SpeechAssessment(
@@ -311,7 +318,8 @@ def submit_speech_analysis(
                             None,
                             None,
                         )
-                    blocks = tuple(reader.blocks())
+                    # A skipped clip is still read to verify it, but not kept.
+                    blocks = tuple(b for b in reader.blocks() if not unsupported)
                     if hasher.bytes_read != size:
                         raise UnstableSourceError("Incomplete source fingerprint")
                 try:
@@ -336,10 +344,22 @@ def submit_speech_analysis(
                         None,
                     )
                 fingerprint = (asset, verified_fingerprint)
+                if unsupported:
+                    return (
+                        segment_id,
+                        SpeechAssessment(
+                            SpeechAssessmentKind.SKIPPED_UNSUPPORTED,
+                            "Known unsupported language "
+                            f"({language[segment_id].basis.value} evidence)",
+                            language=verdict,
+                        ),
+                        None,
+                        fingerprint,
+                    )
                 if old_speech is not None and segment_id in reusable:
                     return (
                         segment_id,
-                        reusable[segment_id],
+                        replace(reusable[segment_id], language=verdict),
                         old_speech.analyses.get(segment_id),
                         fingerprint,
                     )
@@ -348,7 +368,9 @@ def submit_speech_analysis(
                 return (
                     segment_id,
                     SpeechAssessment(
-                        SpeechAssessmentKind.FAILED, f"{type(error).__name__}: {error}"
+                        SpeechAssessmentKind.FAILED,
+                        f"{type(error).__name__}: {error}",
+                        language=None if fingerprint is None else verdict,
                     ),
                     None,
                     fingerprint,
@@ -380,6 +402,7 @@ def submit_speech_analysis(
                 pipeline,
                 cancelled,
             )
+            assessment = replace(assessment, language=verdict)
             return segment_id, assessment, result, fingerprint
 
         executor = ThreadPoolExecutor(max_workers=plan.workers)
@@ -398,8 +421,13 @@ def submit_speech_analysis(
         for index, occurrence in enumerate(occurrences):
             pcm = PCMFormat(**cast(dict[str, Any], occurrence["pcm"]))
             duration = pcm.frames / pcm.rate
+            # Clips that will not be decoded into analysis audio count as zero.
             in_flight_seconds[index] = (
-                0.0 if duration > pipeline.max_clip_seconds else duration
+                0.0
+                if duration > pipeline.max_clip_seconds
+                or language[str(occurrence["segment_id"])].verdict
+                == LanguageVerdict.UNSUPPORTED
+                else duration
             )
         outcomes: list[
             tuple[

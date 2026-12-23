@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
+from muteinous.core.filtering.language import LanguagePortion
 from muteinous.core.scan import ScanResult
 from muteinous.core.speech.analysis import SpeechPipeline
 from muteinous.core.speech.signature import AnalysisSignature
@@ -20,6 +21,7 @@ from muteinous.infrastructure.storage.scan_persistence import (
     ProvisionalNamespace,
     ScanPersistence,
 )
+from muteinous.models.source import SourceAssetId
 from muteinous.plugins.video_games.formats.audio.base import AudioFormat
 from muteinous.plugins.video_games.formats.audio.supported import AUDIO_FORMATS
 
@@ -76,7 +78,14 @@ class InstallationPersistence:
             is None
         )
 
-    def start_scan(self, *, reuse: bool = True) -> str:
+    def start_scan(
+        self,
+        *,
+        reuse: bool = True,
+        asset_hints: Mapping[SourceAssetId, str] | None = None,
+        segment_hints: Mapping[str, str] | None = None,
+        portions: Mapping[str, tuple[LanguagePortion, ...]] | None = None,
+    ) -> str:
         """Refresh inventory explicitly; reuse only content-verified prior data.
 
         An invalid committed payload is reported, not silently repaired. An
@@ -91,6 +100,9 @@ class InstallationPersistence:
             check_original=self.check_original,
             formats=self.formats,
             previous=previous,
+            asset_hints=asset_hints,
+            segment_hints=segment_hints,
+            portions=portions,
         )
         self._scan = (job, expected)
         self._speech = None
