@@ -50,7 +50,7 @@ Persist entry IDs and tri-state values, never surface text. When an entry is dep
 
 ## Matcher needs (#95)
 
-The reference matcher exercises Unicode normalization and boundary handling, exact mapping of spans to original code-point offsets, and deterministic precedence. Production matching requirements remain owned by #95; this reference implementation is not a production contract. The matcher exposes entry and variant IDs so region data can be applied after matching, during entry selection, not inside matching. Automatic inflection must be qualified separately; prefer explicit variants over automatic suffix rules.
+Production matching in [`matching.py`](../src/muteinous/core/filtering/matching.py) performs Unicode normalization and boundary handling, maps evidence spans to original code-point offsets, and constructs matches deterministically. Effective configuration in [`effective.py`](../src/muteinous/core/filtering/effective.py) selects enabled entries using preset and regional membership; the matcher then uses selected regions to choose applicable profiles for each form, falling back to all declared profiles for explicitly enabled entries when none apply. Region data is applied during effective entry selection and profile selection, not after matching. Prefer explicit catalog variants; automatic inflection or suffix behavior must be qualified separately.
 
 Represent the matched evidence span separately from the targeted span. Per-occurrence stable identity inputs include content ID, segment ID, span, entry ID and variant ID; repeated occurrences must not be conflated. Unresolved classification conflicts route to the judge, consistent with D173 and D175.
 
