@@ -75,7 +75,7 @@ M4 is also split into the part classified `ENGLISH` and the part classified `UNK
 The first run is a baseline of the path and name signals. It has no thresholds and no pass or fail. The maintainer's note of 2026-12-23: "Let's evaluate what the current performance is like before coming up with arbitrary values".
 
 - Each metric is reported per installation with its raw sample counts, including `unsure` clips. A zero denominator is "not measured", not zero. Errors are also counted by matched rule.
-- M1 and M3 are also computed with every `unsure` clip included and counted against the heuristic: as English in the skipped stratum and as `not-english` in every other stratum.
+- M1–M4, including the two parts of M4, are also computed with every `unsure` clip included and counted against the heuristic: as `english` in the skipped stratum and as `not-english` in every other stratum.
 - Installations are not pooled, because one large installation would hide the others. If fewer than two have skipped occurrences, the report says the skip path was barely observed.
 - The samples are small. No English clip among 60 sampled skips is still compatible, at 95% confidence, with up to about 5% of skips being English even if draws were independent, and files in one folder are correlated. A small wrongly-read folder can be missed.
 
