@@ -1,0 +1,42 @@
+# Privacy statement
+
+Last checked against the code: 2026-12-23. No Windows application or installer has been released yet; this statement describes the current source of the `muteinous` package in [`src/`](../src/muteinous) and must be checked again for each release.
+
+## Summary
+
+- Muteinous has no accounts, advertising, analytics, crash reporting or update check of its own.
+- Its own code makes one kind of internet connection: downloading a speech model, and only when that download has been explicitly approved.
+- Its own code does not upload game files, audio, transcripts, word lists or settings.
+- It uses Microsoft's ONNX Runtime, which contains Windows telemetry that Muteinous does not currently turn off. See [ONNX Runtime telemetry](#onnx-runtime-telemetry-on-windows).
+
+## Model downloads
+
+Speech models are not included with Muteinous. A download needs approval for one exact set of files at one pinned revision. There is no user interface for this yet: the [download code](../src/muteinous/infrastructure/inference/models.py) refuses to run without a matching approval, and nothing in the package starts a download on its own.
+
+Approved files are requested over HTTPS from `huggingface.co`, which may redirect to Hugging Face's content delivery hosts. The request names the pinned file and identifies the client as `muteinous`. As with any web request, Hugging Face and the networks in between can see your IP address, the time and what was requested. Muteinous adds no information about your games or files. Hugging Face handles this data under its [privacy policy](https://huggingface.co/privacy).
+
+Downloaded files are checked against pinned SHA-256 digests and then reused offline. There are no automatic model updates.
+
+## ONNX Runtime telemetry on Windows
+
+Speech analysis uses two copies of Microsoft's ONNX Runtime: the `onnxruntime` package (1.32.0) and the copy inside `sherpa-onnx-core` (ONNX Runtime 1.28.2). Both contain a Windows event tracing (ETW) telemetry provider, and Muteinous does not call the interface that turns it off. Windows can collect these events and send them to Microsoft, depending on your Windows diagnostic data settings (**Settings > Privacy & security > Diagnostics & feedback**). Microsoft handles that data under the [Microsoft Privacy Statement](https://go.microsoft.com/fwlink/?LinkID=824704); see also ONNX Runtime's [privacy notice](https://github.com/microsoft/onnxruntime/blob/v1.32.0/docs/Privacy.md).
+
+This comes from inspecting the pinned Windows x64 binaries without running them: they contain the Windows telemetry provider and show no networking library or collector address. Network traffic and event contents were not captured. Other platforms were not inspected.
+
+## Data kept on your computer
+
+Muteinous can read game installation folders, Windows registry entries and launcher files to find installed games, and it reads your Windows region setting to choose default censorship settings. Scan and speech analysis results (including transcripts), settings and downloaded models are stored locally.
+
+If you choose a folder on a network share or mapped drive, Windows reads its files over that network. Automatic game discovery skips network locations on a best-effort basis.
+
+## Outside Muteinous
+
+These are not controlled by Muteinous:
+
+- Downloading a release from GitHub is covered by the [GitHub General Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+- Installing the Python package yourself makes your package installer contact its package index.
+- Windows security features such as SmartScreen and Smart App Control may send information about files to Microsoft to check their reputation.
+
+## Questions and changes
+
+Changes to this statement are visible in the repository history. To ask a question, [open an issue](https://github.com/heaje/muteinous/issues); issues are public.
