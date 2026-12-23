@@ -12,8 +12,14 @@ from urllib.parse import urlsplit
 import pytest
 
 from muteinous.infrastructure.inference.execution import run_process
+from muteinous.infrastructure.inference.identities import (
+    parakeet_identity,
+    wav2vec2_identity,
+)
 from muteinous.infrastructure.inference.manifest import (
     MODEL_MANIFESTS,
+    PARAKEET_TDT_0_6B_V2_INT8,
+    WAV2VEC2_BASE_960H_ONNX,
     ModelFile,
     ModelManifest,
     ModelSettings,
@@ -233,6 +239,12 @@ def test_real_manifest_has_unique_ids_valid_digests_and_cpu_roles() -> None:
             assert entry.size > 0
             assert len(entry.sha256) == 64
             assert all(character in "0123456789abcdef" for character in entry.sha256)
+
+
+def test_pinned_identities_report_each_artifact_precision() -> None:
+    # D46: the wav2vec2 pin is an FP32 file; the Parakeet pin is int8.
+    assert wav2vec2_identity(WAV2VEC2_BASE_960H_ONNX)["precision"] == "fp32"
+    assert parakeet_identity(PARAKEET_TDT_0_6B_V2_INT8)["precision"] == "int8"
 
 
 def _python(code: str) -> list[str]:
