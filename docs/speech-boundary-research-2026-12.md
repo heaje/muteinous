@@ -109,9 +109,9 @@ One judge, not blinded to target, and previously heard items; this is in-sample,
 
 Publishing any aggregate from this round needs separate maintainer approval of exact wording and a separate reviewed docs change. No production/default/margin/aligner change, #99 implementation, or stored-timing change follows. A separate decision follows results: use a fresh pool, make a new amendment with different X/g, or stop. Stops are technical only: harness verification failure, hash/lineage mismatch, private-data leak, or unexpected render failure. Report stops; make no post-hoc exclusions.
 
-## Predeclared design: fresh-pool confirmation of bounded cuts (draft, 2026-12-22)
+## Predeclared design: fresh-pool confirmation of bounded cuts (2026-12-22)
 
-**Status:** The initial design was recorded before the first sampling, annotation, or listening; the dated amendments below record subsequent changes. On 2026-12-22, the maintainer authorized private-data use and drawing a new sample from eligible installed-game roots for a round of about 100 English speech clips total, plus its annotation and listening. Merge of this note is not a precondition. If review changes the pool, sample, or cut rules after work has started, record that as a dated amendment and disclose it. No downloads or other external acquisition are authorized. No result exists. No production/default/margin/model/aligner change, #99 implementation, or stored-timing change is authorized. Refs #124 only.
+**Status:** The initial design was recorded before the first sampling, annotation, or listening; the dated amendments below record subsequent changes. On 2026-12-22, the maintainer authorized private-data use and drawing a new sample from eligible installed-game roots for a round of about 100 English speech clips total, plus its annotation and listening. Merge of this note is not a precondition. If review changes the pool, sample, or cut rules after work has started, record that as a dated amendment and disclose it. No downloads or other external acquisition are authorized. Results are in [Result: fresh-pool bounded-cut round (2026-12-22)](#result-fresh-pool-bounded-cut-round-2026-12-22). No production/default/margin/model/aligner change, #99 implementation, or stored-timing change is authorized. Refs #124 only.
 
 ### Why and fixed arms
 
@@ -154,3 +154,31 @@ Report plain counts only: no thresholds, p-values, confidence intervals, pooled 
 Limits: one judge, target-visible; installed-game material only; aligner/model conditional; unmeasured overlap with lost inventories; sample size not powered; rare classes may be small; no timing accuracy.
 
 Private audio, transcripts, and per-line marks stay local. Publishing any aggregate needs separate maintainer approval of exact sanitized wording and a separate reviewed docs change.
+
+## Result: fresh-pool bounded-cut round (2026-12-22)
+
+**Status:** Descriptive aggregate counts only. This is not a qualification, and no production, default, margin, model, or aligner change is decided or authorized. The maintainer approved publishing these counts on 2026-12-22; this docs change is the reviewed publication that the design section requires.
+
+**Scope:** ASR mode only, under the [reduced-listening-load amendment](#amendment-2026-12-22-reduced-listening-load). 50 targets, each heard with all three arms: A production 80/80, B neighbor-bounded-tail, and C neighbor-bounded-head-tail; 150 judgments. One judge (the maintainer) with the target word visible. Reference-aligned mode was not judged.
+
+**Counts** (out of 50 targets):
+
+| Outcome | A: production 80/80 | B: neighbor-bounded-tail | C: neighbor-bounded-head-tail |
+| --- | ---: | ---: | ---: |
+| Target fully removed | 31 | 37 | 33 |
+| Residue at the end (end or both ends) | 12 | 7 | 6 |
+| Residue at the start (beginning or both ends) | 10 | 8 | 11 |
+| No neighbor damage | 46 | 45 | 48 |
+| Fully removed and no neighbor damage | 27 | 32 | 31 |
+
+A target with residue at both ends counts in both residue rows.
+
+**Matched observations:**
+
+- From A to B, no target went from residue-free to having residue. Five targets whose cut differs went from residue to residue-free.
+- In C, the start margin was shortened below 80 ms for 24 targets, and only 13 of those were residue-free.
+- When two arms produced identical audio for a target, the answers differed in 4 of 23 such pairs, so differences of a few targets between arms are not meaningful.
+
+**Limits:** One judge, target word visible. 50 targets, screened by the same recognizer used in ASR mode and concentrated in two installed-game roots; installed-game material only. No timing accuracy was assessed. The pilot and margin-development inventories were lost, so their overlap with this sample is unmeasured. Descriptive only: not a qualification, with no thresholds or significance tests.
+
+**Maintainer conclusion** (the maintainer's judgment, not a study result): no further listening rounds of this kind are planned, and current quality is considered good enough. Reading the counts: the tail rule was favorable or neutral in this round; the start rule as designed did not help. Any production change, including adopting the tail rule, would be a separate explicit decision, and that decision has not been made.
