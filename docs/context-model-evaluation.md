@@ -135,7 +135,7 @@ Install any runtime package only in an isolated throwaway environment **outside 
 
 The evaluation harness lives outside the repository during research. Retain its scripts with the results; commit or archive them only on maintainer instruction.
 
-The “can one ORT serve ASR, aligner and judge?” question was an input to the historical [Issue #105](https://github.com/heaje/muteinous/issues/105) evidence task, not decided here. Current disposition: [#125](https://github.com/heaje/muteinous/issues/125) closed without consolidation, retaining both published CPU speech runtimes. [#110](https://github.com/heaje/muteinous/issues/110) owns combined CPU memory/latency; [#160](https://github.com/heaje/muteinous/issues/160) and [#140](https://github.com/heaje/muteinous/issues/140) own the applicable retained runtime and frozen-bundle admission checks. Judge admission remains separate. Do not run ASR or the aligner during this protocol.
+The “can one ORT serve ASR, aligner and judge?” question was an input to the historical [Issue #105](https://github.com/heaje/muteinous/issues/105) evidence task, not decided here. Current disposition: [#125](https://github.com/heaje/muteinous/issues/125) closed without consolidation, retaining both published CPU speech runtimes. [#110](https://github.com/heaje/muteinous/issues/110) owns combined CPU memory/latency; retained runtime/recognizer provenance follows the [2026-12-23 ownership amendment](architecture/decisions-amendments-december.md#amendment-2026-12-23-split-of-160-ownership-140-209-210), and #140 owns frozen-bundle admission checks. Judge admission remains separate. Do not run ASR or the aligner during this protocol.
 
 ## Corpus protocol
 

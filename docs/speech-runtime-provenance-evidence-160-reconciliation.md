@@ -4,6 +4,8 @@
 
 Retained evidence for [#160](https://github.com/heaje/muteinous/issues/160), reconciling the #105 evidence with the lock at `bee61cfa9d1ba5e11983d4535324a071fa923797` and read-only observations through 2026-12-22Z (local date 2026-12-21). This is evidence only: no clearance, waiver, artifact admission, distribution decision or authorization is claimed. It changes no manifest, lock or code. Read the parent record, [licensing policy](licensing.md) and current amendments for controlling requirements.
 
+**Ownership update (2026-12-23):** This dated evidence retains its historical ownership statements; current ownership is set by the [2026-12-23 amendment](architecture/decisions-amendments-december.md#amendment-2026-12-23-split-of-160-ownership-140-209-210).
+
 ## Scope, ownership and authorization
 
 This reconciliation covers the Windows x64 / CPython 3.14 lock selection, public metadata/source observations collected 2026-12-21, and a static inspection of the locked wheels at 2026-12-22T00:04Z (local date 2026-12-21). It does not replace the retained #105 evidence.
