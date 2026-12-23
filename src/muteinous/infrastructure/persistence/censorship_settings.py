@@ -128,27 +128,23 @@ def _preferences(value: object) -> dict[str, Preference]:
 def _regions(value: object) -> frozenset[str]:
     if not isinstance(value, list):
         raise CensorshipSettingsError("Invalid regions.")
-    regions = frozenset(_str(item) for item in value)
-    if len(regions) != len(value):
-        raise CensorshipSettingsError("Invalid regions.")
-    return regions
+    return frozenset(_str(item) for item in value)
 
 
-def _decode_global(
-    value: object, migrated_regions: frozenset[str] | None
-) -> GlobalSettings:
-    keys = {
-        "preset_id",
-        "audio_enabled",
-        "text_enabled",
-        "audio",
-        "text",
-        "entry_preferences",
-        "custom_entries",
-    }
-    if migrated_regions is None:
-        keys.add("regions")
-    raw = _object(value, keys)
+def _decode_global(value: object) -> GlobalSettings:
+    raw = _object(
+        value,
+        {
+            "preset_id",
+            "audio_enabled",
+            "text_enabled",
+            "audio",
+            "text",
+            "entry_preferences",
+            "custom_entries",
+            "regions",
+        },
+    )
     audio = _object(
         raw["audio"], {"before_ms", "after_ms", "fade_ms", "curve", "style"}
     )
@@ -174,24 +170,24 @@ def _decode_global(
         text=TextSettings(style=_enum(TextStyle, text["style"])),  # type: ignore[arg-type]
         entry_preferences=_preferences(raw["entry_preferences"]),
         custom_entries=tuple(custom),
-        regions=_regions(raw["regions"])
-        if migrated_regions is None
-        else migrated_regions,
+        regions=_regions(raw["regions"]),
     )
 
 
-def _decode_content(value: object, *, has_regions: bool) -> ContentSettings:
-    keys = {
-        "preset_id",
-        "audio_enabled",
-        "text_enabled",
-        "audio",
-        "text",
-        "entry_preferences",
-    }
-    if has_regions:
-        keys.add("regions")
-    raw = _object(value, keys, sparse=True)
+def _decode_content(value: object) -> ContentSettings:
+    raw = _object(
+        value,
+        {
+            "preset_id",
+            "audio_enabled",
+            "text_enabled",
+            "audio",
+            "text",
+            "entry_preferences",
+            "regions",
+        },
+        sparse=True,
+    )
     audio_raw = _object(
         raw.get("audio", {}),
         {"before_ms", "after_ms", "fade_ms", "curve", "style"},
@@ -239,15 +235,15 @@ def _decode(
             raise CensorshipSettingsError("Unknown censorship settings schema version.")
         if not isinstance(top["content"], dict):
             raise CensorshipSettingsError("Invalid content settings.")
-        migrate = version == _PRE_REGION_SCHEMA_VERSION
         content = {
-            _content_id(content_id): _decode_content(value, has_regions=not migrate)
+            _content_id(content_id): _decode_content(value)
             for content_id, value in top["content"].items()
         }
-        regions = initial_region_ids(detect_country()) if migrate else None
-        return UserConfiguration(
-            _decode_global(top["global"], regions), content
-        ), migrate
+        migrate = version == _PRE_REGION_SCHEMA_VERSION
+        if migrate and isinstance(top["global"], dict):
+            regions = initial_region_ids(detect_country())
+            top["global"].setdefault("regions", sorted(regions))
+        return UserConfiguration(_decode_global(top["global"]), content), migrate
     except CensorshipSettingsError:
         raise
     except (ConfigurationError, ValueError, TypeError, KeyError) as exc:

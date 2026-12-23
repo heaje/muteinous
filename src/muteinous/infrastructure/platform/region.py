@@ -14,13 +14,10 @@ _LOCALE = re.compile(r"[a-z]{2,3}_([A-Z]{2})(?:[.@].*)?", re.ASCII)
 
 def _windows_country_code() -> str | None:
     """Read the Windows "Country or region" setting."""
-    try:
-        buffer = ctypes.create_unicode_buffer(16)
-        if not ctypes.windll.kernel32.GetUserDefaultGeoName(buffer, len(buffer)):
-            return None
-    except AttributeError, OSError:
+    buffer = ctypes.create_unicode_buffer(16)
+    if not ctypes.windll.kernel32.GetUserDefaultGeoName(buffer, len(buffer)):
         return None
-    return buffer.value or None
+    return buffer.value
 
 
 def _locale_country_code(environment: Mapping[str, str]) -> str | None:

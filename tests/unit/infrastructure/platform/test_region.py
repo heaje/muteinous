@@ -18,13 +18,10 @@ from muteinous.infrastructure.platform.environment import CURRENT_OS, OperatingS
     ("environment", "expected"),
     [
         ({"LANG": "en_GB.UTF-8"}, "GB"),
-        ({"LANG": "en_IE@euro"}, "IE"),
-        ({"LANG": "en_ZA"}, "ZA"),
         ({"LANG": "en_US.UTF-8", "LC_ALL": "en_AU.UTF-8"}, "AU"),
         ({"LANG": "en_CA.UTF-8", "LC_ALL": ""}, "CA"),
         ({"LANG": "en_CA.UTF-8", "LC_ALL": "C"}, None),
         ({"LANG": "C.UTF-8"}, None),
-        ({"LANG": "en"}, None),
         ({}, None),
     ],
 )

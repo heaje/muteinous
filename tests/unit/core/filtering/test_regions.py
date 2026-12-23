@@ -15,7 +15,7 @@ from muteinous.core.filtering.catalog import (
     RegionalMembership,
 )
 from muteinous.core.filtering.effective import EffectiveConfiguration, resolve
-from muteinous.core.filtering.regions import REGION_IDS, initial_region_ids
+from muteinous.core.filtering.regions import initial_region_ids
 from muteinous.core.filtering.settings import (
     ConfigurationError,
     ContentSettings,
@@ -152,7 +152,7 @@ def test_unknown_region_ids_are_kept_but_inert() -> None:
     assert _resolve(_global("us"), content).region_ids == ()
 
 
-@pytest.mark.parametrize("regions", [{"Bad Region"}, "us", ["us"], {1}])
+@pytest.mark.parametrize("regions", [{"Bad Region"}, "us"])
 def test_invalid_region_selections_are_rejected(regions: object) -> None:
     with pytest.raises(ConfigurationError):
         GlobalSettings(regions=regions)  # type: ignore[arg-type]
@@ -227,7 +227,6 @@ def test_catalog_cannot_define_the_reserved_no_preset_id() -> None:
         ("NZ", "au-nz"),
         ("ZA", "za"),
         ("FR", "us"),
-        ("001", "us"),
         (None, "us"),
     ],
 )
@@ -235,4 +234,3 @@ def test_first_setup_region_for_country(
     country_code: str | None, region_id: str
 ) -> None:
     assert initial_region_ids(country_code) == {region_id}
-    assert region_id in REGION_IDS

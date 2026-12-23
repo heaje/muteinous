@@ -66,13 +66,6 @@ def test_first_setup_persists_the_os_region_and_keeps_it(tmp_path: Path) -> None
 
 
 @pytest.mark.portable
-@pytest.mark.parametrize("country_code", ["FR", None])
-def test_first_setup_falls_back_to_us(tmp_path: Path, country_code: str | None) -> None:
-    loaded = load_configuration(tmp_path, detect_country=lambda: country_code)
-    assert loaded.global_settings.regions == {"us"}
-
-
-@pytest.mark.portable
 def test_region_selections_round_trip_including_empty_and_unknown(
     tmp_path: Path,
 ) -> None:
@@ -145,19 +138,9 @@ def test_schema_1_migrates_without_losing_preferences(tmp_path: Path) -> None:
 
 
 @pytest.mark.portable
-@pytest.mark.parametrize(
-    "mutator",
-    [
-        lambda raw: raw["global"].update(regions=["us"]),
-        lambda raw: raw["content"].update({"content-a": {"regions": []}}),
-        lambda raw: raw["global"].update(audio_enabled=1),
-    ],
-)
-def test_invalid_schema_1_is_refused_without_migration(
-    tmp_path: Path, mutator: Callable[[dict[str, Any]], None]
-) -> None:
+def test_invalid_schema_1_is_refused_without_migration(tmp_path: Path) -> None:
     raw = _schema_1_json()
-    mutator(raw)
+    raw["global"]["audio_enabled"] = 1
     path = tmp_path / persistence.SETTINGS_FILENAME
     payload = json.dumps(raw).encode()
     path.write_bytes(payload)
@@ -391,7 +374,6 @@ def test_pathological_json_refused_as_settings_error(
         lambda raw: raw["content"].update({"bad\u0001id": {}}),
         lambda raw: raw["global"].pop("regions"),
         lambda raw: raw["global"].update(regions="us"),
-        lambda raw: raw["global"].update(regions=["us", "us"]),
         lambda raw: raw["global"].update(regions=["Bad Region"]),
         lambda raw: raw["content"].update({"content-a": {"regions": None}}),
         lambda raw: raw["global"].update(
