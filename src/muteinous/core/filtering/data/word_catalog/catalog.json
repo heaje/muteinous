@@ -1,6 +1,6 @@
 {
   "catalog_id": "muteinous-english-research",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "entries": [
     {
       "id": "e0001",
@@ -429,7 +429,7 @@
           "id": "v023",
           "text": "what the fuck",
           "strategy": "phrase",
-          "target_token": 2,
+          "target_token": null,
           "profiles": [
             {
               "scope": "core",
@@ -450,7 +450,7 @@
           "id": "v024",
           "text": "what in the fuck",
           "strategy": "phrase",
-          "target_token": 3,
+          "target_token": null,
           "profiles": [
             {
               "scope": "core",
@@ -471,7 +471,7 @@
           "id": "v025",
           "text": "go fuck yourself",
           "strategy": "phrase",
-          "target_token": 1,
+          "target_token": null,
           "profiles": [
             {
               "scope": "core",
@@ -492,7 +492,7 @@
           "id": "v026",
           "text": "fuck me",
           "strategy": "phrase",
-          "target_token": 0,
+          "target_token": null,
           "profiles": [
             {
               "scope": "core",
@@ -513,7 +513,7 @@
           "id": "v027",
           "text": "for fuck's sake",
           "strategy": "phrase",
-          "target_token": 1,
+          "target_token": null,
           "profiles": [
             {
               "scope": "core",
@@ -534,7 +534,7 @@
           "id": "v028",
           "text": "for fuck’s sake",
           "strategy": "phrase",
-          "target_token": 1,
+          "target_token": null,
           "profiles": [
             {
               "scope": "core",
@@ -2324,7 +2324,7 @@
           "id": "v007",
           "text": "piss off",
           "strategy": "phrase",
-          "target_token": 0,
+          "target_token": null,
           "profiles": [
             {
               "scope": "core",
@@ -2384,7 +2384,7 @@
           "id": "v010",
           "text": "piss-off",
           "strategy": "whole",
-          "target_token": 0,
+          "target_token": null,
           "profiles": [
             {
               "scope": "core",
@@ -3264,7 +3264,7 @@
           "id": "v007",
           "text": "damn it",
           "strategy": "phrase",
-          "target_token": 0,
+          "target_token": null,
           "profiles": [
             {
               "scope": "core",
@@ -3283,7 +3283,7 @@
           "id": "v008",
           "text": "damn-it",
           "strategy": "whole",
-          "target_token": 0,
+          "target_token": null,
           "profiles": [
             {
               "scope": "core",
@@ -3383,7 +3383,7 @@
           "id": "v002",
           "text": "what the hell",
           "strategy": "phrase",
-          "target_token": 2,
+          "target_token": null,
           "profiles": [
             {
               "scope": "core",
@@ -3402,7 +3402,7 @@
           "id": "v003",
           "text": "what in the hell",
           "strategy": "phrase",
-          "target_token": 3,
+          "target_token": null,
           "profiles": [
             {
               "scope": "core",
@@ -3440,7 +3440,7 @@
           "id": "v005",
           "text": "hell no",
           "strategy": "phrase",
-          "target_token": 0,
+          "target_token": null,
           "profiles": [
             {
               "scope": "core",
@@ -3459,7 +3459,7 @@
           "id": "v006",
           "text": "hell yeah",
           "strategy": "phrase",
-          "target_token": 0,
+          "target_token": null,
           "profiles": [
             {
               "scope": "core",
@@ -3478,7 +3478,7 @@
           "id": "v007",
           "text": "go to hell",
           "strategy": "phrase",
-          "target_token": 2,
+          "target_token": null,
           "profiles": [
             {
               "scope": "core",
@@ -3497,7 +3497,7 @@
           "id": "v008",
           "text": "to hell with",
           "strategy": "phrase",
-          "target_token": 1,
+          "target_token": null,
           "profiles": [
             {
               "scope": "core",
@@ -3611,7 +3611,7 @@
           "id": "v014",
           "text": "holy hell",
           "strategy": "phrase",
-          "target_token": 1,
+          "target_token": null,
           "profiles": [
             {
               "scope": "core",
@@ -3906,7 +3906,7 @@
           "id": "v005",
           "text": "my god",
           "strategy": "phrase",
-          "target_token": 1,
+          "target_token": null,
           "profiles": [
             {
               "scope": "core",
@@ -3925,7 +3925,7 @@
           "id": "v006",
           "text": "oh god",
           "strategy": "phrase",
-          "target_token": 1,
+          "target_token": null,
           "profiles": [
             {
               "scope": "core",
@@ -3944,7 +3944,7 @@
           "id": "v007",
           "text": "good god",
           "strategy": "phrase",
-          "target_token": 1,
+          "target_token": null,
           "profiles": [
             {
               "scope": "core",
@@ -3963,7 +3963,7 @@
           "id": "v008",
           "text": "dear god",
           "strategy": "phrase",
-          "target_token": 1,
+          "target_token": null,
           "profiles": [
             {
               "scope": "core",
@@ -3982,7 +3982,7 @@
           "id": "v009",
           "text": "for god's sake",
           "strategy": "phrase",
-          "target_token": 1,
+          "target_token": null,
           "profiles": [
             {
               "scope": "core",
@@ -4001,7 +4001,7 @@
           "id": "v010",
           "text": "for god’s sake",
           "strategy": "phrase",
-          "target_token": 1,
+          "target_token": null,
           "profiles": [
             {
               "scope": "core",
@@ -4020,7 +4020,7 @@
           "id": "v011",
           "text": "thank god",
           "strategy": "phrase",
-          "target_token": 1,
+          "target_token": null,
           "profiles": [
             {
               "scope": "core",
@@ -4077,7 +4077,7 @@
           "id": "v014",
           "text": "god help me",
           "strategy": "phrase",
-          "target_token": 0,
+          "target_token": null,
           "profiles": [
             {
               "scope": "core",
@@ -4096,7 +4096,7 @@
           "id": "v015",
           "text": "by god",
           "strategy": "phrase",
-          "target_token": 1,
+          "target_token": null,
           "profiles": [
             {
               "scope": "core",
@@ -4115,7 +4115,7 @@
           "id": "v016",
           "text": "i swear to god",
           "strategy": "phrase",
-          "target_token": 3,
+          "target_token": null,
           "profiles": [
             {
               "scope": "core",
@@ -4134,7 +4134,7 @@
           "id": "v017",
           "text": "for gods sake",
           "strategy": "phrase",
-          "target_token": 1,
+          "target_token": null,
           "profiles": [
             {
               "scope": "core",
@@ -4146,6 +4146,25 @@
               "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0019-god"
+            }
+          ]
+        },
+        {
+          "id": "v019",
+          "text": "swear to god",
+          "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "deity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-god"
             }
           ]
         }
@@ -4424,7 +4443,7 @@
           "id": "v002",
           "text": "christ almighty",
           "strategy": "phrase",
-          "target_token": 0,
+          "target_token": null,
           "profiles": [
             {
               "scope": "core",
@@ -4443,7 +4462,7 @@
           "id": "v003",
           "text": "oh my god",
           "strategy": "phrase",
-          "target_token": 2,
+          "target_token": null,
           "profiles": [
             {
               "scope": "core",
@@ -4486,7 +4505,7 @@
           "id": "v002",
           "text": "good lord",
           "strategy": "phrase",
-          "target_token": 1,
+          "target_token": null,
           "profiles": [
             {
               "scope": "core",
@@ -4508,7 +4527,7 @@
           "id": "v003",
           "text": "oh lord",
           "strategy": "phrase",
-          "target_token": 1,
+          "target_token": null,
           "profiles": [
             {
               "scope": "core",
@@ -4530,7 +4549,7 @@
           "id": "v005",
           "text": "good-lord",
           "strategy": "whole",
-          "target_token": 1,
+          "target_token": null,
           "profiles": [
             {
               "scope": "core",
@@ -7935,7 +7954,7 @@
               "source": "cambridge-bloody-usage"
             }
           ],
-          "target_token": 0
+          "target_token": null
         },
         {
           "id": "v003",
@@ -7975,7 +7994,7 @@
               "source": "cambridge-bloody-usage"
             }
           ],
-          "target_token": 0
+          "target_token": null
         },
         {
           "id": "v004",
@@ -8298,7 +8317,7 @@
           "id": "v005",
           "text": "bugger off",
           "strategy": "phrase",
-          "target_token": 0,
+          "target_token": null,
           "profiles": [
             {
               "scope": "uk-ie",
@@ -8328,7 +8347,7 @@
           "id": "v006",
           "text": "bugger-off",
           "strategy": "whole",
-          "target_token": 0,
+          "target_token": null,
           "profiles": [
             {
               "scope": "uk-ie",
@@ -8358,7 +8377,7 @@
           "id": "v007",
           "text": "buggered off",
           "strategy": "phrase",
-          "target_token": 0,
+          "target_token": null,
           "profiles": [
             {
               "scope": "uk-ie",
@@ -8388,7 +8407,7 @@
           "id": "v008",
           "text": "buggering off",
           "strategy": "phrase",
-          "target_token": 0,
+          "target_token": null,
           "profiles": [
             {
               "scope": "uk-ie",
@@ -9879,7 +9898,7 @@
           "id": "v001",
           "text": "fuck off",
           "strategy": "phrase",
-          "target_token": 0,
+          "target_token": null,
           "profiles": [
             {
               "scope": "core",
@@ -9900,7 +9919,7 @@
           "id": "v002",
           "text": "fuck-off",
           "strategy": "whole",
-          "target_token": 0,
+          "target_token": null,
           "profiles": [
             {
               "scope": "core",
@@ -9921,7 +9940,7 @@
           "id": "v003",
           "text": "fucked off",
           "strategy": "phrase",
-          "target_token": 0,
+          "target_token": null,
           "profiles": [
             {
               "scope": "core",
@@ -9942,7 +9961,7 @@
           "id": "v004",
           "text": "fucking off",
           "strategy": "phrase",
-          "target_token": 0,
+          "target_token": null,
           "profiles": [
             {
               "scope": "core",
@@ -10861,7 +10880,7 @@
               ],
               "tier": "strong",
               "category": "sexual-anatomical",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0091-handjob"
             }
@@ -10882,7 +10901,7 @@
               ],
               "tier": "strong",
               "category": "sexual-anatomical",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0091-handjob"
             }
@@ -10950,7 +10969,7 @@
               ],
               "tier": "strong",
               "category": "sexual-anatomical",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0092-rimjob"
             }
@@ -10971,7 +10990,7 @@
               ],
               "tier": "strong",
               "category": "sexual-anatomical",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0092-rimjob"
             }
@@ -11081,7 +11100,7 @@
               ],
               "tier": "moderate",
               "category": "sexual-anatomical",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0094-ballsack"
             }
@@ -11101,7 +11120,7 @@
               ],
               "tier": "moderate",
               "category": "sexual-anatomical",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0094-ballsack"
             }
@@ -11161,7 +11180,7 @@
               ],
               "tier": "moderate",
               "category": "sexual-anatomical",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0094-ballsack"
             }
@@ -11181,7 +11200,7 @@
               ],
               "tier": "moderate",
               "category": "sexual-anatomical",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0094-ballsack"
             }
@@ -12055,7 +12074,7 @@
           "id": "v001",
           "text": "christ on a bike",
           "strategy": "phrase",
-          "target_token": 0,
+          "target_token": null,
           "profiles": [
             {
               "scope": "uk-ie",
@@ -12074,7 +12093,7 @@
           "id": "v002",
           "text": "christ-on-a-bike",
           "strategy": "whole",
-          "target_token": 0,
+          "target_token": null,
           "profiles": [
             {
               "scope": "uk-ie",
@@ -12098,7 +12117,7 @@
           "id": "v001",
           "text": "christ's sake",
           "strategy": "phrase",
-          "target_token": 0,
+          "target_token": null,
           "profiles": [
             {
               "scope": "core",
@@ -12117,7 +12136,7 @@
           "id": "v002",
           "text": "christ’s sake",
           "strategy": "phrase",
-          "target_token": 0,
+          "target_token": null,
           "profiles": [
             {
               "scope": "core",
@@ -12136,7 +12155,7 @@
           "id": "v003",
           "text": "for christ's sake",
           "strategy": "phrase",
-          "target_token": 1,
+          "target_token": null,
           "profiles": [
             {
               "scope": "core",
@@ -12155,7 +12174,7 @@
           "id": "v004",
           "text": "for christ’s sake",
           "strategy": "phrase",
-          "target_token": 1,
+          "target_token": null,
           "profiles": [
             {
               "scope": "core",
@@ -12193,7 +12212,7 @@
           "id": "v006",
           "text": "for chrissake",
           "strategy": "phrase",
-          "target_token": 1,
+          "target_token": null,
           "profiles": [
             {
               "scope": "core",
@@ -12236,7 +12255,7 @@
           "id": "v001",
           "text": "sweet jesus",
           "strategy": "phrase",
-          "target_token": 1,
+          "target_token": null,
           "profiles": [
             {
               "scope": "core",
@@ -12255,7 +12274,7 @@
           "id": "v002",
           "text": "jesus wept",
           "strategy": "phrase",
-          "target_token": 0,
+          "target_token": null,
           "profiles": [
             {
               "scope": "core",
@@ -12274,7 +12293,7 @@
           "id": "v004",
           "text": "holy mother of god",
           "strategy": "phrase",
-          "target_token": 3,
+          "target_token": null,
           "profiles": [
             {
               "scope": "core",
@@ -12293,7 +12312,7 @@
           "id": "v005",
           "text": "jesus-wept",
           "strategy": "whole",
-          "target_token": 0,
+          "target_token": null,
           "profiles": [
             {
               "scope": "core",
@@ -12312,7 +12331,7 @@
           "id": "v007",
           "text": "holy-mother-of-god",
           "strategy": "whole",
-          "target_token": 3,
+          "target_token": null,
           "profiles": [
             {
               "scope": "core",
@@ -12336,7 +12355,7 @@
           "id": "v001",
           "text": "holy shit",
           "strategy": "phrase",
-          "target_token": 1,
+          "target_token": null,
           "profiles": [
             {
               "scope": "core",
@@ -12357,7 +12376,7 @@
           "id": "v002",
           "text": "holy fuck",
           "strategy": "phrase",
-          "target_token": 1,
+          "target_token": null,
           "profiles": [
             {
               "scope": "core",
@@ -15735,7 +15754,7 @@
           "id": "v004",
           "text": "sod off",
           "strategy": "phrase",
-          "target_token": 0,
+          "target_token": null,
           "profiles": [
             {
               "scope": "uk-ie",
@@ -15755,7 +15774,7 @@
           "id": "v005",
           "text": "sod-off",
           "strategy": "whole",
-          "target_token": 0,
+          "target_token": null,
           "profiles": [
             {
               "scope": "uk-ie",
@@ -15815,7 +15834,7 @@
           "id": "v008",
           "text": "sod it",
           "strategy": "phrase",
-          "target_token": 0,
+          "target_token": null,
           "profiles": [
             {
               "scope": "uk-ie",
@@ -15835,7 +15854,7 @@
           "id": "v009",
           "text": "sod you",
           "strategy": "phrase",
-          "target_token": 0,
+          "target_token": null,
           "profiles": [
             {
               "scope": "uk-ie",
@@ -15855,7 +15874,7 @@
           "id": "v010",
           "text": "sod that",
           "strategy": "phrase",
-          "target_token": 0,
+          "target_token": null,
           "profiles": [
             {
               "scope": "uk-ie",
@@ -15891,7 +15910,7 @@
               ],
               "tier": "strong",
               "category": "profanity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "cambridge-bellend"
             }
@@ -15912,7 +15931,7 @@
               ],
               "tier": "strong",
               "category": "profanity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "cambridge-bellend"
             }
@@ -15975,7 +15994,7 @@
               ],
               "tier": "strong",
               "category": "profanity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0157-bellend"
             }
@@ -15996,7 +16015,7 @@
               ],
               "tier": "strong",
               "category": "profanity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0157-bellend"
             }
@@ -18776,7 +18795,7 @@
               ],
               "tier": "moderate",
               "category": "profanity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0197-big-ass"
             }
@@ -19159,7 +19178,7 @@
               ],
               "tier": "strong",
               "category": "sexual-anatomical",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0204-deepthroat"
             }
@@ -19180,7 +19199,7 @@
               ],
               "tier": "strong",
               "category": "sexual-anatomical",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0204-deepthroat"
             }
@@ -24218,7 +24237,7 @@
           "id": "v001",
           "text": "get rooted",
           "strategy": "phrase",
-          "target_token": 1,
+          "target_token": null,
           "profiles": [
             {
               "scope": "au-nz",
@@ -24238,7 +24257,7 @@
           "id": "v002",
           "text": "root rat",
           "strategy": "phrase",
-          "target_token": 0,
+          "target_token": null,
           "profiles": [
             {
               "scope": "au-nz",
@@ -24258,7 +24277,7 @@
           "id": "v003",
           "text": "root rats",
           "strategy": "phrase",
-          "target_token": 0,
+          "target_token": null,
           "profiles": [
             {
               "scope": "au-nz",

@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import dataclass
+from typing import Mapping
 
 from muteinous.core.filtering.catalog import NO_PRESET_ID, Catalog, CatalogEntry
 from muteinous.core.filtering.regions import REGION_IDS
@@ -46,6 +47,8 @@ class EffectiveConfiguration:
     text_enabled: bool
     audio: AudioSettings
     text: TextSettings
+    catalog_content_hash: str | None = None
+    inactive_entry_ids: tuple[str, ...] = ()
 
     @property
     def audio_fingerprint(self) -> str:
@@ -78,9 +81,10 @@ class EffectiveConfiguration:
         return _fingerprint(
             {
                 "kind": "policy",
-                "schema": 2,
+                "schema": 3,
                 "catalog_id": self.catalog_id,
                 "catalog_version": self.catalog_version,
+                "catalog_content_hash": self.catalog_content_hash,
                 "preset_id": self.preset_id,
                 "region_ids": self.region_ids,
                 "enabled_entry_ids": self.enabled_entry_ids,
@@ -147,8 +151,35 @@ def resolve(
 
     enabled: list[str] = []
     explicit: list[str] = []
+    aliases = dict(catalog.entry_aliases)
+    active_ids = {entry.entry_id for entry in catalog.entries}
+    custom_ids = {entry.entry_id for entry in global_settings.custom_entries}
+
+    def level_choice(
+        entry_id: str, preferences: Mapping[str, Preference]
+    ) -> Preference:
+        own = preferences.get(entry_id, Preference.INHERIT)
+        if own is not Preference.INHERIT:
+            return own
+        for old, replacement in sorted(aliases.items()):
+            if replacement == entry_id:
+                inherited = preferences.get(old, Preference.INHERIT)
+                if inherited is not Preference.INHERIT:
+                    return inherited
+        return Preference.INHERIT
+
     for entry in catalog.entries:
-        preference = _preference(entry.entry_id, global_settings, content)
+        global_choice = level_choice(entry.entry_id, global_settings.entry_preferences)
+        content_choice = (
+            level_choice(entry.entry_id, content.entry_preferences)
+            if content is not None
+            else Preference.INHERIT
+        )
+        preference = (
+            content_choice
+            if content_choice is not Preference.INHERIT
+            else global_choice
+        )
         if preference is Preference.ENABLE:
             explicit.append(entry.entry_id)
             enabled.append(entry.entry_id)
@@ -168,6 +199,33 @@ def resolve(
             key=lambda entry: entry.entry_id,
         )
     )
+    inactive: set[str] = set()
+    for old, replacement in aliases.items():
+        global_values = global_settings.entry_preferences
+        content_values = content.entry_preferences if content is not None else {}
+        if old in global_values and (
+            global_values.get(replacement, Preference.INHERIT) is not Preference.INHERIT
+            or content_values.get(replacement, Preference.INHERIT)
+            is not Preference.INHERIT
+        ):
+            inactive.add(old)
+        if old in content_values and (
+            content_values.get(replacement, Preference.INHERIT)
+            is not Preference.INHERIT
+        ):
+            inactive.add(old)
+    known_ids = active_ids | custom_ids | set(aliases)
+    inactive.update(
+        key
+        for key, value in global_settings.entry_preferences.items()
+        if value is not Preference.INHERIT and key not in known_ids
+    )
+    if content is not None:
+        inactive.update(
+            key
+            for key, value in content.entry_preferences.items()
+            if value is not Preference.INHERIT and key not in known_ids
+        )
 
     global_audio = global_settings.audio
     audio_overrides = content.audio if content is not None else None
@@ -224,4 +282,6 @@ def resolve(
         ),
         audio=audio,
         text=text,
+        catalog_content_hash=catalog.content_hash,
+        inactive_entry_ids=tuple(sorted(inactive)),
     )

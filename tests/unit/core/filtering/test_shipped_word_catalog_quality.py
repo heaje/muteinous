@@ -1,19 +1,49 @@
 """V1 benign checks under D173: contextual matches refer, only unconditional matches count as false positives."""
 
 import hashlib
-from pathlib import Path
+import json
+import pathlib
 import unittest
+from typing import cast
 
-from project_catalog import REGIONS, ResearchMatcher, load_project_catalog
-from regression import load_public_domain_development, load_synthetic_development
+from muteinous.core.filtering.word_catalog import WordCatalog
+from tests.unit.core.filtering.shipped_catalog_support import (
+    REGIONS,
+    ResearchMatcher,
+    load_project_catalog,
+)
 
-
-CATALOG_DATA = Path(__file__).parents[2] / "src/muteinous/core/filtering/data/word_catalog"
+ROOT = pathlib.Path(__file__).parents[4]
+CATALOG_DATA = ROOT / "src/muteinous/core/filtering/data/word_catalog"
 CATALOG = CATALOG_DATA / "catalog.json"
 CATALOG_FILES = CATALOG_DATA
+BENIGN_DATA = ROOT / "benchmarks/word_catalog/project_data"
+
+
+def _load_benign(filename: str, source_kind: str) -> list[dict[str, object]]:
+    data = json.loads((BENIGN_DATA / filename).read_bytes())
+    rows = data["rows"]
+    if (
+        not rows
+        or len({row["id"] for row in rows}) != len(rows)
+        or any(
+            row["split"] != "regression"
+            or row["family"] != "T3"
+            or row["source_kind"] != source_kind
+            or row["expected"] != "no-match"
+            or not isinstance(row.get("text"), str)
+            or not row["text"]
+            for row in rows
+        )
+    ):
+        raise ValueError(f"invalid {source_kind} benign regression set")
+    return cast(list[dict[str, object]], rows)
 
 
 class BenignTextTests(unittest.TestCase):
+    catalog: WordCatalog
+    matcher: ResearchMatcher
+
     def test_notices_credit_upstream_projects_and_keep_license_copies(self) -> None:
         notices = (CATALOG_FILES / "NOTICES.md").read_text(encoding="utf-8")
         for project in ("monkeyplug", "cleanvid", "montag"):
@@ -44,8 +74,7 @@ class BenignTextTests(unittest.TestCase):
     def assert_no_unconditional_matches(self, rows: list[dict[str, object]]) -> None:
         self.assertTrue(rows)
         for row in rows:
-            text = row["text"]
-            self.assertIsInstance(text, str)
+            text = cast(str, row["text"])
             matches = self.matcher.find(text)
             self.assertEqual(
                 [match for match in matches if not match.contextual],
@@ -54,9 +83,9 @@ class BenignTextTests(unittest.TestCase):
             )
 
     def test_synthetic_benign_text_has_no_catalog_matches(self) -> None:
-        rows = load_synthetic_development()
+        rows = _load_benign("synthetic_dev.json", "synthetic")
         self.assert_no_unconditional_matches(rows)
 
     def test_public_domain_benign_text_has_no_catalog_matches(self) -> None:
-        rows = load_public_domain_development()
+        rows = _load_benign("public_domain_dev.json", "public-domain")
         self.assert_no_unconditional_matches(rows)
