@@ -68,7 +68,12 @@ validity. Decoder packet errors and holes must remain fatal, and decoded output
 must equal the calculated frame count. A conservative initial policy is to
 refuse chained and multiplexed streams; this is a maintainer decision.
 
-**Verified:** the ACM header carries the declared sample count. The WAVC
+**Verified:** the ACM header carries the declared sample-value count across
+all channels. A reader sets `info.frames` to count divided by channels, refuses
+a non-divisible count, and requires decoded values to equal the header count.
+FFmpeg n9.1 likewise computes duration as count / channels in its
+[ACM demuxer](https://github.com/FFmpeg/FFmpeg/blob/n9.1/libavformat/acm.c).
+The channel choice therefore affects the frame count. The WAVC
 wrapper also contains fields called uncompressed and compressed lengths, but
 their meaning needs confirmation against real files; the community page
 speculates about the uncompressed field, and libacm ignores both lengths.
@@ -96,23 +101,27 @@ and subblock fields. The page is not an official specification.
 [libacm v1.5 source](https://github.com/markokr/libacm/blob/27a758d5e7bf8f41378f5d4954804170a78c3f64/src/decode.c)
 parses WAVC but checks only the `V1.0` marker and wrapper header-size word.
 Its full wrapper-field comparison is disabled. ACM parsing checks version,
-sample count up to `1 << 30`, one or two channels, rate at least 4096, and
-nonzero rows. It can return success at a block boundary even when fewer
-samples than declared were produced. A caller must compare counts.
+sample-value count up to `1 << 30`, one or two channels, rate at least 4096,
+and nonzero rows. It can return success at a block boundary even when fewer
+values than declared were produced. A caller must compare decoded values
+against the declared count.
 
 **Verified:** the sources disagree on channel authority. libacm uses the ACM
 header's channel count; a comment in the pinned
-[vgmstream r2168 source](https://github.com/vgmstream/vgmstream/tree/r2168)
+[vgmstream r2168 source](https://github.com/vgmstream/vgmstream/blob/r2168/src/meta/acm.c)
 calls the WAVC field reliable and the ACM field potentially unreliable.
-**Inferred:** refusing a mismatch is safer than silently choosing one.
+**Inferred:** refusing a mismatch is safer than silently choosing one. Since
+the sample-value count must be divided by channels, that choice also changes
+the resulting frame count.
 Real-file variation and which field is authoritative remain **Unverified**;
 no game files were read.
 
 **Recommendation — Inferred:** write a strict project-owned wrapper parser and
 use libacm v1.5 decode logic as the reference for a project-owned decoder.
 Preserve its ISC copyright and full permission/disclaimer notice. Validate
-wrapper tags and supported format fields; require output count to equal the
-ACM header count and fail on short output. The semantics of wrapper length
+wrapper tags and supported format fields; require decoded values to equal the
+ACM header count and fail on short output. Set `info.frames` to the count
+divided by the selected channel count and refuse a non-divisible count. The semantics of wrapper length
 fields need real-file confirmation; libacm ignores them. Parser checks are
 project work, not capabilities established by libacm.
 
@@ -128,7 +137,7 @@ redistribution review.
 
 | Option | Integration and formats | Python 3.14 / platforms | Bounded decode and errors | Fidelity/count | Maintenance and packaging |
 | --- | --- | --- | --- | --- | --- |
-| Project WAVC decoder + Xiph libraries | **Inferred:** in-process; project ACM parser/decoder; ctypes to libvorbis/vorbisfile and libopus. Project page parsing means libogg need not be bound; libogg remains a libvorbis dependency. | **Verified:** conda-forge has win-64 builds for libogg, libvorbis and libopus; CMake files exist at their checked tags; no official Xiph Windows binaries found. **Unverified:** full Python 3.14 runtime qualification. Linux/macOS package/build route is **Unverified**. | **Inferred:** stream in bounded blocks. Project Ogg page layer must reject malformed/truncated streams; packet errors still require fatal handling. | **Verified:** Vorbis/Opus are lossy; count must be checked against calculated `info.frames`. Cross-decoder exact samples are not promised. | Highest project code cost. Xiph DLL acquisition/bundling adds a new wheel packaging step. Pure-Python WAVC has unmeasured performance. MSVC runtime redistribution details are **Unverified**. |
+| Project WAVC decoder + Xiph libraries | **Inferred:** in-process; project ACM parser/decoder; ctypes to libvorbis/vorbisfile and libopus. Project page parsing means libogg need not be bound; libogg remains a libvorbis dependency. | **Verified:** conda-forge has win-64 builds for libogg, libvorbis and libopus; CMake files exist at their checked tags; no official Xiph Windows binaries found. **Unverified:** full Python 3.14 runtime qualification. Linux/macOS package/build route is **Unverified**. | **Inferred:** stream in bounded blocks. Project Ogg page layer must reject malformed/truncated streams; packet errors still require fatal handling. | **Verified:** Vorbis/Opus are lossy; decoded output count must be checked against calculated `info.frames`. Cross-decoder exact samples are not promised. | Highest project code cost. Xiph DLL acquisition/bundling adds a new wheel packaging step. Pure-Python WAVC has unmeasured performance. MSVC runtime redistribution details are **Unverified**. |
 | python-soundfile / libsndfile | In-process CFFI; Vorbis and Opus, not WAVC | **Verified:** a win_amd64 wheel exists; its tag is not CPython-minor-specific. **Unverified:** run on Python 3.14. macOS and manylinux wheels exist. | **Inferred:** virtual I/O needs a length callback. Short reads and Vorbis holes may not be reliable hard errors; own Ogg validation still needed. | **Verified:** reviewed libsndfile 1.2.2 Opus source outputs rate based on original input sample rate, not always 48 kHz, and applies header gain. Wheel's actual libsndfile version is **Unverified**. | Less project codec code, but LGPL-2.1 components and static mpg123/LAME require obligations review. Versions in the wheel are unclear from its build workflow. |
 | LGPL FFmpeg executable | External tool for Vorbis, Opus and ACM after stripping the WAVC wrapper | Windows x64 LGPL builds exist. **Unverified:** a specific managed/bundled 3.14 workflow and Linux/macOS artifact choice. | Feed stdin and consume raw PCM stdout without temp files (**Inferred**). Tool error/exit semantics must be checked; FFmpeg can resynchronize bad Ogg pages and EOF is normal. | Handles Opus pre-skip/end trim and Vorbis through demuxers (**Verified**). Exact frame count and strict refusal still require wrapper validation. | Less codec binding work, but process infrastructure, D169 acquisition/lifecycle, build/license verification, and subprocess packaging are required. |
 | PyAV | Python wrapper around FFmpeg, including Ogg and ACM | **Verified:** cp312-abi3 Windows x64 wheel exists; Python 3.14 execution is **Unverified**. | FFmpeg demux/decode behavior; same strict Ogg checks needed. | FFmpeg features, but it is not selected because of the bundled build's licensing concern below. | Large wheel and native dependency. Rejected for proprietary-derivative goal. |
@@ -165,12 +174,13 @@ research change.
 
 | Option | Integration; platform / Python | Bounded decode and corrupt input | Exact output and cost |
 | --- | --- | --- | --- |
-| Project pure-Python libacm-derived decoder | In-process, pure Python; compatible with Python 3.14 in principle. Windows x64/Linux/macOS runtime not tested. | **Inferred:** streaming blocks possible, but must be implemented. Strict wrapper/parser checks and declared-count refusal are project-owned. | Integer ACM output; require decoded count equal ACM header count. **Unverified:** speed. No native packaging; port must manually carry and track security fixes. |
-| Compiled libacm as library | In-process native binding; Windows x64 build/packaging and Python 3.14 binding are **Unverified**; Linux/macOS likewise. | Can decode incrementally through callbacks, but truncation at a block boundary may return success with short output; caller must check count. Wrapper validation remains project-owned. | 16-bit output from libacm; reject short count rather than padding. Lower codec-port work, higher FFI, DLL/runtime, and wheel packaging cost. |
+| Project pure-Python libacm-derived decoder | In-process, pure Python; compatible with Python 3.14 in principle. Windows x64/Linux/macOS runtime not tested. | **Inferred:** streaming blocks possible, but must be implemented. Strict wrapper/parser checks and declared-count refusal are project-owned. | Integer ACM output; require decoded values equal ACM header count, derive frames by dividing by channels, and refuse non-divisible counts. **Unverified:** speed. No native packaging; port must manually carry and track security fixes. |
+| Compiled libacm as library | In-process native binding; Windows x64 build/packaging and Python 3.14 binding are **Unverified**; Linux/macOS likewise. | Can decode incrementally through callbacks, but truncation at a block boundary may return success with short output; caller must check values. Wrapper validation remains project-owned. | 16-bit output from libacm; reject short values rather than padding; frames = header values / channels, requiring divisibility. Lower codec-port work, higher FFI, DLL/runtime, and wheel packaging cost. |
 | FFmpeg `interplayacm` | External executable, or native FFmpeg integration; project needs to strip 28-byte WAVC wrapper because FFmpeg ACM demux probes ACM magic. Python 3.14 is not the relevant executable ABI. Windows x64 builds exist; Linux/macOS build selection **Unverified**. | **Inferred:** streaming via pipe possible; exact truncation/error refusal needs wrapper and process checks. | ACM decoder output count must be verified; CLI behavior on failure **Unverified**. LGPL build/source obligations and process infrastructure add cost. |
 | vgmstream | External CLI; reads file paths rather than the caller-observed stream. Python 3.14 independent; Windows x64 release binary contents and Linux/macOS packaging **Unverified**. | Incremental behavior and strict truncation reporting **Unverified**; path-only interface conflicts with observer contract absent a project-owned stream/page boundary. | Bundled libacm copy, but exact count/error behavior in release binaries **Unverified**. Adds CLI packaging and licensing-content verification; not recommended for this contract. |
 
-**Verified:** libacm v1.5 is a recent tag (2026-08). Its history includes
+**Verified:** libacm v1.5 is a recent tag (2026-08). Its
+[pinned tag history](https://github.com/markokr/libacm/commits/libacm_v1.5) includes
 2024 backports of FFmpeg fixes for out-of-buffer reads and integer overflow,
 and 2026 allocation-size fixes. **Inferred:** a source port must carry these
 fixes and track later upstream changes by hand. This does not establish that
@@ -178,8 +188,9 @@ all security issues are known or resolved.
 
 ## Recommended Ogg path: Xiph libraries
 
-**Verified:** checked tags are libogg v1.3.6, libvorbis v1.3.7, libopus
-v1.6.1, and opusfile v0.12. The libraries use BSD-style terms; the
+**Verified:** checked tags are libogg v1.3.6 (2025-06), libvorbis v1.3.7
+(2020-07), libopus v1.6.1 (2026-01), and opusfile v0.12 (2020-06). The
+libraries use BSD-style terms; the
 [Opus license page](https://opus-codec.org/license/) also describes
 royalty-free patent grants and termination on patent litigation. That grant
 does not prove that no other patents apply.
@@ -210,14 +221,18 @@ and [vorbisfile.h at v1.3.7](https://github.com/xiph/vorbis/blob/v1.3.7/include/
 container semantics belong to project code. **Inferred:** header gain and
 trim policy need explicit tests before production qualification.
 
-**Verified:** Xiph source releases and CMake build files exist at the pinned
+**Verified:** CMake files exist at the pinned
+[libogg v1.3.6](https://github.com/xiph/ogg/blob/v1.3.6/CMakeLists.txt),
+[libvorbis v1.3.7](https://github.com/xiph/vorbis/blob/v1.3.7/CMakeLists.txt)
+and [libopus v1.6.1](https://github.com/xiph/opus/blob/v1.6.1/CMakeLists.txt)
 tags. No official Xiph Windows x64 library binaries were found. conda-forge
 has win-64 builds for libogg 1.3.5, libvorbis 1.3.7 and libopus 1.6.1; its
-libogg trails the latest checked tag. The libvorbis feedstock recipe lists
-vorbisfile. No win-64 conda-forge opusfile exists. Package DLL contents and
-embedded license texts are **Unverified**. Sources:
+libogg trails the latest checked tag. Package DLL contents and embedded
+license texts are **Unverified**. Sources:
 [libvorbis feedstock recipe](https://github.com/conda-forge/libvorbis-feedstock/blob/main/recipe/recipe.yaml)
-and [conda-forge package metadata](https://api.anaconda.org/package/conda-forge/libogg).
+and [conda-forge package metadata](https://api.anaconda.org/package/conda-forge/libogg),
+[libvorbis](https://api.anaconda.org/package/conda-forge/libvorbis), and
+[libopus](https://api.anaconda.org/package/conda-forge/libopus).
 
 **Inferred:** choices for Windows are pinned conda-forge packages or building
 the pinned Xiph sources in CI, followed by an explicit distribution decision:
@@ -228,7 +243,8 @@ Homebrew or conda-forge packages, or the same CI build; this route remains
 **Unverified**. No release binaries or package contents were inspected.
 
 **Verified:** opusfile v0.12 is the newest checked tag and predates the fix
-commit for [CVE-2022-47021](https://github.com/xiph/opusfile/commit/0a4cd796df5b030cb866f3f4a5e41a4b92caddf5).
+commit for [CVE-2022-47021](https://github.com/xiph/opusfile/commit/0a4cd796df5b030cb866f3f4a5e41a4b92caddf5)
+([NVD record](https://nvd.nist.gov/vuln/detail/CVE-2022-47021)).
 **Inferred:** avoiding opusfile also avoids depending on a tag with that
 unfixed-in-tag issue. A CVE audit of libogg, libvorbis v1.3.7 and libopus was
 not done (**Unverified**).
@@ -250,8 +266,10 @@ libsndfile without pinned component versions. **Inferred:** the exact
 component versions and corresponding source revisions cannot be established
 from those build files. Which license files are in the wheel is **Unverified**.
 
-**Verified:** libsndfile and mpg123 are LGPL-2.1; LAME's README says LGPL but
-does not establish an exact version. Under LGPL-2.1 sections 4 and 6,
+**Verified:** libsndfile and mpg123 are LGPL-2.1; the
+libsndfile-binaries [README](https://github.com/bastibe/libsndfile-binaries/blob/a3e6f9769d0c7e91d2d036cf0fdbe5b4bbf18b87/README.md)
+labels LAME “LGP v2,” apparently a typo that does not establish an exact
+license version. Under LGPL-2.1 sections 4 and 6,
 redistributing the library requires license/notices, corresponding source,
 and a way to replace/relink the library. **Inferred:** dynamic DLL replacement
 is the practical route. LGPL can be compatible with proprietary derivatives
@@ -274,7 +292,8 @@ redistribution duties for artifacts that contain its native library.
 **Verified:** FFmpeg's [license guidance](https://ffmpeg.org/legal.html)
 states default builds are LGPL-2.1+, builds with `--enable-gpl` are GPL, and
 nonfree builds are not redistributable. BtbN publishes pinned LGPL win64
-shared/static builds, but retains only a finite release history. Exact
+shared/static builds, but retains only a finite release history
+([build policy](https://github.com/FFmpeg-Builds/FFmpeg-Builds#readme)). Exact
 library sets and notices inside those binaries are **Unverified**. The
 [gyan.dev builds](https://www.gyan.dev/ffmpeg/builds/) are described as
 static GPLv3 and are not the recommended proprietary-derivative route.
@@ -302,9 +321,17 @@ FFmpeg versions/builds.
 
 **Verified:** PyAV 19.1.0 has a roughly 30 MB `cp312-abi3-win_amd64` wheel and
 BSD-3-Clause wrapper; see [PyPI release metadata](https://pypi.org/pypi/av/19.1.0/json).
-Its pinned FFmpeg build enables x264 and x265 with `--enable-version3`, and a
-patch moves those GPL libraries into FFmpeg's version-3 list while not
-enabling `--enable-gpl`. The x264/x265 COPYING files identify GPL v2.
+Its [pinned FFmpeg version](https://github.com/PyAV-Org/PyAV/blob/v19.1.0/scripts/ffmpeg-latest.json)
+is fetched by the [wheel workflow](https://github.com/PyAV-Org/PyAV/blob/v19.1.0/.github/workflows/tests.yml).
+The pinned FFmpeg [build script](https://github.com/PyAV-Org/pyav-ffmpeg/blob/9.1-2/scripts/build-ffmpeg.py)
+enables x264 and x265 with `--enable-version3`, and its
+[patch](https://github.com/PyAV-Org/pyav-ffmpeg/blob/9.1-2/patches/ffmpeg.patch)
+moves those GPL libraries into FFmpeg's version-3 list while not enabling
+`--enable-gpl`. The
+[x264 COPYING](https://code.videolan.org/videolan/x264/-/blob/0480cb05fa188d37ae87e8f4fd8f1aea3711f7ee/COPYING)
+and unpinned [x265 COPYING](https://bitbucket.org/multicoreware/x265_git/src/master/COPYING)
+identify GPL v2. PyAV's `scripts/build-deps` (which does pass `--enable-gpl`)
+is a separate source-build helper, not the wheel build.
 **Inferred:** the shipped wheel links GPL code despite FFmpeg not reporting
 itself as GPL. Wheel contents were not inspected. This conflicts with the
 proprietary-derivative goal; do not use FFmpeg's self-reported license as
@@ -312,8 +339,10 @@ evidence of the wheel's obligations.
 
 ### vgmstream
 
-**Verified:** the r2168 source recognizes WAVC/ACM and includes a libacm copy;
-its source tree has permissive COPYING terms. **Unverified:** behavior and
+**Verified:** the [r2168 ACM source](https://github.com/vgmstream/vgmstream/blob/r2168/src/meta/acm.c)
+recognizes WAVC/ACM and includes a libacm copy; its
+[COPYING](https://github.com/vgmstream/vgmstream/blob/r2168/COPYING) is permissive.
+**Unverified:** behavior and
 license contents of release binaries, strict short-output handling, and
 platform packaging. **Inferred:** its CLI's file-path interface does not meet
 the reader's caller-owned stream/observer contract without extra project
@@ -322,13 +351,15 @@ recommended as a decoder dependency.
 
 ### Other Python bindings
 
-**Verified:** stb_vorbis 1.22 and miniaudio cover Vorbis, not a unified Opus
-path. miniaudio 1.73 (2026-11-10) has a cp314 win_amd64 wheel and MIT license.
+**Verified:** [stb_vorbis 1.22](https://github.com/nothings/stb/blob/5c205738c191bcb0abc65c4febfa9bd25ff35234/stb_vorbis.c)
+and [miniaudio 1.73 metadata](https://pypi.org/pypi/miniaudio/json) cover
+Vorbis, not a unified Opus path. miniaudio has a cp314 win_amd64 wheel and MIT license.
 Whether its streaming entry point reports errors and trims correctly is
 **Unverified**. stb_vorbis has historical CVE reports; fix mapping for later
 reports is **Unverified**.
 
-**Verified:** PyOgg 0.6.14a1 is an old alpha and path-oriented; opuslib 3.0.1
+**Verified:** [PyOgg 0.6.14a1](https://pypi.org/pypi/PyOgg/json) is an old
+alpha and path-oriented; [opuslib 3.0.1](https://pypi.org/pypi/opuslib/json)
 is an old sdist and does not parse Ogg. **Unverified:** a full PyPI sweep for
 other bindings was not completed, sherpa-onnx wheel contents were not checked
 for a usable decoder, and streaming/error behavior was not established.
