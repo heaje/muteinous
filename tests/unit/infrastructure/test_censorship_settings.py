@@ -41,6 +41,7 @@ def _rich_configuration() -> UserConfiguration:
                 "retired.entry": Preference.ENABLE,
             },
             custom_entries=(CustomEntry("custom.one", "example-term"),),
+            regions=frozenset({"za", "ca", "us"}),
         ),
         content={
             "content-a": ContentSettings(
@@ -53,9 +54,101 @@ def _rich_configuration() -> UserConfiguration:
 
 
 @pytest.mark.portable
-def test_missing_file_returns_defaults_without_creating_file(tmp_path: Path) -> None:
-    assert load_configuration(tmp_path) == UserConfiguration()
-    assert not (tmp_path / persistence.SETTINGS_FILENAME).exists()
+def test_first_setup_persists_the_os_region_and_keeps_it(tmp_path: Path) -> None:
+    first = load_configuration(tmp_path, detect_country=lambda: "NZ")
+    assert first == UserConfiguration(GlobalSettings(regions=frozenset({"au-nz"})))
+    stored = (tmp_path / persistence.SETTINGS_FILENAME).read_bytes()
+
+    later = load_configuration(tmp_path, detect_country=lambda: "CA")
+
+    assert later == first
+    assert (tmp_path / persistence.SETTINGS_FILENAME).read_bytes() == stored
+
+
+@pytest.mark.portable
+def test_region_selections_round_trip_including_empty_and_unknown(
+    tmp_path: Path,
+) -> None:
+    expected = UserConfiguration(
+        GlobalSettings(regions=frozenset({"za", "retired-region", "ca"})),
+        {
+            "content-core": ContentSettings(regions=frozenset()),
+            "content-own": ContentSettings(regions=frozenset({"uk-ie", "au-nz"})),
+        },
+    )
+    save_configuration(tmp_path, expected)
+
+    assert load_configuration(tmp_path, detect_country=lambda: "US") == expected
+    raw = json.loads((tmp_path / persistence.SETTINGS_FILENAME).read_text("utf-8"))
+    assert raw["global"]["regions"] == ["ca", "retired-region", "za"]
+    assert raw["content"] == {
+        "content-core": {"regions": []},
+        "content-own": {"regions": ["au-nz", "uk-ie"]},
+    }
+
+
+def _schema_1_json() -> dict[str, Any]:
+    value = _valid_json()
+    value["schema_version"] = 1
+    del value["global"]["regions"]
+    return value
+
+
+@pytest.mark.portable
+def test_schema_1_migrates_without_losing_preferences(tmp_path: Path) -> None:
+    raw = _schema_1_json()
+    raw["global"].update(
+        preset_id="moderate",
+        audio_enabled=False,
+        entry_preferences={"entry.alpha": "disable", "retired.entry": "enable"},
+        custom_entries=[{"entry_id": "custom.one", "text": "example-term"}],
+    )
+    raw["global"]["audio"].update(before_ms=35, after_ms=46, fade_ms=12)
+    raw["content"] = {
+        "content-a": {
+            "audio": {"after_ms": 120},
+            "entry_preferences": {"entry.alpha": "enable"},
+        },
+        "content-b": {"preset_id": "light", "text_enabled": False},
+    }
+    path = tmp_path / persistence.SETTINGS_FILENAME
+    path.write_text(json.dumps(raw), "utf-8")
+
+    migrated = load_configuration(tmp_path, detect_country=lambda: "IE")
+
+    settings = migrated.global_settings
+    assert settings.regions == {"uk-ie"}
+    assert settings.preset_id == "moderate" and not settings.audio_enabled
+    assert settings.audio == AudioSettings(before_ms=35, after_ms=46, fade_ms=12)
+    assert settings.entry_preferences == {
+        "entry.alpha": Preference.DISABLE,
+        "retired.entry": Preference.ENABLE,
+    }
+    assert settings.custom_entries == (CustomEntry("custom.one", "example-term"),)
+    assert migrated.content == {
+        "content-a": ContentSettings(
+            audio=AudioOverrides(after_ms=120),
+            entry_preferences={"entry.alpha": Preference.ENABLE},
+        ),
+        "content-b": ContentSettings(preset_id="light", text_enabled=False),
+    }
+    # The migration is stored, so a later OS change has no effect.
+    assert json.loads(path.read_text("utf-8"))["schema_version"] == 2
+    assert load_configuration(tmp_path, detect_country=lambda: "ZA") == migrated
+
+
+@pytest.mark.portable
+def test_invalid_schema_1_is_refused_without_migration(tmp_path: Path) -> None:
+    raw = _schema_1_json()
+    raw["global"]["audio_enabled"] = 1
+    path = tmp_path / persistence.SETTINGS_FILENAME
+    payload = json.dumps(raw).encode()
+    path.write_bytes(payload)
+
+    with pytest.raises(CensorshipSettingsError):
+        load_configuration(tmp_path)
+
+    assert path.read_bytes() == payload
 
 
 @pytest.mark.portable
@@ -145,7 +238,7 @@ def test_setting_one_scope_preserves_the_other(tmp_path: Path) -> None:
 
 def _valid_json() -> dict[str, Any]:
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "global": {
             "preset_id": "strict",
             "audio_enabled": True,
@@ -160,6 +253,7 @@ def _valid_json() -> dict[str, Any]:
             "text": {"style": "asterisks"},
             "entry_preferences": {},
             "custom_entries": [],
+            "regions": ["us"],
         },
         "content": {},
     }
@@ -173,7 +267,7 @@ def _valid_json() -> dict[str, Any]:
         b"\xff",
         b"[]",
         b'{"schema_version":0}',
-        b'{"schema_version":2}',
+        b'{"schema_version":3}',
         b'{"schema_version":true}',
         b'{"schema_version":"1"}',
         b'{"global":{},"content":{}}',
@@ -200,7 +294,7 @@ def _mutated_payload(mutator: Callable[[dict[str, Any]], Any]) -> bytes:
     "version_change",
     [
         lambda raw: raw.update(schema_version=0),
-        lambda raw: raw.update(schema_version=2),
+        lambda raw: raw.update(schema_version=3),
         lambda raw: raw.update(schema_version=True),
         lambda raw: raw.update(schema_version="1"),
         lambda raw: raw.pop("schema_version"),
@@ -225,7 +319,7 @@ def test_schema_version_refused_without_modification(
     "invalid_payload",
     [
         b"{broken",
-        _mutated_payload(lambda raw: raw.update(schema_version=2)),
+        _mutated_payload(lambda raw: raw.update(schema_version=3)),
     ],
 )
 def test_setters_refuse_invalid_existing_file_without_modification(
@@ -278,6 +372,10 @@ def test_pathological_json_refused_as_settings_error(
         lambda raw: raw["global"]["audio"].update(curve="unknown"),
         lambda raw: raw["global"].update(entry_preferences={"Malformed ID": "enable"}),
         lambda raw: raw["content"].update({"bad\u0001id": {}}),
+        lambda raw: raw["global"].pop("regions"),
+        lambda raw: raw["global"].update(regions="us"),
+        lambda raw: raw["global"].update(regions=["Bad Region"]),
+        lambda raw: raw["content"].update({"content-a": {"regions": None}}),
         lambda raw: raw["global"].update(
             custom_entries=[
                 {"entry_id": "custom.one", "text": "example-term"},

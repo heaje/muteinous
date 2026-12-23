@@ -11,7 +11,8 @@ import hashlib
 import json
 from dataclasses import dataclass
 
-from muteinous.core.filtering.catalog import Catalog
+from muteinous.core.filtering.catalog import NO_PRESET_ID, Catalog, CatalogEntry
+from muteinous.core.filtering.regions import REGION_IDS
 from muteinous.core.filtering.settings import (
     AudioSettings,
     ConfigurationError,
@@ -35,7 +36,11 @@ class EffectiveConfiguration:
     catalog_id: str
     catalog_version: str
     preset_id: str
+    region_ids: tuple[str, ...]
     enabled_entry_ids: tuple[str, ...]
+    # Catalog entries turned on by preference rather than preset membership
+    # alone; F1b gives them wider form coverage in matching.
+    explicitly_enabled_entry_ids: tuple[str, ...]
     custom_entries: tuple[CustomEntry, ...]
     audio_enabled: bool
     text_enabled: bool
@@ -73,11 +78,13 @@ class EffectiveConfiguration:
         return _fingerprint(
             {
                 "kind": "policy",
-                "schema": 1,
+                "schema": 2,
                 "catalog_id": self.catalog_id,
                 "catalog_version": self.catalog_version,
                 "preset_id": self.preset_id,
+                "region_ids": self.region_ids,
                 "enabled_entry_ids": self.enabled_entry_ids,
+                "explicitly_enabled_entry_ids": self.explicitly_enabled_entry_ids,
                 "custom_entries": [
                     {"entry_id": entry.entry_id, "text": entry.text}
                     for entry in self.custom_entries
@@ -98,24 +105,24 @@ class EffectiveConfiguration:
         )
 
 
-def _is_enabled(
-    base: bool,
+def _preference(
     entry_id: str,
     global_settings: GlobalSettings,
     content: ContentSettings | None,
+) -> Preference:
+    """Return the winning explicit choice: content, then global."""
+    if content is not None and entry_id in content.entry_preferences:
+        return content.entry_preferences[entry_id]
+    return global_settings.entry_preferences.get(entry_id, Preference.INHERIT)
+
+
+def _in_preset(
+    entry: CatalogEntry, preset_id: str, region_ids: tuple[str, ...]
 ) -> bool:
-    enabled = base
-    global_preference = global_settings.entry_preferences.get(entry_id)
-    if global_preference is Preference.ENABLE:
-        enabled = True
-    elif global_preference is Preference.DISABLE:
-        enabled = False
-    content_preference = content.entry_preferences.get(entry_id) if content else None
-    if content_preference is Preference.ENABLE:
-        enabled = True
-    elif content_preference is Preference.DISABLE:
-        enabled = False
-    return enabled
+    return preset_id in entry.preset_ids or any(
+        item.region_id in region_ids and preset_id in item.preset_ids
+        for item in entry.regional
+    )
 
 
 def resolve(
@@ -129,27 +136,34 @@ def resolve(
         if content is not None and content.preset_id is not None
         else global_settings.preset_id
     )
-    if preset_id not in catalog.preset_ids:
+    if preset_id != NO_PRESET_ID and preset_id not in catalog.preset_ids:
         raise ConfigurationError("effective preset_id is not present in the catalog.")
-
-    enabled = tuple(
-        sorted(
-            entry.entry_id
-            for entry in catalog.entries
-            if _is_enabled(
-                preset_id in entry.preset_ids,
-                entry.entry_id,
-                global_settings,
-                content,
-            )
-        )
+    selected = (
+        content.regions
+        if content is not None and content.regions is not None
+        else global_settings.regions
     )
+    region_ids = tuple(sorted(selected.intersection(REGION_IDS)))
+
+    enabled: list[str] = []
+    explicit: list[str] = []
+    for entry in catalog.entries:
+        preference = _preference(entry.entry_id, global_settings, content)
+        if preference is Preference.ENABLE:
+            explicit.append(entry.entry_id)
+            enabled.append(entry.entry_id)
+        elif preference is Preference.INHERIT and _in_preset(
+            entry, preset_id, region_ids
+        ):
+            enabled.append(entry.entry_id)
+    # Custom entries are individual choices: on unless disabled, with any preset.
     custom = tuple(
         sorted(
             (
                 entry
                 for entry in global_settings.custom_entries
-                if _is_enabled(True, entry.entry_id, global_settings, content)
+                if _preference(entry.entry_id, global_settings, content)
+                is not Preference.DISABLE
             ),
             key=lambda entry: entry.entry_id,
         )
@@ -194,7 +208,9 @@ def resolve(
         catalog_id=catalog.catalog_id,
         catalog_version=catalog.version,
         preset_id=preset_id,
-        enabled_entry_ids=enabled,
+        region_ids=region_ids,
+        enabled_entry_ids=tuple(sorted(enabled)),
+        explicitly_enabled_entry_ids=tuple(sorted(explicit)),
         custom_entries=custom,
         audio_enabled=(
             content.audio_enabled

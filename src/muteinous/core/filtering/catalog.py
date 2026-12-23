@@ -1,8 +1,8 @@
 """Catalog interface for research issue #92.
 
-Entry IDs are stable and never reused, and preset membership is explicit.
-``catalog_id`` plus ``version`` identify the catalog (D180 filtering-input
-identity). No catalog has been admitted yet.
+Entry IDs are stable and never reused, and preset membership is explicit for
+the shared core and for each region. ``catalog_id`` plus ``version`` identify
+the catalog (D180 filtering-input identity). No catalog has been admitted yet.
 """
 
 from __future__ import annotations
@@ -10,7 +10,10 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+from muteinous.core.filtering.regions import REGION_IDS
+
 BUILTIN_PRESET_IDS = ("light", "moderate", "strict")
+NO_PRESET_ID = "none"  # Settings choice for individual entries only.
 CUSTOM_ID_PREFIX = "custom."
 _ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$", re.ASCII)
 
@@ -32,9 +35,18 @@ def validate_id(value: object, name: str = "id") -> str:
 
 
 @dataclass(frozen=True, slots=True)
+class RegionalMembership:
+    region_id: str
+    preset_ids: frozenset[str]
+
+
+@dataclass(frozen=True, slots=True)
 class CatalogEntry:
+    """One stable entry; ``preset_ids`` is its shared-core membership."""
+
     entry_id: str
     preset_ids: frozenset[str]
+    regional: tuple[RegionalMembership, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -56,6 +68,8 @@ class Catalog:
             raise CatalogError("preset_ids must be unique.")
         if not set(BUILTIN_PRESET_IDS).issubset(self.preset_ids):
             raise CatalogError("preset_ids must include all built-in presets.")
+        if NO_PRESET_ID in self.preset_ids:
+            raise CatalogError(f"preset_ids cannot use the reserved {NO_PRESET_ID!r}.")
         if not isinstance(self.entries, tuple):
             raise CatalogError("entries must be a tuple.")
         seen: set[str] = set()
@@ -69,10 +83,19 @@ class Catalog:
             if entry_id in seen:
                 raise CatalogError("entry IDs must be unique.")
             seen.add(entry_id)
-            if (
-                not isinstance(entry.preset_ids, frozenset)
-                or not entry.preset_ids <= available
+            if not isinstance(entry.regional, tuple) or any(
+                not isinstance(item, RegionalMembership)
+                or item.region_id not in REGION_IDS
+                for item in entry.regional
             ):
-                raise CatalogError(
-                    "entry preset_ids must be a subset of catalog presets."
-                )
+                raise CatalogError("entry regions must be supported region IDs.")
+            if len({item.region_id for item in entry.regional}) != len(entry.regional):
+                raise CatalogError("entry regions must be unique.")
+            for preset_ids in (
+                entry.preset_ids,
+                *(item.preset_ids for item in entry.regional),
+            ):
+                if not isinstance(preset_ids, frozenset) or not preset_ids <= available:
+                    raise CatalogError(
+                        "entry preset_ids must be a subset of catalog presets."
+                    )

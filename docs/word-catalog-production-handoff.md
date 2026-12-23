@@ -140,6 +140,10 @@ wheel/sdist inclusion, notices and artifact-level tests
 same files in the exact frozen release bundle is open and unverified under
 [#140](https://github.com/heaje/muteinous/issues/140).
 
+#167 added region selection and per-region entry membership to the
+[configuration interface](censorship-configuration.md), without loading this
+catalog.
+
 Production configuration and matching are not authorized by this handoff.
 Proceed with catalog representation and configuration in #94/#167, matcher
 behavior in #95, and contextual judgment in #97 under their respective
