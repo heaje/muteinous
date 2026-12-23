@@ -4,7 +4,7 @@
 
 The project-owned catalog is `src/muteinous/core/filtering/data/word_catalog/catalog.json`, version `1.1.0`. It is v1, expected to improve, not qualified. It retains the US, Canada, UK/Ireland, Australia/New Zealand and South Africa regions and all Hushpatch-derived entries. Production loads this shipped catalog under the [2026-12-23 #95 amendment](architecture/decisions-amendments-december.md#amendment-2026-12-23-production-word-matcher-choices-95); this changes no qualification requirement. The catalog tracking work in #92 is complete under the [2026-12-17 clarification](architecture/decisions-amendments-december.md#amendment-2026-12-17-clarify-catalog-v1-benign-set-gate-and-tracking-status-92).
 
-Current identity: SHA-256 `c1bffda699153a590394c28474959ebfc2147608ec17fd8de61c80ba156d267a`; Git blob `0b1906c506252a1b716bdcab6c2245f3b1816700`. The catalog has 307 entries, 1,169 forms and 1,226 profiles; preset entry counts are Light 183, Moderate 273 and Strict 307. Regional entry counts are US 7, Canada 8, UK/Ireland 49, AU/NZ 18 and South Africa 20. This identity is included in the effective policy fingerprint.
+Current identity: SHA-256 `aa9e713794b6ae02ccb37a9a0e60603d7e21d7ee979652ce29e83c115b25757a`; Git blob `33870d015ab7f39fae34c129f89e10788ec45222`. The catalog has 307 entries, 1,170 forms and 1,227 profiles; preset entry counts are Light 183, Moderate 273 and Strict 307. Regional entry counts are US 7, Canada 8, UK/Ireland 49, AU/NZ 18 and South Africa 20. This identity is included in the effective policy fingerprint.
 
 ## V1 changelog
 

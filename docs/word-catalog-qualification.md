@@ -11,7 +11,7 @@ Before shipping v1:
 3. The retained catalog validity/regression tests pass.
 4. Each retained synthetic and public-domain benign set has zero unconditional benign hits. Contextual referrals are allowed but reported separately; they are not final censor decisions.
 
-On the current `1.1.0` revision, retained validity/regression and benign-set checks pass: zero unconditional benign hits, with 13 contextual referrals in the 30-row synthetic set and 2 in the 401-row public-domain set. The catalog has 307 entries, 1,169 forms and 1,226 profiles. These bounded results do not establish judge outcomes or qualify the catalog. The #95 catalog update changes no qualification requirement.
+On the current `1.1.0` revision, retained validity/regression and benign-set checks pass: remeasured results are zero unconditional benign hits, with 13 contextual referrals in the 30-row synthetic set and 2 in the 401-row public-domain set. The catalog has 307 entries, 1,170 forms and 1,227 profiles. These bounded results do not establish judge outcomes or qualify the catalog. The #95 catalog update changes no qualification requirement.
 
 Recall is reported and tracked without a minimum. Formal TEST, holdout, freeze/replay, independence and numerical gates are superseded by WC-D20. Historical measurements remain in the results report and are not evidence that the current v1 checks pass. #92 catalog tracking is complete; it is not an open qualification or production-adoption gate.
 

@@ -11,7 +11,7 @@ from tarfile import open as open_tar
 from zipfile import ZipFile
 
 CATALOG_PATH = "muteinous/core/filtering/data/word_catalog"
-CATALOG_SHA256 = "c1bffda699153a590394c28474959ebfc2147608ec17fd8de61c80ba156d267a"
+CATALOG_SHA256 = "aa9e713794b6ae02ccb37a9a0e60603d7e21d7ee979652ce29e83c115b25757a"
 CATALOG_FILES = (
     "catalog.json",
     "NOTICES.md",

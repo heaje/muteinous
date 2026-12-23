@@ -1080,14 +1080,19 @@ class ProjectCatalogTests(unittest.TestCase):
             "ballsacks",
             "ball sack",
             "ball sacks",
+            "ballsack's",
+            "ballsack’s",
             "bellend",
             "bellends",
             "bell-end",
             "bell-ends",
+            "bellend's",
+            "bellend’s",
             "big ass",
             "ass",
             "deep throat",
             "deepthroat",
+            "deepthroating",
         }
         found = set()
         for entry in self.catalog.entries:
@@ -1125,7 +1130,7 @@ class ProjectCatalogTests(unittest.TestCase):
         for text, expected in (
             ("Holy shit", "holy shit"),
             ("Thank God", "thank god"),
-            ("I swear to God", "god"),
+            ("I swear to God", "i swear to god"),
             ("Oh my God", "oh my god"),
             ("take the piss", "piss"),
             ("fuck all", "fuck"),
@@ -1177,6 +1182,21 @@ class ProjectCatalogTests(unittest.TestCase):
         self.assertNotIn((9, 14), hits)
         self.assertFalse(hits[(0, 14)].contextual)
 
+    def test_swear_to_god_forms_target_whole_phrase_and_absorb_nested_matches(
+        self,
+    ) -> None:
+        matcher = ResearchMatcher(self.catalog, REGIONS, "strict")
+        for text in ("Swear to God", "I swear to God"):
+            with self.subTest(text=text):
+                matches = matcher.find(text)
+                self.assertEqual(len(matches), 1)
+                match = matches[0]
+                self.assertEqual(
+                    text[match.target_start : match.target_end].casefold(),
+                    text.casefold(),
+                )
+                self.assertTrue(match.contextual)
+
     def test_amendment_108_phrase_targets_cover_all_declared_spellings(self) -> None:
         whole_phrases = {
             "what the fuck",
@@ -1225,6 +1245,8 @@ class ProjectCatalogTests(unittest.TestCase):
             "sod that",
             "get rooted",
             "thank god",
+            "i swear to god",
+            "swear to god",
             "god help me",
             "by god",
             "root rat",
@@ -1721,7 +1743,7 @@ class ProjectCatalogTests(unittest.TestCase):
         self.assertEqual(raw["version"], "1.1.0")
         self.assertEqual(
             hashlib.sha256(catalog_bytes).hexdigest(),
-            "c1bffda699153a590394c28474959ebfc2147608ec17fd8de61c80ba156d267a",
+            "aa9e713794b6ae02ccb37a9a0e60603d7e21d7ee979652ce29e83c115b25757a",
         )
         self.assertEqual(
             hashlib.sha1(
@@ -1730,17 +1752,17 @@ class ProjectCatalogTests(unittest.TestCase):
                 + b"\0"
                 + catalog_bytes
             ).hexdigest(),
-            "0b1906c506252a1b716bdcab6c2245f3b1816700",
+            "33870d015ab7f39fae34c129f89e10788ec45222",
         )
         self.assertEqual(len(entries), 307)
-        self.assertEqual(sum(len(entry.variants) for entry in entries.values()), 1169)
+        self.assertEqual(sum(len(entry.variants) for entry in entries.values()), 1170)
         self.assertEqual(
             sum(
                 len(variant.profiles)
                 for entry in entries.values()
                 for variant in entry.variants
             ),
-            1226,
+            1227,
         )
         sources = json.loads(PROVENANCE.read_text(encoding="utf-8"))["sources"]
         self.assertEqual(len(sources), 374)

@@ -2,8 +2,8 @@
 
 > **Non-normative handoff.** Under WC-D20, the project-owned catalog is
 > version `1.1.0` (SHA-256
-> `c1bffda699153a590394c28474959ebfc2147608ec17fd8de61c80ba156d267a`;
-> Git blob `0b1906c506252a1b716bdcab6c2245f3b1816700`): v1, expected to
+> `aa9e713794b6ae02ccb37a9a0e60603d7e21d7ee979652ce29e83c115b25757a`;
+> Git blob `33870d015ab7f39fae34c129f89e10788ec45222`): v1, expected to
 > improve, not qualified. V1 includes all five regions and every
 > Hushpatch-derived entry.
 > Catalog text may ship with the required credit line and upstream license
@@ -45,49 +45,18 @@ and `word_catalog.py`; the former reference matcher has been removed.
 
 ## Remaining open questions
 
-1. Should #167/#95 adopt the exact reference mechanics—preset filtering is
-   bypassed for every profile of an explicitly enabled variant, while region
-   filtering is bypassed only when no profile applies—or use a different rule
-   for fallback profiles? F1b already leaves contextual judging and exclusions
-   unchanged for explicitly enabled forms.
-2. How should catalog categories map to judge categories, including crude,
-   sexual/anatomical and regional categories, and absent or mixed category
-   information?
-3. Decided 2026-12-23 ([#108 amendment](architecture/decisions-amendments-december.md#amendment-2026-12-23-phrase-level-censoring-unit-108)): a longer phrase target absorbs a target nested inside it, and spaced, hyphenated and joined spellings are treated the same. Six compounds classified differently by spelling in v1 go to the judge in every spelling. The amendment also sets when the whole phrase or only the word is targeted. Catalog data and matcher changes belong to #95; implemented by #95 without new evaluation or qualification. Marking remains untested and unqualified; judge input is #97's concern, and interaction with the #99 tail rule and margins remains open.
-4. How should per-variant profile, region and contextual data fit the accepted
-   #94 `Catalog` interface in `src/muteinous/core/filtering/catalog.py`?
-5. What are the production content-hash and canonicalization rules, variant-ID
-   format and storage format?
-6. How should tombstone/alias mapping fit #94 retired-ID behavior and the #100
-   signature?
+The [2026-12-23 #108 amendment](architecture/decisions-amendments-december.md#amendment-2026-12-23-phrase-level-censoring-unit-108) decides that a longer phrase absorbs a target nested inside it, spaced, hyphenated and joined spellings are equivalent, six compounds go to the judge in every spelling, and each listed phrase targets either the whole phrase or only the swear word. Production #95 implements these rules without new evaluation or qualification. Marking remains untested and unqualified; judge input is #97's responsibility, and interaction with the #99 tail rule and margins remains open.
 
-## Discrepancies found
+Phrase assignments decided by the maintainer on 2026-12-23: whole phrase—`i swear to god`, `swear to god`.
 
-No contradiction between the inspected reference behavior and the cited
-amendment clauses was found. The nested-target probe below demonstrates the
-decided coexistence case: the full phrase and its constituent target both
-survive; the unconditional phrase is not marked contextual or conflicting,
-while the contextual constituent remains contextual.
-The 2026-12-23 #108 decision superseded this observed coexistence behavior; #95 implements nested-target absorption.
-
-### Target-selection variation (observed, not a contradiction)
-
-An all-entry comparison of variants equal after hyphen-to-space normalization
-found no differing `target_token` values. Other observed reference choices
-vary: `jack off`, `jerk off` and `toss off` target the whole phrase
-(`target_token=None`), while `piss off`, `fuck off` and `bugger off` target the
-first token (`target_token=0`). The phrase probes target `hell` in `what the
-hell` and `holy hell`, `god` in `oh my god`, and `shit` in `holy shit`.
-`son of a bitch` returns both the whole-phrase target and `bitch`; neither has
-a conflict flag. This variation does not establish an amendment violation.
-Production #95 implements the choices decided by #108; phrase marking remains untested and unqualified.
+Phrase-assignment spot-check pending: whole phrase—`thank god`, `god help me`, `by god`, `fuck me`, `buggered off`, `root rat`; one word only—`piece of crap`, `pissed off`, `my/your ass`, `jou gat/se gat`.
 
 ## Packaging and downstream adoption
 
 ### Current state
 
-The current catalog is version `1.1.0`, with 307 entries, 1,169 forms and
-1,226 profiles.
+The current catalog is version `1.1.0`, with 307 entries, 1,170 forms and
+1,227 profiles.
 
 - The five release files live at
   `src/muteinous/core/filtering/data/word_catalog/` and are package data in
@@ -137,11 +106,8 @@ production matcher choices without changing qualification requirements.
 
 ## Differential-oracle proposal
 
-As optional development evidence, a CI-only test could compare the production matcher with
-the reference matcher over the exposed development corpus, loading the pinned
-  v1 catalog only from `src/muteinous/core/filtering/data/word_catalog/`. Bind the oracle to the
-catalog with one digest constant updated by the existing re-pin procedure. Compare
-target sets, or require divergences to be recorded and reviewed. This is
-development evidence only; it is not a v1 release gate. Any production or
-release inclusion follows the applicable approvals and WC-D20 notices.
+The former reference matcher has been removed. An independent oracle could be
+proposed as optional development evidence, but would require its own design and
+approval; it is not a v1 release gate. Any production or release inclusion
+follows the applicable approvals and WC-D20 notices.
 

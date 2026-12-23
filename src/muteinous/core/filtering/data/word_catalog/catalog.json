@@ -4115,7 +4115,7 @@
           "id": "v016",
           "text": "i swear to god",
           "strategy": "phrase",
-          "target_token": 3,
+          "target_token": null,
           "profiles": [
             {
               "scope": "core",
@@ -4146,6 +4146,25 @@
               "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0019-god"
+            }
+          ]
+        },
+        {
+          "id": "v019",
+          "text": "swear to god",
+          "strategy": "phrase",
+          "target_token": null,
+          "profiles": [
+            {
+              "scope": "core",
+              "presets": [
+                "strict"
+              ],
+              "tier": "moderate",
+              "category": "deity",
+              "contextual": true,
+              "exclusions": [],
+              "source": "lexical-review-god"
             }
           ]
         }
@@ -11161,7 +11180,7 @@
               ],
               "tier": "moderate",
               "category": "sexual-anatomical",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0094-ballsack"
             }
@@ -11181,7 +11200,7 @@
               ],
               "tier": "moderate",
               "category": "sexual-anatomical",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0094-ballsack"
             }
@@ -15975,7 +15994,7 @@
               ],
               "tier": "strong",
               "category": "profanity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0157-bellend"
             }
@@ -15996,7 +16015,7 @@
               ],
               "tier": "strong",
               "category": "profanity",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0157-bellend"
             }
@@ -19180,7 +19199,7 @@
               ],
               "tier": "strong",
               "category": "sexual-anatomical",
-              "contextual": false,
+              "contextual": true,
               "exclusions": [],
               "source": "wiktionary-e0204-deepthroat"
             }
