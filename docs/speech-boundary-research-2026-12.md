@@ -76,7 +76,7 @@ Still open: #188/#189 per-machine CPU throughput and peak memory (part of #123);
 
 **Status:** Predeclared design; the run is recorded in the dated note below. This is development evidence, not qualification and not #104 held-out evidence. It takes effect on reviewed merge of this docs change; no listening may start before that. It changes no decision, model, margin default, or production behavior. Implementation is research-only harness code in [`benchmarks/speech_reference/`](../benchmarks/speech_reference/README.md#research-only-production-equivalent-renderer-opt-in), specifically [`listen_cuts.py`](../benchmarks/speech_reference/listen_cuts.py).
 
-**Dated note (2026-12-22):** The round was run, and maintainer listening was completed on 2026-12-22. Its aggregates are held privately and are not published in this file. A later fresh-pool round was run the same day with published counts: [Result: fresh-pool bounded-cut round (2026-12-22)](#result-fresh-pool-bounded-cut-round-2026-12-22). No production, default, or margin change is decided.
+**Dated note (2026-12-22):** The round was run, and maintainer listening was completed on 2026-12-22. Its aggregates are held privately and are not published in this file. A later fresh-pool round was run the same day with published counts: [Result: fresh-pool bounded-cut round (2026-12-22)](#result-fresh-pool-bounded-cut-round-2026-12-22). No production, default, or margin change is in effect. On 2026-12-22 the maintainer recorded the neighbor-bounded tail rule as the design for #99, not implemented; see the [2026-12-22 amendment](architecture/decisions-amendments-december.md#amendment-2026-12-22-neighbor-bounded-tail-rule-for-the-censoring-step-99).
 
 ### Question and interpretation
 
@@ -159,7 +159,7 @@ Private audio, transcripts, and per-line marks stay local. Publishing any aggreg
 
 ## Result: fresh-pool bounded-cut round (2026-12-22)
 
-**Status:** Descriptive aggregate counts only. This is not a qualification, and no production, default, margin, model, or aligner change is decided or authorized. The maintainer approved publishing these counts on 2026-12-22; the design section also requires a reviewed docs change, so this takes effect on reviewed merge.
+**Status:** Descriptive aggregate counts only. This is not a qualification, and no production, default, margin, model, or aligner change is in effect or authorized. The maintainer approved publishing these counts on 2026-12-22; the design section also requires a reviewed docs change, so this takes effect on reviewed merge.
 
 **Scope:** ASR mode only, under the [reduced-listening-load amendment](#amendment-2026-12-22-reduced-listening-load). 50 targets, each heard with all three arms: A production 80/80, B neighbor-bounded-tail, and C neighbor-bounded-head-tail; 150 judgments. One judge (the maintainer) with the target word visible. Reference-aligned mode was not judged.
 
@@ -183,4 +183,4 @@ A target with residue at both ends counts in both residue rows.
 
 **Limits:** One judge, target word visible. 50 targets, drawn mostly from clips screened by the same recognizer used in ASR mode and concentrated in two installed-game roots; installed-game material only. No timing accuracy was assessed. The pilot and margin-development inventories were lost, so their overlap with this sample is unmeasured. ASR hypotheses used sherpa-onnx 2.0.4 (the earlier #104 provisional run recorded 2.0.3); all three arms share the same hypotheses. Descriptive only: not a qualification, with no thresholds or significance tests.
 
-**Maintainer conclusion** (the maintainer's judgment, not a study result): no further listening rounds of this kind are planned, and current quality is considered good enough. Reading the counts: the tail rule was favorable or neutral in this round; the start rule as designed did not help. Any production change, including adopting the tail rule, would be a separate explicit decision, and that decision has not been made.
+**Maintainer conclusion** (the maintainer's judgment, not a study result): no further listening rounds of this kind are planned, and current quality is considered good enough. Reading the counts: the tail rule was favorable or neutral in this round; the start rule as designed did not help. On 2026-12-22 the maintainer decided that the future censoring step (#99) will use the tail rule. That design decision is recorded in the [2026-12-22 amendment](architecture/decisions-amendments-december.md#amendment-2026-12-22-neighbor-bounded-tail-rule-for-the-censoring-step-99); it is not implemented, and no production, default or margin change is in effect.
