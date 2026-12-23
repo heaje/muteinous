@@ -74,7 +74,9 @@ Still open: #188/#189 per-machine CPU throughput and peak memory (part of #123);
 
 ## Predeclared design: neighbor-bounded tail development round (2026-12-21)
 
-**Status:** Design only; no result exists. This is development evidence, not qualification and not #104 held-out evidence. It takes effect on reviewed merge of this docs change; no listening may start before that. It changes no decision, model, margin default, or production behavior. Implementation is research-only harness code in [`benchmarks/speech_reference/`](../benchmarks/speech_reference/README.md#research-only-production-equivalent-renderer-opt-in), specifically [`listen_cuts.py`](../benchmarks/speech_reference/listen_cuts.py).
+**Status:** Predeclared design; the run is recorded in the dated note below. This is development evidence, not qualification and not #104 held-out evidence. It takes effect on reviewed merge of this docs change; no listening may start before that. It changes no decision, model, margin default, or production behavior. Implementation is research-only harness code in [`benchmarks/speech_reference/`](../benchmarks/speech_reference/README.md#research-only-production-equivalent-renderer-opt-in), specifically [`listen_cuts.py`](../benchmarks/speech_reference/listen_cuts.py).
+
+**Dated note (2026-12-22):** The round was run, and maintainer listening was completed on 2026-12-22. Its aggregates are held privately and are not published in this file. A later fresh-pool round was run the same day with published counts: [Result: fresh-pool bounded-cut round (2026-12-22)](#result-fresh-pool-bounded-cut-round-2026-12-22). No production, default, or margin change is decided.
 
 ### Question and interpretation
 
