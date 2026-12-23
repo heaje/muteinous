@@ -439,7 +439,7 @@ PREVIEW = "http://openchamber-preview.localhost:49790"
 
 
 class PreviewOriginTests(unittest.TestCase):
-    """Opt-in preview origin: exact, explicit, and otherwise local-only."""
+    """Only exact loopback origins and approved top-level navigations are allowed."""
 
     def setUp(self) -> None:
         temp = tempfile.TemporaryDirectory()
@@ -468,12 +468,17 @@ class PreviewOriginTests(unittest.TestCase):
 
     def send(self, server: Server, method: str, path: str, host: str,
              origin: str | None = None, site: str | None = "same-origin",
-             body: bytes | None = None) -> int:
+             body: bytes | None = None, mode: str | None = None,
+             dest: str | None = None) -> int:
         headers = {"Host": host}
         if origin is not None:
             headers["Origin"] = origin
         if site is not None:
             headers["Sec-Fetch-Site"] = site
+        if mode is not None:
+            headers["Sec-Fetch-Mode"] = mode
+        if dest is not None:
+            headers["Sec-Fetch-Dest"] = dest
         if body is not None:
             headers["Content-Type"] = "application/json"
         connection = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=10)
@@ -497,13 +502,14 @@ class PreviewOriginTests(unittest.TestCase):
             "revision": view["revision"], "status": "draft", "values": view["values"],
         }).encode()
 
-    def test_default_refuses_preview_and_keeps_local_origin(self) -> None:
+    def test_default_accepts_preview_and_local_origins(self) -> None:
         with self.serve() as server:
             local = f"127.0.0.1:{server.server_port}"
-            self.assertEqual(self.send(server, "GET", "/", "openchamber-preview.localhost:49790", site="none"), 403)
+            self.assertEqual(self.send(server, "GET", "/", "openchamber-preview.localhost:49790", site="none"), 200)
             self.assertEqual(self.send(server, "POST", self.item_path(),
                                        "openchamber-preview.localhost:49790", origin=PREVIEW,
-                                       body=self.save_body()), 403)
+                                       body=self.save_body()), 200)
+            self.assertEqual(self.send(server, "GET", "/", "localhost:49790", site="none"), 200)
             self.assertEqual(self.send(server, "GET", "/", local, site="none"), 200)
             self.assertEqual(self.send(server, "POST", self.cursor_path(), local,
                                        origin=server.origin, body=b"{}"), 200)
@@ -544,15 +550,71 @@ class PreviewOriginTests(unittest.TestCase):
                 origin="http://localhost", body=b"{}",
             ), 200)
 
-    def test_unconfigured_loopback_hosts_remain_refused(self) -> None:
+    def test_loopback_hosts_are_accepted_without_opt_in(self) -> None:
         with self.serve() as server:
             self.assertEqual(self.send(
                 server, "GET", "/", "localhost:49791", site="none",
-            ), 403)
+            ), 200)
             self.assertEqual(self.send(
                 server, "POST", self.cursor_path(), "127.0.0.1:49791",
                 origin="http://127.0.0.1:49791", body=b"{}",
+            ), 200)
+
+    def test_cross_site_top_level_navigation_is_limited_to_page(self) -> None:
+        with self.serve() as server:
+            host = "localhost:49790"
+            navigation = {"site": "cross-site", "mode": "navigate", "dest": "document"}
+            self.assertEqual(self.send(server, "GET", "/", host, **navigation), 200)
+            self.assertEqual(self.send(server, "HEAD", "/", host, **navigation), 200)
+            self.assertEqual(self.send(
+                server, "GET", "/api/sessions", host, **navigation,
             ), 403)
+            self.assertEqual(self.send(
+                server, "GET",
+                f"/api/state/{self.sessions.state_id}/session/0/audio/0/original",
+                host, **navigation,
+            ), 403)
+            self.assertEqual(self.send(
+                server, "GET", "/", host, site="same-site", mode="navigate",
+                dest="document",
+            ), 200)
+
+    def test_non_navigation_cross_site_requests_are_refused(self) -> None:
+        with self.serve() as server:
+            host = "localhost:49790"
+            for mode in ("cors", "no-cors"):
+                with self.subTest(mode=mode):
+                    self.assertEqual(self.send(
+                        server, "GET", "/api/sessions", host, site="cross-site",
+                        mode=mode, dest="empty",
+                    ), 403)
+            self.assertEqual(self.send(
+                server, "GET", "/", host, site="cross-site", mode="navigate",
+                dest="iframe",
+            ), 403)
+            self.assertEqual(self.send(
+                server, "POST", self.cursor_path(), host,
+                origin="http://localhost:49790", site="cross-site",
+                body=b"{}", mode="navigate", dest="document",
+            ), 403)
+
+    def test_same_site_cross_origin_api_and_post_are_refused(self) -> None:
+        with self.serve() as server:
+            host = f"localhost:{server.server_port}"
+            headers = {
+                "origin": "http://localhost:3000",
+                "site": "same-site",
+                "mode": "cors",
+                "dest": "empty",
+            }
+            self.assertEqual(self.send(
+                server, "GET", "/api/sessions", host, **headers,
+            ), 403)
+            self.assertEqual(self.send(
+                server, "POST", self.cursor_path(), host, body=b"{}", **headers,
+            ), 403)
+            self.assertFalse(self.session.cursor_file.exists())
+            self.assertEqual(self.session.view(0)["status"], "not-started")
 
     def test_relay_rewritten_host_or_origin_is_accepted_only_for_approved_pair(self) -> None:
         with self.serve(PREVIEW) as server:
@@ -594,7 +656,11 @@ class PreviewOriginTests(unittest.TestCase):
                                                origin=origin, site=site,
                                                body=self.save_body()), 403)
             self.assertEqual(self.send(server, "GET", self.item_path(), "evil.localhost:49790"), 403)
-            self.assertEqual(self.send(server, "GET", "/", host, site="cross-site"), 403)
+            self.assertEqual(self.send(
+                server, "GET", "/", host, site="cross-site", mode="navigate",
+                dest="document",
+            ), 200)
+            self.assertEqual(self.send(server, "GET", "/", "evil.example:49790"), 403)
             self.assertEqual(self.session.view(0)["status"], "not-started")
 
     def test_preview_origin_option_is_exact_loopback_http_origin(self) -> None:

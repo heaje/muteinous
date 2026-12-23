@@ -231,13 +231,13 @@ Related records: [11-24 replaceable lossless intermediate encoding](decisions-na
 
 Coverage: [D34](decision-coverage-audio-editing.md#d34).
 
-Related records: [12-02 D179](decisions-filtering.md#d179--censorship-styles-defaults-and-independent-modalities) · [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120).
+Related records: [12-02 D179](decisions-filtering.md#d179--censorship-styles-defaults-and-independent-modalities) · [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120) · [12-22 neighbor-bounded tail rule (#99)](decisions-amendments-december.md#amendment-2026-12-22-neighbor-bounded-tail-rule-for-the-censoring-step-99).
 
 ## [D35 — Limit audio censorship safety margins to segment boundaries](decisions-audio-editing.md#d35--limit-audio-censorship-safety-margins-to-segment-boundaries)
 
 Coverage: [D35](decision-coverage-audio-editing.md#d35).
 
-Related records: [12-02 D179](decisions-filtering.md#d179--censorship-styles-defaults-and-independent-modalities) · [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120).
+Related records: [12-02 D179](decisions-filtering.md#d179--censorship-styles-defaults-and-independent-modalities) · [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120) · [12-22 neighbor-bounded tail rule (#99)](decisions-amendments-december.md#amendment-2026-12-22-neighbor-bounded-tail-rule-for-the-censoring-step-99).
 
 ## [D36 — Merge overlapping or touching audio censorship intervals before PCM editing](decisions-audio-editing.md#d36--merge-overlapping-or-touching-audio-censorship-intervals-before-pcm-editing)
 
@@ -255,7 +255,7 @@ Related records: [12-02 D179](decisions-filtering.md#d179--censorship-styles-def
 
 Coverage: [D38](decision-coverage-audio-editing.md#d38).
 
-Related records: [12-02 D179](decisions-filtering.md#d179--censorship-styles-defaults-and-independent-modalities) · [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120).
+Related records: [12-02 D179](decisions-filtering.md#d179--censorship-styles-defaults-and-independent-modalities) · [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120) · [12-22 neighbor-bounded tail rule (#99)](decisions-amendments-december.md#amendment-2026-12-22-neighbor-bounded-tail-rule-for-the-censoring-step-99).
 
 ## [D39 — Three selectable fade curves, cosine by default](decisions-audio-editing.md#d39--three-selectable-fade-curves-cosine-by-default)
 
@@ -1129,6 +1129,8 @@ Related records: [12-07 Replacement aligner (#120)](decisions-amendments-decembe
 
 Coverage: [D179](decision-coverage-filtering.md#d179).
 
+Related records: [12-22 neighbor-bounded tail rule (#99)](decisions-amendments-december.md#amendment-2026-12-22-neighbor-bounded-tail-rule-for-the-censoring-step-99).
+
 Related records: [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120).
 
 ### [D180 — Immutable filtering results and distinct validity/outcome fingerprints](decisions-filtering.md#d180--immutable-filtering-results-and-distinct-validityoutcome-fingerprints)
@@ -1196,3 +1198,5 @@ Related amendments: [2026-12-11 word-catalog amendment](decisions-amendments-dec
 #### [Amendment 2026-12-17: clarify catalog v1 benign-set gate and tracking status (#92)](decisions-amendments-december.md#amendment-2026-12-17-clarify-catalog-v1-benign-set-gate-and-tracking-status-92)
 
 #### [Amendment 2026-12-19: first release gate and U1-U4 ownership (#120, #160)](decisions-amendments-december.md#amendment-2026-12-19-first-release-gate-and-u1-u4-ownership-120-160)
+
+#### [Amendment 2026-12-22: neighbor-bounded tail rule for the censoring step (#99)](decisions-amendments-december.md#amendment-2026-12-22-neighbor-bounded-tail-rule-for-the-censoring-step-99)

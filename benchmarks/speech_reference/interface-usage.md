@@ -71,24 +71,26 @@ state and original files. No model acquisition, external resources or telemetry.
 
 ### Optional preview origin
 
-The server always binds `127.0.0.1` and, by default, accepts only its own
-loopback origin. To use a local preview relay (for example
-`http://openchamber-preview.localhost:49790`), opt in with one loopback origin:
+The server always binds `127.0.0.1`. It accepts `localhost`, `127.0.0.1`, and
+`openchamber-preview.localhost` Host and Origin values by default, at any valid
+port. The optional `--allow-origin` argument is retained for compatibility but
+is no longer needed:
 
 ```powershell
 .venv\Scripts\python.exe benchmarks\speech_reference\interface.py --config C:/private-evaluation/interface.json --state C:/private-evaluation/ui-state --port 8765 --allow-origin http://openchamber-preview.localhost:49790
 ```
 
-The configured value must use exactly `localhost`, `127.0.0.1`, or
-`openchamber-preview.localhost` with an explicit valid port, and nothing else
-(no path, query, fragment, userinfo, wildcard or uppercase). Opting in permits
-those three exact hostnames at any valid port; the server's own local origin
-continues to work without the flag. HTTP's default port 80 is accepted when
-omitted. Other Host or Origin hostnames (including deceptive suffixes) are
-refused. Host and Origin headers may each use an approved loopback hostname, so
-a relay that rewrites either one still works; POST saves still require an
-Origin. The Sec-Fetch-Site guard is unchanged.
-Without the flag, no preview origin is accepted.
+When supplied, its value is still validated as exactly `localhost`,
+`127.0.0.1`, or `openchamber-preview.localhost` with an explicit valid port,
+and nothing else (no path, query, fragment, userinfo, wildcard or uppercase).
+HTTP's default port 80 is accepted when omitted in Host and Origin headers.
+Other Host or Origin hostnames (including deceptive suffixes) are refused.
+Host and Origin headers may each use an approved loopback hostname, so a relay
+that rewrites either one still works; POST saves still require an allowed Origin.
+Cross-site and same-site requests are allowed only for GET/HEAD top-level
+document navigations to `/`. Cross-site and same-site requests are refused for
+fetches, subresources, iframes, and POSTs. Same-origin POST saves with an allowed
+Origin remain accepted.
 
 ## Assisted diagnostic mode
 
