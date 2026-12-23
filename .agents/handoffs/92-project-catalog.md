@@ -2,7 +2,7 @@
 
 ## Current direction: catalog v1 (WC-D20)
 
-Issue #92 is now scoped to ship an improving v1 catalog. All five regions ship, and all Hushpatch-derived entries remain, including overlaps. Current catalog labeling is `1.0.0`; it is v1, expected to improve, not qualified. Required v1 checks: separate-agent review first; existing regression/validity tests; no false positives on the existing synthetic and public-domain benign sets; and maintainer spot-check of representative Light/Moderate/Strict assignments and regional terms. Report/track recall without a minimum. Attribution is a short credit line plus the upstream license copies. See [WC-D20](../../docs/architecture/decisions-amendments-december.md#amendment-2026-12-16-ship-catalog-v1-scope-wc-d20). The qualification and bounded-status material below records historical decisions/evidence and no longer defines v1 gates.
+Issue #92 is now scoped to ship an improving v1 catalog. All five regions ship, and all Hushpatch-derived entries remain, including overlaps. Current catalog labeling is `1.1.0`; it is v1, expected to improve, not qualified. Required v1 checks: separate-agent review first; existing regression/validity tests; no false positives on the existing synthetic and public-domain benign sets; and maintainer spot-check of representative Light/Moderate/Strict assignments and regional terms. Report/track recall without a minimum. Attribution is a short credit line plus the upstream license copies. See [WC-D20](../../docs/architecture/decisions-amendments-december.md#amendment-2026-12-16-ship-catalog-v1-scope-wc-d20). The qualification and bounded-status material below records historical decisions/evidence and no longer defines v1 gates.
 
 ## Historical status (round 2 remediation, bookkeeping)
 

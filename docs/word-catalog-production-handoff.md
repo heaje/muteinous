@@ -110,4 +110,3 @@ The former reference matcher has been removed. An independent oracle could be
 proposed as optional development evidence, but would require its own design and
 approval; it is not a v1 release gate. Any production or release inclusion
 follows the applicable approvals and WC-D20 notices.
-

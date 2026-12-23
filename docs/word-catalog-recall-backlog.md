@@ -1,6 +1,6 @@
 # Word catalog recall backlog (#92)
 
-Status: backlog note only. This is **not** qualification, **not** a recall claim, and **no gate was changed**. Historical approval status as of PR #168 recorded catalog `0.8.0-draft`, SHA-256 `40f84f07fb358062f799bdb998de943645b81bc4e208c7a813c4acfc2db0aaf5`. The current catalog is v1 `1.0.0`, SHA-256 `ab77bf5b9d68ff4b025371a153b2f4dd74d2261b486f951429106d0cd93af25c`. Recall batch 9 (identities e0317–e0332, catalog 0.9.0-draft, commit `e0e0739` (PR-branch commit; reverted by 4df21b0)) was reverted on the maintainer's decision of 2026-12-15. See also the [2026-12-15 bounded-status amendment](architecture/decisions-amendments-december.md#amendment-2026-12-15-bounded-status-for-the-regional-word-catalog-92).
+Status: backlog note only. This is **not** qualification, **not** a recall claim, and **no gate was changed**. Historical approval status as of PR #168 recorded catalog `0.8.0-draft`, SHA-256 `40f84f07fb358062f799bdb998de943645b81bc4e208c7a813c4acfc2db0aaf5`. The current catalog is v1 `1.1.0`, SHA-256 `aa9e713794b6ae02ccb37a9a0e60603d7e21d7ee979652ce29e83c115b25757a`. Recall batch 9 (identities e0317–e0332, catalog 0.9.0-draft, commit `e0e0739` (PR-branch commit; reverted by 4df21b0)) was reverted on the maintainer's decision of 2026-12-15. See also the [2026-12-15 bounded-status amendment](architecture/decisions-amendments-december.md#amendment-2026-12-15-bounded-status-for-the-regional-word-catalog-92).
 
 ## Purpose
 
