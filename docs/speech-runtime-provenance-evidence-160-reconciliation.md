@@ -117,6 +117,8 @@ numpy 2.5.5, protobuf 7.36.2, flatbuffers 25.12.19 and packaging 26.4 are unchan
 
 **Still open:** Training-data license flow-through, exact run producing the pinned files, whether app/docs must surface attribution, and redistribution/download terms remain open. Model is not bundled; D144 on-demand download is not a waiver.
 
+Dated note (2026-12-23): the [maintainer decision](speech-runtime-provenance-evidence.md#parakeet-u16-maintainer-decision-2026-12-23) records the disposition of these items, mostly as accepted unknowns; it is not clearance. It supersedes the "still open" and "needs approval" statements in this section only as to disposition and the one approved run.
+
 **Needs approval:** Any model download, execution or further review beyond public-page observations.
 
 ### U8 — loader and sessions
@@ -128,6 +130,8 @@ numpy 2.5.5, protobuf 7.36.2, flatbuffers 25.12.19 and packaging 26.4 are unchan
 **Still open:** Parakeet/sherpa construction and inference remain untested; frozen-layout checks are owned by #140.
 
 **Needs approval:** Frozen-layout and Parakeet/sherpa session tests require separate authorization; no new execution is authorized.
+
+Dated note (2026-12-23): a separately approved [2.0.4 recognizer test](speech-runtime-provenance-evidence-binary-review.md#parakeet-recognizer-load-and-inference-test-2026-12-23-utc-210) under [#210](https://github.com/heaje/muteinous/issues/210) covered Parakeet construction, inference and loading, and the [2026-12-23 load-order test](speech-runtime-provenance-evidence-binary-review.md#two-runtime-load-order-test-2026-12-23-utc-210) covered both runtimes in one process. Frozen-layout checks remain unauthorized and open.
 
 ### U13 — release-time record
 
@@ -158,6 +162,8 @@ The maintainer chose option 2 for the first release: accept the exact sherpa-cor
 The sherpa-onnx v2.0.4 CHANGELOG first 60 lines describe Vosk streaming ASR support in C++/examples, Piper/Vietnamese additions and “Cap ONNX Runtime threads at the CPUs the process may use (#4394)”; no license/notice statement was found. The thread cap is a runtime behavior change relevant to worker/thread settings (#131 limits, #123); it should be checked separately and is not a provenance finding. Cause of the 1.13 MB core-wheel growth was not found in public pages. **Inferred, unverified:** plausible contributors include Vosk and fst lookahead/ngram.
 
 Parakeet/sherpa construction or inference and frozen-layout tests remain unauthorized; #140 owns frozen layout. U13 here supplies per-artifact facts only; #140 owns the maintainer release-time record. The #160 issue-body statements predating the 2026-12-17 and 2026-12-19 amendments are superseded as described above.
+
+Dated note (2026-12-23): the statements that Parakeet/sherpa construction, inference or session tests are unauthorized or unapproved (the paragraph above, [evidence limits](#evidence-limits) and next step 1) are superseded only for the separately approved [2.0.4 recognizer test](speech-runtime-provenance-evidence-binary-review.md#parakeet-recognizer-load-and-inference-test-2026-12-23-utc-210) under [#210](https://github.com/heaje/muteinous/issues/210). A second approval covered the [2026-12-23 load-order test](speech-runtime-provenance-evidence-binary-review.md#two-runtime-load-order-test-2026-12-23-utc-210), which also supersedes the load-order item in the 2026-12-22 decision above for an ordinary venv. Those approvals cover nothing further; frozen layout remains untested.
 
 ## Evidence limits
 

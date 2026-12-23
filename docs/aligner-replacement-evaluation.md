@@ -183,7 +183,7 @@ allows no hosted or self-converted model for now.
   is adopted. The sherpa-onnx native code imports
   `onnxruntime.dll` by name; the sherpa-onnx-core wheel supplies a build with
   that name, but which DLL the loader binds in-process was not tested
-  ([#105 U8](speech-runtime-provenance-evidence.md#unresolved-items-and-restrictions)).
+  ([#105 U8](speech-runtime-provenance-evidence.md#unresolved-items-and-restrictions); dated note 2026-12-23: the Parakeet recognizer's binding was later observed in the [2026-12-23 load-order test](speech-runtime-provenance-evidence-binary-review.md#two-runtime-load-order-test-2026-12-23-utc-210); MFA was not tested).
   The U5 restriction applies to that sherpa-onnx-core build.
   The sherpa and ONNX Runtime Windows
   builds' provenance/notices and co-process loader behavior have separate
