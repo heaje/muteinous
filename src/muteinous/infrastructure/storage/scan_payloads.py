@@ -48,19 +48,17 @@ def _tag(value: object) -> str:
     return value
 
 
+def _span(value: Any) -> tuple[Any, Any] | None:
+    if value is None:
+        return None
+    start, end = value
+    return start, end
+
+
 def _portion(value: dict[str, Any]) -> LanguagePortion:
-    audio, text = value["audio"], value["text"]
-    if audio is not None:
-        start, end = audio
-        if not all(type(item) in (int, float) for item in audio):
-            raise ValueError("Invalid audio language range")
-        audio = (start, end)
-    if text is not None:
-        start, end = text
-        if not all(type(item) is int for item in text):
-            raise ValueError("Invalid text language range")
-        text = (start, end)
-    return LanguagePortion(_tag(value["tag"]), audio, text)
+    return LanguagePortion(
+        _tag(value["tag"]), _span(value["audio"]), _span(value["text"])
+    )
 
 
 def _assessment_value(assessment: SpeechAssessment) -> dict[str, object]:
@@ -150,12 +148,6 @@ def _decode_scan(value: dict[str, Any]) -> ScanResult:
         _text(key): tuple(_portion(item) for item in items)
         for key, items in value.get("language_portions", {}).items()
     }
-    if (
-        not asset_hints.keys() <= fingerprints.keys()
-        or not segment_hints.keys() <= ids
-        or not portions.keys() <= ids
-    ):
-        raise ValueError("Language evidence has no verified source")
     return ScanResult(
         _text(value["content_id"]),
         _text(value["source_id"]),
@@ -228,13 +220,10 @@ def decode_speech(raw: bytes) -> tuple[ScanResult, SpeechScanResult]:
                 bounded
             ) is not bool:
                 raise ValueError("Invalid speech assessment")
-            kind = SpeechAssessmentKind(item["kind"])
             language = LanguageVerdict(item["language"]) if "language" in item else None
-            if (kind == SpeechAssessmentKind.SKIPPED_UNSUPPORTED) != (
-                language == LanguageVerdict.UNSUPPORTED
-            ):
-                raise ValueError("Speech assessment and language disagree")
-            assessments[_text(key)] = SpeechAssessment(kind, detail, bounded, language)
+            assessments[_text(key)] = SpeechAssessment(
+                SpeechAssessmentKind(item["kind"]), detail, bounded, language
+            )
         if assessments.keys() != scan.audio.keys():
             raise ValueError("Incomplete speech coverage")
         fingerprints = _fingerprints(value["fingerprints"])

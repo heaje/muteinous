@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Container, Mapping
 from dataclasses import dataclass, replace
+from typing import Any
 
 from muteinous.core.scan import ScanResult
 from muteinous.models.source import SourceAssetId
@@ -16,6 +17,16 @@ class LanguagePortion:
     tag: str
     audio: tuple[float, float] | None = None
     text: tuple[int, int] | None = None
+
+
+def _applicable[K](
+    supplied: Mapping[K, Any] | None,
+    stored: Mapping[K, Any],
+    known: Container[K],
+    unchanged: Container[K],
+) -> dict[K, Any]:
+    source, allowed = (stored, unchanged) if supplied is None else (supplied, known)
+    return {key: value for key, value in source.items() if key in allowed}
 
 
 def with_language_evidence(
@@ -47,39 +58,23 @@ def with_language_evidence(
             if previous.dependencies.get(segment) == assets
             and assets <= unchanged_assets
         }
-    if asset_hints is None:
-        asset_hints = {
-            key: value
-            for key, value in (
-                previous.asset_language_hints if previous else {}
-            ).items()
-            if key in unchanged_assets
-        }
-    if segment_hints is None:
-        segment_hints = {
-            key: value
-            for key, value in (
-                previous.segment_language_hints if previous else {}
-            ).items()
-            if key in unchanged_segments
-        }
-    if portions is None:
-        portions = {
-            key: value
-            for key, value in (previous.language_portions if previous else {}).items()
-            if key in unchanged_segments
-        }
+    # Without a previous scan nothing is unchanged, so nothing stored is kept.
+    old = previous or scan
     return replace(
         scan,
-        asset_language_hints={
-            key: value for key, value in asset_hints.items() if key in scan.fingerprints
-        },
-        segment_language_hints={
-            key: value
-            for key, value in segment_hints.items()
-            if key in scan.dependencies
-        },
-        language_portions={
-            key: value for key, value in portions.items() if key in scan.dependencies
-        },
+        asset_language_hints=_applicable(
+            asset_hints,
+            old.asset_language_hints,
+            scan.fingerprints,
+            unchanged_assets,
+        ),
+        segment_language_hints=_applicable(
+            segment_hints,
+            old.segment_language_hints,
+            scan.dependencies,
+            unchanged_segments,
+        ),
+        language_portions=_applicable(
+            portions, old.language_portions, scan.dependencies, unchanged_segments
+        ),
     )

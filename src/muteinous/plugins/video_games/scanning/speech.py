@@ -421,13 +421,8 @@ def submit_speech_analysis(
         for index, occurrence in enumerate(occurrences):
             pcm = PCMFormat(**cast(dict[str, Any], occurrence["pcm"]))
             duration = pcm.frames / pcm.rate
-            # Clips that will not be decoded into analysis audio count as zero.
             in_flight_seconds[index] = (
-                0.0
-                if duration > pipeline.max_clip_seconds
-                or language[str(occurrence["segment_id"])].verdict
-                == LanguageVerdict.UNSUPPORTED
-                else duration
+                0.0 if duration > pipeline.max_clip_seconds else duration
             )
         outcomes: list[
             tuple[

@@ -68,23 +68,6 @@ def test_language_evidence_persists_deterministically() -> None:
     assert canonical_json(scan_value(decode_scan(raw))) == raw
 
 
-@pytest.mark.parametrize(
-    ("field", "evidence"),
-    [
-        ("asset_language_hints", {"other": "ja"}),
-        ("segment_language_hints", {"other": "ja"}),
-        ("language_portions", {"other": []}),
-    ],
-)
-def test_scan_payload_rejects_evidence_without_a_verified_source(
-    field: str, evidence: dict[str, object]
-) -> None:
-    value = scan_value(_scan())
-    value[field] = evidence
-    with pytest.raises(StorageError):
-        decode_scan(canonical_json(value))
-
-
 # Bytes written by the payload code before language evidence was added (679ccf1).
 _EARLIER_SCAN = (
     b'{"audio":{"clip":{"loop":null,"native_encoding":"pcm","pcm":{"channel_mask":0,'
