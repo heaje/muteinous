@@ -98,6 +98,8 @@ Across all import and session runs, the loaded modules under site-packages `onnx
 
 **Interpretation, not a broader finding.** In this ordinary venv layout with CPU-only sessions, the Python ORT package ran from its pybind module without loading its separate `capi\onnxruntime.dll`, and the two runtimes coexisted in one process without sharing a DLL. The observed ability to run these tested sessions without loading `capi\onnxruntime.dll` does not establish that it may be omitted from a bundle. Untested: other providers or session options, real audio, other machines or Python versions, Parakeet/sherpa recognizer construction or inference, whether any path loads `capi\onnxruntime.dll` later, and any frozen layout. The maintainer's 2026-12-10 UTC chat deferred the frozen-build experiment until the build issues are reached; no frozen build is included in this record, and any such test requires separate maintainer authorization. The by-name import's frozen-layout resolution and the omission question are deferred to build work. The tests do not clear U8 or authorize further execution; Parakeet-path model loading, frozen-layout tests, and anything beyond the authorized experiments remain outside the recorded authorization.
 
+Dated note (2026-12-23): the two sections below record later, separately approved tests of Parakeet loading and inference and of both runtimes in one process. Frozen layouts remain untested.
+
 ### Parakeet recognizer load and inference test (2026-12-23 UTC, #210)
 
 **Authorization.** The maintainer approved this exact plan for [#210](https://github.com/heaje/muteinous/issues/210): check the four cached files against the [manifest](../src/muteinous/infrastructure/inference/manifest.py) hashes with downloading off; load them on CPU through the application's recognizer code with the locked sherpa-onnx 2.0.4; transcribe one synthetic clip made with the built-in Windows voice (SAPI); record versions, hashes and result. An AI agent session ran it at approximately 04:46 UTC at source commit `69964c8b50909e00afbe578ea2103a4658f43b29`.
@@ -114,4 +116,30 @@ Across all import and session runs, the loaded modules under site-packages `onnx
 - Spoken: "The quick brown fox jumps over the lazy dog near the quiet river." Transcript: identical, including case and punctuation.
 - Modules loaded from the `sherpa_onnx` and `onnxruntime` packages after inference: `sherpa_onnx\lib\_sherpa_onnx.cp314-win_amd64.pyd` (7,156,736 B; `2fc9e3939354e87ca7ba58e6a50238ce65e60ceabfb50170b723d86f08220171`) and `sherpa_onnx\lib\onnxruntime.dll` (17,799,168 B; `7f66f939a881baf4f46a2216496798edf4a1429878b646d12674aa62f27d8a25`, the file accepted on 2026-12-22).
 
-**Not established.** One clip on one machine is a load-and-run check, not recognition quality evaluation ([#104](https://github.com/heaje/muteinous/issues/104) owns that history). Not tested: the word aligner or a full speech job, `onnxruntime` imported in the same process with 2.0.4, concurrency, other thread counts, other machines or platforms, and any frozen layout. This is not license, provenance or distribution clearance.
+**Not established.** One clip on one machine is a load-and-run check, not recognition quality evaluation ([#104](https://github.com/heaje/muteinous/issues/104) owns that history). Not tested: the word aligner or a full speech job, `onnxruntime` imported in the same process with 2.0.4 (tested later the same day, [below](#two-runtime-load-order-test-2026-12-23-utc-210)), concurrency, other thread counts, other machines or platforms, and any frozen layout. This is not license, provenance or distribution clearance.
+
+### Two-runtime load-order test (2026-12-23 UTC, #210)
+
+**Authorization.** After the recognizer test above, the maintainer approved one more test for [#210](https://github.com/heaje/muteinous/issues/210): in one process, load the Parakeet recognizer (sherpa-onnx 2.0.4) and the wav2vec2 aligner (onnxruntime) from the cached pinned files, transcribe and align one synthetic SAPI clip, and record which `onnxruntime.dll` files were loaded, using the application's own code paths, with no downloads and no game audio, and both load orders in separate fresh processes if order can matter. An AI agent session ran it at approximately 05:01 UTC at source commit `2b195acbfbf4d0f4e1cba791160617fad4e236b3`, whose Python code is the same as at `69964c8b50909e00afbe578ea2103a4658f43b29`.
+
+**Method.** The `.venv` synchronized from the lock was reused. The test script stayed outside the repository, ran with `python -I -B`, and is not committed. It made the model store's fetch function and Python's socket connect and name resolution raise; network use by native code was not monitored. It hashed the six cached files, which `ModelStore.resolve_active` then verified again, and read the existing active-model selection without changing it. Each order ran in its own process:
+
+- **Application order:** `plan_speech_analysis` and `build_speech_pipeline` with `threads=2`. Importing the pipeline imports `sherpa_onnx` first.
+- **Reverse order:** `Wav2Vec2Aligner` constructed, with its `onnxruntime` session, before `sherpa_onnx` was imported; then `ParakeetRecognizer` and `SpeechPipeline.create`.
+
+Both then ran the application's `analyze_clip` on the clip from the test above (SHA-256 `197a65f9dbefb9f3182770323e8c56e993ba516d1d4cabffecd8e4259584bccb`) and listed the process's loaded modules. The pass rule, fixed in the script before the run: all six files match the manifest; both engines load on CPU; the words of the sentence are recognized and each has a timing; and the only module named `onnxruntime.dll` in the process is the DLL accepted on 2026-12-22.
+
+**Environment.** Windows 10.0.26300 x64; CPython 3.14.11; `sherpa-onnx` and `sherpa-onnx-core` 2.0.4; `onnxruntime` 1.32.0; `numpy` 2.5.5. This machine also has an `onnxruntime.dll` in the Windows `System32` directory; it was not loaded.
+
+**Result: passed in both orders.** In both, the transcript was identical to the spoken sentence, all 13 words were aligned with the same timings, and the aligner session used `CPUExecutionProvider` only. The same four runtime modules were loaded in each order:
+
+| Module under `site-packages` | Size (B) | SHA-256 | File version |
+| --- | ---: | --- | --- |
+| `sherpa_onnx\lib\onnxruntime.dll` | 17,799,168 | `7f66f939a881baf4f46a2216496798edf4a1429878b646d12674aa62f27d8a25` | 1.28.2.0 |
+| `sherpa_onnx\lib\_sherpa_onnx.cp314-win_amd64.pyd` | 7,156,736 | `2fc9e3939354e87ca7ba58e6a50238ce65e60ceabfb50170b723d86f08220171` | none |
+| `onnxruntime\capi\onnxruntime_pybind11_state.pyd` | 23,518,520 | `5a645357c5d8ea5a853b01a7dd7158d3b6b86bd9833f786868e63fe559f9f4ba` | none |
+| `onnxruntime\capi\onnxruntime_providers_shared.dll` | 21,856 | `a3c19ef4c526f9d5f9275a6598ecac810189863c8503964ffaf2692c3be207c1` | 1.32.0.1112 |
+
+The only `onnxruntime.dll` loaded was the accepted sherpa-core file. The `onnxruntime` wheel's `capi\onnxruntime.dll` was not loaded in either order: the 1.32.0 runtime ran from its pybind module. The two `onnxruntime.dll` files therefore did not compete in these runs.
+
+**Not established.** One clip on one Windows machine in an ordinary venv, CPU only, two threads. Not tested: recognition or alignment quality, concurrent workers, other providers or thread counts, other machines or platforms, what happens if something loads `capi\onnxruntime.dll` first, and any frozen layout ([#140](https://github.com/heaje/muteinous/issues/140)). The aligner identity at this source still carried the `int8` label that [#209](https://github.com/heaje/muteinous/issues/209) tracks; the pinned file is the same. This is not license, provenance or distribution clearance.

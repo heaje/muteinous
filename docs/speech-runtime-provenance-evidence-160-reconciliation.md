@@ -131,7 +131,7 @@ Dated note (2026-12-23): the [maintainer decision](speech-runtime-provenance-evi
 
 **Needs approval:** Frozen-layout and Parakeet/sherpa session tests require separate authorization; no new execution is authorized.
 
-Dated note (2026-12-23): a separately approved [2.0.4 recognizer test](speech-runtime-provenance-evidence-binary-review.md#parakeet-recognizer-load-and-inference-test-2026-12-23-utc-210) under [#210](https://github.com/heaje/muteinous/issues/210) covered Parakeet construction, inference and loading. Frozen-layout checks remain unauthorized and open.
+Dated note (2026-12-23): a separately approved [2.0.4 recognizer test](speech-runtime-provenance-evidence-binary-review.md#parakeet-recognizer-load-and-inference-test-2026-12-23-utc-210) under [#210](https://github.com/heaje/muteinous/issues/210) covered Parakeet construction, inference and loading, and the [2026-12-23 load-order test](speech-runtime-provenance-evidence-binary-review.md#two-runtime-load-order-test-2026-12-23-utc-210) covered both runtimes in one process. Frozen-layout checks remain unauthorized and open.
 
 ### U13 — release-time record
 
@@ -163,7 +163,7 @@ The sherpa-onnx v2.0.4 CHANGELOG first 60 lines describe Vosk streaming ASR supp
 
 Parakeet/sherpa construction or inference and frozen-layout tests remain unauthorized; #140 owns frozen layout. U13 here supplies per-artifact facts only; #140 owns the maintainer release-time record. The #160 issue-body statements predating the 2026-12-17 and 2026-12-19 amendments are superseded as described above.
 
-Dated note (2026-12-23): the statements that Parakeet/sherpa construction, inference or session tests are unauthorized or unapproved (the paragraph above, [evidence limits](#evidence-limits) and next step 1) are superseded only for the separately approved [2.0.4 recognizer test](speech-runtime-provenance-evidence-binary-review.md#parakeet-recognizer-load-and-inference-test-2026-12-23-utc-210) under [#210](https://github.com/heaje/muteinous/issues/210). That approval covers nothing further; both ONNX Runtime packages in one process and frozen layout remain untested.
+Dated note (2026-12-23): the statements that Parakeet/sherpa construction, inference or session tests are unauthorized or unapproved (the paragraph above, [evidence limits](#evidence-limits) and next step 1) are superseded only for the separately approved [2.0.4 recognizer test](speech-runtime-provenance-evidence-binary-review.md#parakeet-recognizer-load-and-inference-test-2026-12-23-utc-210) under [#210](https://github.com/heaje/muteinous/issues/210). A second approval covered the [2026-12-23 load-order test](speech-runtime-provenance-evidence-binary-review.md#two-runtime-load-order-test-2026-12-23-utc-210), which also supersedes the load-order item in the 2026-12-22 decision above for an ordinary venv. Those approvals cover nothing further; frozen layout remains untested.
 
 ## Evidence limits
 
