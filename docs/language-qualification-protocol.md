@@ -18,14 +18,14 @@ All of these are in scope. Two cannot be measured until something supplies their
 | Bare language-code directory | Scanned relative path | Measurable |
 | Language-name token | Scanned relative path | Measurable |
 | Conflicting path signals (`UNKNOWN` / `CONFLICT`) | Scanned relative path | Measurable |
-| Source-text script signal | None: no reader or plugin supplies source text | Needs extraction, not built |
-| Language tags, including the three-letter catch-all | None: no reader or plugin supplies hints or portions | Needs extraction, not built |
+| Source-text script signal | None: no reader or plugin supplies source text | Needs extraction, not built ([#223](https://github.com/heaje/muteinous/issues/223)) |
+| Language tags, including the three-letter catch-all | None: no reader or plugin supplies hints or portions | Needs extraction, not built ([#223](https://github.com/heaje/muteinous/issues/223)) |
 
 The AST reader accepts only a fixed header with no text or language field. The WAV reader skips every chunk except `fmt ` and `data`. A WAV file can hold language tags or text in other chunks (`LIST`/`INFO` `ILNG`, `adtl`, `bext`, `iXML`); whether real installations use them is unknown. Path heuristics never reach the three-letter catch-all and never produce `MIXED`.
 
 Each run counts, per installation, the WAV files carrying each of those chunks (counts only, contents not retained), to show whether tag extraction would have any input.
 
-Extraction is separate work and is not part of #153's protocol change. Before text or tags are measured, a reviewed amendment to this document defines their strata (including any `MIXED` verdicts) and how labels apply, within the same per-installation clip limit. Whether the path baseline runs before extraction exists is not yet decided.
+The path and name baseline runs first, without waiting for extraction. Extraction is separate work, tracked in [#223](https://github.com/heaje/muteinous/issues/223). Before text or tags are measured, a reviewed amendment to this document defines their strata (including any `MIXED` verdicts) and how labels apply, within the same per-installation clip limit.
 
 ## Installations and sampling
 
@@ -72,7 +72,7 @@ M4 is also split into the part classified `ENGLISH` and the part classified `UNK
 
 ## Reporting, with no pass mark
 
-The first run is a baseline. It has no thresholds and no pass or fail. The maintainer's note of 2026-12-23: "Let's evaluate what the current performance is like before coming up with arbitrary values".
+The first run is a baseline of the path and name signals. It has no thresholds and no pass or fail. The maintainer's note of 2026-12-23: "Let's evaluate what the current performance is like before coming up with arbitrary values".
 
 - Each metric is reported per installation with its raw sample counts, including `unsure` clips. A zero denominator is "not measured", not zero. Errors are also counted by matched rule.
 - M1 and M3 are also computed with every `unsure` clip included and counted against the heuristic: as English in the skipped stratum and as `not-english` in every other stratum.
@@ -108,8 +108,9 @@ Unsupported-language behavior of speech recognition itself belongs to [#201](htt
 | Choice | Decision |
 | --- | --- |
 | Signals | Measure path and name signals, the source-text script signal and language tags. |
+| Order | Run the path and name baseline first, without waiting for extraction, which is tracked in [#223](https://github.com/heaje/muteinous/issues/223). |
 | Pass mark | None for now. Run a baseline first and decide thresholds from the results. |
 | Sample | Up to 170 clips per installation. |
 | Publication | Only counts and rates. |
 
-Not decided: whether the path baseline runs before text and tag extraction exists, the installations, and authorization to run.
+Not decided: the installations and authorization to run.
