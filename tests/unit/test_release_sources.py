@@ -222,6 +222,49 @@ def test_notice_generator_rejects_unsafe_output_path(tmp_path: Path) -> None:
         release_sources.generate_notices(manifest_path, output, output)
 
 
+def test_notice_generator_rejects_direct_url_hash_mismatch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    manifest_path = _fixture_manifest(tmp_path, b"/* Copyright Tiny */\n")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["notice_outputs"][1]["source"] = {
+        "url": "https://example.invalid/Tiny/LICENSE",
+        "sha256": hashlib.sha256(b"pinned bytes").hexdigest(),
+    }
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    class Response:
+        def __enter__(self) -> Response:
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            pass
+
+        def read(self) -> bytes:
+            return b"different bytes"
+
+    monkeypatch.setattr(release_sources, "urlopen", lambda *args, **kwargs: Response())
+    output = tmp_path / "out"
+    output.mkdir()
+    (output / "tiny.tar.gz").write_bytes((tmp_path / "tiny.tar.gz").read_bytes())
+
+    with pytest.raises(ValueError, match="SHA-256 mismatch"):
+        release_sources.generate_notices(manifest_path, output, output)
+
+
+def test_notice_generator_rejects_header_hash_mismatch(tmp_path: Path) -> None:
+    manifest_path = _fixture_manifest(tmp_path, b"/* Copyright Tiny */\n")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["header_notices"]["sha256"] = hashlib.sha256(b"wrong header").hexdigest()
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    output = tmp_path / "out"
+    output.mkdir()
+    (output / "tiny.tar.gz").write_bytes((tmp_path / "tiny.tar.gz").read_bytes())
+
+    with pytest.raises(ValueError, match="SHA-256 mismatch"):
+        release_sources.generate_notices(manifest_path, output, output)
+
+
 def test_source_downloader_rejects_unresolved_entry_before_writing(
     tmp_path: Path,
 ) -> None:

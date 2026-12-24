@@ -729,7 +729,7 @@
     {
       "path": "licenses/vmaf/MIT.txt",
       "source": {
-        "url": "https://raw.githubusercontent.com/heaje/muteinous/3cb460aa55300ae848ee3c87c651eba82ed4fe6a/third_party/pyav-19.1.0-win_amd64/licenses/vmaf/MIT.txt",
+        "url": "https://raw.githubusercontent.com/spdx/license-list-data/31ba1a50e5397e00a304dbadc76531740e89ee48/text/MIT.txt",
         "sha256": "b05785f9f18e6716bab63424b11454513b9943a222595b70411009202fc592b5"
       }
     },
