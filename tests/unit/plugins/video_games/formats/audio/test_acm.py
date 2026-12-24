@@ -194,6 +194,27 @@ def test_output_blocks_and_observation_are_bounded_and_exact() -> None:
     assert b"".join(seen) == source
 
 
+def test_odd_stereo_blocks_carry_sample_order_across_block_boundary() -> None:
+    codes = iter(((5, 6, 7), (2, 3, 4)))
+
+    def linear(bits: BitWriter) -> None:
+        put_values(bits, next(codes), 3)
+
+    source = fixture(
+        [0] * 4,
+        channels=2,
+        rows=3,
+        filler=3,
+        step=10,
+        pwr=3,
+        payload=linear,
+        block_count=2,
+    )
+    pcm, blocks = decode(source)
+    assert struct.unpack("<4h", pcm) == (10, 20, 30, -20)
+    assert [len(block) // 4 for block in blocks] == [1, 1]
+
+
 @pytest.mark.parametrize(
     "source",
     [

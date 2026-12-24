@@ -289,17 +289,29 @@ class ACMDecoder:
             base += step << self._level
 
     def _native_blocks(self) -> Iterator[bytes]:
+        pending: list[int] = []
+        frame_values = self.info.channels
+        max_block_values = BLOCK_FRAMES * frame_values
         while self._remaining_values:
             self._check()
             block = self._fill()
             values = min(len(block), self._remaining_values)
-            for start in range(0, values, BLOCK_FRAMES * self.info.channels):
-                end = min(values, start + BLOCK_FRAMES * self.info.channels)
+            consumed_values = values
+            if pending:
+                block = pending + block[:values]
+                values += len(pending)
+                pending = []
+            usable = values - values % frame_values
+            pending = block[usable:values]
+            for start in range(0, usable, max_block_values):
+                end = min(usable, start + max_block_values)
                 yield struct.pack(
                     f"<{end - start}h",
                     *(_i16(value >> self._level) for value in block[start:end]),
                 )
-            self._remaining_values -= values
+            self._remaining_values -= consumed_values
+        if pending:
+            raise MalformedFormat("ACM stream ended with an incomplete PCM frame")
         self._bits.finish()
 
     def blocks(self) -> Iterator[bytes]:

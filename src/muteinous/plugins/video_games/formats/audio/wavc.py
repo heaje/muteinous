@@ -16,8 +16,6 @@ from muteinous.plugins.video_games.formats.errors import (
     UnsupportedFormat,
 )
 
-READ_WINDOW = 64 * 1024
-
 
 class WAVCReader:
     """Read WAVC structure and expose bounded interleaved signed PCM16 blocks."""
