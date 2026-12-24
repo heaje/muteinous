@@ -61,46 +61,53 @@ def test_manifest_tracks_compiled_vendored_notices_and_mingw_license_labels() ->
             "licenses/svtav1/third_party/fastfeat/LICENSE",
             "licenses/svtav1/third_party/safestringlib/LICENSE",
         },
-        "libvmaf": {
-            "licenses/vmaf/libvmaf/src/svm.cpp",
-            "licenses/vmaf/libvmaf/src/svm.h",
-            "licenses/vmaf/libvmaf/src/feature/ciede.c",
-            "licenses/vmaf/libvmaf/src/feature/mkdirp.c",
-            "licenses/vmaf/libvmaf/src/feature/iqa/convolve.c",
-            "licenses/vmaf/libvmaf/src/feature/iqa/convolve.h",
-            "licenses/vmaf/libvmaf/src/feature/iqa/decimate.c",
-            "licenses/vmaf/libvmaf/src/feature/iqa/decimate.h",
-            "licenses/vmaf/libvmaf/src/feature/iqa/iqa.h",
-            "licenses/vmaf/libvmaf/src/feature/iqa/iqa_options.h",
-            "licenses/vmaf/libvmaf/src/feature/iqa/iqa_os.h",
-            "licenses/vmaf/libvmaf/src/feature/iqa/math_utils.c",
-            "licenses/vmaf/libvmaf/src/feature/iqa/math_utils.h",
-            "licenses/vmaf/libvmaf/src/feature/iqa/ssim_tools.c",
-            "licenses/vmaf/libvmaf/src/feature/iqa/ssim_tools.h",
-            "licenses/vmaf/libvmaf/src/feature/third_party/xiph/psnr_hvs.c",
-            "licenses/vmaf/libvmaf/src/pdjson.c",
-            "licenses/vmaf/libvmaf/src/x86/cpu.c",
-            "licenses/vmaf/libvmaf/src/x86/cpuid.asm",
-            "licenses/vmaf/MIT.txt",
-        },
         "FreeType": {"licenses/THIRD-PARTY-HEADERS.txt"},
         "HarfBuzz": {
             "licenses/THIRD-PARTY-HEADERS.txt",
             "licenses/harfbuzz/src/ms-use/COPYING",
         },
-        "libass": {
+        "AMF headers": {"licenses/THIRD-PARTY-HEADERS.txt"},
+        "libass": {"licenses/THIRD-PARTY-HEADERS.txt"},
+        "libvmaf": {
             "licenses/THIRD-PARTY-HEADERS.txt",
-            "licenses/libass/libass/ass_strtod.c",
+            "licenses/vmaf/MIT.txt",
         },
         "nv-codec-headers": {"licenses/THIRD-PARTY-HEADERS.txt"},
         "libvpx": {"licenses/vpx/third_party/x86inc/LICENSE"},
     }
     root = MANIFEST.parent
+    header_text = (root / "licenses/THIRD-PARTY-HEADERS.txt").read_text(
+        encoding="utf-8"
+    )
+    expected_sections = {
+        "amf-headers: AMF/core/Factory.h",
+        "libass: libass/ass_strtod.c",
+        "nv-codec-headers: include/ffnvcodec/dynlink_loader.h",
+        "libvmaf: libvmaf/src/feature/ciede.c",
+        "libvmaf: libvmaf/src/feature/iqa/convolve.c",
+        "libvmaf: libvmaf/src/feature/iqa/convolve.h",
+        "libvmaf: libvmaf/src/feature/iqa/decimate.c",
+        "libvmaf: libvmaf/src/feature/iqa/decimate.h",
+        "libvmaf: libvmaf/src/feature/iqa/iqa.h",
+        "libvmaf: libvmaf/src/feature/iqa/iqa_options.h",
+        "libvmaf: libvmaf/src/feature/iqa/iqa_os.h",
+        "libvmaf: libvmaf/src/feature/iqa/math_utils.c",
+        "libvmaf: libvmaf/src/feature/iqa/math_utils.h",
+        "libvmaf: libvmaf/src/feature/iqa/ssim_tools.c",
+        "libvmaf: libvmaf/src/feature/iqa/ssim_tools.h",
+        "libvmaf: libvmaf/src/feature/mkdirp.c",
+        "libvmaf: libvmaf/src/feature/third_party/xiph/psnr_hvs.c",
+        "libvmaf: libvmaf/src/svm.h",
+        "libvmaf: libvmaf/src/x86/cpu.c",
+        "libvmaf: libvmaf/src/x86/cpuid.asm",
+    }
 
     for component_name, paths in expected_notices.items():
         component = components[component_name]
-        assert paths <= set(component["notice_files"])
-        assert all((root / path).is_file() for path in paths)
+        assert paths <= set(component["notice_files"]) | {component["license_file"]}
+    assert all(
+        (root / path).is_file() for paths in expected_notices.values() for path in paths
+    ) and all(f"===== {section} =====" in header_text for section in expected_sections)
 
     assert components["bwlame"]["license"] == "LGPL-2.0-or-later"
     assert components["libwinpthread-1.dll"]["license"] == "MIT and BSD-3-Clause"

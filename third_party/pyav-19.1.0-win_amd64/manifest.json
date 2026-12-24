@@ -242,7 +242,9 @@
       "license": "GPL-2.0-or-later",
       "license_file": "licenses/x265/COPYING",
       "gpl_lgpl": "GPL",
-      "notice_files": ["licenses/THIRD-PARTY-HEADERS.txt"]
+      "notice_files": [
+        "licenses/THIRD-PARTY-HEADERS.txt"
+      ]
     },
     {
       "name": "bwlame",
@@ -318,26 +320,8 @@
       "license_file": "licenses/vmaf/LICENSE",
       "gpl_lgpl": "neither",
       "notice_files": [
-        "licenses/vmaf/libvmaf/src/svm.cpp",
-        "licenses/vmaf/libvmaf/src/svm.h",
-        "licenses/vmaf/libvmaf/src/feature/ciede.c",
-        "licenses/vmaf/libvmaf/src/feature/mkdirp.c",
-        "licenses/vmaf/libvmaf/src/feature/iqa/convolve.c",
-        "licenses/vmaf/libvmaf/src/feature/iqa/convolve.h",
-        "licenses/vmaf/libvmaf/src/feature/iqa/decimate.c",
-        "licenses/vmaf/libvmaf/src/feature/iqa/decimate.h",
-        "licenses/vmaf/libvmaf/src/feature/iqa/iqa.h",
-        "licenses/vmaf/libvmaf/src/feature/iqa/iqa_options.h",
-        "licenses/vmaf/libvmaf/src/feature/iqa/iqa_os.h",
-        "licenses/vmaf/libvmaf/src/feature/iqa/math_utils.c",
-        "licenses/vmaf/libvmaf/src/feature/iqa/math_utils.h",
-        "licenses/vmaf/libvmaf/src/feature/iqa/ssim_tools.c",
-        "licenses/vmaf/libvmaf/src/feature/iqa/ssim_tools.h",
-        "licenses/vmaf/libvmaf/src/feature/third_party/xiph/psnr_hvs.c",
-        "licenses/vmaf/libvmaf/src/pdjson.c",
-        "licenses/vmaf/libvmaf/src/x86/cpu.c",
-        "licenses/vmaf/libvmaf/src/x86/cpuid.asm",
-        "licenses/vmaf/MIT.txt"
+        "licenses/vmaf/MIT.txt",
+        "licenses/THIRD-PARTY-HEADERS.txt"
       ]
     },
     {
@@ -390,7 +374,6 @@
       "license_file": "licenses/libass/COPYING",
       "gpl_lgpl": "neither",
       "notice_files": [
-        "licenses/libass/libass/ass_strtod.c",
         "licenses/THIRD-PARTY-HEADERS.txt"
       ]
     },
@@ -398,15 +381,15 @@
       "name": "nv-codec-headers",
       "version": "13.0.19.1",
       "license": "MIT",
-      "license_file": "licenses/nv-codec-headers/dynlink_loader.h",
+      "license_file": "licenses/THIRD-PARTY-HEADERS.txt",
       "gpl_lgpl": "neither",
-      "notice_files": ["licenses/THIRD-PARTY-HEADERS.txt"]
+      "notice_files": []
     },
     {
       "name": "AMF headers",
       "version": "1.5.3",
       "license": "MIT-style; standards notices",
-      "license_file": "licenses/amf-headers/Factory.h",
+      "license_file": "licenses/THIRD-PARTY-HEADERS.txt",
       "gpl_lgpl": "neither",
       "notice_files": []
     },
