@@ -246,7 +246,7 @@
     {
       "name": "bwlame",
       "version": "4.1.0",
-      "license": "LGPL-2.1",
+      "license": "LGPL-2.0-or-later",
       "license_file": "licenses/bwlame/LICENSE",
       "gpl_lgpl": "LGPL",
       "notice_files": []
@@ -279,7 +279,9 @@
       "gpl_lgpl": "neither",
       "notice_files": [
         "licenses/svtav1/LICENSE-BSD2.md",
-        "licenses/svtav1/PATENTS.md"
+        "licenses/svtav1/PATENTS.md",
+        "licenses/svtav1/third_party/fastfeat/LICENSE",
+        "licenses/svtav1/third_party/safestringlib/LICENSE"
       ]
     },
     {
@@ -290,7 +292,8 @@
       "gpl_lgpl": "neither",
       "notice_files": [
         "licenses/vpx/PATENTS",
-        "licenses/vpx/AUTHORS"
+        "licenses/vpx/AUTHORS",
+        "licenses/vpx/third_party/x86inc/LICENSE"
       ]
     },
     {
@@ -310,7 +313,23 @@
       "license": "BSD-2-Clause-Patent",
       "license_file": "licenses/vmaf/LICENSE",
       "gpl_lgpl": "neither",
-      "notice_files": []
+      "notice_files": [
+        "licenses/vmaf/libvmaf/src/svm.cpp",
+        "licenses/vmaf/libvmaf/src/svm.h",
+        "licenses/vmaf/libvmaf/src/feature/iqa/convolve.c",
+        "licenses/vmaf/libvmaf/src/feature/iqa/convolve.h",
+        "licenses/vmaf/libvmaf/src/feature/iqa/decimate.c",
+        "licenses/vmaf/libvmaf/src/feature/iqa/decimate.h",
+        "licenses/vmaf/libvmaf/src/feature/iqa/iqa.h",
+        "licenses/vmaf/libvmaf/src/feature/iqa/iqa_options.h",
+        "licenses/vmaf/libvmaf/src/feature/iqa/iqa_os.h",
+        "licenses/vmaf/libvmaf/src/feature/iqa/math_utils.c",
+        "licenses/vmaf/libvmaf/src/feature/iqa/math_utils.h",
+        "licenses/vmaf/libvmaf/src/feature/iqa/ssim_tools.c",
+        "licenses/vmaf/libvmaf/src/feature/iqa/ssim_tools.h",
+        "licenses/vmaf/libvmaf/src/feature/third_party/xiph/psnr_hvs.c",
+        "licenses/vmaf/libvmaf/src/pdjson.c"
+      ]
     },
     {
       "name": "FreeType",
@@ -358,7 +377,9 @@
       "license": "ISC",
       "license_file": "licenses/libass/COPYING",
       "gpl_lgpl": "neither",
-      "notice_files": []
+      "notice_files": [
+        "licenses/libass/libass/ass_strtod.c"
+      ]
     },
     {
       "name": "nv-codec-headers",
@@ -392,7 +413,8 @@
       "gpl_lgpl": "GPL",
       "notice_files": [
         "licenses/mingw-gcc-runtime/COPYING3",
-        "licenses/mingw-gcc-runtime/COPYING3.LIB"
+        "licenses/mingw-gcc-runtime/COPYING3.LIB",
+        "licenses/mingw-gcc-runtime/COPYING.MinGW-w64-runtime.txt"
       ]
     },
     {
@@ -403,16 +425,19 @@
       "gpl_lgpl": "GPL",
       "notice_files": [
         "licenses/mingw-gcc-runtime/COPYING3",
-        "licenses/mingw-gcc-runtime/COPYING3.LIB"
+        "licenses/mingw-gcc-runtime/COPYING3.LIB",
+        "licenses/mingw-gcc-runtime/COPYING.MinGW-w64-runtime.txt"
       ]
     },
     {
       "name": "libwinpthread-1.dll",
       "version": "14.0.0.r598.ge3d18511f-1",
-      "license": "MIT",
+      "license": "MIT and BSD-3-Clause",
       "license_file": "licenses/mingw-winpthreads/COPYING",
       "gpl_lgpl": "neither",
-      "notice_files": []
+      "notice_files": [
+        "licenses/mingw-winpthreads/COPYING"
+      ]
     },
     {
       "name": "libiconv-2.dll",

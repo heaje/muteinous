@@ -42,6 +42,60 @@ def test_every_manifest_component_has_its_licence_file() -> None:
 
     for component in manifest["components"]:
         assert (root / component["license_file"]).is_file(), component["name"]
+        for notice_file in component["notice_files"]:
+            assert (root / notice_file).is_file(), (component["name"], notice_file)
+
+
+def test_manifest_tracks_compiled_vendored_notices_and_mingw_license_labels() -> None:
+    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    components = {component["name"]: component for component in manifest["components"]}
+
+    expected_notices = {
+        "SVT-AV1": {
+            "licenses/svtav1/third_party/fastfeat/LICENSE",
+            "licenses/svtav1/third_party/safestringlib/LICENSE",
+        },
+        "libvmaf": {
+            "licenses/vmaf/libvmaf/src/svm.cpp",
+            "licenses/vmaf/libvmaf/src/svm.h",
+            "licenses/vmaf/libvmaf/src/feature/iqa/convolve.c",
+            "licenses/vmaf/libvmaf/src/feature/iqa/convolve.h",
+            "licenses/vmaf/libvmaf/src/feature/iqa/decimate.c",
+            "licenses/vmaf/libvmaf/src/feature/iqa/decimate.h",
+            "licenses/vmaf/libvmaf/src/feature/iqa/iqa.h",
+            "licenses/vmaf/libvmaf/src/feature/iqa/iqa_options.h",
+            "licenses/vmaf/libvmaf/src/feature/iqa/iqa_os.h",
+            "licenses/vmaf/libvmaf/src/feature/iqa/math_utils.c",
+            "licenses/vmaf/libvmaf/src/feature/iqa/math_utils.h",
+            "licenses/vmaf/libvmaf/src/feature/iqa/ssim_tools.c",
+            "licenses/vmaf/libvmaf/src/feature/iqa/ssim_tools.h",
+            "licenses/vmaf/libvmaf/src/feature/third_party/xiph/psnr_hvs.c",
+            "licenses/vmaf/libvmaf/src/pdjson.c",
+        },
+        "libass": {"licenses/libass/libass/ass_strtod.c"},
+        "libvpx": {"licenses/vpx/third_party/x86inc/LICENSE"},
+    }
+    root = MANIFEST.parent
+
+    for component_name, paths in expected_notices.items():
+        component = components[component_name]
+        assert paths <= set(component["notice_files"])
+        assert all((root / path).is_file() for path in paths)
+
+    assert components["bwlame"]["license"] == "LGPL-2.0-or-later"
+    assert components["libwinpthread-1.dll"]["license"] == "MIT and BSD-3-Clause"
+    assert (
+        "licenses/mingw-winpthreads/COPYING"
+        in components["libwinpthread-1.dll"]["notice_files"]
+    )
+    assert (
+        "licenses/mingw-gcc-runtime/COPYING.MinGW-w64-runtime.txt"
+        in components["libgcc_s_seh-1.dll"]["notice_files"]
+    )
+    assert (
+        "licenses/mingw-gcc-runtime/COPYING.MinGW-w64-runtime.txt"
+        in components["libstdc++-6.dll"]["notice_files"]
+    )
 
 
 def test_source_downloader_rejects_unresolved_entry_before_writing(
