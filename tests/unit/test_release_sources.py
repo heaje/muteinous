@@ -52,7 +52,12 @@ def test_manifest_tracks_compiled_vendored_notices_and_mingw_license_labels() ->
     components = {component["name"]: component for component in manifest["components"]}
 
     expected_notices = {
+        "FFmpeg": {"licenses/THIRD-PARTY-HEADERS.txt"},
+        "x265": {"licenses/THIRD-PARTY-HEADERS.txt"},
+        "opus": {"licenses/THIRD-PARTY-HEADERS.txt"},
+        "dav1d": {"licenses/THIRD-PARTY-HEADERS.txt"},
         "SVT-AV1": {
+            "licenses/THIRD-PARTY-HEADERS.txt",
             "licenses/svtav1/third_party/fastfeat/LICENSE",
             "licenses/svtav1/third_party/safestringlib/LICENSE",
         },
@@ -78,8 +83,16 @@ def test_manifest_tracks_compiled_vendored_notices_and_mingw_license_labels() ->
             "licenses/vmaf/libvmaf/src/x86/cpuid.asm",
             "licenses/vmaf/MIT.txt",
         },
-        "HarfBuzz": {"licenses/harfbuzz/src/ms-use/COPYING"},
-        "libass": {"licenses/libass/libass/ass_strtod.c"},
+        "FreeType": {"licenses/THIRD-PARTY-HEADERS.txt"},
+        "HarfBuzz": {
+            "licenses/THIRD-PARTY-HEADERS.txt",
+            "licenses/harfbuzz/src/ms-use/COPYING",
+        },
+        "libass": {
+            "licenses/THIRD-PARTY-HEADERS.txt",
+            "licenses/libass/libass/ass_strtod.c",
+        },
+        "nv-codec-headers": {"licenses/THIRD-PARTY-HEADERS.txt"},
         "libvpx": {"licenses/vpx/third_party/x86inc/LICENSE"},
     }
     root = MANIFEST.parent

@@ -222,7 +222,8 @@
         "licenses/ffmpeg/LICENSE.md",
         "licenses/ffmpeg/COPYING.LGPLv3",
         "licenses/ffmpeg/COPYING.GPLv2",
-        "licenses/ffmpeg/COPYING.GPLv3"
+        "licenses/ffmpeg/COPYING.GPLv3",
+        "licenses/THIRD-PARTY-HEADERS.txt"
       ]
     },
     {
@@ -241,7 +242,7 @@
       "license": "GPL-2.0-or-later",
       "license_file": "licenses/x265/COPYING",
       "gpl_lgpl": "GPL",
-      "notice_files": []
+      "notice_files": ["licenses/THIRD-PARTY-HEADERS.txt"]
     },
     {
       "name": "bwlame",
@@ -258,7 +259,8 @@
       "license_file": "licenses/opus/COPYING",
       "gpl_lgpl": "neither",
       "notice_files": [
-        "licenses/opus/AUTHORS"
+        "licenses/opus/AUTHORS",
+        "licenses/THIRD-PARTY-HEADERS.txt"
       ]
     },
     {
@@ -268,7 +270,8 @@
       "license_file": "licenses/dav1d/COPYING",
       "gpl_lgpl": "neither",
       "notice_files": [
-        "licenses/dav1d/PATENTS"
+        "licenses/dav1d/PATENTS",
+        "licenses/THIRD-PARTY-HEADERS.txt"
       ]
     },
     {
@@ -281,7 +284,8 @@
         "licenses/svtav1/LICENSE-BSD2.md",
         "licenses/svtav1/PATENTS.md",
         "licenses/svtav1/third_party/fastfeat/LICENSE",
-        "licenses/svtav1/third_party/safestringlib/LICENSE"
+        "licenses/svtav1/third_party/safestringlib/LICENSE",
+        "licenses/THIRD-PARTY-HEADERS.txt"
       ]
     },
     {
@@ -343,7 +347,8 @@
       "license_file": "licenses/freetype/LICENSE.TXT",
       "gpl_lgpl": "neither",
       "notice_files": [
-        "licenses/freetype/FTL.TXT"
+        "licenses/freetype/FTL.TXT",
+        "licenses/THIRD-PARTY-HEADERS.txt"
       ]
     },
     {
@@ -364,7 +369,8 @@
       "gpl_lgpl": "neither",
       "notice_files": [
         "licenses/harfbuzz/AUTHORS",
-        "licenses/harfbuzz/src/ms-use/COPYING"
+        "licenses/harfbuzz/src/ms-use/COPYING",
+        "licenses/THIRD-PARTY-HEADERS.txt"
       ]
     },
     {
@@ -384,7 +390,8 @@
       "license_file": "licenses/libass/COPYING",
       "gpl_lgpl": "neither",
       "notice_files": [
-        "licenses/libass/libass/ass_strtod.c"
+        "licenses/libass/libass/ass_strtod.c",
+        "licenses/THIRD-PARTY-HEADERS.txt"
       ]
     },
     {
@@ -393,7 +400,7 @@
       "license": "MIT",
       "license_file": "licenses/nv-codec-headers/dynlink_loader.h",
       "gpl_lgpl": "neither",
-      "notice_files": []
+      "notice_files": ["licenses/THIRD-PARTY-HEADERS.txt"]
     },
     {
       "name": "AMF headers",

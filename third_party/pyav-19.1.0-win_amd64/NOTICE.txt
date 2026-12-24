@@ -16,6 +16,8 @@ BSD-3-Clause terms are reproduced in licenses/mingw-winpthreads/COPYING.
 
 Licence texts and third-party notices are in the licenses/ directory, including
 notices for compiled vendored code in SVT-AV1, libvmaf, libass, and libvpx.
+Header notices collected from bundled component source files are in
+licenses/THIRD-PARTY-HEADERS.txt.
 The MinGW-w64 runtime notice is at
 licenses/mingw-w64-crt/COPYING.MinGW-w64-runtime.txt; the GPL v3 text is at
 licenses/ffmpeg/COPYING.GPLv3. Corresponding source is attached to the same
