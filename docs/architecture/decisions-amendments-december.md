@@ -404,4 +404,18 @@ Issue #228 uses the published PyAV wheel from PyPI, `av` 19.1.0, in process to d
 
 **Release gate: not yet done.** Before distributing anything that includes this wheel, identify and satisfy applicable obligations: include licence texts for bundled components; provide corresponding source for bundled GPL/LGPL components at exact versions with each release; apply GPL v3 terms to the combined application; ensure no closed non-system libraries share the process (including any future GPU package); identify source for unpinned MinGW runtime DLLs; check whether bundled Microsoft VC++ runtime copies qualify as GPL v3 System Libraries; and assess patents. The PyAV wheel ships only its own BSD licence and authors file. The project's wheel and sdist do not contain `av`; it is installed as a dependency. Nothing here claims the open release gate is satisfied.
 
+> **Later amendment:** The [2026-12-24 residual licensing risk acceptance](#amendment-2026-12-24-accept-residual-licensing-risk-of-the-bundled-pyav-wheel-140) records acceptance of the listed residual risks, including patents and the VC++ runtime question.
+
 This materially changes D167's proprietary-derivative aim for the distributed application containing the wheel, is an exception to D168's permissive preference, and records D171 adoption approval for this dependency. Repository code remains Apache-2.0. D170 covers external tools; this decoding is in process, so there is no process boundary. A native decoder crash ends the application and job queue, and the job cannot catch it. Originals remain read-only and scan results publish only when a job finishes; no per-file process isolation is built. See the [licensing inventory](../licensing-inventory.md) for evidence and primary sources.
+
+## Amendment 2026-12-24: accept residual licensing risk of the bundled PyAV wheel (#140)
+
+**Status: Decided by the maintainer on 2026-12-24.** After discussing whether NumPy's renamed Microsoft DLL may ship with the GPL application, and alternatives to bundling the published wheel, the maintainer wrote, verbatim, "Accept the risk of the current licensing as is for now.  We can revisit in the future if needed". Told that the [2026-12-17 amendment](#amendment-2026-12-17-per-artifact-maintainer-licensing-decision) says unresolved licence obligations block redistribution, so the release record would need to say how this acceptance fits that rule, possibly through a short amendment, the maintainer replied "OK". Asked whether codec patent risk was also accepted, the maintainer replied "Accept it".
+
+The accepted residual risk is:
+
+- NumPy's renamed Microsoft `msvcp140` DLL ships unchanged, although the FSF's GPL FAQ says Visual C++ runtime DLLs may not be distributed with a GPL program. Microsoft's terms for the renamed copy also remain unresolved.
+- The other open GPL v3 questions on [#140](https://github.com/heaje/muteinous/issues/140): CPython's runtime DLL and the VC++ runtime download, source for the sherpa-core ONNX Runtime DLL, other bundled binaries, and Nuitka. These were not examined one by one.
+- Codec patents: codecs in the wheel, including the unused x264/x265 encoders, may be covered by others' patents. No patent research or assessment was done.
+
+These listed questions are not treated as unresolved obligations that block redistribution under the 2026-12-17 amendment. Nothing else changes: known obligations (licence texts, corresponding source, GPL v3 terms) and provenance, authenticity and expected-hash verification are still required. This is not legal clearance and may be revisited.

@@ -1,0 +1,23 @@
+Muteinous's own code is licensed under Apache-2.0. The combined
+application that includes this PyAV wheel is distributed under GPL v3.
+
+Bundled components: PyAV, FFmpeg, x264, x265, bwlame, Opus, dav1d,
+SVT-AV1, libvpx, libwebp, libvmaf, FreeType, FriBidi, HarfBuzz,
+libunibreak, libass, nv-codec-headers, AMF headers, libvpl, libgcc_s_seh-1.dll,
+libstdc++-6.dll, mingw-w64 C runtime, libwinpthread-1.dll, libiconv-2.dll,
+and libz-1.dll.
+
+This software is based in part on the work of the Independent JPEG Group.
+This software is based in part on the work of the FreeType Team.
+
+The libwinpthread-1.dll component includes parts derived from the Posix Threads
+library for Microsoft Windows, Copyright (C) 2010 Lockless Inc. Its MIT and
+BSD-3-Clause terms are reproduced in licenses/mingw-winpthreads/COPYING.
+
+Licence texts and third-party notices are in the licenses/ directory, including
+notices for compiled vendored code in SVT-AV1, libvmaf, libass, and libvpx.
+Notices from individual source files are in licenses/THIRD-PARTY-HEADERS.txt.
+The MinGW-w64 runtime notice is at
+licenses/mingw-w64-crt/COPYING.MinGW-w64-runtime.txt; the GPL v3 text is at
+licenses/ffmpeg/COPYING.GPLv3. Corresponding source is attached to the same
+release. The software comes with no warranty, as set out in that licence.

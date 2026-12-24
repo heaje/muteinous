@@ -58,6 +58,11 @@ tasks:
     deps: [ready]
     cmds:
       - '"{{.PYTHON}}" scripts/check_package.py'
+  release-material:
+    desc: Generate PyAV notices from verified pinned inputs
+    deps: [ready]
+    cmds:
+      - '"{{.PYTHON}}" scripts/release_sources.py {{.CLI_ARGS}}'
   version-preview:
     desc: Preview SCM package version and proposed release without tagging
     deps: [ready]
