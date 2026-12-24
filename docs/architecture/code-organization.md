@@ -83,7 +83,7 @@ Use `formats/` grouped by what a format holds: `audio/` decodes to PCM and may l
 
 Audio readers share a small internal format contract, while the scheduled scan job stays format-neutral.
 
-No curated game list, per-title exception, hardcoded mod path, real-game fixture or game adapter copied from the earlier [Hushpatch implementation](https://github.com/heaje/hushpatch) (D132–D133). A real-world validation target may inform generic support but must not become a runtime dependency.
+No curated game list, per-title exception, hardcoded mod path, real-game fixture or game adapter copied from the earlier [Hushpatch implementation](https://github.com/heaje/hushpatch) (D132–D133). General file-format, container and codec code may be reused under the [2026-12-23 permission amendment](decisions-amendments-december.md#amendment-2026-12-23-reuse-general-format-code-from-hushpatch-under-apache-20-64); this does not cover game adapters, per-title knowledge, fixtures or game data. A real-world validation target may inform generic support but must not become a runtime dependency.
 
 ## Testing boundaries
 

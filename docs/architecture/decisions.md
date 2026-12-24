@@ -26,6 +26,12 @@ Follow the D-number heading to the full canonical definition and its coverage li
 
 The [2026-12-23 ONNX Runtime telemetry amendment](decisions-amendments-december.md#amendment-2026-12-23-turn-off-onnx-runtime-telemetry) adds a requirement without changing a D-number.
 
+The [2026-12-23 format-code reuse amendment](decisions-amendments-december.md#amendment-2026-12-23-reuse-general-format-code-from-hushpatch-under-apache-20-64) grants permission only and does not adopt a dependency or change a D-number.
+
+The [2026-12-23 vgmstream r2168 amendment](decisions-amendments-december.md#amendment-2026-12-23-use-the-official-vgmstream-r2168-release-for-wwise-reading-64) provisionally approves one binary for on-demand Wwise reading only.
+
+The [2026-12-23 ready-made LGPL FFmpeg amendment](decisions-amendments-december.md#amendment-2026-12-23-use-a-ready-made-lgpl-ffmpeg-build-64) chooses the type of build without selecting a specific build or distribution route.
+
 For chronological records, read the [M1/M2 amendments](decisions-amendments-m1-m2.md), [December amendments](decisions-amendments-december.md), and the embedded [November 24 encoding](decisions-native-boundaries.md#amendment-2026-11-24-replaceable-lossless-intermediate-encoding), [draft publication](decisions-governance.md#amendment-2026-11-24-draft-first-publication), [November 26 CI baseline](decisions-governance.md#amendment-2026-11-26-four-vcpu-windows-ci-baseline), [November 28 external-tool decisions](decisions-governance.md#approved-external-tool-architecture-2026-11-28), and [December 2 M3 decisions](decisions-filtering.md#approved-m2-exit-and-m3-filtering-decisions-2026-12-02) as applicable. For licensing admission and distribution decisions, also read the [December 17 per-artifact maintainer licensing amendment](decisions-amendments-december.md#amendment-2026-12-17-per-artifact-maintainer-licensing-decision). For first-release gating and U1-U4 ownership, read the [December 19 amendment](decisions-amendments-december.md#amendment-2026-12-19-first-release-gate-and-u1-u4-ownership-120-160) together with the [December 23 ownership-split amendment](decisions-amendments-december.md#amendment-2026-12-23-split-of-160-ownership-140-209-210). For the current v1 catalog benign-set interpretation and #92 disposition, also read the [December 17 catalog clarification](decisions-amendments-december.md#amendment-2026-12-17-clarify-catalog-v1-benign-set-gate-and-tracking-status-92). For production word-matcher choices and shipped-catalog loading, read the [December 23 #95 amendment](decisions-amendments-december.md#amendment-2026-12-23-production-word-matcher-choices-95), implementing the [#108 phrase-level censoring unit amendment](decisions-amendments-december.md#amendment-2026-12-23-phrase-level-censoring-unit-108).
 
 For speech recognition, alignment, job execution and context judgment, read the [CPU-only amendment](decisions-amendments-december.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu) and [audio limit and per-core worker default](decisions-amendments-december.md#amendment-2026-12-08-audio-limit-and-per-core-worker-default). Historical GPU/Vulkan/Whisper/WebGPU provisions are not active obligations. See the [coverage index](decision-coverage.md) and [outstanding register](../../.agents/current-state.md#deferred-verification).
@@ -809,11 +815,15 @@ Coverage: [D132](decision-coverage-discovery.md#d132).
 
 Related records: [11-25 Native reconstruction fidelity](decisions-amendments-m1-m2.md#amendment-2026-11-25-native-reconstruction-fidelity) · [11-26 Scan contract and first native format](decisions-amendments-m1-m2.md#amendment-2026-11-26-scan-contract-and-first-native-format) · [11-29 Issue #53](decisions-amendments-m1-m2.md#approved-issue-53-implementation-decisions-2026-11-29) · [11-29 video-game plugin format and scanning layout](decisions-amendments-m1-m2.md#amendment-2026-11-29-video-game-plugin-format-and-scanning-layout) · [11-30 standalone PCM WAV as the next native audio format](decisions-amendments-m1-m2.md#amendment-2026-11-30-standalone-pcm-wav-as-the-next-native-audio-format).
 
+Related record: [12-23 general format-code reuse permission](decisions-amendments-december.md#amendment-2026-12-23-reuse-general-format-code-from-hushpatch-under-apache-20-64).
+
 ## [D133 — Discover game capabilities from observed evidence; fail conservatively](decisions-discovery.md#d133--discover-game-capabilities-from-observed-evidence-fail-conservatively)
 
 Coverage: [D133](decision-coverage-discovery.md#d133).
 
 Related records: [11-25 Native reconstruction fidelity](decisions-amendments-m1-m2.md#amendment-2026-11-25-native-reconstruction-fidelity) · [11-26 Scan contract and first native format](decisions-amendments-m1-m2.md#amendment-2026-11-26-scan-contract-and-first-native-format) · [11-29 Issue #53](decisions-amendments-m1-m2.md#approved-issue-53-implementation-decisions-2026-11-29) · [11-29 video-game plugin format and scanning layout](decisions-amendments-m1-m2.md#amendment-2026-11-29-video-game-plugin-format-and-scanning-layout) · [11-30 standalone PCM WAV as the next native audio format](decisions-amendments-m1-m2.md#amendment-2026-11-30-standalone-pcm-wav-as-the-next-native-audio-format).
+
+Related record: [12-23 general format-code reuse permission](decisions-amendments-december.md#amendment-2026-12-23-reuse-general-format-code-from-hushpatch-under-apache-20-64).
 
 ## [D134 — Permit local user-supplied decryption keys for discovered encrypted content](decisions-discovery.md#d134--permit-local-user-supplied-decryption-keys-for-discovered-encrypted-content)
 
@@ -1015,7 +1025,11 @@ Related records: [11-24 draft-first publication](decisions-governance.md#amendme
 
 Coverage: [D167](decision-coverage-governance.md#d167).
 
+Related record: [12-23 vgmstream r2168 exception](decisions-amendments-december.md#amendment-2026-12-23-use-the-official-vgmstream-r2168-release-for-wwise-reading-64).
+
 Related records: [11-28 external-tool architecture](decisions-governance.md#approved-external-tool-architecture-2026-11-28) · [11-29 Issue #53](decisions-amendments-m1-m2.md#approved-issue-53-implementation-decisions-2026-11-29) · [12-02 D172](decisions-filtering.md#d172--data-driven-word-catalog-and-effective-preferences) · [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120).
+
+Related record: [12-23 general format-code reuse permission](decisions-amendments-december.md#amendment-2026-12-23-reuse-general-format-code-from-hushpatch-under-apache-20-64).
 
 ## [Approved M1 refinements (2026-11-25)](decisions-amendments-m1-m2.md#approved-m1-refinements-2026-11-25)
 
@@ -1047,11 +1061,15 @@ Related records: [11-28 external-tool architecture](decisions-governance.md#appr
 
 Coverage: [D168](decision-coverage-governance.md#d168).
 
+Related record: [12-23 vgmstream r2168 exception](decisions-amendments-december.md#amendment-2026-12-23-use-the-official-vgmstream-r2168-release-for-wwise-reading-64).
+
 Related records: [11-29 Issue #53](decisions-amendments-m1-m2.md#approved-issue-53-implementation-decisions-2026-11-29) · [11-29 Issue #54](decisions-amendments-m1-m2.md#approved-issue-54-implementation-decisions-2026-11-29) · [12-02 D172](decisions-filtering.md#d172--data-driven-word-catalog-and-effective-preferences) · [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120).
 
 ### [D169 — Approved external-tool acquisition, selection and lifecycle](decisions-governance.md#d169--approved-external-tool-acquisition-selection-and-lifecycle)
 
 Coverage: [D169](decision-coverage-governance.md#d169).
+
+Related record: [12-23 vgmstream r2168 exception](decisions-amendments-december.md#amendment-2026-12-23-use-the-official-vgmstream-r2168-release-for-wwise-reading-64).
 
 Related records: [11-29 Issue #53](decisions-amendments-m1-m2.md#approved-issue-53-implementation-decisions-2026-11-29) · [11-29 Issue #54](decisions-amendments-m1-m2.md#approved-issue-54-implementation-decisions-2026-11-29) · [12-02 D172](decisions-filtering.md#d172--data-driven-word-catalog-and-effective-preferences) · [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120).
 
@@ -1064,6 +1082,8 @@ Related records: [11-29 Issue #53](decisions-amendments-m1-m2.md#approved-issue-
 ### [D171 — Incremental adoption and early feasibility investigations](decisions-governance.md#d171--incremental-adoption-and-early-feasibility-investigations)
 
 Coverage: [D171](decision-coverage-governance.md#d171).
+
+Related record: [12-23 vgmstream r2168 exception](decisions-amendments-december.md#amendment-2026-12-23-use-the-official-vgmstream-r2168-release-for-wwise-reading-64).
 
 Related records: [11-29 Issue #53](decisions-amendments-m1-m2.md#approved-issue-53-implementation-decisions-2026-11-29) · [11-29 Issue #54](decisions-amendments-m1-m2.md#approved-issue-54-implementation-decisions-2026-11-29) · [12-02 D172](decisions-filtering.md#d172--data-driven-word-catalog-and-effective-preferences) · [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120).
 
@@ -1216,3 +1236,9 @@ Related amendments: [2026-12-11 word-catalog amendment](decisions-amendments-dec
 #### [Amendment 2026-12-23: phrase-level censoring unit (#108)](decisions-amendments-december.md#amendment-2026-12-23-phrase-level-censoring-unit-108)
 
 #### [Amendment 2026-12-23: turn off ONNX Runtime telemetry](decisions-amendments-december.md#amendment-2026-12-23-turn-off-onnx-runtime-telemetry)
+
+#### [Amendment 2026-12-23: reuse general format code from Hushpatch under Apache-2.0 (#64)](decisions-amendments-december.md#amendment-2026-12-23-reuse-general-format-code-from-hushpatch-under-apache-20-64)
+
+#### [Amendment 2026-12-23: use the official vgmstream r2168 release for Wwise reading (#64)](decisions-amendments-december.md#amendment-2026-12-23-use-the-official-vgmstream-r2168-release-for-wwise-reading-64)
+
+#### [Amendment 2026-12-23: use a ready-made LGPL FFmpeg build (#64)](decisions-amendments-december.md#amendment-2026-12-23-use-a-ready-made-lgpl-ffmpeg-build-64)
