@@ -365,3 +365,25 @@ Muteinous turns ONNX Runtime telemetry off on every application path that loads 
 - **Rule.** A directory component named `jp`, in any case, is a Japanese path signal on the same terms as the bare directory language codes: never a file name, and conflicting signals stay unknown. `jp` is a country code, not an ISO 639 code. It is a single explicit exception; no other country code is added.
 - **Accepted risk.** The name is ambiguous: a `jp` folder may denote a Japan region and hold English audio. Unless other evidence applies, that audio is treated as unsupported, skipped by speech analysis (and reported as skipped) and left unfiltered. The maintainer accepted this as a specific exception to treating ambiguous evidence as unknown.
 - **Unchanged.** Evidence tiers and precedence (96-D01), explicit hints overriding heuristics, and tag classification (96-D03; a `jp` language tag stays unclassified). This record does not qualify any heuristic or waive D174's qualification requirement, which remains open under #153. Implementation guidance is in the [language assessment guide](../language-assessment.md).
+
+## Amendment 2026-12-23: reuse general format code from Hushpatch under Apache-2.0 (#64)
+
+**Status: Permission decided by the maintainer on 2026-12-23.** This record grants permission only: it copies no code, adopts no dependency, and changes no D-number's text. The maintainer, as Hushpatch's author, permits reuse of its general file-format, container and codec code under Apache-2.0, refining application of D167.
+
+This permission does not cover game adapters, per-title knowledge, game fixtures or game data; D132–D133 remain unchanged. Third-party code, data and derived material remain subject to their own terms, attribution and review. Downloaded tools and binaries are not covered. The maintainer privately keeps the source file, commit, what was taken and provenance check; a public port PR states only that the code came from Hushpatch, plus required notices.
+
+See the [format-code reuse screening](../format-code-reuse.md). It records classifications and limits; it is not legal advice.
+
+## Amendment 2026-12-23: use the official vgmstream r2168 release for Wwise reading (#64)
+
+**Maintainer decisions, 2026-12-23:** “We aren't going down this route. For now, just use the existing vgmstream build” (the route was a project-built vgmstream; there is no project build). Download vgmstream from upstream on demand after consent; do not put it in the installer. Use r2168, not r2117; r2168 release notes report security fixes.
+
+**Coordinator's reading:** This use is provisional. The maintainer accepts the open G.719 and Wwise-codebook rights questions for this use for now. Acquire from upstream's own release, pinned by SHA-256 under D169; Muteinous does not ship or re-host it. This is an exception to D167/D168's unknown-rights block for this one artifact and use only. For D171, this is read as provisional adoption approval for this one binary and use only.
+
+**Pin:** release r2168, asset `vgmstream-win64.zip`, SHA-256 `692d45070852a35c1fa42726aa3c9de528e44eec925d37d99b1074256b99a229` (GitHub-published digest; 4,574,355 bytes). Windows x64 only; nothing is decided for other platforms.
+
+**Not covered or unchanged:** Nothing is implemented. D169 consent, verification and the D170 wrapper apply to implementation. No other dependency is approved, and there is no shipping or re-hosting, PCM writing, or change to D-number text; the in-game gate stands. The same build contains G.722.1, ATRAC9 and Bink Audio decoders whose source headers describe reverse-engineering or decompilation; the decision did not name them.
+
+## Amendment 2026-12-23: use a ready-made LGPL FFmpeg build (#64)
+
+**Status: Decided by the maintainer on 2026-12-23.** Use a ready-made LGPL FFmpeg build, not a project build. No specific build is selected or adopted. Whether it is bundled or downloaded remains open. This changes no D-number; D167/D168 review of the actual build configuration, licences and obligations, and D171 adoption approval of a specific build, remain required.
