@@ -25,6 +25,8 @@ def main(args: list[str]) -> None:
             start, end = struct.unpack_from("<II", raw, body + 36)
             loop = {"start": start, "end": end + 1}
         position = body + size
+    if "--rate" in args:
+        rate = int(args[args.index("--rate") + 1])
     frames = len(data) // (2 * channels)
     output = Path(args[args.index("-o") + 1])
     with wave.open(str(output), "wb") as target:

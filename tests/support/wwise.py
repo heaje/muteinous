@@ -31,6 +31,11 @@ def build_wem(
     return b"RIFF" + struct.pack("<I", len(chunks) + 4) + b"WAVE" + chunks
 
 
-def stand_in_provider() -> Callable[[], VgmstreamDecoder]:
+def stand_in_provider(
+    *, decoded_rate: int | None = None
+) -> Callable[[], VgmstreamDecoder]:
     script = Path(__file__).with_name("vgmstream_stand_in.py")
-    return lambda: VgmstreamDecoder((sys.executable, "-I", str(script)))
+    command: tuple[str, ...] = (sys.executable, "-I", str(script))
+    if decoded_rate is not None:
+        command += ("--rate", str(decoded_rate))
+    return lambda: VgmstreamDecoder(command)

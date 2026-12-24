@@ -60,6 +60,14 @@ def test_decodes_to_shared_pcm() -> None:
     assert b"".join(reader.blocks()) == data
 
 
+def test_uses_decoder_rate_when_it_differs_from_wem_header() -> None:
+    source = build_wem(b"\x01\x00\x02\x00", rate=8000, tag=0x3040)
+    reader = WEMReader(
+        BytesIO(source), len(source), decoder=stand_in_provider(decoded_rate=48000)
+    )
+    assert reader.info.rate == 48000
+
+
 def test_rejects_decoder_result_not_identified_as_wwise() -> None:
     script = Path(__file__).parents[5] / "support" / "vgmstream_stand_in.py"
 

@@ -197,6 +197,8 @@ class WEMReader:
                     raise MalformedFormat(
                         "Decoded Wwise channel count differs from header"
                     )
+                # Use the decoder's PCM rate; vgmstream r2168 reports 48 kHz for Wwise Opus
+                # regardless of the header rate, so comparing the two would reject valid output.
                 self._loop = decoded.loop
                 self._encoding = f"wwise-{codec}"
                 self._cancelled = cancelled
