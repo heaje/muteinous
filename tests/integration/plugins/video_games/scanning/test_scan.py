@@ -10,6 +10,8 @@ from pathlib import Path
 from threading import Event
 from typing import BinaryIO
 
+import av
+import numpy as np
 import pytest
 
 from muteinous.core.audio.pcm import PCMFormat
@@ -79,27 +81,64 @@ def write_wav(path: Path, *, tag: int = 1, data: bytes = b"\x01\x02") -> bytes:
 
 
 def write_wavc(path: Path) -> bytes:
-    bits = b"\x00\x00\x00\x00"
-    acm = b"\x97\x28\x03\x01" + struct.pack("<IHHH", 1, 1, 8000, 0x10) + bits
+    class BitWriter:
+        def __init__(self) -> None:
+            self.bits: list[int] = []
+
+        def put(self, value: int, width: int) -> None:
+            self.bits.extend((value >> index) & 1 for index in range(width))
+
+        def bytes(self) -> bytes:
+            output = bytearray((len(self.bits) + 7) // 8)
+            for index, bit in enumerate(self.bits):
+                output[index // 8] |= bit << (index % 8)
+            return bytes(output)
+
+    level, rows, channels = 7, 16, 1
+    values = rows * (1 << level)
+    bits = BitWriter()
+    bits.put(0, 4)
+    bits.put(1, 16)
+    for _ in range(1 << level):
+        bits.put(0, 5)
+    acm = (
+        b"\x97\x28\x03\x01"
+        + struct.pack("<IHHH", values, channels, 8000, (rows << 4) | level)
+        + bits.bytes()
+    )
     native = (
-        struct.pack("<4s4sIIIHHHH", b"WAVC", b"V1.0", 2, len(acm), 28, 1, 16, 8000, 0)
+        struct.pack(
+            "<4s4sIIIHHHH",
+            b"WAVC",
+            b"V1.0",
+            values * 2,
+            len(acm),
+            28,
+            channels,
+            16,
+            8000,
+            0,
+        )
         + acm
     )
     path.write_bytes(native)
     return native
 
 
-def write_ogg(path: Path, packet: bytes = b"\x01vorbis") -> bytes:
-    native = (
-        b"OggS"
-        + bytes((0, 2))
-        + bytes(12)
-        + bytes(8)
-        + bytes((1, len(packet)))
-        + packet
+def write_opus(path: Path) -> bytes:
+    output = av.open(str(path), mode="w", format="ogg")
+    stream = output.add_stream("libopus", rate=48000)
+    stream.codec_context.layout = "mono"
+    frame = av.AudioFrame.from_ndarray(
+        np.full((1, 4800), 1200, dtype=np.int16), format="s16", layout="mono"
     )
-    path.write_bytes(native)
-    return native
+    frame.sample_rate = 48000
+    for packet in stream.encode(frame):
+        output.mux(packet)
+    for packet in stream.encode(None):
+        output.mux(packet)
+    output.close()
+    return path.read_bytes()
 
 
 class FakeReader:
@@ -309,34 +348,25 @@ def test_default_scan_includes_wav_candidates_and_is_read_only(tmp_path: Path) -
     assert (root / "broken.wav").read_bytes() == broken
 
 
-def test_content_detection_scans_wavc_and_reports_ogg_unsupported(
+def test_content_detection_scans_wavc_and_ogg_named_wav(
     tmp_path: Path,
 ) -> None:
     root = tmp_path / "selected"
     root.mkdir()
     wavc = write_wavc(root / "compressed.wav")
-    ogg_wav = write_ogg(root / "wrong-extension.wav")
-    ogg_file = write_ogg(root / "sound.ogg")
-    opus_wav = write_ogg(root / "wrong-opus-extension.wav", b"OpusHead")
-    opus_file = write_ogg(root / "sound.opus", b"OpusHead")
+    ogg_wav = write_opus(root / "wrong-extension.wav")
     with make_queue() as queue:
         scanned = result(queue, submit(queue, root))
 
-    assert {segment.id for segment in scanned.segments} == {"wavc:compressed.wav"}
-    assert scanned.audio["wavc:compressed.wav"].native_encoding == "wavc-acm"
-    assert {
-        str(asset): failure.kind for asset, failure in scanned.failures.items()
-    } == {
-        "wrong-extension.wav": ScanFailureKind.UNSUPPORTED,
-        "sound.ogg": ScanFailureKind.UNSUPPORTED,
-        "wrong-opus-extension.wav": ScanFailureKind.UNSUPPORTED,
-        "sound.opus": ScanFailureKind.UNSUPPORTED,
+    assert {segment.id for segment in scanned.segments} == {
+        "wavc:compressed.wav",
+        "ogg:wrong-extension.wav",
     }
+    assert scanned.audio["wavc:compressed.wav"].native_encoding == "wavc-acm"
+    assert scanned.audio["ogg:wrong-extension.wav"].native_encoding == "opus"
+    assert not scanned.failures
     assert (root / "compressed.wav").read_bytes() == wavc
     assert (root / "wrong-extension.wav").read_bytes() == ogg_wav
-    assert (root / "sound.ogg").read_bytes() == ogg_file
-    assert (root / "wrong-opus-extension.wav").read_bytes() == opus_wav
-    assert (root / "sound.opus").read_bytes() == opus_file
 
 
 def test_identity_is_relative_and_separate_from_content_validity(
