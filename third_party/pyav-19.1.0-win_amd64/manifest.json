@@ -459,5 +459,1511 @@
       "gpl_lgpl": "neither",
       "notice_files": []
     }
-  ]
+  ],
+  "notice_outputs": [
+    {
+      "path": "NOTICE.txt",
+      "source": {
+        "repository_file": "NOTICE.txt",
+        "sha256": "7a3da1bca5f97c9924273c2f367842d608b093cfd945ebb6bc6683c114232b05"
+      }
+    },
+    {
+      "path": "licenses/bwlame/LICENSE",
+      "source": {
+        "archive": "bwlame",
+        "member": "bwlame-4.1.0/LICENSE"
+      }
+    },
+    {
+      "path": "licenses/dav1d/COPYING",
+      "source": {
+        "archive": "dav1d",
+        "member": "dav1d-1.5.5/COPYING"
+      }
+    },
+    {
+      "path": "licenses/dav1d/PATENTS",
+      "source": {
+        "archive": "dav1d",
+        "member": "dav1d-1.5.5/doc/PATENTS"
+      }
+    },
+    {
+      "path": "licenses/ffmpeg/COPYING.GPLv2",
+      "source": {
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/COPYING.GPLv2"
+      }
+    },
+    {
+      "path": "licenses/ffmpeg/COPYING.GPLv3",
+      "source": {
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/COPYING.GPLv3"
+      }
+    },
+    {
+      "path": "licenses/ffmpeg/COPYING.LGPLv2.1",
+      "source": {
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/COPYING.LGPLv2.1"
+      }
+    },
+    {
+      "path": "licenses/ffmpeg/COPYING.LGPLv3",
+      "source": {
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/COPYING.LGPLv3"
+      }
+    },
+    {
+      "path": "licenses/ffmpeg/LICENSE.md",
+      "source": {
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/LICENSE.md"
+      }
+    },
+    {
+      "path": "licenses/freetype/FTL.TXT",
+      "source": {
+        "archive": "freetype",
+        "member": "freetype-2.15.0/docs/FTL.TXT"
+      }
+    },
+    {
+      "path": "licenses/freetype/LICENSE.TXT",
+      "source": {
+        "archive": "freetype",
+        "member": "freetype-2.15.0/LICENSE.TXT"
+      }
+    },
+    {
+      "path": "licenses/fribidi/AUTHORS",
+      "source": {
+        "archive": "fribidi",
+        "member": "fribidi-1.0.18/AUTHORS"
+      }
+    },
+    {
+      "path": "licenses/fribidi/COPYING",
+      "source": {
+        "archive": "fribidi",
+        "member": "fribidi-1.0.18/COPYING"
+      }
+    },
+    {
+      "path": "licenses/harfbuzz/AUTHORS",
+      "source": {
+        "archive": "harfbuzz",
+        "member": "harfbuzz-15.2.0/AUTHORS"
+      }
+    },
+    {
+      "path": "licenses/harfbuzz/COPYING",
+      "source": {
+        "archive": "harfbuzz",
+        "member": "harfbuzz-15.2.0/COPYING"
+      }
+    },
+    {
+      "path": "licenses/harfbuzz/src/ms-use/COPYING",
+      "source": {
+        "archive": "harfbuzz",
+        "member": "harfbuzz-15.2.0/src/ms-use/COPYING"
+      }
+    },
+    {
+      "path": "licenses/libass/COPYING",
+      "source": {
+        "archive": "libass",
+        "member": "libass-0.17.5/COPYING"
+      }
+    },
+    {
+      "path": "licenses/libunibreak/AUTHORS",
+      "source": {
+        "archive": "libunibreak",
+        "member": "libunibreak-8.0.1/AUTHORS"
+      }
+    },
+    {
+      "path": "licenses/libunibreak/LICENCE",
+      "source": {
+        "archive": "libunibreak",
+        "member": "libunibreak-8.0.1/LICENCE"
+      }
+    },
+    {
+      "path": "licenses/libvpl/LICENSE",
+      "source": {
+        "archive": "libvpl",
+        "member": "libvpl-2.17.0/LICENSE"
+      }
+    },
+    {
+      "path": "licenses/mingw-gcc-runtime/COPYING.RUNTIME",
+      "source": {
+        "url": "https://raw.githubusercontent.com/gcc-mirror/gcc/releases/gcc-16.2.0/COPYING.RUNTIME",
+        "sha256": "9d6b43ce4d8de0c878bf16b54d8e7a10d9bd42b75178153e3af6a815bdc90f74"
+      }
+    },
+    {
+      "path": "licenses/mingw-gcc-runtime/COPYING3",
+      "source": {
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/COPYING.GPLv3"
+      }
+    },
+    {
+      "path": "licenses/mingw-gcc-runtime/COPYING3.LIB",
+      "source": {
+        "url": "https://raw.githubusercontent.com/gcc-mirror/gcc/releases/gcc-16.2.0/COPYING3.LIB",
+        "sha256": "a853c2ffec17057872340eee242ae4d96cbf2b520ae27d903e1b2fef1a5f9d1c"
+      }
+    },
+    {
+      "path": "licenses/mingw-libiconv/COPYING",
+      "source": {
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/COPYING.GPLv3"
+      }
+    },
+    {
+      "path": "licenses/mingw-libiconv/COPYING.LIB",
+      "source": {
+        "archive": "fribidi",
+        "member": "fribidi-1.0.18/COPYING"
+      }
+    },
+    {
+      "path": "licenses/mingw-w64-crt/COPYING.MinGW-w64-runtime.txt",
+      "source": {
+        "url": "https://raw.githubusercontent.com/mingw-w64/mingw-w64/v14.0.0/COPYING.MinGW-w64-runtime/COPYING.MinGW-w64-runtime.txt",
+        "sha256": "1db8da07b436c68833c0673ffee3d9fcb2526047f3820b81661865dfedc79a1f"
+      }
+    },
+    {
+      "path": "licenses/mingw-winpthreads/COPYING",
+      "source": {
+        "url": "https://raw.githubusercontent.com/mingw-w64/mingw-w64/e3d18511f/mingw-w64-libraries/winpthreads/COPYING",
+        "sha256": "63263614cdd29f2f93cba85e992f041b31f9fc7b4033692f31269489a8a1b177"
+      }
+    },
+    {
+      "path": "licenses/mingw-zlib/LICENSE",
+      "source": {
+        "url": "https://raw.githubusercontent.com/madler/zlib/v1.4/LICENSE",
+        "sha256": "e32ff4e00d9d94930537635291da39e7e612703334bf6fde8c7f1686fe8a45a2"
+      }
+    },
+    {
+      "path": "licenses/opus/AUTHORS",
+      "source": {
+        "archive": "opus",
+        "member": "opus-1.6.1/AUTHORS"
+      }
+    },
+    {
+      "path": "licenses/opus/COPYING",
+      "source": {
+        "archive": "opus",
+        "member": "opus-1.6.1/COPYING"
+      }
+    },
+    {
+      "path": "licenses/pyav/AUTHORS.rst",
+      "source": {
+        "archive": "pyav",
+        "member": "av-19.1.0/AUTHORS.rst"
+      }
+    },
+    {
+      "path": "licenses/pyav/LICENSE.txt",
+      "source": {
+        "archive": "pyav",
+        "member": "av-19.1.0/LICENSE.txt"
+      }
+    },
+    {
+      "path": "licenses/svtav1/LICENSE-BSD2.md",
+      "source": {
+        "archive": "libsvtav1",
+        "member": "SVT-AV1-v4.3.0/LICENSE-BSD2.md"
+      }
+    },
+    {
+      "path": "licenses/svtav1/LICENSE.md",
+      "source": {
+        "archive": "libsvtav1",
+        "member": "SVT-AV1-v4.3.0/LICENSE.md"
+      }
+    },
+    {
+      "path": "licenses/svtav1/PATENTS.md",
+      "source": {
+        "archive": "libsvtav1",
+        "member": "SVT-AV1-v4.3.0/PATENTS.md"
+      }
+    },
+    {
+      "path": "licenses/svtav1/third_party/fastfeat/LICENSE",
+      "source": {
+        "archive": "libsvtav1",
+        "member": "SVT-AV1-v4.3.0/third_party/fastfeat/LICENSE"
+      }
+    },
+    {
+      "path": "licenses/svtav1/third_party/safestringlib/LICENSE",
+      "source": {
+        "archive": "libsvtav1",
+        "member": "SVT-AV1-v4.3.0/third_party/safestringlib/LICENSE"
+      }
+    },
+    {
+      "path": "licenses/vmaf/LICENSE",
+      "source": {
+        "archive": "libvmaf",
+        "member": "vmaf-3.2.1/LICENSE"
+      }
+    },
+    {
+      "path": "licenses/vmaf/MIT.txt",
+      "source": {
+        "url": "https://raw.githubusercontent.com/heaje/muteinous/3cb460aa55300ae848ee3c87c651eba82ed4fe6a/third_party/pyav-19.1.0-win_amd64/licenses/vmaf/MIT.txt",
+        "sha256": "b05785f9f18e6716bab63424b11454513b9943a222595b70411009202fc592b5"
+      }
+    },
+    {
+      "path": "licenses/vpx/AUTHORS",
+      "source": {
+        "archive": "vpx",
+        "member": "libvpx-1.17.0/AUTHORS"
+      }
+    },
+    {
+      "path": "licenses/vpx/LICENSE",
+      "source": {
+        "archive": "vpx",
+        "member": "libvpx-1.17.0/LICENSE"
+      }
+    },
+    {
+      "path": "licenses/vpx/PATENTS",
+      "source": {
+        "archive": "vpx",
+        "member": "libvpx-1.17.0/PATENTS"
+      }
+    },
+    {
+      "path": "licenses/vpx/third_party/x86inc/LICENSE",
+      "source": {
+        "archive": "vpx",
+        "member": "libvpx-1.17.0/third_party/x86inc/LICENSE"
+      }
+    },
+    {
+      "path": "licenses/webp/AUTHORS",
+      "source": {
+        "archive": "webp",
+        "member": "libwebp-1.6.0/AUTHORS"
+      }
+    },
+    {
+      "path": "licenses/webp/COPYING",
+      "source": {
+        "archive": "webp",
+        "member": "libwebp-1.6.0/COPYING"
+      }
+    },
+    {
+      "path": "licenses/webp/PATENTS",
+      "source": {
+        "archive": "webp",
+        "member": "libwebp-1.6.0/PATENTS"
+      }
+    },
+    {
+      "path": "licenses/x264/AUTHORS",
+      "source": {
+        "archive": "x264",
+        "member": "x264-0480cb05fa188d37ae87e8f4fd8f1aea3711f7ee/AUTHORS"
+      }
+    },
+    {
+      "path": "licenses/x264/COPYING",
+      "source": {
+        "archive": "x264",
+        "member": "x264-0480cb05fa188d37ae87e8f4fd8f1aea3711f7ee/COPYING"
+      }
+    },
+    {
+      "path": "licenses/x265/COPYING",
+      "source": {
+        "archive": "x265",
+        "member": "x265_4.3/COPYING"
+      }
+    }
+  ],
+  "header_notices": {
+    "path": "licenses/THIRD-PARTY-HEADERS.txt",
+    "sha256": "13c1cccc31da1adf3298de96bdd5d1266fe2f2d2b1de57409e5413199083d70f",
+    "files": [
+      {
+        "package": "ffmpeg",
+        "path": "libavcodec/aacsbr_fixed.c",
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/libavcodec/aacsbr_fixed.c"
+      },
+      {
+        "package": "ffmpeg",
+        "path": "libavcodec/aom_film_grain_template.c",
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/libavcodec/aom_film_grain_template.c"
+      },
+      {
+        "package": "ffmpeg",
+        "path": "libavcodec/cinepakenc.c",
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/libavcodec/cinepakenc.c"
+      },
+      {
+        "package": "ffmpeg",
+        "path": "libavcodec/faandct.c",
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/libavcodec/faandct.c"
+      },
+      {
+        "package": "ffmpeg",
+        "path": "libavcodec/ilbcdata.h",
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/libavcodec/ilbcdata.h"
+      },
+      {
+        "package": "ffmpeg",
+        "path": "libavcodec/ilbcdec.c",
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/libavcodec/ilbcdec.c"
+      },
+      {
+        "package": "ffmpeg",
+        "path": "libavcodec/interplayacm.c",
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/libavcodec/interplayacm.c"
+      },
+      {
+        "package": "ffmpeg",
+        "path": "libavcodec/j2kenc.c",
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/libavcodec/j2kenc.c"
+      },
+      {
+        "package": "ffmpeg",
+        "path": "libavcodec/jpeg2000htdec.c",
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/libavcodec/jpeg2000htdec.c"
+      },
+      {
+        "package": "ffmpeg",
+        "path": "libavcodec/nellymoser.c",
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/libavcodec/nellymoser.c"
+      },
+      {
+        "package": "ffmpeg",
+        "path": "libavcodec/nellymoser.h",
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/libavcodec/nellymoser.h"
+      },
+      {
+        "package": "ffmpeg",
+        "path": "libavcodec/nellymoserdec.c",
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/libavcodec/nellymoserdec.c"
+      },
+      {
+        "package": "ffmpeg",
+        "path": "libavcodec/speexdata.h",
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/libavcodec/speexdata.h"
+      },
+      {
+        "package": "ffmpeg",
+        "path": "libavcodec/speexdec.c",
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/libavcodec/speexdec.c"
+      },
+      {
+        "package": "ffmpeg",
+        "path": "libavcodec/texturedsp.c",
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/libavcodec/texturedsp.c"
+      },
+      {
+        "package": "ffmpeg",
+        "path": "libavcodec/texturedspenc.c",
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/libavcodec/texturedspenc.c"
+      },
+      {
+        "package": "ffmpeg",
+        "path": "libavcodec/vvc/itx_1d.c",
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/libavcodec/vvc/itx_1d.c"
+      },
+      {
+        "package": "ffmpeg",
+        "path": "libavcodec/x86/vc1dsp_init.c",
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/libavcodec/x86/vc1dsp_init.c"
+      },
+      {
+        "package": "ffmpeg",
+        "path": "libavcodec/x86/vc1dsp_mmx.c",
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/libavcodec/x86/vc1dsp_mmx.c"
+      },
+      {
+        "package": "ffmpeg",
+        "path": "libavcodec/zerocodec.c",
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/libavcodec/zerocodec.c"
+      },
+      {
+        "package": "ffmpeg",
+        "path": "libavfilter/af_arnndn.c",
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/libavfilter/af_arnndn.c"
+      },
+      {
+        "package": "ffmpeg",
+        "path": "libavfilter/af_atempo.c",
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/libavfilter/af_atempo.c"
+      },
+      {
+        "package": "ffmpeg",
+        "path": "libavfilter/af_deesser.c",
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/libavfilter/af_deesser.c"
+      },
+      {
+        "package": "ffmpeg",
+        "path": "libavfilter/af_hdcd.c",
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/libavfilter/af_hdcd.c"
+      },
+      {
+        "package": "ffmpeg",
+        "path": "libavfilter/ebur128.c",
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/libavfilter/ebur128.c"
+      },
+      {
+        "package": "ffmpeg",
+        "path": "libavfilter/edge_template.c",
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/libavfilter/edge_template.c"
+      },
+      {
+        "package": "ffmpeg",
+        "path": "libavfilter/gblur.h",
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/libavfilter/gblur.h"
+      },
+      {
+        "package": "ffmpeg",
+        "path": "libavfilter/median.h",
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/libavfilter/median.h"
+      },
+      {
+        "package": "ffmpeg",
+        "path": "libavfilter/median_template.c",
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/libavfilter/median_template.c"
+      },
+      {
+        "package": "ffmpeg",
+        "path": "libavfilter/vf_avgblur.c",
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/libavfilter/vf_avgblur.c"
+      },
+      {
+        "package": "ffmpeg",
+        "path": "libavfilter/vf_bilateral.c",
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/libavfilter/vf_bilateral.c"
+      },
+      {
+        "package": "ffmpeg",
+        "path": "libavfilter/vf_bm3d.c",
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/libavfilter/vf_bm3d.c"
+      },
+      {
+        "package": "ffmpeg",
+        "path": "libavfilter/vf_colorspace_cuda.c",
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/libavfilter/vf_colorspace_cuda.c"
+      },
+      {
+        "package": "ffmpeg",
+        "path": "libavfilter/vf_deband.c",
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/libavfilter/vf_deband.c"
+      },
+      {
+        "package": "ffmpeg",
+        "path": "libavfilter/vf_gblur.c",
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/libavfilter/vf_gblur.c"
+      },
+      {
+        "package": "ffmpeg",
+        "path": "libavfilter/vf_gblur_init.h",
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/libavfilter/vf_gblur_init.h"
+      },
+      {
+        "package": "ffmpeg",
+        "path": "libavfilter/vf_hqx.c",
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/libavfilter/vf_hqx.c"
+      },
+      {
+        "package": "ffmpeg",
+        "path": "libavfilter/vf_median.c",
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/libavfilter/vf_median.c"
+      },
+      {
+        "package": "ffmpeg",
+        "path": "libavfilter/vf_morpho.c",
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/libavfilter/vf_morpho.c"
+      },
+      {
+        "package": "ffmpeg",
+        "path": "libavfilter/vf_scale_cuda.c",
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/libavfilter/vf_scale_cuda.c"
+      },
+      {
+        "package": "ffmpeg",
+        "path": "libavfilter/vf_thumbnail_cuda.c",
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/libavfilter/vf_thumbnail_cuda.c"
+      },
+      {
+        "package": "ffmpeg",
+        "path": "libavformat/aadec.c",
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/libavformat/aadec.c"
+      },
+      {
+        "package": "ffmpeg",
+        "path": "libavformat/oggdec.c",
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/libavformat/oggdec.c"
+      },
+      {
+        "package": "ffmpeg",
+        "path": "libavformat/oggdec.h",
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/libavformat/oggdec.h"
+      },
+      {
+        "package": "ffmpeg",
+        "path": "libavformat/oggparseogm.c",
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/libavformat/oggparseogm.c"
+      },
+      {
+        "package": "ffmpeg",
+        "path": "libavformat/oggparsespeex.c",
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/libavformat/oggparsespeex.c"
+      },
+      {
+        "package": "ffmpeg",
+        "path": "libavformat/oggparsetheora.c",
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/libavformat/oggparsetheora.c"
+      },
+      {
+        "package": "ffmpeg",
+        "path": "libavformat/oggparsevorbis.c",
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/libavformat/oggparsevorbis.c"
+      },
+      {
+        "package": "ffmpeg",
+        "path": "libavutil/uuid.c",
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/libavutil/uuid.c"
+      },
+      {
+        "package": "ffmpeg",
+        "path": "libswresample/dsd2pcm.c",
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/libswresample/dsd2pcm.c"
+      },
+      {
+        "package": "ffmpeg",
+        "path": "libswresample/dsd2pcm.h",
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/libswresample/dsd2pcm.h"
+      },
+      {
+        "package": "ffmpeg",
+        "path": "libswscale/filters.c",
+        "archive": "ffmpeg",
+        "member": "ffmpeg-9.1/libswscale/filters.c"
+      },
+      {
+        "package": "freetype",
+        "path": "include/freetype/internal/fthash.h",
+        "archive": "freetype",
+        "member": "freetype-2.15.0/include/freetype/internal/fthash.h"
+      },
+      {
+        "package": "freetype",
+        "path": "src/base/fthash.c",
+        "archive": "freetype",
+        "member": "freetype-2.15.0/src/base/fthash.c"
+      },
+      {
+        "package": "freetype",
+        "path": "src/bdf/bdf.h",
+        "archive": "freetype",
+        "member": "freetype-2.15.0/src/bdf/bdf.h"
+      },
+      {
+        "package": "freetype",
+        "path": "src/bdf/bdferror.h",
+        "archive": "freetype",
+        "member": "freetype-2.15.0/src/bdf/bdferror.h"
+      },
+      {
+        "package": "freetype",
+        "path": "src/bdf/bdflib.c",
+        "archive": "freetype",
+        "member": "freetype-2.15.0/src/bdf/bdflib.c"
+      },
+      {
+        "package": "freetype",
+        "path": "src/pcf/pcfutil.c",
+        "archive": "freetype",
+        "member": "freetype-2.15.0/src/pcf/pcfutil.c"
+      },
+      {
+        "package": "harfbuzz",
+        "path": "src/hb-algs.hh",
+        "archive": "harfbuzz",
+        "member": "harfbuzz-15.2.0/src/hb-algs.hh"
+      },
+      {
+        "package": "harfbuzz",
+        "path": "src/hb-ucd.cc",
+        "archive": "harfbuzz",
+        "member": "harfbuzz-15.2.0/src/hb-ucd.cc"
+      },
+      {
+        "package": "libsvtav1",
+        "path": "Source/Lib/ASM_AVX2/itx16_avx2.asm",
+        "archive": "libsvtav1",
+        "member": "SVT-AV1-v4.3.0/Source/Lib/ASM_AVX2/itx16_avx2.asm"
+      },
+      {
+        "package": "libsvtav1",
+        "path": "Source/Lib/Codec/vector.c",
+        "archive": "libsvtav1",
+        "member": "SVT-AV1-v4.3.0/Source/Lib/Codec/vector.c"
+      },
+      {
+        "package": "libsvtav1",
+        "path": "Source/Lib/Codec/vector.h",
+        "archive": "libsvtav1",
+        "member": "SVT-AV1-v4.3.0/Source/Lib/Codec/vector.h"
+      },
+      {
+        "package": "libsvtav1",
+        "path": "third_party/safestringlib/ignore_handler_s.c",
+        "archive": "libsvtav1",
+        "member": "SVT-AV1-v4.3.0/third_party/safestringlib/ignore_handler_s.c"
+      },
+      {
+        "package": "libsvtav1",
+        "path": "third_party/safestringlib/safe_lib.h",
+        "archive": "libsvtav1",
+        "member": "SVT-AV1-v4.3.0/third_party/safestringlib/safe_lib.h"
+      },
+      {
+        "package": "libsvtav1",
+        "path": "third_party/safestringlib/safe_lib_errno.h",
+        "archive": "libsvtav1",
+        "member": "SVT-AV1-v4.3.0/third_party/safestringlib/safe_lib_errno.h"
+      },
+      {
+        "package": "libsvtav1",
+        "path": "third_party/safestringlib/safe_str_constraint.c",
+        "archive": "libsvtav1",
+        "member": "SVT-AV1-v4.3.0/third_party/safestringlib/safe_str_constraint.c"
+      },
+      {
+        "package": "libsvtav1",
+        "path": "third_party/safestringlib/safe_str_constraint.h",
+        "archive": "libsvtav1",
+        "member": "SVT-AV1-v4.3.0/third_party/safestringlib/safe_str_constraint.h"
+      },
+      {
+        "package": "libsvtav1",
+        "path": "third_party/safestringlib/safe_str_lib.h",
+        "archive": "libsvtav1",
+        "member": "SVT-AV1-v4.3.0/third_party/safestringlib/safe_str_lib.h"
+      },
+      {
+        "package": "libsvtav1",
+        "path": "third_party/safestringlib/safe_types.h",
+        "archive": "libsvtav1",
+        "member": "SVT-AV1-v4.3.0/third_party/safestringlib/safe_types.h"
+      },
+      {
+        "package": "libsvtav1",
+        "path": "third_party/safestringlib/safeclib_private.h",
+        "archive": "libsvtav1",
+        "member": "SVT-AV1-v4.3.0/third_party/safestringlib/safeclib_private.h"
+      },
+      {
+        "package": "libsvtav1",
+        "path": "third_party/safestringlib/strnlen_s.c",
+        "archive": "libsvtav1",
+        "member": "SVT-AV1-v4.3.0/third_party/safestringlib/strnlen_s.c"
+      },
+      {
+        "package": "nv-codec-headers",
+        "path": "include/ffnvcodec/dynlink_cuviddec.h",
+        "archive": "nv-codec-headers",
+        "member": "nv-codec-headers-n13.0.19.1/include/ffnvcodec/dynlink_cuviddec.h"
+      },
+      {
+        "package": "nv-codec-headers",
+        "path": "include/ffnvcodec/dynlink_nvcuvid.h",
+        "archive": "nv-codec-headers",
+        "member": "nv-codec-headers-n13.0.19.1/include/ffnvcodec/dynlink_nvcuvid.h"
+      },
+      {
+        "package": "nv-codec-headers",
+        "path": "include/ffnvcodec/nvEncodeAPI.h",
+        "archive": "nv-codec-headers",
+        "member": "nv-codec-headers-n13.0.19.1/include/ffnvcodec/nvEncodeAPI.h"
+      },
+      {
+        "package": "dav1d",
+        "path": "src/fg_apply_tmpl.c",
+        "archive": "dav1d",
+        "member": "dav1d-1.5.5/src/fg_apply_tmpl.c"
+      },
+      {
+        "package": "dav1d",
+        "path": "src/filmgrain_tmpl.c",
+        "archive": "dav1d",
+        "member": "dav1d-1.5.5/src/filmgrain_tmpl.c"
+      },
+      {
+        "package": "dav1d",
+        "path": "src/x86/cdef16_sse.asm",
+        "archive": "dav1d",
+        "member": "dav1d-1.5.5/src/x86/cdef16_sse.asm"
+      },
+      {
+        "package": "dav1d",
+        "path": "src/x86/cdef_sse.asm",
+        "archive": "dav1d",
+        "member": "dav1d-1.5.5/src/x86/cdef_sse.asm"
+      },
+      {
+        "package": "dav1d",
+        "path": "src/x86/itx16_avx2.asm",
+        "archive": "dav1d",
+        "member": "dav1d-1.5.5/src/x86/itx16_avx2.asm"
+      },
+      {
+        "package": "dav1d",
+        "path": "src/x86/itx16_sse.asm",
+        "archive": "dav1d",
+        "member": "dav1d-1.5.5/src/x86/itx16_sse.asm"
+      },
+      {
+        "package": "dav1d",
+        "path": "src/x86/looprestoration_sse.asm",
+        "archive": "dav1d",
+        "member": "dav1d-1.5.5/src/x86/looprestoration_sse.asm"
+      },
+      {
+        "package": "dav1d",
+        "path": "src/x86/mc_sse.asm",
+        "archive": "dav1d",
+        "member": "dav1d-1.5.5/src/x86/mc_sse.asm"
+      },
+      {
+        "package": "harfbuzz",
+        "path": "src/hb-ot-layout-base-table.hh",
+        "archive": "harfbuzz",
+        "member": "harfbuzz-15.2.0/src/hb-ot-layout-base-table.hh"
+      },
+      {
+        "package": "libass",
+        "path": "libass/ass.c",
+        "archive": "libass",
+        "member": "libass-0.17.5/libass/ass.c"
+      },
+      {
+        "package": "libass",
+        "path": "libass/ass.h",
+        "archive": "libass",
+        "member": "libass-0.17.5/libass/ass.h"
+      },
+      {
+        "package": "libass",
+        "path": "libass/ass_bitmap.c",
+        "archive": "libass",
+        "member": "libass-0.17.5/libass/ass_bitmap.c"
+      },
+      {
+        "package": "libass",
+        "path": "libass/ass_bitmap.h",
+        "archive": "libass",
+        "member": "libass-0.17.5/libass/ass_bitmap.h"
+      },
+      {
+        "package": "libass",
+        "path": "libass/ass_blur.c",
+        "archive": "libass",
+        "member": "libass-0.17.5/libass/ass_blur.c"
+      },
+      {
+        "package": "libass",
+        "path": "libass/ass_cache.c",
+        "archive": "libass",
+        "member": "libass-0.17.5/libass/ass_cache.c"
+      },
+      {
+        "package": "libass",
+        "path": "libass/ass_cache.h",
+        "archive": "libass",
+        "member": "libass-0.17.5/libass/ass_cache.h"
+      },
+      {
+        "package": "libass",
+        "path": "libass/ass_coretext.h",
+        "archive": "libass",
+        "member": "libass-0.17.5/libass/ass_coretext.h"
+      },
+      {
+        "package": "libass",
+        "path": "libass/ass_directwrite.c",
+        "archive": "libass",
+        "member": "libass-0.17.5/libass/ass_directwrite.c"
+      },
+      {
+        "package": "libass",
+        "path": "libass/ass_directwrite.h",
+        "archive": "libass",
+        "member": "libass-0.17.5/libass/ass_directwrite.h"
+      },
+      {
+        "package": "libass",
+        "path": "libass/ass_drawing.c",
+        "archive": "libass",
+        "member": "libass-0.17.5/libass/ass_drawing.c"
+      },
+      {
+        "package": "libass",
+        "path": "libass/ass_drawing.h",
+        "archive": "libass",
+        "member": "libass-0.17.5/libass/ass_drawing.h"
+      },
+      {
+        "package": "libass",
+        "path": "libass/ass_font.c",
+        "archive": "libass",
+        "member": "libass-0.17.5/libass/ass_font.c"
+      },
+      {
+        "package": "libass",
+        "path": "libass/ass_font.h",
+        "archive": "libass",
+        "member": "libass-0.17.5/libass/ass_font.h"
+      },
+      {
+        "package": "libass",
+        "path": "libass/ass_fontconfig.h",
+        "archive": "libass",
+        "member": "libass-0.17.5/libass/ass_fontconfig.h"
+      },
+      {
+        "package": "libass",
+        "path": "libass/ass_fontselect.c",
+        "archive": "libass",
+        "member": "libass-0.17.5/libass/ass_fontselect.c"
+      },
+      {
+        "package": "libass",
+        "path": "libass/ass_fontselect.h",
+        "archive": "libass",
+        "member": "libass-0.17.5/libass/ass_fontselect.h"
+      },
+      {
+        "package": "libass",
+        "path": "libass/ass_library.c",
+        "archive": "libass",
+        "member": "libass-0.17.5/libass/ass_library.c"
+      },
+      {
+        "package": "libass",
+        "path": "libass/ass_library.h",
+        "archive": "libass",
+        "member": "libass-0.17.5/libass/ass_library.h"
+      },
+      {
+        "package": "libass",
+        "path": "libass/ass_outline.c",
+        "archive": "libass",
+        "member": "libass-0.17.5/libass/ass_outline.c"
+      },
+      {
+        "package": "libass",
+        "path": "libass/ass_outline.h",
+        "archive": "libass",
+        "member": "libass-0.17.5/libass/ass_outline.h"
+      },
+      {
+        "package": "libass",
+        "path": "libass/ass_parse.c",
+        "archive": "libass",
+        "member": "libass-0.17.5/libass/ass_parse.c"
+      },
+      {
+        "package": "libass",
+        "path": "libass/ass_parse.h",
+        "archive": "libass",
+        "member": "libass-0.17.5/libass/ass_parse.h"
+      },
+      {
+        "package": "libass",
+        "path": "libass/ass_priv.h",
+        "archive": "libass",
+        "member": "libass-0.17.5/libass/ass_priv.h"
+      },
+      {
+        "package": "libass",
+        "path": "libass/ass_rasterizer.c",
+        "archive": "libass",
+        "member": "libass-0.17.5/libass/ass_rasterizer.c"
+      },
+      {
+        "package": "libass",
+        "path": "libass/ass_rasterizer.h",
+        "archive": "libass",
+        "member": "libass-0.17.5/libass/ass_rasterizer.h"
+      },
+      {
+        "package": "libass",
+        "path": "libass/ass_render.c",
+        "archive": "libass",
+        "member": "libass-0.17.5/libass/ass_render.c"
+      },
+      {
+        "package": "libass",
+        "path": "libass/ass_render.h",
+        "archive": "libass",
+        "member": "libass-0.17.5/libass/ass_render.h"
+      },
+      {
+        "package": "libass",
+        "path": "libass/ass_render_api.c",
+        "archive": "libass",
+        "member": "libass-0.17.5/libass/ass_render_api.c"
+      },
+      {
+        "package": "libass",
+        "path": "libass/ass_shaper.c",
+        "archive": "libass",
+        "member": "libass-0.17.5/libass/ass_shaper.c"
+      },
+      {
+        "package": "libass",
+        "path": "libass/ass_shaper.h",
+        "archive": "libass",
+        "member": "libass-0.17.5/libass/ass_shaper.h"
+      },
+      {
+        "package": "libass",
+        "path": "libass/ass_string.c",
+        "archive": "libass",
+        "member": "libass-0.17.5/libass/ass_string.c"
+      },
+      {
+        "package": "libass",
+        "path": "libass/ass_string.h",
+        "archive": "libass",
+        "member": "libass-0.17.5/libass/ass_string.h"
+      },
+      {
+        "package": "libass",
+        "path": "libass/ass_types.h",
+        "archive": "libass",
+        "member": "libass-0.17.5/libass/ass_types.h"
+      },
+      {
+        "package": "libass",
+        "path": "libass/ass_utils.c",
+        "archive": "libass",
+        "member": "libass-0.17.5/libass/ass_utils.c"
+      },
+      {
+        "package": "libass",
+        "path": "libass/ass_utils.h",
+        "archive": "libass",
+        "member": "libass-0.17.5/libass/ass_utils.h"
+      },
+      {
+        "package": "libass",
+        "path": "libass/x86/be_blur.asm",
+        "archive": "libass",
+        "member": "libass-0.17.5/libass/x86/be_blur.asm"
+      },
+      {
+        "package": "libass",
+        "path": "libass/x86/blend_bitmaps.asm",
+        "archive": "libass",
+        "member": "libass-0.17.5/libass/x86/blend_bitmaps.asm"
+      },
+      {
+        "package": "libass",
+        "path": "libass/x86/blur.asm",
+        "archive": "libass",
+        "member": "libass-0.17.5/libass/x86/blur.asm"
+      },
+      {
+        "package": "libass",
+        "path": "libass/x86/cpuid.asm",
+        "archive": "libass",
+        "member": "libass-0.17.5/libass/x86/cpuid.asm"
+      },
+      {
+        "package": "libass",
+        "path": "libass/x86/cpuid.h",
+        "archive": "libass",
+        "member": "libass-0.17.5/libass/x86/cpuid.h"
+      },
+      {
+        "package": "libass",
+        "path": "libass/x86/rasterizer.asm",
+        "archive": "libass",
+        "member": "libass-0.17.5/libass/x86/rasterizer.asm"
+      },
+      {
+        "package": "libass",
+        "path": "libass/x86/utils.asm",
+        "archive": "libass",
+        "member": "libass-0.17.5/libass/x86/utils.asm"
+      },
+      {
+        "package": "libsvtav1",
+        "path": "Source/API/EbConfigMacros.h",
+        "archive": "libsvtav1",
+        "member": "SVT-AV1-v4.3.0/Source/API/EbConfigMacros.h"
+      },
+      {
+        "package": "libsvtav1",
+        "path": "Source/Lib/ASM_AVX2/cdef_filter_block_avx2.c",
+        "archive": "libsvtav1",
+        "member": "SVT-AV1-v4.3.0/Source/Lib/ASM_AVX2/cdef_filter_block_avx2.c"
+      },
+      {
+        "package": "libsvtav1",
+        "path": "Source/Lib/ASM_AVX2/lowbd_fwd_txfm2d_avx2.c",
+        "archive": "libsvtav1",
+        "member": "SVT-AV1-v4.3.0/Source/Lib/ASM_AVX2/lowbd_fwd_txfm2d_avx2.c"
+      },
+      {
+        "package": "libsvtav1",
+        "path": "Source/Lib/ASM_AVX512/copy_wxh_avx512.c",
+        "archive": "libsvtav1",
+        "member": "SVT-AV1-v4.3.0/Source/Lib/ASM_AVX512/copy_wxh_avx512.c"
+      },
+      {
+        "package": "libsvtav1",
+        "path": "Source/Lib/ASM_AVX512/lowbd_fwd_txfm2d_avx512.c",
+        "archive": "libsvtav1",
+        "member": "SVT-AV1-v4.3.0/Source/Lib/ASM_AVX512/lowbd_fwd_txfm2d_avx512.c"
+      },
+      {
+        "package": "libsvtav1",
+        "path": "Source/Lib/ASM_SSE4_1/cdef_filter_block_sse4_1.c",
+        "archive": "libsvtav1",
+        "member": "SVT-AV1-v4.3.0/Source/Lib/ASM_SSE4_1/cdef_filter_block_sse4_1.c"
+      },
+      {
+        "package": "libsvtav1",
+        "path": "Source/Lib/Codec/ac_bias.c",
+        "archive": "libsvtav1",
+        "member": "SVT-AV1-v4.3.0/Source/Lib/Codec/ac_bias.c"
+      },
+      {
+        "package": "libsvtav1",
+        "path": "Source/Lib/Codec/ac_bias.h",
+        "archive": "libsvtav1",
+        "member": "SVT-AV1-v4.3.0/Source/Lib/Codec/ac_bias.h"
+      },
+      {
+        "package": "libsvtav1",
+        "path": "Source/Lib/Codec/coefficients.c",
+        "archive": "libsvtav1",
+        "member": "SVT-AV1-v4.3.0/Source/Lib/Codec/coefficients.c"
+      },
+      {
+        "package": "libsvtav1",
+        "path": "Source/Lib/Codec/kernel_dispatch.c",
+        "archive": "libsvtav1",
+        "member": "SVT-AV1-v4.3.0/Source/Lib/Codec/kernel_dispatch.c"
+      },
+      {
+        "package": "libsvtav1",
+        "path": "Source/Lib/Codec/kernel_dispatch.h",
+        "archive": "libsvtav1",
+        "member": "SVT-AV1-v4.3.0/Source/Lib/Codec/kernel_dispatch.h"
+      },
+      {
+        "package": "libsvtav1",
+        "path": "Source/Lib/Codec/rc_aq.c",
+        "archive": "libsvtav1",
+        "member": "SVT-AV1-v4.3.0/Source/Lib/Codec/rc_aq.c"
+      },
+      {
+        "package": "libsvtav1",
+        "path": "Source/Lib/Codec/rc_crf_cqp.c",
+        "archive": "libsvtav1",
+        "member": "SVT-AV1-v4.3.0/Source/Lib/Codec/rc_crf_cqp.c"
+      },
+      {
+        "package": "libsvtav1",
+        "path": "Source/Lib/Codec/rc_rtc_cbr.c",
+        "archive": "libsvtav1",
+        "member": "SVT-AV1-v4.3.0/Source/Lib/Codec/rc_rtc_cbr.c"
+      },
+      {
+        "package": "libsvtav1",
+        "path": "Source/Lib/Codec/rc_tables.h",
+        "archive": "libsvtav1",
+        "member": "SVT-AV1-v4.3.0/Source/Lib/Codec/rc_tables.h"
+      },
+      {
+        "package": "libsvtav1",
+        "path": "Source/Lib/Codec/rc_vbr_cbr.c",
+        "archive": "libsvtav1",
+        "member": "SVT-AV1-v4.3.0/Source/Lib/Codec/rc_vbr_cbr.c"
+      },
+      {
+        "package": "opus",
+        "path": "celt/cpu_support.h",
+        "archive": "opus",
+        "member": "opus-1.6.1/celt/cpu_support.h"
+      },
+      {
+        "package": "opus",
+        "path": "celt/kiss_fft.c",
+        "archive": "opus",
+        "member": "opus-1.6.1/celt/kiss_fft.c"
+      },
+      {
+        "package": "opus",
+        "path": "celt/kiss_fft.h",
+        "archive": "opus",
+        "member": "opus-1.6.1/celt/kiss_fft.h"
+      },
+      {
+        "package": "opus",
+        "path": "celt/mathops.c",
+        "archive": "opus",
+        "member": "opus-1.6.1/celt/mathops.c"
+      },
+      {
+        "package": "opus",
+        "path": "celt/mathops.h",
+        "archive": "opus",
+        "member": "opus-1.6.1/celt/mathops.h"
+      },
+      {
+        "package": "opus",
+        "path": "celt/x86/celt_lpc_sse.h",
+        "archive": "opus",
+        "member": "opus-1.6.1/celt/x86/celt_lpc_sse.h"
+      },
+      {
+        "package": "opus",
+        "path": "celt/x86/celt_lpc_sse4_1.c",
+        "archive": "opus",
+        "member": "opus-1.6.1/celt/x86/celt_lpc_sse4_1.c"
+      },
+      {
+        "package": "opus",
+        "path": "celt/x86/pitch_sse.c",
+        "archive": "opus",
+        "member": "opus-1.6.1/celt/x86/pitch_sse.c"
+      },
+      {
+        "package": "opus",
+        "path": "celt/x86/pitch_sse.h",
+        "archive": "opus",
+        "member": "opus-1.6.1/celt/x86/pitch_sse.h"
+      },
+      {
+        "package": "opus",
+        "path": "celt/x86/pitch_sse2.c",
+        "archive": "opus",
+        "member": "opus-1.6.1/celt/x86/pitch_sse2.c"
+      },
+      {
+        "package": "opus",
+        "path": "celt/x86/pitch_sse4_1.c",
+        "archive": "opus",
+        "member": "opus-1.6.1/celt/x86/pitch_sse4_1.c"
+      },
+      {
+        "package": "opus",
+        "path": "celt/x86/x86_celt_map.c",
+        "archive": "opus",
+        "member": "opus-1.6.1/celt/x86/x86_celt_map.c"
+      },
+      {
+        "package": "opus",
+        "path": "celt/x86/x86cpu.c",
+        "archive": "opus",
+        "member": "opus-1.6.1/celt/x86/x86cpu.c"
+      },
+      {
+        "package": "opus",
+        "path": "celt/x86/x86cpu.h",
+        "archive": "opus",
+        "member": "opus-1.6.1/celt/x86/x86cpu.h"
+      },
+      {
+        "package": "opus",
+        "path": "include/opus.h",
+        "archive": "opus",
+        "member": "opus-1.6.1/include/opus.h"
+      },
+      {
+        "package": "opus",
+        "path": "include/opus_defines.h",
+        "archive": "opus",
+        "member": "opus-1.6.1/include/opus_defines.h"
+      },
+      {
+        "package": "opus",
+        "path": "silk/NSQ.h",
+        "archive": "opus",
+        "member": "opus-1.6.1/silk/NSQ.h"
+      },
+      {
+        "package": "opus",
+        "path": "silk/x86/NSQ_del_dec_sse4_1.c",
+        "archive": "opus",
+        "member": "opus-1.6.1/silk/x86/NSQ_del_dec_sse4_1.c"
+      },
+      {
+        "package": "opus",
+        "path": "silk/x86/NSQ_sse4_1.c",
+        "archive": "opus",
+        "member": "opus-1.6.1/silk/x86/NSQ_sse4_1.c"
+      },
+      {
+        "package": "opus",
+        "path": "silk/x86/SigProc_FIX_sse.h",
+        "archive": "opus",
+        "member": "opus-1.6.1/silk/x86/SigProc_FIX_sse.h"
+      },
+      {
+        "package": "opus",
+        "path": "silk/x86/VAD_sse4_1.c",
+        "archive": "opus",
+        "member": "opus-1.6.1/silk/x86/VAD_sse4_1.c"
+      },
+      {
+        "package": "opus",
+        "path": "silk/x86/VQ_WMat_EC_sse4_1.c",
+        "archive": "opus",
+        "member": "opus-1.6.1/silk/x86/VQ_WMat_EC_sse4_1.c"
+      },
+      {
+        "package": "opus",
+        "path": "silk/x86/main_sse.h",
+        "archive": "opus",
+        "member": "opus-1.6.1/silk/x86/main_sse.h"
+      },
+      {
+        "package": "opus",
+        "path": "silk/x86/x86_silk_map.c",
+        "archive": "opus",
+        "member": "opus-1.6.1/silk/x86/x86_silk_map.c"
+      },
+      {
+        "package": "opus",
+        "path": "src/mlp.c",
+        "archive": "opus",
+        "member": "opus-1.6.1/src/mlp.c"
+      },
+      {
+        "package": "opus",
+        "path": "src/opus.c",
+        "archive": "opus",
+        "member": "opus-1.6.1/src/opus.c"
+      },
+      {
+        "package": "opus",
+        "path": "src/opus_decoder.c",
+        "archive": "opus",
+        "member": "opus-1.6.1/src/opus_decoder.c"
+      },
+      {
+        "package": "opus",
+        "path": "src/opus_encoder.c",
+        "archive": "opus",
+        "member": "opus-1.6.1/src/opus_encoder.c"
+      },
+      {
+        "package": "x265",
+        "path": "source/common/x86/x86inc.asm",
+        "archive": "x265",
+        "member": "x265_4.3/source/common/x86/x86inc.asm"
+      },
+      {
+        "package": "amf-headers",
+        "path": "AMF/core/Factory.h",
+        "archive": "amf-headers",
+        "member": "amf-headers-v1.5.3/AMF/core/Factory.h"
+      },
+      {
+        "package": "libass",
+        "path": "libass/ass_strtod.c",
+        "archive": "libass",
+        "member": "libass-0.17.5/libass/ass_strtod.c"
+      },
+      {
+        "package": "nv-codec-headers",
+        "path": "include/ffnvcodec/dynlink_loader.h",
+        "archive": "nv-codec-headers",
+        "member": "nv-codec-headers-n13.0.19.1/include/ffnvcodec/dynlink_loader.h"
+      },
+      {
+        "package": "libvmaf",
+        "path": "libvmaf/src/feature/ciede.c",
+        "archive": "libvmaf",
+        "member": "vmaf-3.2.1/libvmaf/src/feature/ciede.c"
+      },
+      {
+        "package": "libvmaf",
+        "path": "libvmaf/src/feature/iqa/convolve.c",
+        "archive": "libvmaf",
+        "member": "vmaf-3.2.1/libvmaf/src/feature/iqa/convolve.c"
+      },
+      {
+        "package": "libvmaf",
+        "path": "libvmaf/src/feature/iqa/convolve.h",
+        "archive": "libvmaf",
+        "member": "vmaf-3.2.1/libvmaf/src/feature/iqa/convolve.h",
+        "additional_comment_indices": [
+          15
+        ]
+      },
+      {
+        "package": "libvmaf",
+        "path": "libvmaf/src/feature/iqa/decimate.c",
+        "archive": "libvmaf",
+        "member": "vmaf-3.2.1/libvmaf/src/feature/iqa/decimate.c"
+      },
+      {
+        "package": "libvmaf",
+        "path": "libvmaf/src/feature/iqa/decimate.h",
+        "archive": "libvmaf",
+        "member": "vmaf-3.2.1/libvmaf/src/feature/iqa/decimate.h"
+      },
+      {
+        "package": "libvmaf",
+        "path": "libvmaf/src/feature/iqa/iqa.h",
+        "archive": "libvmaf",
+        "member": "vmaf-3.2.1/libvmaf/src/feature/iqa/iqa.h"
+      },
+      {
+        "package": "libvmaf",
+        "path": "libvmaf/src/feature/iqa/iqa_options.h",
+        "archive": "libvmaf",
+        "member": "vmaf-3.2.1/libvmaf/src/feature/iqa/iqa_options.h"
+      },
+      {
+        "package": "libvmaf",
+        "path": "libvmaf/src/feature/iqa/iqa_os.h",
+        "archive": "libvmaf",
+        "member": "vmaf-3.2.1/libvmaf/src/feature/iqa/iqa_os.h"
+      },
+      {
+        "package": "libvmaf",
+        "path": "libvmaf/src/feature/iqa/math_utils.c",
+        "archive": "libvmaf",
+        "member": "vmaf-3.2.1/libvmaf/src/feature/iqa/math_utils.c"
+      },
+      {
+        "package": "libvmaf",
+        "path": "libvmaf/src/feature/iqa/math_utils.h",
+        "archive": "libvmaf",
+        "member": "vmaf-3.2.1/libvmaf/src/feature/iqa/math_utils.h"
+      },
+      {
+        "package": "libvmaf",
+        "path": "libvmaf/src/feature/iqa/ssim_tools.c",
+        "archive": "libvmaf",
+        "member": "vmaf-3.2.1/libvmaf/src/feature/iqa/ssim_tools.c"
+      },
+      {
+        "package": "libvmaf",
+        "path": "libvmaf/src/feature/iqa/ssim_tools.h",
+        "archive": "libvmaf",
+        "member": "vmaf-3.2.1/libvmaf/src/feature/iqa/ssim_tools.h"
+      },
+      {
+        "package": "libvmaf",
+        "path": "libvmaf/src/feature/mkdirp.c",
+        "archive": "libvmaf",
+        "member": "vmaf-3.2.1/libvmaf/src/feature/mkdirp.c"
+      },
+      {
+        "package": "libvmaf",
+        "path": "libvmaf/src/feature/third_party/xiph/psnr_hvs.c",
+        "archive": "libvmaf",
+        "member": "vmaf-3.2.1/libvmaf/src/feature/third_party/xiph/psnr_hvs.c"
+      },
+      {
+        "package": "libvmaf",
+        "path": "libvmaf/src/svm.h",
+        "archive": "libvmaf",
+        "member": "vmaf-3.2.1/libvmaf/src/svm.h"
+      },
+      {
+        "package": "libvmaf",
+        "path": "libvmaf/src/x86/cpu.c",
+        "archive": "libvmaf",
+        "member": "vmaf-3.2.1/libvmaf/src/x86/cpu.c"
+      },
+      {
+        "package": "libvmaf",
+        "path": "libvmaf/src/x86/cpuid.asm",
+        "archive": "libvmaf",
+        "member": "vmaf-3.2.1/libvmaf/src/x86/cpuid.asm"
+      }
+    ]
+  }
 }

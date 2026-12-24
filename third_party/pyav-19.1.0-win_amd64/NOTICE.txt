@@ -14,10 +14,11 @@ The libwinpthread-1.dll component includes parts derived from the Posix Threads
 library for Microsoft Windows, Copyright (C) 2010 Lockless Inc. Its MIT and
 BSD-3-Clause terms are reproduced in licenses/mingw-winpthreads/COPYING.
 
-Licence texts and third-party notices are in the licenses/ directory, including
-notices for compiled vendored code in SVT-AV1, libvmaf, libass, and libvpx.
-File-header notices collected from bundled components are in
-licenses/THIRD-PARTY-HEADERS.txt; upstream source files are not included.
+Licence texts and third-party notices are generated into the licenses/ directory
+by task release-material, including notices for compiled vendored code in
+SVT-AV1, libvmaf, libass, and libvpx. File-header notices collected from the
+listed hash-pinned source members are in licenses/THIRD-PARTY-HEADERS.txt;
+upstream source files are not included.
 The MinGW-w64 runtime notice is at
 licenses/mingw-w64-crt/COPYING.MinGW-w64-runtime.txt; the GPL v3 text is at
 licenses/ffmpeg/COPYING.GPLv3. Corresponding source is attached to the same

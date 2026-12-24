@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import hashlib
 import importlib.util
+import io
 import json
 import re
+import tarfile
 import tomllib
 from pathlib import Path
 
@@ -37,77 +39,19 @@ def test_manifest_tracks_locked_pyav_version_and_wheel_hash() -> None:
     assert manifest["wheel"]["sha256"] in lock
 
 
-def test_every_manifest_component_has_its_licence_file() -> None:
+def test_manifest_component_paths_are_generated_outputs() -> None:
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
-    root = MANIFEST.parent
-
+    output_paths = {item["path"] for item in manifest["notice_outputs"]}
+    output_paths.add(manifest["header_notices"]["path"])
     for component in manifest["components"]:
-        assert (root / component["license_file"]).is_file(), component["name"]
+        assert component["license_file"] in output_paths, component["name"]
         for notice_file in component["notice_files"]:
-            assert (root / notice_file).is_file(), (component["name"], notice_file)
+            assert notice_file in output_paths, (component["name"], notice_file)
 
 
-def test_manifest_tracks_compiled_vendored_notices_and_mingw_license_labels() -> None:
+def test_manifest_keeps_mingw_license_labels() -> None:
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     components = {component["name"]: component for component in manifest["components"]}
-
-    expected_notices = {
-        "FFmpeg": {"licenses/THIRD-PARTY-HEADERS.txt"},
-        "x265": {"licenses/THIRD-PARTY-HEADERS.txt"},
-        "opus": {"licenses/THIRD-PARTY-HEADERS.txt"},
-        "dav1d": {"licenses/THIRD-PARTY-HEADERS.txt"},
-        "SVT-AV1": {
-            "licenses/THIRD-PARTY-HEADERS.txt",
-            "licenses/svtav1/third_party/fastfeat/LICENSE",
-            "licenses/svtav1/third_party/safestringlib/LICENSE",
-        },
-        "FreeType": {"licenses/THIRD-PARTY-HEADERS.txt"},
-        "HarfBuzz": {
-            "licenses/THIRD-PARTY-HEADERS.txt",
-            "licenses/harfbuzz/src/ms-use/COPYING",
-        },
-        "AMF headers": {"licenses/THIRD-PARTY-HEADERS.txt"},
-        "libass": {"licenses/THIRD-PARTY-HEADERS.txt"},
-        "libvmaf": {
-            "licenses/THIRD-PARTY-HEADERS.txt",
-            "licenses/vmaf/MIT.txt",
-        },
-        "nv-codec-headers": {"licenses/THIRD-PARTY-HEADERS.txt"},
-        "libvpx": {"licenses/vpx/third_party/x86inc/LICENSE"},
-    }
-    root = MANIFEST.parent
-    header_text = (root / "licenses/THIRD-PARTY-HEADERS.txt").read_text(
-        encoding="utf-8"
-    )
-    expected_sections = {
-        "amf-headers: AMF/core/Factory.h",
-        "libass: libass/ass_strtod.c",
-        "nv-codec-headers: include/ffnvcodec/dynlink_loader.h",
-        "libvmaf: libvmaf/src/feature/ciede.c",
-        "libvmaf: libvmaf/src/feature/iqa/convolve.c",
-        "libvmaf: libvmaf/src/feature/iqa/convolve.h",
-        "libvmaf: libvmaf/src/feature/iqa/decimate.c",
-        "libvmaf: libvmaf/src/feature/iqa/decimate.h",
-        "libvmaf: libvmaf/src/feature/iqa/iqa.h",
-        "libvmaf: libvmaf/src/feature/iqa/iqa_options.h",
-        "libvmaf: libvmaf/src/feature/iqa/iqa_os.h",
-        "libvmaf: libvmaf/src/feature/iqa/math_utils.c",
-        "libvmaf: libvmaf/src/feature/iqa/math_utils.h",
-        "libvmaf: libvmaf/src/feature/iqa/ssim_tools.c",
-        "libvmaf: libvmaf/src/feature/iqa/ssim_tools.h",
-        "libvmaf: libvmaf/src/feature/mkdirp.c",
-        "libvmaf: libvmaf/src/feature/third_party/xiph/psnr_hvs.c",
-        "libvmaf: libvmaf/src/svm.h",
-        "libvmaf: libvmaf/src/x86/cpu.c",
-        "libvmaf: libvmaf/src/x86/cpuid.asm",
-    }
-
-    for component_name, paths in expected_notices.items():
-        component = components[component_name]
-        assert paths <= set(component["notice_files"]) | {component["license_file"]}
-    assert all(
-        (root / path).is_file() for paths in expected_notices.values() for path in paths
-    ) and all(f"===== {section} =====" in header_text for section in expected_sections)
 
     assert components["bwlame"]["license"] == "LGPL-2.0-or-later"
     assert components["libwinpthread-1.dll"]["license"] == "MIT and BSD-3-Clause"
@@ -134,8 +78,9 @@ def test_manifest_tracks_compiled_vendored_notices_and_mingw_license_labels() ->
     )
 
 
-def test_notice_credits_and_named_license_paths_exist() -> None:
+def test_notice_paths_name_generated_outputs_and_credits_remain() -> None:
     root = MANIFEST.parent
+    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     notice = (root / "NOTICE.txt").read_text(encoding="utf-8")
     normalized = " ".join(notice.split())
 
@@ -149,7 +94,133 @@ def test_notice_credits_and_named_license_paths_exist() -> None:
         for match in re.findall(r"licenses/[A-Za-z0-9_./-]+", notice)
     }
     assert paths
-    assert all((root / path).exists() for path in paths)
+    output_paths = {item["path"] for item in manifest["notice_outputs"]}
+    output_paths.add(manifest["header_notices"]["path"])
+    assert all(path in output_paths for path in paths)
+
+
+def _write_fixture_archive(path: Path, members: dict[str, bytes]) -> None:
+    with tarfile.open(path, "w:gz") as archive:
+        for name, data in members.items():
+            member = tarfile.TarInfo(name)
+            member.size = len(data)
+            archive.addfile(member, io.BytesIO(data))
+
+
+def _fixture_manifest(
+    root: Path, header_source: bytes, header_member: str = "fixture/src/tiny.h"
+) -> Path:
+    archive_path = root / "tiny.tar.gz"
+    license_source = b"Tiny licence text\n"
+    _write_fixture_archive(
+        archive_path,
+        {
+            "fixture/LICENSE": license_source,
+            header_member: header_source,
+        },
+    )
+    comment_end = header_source.find(b"*/")
+    header_comment = header_source[: comment_end + 2] if comment_end >= 0 else b""
+    header = b"===== tiny: src/tiny.h =====\n\n" + header_comment + b"\n"
+    manifest = {
+        "source_archives": [
+            {
+                "name": "tiny",
+                "filename": archive_path.name,
+                "url": "https://example.invalid/tiny.tar.gz",
+                "sha256": hashlib.sha256(archive_path.read_bytes()).hexdigest(),
+            }
+        ],
+        "notice_outputs": [
+            {
+                "path": "NOTICE.txt",
+                "source": {
+                    "repository_file": "NOTICE.txt",
+                    "sha256": hashlib.sha256(b"Tiny notice\n").hexdigest(),
+                },
+            },
+            {
+                "path": "licenses/Tiny/LICENSE",
+                "source": {"archive": "tiny", "member": "fixture/LICENSE"},
+            },
+        ],
+        "header_notices": {
+            "path": "licenses/THIRD-PARTY-HEADERS.txt",
+            "sha256": hashlib.sha256(header).hexdigest(),
+            "files": [
+                {
+                    "package": "tiny",
+                    "path": "src/tiny.h",
+                    "archive": "tiny",
+                    "member": header_member,
+                }
+            ],
+        },
+    }
+    manifest_path = root / "manifest.json"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    (root / "NOTICE.txt").write_bytes(b"Tiny notice\n")
+    return manifest_path
+
+
+def test_notice_generator_extracts_licence_and_header_block(tmp_path: Path) -> None:
+    header_source = b"/* Copyright (c) Tiny authors */\nint tiny(void);\n"
+    manifest_path = _fixture_manifest(tmp_path, header_source)
+    output = tmp_path / "out"
+    output.mkdir()
+    (output / "tiny.tar.gz").write_bytes((tmp_path / "tiny.tar.gz").read_bytes())
+
+    written = release_sources.generate_notices(manifest_path, output, output)
+
+    assert len(written) == 3
+    notices = output / "notices"
+    assert (notices / "NOTICE.txt").read_bytes() == b"Tiny notice\n"
+    assert (notices / "licenses/Tiny/LICENSE").read_bytes() == b"Tiny licence text\n"
+    assert (notices / "licenses/THIRD-PARTY-HEADERS.txt").read_bytes() == (
+        b"===== tiny: src/tiny.h =====\n\n/* Copyright (c) Tiny authors */\n"
+    )
+
+
+def test_notice_generator_fails_when_listed_archive_member_is_missing(
+    tmp_path: Path,
+) -> None:
+    manifest_path = _fixture_manifest(tmp_path, b"/* Copyright Tiny */\n")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["notice_outputs"][1]["source"]["member"] = "fixture/MISSING"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    output = tmp_path / "out"
+    output.mkdir()
+    (output / "tiny.tar.gz").write_bytes((tmp_path / "tiny.tar.gz").read_bytes())
+
+    with pytest.raises(ValueError, match="expected one archive member"):
+        release_sources.generate_notices(manifest_path, output, output)
+
+
+def test_notice_generator_fails_when_header_has_no_rights_comment(
+    tmp_path: Path,
+) -> None:
+    manifest_path = _fixture_manifest(
+        tmp_path, b'const char *text = "Copyright (c) is data";\n'
+    )
+    output = tmp_path / "out"
+    output.mkdir()
+    (output / "tiny.tar.gz").write_bytes((tmp_path / "tiny.tar.gz").read_bytes())
+
+    with pytest.raises(ValueError, match="no rights notice comment"):
+        release_sources.generate_notices(manifest_path, output, output)
+
+
+def test_notice_generator_rejects_unsafe_output_path(tmp_path: Path) -> None:
+    manifest_path = _fixture_manifest(tmp_path, b"/* Copyright Tiny */\n")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["notice_outputs"][1]["path"] = "../escape"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    output = tmp_path / "out"
+    output.mkdir()
+    (output / "tiny.tar.gz").write_bytes((tmp_path / "tiny.tar.gz").read_bytes())
+
+    with pytest.raises(ValueError, match="unsafe output path"):
+        release_sources.generate_notices(manifest_path, output, output)
 
 
 def test_source_downloader_rejects_unresolved_entry_before_writing(
