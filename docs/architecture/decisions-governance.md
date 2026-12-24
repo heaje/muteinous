@@ -186,6 +186,8 @@ Provide canonical LICENSE, appropriate NOTICE, package metadata and release-time
 > **Later amendment:** The [2026-12-23 vgmstream r2168 amendment](decisions-amendments-december.md#amendment-2026-12-23-use-the-official-vgmstream-r2168-release-for-wwise-reading-64) is an explicit exception for one artifact and use only.
 >
 > **Later amendment:** The [2026-12-23 PyAV amendment](decisions-amendments-december.md#amendment-2026-12-23-use-the-published-pyav-wheel-for-ogg-and-wavc-228) is an approved exception to the permissive preference for this dependency; the release gate remains open.
+>
+> **Later amendment:** The [2026-12-24 amendment](decisions-amendments-december.md#amendment-2026-12-24-extend-vgmstream-r2168-decoder-approval-236) extends the same pinned artifact's permitted use beyond Wwise to formats PyAV cannot read; approval remains provisional.
 
 **Status: Agreed (discussion decisions 1, 2, 5 and 9).** Prefer permissive licenses for directly integrated libraries; permit reviewed weak-copyleft libraries, genuinely independent GPL executables and proprietary exceptions only where the proposed integration, acquisition, use and distribution are permitted and preserve Apache-2.0 commercial and proprietary-derivative goals. Select native code, direct libraries, standalone executables or isolated helpers by evidence of licensing, fidelity, performance, reliability, portability and maintenance. Favor native code for simple well-understood formats and direct libraries for appropriate hashing, cryptography, compression or inference; investigate standalone multimedia and specialized archive/audio tools first, without mandating subprocesses or bindings universally. Isolation or post-install downloading alone is not licensing clearance.
 
@@ -212,6 +214,8 @@ Keep managed versions in application-owned versioned storage. Notify users of su
 > **Later amendment:** The [2026-12-23 vgmstream r2168 amendment](decisions-amendments-december.md#amendment-2026-12-23-use-the-official-vgmstream-r2168-release-for-wwise-reading-64) is provisional approval for one binary and use only.
 >
 > **Later amendment:** The [2026-12-23 PyAV amendment](decisions-amendments-december.md#amendment-2026-12-23-use-the-published-pyav-wheel-for-ogg-and-wavc-228) records adoption approval for PyAV 19.1.0 and its unresolved release gate.
+>
+> **Later amendment:** The [2026-12-24 amendment](decisions-amendments-december.md#amendment-2026-12-24-extend-vgmstream-r2168-decoder-approval-236) extends the same pinned artifact's permitted use beyond Wwise to formats PyAV cannot read; approval remains provisional.
 
 **Status: Agreed (discussion decisions 10–11).** Introduce production tool infrastructure only with actual supported functionality; no speculative package manager or movie-specific scaffolding. Keep #53's native PCM AST reader independent of new codec dependencies; retain #20's experiment evidence and outstanding obligations. Do not expand #53, #54, #55 or initial-release scope merely by approving this policy.
 
