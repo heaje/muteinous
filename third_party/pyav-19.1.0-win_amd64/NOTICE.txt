@@ -7,6 +7,9 @@ libunibreak, libass, nv-codec-headers, AMF headers, libvpl, libgcc_s_seh-1.dll,
 libstdc++-6.dll, mingw-w64 C runtime, libwinpthread-1.dll, libiconv-2.dll,
 and libz-1.dll.
 
+This software is based in part on the work of the Independent JPEG Group.
+This software is based in part on the work of the FreeType Team.
+
 The libwinpthread-1.dll component includes parts derived from the Posix Threads
 library for Microsoft Windows, Copyright (C) 2010 Lockless Inc. Its MIT and
 BSD-3-Clause terms are reproduced in licenses/mingw-winpthreads/COPYING.

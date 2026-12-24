@@ -316,6 +316,8 @@
       "notice_files": [
         "licenses/vmaf/libvmaf/src/svm.cpp",
         "licenses/vmaf/libvmaf/src/svm.h",
+        "licenses/vmaf/libvmaf/src/feature/ciede.c",
+        "licenses/vmaf/libvmaf/src/feature/mkdirp.c",
         "licenses/vmaf/libvmaf/src/feature/iqa/convolve.c",
         "licenses/vmaf/libvmaf/src/feature/iqa/convolve.h",
         "licenses/vmaf/libvmaf/src/feature/iqa/decimate.c",
@@ -328,7 +330,10 @@
         "licenses/vmaf/libvmaf/src/feature/iqa/ssim_tools.c",
         "licenses/vmaf/libvmaf/src/feature/iqa/ssim_tools.h",
         "licenses/vmaf/libvmaf/src/feature/third_party/xiph/psnr_hvs.c",
-        "licenses/vmaf/libvmaf/src/pdjson.c"
+        "licenses/vmaf/libvmaf/src/pdjson.c",
+        "licenses/vmaf/libvmaf/src/x86/cpu.c",
+        "licenses/vmaf/libvmaf/src/x86/cpuid.asm",
+        "licenses/vmaf/MIT.txt"
       ]
     },
     {
@@ -358,7 +363,8 @@
       "license_file": "licenses/harfbuzz/COPYING",
       "gpl_lgpl": "neither",
       "notice_files": [
-        "licenses/harfbuzz/AUTHORS"
+        "licenses/harfbuzz/AUTHORS",
+        "licenses/harfbuzz/src/ms-use/COPYING"
       ]
     },
     {

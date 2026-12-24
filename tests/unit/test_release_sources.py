@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import json
+import re
 import tomllib
 from pathlib import Path
 
@@ -58,6 +59,8 @@ def test_manifest_tracks_compiled_vendored_notices_and_mingw_license_labels() ->
         "libvmaf": {
             "licenses/vmaf/libvmaf/src/svm.cpp",
             "licenses/vmaf/libvmaf/src/svm.h",
+            "licenses/vmaf/libvmaf/src/feature/ciede.c",
+            "licenses/vmaf/libvmaf/src/feature/mkdirp.c",
             "licenses/vmaf/libvmaf/src/feature/iqa/convolve.c",
             "licenses/vmaf/libvmaf/src/feature/iqa/convolve.h",
             "licenses/vmaf/libvmaf/src/feature/iqa/decimate.c",
@@ -71,7 +74,11 @@ def test_manifest_tracks_compiled_vendored_notices_and_mingw_license_labels() ->
             "licenses/vmaf/libvmaf/src/feature/iqa/ssim_tools.h",
             "licenses/vmaf/libvmaf/src/feature/third_party/xiph/psnr_hvs.c",
             "licenses/vmaf/libvmaf/src/pdjson.c",
+            "licenses/vmaf/libvmaf/src/x86/cpu.c",
+            "licenses/vmaf/libvmaf/src/x86/cpuid.asm",
+            "licenses/vmaf/MIT.txt",
         },
+        "HarfBuzz": {"licenses/harfbuzz/src/ms-use/COPYING"},
         "libass": {"licenses/libass/libass/ass_strtod.c"},
         "libvpx": {"licenses/vpx/third_party/x86inc/LICENSE"},
     }
@@ -105,6 +112,24 @@ def test_manifest_tracks_compiled_vendored_notices_and_mingw_license_labels() ->
         not in components[dll]["notice_files"]
         for dll in ("libgcc_s_seh-1.dll", "libstdc++-6.dll")
     )
+
+
+def test_notice_credits_and_named_license_paths_exist() -> None:
+    root = MANIFEST.parent
+    notice = (root / "NOTICE.txt").read_text(encoding="utf-8")
+    normalized = " ".join(notice.split())
+
+    credits = (
+        "This software is based in part on the work of the Independent JPEG Group.",
+        "This software is based in part on the work of the FreeType Team.",
+    )
+    assert all(credit in normalized for credit in credits)
+    paths = {
+        match.rstrip(".,;:")
+        for match in re.findall(r"licenses/[A-Za-z0-9_./-]+", notice)
+    }
+    assert paths
+    assert all((root / path).exists() for path in paths)
 
 
 def test_source_downloader_rejects_unresolved_entry_before_writing(
