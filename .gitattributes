@@ -1,3 +1,4 @@
 # Keep development-only catalog provenance and benign regression sets out of Git source archives.
 benchmarks/word_catalog/project_data export-ignore
 src/muteinous/core/filtering/data/word_catalog/* text eol=lf
+third_party/**/licenses/** -text
