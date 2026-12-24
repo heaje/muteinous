@@ -224,7 +224,7 @@ class OGGReader:
                         raise UnsupportedFormat(
                             "Only mono or stereo Ogg audio is supported"
                         )
-                    if not rate:
+                    if not rate or rate >= 1 << 31:
                         raise MalformedFormat("Invalid Ogg sample rate")
                 elif codec == "opus" and len(headers) == 2:
                     if not packet.startswith(b"OpusTags"):

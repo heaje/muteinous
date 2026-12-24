@@ -84,6 +84,16 @@ def change_final_granule(data: bytes, granule: int) -> bytes:
     return bytes(result)
 
 
+def change_vorbis_rate(data: bytes, rate: int) -> bytes:
+    result = bytearray(data)
+    offset, end = page_ranges(data)[0]
+    packet_start = offset + 27 + result[offset + 26]
+    struct.pack_into("<I", result, packet_start + 12, rate)
+    result[offset + 22 : offset + 26] = bytes(4)
+    struct.pack_into("<I", result, offset + 22, checksum(bytes(result[offset:end])))
+    return bytes(result)
+
+
 def page(
     packet: bytes,
     *,
@@ -134,6 +144,12 @@ def test_open_rejects_missing_eos_and_bad_codec_headers() -> None:
 def test_open_refuses_multichannel_vorbis() -> None:
     data = page(vorbis_id(channels=3), flags=6)
     with pytest.raises(UnsupportedFormat, match="mono or stereo"):
+        OGG_FORMAT.open(io.BytesIO(data), len(data))
+
+
+def test_open_rejects_vorbis_rate_outside_signed_decoder_range() -> None:
+    data = change_vorbis_rate(encoded_ogg("vorbis"), 0x80000000)
+    with pytest.raises(MalformedFormat, match="sample rate"):
         OGG_FORMAT.open(io.BytesIO(data), len(data))
 
 

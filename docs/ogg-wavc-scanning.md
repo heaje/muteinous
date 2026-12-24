@@ -14,4 +14,6 @@ These readers do not use FFmpeg's file readers, which lose or mistrim the end of
 
 ACM has no checksum, so corrupted data can still decode to the expected length. If wrapper lengths are rewritten to match, a payload shortened by a few bytes can pass with incorrect final samples. FFmpeg may misdecode an ACM block when its compressed byte size exceeds its value count. Decoding is in process: a native decoder crash ends the application and job queue, and the job cannot catch it. Originals are read only, and results publish only when a job finishes.
 
+Ogg files whose final-page granule claims more samples than their packets decode to are refused; FFmpeg's experimental native Vorbis encoder can produce such files. The reader assumes the stream starts at sample position zero. If it instead requests start trimming, the reader applies that trim at the end (less than one packet), shifting timing by that amount.
+
 Synthetic fixtures verify the readers. WAVC output was compared with an earlier project decoder on installed files. Ogg output was compared sample for sample with FFmpeg's own Ogg reader when that reader produced the expected length; this is not an independent-decoder comparison.
