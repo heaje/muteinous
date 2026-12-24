@@ -4,3 +4,7 @@ Copyright 2026 The Muteinous Authors
 This distribution includes Muteinous project software.
 See LICENSE for the Apache License, Version 2.0.
 Third-party materials retain their own applicable notices and licenses.
+
+The installed application uses PyAV 19.1.0 and includes GPL components.
+The combined application is under GPL v3. This statement does not assert
+that release-time licence, source or other obligations have been completed.

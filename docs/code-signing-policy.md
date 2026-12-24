@@ -2,6 +2,8 @@
 
 **Muteinous is not code signed.** No release is signed, no Windows installer has been released yet, and Muteinous has not applied to, or been accepted by, any code signing program.
 
+The project source remains Apache-2.0. The installed application includes GPL components through PyAV, and the combined application is under GPL v3; the applicable release obligations remain open in the [licensing inventory](licensing-inventory.md).
+
 ## Releases today
 
 - The first Windows release, including a stable release, may ship unsigned. It will be labeled as unsigned.

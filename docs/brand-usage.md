@@ -1,6 +1,6 @@
 # Muteinous brand usage
 
-The [software license](../LICENSE) allows commercial and noncommercial use, modification and redistribution under its terms. This policy addresses branding, not software permissions, and does not add conditions to Apache-2.0.
+The [software license](../LICENSE) covers the project's own source and allows commercial and noncommercial use, modification and redistribution under its terms. The combined installed application includes GPL components and is under GPL v3 ([#228 amendment](architecture/decisions-amendments-december.md#amendment-2026-12-23-use-the-published-pyav-wheel-for-ogg-and-wavc-228)). This policy addresses branding, not software permissions, and does not add conditions to Apache-2.0.
 
 - You may truthfully refer to Muteinous, identify compatibility or say a product is based on Muteinous, and preserve required attribution notices.
 - Do not imply that an unofficial fork, modified build, service or product is an official Muteinous release, endorsed by or affiliated with the project when it is not. Clearly identify unofficial releases and their responsible distributor.

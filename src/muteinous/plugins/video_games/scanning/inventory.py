@@ -44,10 +44,12 @@ def enumerate_candidates[K: CandidateKind](
     *,
     kinds: Sequence[K],
 ) -> list[tuple[Path, K]]:
-    """Classify ordinary candidates by suffix or head across the given kinds.
+    """Classify ordinary candidates by content first, then by suffix.
 
-    Earlier kinds win when more than one kind claims a file. Suffixes are
-    casefolded by the caller.
+    Each ordinary regular file's head is read once, and the first matching
+    kind wins. If no content signature matches, the first suffix claimant wins.
+    A head-read failure preserves a suffix claim so the reader can report the
+    asset failure. Suffixes are casefolded by the caller.
     """
     pending = [Path()]
     selected: list[tuple[Path, K]] = []
@@ -101,21 +103,27 @@ def enumerate_candidates[K: CandidateKind](
                             pending.append(relative)
                         elif stat.S_ISREG(info.st_mode):
                             suffix = relative.suffix.casefold()
-                            matched = _first_claim(
+                            claimed = _first_claim(
                                 kinds, lambda kind: suffix in kind.suffixes
                             )
-                            if matched is not None:
-                                selected.append((relative, matched))
-                            elif kinds:
+                            matched = None
+                            if kinds:
                                 candidate = source_path(root, relative)
-                                with open_stable_source(candidate) as (stream, _):
-                                    head = stream.read(head_size)
+                                try:
+                                    with open_stable_source(candidate) as (stream, _):
+                                        head = stream.read(head_size)
+                                except OSError:
+                                    if claimed is not None:
+                                        selected.append((relative, claimed))
+                                        continue
+                                    raise
                                 source_path(root, relative)
                                 matched = _first_claim(
                                     kinds, lambda kind: kind.matches_head(head)
                                 )
-                                if matched is not None:
-                                    selected.append((relative, matched))
+                            winner = matched if matched is not None else claimed
+                            if winner is not None:
+                                selected.append((relative, winner))
                         else:
                             raise OSError("Not an ordinary source path")
                     except OSError as error:
