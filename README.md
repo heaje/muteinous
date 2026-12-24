@@ -20,4 +20,4 @@ Muteinous releases are not code signed. The [code signing policy](docs/code-sign
 
 ## License and branding
 
-Muteinous project software is licensed under the [Apache License 2.0](LICENSE) (`Apache-2.0`); see [NOTICE](NOTICE). Commercial use and proprietary derivatives are permitted under its terms. Third-party materials remain subject to their own licenses; this license does not grant rights to game content, third-party models or trademarks. See the [brand usage policy](docs/brand-usage.md) and [licensing and contribution guidance](docs/licensing.md).
+Muteinous project source is licensed under the [Apache License 2.0](LICENSE) (`Apache-2.0`); see [NOTICE](NOTICE). Commercial use and proprietary derivatives are permitted for the project's own source under its terms. The installed application includes GPL components through PyAV, and the combined application is under GPL v3. Third-party materials remain subject to their own licenses; this license does not grant rights to game content, third-party models or trademarks. See the [brand usage policy](docs/brand-usage.md) and [licensing and contribution guidance](docs/licensing.md).

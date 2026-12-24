@@ -11,6 +11,7 @@ The GitHub main commit listing returned 38 commits, all attributed to `heaje`, w
 ## Runtime dependencies
 
 At accepted main `dd096b292d893a3a8c8e443e238c44f01850b293`, the [project manifest](../pyproject.toml) declares `blake3`, `numpy`, `onnxruntime` and `sherpa-onnx` as direct runtime dependencies. The [lock](../uv.lock) selects versions and transitive dependencies; see the #54 evidence below. At the original #62 inspection, `blake3` 1.0.11 was the only declared direct runtime dependency and had no Python transitive dependencies in its lock entry. The [existing dependency audit](source-validity.md#dependency-license-and-packaging-evidence) reports the wrapper as CC0-1.0 OR Apache-2.0 and the Rust dependency graph as permissively declared (30 crates). Reuse that evidence without treating it as a complete native-binary review. The audit did not parse the SBOM, inspect every crate license/NOTICE or determine actual per-wheel linked features. The frozen-application review remains open. For distributions that bundle the extension, inspect the exact wheel/binary and determine required notices before redistribution; a Muteinous wheel's dependency declaration is not by itself a bundled copy of BLAKE3.
+**Dated update (2026-12-23):** The current dependency set also includes PyAV `av` 19.1.0. Its wheel metadata says BSD-3-Clause, but it contains GPL components; see the PyAV entry and release gate below. The preceding manifest sentence records the cited accepted-main snapshot, not the current full dependency set.
 
 ## Development and build tools
 
@@ -22,11 +23,26 @@ A preliminary name search on 2026-11-28 found no conflicts: a Trademarkia search
 
 ## Native-format tools, models and release artifacts
 
-The project's Interplay ACM bitstream decoder, used by the WAVC reader, is derived from [libacm](https://github.com/markokr/libacm) at commit `27a758d5e7bf8f41378f5d4954804170a78c3f64`, copyright (c) 2004-2010 Marko Kreen, under the ISC license. The full copyright and permission text is in the root [NOTICE](../NOTICE). It is project code distributed in both the wheel and source distribution; preserve the copyright and permission notice in copies. This records provenance and obligations, not legal clearance.
+The #228 reader uses the published PyAV `av` 19.1.0 dependency from PyPI in process for Ogg and WAVC decoding. Its Windows wheel, `av-19.1.0-cp312-abi3-win_amd64.whl`, has SHA-256 `08f65c244f6101d295d0562d7fccec842322c6835559054408d5a07a47b85bd7`. Metadata declares BSD-3-Clause; the wheel contains FFmpeg libraries and libx264/libx265 DLLs under `av.libs`. Its embedded FFmpeg configure string has `--enable-version3`, `--enable-libx264` and `--enable-libx265`, but no `--enable-gpl` or `--enable-nonfree`; its runtime label says LGPL v3 or later. PyAV v19.1.0 [`ffmpeg-latest.json`](https://github.com/PyAV-Org/PyAV/blob/v19.1.0/scripts/ffmpeg-latest.json) selects pyav-ffmpeg 9.1-2. The [pinned package recipe](https://github.com/PyAV-Org/pyav-ffmpeg/blob/9.1-2/scripts/pkg.py), [build script](https://github.com/PyAV-Org/pyav-ffmpeg/blob/9.1-2/scripts/build-ffmpeg.py) and [FFmpeg patch](https://github.com/PyAV-Org/pyav-ffmpeg/blob/9.1-2/patches/ffmpeg.patch) belong to pyav-ffmpeg. The patch moves x264/x265 from FFmpeg's GPL list into its version3 list; the binaries still contain GPL code. The [PyAV maintainer's statement](https://github.com/PyAV-Org/PyAV/issues/2270) offers the wheel as LGPLv2.1-or-later with commercial exceptions or GPLv2-or-later. The maintainer chose the GPL route for the installed combined application. See the [decision amendment](architecture/decisions-amendments-december.md#amendment-2026-12-23-use-the-published-pyav-wheel-for-ogg-and-wavc-228).
+
+| Component (recipe pin) | Licence | Notes |
+| --- | --- | --- |
+| FFmpeg 9.1 | LGPL-2.1+, used here with version3 | Bundled libraries; corresponding source/build configuration required before distribution. |
+| x264 commit `0480cb05`; x265 4.3 | GPL-2.0-or-later | DLLs included; no commercial exception relied upon. |
+| LAME as bwlame 4.1.0; FriBidi 1.0.18 | LGPL-2.1; LGPL-2.1+ | LAME linked statically. |
+| Opus 1.6.1; SVT-AV1 4.3.0; libwebp 1.6.0; libvpx 1.17.0 | BSD-3-Clause; BSD-3-Clause-Clear; BSD-3-Clause; BSD-3-Clause | Bundled components. |
+| dav1d 1.5.5; libvmaf 3.2.1 | BSD-2-Clause; BSD-2-Clause-Patent | Bundled components. |
+| FreeType 2.15.0; HarfBuzz 15.2.0 | FTL or GPL-2.0; Old MIT | Bundled components. |
+| libunibreak 8.0.1 | zlib | Bundled component. |
+| libass 0.17.5; nv-codec-headers 13.0.19.1; libvpl 2.17.0 | ISC; MIT; MIT | Bundled component/header licences. |
+| AMF headers 1.5.3 | MIT-style with standards notice | Preserve applicable notice. |
+| MSYS2 libgcc/libstdc++ (unpinned); libwinpthread; libiconv; zlib | GPL-3.0 with GCC Runtime Library Exception; MIT/BSD; LGPL; zlib | Runtime DLLs copied from build machine; versions not pinned. Source must be identified. |
+
+**Open release gate.** Before distributing an artifact containing the wheel, supply licence texts for every bundled component (the wheel ships only PyAV's BSD licence and authors file); provide corresponding source for bundled GPL/LGPL components at their exact versions with each release; meet GPL v3 terms for the combined app; keep closed non-system libraries out of the same process, including future GPU packages; identify source for unpinned MinGW runtime DLLs; determine whether dependency-bundled Microsoft VC++ runtime copies, including NumPy's, qualify as GPL v3 System Libraries; and assess patent questions. The project's own wheel and sdist do not contain `av`; it is installed as a dependency. These actions are not claimed complete.
 
 vgmstream r2168 (`vgmstream-win64.zip`) is approved provisionally for on-demand Windows x64 download, for Wwise audio reading only, pinned by SHA-256 under D169; not yet implemented, shipped or re-hosted. See the [2026-12-23 amendment](architecture/decisions-amendments-december.md#amendment-2026-12-23-use-the-official-vgmstream-r2168-release-for-wwise-reading-64).
 
-The retained [AST experiment](../.agents/findings/ast-pcm-roundtrip.md) used a GPL-enabled FFmpeg build and vgmstream with third-party components; the [Vorbis experiment](../.agents/findings/vorbis-lossy-roundtrip.md) also documents SoX/Vorbis tools. These were experiments, not production dependencies. Preserve #20's remaining per-binary/third-party review and all other deferred checks. Issue #53's AST reader uses only the standard library and adds no decoder dependency; any later PyAV/FFmpeg selection ([#64](https://github.com/heaje/muteinous/issues/64)) must evaluate the exact proposed distribution configuration.
+The retained [AST experiment](../.agents/findings/ast-pcm-roundtrip.md) used a GPL-enabled FFmpeg build and vgmstream with third-party components; the [Vorbis experiment](../.agents/findings/vorbis-lossy-roundtrip.md) also documents SoX/Vorbis tools. These were experiments, not production dependencies. Preserve #20's remaining per-binary/third-party review and all other deferred checks. Issue #53's AST reader uses only the standard library and adds no decoder dependency. The #228 PyAV decision and release gate are detailed above; any later PyAV/FFmpeg selection ([#64](https://github.com/heaje/muteinous/issues/64)) must evaluate the exact proposed distribution configuration.
 
 No model license or redistribution rights are inferred from the selected ASR architecture. Review the actual pinned model/runtime artifacts before admission and redistribution. Proprietary game content is not licensed by this project.
 
@@ -34,10 +50,11 @@ Outstanding: release-time verification of actual wheel/sdist and any future bund
 
 ## Speech recognition runtime dependencies and models (#54)
 
-The following are the new lock packages versus main `9355c58`, with versions from `uv.lock` and license labels from installed distribution metadata. The entries describe declared package metadata, not a complete transitive or native-binary audit. `packaging` 26.4 was already in the lock and is also a transitive runtime requirement of ONNX Runtime; it is not a new lock package. Its applicable licensing metadata and redistribution obligations remain to be reviewed as part of the runtime graph.
+The following are the new lock packages versus main `9355c58`, with versions from `uv.lock` and license labels from installed distribution metadata. The entries describe declared package metadata, not a complete transitive or native-binary audit. `packaging` 26.4 was already in the lock and is also a transitive runtime requirement of ONNX Runtime; it is not a new lock package. Its applicable licensing metadata and redistribution obligations remain to be reviewed as part of the runtime graph. The `av` row is the 2026-12-23 dependency update; the wheel-component facts are recorded in the preceding section.
 
 | Package | Version | Installed metadata license |
 | --- | ---: | --- |
+| av | 19.1.0 | BSD-3-Clause metadata; wheel contains GPL components (see above) |
 | numpy | 2.5.5 | BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0 |
 | onnxruntime | 1.32.0 | MIT License |
 | sherpa-onnx (`sherpa_onnx`) | 2.0.4 (2.0.3 evidenced in #105; see [reconciliation](speech-runtime-provenance-evidence-160-reconciliation.md)) | Apache licensed, as found in the LICENSE file |

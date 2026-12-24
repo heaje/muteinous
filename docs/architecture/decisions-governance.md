@@ -166,6 +166,8 @@ Changing runner size or repository visibility requires reviewed re-baselining; d
 > **Later amendment:** The [2026-12-23 format-code reuse permission](decisions-amendments-december.md#amendment-2026-12-23-reuse-general-format-code-from-hushpatch-under-apache-20-64) refines application of this decision for general format code only; it does not adopt a dependency.
 >
 > **Related record:** The [2026-12-23 vgmstream r2168 amendment](decisions-amendments-december.md#amendment-2026-12-23-use-the-official-vgmstream-r2168-release-for-wwise-reading-64) is a one-artifact, one-use exception only.
+>
+> **Later amendment:** The [2026-12-23 PyAV amendment](decisions-amendments-december.md#amendment-2026-12-23-use-the-published-pyav-wheel-for-ogg-and-wavc-228) records that the distributed application including the wheel is under GPL v3; project source remains Apache-2.0.
 
 **Status: Approved by the maintainer on 2026-11-28 ([#62](https://github.com/heaje/muteinous/issues/62)).** Adopt the standard, unmodified Apache License 2.0 (SPDX `Apache-2.0`) for Muteinous project software, subject to confirming rights to license the material. Permit unrestricted commercial use and redistribution, private modifications and proprietary derivatives within the license terms. Require standard attribution and modification notices, with explicit contributor patent grant and patent-litigation provisions; no additional prominent credit requirement.
 
@@ -182,6 +184,8 @@ Provide canonical LICENSE, appropriate NOTICE, package metadata and release-time
 ### D168 — Evidence-driven integration and dependency licensing
 
 > **Later amendment:** The [2026-12-23 vgmstream r2168 amendment](decisions-amendments-december.md#amendment-2026-12-23-use-the-official-vgmstream-r2168-release-for-wwise-reading-64) is an explicit exception for one artifact and use only.
+>
+> **Later amendment:** The [2026-12-23 PyAV amendment](decisions-amendments-december.md#amendment-2026-12-23-use-the-published-pyav-wheel-for-ogg-and-wavc-228) is an approved exception to the permissive preference for this dependency; the release gate remains open.
 
 **Status: Agreed (discussion decisions 1, 2, 5 and 9).** Prefer permissive licenses for directly integrated libraries; permit reviewed weak-copyleft libraries, genuinely independent GPL executables and proprietary exceptions only where the proposed integration, acquisition, use and distribution are permitted and preserve Apache-2.0 commercial and proprietary-derivative goals. Select native code, direct libraries, standalone executables or isolated helpers by evidence of licensing, fidelity, performance, reliability, portability and maintenance. Favor native code for simple well-understood formats and direct libraries for appropriate hashing, cryptography, compression or inference; investigate standalone multimedia and specialized archive/audio tools first, without mandating subprocesses or bindings universally. Isolation or post-install downloading alone is not licensing clearance.
 
@@ -206,6 +210,8 @@ Keep managed versions in application-owned versioned storage. Notify users of su
 ### D171 — Incremental adoption and early feasibility investigations
 
 > **Later amendment:** The [2026-12-23 vgmstream r2168 amendment](decisions-amendments-december.md#amendment-2026-12-23-use-the-official-vgmstream-r2168-release-for-wwise-reading-64) is provisional approval for one binary and use only.
+>
+> **Later amendment:** The [2026-12-23 PyAV amendment](decisions-amendments-december.md#amendment-2026-12-23-use-the-published-pyav-wheel-for-ogg-and-wavc-228) records adoption approval for PyAV 19.1.0 and its unresolved release gate.
 
 **Status: Agreed (discussion decisions 10–11).** Introduce production tool infrastructure only with actual supported functionality; no speculative package manager or movie-specific scaffolding. Keep #53's native PCM AST reader independent of new codec dependencies; retain #20's experiment evidence and outstanding obligations. Do not expand #53, #54, #55 or initial-release scope merely by approving this policy.
 

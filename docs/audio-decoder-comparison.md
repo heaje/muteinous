@@ -1,18 +1,18 @@
 # Audio format and codec comparison — Issues #64 and #228
 
-**Status:** Research updated 2026-12-23. A narrow in-game PCM replacement test is recorded below. WAVC/ACM reading and content-first audio detection are implemented in project code; Ogg Vorbis and Opus are recognized but unsupported. No third-party decoder dependency is adopted. vgmstream r2168 is approved provisionally for on-demand use for Wwise reading; no candidate tool was installed or executed. Hushpatch source was inspected read-only at commit `62c55c4d91fcef3f14a592698acd07e5666fb890`; see the [reuse screening](format-code-reuse.md). Issues [#64](https://github.com/heaje/muteinous/issues/64) and [#228](https://github.com/heaje/muteinous/issues/228) remain open.
+**Status:** Research updated 2026-12-23. A narrow in-game PCM replacement test is recorded below. WAVC/ACM reading and content-first audio detection use project code; Ogg Vorbis and Opus decoding use the published PyAV `av` 19.1.0 wheel in process. The maintainer approved this dependency and accepted GPL v3 for the combined installed application; release obligations remain open in the [licensing inventory](licensing-inventory.md). vgmstream r2168 is separately approved provisionally for on-demand Wwise reading. Hushpatch source was inspected read-only at commit `62c55c4d91fcef3f14a592698acd07e5666fb890`; see the [reuse screening](format-code-reuse.md). Issues [#64](https://github.com/heaje/muteinous/issues/64) and [#228](https://github.com/heaje/muteinous/issues/228) remain open.
 
 ## Recommendation and maintainer choices
 
-**Direction — maintainer, 2026-12-23:** read Wwise audio with the official vgmstream r2168 release, downloaded on demand after consent and not put in the installer ([amendment](architecture/decisions-amendments-december.md#amendment-2026-12-23-use-the-official-vgmstream-r2168-release-for-wwise-reading-64)); use a ready-made LGPL FFmpeg build ([amendment](architecture/decisions-amendments-december.md#amendment-2026-12-23-use-a-ready-made-lgpl-ffmpeg-build-64)); general Hushpatch format code may be reused ([amendment](architecture/decisions-amendments-december.md#amendment-2026-12-23-reuse-general-format-code-from-hushpatch-under-apache-20-64)). Writing Wwise audio as PCM with a bank patch remains the intended approach, not an adopted one; the narrow test below does not change that. Wwise reading and writing are not implemented.
+**Direction — maintainer, 2026-12-23:** #228 uses PyAV `av` 19.1.0, the published PyPI wheel, in process for Ogg/WAVC decoding, under the GPL route for the combined application ([amendment](architecture/decisions-amendments-december.md#amendment-2026-12-23-use-the-published-pyav-wheel-for-ogg-and-wavc-228)). This supersedes the [ready-made LGPL FFmpeg amendment](architecture/decisions-amendments-december.md#amendment-2026-12-23-use-a-ready-made-lgpl-ffmpeg-build-64). Wwise reading uses official vgmstream r2168 on demand; general Hushpatch format code may be reused ([permission](architecture/decisions-amendments-december.md#amendment-2026-12-23-reuse-general-format-code-from-hushpatch-under-apache-20-64)). Writing Wwise audio as PCM with a bank patch remains intended, not adopted.
 
 **Recommendation — Inferred:**
 
 1. Read Wwise audio with vgmstream as a separate executable.
 2. Write censored Wwise lines as PCM `.wem` plus a bank patch, only after the gate below.
 3. Port general format code under the reuse permission.
-4. Use the ready-made LGPL FFmpeg build as a separate executable for Vorbis, Opus, MP3, AAC, FLAC and WMA v1/v2. No build is selected; check that the chosen one includes libvorbis, libopus and libmp3lame and review its contents and licences.
-5. Project code owns containers, PCM and MS/IMA ADPCM WAV read/write, retaining original block size and custom chunks, and WAVC/ACM reading. The ACM decoder is derived from [libacm](https://github.com/markokr/libacm/tree/libacm_v1.5) (ISC); a lossless ACM encoder from the format description remains a recommendation, not implemented. Never copy the GPL tool.
+4. Use the same PyAV wheel for MP3, AAC, FLAC and WMA decoding when needed; this is a recommendation, not implemented. It supplies Ogg Vorbis/Opus decoding for #228. The separate ready-made LGPL FFmpeg direction is superseded for #228.
+5. Project code owns containers, PCM and MS/IMA ADPCM WAV read/write, retaining original block size and custom chunks, plus content detection and WAVC wrapper validation. PyAV handles the audio decode; no project ACM decoder is retained.
 6. Add a narrow extra library only when a real requirement shows a gap. Keep project-owned Ogg page validation for strict refusal.
 
 **First gate (partly verified; narrow test only):** on 2026-12-23 the maintainer ran an authorized test on one installed Wwise Vorbis title and heard replacement audio in game. The test covered streamed media only, with a PCM extensible (`0xFFFE`) header and the soundbank plugin id patched to PCM; a temporary script was used, not Hushpatch's Apply. This is evidence only for that tested case, not general native or engine compatibility. An unpatched bank, a plain (non-extensible) header, prefetched or in-bank media, full-length replacements, and other titles were not tested. Hushpatch's Apply still refuses before changing anything, because the role verification its Apply step requires is never recorded (**Verified** by source reading; the refusal was also observed on a real install). Loader/engine compatibility remains open outside the tested case, and D135 requires fresh approval for each further test attempt.
@@ -28,15 +28,16 @@
 
 **Suggested order — Inferred:** port the Wwise reader and bank-patch code; write the still-missing bank media writer; then Wwise Vorbis packet silencing, FSB5 parsing and silencing, the larger security-sensitive Unreal archive reader, and the remaining container parsers with their attribution notices. The narrow in-game PCM test is recorded above; broader acceptance remains unverified.
 
-**The maintainer must still choose:**
+**Open maintainer choices:**
 
 - Whether and how to run further in-game tests; authorize each attempt under D135.
 - Whether to try Wwise Vorbis packet silencing.
-- Which FFmpeg build, and bundled or downloaded; delivery for any other tool.
+- The ready-made LGPL FFmpeg direction is superseded for #228. Whether PyAV is bundled in a future frozen app or installed as a dependency remains subject to the release gate; other tool delivery remains open.
 - Which formats must be writable first.
-- Whether the rights acceptance also covers the other decompiled decoders in the vgmstream build (ATRAC9, G.722.1, Bink Audio), which the decision did not name.
 - Later encoder candidates and patent-encumbered encoders.
 - Authorize synthetic-fixture candidate runs under #64; execution needs separate authorization.
+
+**Coordinator's reading of the #232 addendum (not the maintainer's words):** It extends the provisional rights-question acceptance for the pinned vgmstream r2168 binary and on-demand Wwise reading to its ATRAC9, G.722.1 and Bink Audio decoders. The questions remain unresolved; the acceptance does not cover shipping, re-hosting or porting decoder code.
 
 ## What the earlier project already does
 
@@ -59,7 +60,7 @@ The [r2168 release](https://github.com/vgmstream/vgmstream/releases/tag/r2168) w
 | `libvorbis.dll`, `libmpg123-0.dll`, `libcelt-0061.dll`, `libcelt-0110.dll`, `libspeex-1.dll` | BSD-style libvorbis/CELT/Speex; LGPL mpg123. |
 | `COPYING`, `README.md`, `USAGE.md` | Zip has no third-party licence texts or source. |
 
-**Verified:** exactly 13 entries, matching [`msvc-build.ps1`](https://github.com/vgmstream/vgmstream/blob/r2168/msvc-build.ps1). No `libg719_decode.dll` or LibAtrac9 DLL. G.719 is now source inside vgmstream; the header of [`g719_dec.c`](https://github.com/vgmstream/vgmstream/blob/r2168/src/coding/libs/g719_dec.c) says it follows a version decompiled from game executables that is very similar to the ITU reference decoder; its compilation into the CLI is **Inferred**. The Wwise codebooks are mentioned in [`vorbis_codebooks_wwise.h`](https://github.com/vgmstream/vgmstream/blob/r2168/src/coding/libs/vorbis_codebooks_wwise.h), which says they were extracted from the Wwise SDK by ww2ogg. Rights questions are accepted only for this use. Source also describes ATRAC9, G.722.1 and Bink Audio decoders as reversed/decompiled; CLI inclusion is **Inferred**, and these were not named in the decision. Third-party licence files are in [`ext_libs/licenses/`](https://github.com/vgmstream/vgmstream/tree/r2168/ext_libs/licenses), not the zip.
+**Verified:** exactly 13 entries, matching [`msvc-build.ps1`](https://github.com/vgmstream/vgmstream/blob/r2168/msvc-build.ps1). No `libg719_decode.dll` or LibAtrac9 DLL. G.719 is now source inside vgmstream; the header of [`g719_dec.c`](https://github.com/vgmstream/vgmstream/blob/r2168/src/coding/libs/g719_dec.c) says it follows a version decompiled from game executables that is very similar to the ITU reference decoder; its compilation into the CLI is **Inferred**. The Wwise codebooks are mentioned in [`vorbis_codebooks_wwise.h`](https://github.com/vgmstream/vgmstream/blob/r2168/src/coding/libs/vorbis_codebooks_wwise.h), which says they were extracted from the Wwise SDK by ww2ogg. **Coordinator's reading of the #232 addendum (not the maintainer's words):** it extends acceptance of the rights questions for this use to the ATRAC9, G.722.1 and Bink Audio decoders. Those questions remain unresolved, and the same binary/on-demand/Wwise/Windows-x64-only scope applies. The response does not cover shipping, re-hosting or porting decoder code. Third-party licence files are in [`ext_libs/licenses/`](https://github.com/vgmstream/vgmstream/tree/r2168/ext_libs/licenses), not the zip.
 
 **Pin:** `vgmstream-win64.zip`, SHA-256 `692d45070852a35c1fa42726aa3c9de528e44eec925d37d99b1074256b99a229` (GitHub-published digest), 4,574,355 bytes. Windows x64 only; other platforms undecided. D169 consent must state licences and approximate 4.6 MB download / 11 MB unpacked size. Download from upstream after consent, verify the pin, and do not ship or re-host. Shipping or re-hosting is outside this exception.
 
@@ -173,7 +174,7 @@ the primary source read.
 
 | Read by | Write by (library and licence) | Container rebuild |
 | --- | --- | --- |
-| **Verified:** project code reads WAVC-wrapped ACM using a decoder derived from libacm; FFmpeg n9.1 ACM demuxer/decoder and vgmstream also read ACM. [FFmpeg ACM demuxer](https://github.com/FFmpeg/FFmpeg/blob/n9.1/libavformat/acm.c), [libacm](https://github.com/markokr/libacm/tree/libacm_v1.5) | No verified open encoder in FFmpeg. **Verified:** [ipsdoc](https://github.com/BGforgeNet/ipsdoc) says it writes lossless ACM/WAVC, but is GPL-3.0; do not copy it. Project-written encoder is a recommendation, not implemented. | WAVC wrapper and ACM header fields agreed in the installed files checked; broader wrapper semantics and channel authority remain unverified. |
+| **Verified:** PyAV 19.1.0 reads Ogg and WAVC/ACM in process; WAVC content detection and wrapper validation remain project code. FFmpeg n9.1 and vgmstream also read ACM. [PyAV wheel](https://pypi.org/project/av/19.1.0/), [FFmpeg ACM demuxer](https://github.com/FFmpeg/FFmpeg/blob/n9.1/libavformat/acm.c) | No verified open encoder in FFmpeg. **Verified:** [ipsdoc](https://github.com/BGforgeNet/ipsdoc) says it writes lossless ACM/WAVC, but is GPL-3.0; not adopted. | WAVC wrapper and ACM header fields agreed in installed files checked; broader wrapper semantics and channel authority remain unverified. |
 
 ### AAC
 
@@ -251,11 +252,11 @@ recoverable exactly.
 
 | Candidate | Coverage and writing | Licence | Shipping without manual installs |
 | --- | --- | --- | --- |
-| LGPL FFmpeg | **Verified:** broad standard and game-codec decode; standard Vorbis, Opus, MP3, AAC, FLAC, WMA v1/v2 and PCM/ADPCM writing with eligible encoders. Build includes libvorbis, libopus and libmp3lame. It cannot read Wwise Vorbis, FSB5 Vorbis or FSB CELT; its FSB demuxer handles only FSB3 PCM16/IMA WAV/PSX ADPCM/THP ADPCM and FSB4 XMA2/THP ADPCM. It has no FSB, Bink or xWMA muxer. [n9.1 FSB demuxer](https://github.com/FFmpeg/FFmpeg/blob/n9.1/libavformat/fsb.c), [codec registry](https://github.com/FFmpeg/FFmpeg/blob/n9.1/libavcodec/allcodecs.c), [formats](https://github.com/FFmpeg/FFmpeg/blob/n9.1/libavformat/allformats.c) | LGPL 2.1+ by default; `--enable-gpl` makes GPL, nonfree builds cannot be redistributed. libmp3lame, libopus and libvorbis are not in FFmpeg's GPL/version3/nonfree lists. Separate executable still carries obligations. [FFmpeg legal](https://ffmpeg.org/legal.html), [configure](https://github.com/FFmpeg/FFmpeg/blob/n9.1/configure) | Use a ready-made build; none is selected. Exact contents and size are unverified. Bundle versus download remains open. D169 also permits existing or explicitly selected user tools. Plain pip install of the current package does not include an FFmpeg executable. |
-| Xiph libraries | libvorbis/libvorbisenc, libopus/libopusenc and libFLAC read/write their codecs; libopus is packet-level, not Ogg. | BSD-style / BSD-3-Clause; preserve notices. [libopusenc](https://github.com/xiph/libopusenc) | Bundle pinned native libraries in the application package or build in project CI. Not a unified game-container solution. |
+| LGPL FFmpeg (historical research; superseded for #228) | **Verified:** broad standard and game-codec decode; standard Vorbis, Opus, MP3, AAC, FLAC, WMA v1/v2 and PCM/ADPCM writing with eligible encoders. Build includes libvorbis, libopus and libmp3lame. It cannot read Wwise Vorbis, FSB5 Vorbis or FSB CELT; its FSB demuxer handles only FSB3 PCM16/IMA WAV/PSX ADPCM/THP ADPCM and FSB4 XMA2/THP ADPCM. It has no FSB, Bink or xWMA muxer. [n9.1 FSB demuxer](https://github.com/FFmpeg/FFmpeg/blob/n9.1/libavformat/fsb.c), [codec registry](https://github.com/FFmpeg/FFmpeg/blob/n9.1/libavcodec/allcodecs.c), [formats](https://github.com/FFmpeg/FFmpeg/blob/n9.1/libavformat/allformats.c) | LGPL 2.1+ by default; `--enable-gpl` makes GPL, nonfree builds cannot be redistributed. libmp3lame, libopus and libvorbis are not in FFmpeg's GPL/version3/nonfree lists. A separate executable still carries obligations. [FFmpeg legal](https://ffmpeg.org/legal.html), [configure](https://github.com/FFmpeg/FFmpeg/blob/n9.1/configure) | The ready-made build direction is superseded for #228. No FFmpeg build is selected. D169 still permits existing or explicitly selected user tools. The runtime dependency for #228 is PyAV `av` 19.1.0; its distribution obligations remain open. |
+| Xiph libraries | libvorbis/libvorbisenc, libopus/libopusenc and libFLAC read/write their codecs; libopus is packet-level, not Ogg. | BSD-style / BSD-3-Clause; preserve notices. [libopusenc](https://github.com/xiph/libopusenc) | Alternative only; PyAV is the chosen Ogg decode route for #228. Not a unified game-container solution. |
 | soundfile / libsndfile | Reads/writes WAV including MS/IMA ADPCM, FLAC, Vorbis, Opus and MP3; no AAC/WMA/XMA/ATRAC/Bink. It chooses ADPCM block size from rate/channels. [libsndfile WAV](https://github.com/libsndfile/libsndfile/blob/1.2.2/src/wav.c), [wavlike](https://github.com/libsndfile/libsndfile/blob/1.2.2/src/wavlike.c) | LGPL-2.1 libsndfile; wheel bundle includes FLAC, Vorbis, Opus, mpg123 (LGPL-2.1) and statically built LAME. Exact wheel component revisions **Unverified**. [pinned build README](https://github.com/bastibe/libsndfile-binaries/blob/2ba21712b2776f33dfc14b0470d6fd17f15682d6/README.md) | Least work for pip install: soundfile 0.14.0 has platform wheels and bundles native DLL. [PyPI metadata](https://pypi.org/pypi/soundfile/json). |
 | vgmstream r2168 | **Verified:** broad reader; exports decoded WAV, not game-codec writing/container rebuilds. [r2168 stream API](https://github.com/vgmstream/vgmstream/blob/r2168/src/libvgmstream_streamfile.h) | ISC-style notice plus bundled terms; G.719 and Wwise-codebook questions accepted for this provisional use only. | Approved provisionally for on-demand Windows x64 use after consent and hash verification; not implemented, shipped or re-hosted. |
-| Per-format gap fillers | libacm (ACM decoder), atracdenc (ATRAC1/3-family encoder), LibAtrac9 (decoder), VGAudio (HCA/ADX writer), ww2ogg (Wwise Vorbis conversion), python-fsb5 (reader). Wwise Vorbis/Opus encoder candidates are untested; no verified XMA or ATRAC9 encoder. | Respectively ISC, LGPL-2.1, MIT, MIT, BSD-3-Clause and MIT. FSB/Wwise codebook table rights **Unverified**; wwiser has no licence file and must not be copied. | Review source/build identity and native dependencies. Vendor FMOD authoring redistribution is not established; Wwise third-party conversion rights **Unverified**. |
+| Per-format gap fillers | atracdenc (ATRAC1/3-family encoder), LibAtrac9 (decoder), VGAudio (HCA/ADX writer), ww2ogg (Wwise Vorbis conversion), python-fsb5 (reader). Wwise Vorbis/Opus encoder candidates are untested; no verified XMA or ATRAC9 encoder. | LGPL-2.1, MIT, MIT, BSD-3-Clause and MIT. FSB/Wwise codebook table rights **Unverified**; wwiser has no licence file and must not be copied. | Review source/build identity and native dependencies. Vendor FMOD authoring redistribution is not established; Wwise third-party conversion rights **Unverified**. |
 
 **Alternatives — Inferred:**
 
@@ -301,7 +302,7 @@ truncated streams consistently; decoder holes/packet errors remain fatal and
 decoded output must equal calculated frames. Chaining/multiplexing refusal is
 an unresolved policy.
 
-**Verified:** project code reads WAVC-wrapped ACM. The wrapper and ACM header fields agreed in the installed files checked, and the reader refuses disagreement. This is not general evidence about which channel field is authoritative. The [community format page](https://wiki.multimedia.cx/index.php?title=Interplay_ACM) is not an official specification. The ACM bitstream decoder is derived from [libacm source](https://github.com/markokr/libacm/blob/27a758d5e7bf8f41378f5d4954804170a78c3f64/src/decode.c); wrapper semantics and variants beyond the installed files checked remain unverified. The reader was checked with synthetic fixtures and installed-file completeness/plausibility, but not sample by sample against a reference decoder.
+**Verified:** project code validates WAVC wrapper fields and PyAV decodes the content. The wrapper and ACM header fields agreed in installed files checked, and the reader refuses disagreement. This is not general evidence about which channel field is authoritative. The [community format page](https://wiki.multimedia.cx/index.php?title=Interplay_ACM) is not an official specification; wrapper semantics and variants beyond the installed files checked remain unverified.
 
 **Verified:** Vorbis and Opus are lossy; re-encoding loses quality again, and
 cross-decoder bit-identical PCM is not promised. The reader must validate
@@ -314,19 +315,11 @@ is not a qualification result.
 tag. The project Ogg page-validation layer is still needed irrespective of
 codec library, since decoders may resynchronize or treat EOF as ordinary.
 
-**Inferred:** PyAV is rejected for the proprietary-derivative goal: its pinned
-FFmpeg build script and patch imply GPL x264/x265 code in the wheel. The wheel
-itself was not inspected;
-see its [pinned build script](https://github.com/PyAV-Org/pyav-ffmpeg/blob/9.1-2/scripts/build-ffmpeg.py)
-and [patch](https://github.com/PyAV-Org/pyav-ffmpeg/blob/9.1-2/patches/ffmpeg.patch).
+**Verified:** The published `av` 19.1.0 Windows wheel contains libx264 and libx265 DLLs under `av.libs` while its metadata says BSD-3-Clause; see the [PyAV maintainer statement](https://github.com/PyAV-Org/PyAV/issues/2270). The maintainer selected this wheel and accepted GPL v3 terms for the combined application. The release gate is not complete; see the [licensing inventory](licensing-inventory.md).
 
 ## Licensing, shipping and patents
 
-**Verified:** D167 requires Apache-2.0 for project software and permits
-commercial use/proprietary derivatives; D168 prefers permissive direct
-dependencies and requires review of actual use, transitive/native components,
-build configuration, acquisition and distribution. Apart from the provisional
-vgmstream r2168 use for Wwise reading, no candidate is approved.
+**Verified:** D167 requires Apache-2.0 for project software; the #228 PyAV amendment makes the combined distributed app GPL v3 and is an exception to D168's permissive preference. D168 requires review of actual use, transitive/native components, build configuration, acquisition and distribution. The corresponding-sources, notices and other release gates remain open.
 [D167/D168](architecture/decisions-governance.md#d167--license-muteinous-under-apache-20).
 
 **Verified:** FFmpeg's default is LGPL-2.1+; GPL and nonfree configuration
@@ -359,15 +352,16 @@ do not infer wheel contents from package metadata.
 - Packet silencing: precision, neighbour overlap, floor-0 streams, codebook
   compatibility, seek-table rebuild, and dedicated Wwise Vorbis adaptation.
 - Which formats need writing first; loader acceptance for any codec substitute.
-- Accepted for this provisional use only: G.719 and Wwise-codebook rights questions; ATRAC9, G.722.1 and Bink decompiled-code rights/use remain outside the decision.
+- Accepted for this provisional use only: G.719 and Wwise-codebook rights questions, plus the ATRAC9, G.722.1 and Bink Audio decoder questions under the #232 addendum. These questions remain unresolved; acceptance is limited to the pinned binary for on-demand Wwise reading on Windows x64 and does not cover shipping, re-hosting or porting decoder code.
 - Exact component contents/licenses of third-party FFmpeg and soundfile
   artifacts; build size, platform packaging and runtime support.
 - AAC/WMA encoder patent position and redistribution terms of vendor tools.
 - Broader in-game acceptance of PCM replacement beyond the narrow test above; Wwise Vorbis packet-silencing feasibility.
-- Performance, fidelity and synthetic-fixture behavior; no candidate tool has
-  been installed or run. (The test above used a temporary script, not Hushpatch's
-  Apply.) Further in-game tests need fresh D135 authorization; other execution
-  requires separate authorization for #64.
+- Performance, fidelity and synthetic-fixture behavior for unselected
+  candidates; no candidate other than the PyAV wheel has been installed or
+  run. (The in-game test above used a temporary script, not Hushpatch's Apply.)
+  Further in-game tests need fresh D135 authorization; other execution requires
+  separate authorization for #64.
 
 ## Sources and project decisions
 
