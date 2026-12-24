@@ -22,6 +22,8 @@ A preliminary name search on 2026-11-28 found no conflicts: a Trademarkia search
 
 ## Native-format tools, models and release artifacts
 
+The project's Interplay ACM bitstream decoder, used by the WAVC reader, is derived from [libacm](https://github.com/markokr/libacm) at commit `27a758d5e7bf8f41378f5d4954804170a78c3f64`, copyright (c) 2004-2010 Marko Kreen, under the ISC license. The full copyright and permission text is in the root [NOTICE](../NOTICE). It is project code distributed in both the wheel and source distribution; preserve the copyright and permission notice in copies. This records provenance and obligations, not legal clearance.
+
 vgmstream r2168 (`vgmstream-win64.zip`) is approved provisionally for on-demand Windows x64 download, for Wwise audio reading only, pinned by SHA-256 under D169; not yet implemented, shipped or re-hosted. See the [2026-12-23 amendment](architecture/decisions-amendments-december.md#amendment-2026-12-23-use-the-official-vgmstream-r2168-release-for-wwise-reading-64).
 
 The retained [AST experiment](../.agents/findings/ast-pcm-roundtrip.md) used a GPL-enabled FFmpeg build and vgmstream with third-party components; the [Vorbis experiment](../.agents/findings/vorbis-lossy-roundtrip.md) also documents SoX/Vorbis tools. These were experiments, not production dependencies. Preserve #20's remaining per-binary/third-party review and all other deferred checks. Issue #53's AST reader uses only the standard library and adds no decoder dependency; any later PyAV/FFmpeg selection ([#64](https://github.com/heaje/muteinous/issues/64)) must evaluate the exact proposed distribution configuration.

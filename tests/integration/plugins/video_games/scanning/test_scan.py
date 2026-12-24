@@ -78,6 +78,30 @@ def write_wav(path: Path, *, tag: int = 1, data: bytes = b"\x01\x02") -> bytes:
     return native
 
 
+def write_wavc(path: Path) -> bytes:
+    bits = b"\x00\x00\x00\x00"
+    acm = b"\x97\x28\x03\x01" + struct.pack("<IHHH", 1, 1, 8000, 0x10) + bits
+    native = (
+        struct.pack("<4s4sIIIHHHH", b"WAVC", b"V1.0", 2, len(acm), 28, 1, 16, 8000, 0)
+        + acm
+    )
+    path.write_bytes(native)
+    return native
+
+
+def write_ogg(path: Path, packet: bytes = b"\x01vorbis") -> bytes:
+    native = (
+        b"OggS"
+        + bytes((0, 2))
+        + bytes(12)
+        + bytes(8)
+        + bytes((1, len(packet)))
+        + packet
+    )
+    path.write_bytes(native)
+    return native
+
+
 class FakeReader:
     def __init__(
         self,
@@ -283,6 +307,36 @@ def test_default_scan_includes_wav_candidates_and_is_read_only(tmp_path: Path) -
     assert (root / "stream.bin").read_bytes() == signature_wav
     assert (root / "unsupported.wav").read_bytes() == adpcm
     assert (root / "broken.wav").read_bytes() == broken
+
+
+def test_content_detection_scans_wavc_and_reports_ogg_unsupported(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "selected"
+    root.mkdir()
+    wavc = write_wavc(root / "compressed.wav")
+    ogg_wav = write_ogg(root / "wrong-extension.wav")
+    ogg_file = write_ogg(root / "sound.ogg")
+    opus_wav = write_ogg(root / "wrong-opus-extension.wav", b"OpusHead")
+    opus_file = write_ogg(root / "sound.opus", b"OpusHead")
+    with make_queue() as queue:
+        scanned = result(queue, submit(queue, root))
+
+    assert {segment.id for segment in scanned.segments} == {"wavc:compressed.wav"}
+    assert scanned.audio["wavc:compressed.wav"].native_encoding == "wavc-acm"
+    assert {
+        str(asset): failure.kind for asset, failure in scanned.failures.items()
+    } == {
+        "wrong-extension.wav": ScanFailureKind.UNSUPPORTED,
+        "sound.ogg": ScanFailureKind.UNSUPPORTED,
+        "wrong-opus-extension.wav": ScanFailureKind.UNSUPPORTED,
+        "sound.opus": ScanFailureKind.UNSUPPORTED,
+    }
+    assert (root / "compressed.wav").read_bytes() == wavc
+    assert (root / "wrong-extension.wav").read_bytes() == ogg_wav
+    assert (root / "sound.ogg").read_bytes() == ogg_file
+    assert (root / "wrong-opus-extension.wav").read_bytes() == opus_wav
+    assert (root / "sound.opus").read_bytes() == opus_file
 
 
 def test_identity_is_relative_and_separate_from_content_validity(

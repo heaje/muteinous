@@ -387,3 +387,7 @@ See the [format-code reuse screening](../format-code-reuse.md). It records class
 ## Amendment 2026-12-23: use a ready-made LGPL FFmpeg build (#64)
 
 **Status: Decided by the maintainer on 2026-12-23.** Use a ready-made LGPL FFmpeg build, not a project build. No specific build is selected or adopted. Whether it is bundled or downloaded remains open. This changes no D-number; D167/D168 review of the actual build configuration, licences and obligations, and D171 adoption approval of a specific build, remain required.
+
+## Amendment 2026-12-23: read WAVC/ACM and recognise audio from content in project code (#228)
+
+**Status: Decided by the maintainer.** Project code performs container/content detection and reads WAVC-wrapped Interplay ACM. Audio candidates are classified by content first, with suffix fallback. Ogg Vorbis and Opus are recognized but unsupported. A ready-made LGPL FFmpeg build remains the route for Ogg Vorbis/Opus; no specific build is selected. The ACM decoder is derived from libacm under ISC. This changes no D-number.

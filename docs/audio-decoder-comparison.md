@@ -1,10 +1,10 @@
 # Audio format and codec comparison — Issues #64 and #228
 
-**Status:** Research updated 2026-12-23. A narrow in-game PCM replacement test is recorded below; nothing is implemented and no dependency is adopted. vgmstream r2168 is approved provisionally for on-demand use for Wwise reading; no candidate tool was installed or executed. Hushpatch source was inspected read-only at commit `62c55c4d91fcef3f14a592698acd07e5666fb890`; see the [reuse screening](format-code-reuse.md). Issues [#64](https://github.com/heaje/muteinous/issues/64) and [#228](https://github.com/heaje/muteinous/issues/228) remain open.
+**Status:** Research updated 2026-12-23. A narrow in-game PCM replacement test is recorded below. WAVC/ACM reading and content-first audio detection are implemented in project code; Ogg Vorbis and Opus are recognized but unsupported. No third-party decoder dependency is adopted. vgmstream r2168 is approved provisionally for on-demand use for Wwise reading; no candidate tool was installed or executed. Hushpatch source was inspected read-only at commit `62c55c4d91fcef3f14a592698acd07e5666fb890`; see the [reuse screening](format-code-reuse.md). Issues [#64](https://github.com/heaje/muteinous/issues/64) and [#228](https://github.com/heaje/muteinous/issues/228) remain open.
 
 ## Recommendation and maintainer choices
 
-**Direction — maintainer, 2026-12-23:** read Wwise audio with the official vgmstream r2168 release, downloaded on demand after consent and not put in the installer ([amendment](architecture/decisions-amendments-december.md#amendment-2026-12-23-use-the-official-vgmstream-r2168-release-for-wwise-reading-64)); use a ready-made LGPL FFmpeg build ([amendment](architecture/decisions-amendments-december.md#amendment-2026-12-23-use-a-ready-made-lgpl-ffmpeg-build-64)); general Hushpatch format code may be reused ([amendment](architecture/decisions-amendments-december.md#amendment-2026-12-23-reuse-general-format-code-from-hushpatch-under-apache-20-64)). Writing Wwise audio as PCM with a bank patch remains the intended approach, not an adopted one; the narrow test below does not change that. Nothing is implemented.
+**Direction — maintainer, 2026-12-23:** read Wwise audio with the official vgmstream r2168 release, downloaded on demand after consent and not put in the installer ([amendment](architecture/decisions-amendments-december.md#amendment-2026-12-23-use-the-official-vgmstream-r2168-release-for-wwise-reading-64)); use a ready-made LGPL FFmpeg build ([amendment](architecture/decisions-amendments-december.md#amendment-2026-12-23-use-a-ready-made-lgpl-ffmpeg-build-64)); general Hushpatch format code may be reused ([amendment](architecture/decisions-amendments-december.md#amendment-2026-12-23-reuse-general-format-code-from-hushpatch-under-apache-20-64)). Writing Wwise audio as PCM with a bank patch remains the intended approach, not an adopted one; the narrow test below does not change that. Wwise reading and writing are not implemented.
 
 **Recommendation — Inferred:**
 
@@ -12,7 +12,7 @@
 2. Write censored Wwise lines as PCM `.wem` plus a bank patch, only after the gate below.
 3. Port general format code under the reuse permission.
 4. Use the ready-made LGPL FFmpeg build as a separate executable for Vorbis, Opus, MP3, AAC, FLAC and WMA v1/v2. No build is selected; check that the chosen one includes libvorbis, libopus and libmp3lame and review its contents and licences.
-5. Project code owns containers, PCM and MS/IMA ADPCM WAV read/write, retaining original block size and custom chunks, and ACM/WAVC. Derive the ACM decoder from [libacm](https://github.com/markokr/libacm/tree/libacm_v1.5) (ISC); write a lossless ACM encoder from the format description, never copy the GPL tool.
+5. Project code owns containers, PCM and MS/IMA ADPCM WAV read/write, retaining original block size and custom chunks, and WAVC/ACM reading. The ACM decoder is derived from [libacm](https://github.com/markokr/libacm/tree/libacm_v1.5) (ISC); a lossless ACM encoder from the format description remains a recommendation, not implemented. Never copy the GPL tool.
 6. Add a narrow extra library only when a real requirement shows a gap. Keep project-owned Ogg page validation for strict refusal.
 
 **First gate (partly verified; narrow test only):** on 2026-12-23 the maintainer ran an authorized test on one installed Wwise Vorbis title and heard replacement audio in game. The test covered streamed media only, with a PCM extensible (`0xFFFE`) header and the soundbank plugin id patched to PCM; a temporary script was used, not Hushpatch's Apply. This is evidence only for that tested case, not general native or engine compatibility. An unpatched bank, a plain (non-extensible) header, prefetched or in-bank media, full-length replacements, and other titles were not tested. Hushpatch's Apply still refuses before changing anything, because the role verification its Apply step requires is never recorded (**Verified** by source reading; the refusal was also observed on a real install). Loader/engine compatibility remains open outside the tested case, and D135 requires fresh approval for each further test attempt.
@@ -45,7 +45,7 @@
 - Reads some Unreal pak archives; IoStore uses an external tool.
 - Silences Ogg Vorbis, FSB5 Vorbis and CELT, raw Opus and Bink Audio packets; evidence is decoder/synthetic checks only.
 
-The narrow Wwise PCM replacement test described above was heard working in game; no broader Wwise edit acceptance is established.
+The only Wwise edit heard working in a game is the narrow PCM test above; no broader acceptance is established.
 The only brief in-game “OK” note that may involve packet silencing gives no mechanism, date or commit and most likely refers to raw Opus (**Inferred**).
 
 ## vgmstream r2168 release
@@ -173,7 +173,7 @@ the primary source read.
 
 | Read by | Write by (library and licence) | Container rebuild |
 | --- | --- | --- |
-| **Verified:** FFmpeg n9.1 ACM demuxer/decoder, libacm decoder, vgmstream. [FFmpeg ACM demuxer](https://github.com/FFmpeg/FFmpeg/blob/n9.1/libavformat/acm.c), [libacm](https://github.com/markokr/libacm/tree/libacm_v1.5) | No verified open encoder in FFmpeg. **Verified:** [ipsdoc](https://github.com/BGforgeNet/ipsdoc) says it writes lossless ACM/WAVC, but is GPL-3.0; do not copy it. Project-written encoder is a recommendation, not implemented. | **Verified:** WAVC has a 28-byte wrapper and FFmpeg probes bare ACM magic, so strip/restore wrapper in project code. Wrapper semantics and channel authority need real-file confirmation. |
+| **Verified:** project code reads WAVC-wrapped ACM using a decoder derived from libacm; FFmpeg n9.1 ACM demuxer/decoder and vgmstream also read ACM. [FFmpeg ACM demuxer](https://github.com/FFmpeg/FFmpeg/blob/n9.1/libavformat/acm.c), [libacm](https://github.com/markokr/libacm/tree/libacm_v1.5) | No verified open encoder in FFmpeg. **Verified:** [ipsdoc](https://github.com/BGforgeNet/ipsdoc) says it writes lossless ACM/WAVC, but is GPL-3.0; do not copy it. Project-written encoder is a recommendation, not implemented. | WAVC wrapper and ACM header fields agreed in the installed files checked; broader wrapper semantics and channel authority remain unverified. |
 
 ### AAC
 
@@ -301,17 +301,7 @@ truncated streams consistently; decoder holes/packet errors remain fatal and
 decoded output must equal calculated frames. Chaining/multiplexing refusal is
 an unresolved policy.
 
-**Verified:** WAVC has a 28-byte `WAVC` / `V1.0` wrapper; FFmpeg ACM demuxer
-probes ACM magic, so the wrapper must be stripped before FFmpeg. The
-[community format page](https://wiki.multimedia.cx/index.php?title=Interplay_ACM)
-is not an official specification. libacm v1.5 checks the `V1.0` marker and
-wrapper-size word but ignores wrapper lengths; require decoded sample values
-to equal ACM header count, reject non-divisible count/channel values, and
-derive frames by dividing values by channels. The ACM header and WAVC wrapper
-disagree on which channel count to trust: libacm uses ACM; vgmstream source
-calls WAVC reliable and ACM potentially unreliable. Refuse mismatch pending
-real-file evidence. [libacm source](https://github.com/markokr/libacm/blob/27a758d5e7bf8f41378f5d4954804170a78c3f64/src/decode.c),
-[vgmstream source](https://github.com/vgmstream/vgmstream/blob/r2168/src/meta/acm.c).
+**Verified:** project code reads WAVC-wrapped ACM. The wrapper and ACM header fields agreed in the installed files checked, and the reader refuses disagreement. This is not general evidence about which channel field is authoritative. The [community format page](https://wiki.multimedia.cx/index.php?title=Interplay_ACM) is not an official specification. The ACM bitstream decoder is derived from [libacm source](https://github.com/markokr/libacm/blob/27a758d5e7bf8f41378f5d4954804170a78c3f64/src/decode.c); wrapper semantics and variants beyond the installed files checked remain unverified. The reader was checked with synthetic fixtures and installed-file completeness/plausibility, but not sample by sample against a reference decoder.
 
 **Verified:** Vorbis and Opus are lossy; re-encoding loses quality again, and
 cross-decoder bit-identical PCM is not promised. The reader must validate
@@ -362,8 +352,8 @@ do not infer wheel contents from package metadata.
 
 - The survey is header-only evidence; it does not establish prevalence or
   identify which streams contain speech.
-- Real-file WAVC variants, wrapper-length meaning and authoritative channel
-  field.
+- WAVC variants and wrapper-length meaning beyond the installed files checked;
+  authoritative channel field in cases where the headers disagree.
 - Strict Ogg policy for chaining, multiplexing, initial granule, holes, CRC,
   EOS, trailing bytes, packet errors and source mutation.
 - Packet silencing: precision, neighbour overlap, floor-0 streams, codebook

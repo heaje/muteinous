@@ -172,8 +172,8 @@ def _stat_walk(root: Path) -> dict[str, Any]:
         "regular_files": regular,
         "directories": directories,
         "suffix_claimed_regular_files": suffix_claimed,
-        "head_reads_derived": regular - suffix_claimed,
-        "note": "Derived from stat-only walk; each regular non-suffix candidate is opened once for a head during inventory.",
+        "head_reads_derived": regular,
+        "note": "Content-first inventory opens each ordinary regular file once for a head; suffix claims are fallback classification.",
     }
 
 
