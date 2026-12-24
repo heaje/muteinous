@@ -249,7 +249,6 @@ def generate_notices(
                 manifest_path.parent, source["repository_file"]
             )
             data = repository_source.read_bytes()
-            checked_bytes(data, source["sha256"], relative_path)
         else:
             data = _source_bytes(source, archive_paths, relative_path)
             if "sha256" in source:

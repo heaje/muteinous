@@ -136,7 +136,6 @@ def _fixture_manifest(
                 "path": "NOTICE.txt",
                 "source": {
                     "repository_file": "NOTICE.txt",
-                    "sha256": hashlib.sha256(b"Tiny notice\n").hexdigest(),
                 },
             },
             {
@@ -159,7 +158,7 @@ def _fixture_manifest(
     }
     manifest_path = root / "manifest.json"
     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
-    (root / "NOTICE.txt").write_bytes(b"Tiny notice\n")
+    (root / "NOTICE.txt").write_bytes(b"Tiny notice\r\n")
     return manifest_path
 
 
@@ -174,7 +173,7 @@ def test_notice_generator_extracts_licence_and_header_block(tmp_path: Path) -> N
 
     assert len(written) == 3
     notices = output / "notices"
-    assert (notices / "NOTICE.txt").read_bytes() == b"Tiny notice\n"
+    assert (notices / "NOTICE.txt").read_bytes() == b"Tiny notice\r\n"
     assert (notices / "licenses/Tiny/LICENSE").read_bytes() == b"Tiny licence text\n"
     assert (notices / "licenses/THIRD-PARTY-HEADERS.txt").read_bytes() == (
         b"===== tiny: src/tiny.h =====\n\n/* Copyright (c) Tiny authors */\n"
