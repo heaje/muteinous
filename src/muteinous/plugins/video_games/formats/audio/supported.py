@@ -9,11 +9,11 @@ from muteinous.plugins.video_games.formats.audio.containers import (
     bank_format,
     package_format,
 )
+from muteinous.plugins.video_games.formats.audio.mp3 import MP3_FORMAT
 from muteinous.plugins.video_games.formats.audio.ogg import OGG_FORMAT
 from muteinous.plugins.video_games.formats.audio.wav import WAV_FORMAT
 from muteinous.plugins.video_games.formats.audio.wavc import WAVC_FORMAT
 from muteinous.plugins.video_games.formats.audio.wem import wem_format
-
 
 def audio_formats(
     decoder: Callable[[], VgmstreamDecoder] | None = None,
@@ -28,6 +28,7 @@ def audio_formats(
         WAV_FORMAT,
         WAVC_FORMAT,
         OGG_FORMAT,
+        MP3_FORMAT,
     )
 
 

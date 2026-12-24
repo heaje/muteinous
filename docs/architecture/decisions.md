@@ -28,7 +28,7 @@ The [2026-12-23 ONNX Runtime telemetry amendment](decisions-amendments-december.
 
 The [2026-12-23 format-code reuse amendment](decisions-amendments-december.md#amendment-2026-12-23-reuse-general-format-code-from-hushpatch-under-apache-20-64) grants permission only and does not adopt a dependency or change a D-number.
 
-The [2026-12-23 vgmstream r2168 amendment](decisions-amendments-december.md#amendment-2026-12-23-use-the-official-vgmstream-r2168-release-for-wwise-reading-64) provisionally approves one binary for on-demand Wwise reading only; the [#232 addendum](decisions-amendments-december.md#addendum-2026-12-23-confirm-vgmstream-r2168-decoder-rights-scope-232) extends its accepted rights questions to the named decoders without resolving them.
+The [2026-12-23 vgmstream r2168 amendment](decisions-amendments-december.md#amendment-2026-12-23-use-the-official-vgmstream-r2168-release-for-wwise-reading-64), as widened by the [2026-12-24 amendment](decisions-amendments-december.md#amendment-2026-12-24-extend-vgmstream-r2168-decoder-approval-236), provisionally approves the pinned binary on demand for Wwise reading and, more widely, formats PyAV cannot read; accepted rights questions remain unresolved.
 
 #### [Addendum 2026-12-23: confirm vgmstream r2168 decoder-rights scope (#232)](decisions-amendments-december.md#addendum-2026-12-23-confirm-vgmstream-r2168-decoder-rights-scope-232)
 
@@ -1250,3 +1250,5 @@ Related amendments: [2026-12-11 word-catalog amendment](decisions-amendments-dec
 #### [Amendment 2026-12-23: use a ready-made LGPL FFmpeg build (#64)](decisions-amendments-december.md#amendment-2026-12-23-use-a-ready-made-lgpl-ffmpeg-build-64)
 
 #### [Amendment 2026-12-24: accept residual licensing risk of the bundled PyAV wheel (#140)](decisions-amendments-december.md#amendment-2026-12-24-accept-residual-licensing-risk-of-the-bundled-pyav-wheel-140)
+
+#### [Amendment 2026-12-24: extend vgmstream r2168 decoder approval (#236)](decisions-amendments-december.md#amendment-2026-12-24-extend-vgmstream-r2168-decoder-approval-236)
