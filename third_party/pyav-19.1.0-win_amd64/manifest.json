@@ -406,6 +406,14 @@
       "notice_files": []
     },
     {
+      "name": "mingw-w64 C runtime",
+      "version": "14.0.0.r598.ge3d18511f-1",
+      "license": "BSD-style; includes additional notices",
+      "license_file": "licenses/mingw-w64-crt/COPYING.MinGW-w64-runtime.txt",
+      "gpl_lgpl": "neither",
+      "notice_files": []
+    },
+    {
       "name": "libgcc_s_seh-1.dll",
       "version": "16.2.0-7",
       "license": "GPL-3.0-or-later WITH GCC Runtime Library Exception",
@@ -413,8 +421,7 @@
       "gpl_lgpl": "GPL",
       "notice_files": [
         "licenses/mingw-gcc-runtime/COPYING3",
-        "licenses/mingw-gcc-runtime/COPYING3.LIB",
-        "licenses/mingw-gcc-runtime/COPYING.MinGW-w64-runtime.txt"
+        "licenses/mingw-gcc-runtime/COPYING3.LIB"
       ]
     },
     {
@@ -425,8 +432,7 @@
       "gpl_lgpl": "GPL",
       "notice_files": [
         "licenses/mingw-gcc-runtime/COPYING3",
-        "licenses/mingw-gcc-runtime/COPYING3.LIB",
-        "licenses/mingw-gcc-runtime/COPYING.MinGW-w64-runtime.txt"
+        "licenses/mingw-gcc-runtime/COPYING3.LIB"
       ]
     },
     {

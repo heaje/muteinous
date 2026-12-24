@@ -88,13 +88,22 @@ def test_manifest_tracks_compiled_vendored_notices_and_mingw_license_labels() ->
         "licenses/mingw-winpthreads/COPYING"
         in components["libwinpthread-1.dll"]["notice_files"]
     )
-    assert (
-        "licenses/mingw-gcc-runtime/COPYING.MinGW-w64-runtime.txt"
-        in components["libgcc_s_seh-1.dll"]["notice_files"]
+    runtime = components["mingw-w64 C runtime"]
+    winpthreads_source = next(
+        archive
+        for archive in manifest["source_archives"]
+        if archive["name"] == "mingw-winpthreads"
     )
-    assert (
-        "licenses/mingw-gcc-runtime/COPYING.MinGW-w64-runtime.txt"
-        in components["libstdc++-6.dll"]["notice_files"]
+    assert runtime["version"] == "14.0.0.r598.ge3d18511f-1"
+    assert runtime["version"] == winpthreads_source["version"]
+    assert runtime["license"] == "BSD-style; includes additional notices"
+    assert runtime["license_file"] == (
+        "licenses/mingw-w64-crt/COPYING.MinGW-w64-runtime.txt"
+    )
+    assert all(
+        "licenses/mingw-w64-crt/COPYING.MinGW-w64-runtime.txt"
+        not in components[dll]["notice_files"]
+        for dll in ("libgcc_s_seh-1.dll", "libstdc++-6.dll")
     )
 
 
