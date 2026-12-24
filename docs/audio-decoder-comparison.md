@@ -1,10 +1,10 @@
 # Audio format and codec comparison — Issues #64 and #228
 
-**Status:** Research updated 2026-12-23. vgmstream r2168 is approved provisionally for on-demand use for Wwise reading; nothing is implemented and no other dependency is adopted. No candidate was installed or executed. Hushpatch source was inspected read-only at commit `62c55c4d91fcef3f14a592698acd07e5666fb890`; see the [reuse screening](format-code-reuse.md). Issues [#64](https://github.com/heaje/muteinous/issues/64) and [#228](https://github.com/heaje/muteinous/issues/228) remain open.
+**Status:** Research updated 2026-12-23. A narrow in-game PCM replacement test is recorded below; nothing is implemented and no dependency is adopted. vgmstream r2168 is approved provisionally for on-demand use for Wwise reading; no candidate tool was installed or executed. Hushpatch source was inspected read-only at commit `62c55c4d91fcef3f14a592698acd07e5666fb890`; see the [reuse screening](format-code-reuse.md). Issues [#64](https://github.com/heaje/muteinous/issues/64) and [#228](https://github.com/heaje/muteinous/issues/228) remain open.
 
 ## Recommendation and maintainer choices
 
-**Direction — maintainer, 2026-12-23:** read Wwise audio with the official vgmstream r2168 release, downloaded on demand after consent and not put in the installer ([amendment](architecture/decisions-amendments-december.md#amendment-2026-12-23-use-the-official-vgmstream-r2168-release-for-wwise-reading-64)); use a ready-made LGPL FFmpeg build ([amendment](architecture/decisions-amendments-december.md#amendment-2026-12-23-use-a-ready-made-lgpl-ffmpeg-build-64)); general Hushpatch format code may be reused ([amendment](architecture/decisions-amendments-december.md#amendment-2026-12-23-reuse-general-format-code-from-hushpatch-under-apache-20-64)). Writing Wwise audio as PCM with a bank patch is the intended approach, not an adopted one. Nothing is implemented.
+**Direction — maintainer, 2026-12-23:** read Wwise audio with the official vgmstream r2168 release, downloaded on demand after consent and not put in the installer ([amendment](architecture/decisions-amendments-december.md#amendment-2026-12-23-use-the-official-vgmstream-r2168-release-for-wwise-reading-64)); use a ready-made LGPL FFmpeg build ([amendment](architecture/decisions-amendments-december.md#amendment-2026-12-23-use-a-ready-made-lgpl-ffmpeg-build-64)); general Hushpatch format code may be reused ([amendment](architecture/decisions-amendments-december.md#amendment-2026-12-23-reuse-general-format-code-from-hushpatch-under-apache-20-64)). Writing Wwise audio as PCM with a bank patch remains the intended approach, not an adopted one; the narrow test below does not change that. Nothing is implemented.
 
 **Recommendation — Inferred:**
 
@@ -15,7 +15,7 @@
 5. Project code owns containers, PCM and MS/IMA ADPCM WAV read/write, retaining original block size and custom chunks, and ACM/WAVC. Derive the ACM decoder from [libacm](https://github.com/markokr/libacm/tree/libacm_v1.5) (ISC); write a lossless ACM encoder from the format description, never copy the GPL tool.
 6. Add a narrow extra library only when a real requirement shows a gap. Keep project-owned Ogg page validation for strict refusal.
 
-**First gate (Unverified):** an authorized, reversible D135 in-game listening test of one PCM replacement, approved per attempt. Nothing relies on PCM substitution before it passes; D05 as amended 2026-11-25 requires native and engine compatibility. The test is unperformed and no route to it is established: Hushpatch currently refuses Apply before changing anything, because the role verification its Apply step requires is never recorded (**Verified** by source reading; the refusal was also observed on a real install).
+**First gate (partly verified; narrow test only):** on 2026-12-23 the maintainer ran an authorized test on one installed Wwise Vorbis title and heard replacement audio in game. The test covered streamed media only, with a PCM extensible (`0xFFFE`) header and the soundbank plugin id patched to PCM; a temporary script was used, not Hushpatch's Apply. This is evidence only for that tested case, not general native or engine compatibility. An unpatched bank, a plain (non-extensible) header, prefetched or in-bank media, full-length replacements, and other titles were not tested. Hushpatch's Apply still refuses before changing anything, because the role verification its Apply step requires is never recorded (**Verified** by source reading; the refusal was also observed on a real install). Loader/engine compatibility remains open outside the tested case, and D135 requires fresh approval for each further test attempt.
 
 **Limits on that direction:**
 
@@ -24,13 +24,13 @@
 3. **Same-codec silence:** silence is D179's default, and packet silencing keeps the codec, matching D05's preference to avoid extra loss. Vorbis packets can produce zero output when the floor “nonzero” bit is 0 (**Verified**; [floor 1](https://github.com/xiph/vorbis/blob/v1.3.7/doc/07-floor1.tex), [codec](https://github.com/xiph/vorbis/blob/v1.3.7/doc/04-codec.tex)). Limits: block precision and neighbour overlap; floor-0 streams differ; silence only, not a beep. Wwise needs separate work.
 4. **Encoders:** Wwise Vorbis and Opus candidates exist but are new and untested, so “only Audiokinetic can encode” is not established. See the tooling table.
 
-**Write policy — Inferred:** write the same codec only where an encoder with clear rights exists; otherwise refuse. A per-engine substitute such as PCM for middleware Vorbis is allowed only after loader acceptance is verified. Encrypted banks, streams and packages remain unsupported; do not circumvent encryption.
+**Write policy — Inferred:** write the same codec only where an encoder with clear rights exists; otherwise refuse. A per-engine substitute such as PCM for middleware Vorbis remains a possible approach, not generally verified by the narrow test above, and requires applicable native and engine compatibility. Encrypted banks, streams and packages remain unsupported; do not circumvent encryption.
 
-**Suggested order — Inferred:** port the Wwise reader and bank-patch code; arrange a test route and run the listening test; if it passes, write the bank media writer; then Wwise Vorbis packet silencing, FSB5 parsing and silencing, the larger security-sensitive Unreal archive reader, and the remaining container parsers with their attribution notices.
+**Suggested order — Inferred:** port the Wwise reader and bank-patch code; write the still-missing bank media writer; then Wwise Vorbis packet silencing, FSB5 parsing and silencing, the larger security-sensitive Unreal archive reader, and the remaining container parsers with their attribution notices. The narrow in-game PCM test is recorded above; broader acceptance remains unverified.
 
 **The maintainer must still choose:**
 
-- How to run the in-game test, and authorize each attempt.
+- Whether and how to run further in-game tests; authorize each attempt under D135.
 - Whether to try Wwise Vorbis packet silencing.
 - Which FFmpeg build, and bundled or downloaded; delivery for any other tool.
 - Which formats must be writable first.
@@ -45,7 +45,7 @@
 - Reads some Unreal pak archives; IoStore uses an external tool.
 - Silences Ogg Vorbis, FSB5 Vorbis and CELT, raw Opus and Bink Audio packets; evidence is decoder/synthetic checks only.
 
-No Wwise edit has been heard working in a game.
+The narrow Wwise PCM replacement test described above was heard working in game; no broader Wwise edit acceptance is established.
 The only brief in-game “OK” note that may involve packet silencing gives no mechanism, date or commit and most likely refers to raw Opus (**Inferred**).
 
 ## vgmstream r2168 release
@@ -221,7 +221,7 @@ the primary source read.
 
 | Read by | Write by (library and licence) | Container rebuild |
 | --- | --- | --- |
-| **Verified:** vgmstream reads WEM/BNK and custom Vorbis/Opus/ADPCM variants; FFmpeg covers standard codecs. `.pck` support is **Unverified**. [vgmstream formats](https://github.com/vgmstream/vgmstream/blob/r2168/doc/FORMATS.md) | Open Wwise Vorbis and Opus encoder candidates exist but neither is tested. Wwise Authoring terms and conversion rights for third-party games are **Unverified**. | Adapter owns WEM/BNK/package and custom codebook/seek data. PCM substitution plus HIRC patch exists in prior-project code, but in-game playback is **Unverified** and a bank media writer is new work. |
+| **Verified:** vgmstream reads WEM/BNK and custom Vorbis/Opus/ADPCM variants; FFmpeg covers standard codecs. `.pck` support is **Unverified**. [vgmstream formats](https://github.com/vgmstream/vgmstream/blob/r2168/doc/FORMATS.md) | Open Wwise Vorbis and Opus encoder candidates exist but neither is tested. Wwise Authoring terms and conversion rights for third-party games are **Unverified**. | Adapter owns WEM/BNK/package and custom codebook/seek data. PCM substitution plus HIRC patch exists in prior-project code; the narrow in-game result is described above. A bank media writer is new work, and broader loader/engine compatibility remains open. |
 
 ### CRI HCA / ADX
 
@@ -373,10 +373,11 @@ do not infer wheel contents from package metadata.
 - Exact component contents/licenses of third-party FFmpeg and soundfile
   artifacts; build size, platform packaging and runtime support.
 - AAC/WMA encoder patent position and redistribution terms of vendor tools.
-- In-game acceptance of PCM replacement; Wwise Vorbis packet-silencing feasibility.
-- Performance, fidelity and synthetic-fixture behavior; no candidate has been
-  installed or run. The PCM test needs explicit D135 authorization; other
-  execution requires separate authorization for #64.
+- Broader in-game acceptance of PCM replacement beyond the narrow test above; Wwise Vorbis packet-silencing feasibility.
+- Performance, fidelity and synthetic-fixture behavior; no candidate tool has
+  been installed or run. (The test above used a temporary script, not Hushpatch's
+  Apply.) Further in-game tests need fresh D135 authorization; other execution
+  requires separate authorization for #64.
 
 ## Sources and project decisions
 
