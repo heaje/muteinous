@@ -44,3 +44,4 @@ class AudioFormat:
     head_size: int
     matches_head: Callable[[bytes], bool]
     open: OpenAudio
+    decoder: str | None = None

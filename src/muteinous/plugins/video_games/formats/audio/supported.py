@@ -1,15 +1,22 @@
 """Explicit built-in list (no dynamic registration); earlier formats win."""
 
+from collections.abc import Callable
+
+from muteinous.infrastructure.tools.vgmstream import VgmstreamDecoder
 from muteinous.plugins.video_games.formats.audio.ast import AST_FORMAT
 from muteinous.plugins.video_games.formats.audio.base import AudioFormat
 from muteinous.plugins.video_games.formats.audio.ogg import OGG_FORMAT
 from muteinous.plugins.video_games.formats.audio.wav import WAV_FORMAT
 from muteinous.plugins.video_games.formats.audio.wavc import WAVC_FORMAT
+from muteinous.plugins.video_games.formats.audio.wem import wem_format
 
-# Earlier formats win when more than one format recognizes a candidate.
-AUDIO_FORMATS: tuple[AudioFormat, ...] = (
-    AST_FORMAT,
-    WAV_FORMAT,
-    WAVC_FORMAT,
-    OGG_FORMAT,
-)
+
+def audio_formats(
+    decoder: Callable[[], VgmstreamDecoder] | None = None,
+) -> tuple[AudioFormat, ...]:
+    """Build the supported format list with an optional Wwise decoder."""
+    # Earlier formats win when more than one format recognizes a candidate.
+    return (AST_FORMAT, wem_format(decoder), WAV_FORMAT, WAVC_FORMAT, OGG_FORMAT)
+
+
+AUDIO_FORMATS: tuple[AudioFormat, ...] = audio_formats()

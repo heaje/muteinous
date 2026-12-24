@@ -60,8 +60,12 @@ class InstallationPersistence:
         self.persistence = ScanPersistence(
             store, provider, source_id, self.namespace.content_id
         )
+        configuration = {"schema": 1, "formats": [fmt.id for fmt in self.formats]}
+        decoders = [fmt.decoder for fmt in self.formats if fmt.decoder is not None]
+        if decoders:
+            configuration["decoders"] = decoders
         self.configuration = json.dumps(
-            {"schema": 1, "formats": [fmt.id for fmt in self.formats]},
+            configuration,
             sort_keys=True,
             separators=(",", ":"),
         )

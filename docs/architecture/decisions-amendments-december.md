@@ -384,6 +384,8 @@ See the [format-code reuse screening](../format-code-reuse.md). It records class
 
 **Not covered or unchanged:** Nothing is implemented. D169 consent, verification and the D170 wrapper apply to implementation. No other dependency is approved, and there is no shipping or re-hosting, PCM writing, or change to D-number text; the in-game gate stands. The same build contains G.722.1, ATRAC9 and Bink Audio decoders whose source headers describe reverse-engineering or decompilation; they were not named in the original decision. The later [#232 addendum](#addendum-2026-12-23-confirm-vgmstream-r2168-decoder-rights-scope-232) extends the rights-question acceptance to those decoders, without changing the other limits.
 
+**Implementation note (2026-12-24):** Loose WEM reading is implemented; see [Wwise reading](../wwise-reading.md).
+
 ## Addendum 2026-12-23: confirm vgmstream r2168 decoder-rights scope (#232)
 
 **Maintainer answer, 2026-12-23:** Asked whether acceptance of the G.719 and Wwise-codebook rights questions for pinned vgmstream r2168 also covers its ATRAC9, G.722.1 and Bink Audio decoders, the maintainer answered: “Yes, it does”.
