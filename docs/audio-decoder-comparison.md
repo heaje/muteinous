@@ -1,6 +1,6 @@
 # Audio format and codec comparison — Issues #64 and #228
 
-**Status:** Research updated 2026-12-23. vgmstream r2168 is approved provisionally for on-demand use; nothing is implemented and no other dependency is adopted. No candidate was installed or executed. Hushpatch source was inspected read-only at commit `62c55c4d91fcef3f14a592698acd07e5666fb890`; see the [reuse screening](format-code-reuse.md). Issues [#64](https://github.com/heaje/muteinous/issues/64) and [#228](https://github.com/heaje/muteinous/issues/228) remain open.
+**Status:** Research updated 2026-12-23. vgmstream r2168 is approved provisionally for on-demand use for Wwise reading; nothing is implemented and no other dependency is adopted. No candidate was installed or executed. Hushpatch source was inspected read-only at commit `62c55c4d91fcef3f14a592698acd07e5666fb890`; see the [reuse screening](format-code-reuse.md). Issues [#64](https://github.com/heaje/muteinous/issues/64) and [#228](https://github.com/heaje/muteinous/issues/228) remain open.
 
 ## Recommendation and maintainer choices
 
@@ -50,7 +50,7 @@ The only brief in-game “OK” note that may involve packet silencing gives no 
 
 ## vgmstream r2168 release
 
-The [r2168 release](https://github.com/vgmstream/vgmstream/releases/tag/r2168) was latest on 2026-12-23. Its Windows x64 zip is approved provisionally for on-demand use only. The release is not immutable; verify the published digest before extraction.
+The [r2168 release](https://github.com/vgmstream/vgmstream/releases/tag/r2168) was latest on 2026-12-23. Its Windows x64 zip is approved provisionally for on-demand use for Wwise reading only. The release is not immutable; verify the published digest before extraction.
 
 | Zip entries | Notes |
 | --- | --- |
@@ -335,7 +335,8 @@ and [patch](https://github.com/PyAV-Org/pyav-ffmpeg/blob/9.1-2/patches/ffmpeg.pa
 **Verified:** D167 requires Apache-2.0 for project software and permits
 commercial use/proprietary derivatives; D168 prefers permissive direct
 dependencies and requires review of actual use, transitive/native components,
-build configuration, acquisition and distribution. No candidate is approved.
+build configuration, acquisition and distribution. Apart from the provisional
+vgmstream r2168 use for Wwise reading, no candidate is approved.
 [D167/D168](architecture/decisions-governance.md#d167--license-muteinous-under-apache-20).
 
 **Verified:** FFmpeg's default is LGPL-2.1+; GPL and nonfree configuration
