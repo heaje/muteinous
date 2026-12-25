@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import time
 from collections.abc import Callable, Mapping, Sequence
+from contextlib import ExitStack
 from pathlib import Path
 from typing import BinaryIO, cast
 
@@ -34,6 +35,7 @@ from muteinous.plugins.video_games.formats.audio.containers import (
     VerifiedBlockMismatch,
     VerifiedSlice,
     fingerprint_container,
+    verified_sound_view,
 )
 from muteinous.plugins.video_games.formats.audio.supported import AUDIO_FORMATS
 from muteinous.plugins.video_games.formats.errors import (
@@ -44,6 +46,10 @@ from muteinous.plugins.video_games.formats.errors import (
     UnsupportedFormat,
 )
 from muteinous.plugins.video_games.scanning.inventory import enumerate_candidates
+from muteinous.plugins.video_games.scanning.volumes import (
+    open_volume_asset,
+    volume_provider,
+)
 
 SCAN_BACKEND = "installation-scan"
 
@@ -272,6 +278,10 @@ def submit_scan(
                     container_segments: list[Segment] = []
                     container_audio: dict[str, AudioMetadata] = {}
                     container_failures: dict[SourceAssetId, ScanFailure] = {}
+                    container_dependencies: dict[str, frozenset[SourceAssetId]] = {}
+                    container_chunk_fingerprints: dict[
+                        SourceAssetId, SourceFingerprint
+                    ] = {}
                     with open_stable_source(path) as (stream, size):
                         evidence = fingerprint_container(
                             stream,
@@ -281,36 +291,87 @@ def submit_scan(
                         )
                         fingerprint = evidence.fingerprint
                         previous_sound_failures = asset in previous_container_failures
-                        if (
+                        reuse_container = (
                             previous is not None
                             and fingerprint == previous.fingerprints.get(asset)
                             and not previous_sound_failures
+                        )
+                        old_segments = (
+                            previous_container_segments.get(asset, ())
+                            if previous is not None
+                            else ()
+                        )
+                        if (
+                            reuse_container
+                            and previous is not None
+                            and fmt.volume_name is not None
                         ):
-                            for old_segment in previous_container_segments.get(
-                                asset, ()
-                            ):
-                                if previous.dependencies.get(
+                            old_chunks = {
+                                dependency
+                                for old_segment in old_segments
+                                for dependency in previous.dependencies.get(
+                                    old_segment.id, ()
+                                )
+                                if dependency != asset
+                            }
+                            for chunk in old_chunks:
+                                try:
+                                    with open_volume_asset(root, Path(str(chunk))) as (
+                                        chunk_stream,
+                                        chunk_size,
+                                    ):
+                                        chunk_fingerprint = fingerprint_container(
+                                            chunk_stream,
+                                            chunk_size,
+                                            cancelled=lambda: context.cancelled,
+                                            progress=report_hash,
+                                        ).fingerprint
+                                except UnstableSourceError:
+                                    raise
+                                except OSError:
+                                    reuse_container = False
+                                    break
+                                if chunk_fingerprint != previous.fingerprints.get(
+                                    chunk
+                                ):
+                                    reuse_container = False
+                                    break
+                        if reuse_container and previous is not None:
+                            for old_segment in old_segments:
+                                old_dependencies = previous.dependencies.get(
+                                    old_segment.id, frozenset()
+                                )
+                                container_segments.append(old_segment)
+                                container_audio[old_segment.id] = previous.audio[
                                     old_segment.id
-                                ) == frozenset({asset}):
-                                    container_segments.append(old_segment)
-                                    container_audio[old_segment.id] = previous.audio[
-                                        old_segment.id
-                                    ]
+                                ]
+                                container_dependencies[old_segment.id] = (
+                                    old_dependencies
+                                )
+                                for chunk in old_dependencies - {asset}:
+                                    container_chunk_fingerprints[chunk] = (
+                                        previous.fingerprints[chunk]
+                                    )
                         else:
-                            listing = fmt.sounds(
+                            listing_args = (
                                 cast(
                                     BinaryIO,
                                     VerifiedSlice(
-                                        stream,
-                                        0,
-                                        size,
-                                        evidence.block_digests,
-                                        size,
+                                        stream, 0, size, evidence.block_digests, size
                                     ),
                                 ),
                                 size,
-                                cancelled=lambda: context.cancelled,
                             )
+                            if fmt.volume_name is not None:
+                                listing = fmt.sounds(
+                                    *listing_args,
+                                    cancelled=lambda: context.cancelled,
+                                    volumes=volume_provider(root, relative, fmt),
+                                )
+                            else:
+                                listing = fmt.sounds(
+                                    *listing_args, cancelled=lambda: context.cancelled
+                                )
                             for problem in listing.problems:
                                 failure_key = SourceAssetId(f"{asset}::{problem.key}")
                                 if isinstance(problem.error, UnsupportedFormat):
@@ -321,77 +382,142 @@ def submit_scan(
                                     container_failures[failure_key] = ScanFailure(
                                         ScanFailureKind.MALFORMED, str(problem.error)
                                     )
+                            groups: dict[int | None, list[Sound]] = {}
                             for sound in listing.sounds:
-                                if context.cancelled:
-                                    raise ScanCancelled("Scan cancelled")
-                                report(size)
-                                sound_key = f"{asset}::{sound.key}"
-                                if fmt.stage is not None:
-                                    bank_segments, bank_audio, bank_failures = (
-                                        _scan_staged_bank(
-                                            fmt,
-                                            stream,
-                                            sound,
-                                            asset,
-                                            lambda: context.cancelled,
-                                            lambda: report(size),
-                                            evidence.block_digests,
-                                            size,
+                                volume_ids = {
+                                    extent.volume
+                                    for extent in sound.extents
+                                    if extent.volume is not None
+                                }
+                                groups.setdefault(
+                                    next(iter(volume_ids), None), []
+                                ).append(sound)
+                            for volume_id, grouped_sounds in groups.items():
+                                with ExitStack() as stack:
+                                    chunk_asset: SourceAssetId | None = None
+                                    chunk_evidence = None
+                                    volume_data = None
+                                    if volume_id is not None:
+                                        try:
+                                            assert fmt.volume_name is not None
+                                            chunk_relative = relative.with_name(
+                                                fmt.volume_name(
+                                                    relative.name, volume_id
+                                                )
+                                            )
+                                            chunk_asset = SourceAssetId(
+                                                chunk_relative.as_posix()
+                                            )
+                                            chunk_stream, chunk_size = (
+                                                stack.enter_context(
+                                                    volume_provider(
+                                                        root, relative, fmt
+                                                    )(volume_id)
+                                                )
+                                            )
+                                        except UnstableSourceError:
+                                            raise
+                                        except (OSError, MalformedFormat) as error:
+                                            for sound in grouped_sounds:
+                                                container_failures[
+                                                    SourceAssetId(
+                                                        f"{asset}::{sound.key}"
+                                                    )
+                                                ] = ScanFailure(
+                                                    ScanFailureKind.MALFORMED
+                                                    if isinstance(
+                                                        error, MalformedFormat
+                                                    )
+                                                    else ScanFailureKind.INACCESSIBLE,
+                                                    str(error),
+                                                )
+                                            continue
+                                        chunk_evidence = fingerprint_container(
+                                            chunk_stream,
+                                            chunk_size,
+                                            cancelled=lambda: context.cancelled,
+                                            progress=report_hash,
                                         )
-                                    )
-                                    container_segments.extend(bank_segments)
-                                    container_audio.update(bank_audio)
-                                    container_failures.update(bank_failures)
-                                    continue
-                                try:
-                                    sound_view = cast(
-                                        BinaryIO,
-                                        VerifiedSlice(
-                                            stream,
-                                            sound.offset,
-                                            sound.size,
-                                            evidence.block_digests,
-                                            size,
-                                        ),
-                                    )
-                                    with fmt.read_sound(
-                                        sound_view,
-                                        sound,
-                                        cancelled=lambda: context.cancelled,
-                                    ) as reader:
-                                        for _ in reader.blocks():
-                                            pass
-                                except IncompleteMedia:
-                                    if sound.prefetch:
-                                        continue
-                                    container_failures[SourceAssetId(sound_key)] = (
-                                        ScanFailure(
-                                            ScanFailureKind.MALFORMED,
-                                            "Incomplete Wwise media",
+                                        volume_data = (
+                                            chunk_stream,
+                                            chunk_size,
+                                            chunk_evidence.block_digests,
                                         )
-                                    )
-                                    continue
-                                except DecoderUnavailable:
-                                    raise
-                                except UnsupportedFormat as error:
-                                    container_failures[SourceAssetId(sound_key)] = (
-                                        ScanFailure(
-                                            ScanFailureKind.UNSUPPORTED, str(error)
-                                        )
-                                    )
-                                    continue
-                                except MalformedFormat as error:
-                                    container_failures[SourceAssetId(sound_key)] = (
-                                        ScanFailure(
-                                            ScanFailureKind.MALFORMED, str(error)
-                                        )
-                                    )
-                                    continue
-                                segment = Segment(f"{fmt.id}:{asset}::{sound.key}")
-                                container_segments.append(segment)
-                                container_audio[segment.id] = AudioMetadata(
-                                    reader.native_encoding, reader.info, reader.loop
-                                )
+                                    for sound in grouped_sounds:
+                                        report(size)
+                                        sound_key = f"{asset}::{sound.key}"
+                                        if fmt.stage is not None:
+                                            bank_segments, bank_audio, bank_failures = (
+                                                _scan_staged_bank(
+                                                    fmt,
+                                                    stream,
+                                                    sound,
+                                                    asset,
+                                                    lambda: context.cancelled,
+                                                    lambda: report(size),
+                                                    evidence.block_digests,
+                                                    size,
+                                                )
+                                            )
+                                            container_segments.extend(bank_segments)
+                                            container_audio.update(bank_audio)
+                                            container_failures.update(bank_failures)
+                                            continue
+                                        try:
+                                            sound_view = verified_sound_view(
+                                                stream,
+                                                size,
+                                                sound,
+                                                evidence.block_digests,
+                                                volume=volume_data,
+                                            )
+                                            with fmt.read_sound(
+                                                sound_view,
+                                                sound,
+                                                cancelled=lambda: context.cancelled,
+                                            ) as reader:
+                                                for _ in reader.blocks():
+                                                    pass
+                                            segment = Segment(
+                                                f"{fmt.id}:{asset}::{sound.key}"
+                                            )
+                                            container_segments.append(segment)
+                                            container_audio[segment.id] = AudioMetadata(
+                                                reader.native_encoding,
+                                                reader.info,
+                                                reader.loop,
+                                            )
+                                            if chunk_asset is not None:
+                                                container_dependencies[segment.id] = (
+                                                    frozenset({asset, chunk_asset})
+                                                )
+                                                assert chunk_evidence is not None
+                                                container_chunk_fingerprints[
+                                                    chunk_asset
+                                                ] = chunk_evidence.fingerprint
+                                        except IncompleteMedia:
+                                            if not sound.prefetch:
+                                                container_failures[
+                                                    SourceAssetId(sound_key)
+                                                ] = ScanFailure(
+                                                    ScanFailureKind.MALFORMED,
+                                                    "Incomplete Wwise media",
+                                                )
+                                        except DecoderUnavailable:
+                                            raise
+                                        except UnsupportedFormat as error:
+                                            container_failures[
+                                                SourceAssetId(sound_key)
+                                            ] = ScanFailure(
+                                                ScanFailureKind.UNSUPPORTED, str(error)
+                                            )
+                                        except MalformedFormat as error:
+                                            container_failures[
+                                                SourceAssetId(sound_key)
+                                            ] = ScanFailure(
+                                                ScanFailureKind.MALFORMED,
+                                                str(error),
+                                            )
                     try:
                         source_path(root, relative)
                     except OSError as error:
@@ -403,10 +529,26 @@ def submit_scan(
                         audio[container_segment.id] = container_audio[
                             container_segment.id
                         ]
-                        dependencies[container_segment.id] = frozenset({asset})
+                        dependencies[container_segment.id] = container_dependencies.get(
+                            container_segment.id,
+                            frozenset({asset}),
+                        )
                     failures.update(container_failures)
                     if container_segments:
                         fingerprints[asset] = fingerprint
+                        used_chunks = {
+                            dependency
+                            for segment_id, segment_dependencies in container_dependencies.items()
+                            if segment_id in container_audio
+                            for dependency in segment_dependencies
+                            if dependency != asset
+                        }
+                        fingerprints.update(
+                            {
+                                chunk: container_chunk_fingerprints[chunk]
+                                for chunk in used_chunks
+                            }
+                        )
                     report(size, done=True)
                     continue
                 if (

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import BinaryIO
+from typing import BinaryIO, cast
 
 from blake3 import blake3
 
@@ -36,6 +36,46 @@ CONTAINER_BLOCK_SIZE = 64 * 1024
 class ContainerEvidence:
     fingerprint: SourceFingerprint
     block_digests: tuple[bytes, ...]
+
+
+def verified_sound_view(
+    source: BinaryIO,
+    source_size: int,
+    sound: Sound,
+    source_digests: tuple[bytes, ...],
+    *,
+    volume: tuple[BinaryIO, int, tuple[bytes, ...]] | None = None,
+) -> BinaryIO:
+    """Build a verified view over a container sound or its declared extents."""
+    if not sound.extents:
+        if sound.offset + sound.size > source_size:
+            raise MalformedFormat("Sound exceeds source size")
+        return cast(
+            BinaryIO,
+            VerifiedSlice(
+                source, sound.offset, sound.size, source_digests, source_size
+            ),
+        )
+    slices: list[VerifiedSlice] = []
+    for extent in sound.extents:
+        if extent.volume is None:
+            extent_source, extent_size, digests = (
+                source,
+                source_size,
+                source_digests,
+            )
+        else:
+            if volume is None:
+                raise MalformedFormat("Sound volume evidence is missing")
+            extent_source, extent_size, digests = volume
+        if extent.offset + extent.size > extent_size:
+            raise MalformedFormat("Sound extent exceeds source size")
+        slices.append(
+            VerifiedSlice(
+                extent_source, extent.offset, extent.size, digests, extent_size
+            )
+        )
+    return ConcatenatedVerifiedSlice(tuple(slices))  # type: ignore[return-value]
 
 
 def fingerprint_container(
@@ -241,3 +281,54 @@ class VerifiedSlice:
 
 class VerifiedBlockMismatch(RuntimeError):
     """A source block differs from verified evidence during scan or speech."""
+
+
+class ConcatenatedVerifiedSlice:
+    """A seekable concatenation of independently verified file extents."""
+
+    def __init__(self, slices: tuple[VerifiedSlice, ...]) -> None:
+        self.slices = slices
+        self.size = sum(item.size for item in slices)
+        self.position = 0
+
+    def tell(self) -> int:
+        return self.position
+
+    def seek(self, offset: int, whence: int = 0) -> int:
+        target = (
+            offset
+            if whence == 0
+            else self.position + offset
+            if whence == 1
+            else self.size + offset
+        )
+        if target < 0:
+            raise ValueError("negative seek")
+        self.position = target
+        return target
+
+    def read(self, count: int = -1) -> bytes:
+        remaining = self.size - self.position
+        wanted = remaining if count < 0 else min(count, remaining)
+        parts: list[bytes] = []
+        base = 0
+        for item in self.slices:
+            if wanted <= 0:
+                break
+            if self.position >= base + item.size:
+                base += item.size
+                continue
+            local = max(0, self.position - base)
+            item.seek(local)
+            part = item.read(wanted)
+            parts.append(part)
+            amount = len(part)
+            self.position += amount
+            wanted -= amount
+            base += item.size
+            if amount == 0:
+                break
+        return b"".join(parts)
+
+    def seekable(self) -> bool:
+        return True

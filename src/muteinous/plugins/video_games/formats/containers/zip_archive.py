@@ -116,7 +116,7 @@ class ZipDirectory:
     problems: tuple[ZipProblem, ...]
 
 
-def _unsafe_name(name: str) -> bool:
+def unsafe_name(name: str) -> bool:
     components = name.replace("\\", "/").split("/")
     return (
         not name
@@ -126,6 +126,9 @@ def _unsafe_name(name: str) -> bool:
         or ".." in components
         or any(ord(character) < 32 or ord(character) == 127 for character in name)
     )
+
+
+_unsafe_name = unsafe_name
 
 
 def read_directory(

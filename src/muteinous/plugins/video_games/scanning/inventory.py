@@ -30,6 +30,9 @@ class CandidateKind(Protocol):
     @property
     def matches_head(self) -> Callable[[bytes], bool]: ...
 
+    @property
+    def volume_owner(self) -> Callable[[str], str | None] | None: ...
+
 
 def _first_claim[K: CandidateKind](
     kinds: Sequence[K], claims: Callable[[K], bool]
@@ -80,7 +83,9 @@ def enumerate_candidates[K: CandidateKind](
                 ordinary_path(root, directory=True)
                 path = root
             with os.scandir(path) as entries:
-                for entry in entries:
+                records = list(entries)
+                sibling_names = {entry.name.casefold() for entry in records}
+                for entry in records:
                     check()
                     relative = directory / entry.name
                     examined += 1
@@ -102,6 +107,13 @@ def enumerate_candidates[K: CandidateKind](
                         if stat.S_ISDIR(info.st_mode):
                             pending.append(relative)
                         elif stat.S_ISREG(info.st_mode):
+                            if any(
+                                kind.volume_owner is not None
+                                and (owner := kind.volume_owner(entry.name)) is not None
+                                and owner.casefold() in sibling_names
+                                for kind in kinds
+                            ):
+                                continue
                             suffix = relative.suffix.casefold()
                             claimed = _first_claim(
                                 kinds, lambda kind: suffix in kind.suffixes
