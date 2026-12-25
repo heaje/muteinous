@@ -6,9 +6,11 @@ import tempfile
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from pathlib import PurePosixPath
 from typing import BinaryIO, cast
 
+from muteinous.plugins.video_games.formats.audio.archive_claims import claim as _claim
+from muteinous.plugins.video_games.formats.audio.archive_claims import nested_archive
+from muteinous.plugins.video_games.formats.audio.archive_claims import suffix as _suffix
 from muteinous.plugins.video_games.formats.audio.base import (
     AudioFormat,
     AudioReader,
@@ -39,21 +41,9 @@ class ZipSound(Sound):
     entry: ZipEntry = field(kw_only=True)
 
 
-def _suffix(name: str) -> str:
-    return PurePosixPath(name).suffix.casefold()
-
-
 def _suffix_claims_audio_or_zip(name: str, suffixes: frozenset[str]) -> bool:
     suffix = _suffix(name)
-    return suffix == ".zip" or suffix in suffixes
-
-
-def _claim(inner: Sequence[AudioFormat], name: str, head: bytes) -> AudioFormat | None:
-    for fmt in inner:
-        if fmt.matches_head(head):
-            return fmt
-    suffix = _suffix(name)
-    return next((fmt for fmt in inner if suffix in fmt.suffixes), None)
+    return suffix in {".zip", ".vpk"} or suffix in suffixes
 
 
 def zip_format(inner: Sequence[AudioFormat]) -> AudioFormat:
@@ -95,11 +85,18 @@ def zip_format(inner: Sequence[AudioFormat]) -> AudioFormat:
             except (MalformedFormat, UnsupportedFormat) as error:
                 entry_problem(entry.name, error)
                 continue
-            if suffix == ".zip" or head.startswith((b"PK\x03\x04", b"PK\x05\x06")):
+            if nested_archive(entry.name, head):
+                nested_name = (
+                    "VPK"
+                    if suffix == ".vpk" or head.startswith(b"\x34\x12\xaa\x55")
+                    else "ZIP"
+                )
                 problems.append(
                     SoundProblem(
                         entry.name,
-                        UnsupportedFormat("Nested ZIP archives are unsupported"),
+                        UnsupportedFormat(
+                            f"Nested {nested_name} archives are unsupported"
+                        ),
                     )
                 )
                 continue

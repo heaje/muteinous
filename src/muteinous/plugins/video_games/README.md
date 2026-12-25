@@ -4,6 +4,11 @@ The video-game plugin is responsible for finding installed games and, eventually
 
 Today, this package implements installation discovery, a small optional file-format check, and installation-wide scans for standalone AST, PCM and compressed WAV, standalone MP3, WAVC-wrapped Interplay ACM, Ogg Vorbis/Opus, and Wwise WEM in loose files, banks, and packages, supported audio entries in ZIP archives, plus FSB, FMOD, ISACT and SEAD banks. Audio format detection uses file content first and suffix as fallback. Separate explicitly submitted local speech-analysis jobs and validated scan/speech bundle persistence with restart/reuse are implemented for supported occurrences; see [speech recognition](../../../../docs/speech-recognition.md) and [persistence](../../../../docs/scanning.md#explicit-persistence-and-restart-55). See [Ogg and WAVC reading](../../../../docs/ogg-wavc-scanning.md), [MP3 and compressed WAV](../../../../docs/mp3-adpcm-reading.md), [Wwise reading](../../../../docs/wwise-reading.md), [ZIP reading](../../../../docs/zip-reading.md), and [FMOD, FSB, ISACT and SEAD reading](../../../../docs/fmod-isact-sead-reading.md) for format behavior and limits. Real scan restart/reuse was checked in #103. Real speech restart/reuse was accepted from one bounded, aggregate-only Windows run, closing [#159](https://github.com/heaje/muteinous/issues/159) on 2026-12-19; that run does not establish atomic source snapshots, power-loss durability, broad game coverage or human-reference qualification ([evidence and limits](../../../../docs/verification-evidence.md#issue-159)). Automatic comprehensive speech assessment, filtering, other native audio formats, reconstruction and installation of modified files remain outside implemented scope.
 
+VPK directory archives are also read for supported audio entries, with sibling
+chunk dependencies verified during scans and speech analysis. See the [VPK
+reading guide](../../../../docs/vpk-reading.md). Synthetic tests do not
+establish behavior on real archives.
+
 ## Finding games
 
 | Source | Windows | Linux | macOS |
@@ -95,6 +100,9 @@ A result's `issues` describes problems encountered. A true `truncated` flag indi
 | [`formats/audio/fsb.py`](formats/audio/fsb.py) | Locates FSB and FMOD bank subsongs for vgmstream. |
 | [`formats/audio/isb.py`](formats/audio/isb.py) | Stages ISACT banks for vgmstream. |
 | [`formats/audio/sead.py`](formats/audio/sead.py) | Locates and stages supported SEAD banks for vgmstream. |
+| [`formats/audio/vpk.py`](formats/audio/vpk.py) | Claims and reads audio entries from VPK directories and sibling volumes. |
+| [`formats/containers/vpk.py`](formats/containers/vpk.py) | Parses bounded VPK directory trees without extracting files. |
+| [`scanning/volumes.py`](scanning/volumes.py) | Opens numbered sibling volumes through stable source checks. |
 
 Two reusable modules live outside the plugin: [`environment.py`](../../infrastructure/platform/environment.py) identifies the current OS, [`windows_registry.py`](../../infrastructure/platform/windows_registry.py) reads bounded text values from the Windows Registry, and [`windows_drives.py`](../../infrastructure/platform/windows_drives.py) identifies mapped network drives. Windows-only adapters are imported only on Windows by discovery.
 

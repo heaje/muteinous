@@ -48,6 +48,9 @@ class OpenSound(Protocol):
     ) -> AbstractContextManager[AudioReader]: ...
 
 
+OpenVolume = Callable[[int], AbstractContextManager[tuple[BinaryIO, int]]]
+
+
 class StagedBank(Protocol):
     def count(self, *, cancelled: Callable[[], bool] | None = None) -> int: ...
 
@@ -74,6 +77,16 @@ class Sound:
     offset: int
     size: int
     prefetch: bool = False
+    extents: tuple[Extent, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class Extent:
+    """One byte range; a sound may refer to at most one non-container volume."""
+
+    volume: int | None
+    offset: int
+    size: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -101,6 +114,8 @@ class AudioFormat:
     sounds: Callable[..., SoundListing] | None = None
     open_sound: OpenSound | None = None
     stage: StageBank | None = None
+    volume_name: Callable[[str, int], str] | None = None
+    volume_owner: Callable[[str], str | None] | None = None
 
     @contextmanager
     def read_sound(

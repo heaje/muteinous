@@ -1,6 +1,10 @@
 # Installation scanning — Issue #53
 
-This guide describes the explicit scheduled installation scan approved in the [Issue #53 decisions](architecture/decisions-amendments-m1-m2.md#approved-issue-53-implementation-decisions-2026-11-29). Supported audio formats include standalone AST, PCM and compressed WAV, standalone MP3, WAVC-wrapped Interplay ACM, Ogg Vorbis/Opus, Wwise WEM in loose files, banks, and packages, and supported audio entries inside ZIP archives, plus FSB, FMOD, ISACT and SEAD banks. For native format structure and reader evidence, see [native AST format](ast-scanning.md), [standalone PCM WAV format](wav-scanning.md), [Ogg and WAVC](ogg-wavc-scanning.md), [MP3 and compressed WAV](mp3-adpcm-reading.md), [Wwise reading](wwise-reading.md), [ZIP reading](zip-reading.md), and [FMOD, FSB, ISACT and SEAD reading](fmod-isact-sead-reading.md).
+This guide describes the explicit scheduled installation scan approved in the [Issue #53 decisions](architecture/decisions-amendments-m1-m2.md#approved-issue-53-implementation-decisions-2026-11-29). Supported audio formats include standalone AST, PCM and compressed WAV, standalone MP3, WAVC-wrapped Interplay ACM, Ogg Vorbis/Opus, Wwise WEM in loose files, banks, and packages, supported audio entries inside ZIP and VPK archives, plus FSB, FMOD, ISACT and SEAD banks. For native format structure and reader evidence, see [native AST format](ast-scanning.md), [standalone PCM WAV format](wav-scanning.md), [Ogg and WAVC](ogg-wavc-scanning.md), [MP3 and compressed WAV](mp3-adpcm-reading.md), [Wwise reading](wwise-reading.md), [ZIP reading](zip-reading.md), [VPK reading](vpk-reading.md), and [FMOD, FSB, ISACT and SEAD reading](fmod-isact-sead-reading.md).
+
+VPK directory and referenced chunk behavior is documented in the [VPK reading
+guide](vpk-reading.md). Numbered VPK volumes with their directory sibling are
+not candidates of their own.
 
 ## Explicit scheduled scan boundary
 

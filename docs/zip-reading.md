@@ -30,7 +30,7 @@ directory names inside the archive do not provide language evidence.
 
 Encrypted entries, unsupported compression methods, unsafe names (absolute,
 drive-qualified, containing `..` or control characters, or longer than 1024
-characters), duplicate names, corrupt entries, nested ZIP archives, audio
+characters), duplicate names, corrupt entries, nested ZIP or VPK archives, audio
 containers (including Wwise banks/packages, FSB, FMOD, ISACT and SEAD) inside
 ZIP, and oversized audio entries are reported, not bypassed. Reading bank
 formats inside ZIP is deferred to [issue #267](https://github.com/heaje/muteinous/issues/267).

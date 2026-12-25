@@ -11,7 +11,7 @@ import os
 from collections.abc import Callable, Sequence
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from contextlib import AbstractContextManager, nullcontext
-from dataclasses import asdict, replace
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from threading import Event, Lock
 from typing import Any, BinaryIO, cast
@@ -65,12 +65,17 @@ from muteinous.plugins.video_games.formats.audio.containers import (
     VerifiedBlockMismatch,
     VerifiedSlice,
     fingerprint_container,
+    verified_sound_view,
 )
 from muteinous.plugins.video_games.formats.audio.supported import AUDIO_FORMATS
 from muteinous.plugins.video_games.formats.errors import (
     MalformedFormat,
     ReadCancelled,
     UnsupportedFormat,
+)
+from muteinous.plugins.video_games.scanning.volumes import (
+    open_volume_asset,
+    volume_provider,
 )
 
 SPEECH_BACKEND = "speech-analysis"
@@ -90,22 +95,51 @@ class _ContainerProof:
         self.stat_identity = stat_identity
 
 
+@dataclass(frozen=True, slots=True)
+class _VolumeProof:
+    fingerprint: SourceFingerprint | None
+    block_digests: tuple[bytes, ...]
+    stat_identity: tuple[int, int]
+
+
+def _prove_volume(
+    root: Path,
+    relative: Path,
+    expected: SourceFingerprint,
+    cancelled: Callable[[], bool],
+) -> _VolumeProof:
+    with open_volume_asset(root, relative) as (stream, size):
+        evidence = fingerprint_container(stream, size, cancelled=cancelled)
+        info = os.fstat(stream.fileno())
+    return _VolumeProof(
+        evidence.fingerprint if evidence.fingerprint == expected else None,
+        evidence.block_digests,
+        (info.st_size, info.st_mtime_ns),
+    )
+
+
 def _prove_container(
     path: Path,
     fmt: AudioFormat,
     expected: SourceFingerprint,
     cancelled: Callable[[], bool],
+    volumes: Callable[[int], AbstractContextManager[tuple[BinaryIO, int]]]
+    | None = None,
 ) -> _ContainerProof:
     assert fmt.sounds is not None
     with open_stable_source(path) as (stream, size):
         evidence = fingerprint_container(stream, size, cancelled=cancelled)
-        listing = fmt.sounds(
+        args = (
             cast(
                 BinaryIO,
                 VerifiedSlice(stream, 0, size, evidence.block_digests, size),
             ),
             size,
-            cancelled=cancelled,
+        )
+        listing = (
+            fmt.sounds(*args, cancelled=cancelled, volumes=volumes)
+            if fmt.volume_name is not None
+            else fmt.sounds(*args, cancelled=cancelled)
         )
         identity = (
             os.fstat(stream.fileno()).st_size,
@@ -176,6 +210,16 @@ def validate_speech_plan(
                 or not isinstance(occurrence.get("pcm"), dict)
             ):
                 return "Speech analysis occurrence is invalid"
+            chunks = occurrence.get("chunks", [])
+            if not isinstance(chunks, list) or not all(
+                isinstance(chunk, dict)
+                and isinstance(chunk.get("asset_id"), str)
+                and bool(chunk["asset_id"])
+                and isinstance(chunk.get("fingerprint"), str)
+                and bool(chunk["fingerprint"])
+                for chunk in chunks
+            ):
+                return "Speech analysis chunk dependency is invalid"
     except KeyError, TypeError, ValueError:
         return "Speech analysis context is invalid"
     path = Path(root)
@@ -222,18 +266,29 @@ def submit_speech_analysis(
     root = root.absolute()
     occurrences: list[dict[str, object]] = []
     for segment in scan.segments:
-        for asset in sorted(scan.dependencies[segment.id]):
-            fmt_id = segment.id.split(":", 1)[0]
-            metadata = scan.audio[segment.id]
-            occurrences.append(
-                {
-                    "segment_id": segment.id,
-                    "asset_id": str(asset),
-                    "fingerprint": str(scan.fingerprints[asset]),
-                    "format_id": fmt_id,
-                    "pcm": _pcm_value(metadata.pcm),
-                }
-            )
+        fmt_id, remainder = segment.id.split(":", 1)
+        primary_text = remainder.split("::", 1)[0]
+        asset = SourceAssetId(primary_text)
+        dependencies = scan.dependencies[segment.id]
+        chunks = [
+            {
+                "asset_id": str(dependency),
+                "fingerprint": str(scan.fingerprints[dependency]),
+            }
+            for dependency in sorted(dependencies)
+            if dependency != asset
+        ]
+        metadata = scan.audio[segment.id]
+        occurrence: dict[str, object] = {
+            "segment_id": segment.id,
+            "asset_id": str(asset),
+            "fingerprint": str(scan.fingerprints[asset]),
+            "format_id": fmt_id,
+            "pcm": _pcm_value(metadata.pcm),
+        }
+        if chunks:
+            occurrence["chunks"] = chunks
+        occurrences.append(occurrence)
     detected_cpu_count = (
         detected_hardware.logical_cpu_count
         if detected_hardware is not None and logical_cpu_count is None
@@ -312,6 +367,9 @@ def submit_speech_analysis(
         container_proofs: dict[SourceAssetId, _ContainerProof | BaseException] = {}
         container_proofs_locks: dict[SourceAssetId, Lock] = {}
         container_proofs_guard = Lock()
+        volume_proofs: dict[SourceAssetId, _VolumeProof | BaseException] = {}
+        volume_proofs_locks: dict[SourceAssetId, Lock] = {}
+        volume_proofs_guard = Lock()
         staged_banks: dict[tuple[SourceAssetId, str], StagedBank | BaseException] = {}
         staged_locks: dict[tuple[SourceAssetId, str], Lock] = {}
         staged_guard = Lock()
@@ -346,7 +404,7 @@ def submit_speech_analysis(
             str,
             SpeechAssessment,
             SpeechAnalysisResult | None,
-            tuple[SourceAssetId, SourceFingerprint] | None,
+            tuple[tuple[SourceAssetId, SourceFingerprint], ...] | None,
         ]:
             segment_id = str(occurrence["segment_id"])
             pcm_data = occurrence["pcm"]
@@ -369,13 +427,61 @@ def submit_speech_analysis(
             expected = SourceFingerprint(str(occurrence["fingerprint"]))
             fmt = formats_by_id[str(occurrence["format_id"])]
             hasher = SourceHasher()
-            fingerprint: tuple[SourceAssetId, SourceFingerprint] | None = None
+            fingerprint: tuple[tuple[SourceAssetId, SourceFingerprint], ...] | None = (
+                None
+            )
             try:
                 path = source_path(root, Path(str(asset)))
                 media_expected = expected
                 media_size: int | None = None
                 sound = None
                 proof_identity: tuple[int, int] | None = None
+                chunk_values = cast(list[dict[str, str]], occurrence.get("chunks", []))
+                occurrence_chunks: dict[
+                    SourceAssetId, tuple[SourceFingerprint, _VolumeProof]
+                ] = {}
+                if chunk_values:
+                    if fmt.volume_name is None:
+                        raise MalformedFormat(
+                            "Format does not support chunk dependencies"
+                        )
+                    for chunk_value in chunk_values:
+                        chunk_asset = SourceAssetId(chunk_value["asset_id"])
+                        chunk_expected = SourceFingerprint(chunk_value["fingerprint"])
+                        with volume_proofs_guard:
+                            volume_lock = volume_proofs_locks.setdefault(
+                                chunk_asset, Lock()
+                            )
+                        with volume_lock:
+                            cached_volume = volume_proofs.get(chunk_asset)
+                            if cached_volume is None:
+                                try:
+                                    cached_volume = _prove_volume(
+                                        root,
+                                        Path(str(chunk_asset)),
+                                        chunk_expected,
+                                        cancelled,
+                                    )
+                                except BaseException as error:
+                                    volume_proofs[chunk_asset] = error
+                                    raise
+                                volume_proofs[chunk_asset] = cached_volume
+                        if isinstance(cached_volume, BaseException):
+                            raise cached_volume
+                        if cached_volume.fingerprint is None:
+                            return (
+                                segment_id,
+                                SpeechAssessment(
+                                    SpeechAssessmentKind.STALE_SOURCE,
+                                    "Source evidence changed",
+                                ),
+                                None,
+                                None,
+                            )
+                        occurrence_chunks[chunk_asset] = (
+                            chunk_expected,
+                            cached_volume,
+                        )
                 if fmt.sounds is not None:
                     with container_proofs_guard:
                         proof_lock = container_proofs_locks.setdefault(asset, Lock())
@@ -384,7 +490,13 @@ def submit_speech_analysis(
                         if cached_proof is None:
                             try:
                                 cached_proof = _prove_container(
-                                    path, fmt, expected, cancelled
+                                    path,
+                                    fmt,
+                                    expected,
+                                    cancelled,
+                                    volume_provider(root, Path(str(asset)), fmt)
+                                    if fmt.volume_name is not None
+                                    else None,
                                 )
                             except BaseException as error:
                                 container_proofs[asset] = error
@@ -416,7 +528,44 @@ def submit_speech_analysis(
                         raise MalformedFormat("Sound is missing from container index")
                     media_size = sound.size
                     proof_identity = proof.stat_identity
-                with open_stable_source(path) as (stream, size):
+                chunk_proof = None
+                chunk_context: AbstractContextManager[tuple[BinaryIO, int] | None] = (
+                    nullcontext(None)
+                )
+                selected_chunk_asset: SourceAssetId | None = None
+                if sound is not None and sound.extents:
+                    volume_index = next(
+                        (
+                            extent.volume
+                            for extent in sound.extents
+                            if extent.volume is not None
+                        ),
+                        None,
+                    )
+                    if volume_index is not None:
+                        if fmt.volume_name is None:
+                            raise MalformedFormat("Format does not support volumes")
+                        selected_chunk_asset = SourceAssetId(
+                            Path(str(asset))
+                            .with_name(
+                                fmt.volume_name(Path(str(asset)).name, volume_index)
+                            )
+                            .as_posix()
+                        )
+                        chunk_record = occurrence_chunks.get(selected_chunk_asset)
+                        if chunk_record is None:
+                            raise MalformedFormat("VPK chunk evidence is missing")
+                        chunk_proof = chunk_record[1]
+                        chunk_context = open_volume_asset(
+                            root, Path(str(selected_chunk_asset))
+                        )
+                with (
+                    chunk_context as chunk_opened,
+                    open_stable_source(path) as (
+                        stream,
+                        size,
+                    ),
+                ):
                     if sound is not None:
                         before = os.fstat(stream.fileno())
                         if (before.st_size, before.st_mtime_ns) != proof_identity:
@@ -463,20 +612,57 @@ def submit_speech_analysis(
                                 )
                             )
                         else:
-                            sound_view = cast(
-                                BinaryIO,
-                                VerifiedSlice(
+                            if sound.extents:
+                                chunk_proof = None
+                                if (
+                                    chunk_opened is not None
+                                    and selected_chunk_asset is not None
+                                ):
+                                    chunk_stream, chunk_size = chunk_opened
+                                    chunk_proof = occurrence_chunks[
+                                        selected_chunk_asset
+                                    ][1]
+                                    info = os.fstat(chunk_stream.fileno())
+                                    if (
+                                        info.st_size,
+                                        info.st_mtime_ns,
+                                    ) != chunk_proof.stat_identity:
+                                        return (
+                                            segment_id,
+                                            SpeechAssessment(
+                                                SpeechAssessmentKind.STALE_SOURCE,
+                                                "Source evidence changed",
+                                            ),
+                                            None,
+                                            None,
+                                        )
+                                sound_view = verified_sound_view(
                                     stream,
-                                    sound.offset,
-                                    sound.size,
-                                    proof.block_digests,
                                     size,
-                                ),
-                            )
+                                    sound,
+                                    proof.block_digests,
+                                    volume=(
+                                        chunk_opened[0],
+                                        chunk_opened[1],
+                                        chunk_proof.block_digests,
+                                    )
+                                    if chunk_opened is not None
+                                    and chunk_proof is not None
+                                    else None,
+                                )
+                            else:
+                                sound_view = cast(
+                                    BinaryIO,
+                                    VerifiedSlice(
+                                        stream,
+                                        sound.offset,
+                                        sound.size,
+                                        proof.block_digests,
+                                        size,
+                                    ),
+                                )
                             reader_context = fmt.read_sound(
-                                sound_view,
-                                sound,
-                                cancelled=cancelled,
+                                sound_view, sound, cancelled=cancelled
                             )
                         media_size = sound.size
                     else:
@@ -525,7 +711,13 @@ def submit_speech_analysis(
                         None,
                         None,
                     )
-                fingerprint = (asset, expected)
+                fingerprint = (
+                    (asset, expected),
+                    *(
+                        (chunk_id, chunk_expected)
+                        for chunk_id, (chunk_expected, _) in occurrence_chunks.items()
+                    ),
+                )
                 if unsupported:
                     return (
                         segment_id,
@@ -574,7 +766,6 @@ def submit_speech_analysis(
             except (
                 UnsupportedFormat,
                 MalformedFormat,
-                UnstableSourceError,
                 OSError,
             ) as error:
                 return (
@@ -603,7 +794,7 @@ def submit_speech_analysis(
             str,
             SpeechAssessment,
             SpeechAnalysisResult | None,
-            tuple[SourceAssetId, SourceFingerprint] | None,
+            tuple[tuple[SourceAssetId, SourceFingerprint], ...] | None,
         ]:
             key: tuple[SourceAssetId, str] | None = None
             fmt = formats_by_id[str(occurrence["format_id"])]
@@ -634,7 +825,7 @@ def submit_speech_analysis(
                     str,
                     SpeechAssessment,
                     SpeechAnalysisResult | None,
-                    tuple[SourceAssetId, SourceFingerprint] | None,
+                    tuple[tuple[SourceAssetId, SourceFingerprint], ...] | None,
                 ]
             ],
             int,
@@ -651,7 +842,7 @@ def submit_speech_analysis(
                 str,
                 SpeechAssessment,
                 SpeechAnalysisResult | None,
-                tuple[SourceAssetId, SourceFingerprint] | None,
+                tuple[tuple[SourceAssetId, SourceFingerprint], ...] | None,
             ]
             | None
         ] = [None] * total
@@ -733,7 +924,7 @@ def submit_speech_analysis(
             if analysis is not None:
                 analyses[segment_id] = analysis
             if fingerprint is not None:
-                verified[fingerprint[0]] = fingerprint[1]
+                verified.update(fingerprint)
         reason = validate_speech_plan(submitted, check_original, models_available)
         if reason is not None:
             raise ValueError(reason)
