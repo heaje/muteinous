@@ -49,7 +49,7 @@ class OpenSound(Protocol):
 
 
 class StagedBank(Protocol):
-    def count(self) -> int: ...
+    def count(self, *, cancelled: Callable[[], bool] | None = None) -> int: ...
 
     def open(
         self, index: int, *, cancelled: Callable[[], bool] | None = None

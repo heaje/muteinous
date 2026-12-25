@@ -85,7 +85,11 @@ def _scan_staged_bank(
                 sound.size,
                 cancelled=cancelled,
             )
-            count = staged.count()
+            count = staged.count(cancelled=cancelled)
+        except ReadCancelled as error:
+            if cancelled():
+                raise ScanCancelled("Scan cancelled") from error
+            raise
         except DecoderUnavailable:
             raise
         except (UnsupportedFormat, MalformedFormat) as error:

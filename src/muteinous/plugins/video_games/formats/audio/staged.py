@@ -96,10 +96,12 @@ class StagedVgmstreamBank(StagedBank):
             self.close()
             raise
 
-    def count(self) -> int:
+    def count(self, *, cancelled: Callable[[], bool] | None = None) -> int:
         with tempfile.TemporaryDirectory() as directory:
             try:
-                count = self._tool.subsong_count(self.path, Path(directory))
+                count = self._tool.subsong_count(
+                    self.path, Path(directory), cancelled=cancelled
+                )
             except ToolCancelled as error:
                 raise ReadCancelled(str(error)) from error
             except ToolUnavailable as error:

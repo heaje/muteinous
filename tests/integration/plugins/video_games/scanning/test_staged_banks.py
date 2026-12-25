@@ -1,10 +1,12 @@
 import os
+import sys
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 from muteinous.core.scan import ScanResult
+from muteinous.infrastructure.tools.vgmstream import VgmstreamDecoder
 from muteinous.core.speech.analysis import SpeechAssessmentKind
 from muteinous.core.speech.results import SpeechScanResult
 from muteinous.infrastructure.inference.pipeline import SpeechPlan
@@ -31,6 +33,7 @@ from tests.integration.plugins.video_games.scanning.test_speech import (
     _pipeline,
 )
 from tests.support.audio_banks import fmod_container, fsb5, marker
+from tests.support.job_queue import eventually
 from tests.support.wwise import stand_in_provider
 
 
@@ -313,3 +316,39 @@ def test_out_of_range_fmod_bank_does_not_hide_following_good_bank(
     assert isinstance(result, ScanResult)
     assert {item.id for item in result.segments} == {"fmod:mixed.bank::0/1"}
     assert any(str(key).startswith("mixed.bank::skipped") for key in result.failures)
+
+
+def test_cancelling_scan_stops_vgmstream_bank_count(tmp_path: Path) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    (root / "voice.bank").write_bytes(
+        fmod_container([fsb5(marker(["01000200"]), count=1)])
+    )
+    started = tmp_path / "count-started"
+    decoder_script = tmp_path / "decoder.py"
+    decoder_script.write_text(
+        "import pathlib, sys, time\n"
+        "pathlib.Path(sys.argv[1]).write_text('started')\n"
+        "time.sleep(60)\n",
+        encoding="utf-8",
+    )
+    decoder = VgmstreamDecoder((sys.executable, "-I", str(decoder_script), str(started)))
+    formats = (fmod_format(lambda: decoder),)
+    with make_queue() as queue:
+        job = _submit(
+            queue,
+            root,
+            ProvisionalNamespace("video-games", "known-originals"),
+            formats,
+        )
+        try:
+            eventually(started.exists)
+            assert queue.cancel(job)
+        finally:
+            if not started.exists():
+                queue.cancel(job)
+        assert queue.drain(5)
+        snapshot = queue.snapshot(job)
+    assert snapshot.state == JobState.CANCELLED
+    assert snapshot.result is None
+    assert not snapshot.physical_running
