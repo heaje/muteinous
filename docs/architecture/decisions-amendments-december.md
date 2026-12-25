@@ -385,6 +385,7 @@ See the [format-code reuse screening](../format-code-reuse.md). It records class
 **Not covered or unchanged:** Nothing is implemented. D169 consent, verification and the D170 wrapper apply to implementation. No other dependency is approved, and there is no shipping or re-hosting, PCM writing, or change to D-number text; the in-game gate stands. The same build contains G.722.1, ATRAC9 and Bink Audio decoders whose source headers describe reverse-engineering or decompilation; they were not named in the original decision. The later [#232 addendum](#addendum-2026-12-23-confirm-vgmstream-r2168-decoder-rights-scope-232) extends the rights-question acceptance to those decoders, without changing the other limits.
 
 **Implementation note (2026-12-24):** Loose WEM reading is implemented; see [Wwise reading](../wwise-reading.md).
+
 > **Later amendment:** The [2026-12-24 amendment](#amendment-2026-12-24-extend-vgmstream-r2168-decoder-approval-236) widens this existing provisional permission beyond Wwise.
 
 ## Addendum 2026-12-23: confirm vgmstream r2168 decoder-rights scope (#232)
@@ -392,6 +393,8 @@ See the [format-code reuse screening](../format-code-reuse.md). It records class
 **Maintainer answer, 2026-12-23:** Asked whether acceptance of the G.719 and Wwise-codebook rights questions for pinned vgmstream r2168 also covers its ATRAC9, G.722.1 and Bink Audio decoders, the maintainer answered: “Yes, it does”.
 
 **Coordinator's reading (not the maintainer's words):** The answer has the same scope as the original acceptance: that one pinned binary, for on-demand Wwise reading, provisionally, on Windows x64. It accepts the identified rights questions for these decoders but does not resolve them. It covers nothing about shipping or re-hosting the binary, or porting decoder code. All other original limits remain unchanged.
+
+> **Later amendment:** The [2026-12-24 amendment](#amendment-2026-12-24-extend-vgmstream-r2168-decoder-approval-236) widens the use beyond Wwise to formats PyAV cannot read; the other limits are unchanged.
 
 ## Amendment 2026-12-23: use a ready-made LGPL FFmpeg build (#64)
 

@@ -68,7 +68,7 @@ The [r2168 release](https://github.com/vgmstream/vgmstream/releases/tag/r2168) w
 
 | Tool | Does | Licence | Usable here |
 | --- | --- | --- | --- |
-| vgmstream r2168 | Decode; see release review above. | ISC-style notice and bundled terms | Provisionally approved and implemented for on-demand Windows x64 Wwise reading; not shipped or re-hosted. |
+| vgmstream r2168 | Decode; see release review above. | ISC-style notice and bundled terms | Provisionally approved and implemented for on-demand Windows x64 Wwise reading; the [2026-12-24 amendment](architecture/decisions-amendments-december.md#amendment-2026-12-24-extend-vgmstream-r2168-decoder-approval-236) widens permitted use to formats PyAV cannot read; not shipped or re-hosted. |
 | [ww2ogg](https://github.com/hcs64/ww2ogg) | Wwise Vorbis to Ogg. | BSD-3-Clause | Codebook provenance **Unverified**. |
 | [wwiser](https://github.com/bnnm/wwiser) and [wwiser-utils](https://github.com/bnnm/wwiser-utils) | Bank inspection/utilities. | No licence file found. | Do not reuse. |
 | [wwiseutil](https://github.com/hpxro7/wwiseutil) | Bank/package editing. | GPL-3.0 | Last push 2018; not a project-code candidate. |
@@ -352,7 +352,7 @@ do not infer wheel contents from package metadata.
 - Packet silencing: precision, neighbour overlap, floor-0 streams, codebook
   compatibility, seek-table rebuild, and dedicated Wwise Vorbis adaptation.
 - Which formats need writing first; loader acceptance for any codec substitute.
-- Accepted for this provisional use only: G.719 and Wwise-codebook rights questions, plus the ATRAC9, G.722.1 and Bink Audio decoder questions under the #232 addendum. These questions remain unresolved; acceptance is limited to the pinned binary for on-demand Wwise reading on Windows x64 and does not cover shipping, re-hosting or porting decoder code.
+- Accepted only provisionally and only for the pinned binary, on demand on Windows x64, for Wwise reading and, under the [2026-12-24 amendment](architecture/decisions-amendments-december.md#amendment-2026-12-24-extend-vgmstream-r2168-decoder-approval-236), formats PyAV cannot read. The accepted rights questions are G.719 and Wwise-codebook rights questions, plus the ATRAC9, G.722.1 and Bink Audio decoder questions under the #232 addendum. The questions remain unresolved; this does not cover shipping, re-hosting or porting decoder code.
 - Exact component contents/licenses of third-party FFmpeg and soundfile
   artifacts; build size, platform packaging and runtime support.
 - AAC/WMA encoder patent position and redistribution terms of vendor tools.

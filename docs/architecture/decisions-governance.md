@@ -167,6 +167,8 @@ Changing runner size or repository visibility requires reviewed re-baselining; d
 >
 > **Related record:** The [2026-12-23 vgmstream r2168 amendment](decisions-amendments-december.md#amendment-2026-12-23-use-the-official-vgmstream-r2168-release-for-wwise-reading-64) is a one-artifact, one-use exception only.
 >
+> **Later amendment:** The [2026-12-24 amendment](decisions-amendments-december.md#amendment-2026-12-24-extend-vgmstream-r2168-decoder-approval-236) extends the same pinned artifact's permitted use beyond Wwise to formats PyAV cannot read; approval remains provisional.
+>
 > **Later amendment:** The [2026-12-23 PyAV amendment](decisions-amendments-december.md#amendment-2026-12-23-use-the-published-pyav-wheel-for-ogg-and-wavc-228) records that the distributed application including the wheel is under GPL v3; project source remains Apache-2.0.
 
 **Status: Approved by the maintainer on 2026-11-28 ([#62](https://github.com/heaje/muteinous/issues/62)).** Adopt the standard, unmodified Apache License 2.0 (SPDX `Apache-2.0`) for Muteinous project software, subject to confirming rights to license the material. Permit unrestricted commercial use and redistribution, private modifications and proprietary derivatives within the license terms. Require standard attribution and modification notices, with explicit contributor patent grant and patent-litigation provisions; no additional prominent credit requirement.
