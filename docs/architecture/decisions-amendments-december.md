@@ -439,3 +439,9 @@ These listed questions are not treated as unresolved obligations that block redi
 The approved decoder order is PyAV, then vgmstream, then other tools or project code. The existing provisional vgmstream r2168 permission, including the accepted decoder rights questions, applies to formats PyAV cannot read; this widens it beyond Wwise. Those rights questions remain accepted, not resolved. The SHA-256 pin, consent, on-demand upstream download, no re-hosting or shipping, and Windows x64-only scope are unchanged. Nothing uses vgmstream for these formats in this change.
 
 MP3, MS/IMA ADPCM and ATRAC9 decoding in this change uses the already-approved PyAV `av` 19.1.0 wheel; no dependency is added. Their patent position is unverified because no patent research was done. The existing [residual-risk acceptance](#amendment-2026-12-24-accept-residual-licensing-risk-of-the-bundled-pyav-wheel-140) accepts residual codec patent risk without constituting research or clearance.
+
+## Amendment 2026-12-24: user-supplied tool identity (#238)
+
+**Status: Approved by the maintainer on 2026-12-24.** On per-file checks in an installed vgmstream copy, the maintainer said: “This smells like an edge case that is extremely unlikely”. On verifying a copy the user brings, the maintainer said: “If someone is including their own copy, it's on them to make sure it is what they expect.  Not ours.”
+
+Muteinous does not verify the identity or version of a tool copy the user supplies; the user is responsible for it. For D169's existing managed vgmstream install, the first quote applies narrowly: Muteinous does not check individual files after installation. This changes nothing about managed downloads: consent and the pinned archive SHA-256 verification remain required. This amendment says nothing about tools Muteinous finds on the system by itself.

@@ -38,6 +38,8 @@ The [2026-12-23 ready-made LGPL FFmpeg amendment](decisions-amendments-december.
 
 The residual licensing risk acceptance is recorded in the [2026-12-24 amendment](decisions-amendments-december.md#amendment-2026-12-24-accept-residual-licensing-risk-of-the-bundled-pyav-wheel-140).
 
+#### [Amendment 2026-12-24: user-supplied tool identity (#238)](decisions-amendments-december.md#amendment-2026-12-24-user-supplied-tool-identity-238)
+
 For chronological records, read the [M1/M2 amendments](decisions-amendments-m1-m2.md), [December amendments](decisions-amendments-december.md), and the embedded [November 24 encoding](decisions-native-boundaries.md#amendment-2026-11-24-replaceable-lossless-intermediate-encoding), [draft publication](decisions-governance.md#amendment-2026-11-24-draft-first-publication), [November 26 CI baseline](decisions-governance.md#amendment-2026-11-26-four-vcpu-windows-ci-baseline), [November 28 external-tool decisions](decisions-governance.md#approved-external-tool-architecture-2026-11-28), and [December 2 M3 decisions](decisions-filtering.md#approved-m2-exit-and-m3-filtering-decisions-2026-12-02) as applicable. For licensing admission and distribution decisions, also read the [December 17 per-artifact maintainer licensing amendment](decisions-amendments-december.md#amendment-2026-12-17-per-artifact-maintainer-licensing-decision). For first-release gating and U1-U4 ownership, read the [December 19 amendment](decisions-amendments-december.md#amendment-2026-12-19-first-release-gate-and-u1-u4-ownership-120-160) together with the [December 23 ownership-split amendment](decisions-amendments-december.md#amendment-2026-12-23-split-of-160-ownership-140-209-210). For the current v1 catalog benign-set interpretation and #92 disposition, also read the [December 17 catalog clarification](decisions-amendments-december.md#amendment-2026-12-17-clarify-catalog-v1-benign-set-gate-and-tracking-status-92). For production word-matcher choices and shipped-catalog loading, read the [December 23 #95 amendment](decisions-amendments-december.md#amendment-2026-12-23-production-word-matcher-choices-95), implementing the [#108 phrase-level censoring unit amendment](decisions-amendments-december.md#amendment-2026-12-23-phrase-level-censoring-unit-108).
 
 For speech recognition, alignment, job execution and context judgment, read the [CPU-only amendment](decisions-amendments-december.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu) and [audio limit and per-core worker default](decisions-amendments-december.md#amendment-2026-12-08-audio-limit-and-per-core-worker-default). Historical GPU/Vulkan/Whisper/WebGPU provisions are not active obligations. See the [coverage index](decision-coverage.md) and [outstanding register](../../.agents/current-state.md#deferred-verification).
@@ -1074,6 +1076,8 @@ Related records: [11-29 Issue #53](decisions-amendments-m1-m2.md#approved-issue-
 ### [D169 — Approved external-tool acquisition, selection and lifecycle](decisions-governance.md#d169--approved-external-tool-acquisition-selection-and-lifecycle)
 
 Coverage: [D169](decision-coverage-governance.md#d169).
+
+Later amendment: [2026-12-24 user-supplied tool identity (#238)](decisions-amendments-december.md#amendment-2026-12-24-user-supplied-tool-identity-238).
 
 Related record: [12-23 vgmstream r2168 exception](decisions-amendments-december.md#amendment-2026-12-23-use-the-official-vgmstream-r2168-release-for-wwise-reading-64).
 

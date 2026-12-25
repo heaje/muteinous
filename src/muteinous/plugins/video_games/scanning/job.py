@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import time
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import BinaryIO, cast
 
@@ -29,7 +29,7 @@ from muteinous.infrastructure.sources.scheduled import OriginalCheck
 from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespace
 from muteinous.models.segment import Segment
 from muteinous.models.source import SourceAssetId, SourceFingerprint
-from muteinous.plugins.video_games.formats.audio.base import AudioFormat
+from muteinous.plugins.video_games.formats.audio.base import AudioFormat, Sound
 from muteinous.plugins.video_games.formats.audio.containers import (
     VerifiedBlockMismatch,
     VerifiedSlice,
@@ -46,6 +46,78 @@ from muteinous.plugins.video_games.formats.errors import (
 from muteinous.plugins.video_games.scanning.inventory import enumerate_candidates
 
 SCAN_BACKEND = "installation-scan"
+
+
+def _format_failure(error: UnsupportedFormat | MalformedFormat) -> ScanFailure:
+    kind = (
+        ScanFailureKind.UNSUPPORTED
+        if isinstance(error, UnsupportedFormat)
+        else ScanFailureKind.MALFORMED
+    )
+    return ScanFailure(kind, str(error))
+
+
+def _scan_staged_bank(
+    fmt: AudioFormat,
+    stream: BinaryIO,
+    sound: Sound,
+    asset: SourceAssetId,
+    cancelled: Callable[[], bool],
+    report_sound: Callable[[], None],
+    block_digests: tuple[bytes, ...],
+    source_size: int,
+) -> tuple[list[Segment], dict[str, AudioMetadata], dict[SourceAssetId, ScanFailure]]:
+    assert fmt.stage is not None
+    segments: list[Segment] = []
+    audio: dict[str, AudioMetadata] = {}
+    failures: dict[SourceAssetId, ScanFailure] = {}
+    bank_asset = SourceAssetId(f"{asset}::{sound.key}")
+    staged = None
+    try:
+        try:
+            staged = fmt.stage(
+                cast(
+                    BinaryIO,
+                    VerifiedSlice(
+                        stream, sound.offset, sound.size, block_digests, source_size
+                    ),
+                ),
+                sound.size,
+                cancelled=cancelled,
+            )
+            count = staged.count(cancelled=cancelled)
+        except ReadCancelled as error:
+            if cancelled():
+                raise ScanCancelled("Scan cancelled") from error
+            raise
+        except DecoderUnavailable:
+            raise
+        except (UnsupportedFormat, MalformedFormat) as error:
+            failures[bank_asset] = _format_failure(error)
+            return segments, audio, failures
+        for index in range(1, count + 1):
+            if cancelled():
+                raise ScanCancelled("Scan cancelled")
+            report_sound()
+            sound_asset = SourceAssetId(f"{bank_asset}/{index}")
+            try:
+                reader = staged.open(index, cancelled=cancelled)
+                for _ in reader.blocks():
+                    pass
+            except DecoderUnavailable:
+                raise
+            except (UnsupportedFormat, MalformedFormat) as error:
+                failures[sound_asset] = _format_failure(error)
+                continue
+            segment = Segment(f"{fmt.id}:{bank_asset}/{index}")
+            segments.append(segment)
+            audio[segment.id] = AudioMetadata(
+                reader.native_encoding, reader.info, reader.loop
+            )
+        return segments, audio, failures
+    finally:
+        if staged is not None:
+            staged.close()
 
 
 def validate_scan_plan(plan: JobPlan, check_original: OriginalCheck) -> str | None:
@@ -140,6 +212,20 @@ def submit_scan(
         )
         total = len(selected)
         buffer = new_fingerprint_buffer() if previous is not None else None
+        previous_container_segments: dict[SourceAssetId, list[Segment]] = {}
+        previous_container_failures: set[SourceAssetId] = set()
+        if previous is not None:
+            for old_segment in previous.segments:
+                for dependency in previous.dependencies.get(old_segment.id, ()):
+                    previous_container_segments.setdefault(dependency, []).append(
+                        old_segment
+                    )
+            for failure_key in previous.failures:
+                text = str(failure_key)
+                if "::" in text:
+                    previous_container_failures.add(
+                        SourceAssetId(text.rsplit("::", 1)[0])
+                    )
         for index, (relative, fmt) in enumerate(selected):
             if context.cancelled:
                 raise ScanCancelled("Scan cancelled")
@@ -194,16 +280,15 @@ def submit_scan(
                             progress=report_hash,
                         )
                         fingerprint = evidence.fingerprint
-                        previous_sound_failures = previous is not None and any(
-                            str(key).startswith(f"{asset}::")
-                            for key in previous.failures
-                        )
+                        previous_sound_failures = asset in previous_container_failures
                         if (
                             previous is not None
                             and fingerprint == previous.fingerprints.get(asset)
                             and not previous_sound_failures
                         ):
-                            for old_segment in previous.segments:
+                            for old_segment in previous_container_segments.get(
+                                asset, ()
+                            ):
                                 if previous.dependencies.get(
                                     old_segment.id
                                 ) == frozenset({asset}):
@@ -241,6 +326,23 @@ def submit_scan(
                                     raise ScanCancelled("Scan cancelled")
                                 report(size)
                                 sound_key = f"{asset}::{sound.key}"
+                                if fmt.stage is not None:
+                                    bank_segments, bank_audio, bank_failures = (
+                                        _scan_staged_bank(
+                                            fmt,
+                                            stream,
+                                            sound,
+                                            asset,
+                                            lambda: context.cancelled,
+                                            lambda: report(size),
+                                            evidence.block_digests,
+                                            size,
+                                        )
+                                    )
+                                    container_segments.extend(bank_segments)
+                                    container_audio.update(bank_audio)
+                                    container_failures.update(bank_failures)
+                                    continue
                                 try:
                                     sound_view = cast(
                                         BinaryIO,

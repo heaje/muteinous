@@ -7,47 +7,84 @@ import wave
 from pathlib import Path
 
 
+def _fail(message: str) -> None:
+    print(message, file=sys.stderr)
+    raise SystemExit(1)
+
+
 def main(args: list[str]) -> None:
     source = Path(args[-1])
-    data = b""
-    channels = rate = 0
-    loop = None
-    position = 12
     raw = source.read_bytes()
-    while position + 8 <= len(raw):
-        kind, size = struct.unpack_from("<4sI", raw, position)
-        body = position + 8
-        if kind == b"fmt ":
-            _, channels, rate = struct.unpack_from("<HHI", raw, body)
-        elif kind == b"data":
-            data = raw[body : body + size]
-        elif kind == b"smpl" and size >= 52:
-            start, end = struct.unpack_from("<II", raw, body + 36)
-            loop = {"start": start, "end": end + 1}
-        position = body + size
-    if "--rate" in args:
-        rate = int(args[args.index("--rate") + 1])
+    if raw.startswith(b"FSB") and source.suffix.lower() != ".fsb":
+        _fail("FSB banks require the .fsb extension")
+    selected = int(args[args.index("-s") + 1]) if "-s" in args else 1
+    marker = raw.find(b"STANDIN1")
+    if marker >= 0:
+        start = marker + 8
+        if start + 4 > len(raw):
+            _fail("invalid synthetic container")
+        length = struct.unpack_from("<I", raw, start)[0]
+        try:
+            config = json.loads(raw[start + 4 : start + 4 + length].decode("utf-8"))
+            sounds = config["sounds"]
+            if not sounds or not 1 <= selected <= len(sounds):
+                _fail("subsong out of range")
+            channels = config["channels"]
+            rate = (
+                int(args[args.index("--rate") + 1])
+                if "--rate" in args
+                else config["rate"]
+            )
+            data_value = sounds[selected - 1]
+            if data_value == "fail":
+                _fail("synthetic subsong failure")
+            data = bytes.fromhex(data_value)
+            metadata = config.get("metadataSource", "Synthetic container")
+            encoding = config.get("encoding", "PCM16")
+        except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
+            _fail(f"invalid synthetic container: {exc}")
+        loop = None
+        total = len(sounds)
+    else:
+        data = b""
+        channels = rate = 0
+        loop = None
+        position = 12
+        while position + 8 <= len(raw):
+            kind, size = struct.unpack_from("<4sI", raw, position)
+            body = position + 8
+            if kind == b"fmt ":
+                _, channels, rate = struct.unpack_from("<HHI", raw, body)
+            elif kind == b"data":
+                data = raw[body : body + size]
+            elif kind == b"smpl" and size >= 52:
+                start, end = struct.unpack_from("<II", raw, body + 36)
+                loop = {"start": start, "end": end + 1}
+            position = body + size
+        if "--rate" in args:
+            rate = int(args[args.index("--rate") + 1])
+        metadata = "Generic synthetic format" if "--generic" in args else "Wwise"
+        encoding = "PCM16"
+        total = 1
     frames = len(data) // (2 * channels)
-    output = Path(args[args.index("-o") + 1])
-    with wave.open(str(output), "wb") as target:
-        target.setnchannels(channels)
-        target.setsampwidth(2)
-        target.setframerate(rate)
-        target.writeframes(data[: frames * channels * 2])
-    print(
-        json.dumps(
-            {
-                "sampleRate": rate,
-                "channels": channels,
-                "numberOfSamples": frames,
-                "playSamples": frames,
-                "metadataSource": (
-                    "Generic synthetic format" if "--generic" in args else "Wwise"
-                ),
-                "loopingInfo": loop,
-            }
-        )
-    )
+    report = {
+        "sampleRate": rate,
+        "channels": channels,
+        "numberOfSamples": frames,
+        "playSamples": frames,
+        "metadataSource": metadata,
+        "encoding": encoding,
+        "streamInfo": {"index": selected, "name": f"Sound {selected}", "total": total},
+        "loopingInfo": loop,
+    }
+    print(json.dumps(report))
+    if "-m" not in args:
+        output = Path(args[args.index("-o") + 1])
+        with wave.open(str(output), "wb") as target:
+            target.setnchannels(channels)
+            target.setsampwidth(2)
+            target.setframerate(rate)
+            target.writeframes(data[: frames * channels * 2])
 
 
 if __name__ == "__main__":

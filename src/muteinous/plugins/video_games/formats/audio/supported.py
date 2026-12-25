@@ -10,8 +10,14 @@ from muteinous.plugins.video_games.formats.audio.containers import (
     bank_format,
     package_format,
 )
+from muteinous.plugins.video_games.formats.audio.fsb import (
+    fmod_format,
+    fsb_format,
+)
+from muteinous.plugins.video_games.formats.audio.isb import isb_format
 from muteinous.plugins.video_games.formats.audio.mp3 import MP3_FORMAT
 from muteinous.plugins.video_games.formats.audio.ogg import OGG_FORMAT
+from muteinous.plugins.video_games.formats.audio.sead import sead_format
 from muteinous.plugins.video_games.formats.audio.wav import WAV_FORMAT
 from muteinous.plugins.video_games.formats.audio.wavc import WAVC_FORMAT
 from muteinous.plugins.video_games.formats.audio.wem import wem_format
@@ -27,6 +33,10 @@ def audio_formats(
         wem_format(decoder),
         bank_format(decoder),
         package_format(decoder),
+        fsb_format(decoder),
+        fmod_format(decoder),
+        isb_format(decoder),
+        sead_format(decoder),
         WAV_FORMAT,
         WAVC_FORMAT,
         OGG_FORMAT,

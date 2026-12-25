@@ -1,0 +1,144 @@
+"""Private bank staging and vgmstream-backed subsong access."""
+
+from __future__ import annotations
+
+import tempfile
+from collections.abc import Callable
+from pathlib import Path
+from typing import Protocol
+
+from muteinous.infrastructure.tools import ToolCancelled, ToolError, ToolUnavailable
+from muteinous.infrastructure.tools.vgmstream import VgmstreamDecoder
+from muteinous.plugins.video_games.formats.audio.base import AudioReader, StagedBank
+from muteinous.plugins.video_games.formats.audio.decoded import DecodedPCMReader
+from muteinous.plugins.video_games.formats.errors import (
+    DecoderUnavailable,
+    MalformedFormat,
+    ReadCancelled,
+    UnsupportedFormat,
+)
+
+MAX_BANK_BYTES = 2 * 1024**3
+
+
+class BankSource(Protocol):
+    def seek(self, offset: int) -> int: ...
+
+    def read(self, count: int = -1) -> bytes: ...
+
+
+def encoding_slug(value: str) -> str:
+    parts: list[str] = []
+    separator = True
+    for character in value.lower():
+        if character.isalnum():
+            parts.append(character)
+            separator = False
+        elif not separator:
+            parts.append("-")
+            separator = True
+    return "".join(parts).rstrip("-")
+
+
+def decoder_instance(
+    factory: Callable[[], VgmstreamDecoder] | None,
+) -> VgmstreamDecoder:
+    if factory is None:
+        raise DecoderUnavailable("vgmstream r2168 is unavailable")
+    try:
+        return factory()
+    except ToolUnavailable as error:
+        raise DecoderUnavailable(str(error)) from error
+
+
+class StagedVgmstreamBank(StagedBank):
+    """A staged, exact bank copy that can be queried concurrently."""
+
+    def __init__(
+        self,
+        stream: BankSource,
+        size: int,
+        extension: str,
+        format_id: str,
+        decoder: Callable[[], VgmstreamDecoder] | None,
+        observe: Callable[[bytes], None] | None,
+        cancelled: Callable[[], bool] | None,
+        before_open: (
+            Callable[[Path, int, Callable[[], bool] | None], None] | None
+        ) = None,
+    ) -> None:
+        if size > MAX_BANK_BYTES:
+            raise UnsupportedFormat("bank exceeds the 2 GiB limit")
+        self._tool = decoder_instance(decoder)
+        self._directory: tempfile.TemporaryDirectory[str] | None = (
+            tempfile.TemporaryDirectory()
+        )
+        self.path = Path(self._directory.name) / f"media{extension}"
+        self.format_id = format_id
+        self._before_open = before_open
+        try:
+            stream.seek(0)
+            remaining = size
+            with self.path.open("wb") as output:
+                while remaining:
+                    if cancelled is not None and cancelled():
+                        raise ReadCancelled("bank staging cancelled")
+                    block = stream.read(min(64 * 1024, remaining))
+                    if not block:
+                        raise MalformedFormat("short bank source")
+                    output.write(block)
+                    if observe is not None:
+                        observe(block)
+                    remaining -= len(block)
+                if stream.read(1):
+                    raise MalformedFormat("long bank source")
+        except BaseException:
+            self.close()
+            raise
+
+    def count(self, *, cancelled: Callable[[], bool] | None = None) -> int:
+        with tempfile.TemporaryDirectory() as directory:
+            try:
+                count = self._tool.subsong_count(
+                    self.path, Path(directory), cancelled=cancelled
+                )
+            except ToolCancelled as error:
+                raise ReadCancelled(str(error)) from error
+            except ToolUnavailable as error:
+                raise DecoderUnavailable(str(error)) from error
+            except ToolError as error:
+                raise MalformedFormat(str(error)) from error
+        if count > 200_000:
+            raise UnsupportedFormat("subsong count exceeds supported limit")
+        return count
+
+    def open(
+        self, index: int, *, cancelled: Callable[[], bool] | None = None
+    ) -> AudioReader:
+        if isinstance(index, bool) or not 1 <= index <= 200_000:
+            raise UnsupportedFormat("invalid subsong index")
+        if cancelled is not None and cancelled():
+            raise ReadCancelled("bank decoding cancelled")
+        if self._before_open is not None:
+            self._before_open(self.path, index, cancelled)
+        with tempfile.TemporaryDirectory() as directory:
+            try:
+                decoded = self._tool.decode(
+                    self.path, Path(directory), subsong=index, cancelled=cancelled
+                )
+                return DecodedPCMReader(
+                    decoded,
+                    f"{self.format_id}-{encoding_slug(decoded.encoding)}",
+                    cancelled,
+                )
+            except ToolCancelled as error:
+                raise ReadCancelled(str(error)) from error
+            except ToolUnavailable as error:
+                raise DecoderUnavailable(str(error)) from error
+            except ToolError as error:
+                raise MalformedFormat(str(error)) from error
+
+    def close(self) -> None:
+        if self._directory is not None:
+            self._directory.cleanup()
+            self._directory = None

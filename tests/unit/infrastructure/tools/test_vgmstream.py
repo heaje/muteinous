@@ -24,7 +24,7 @@ with open(output, "wb") as f:
     f.write(header + payload)
 if mode == "truncated":
     open(output, "wb").write(header[:12])
-report = {"sampleRate": 8000, "channels": 1, "numberOfSamples": 5 if mode == "mismatch" else 4, "playSamples": 4, "metadataSource": "Audiokinetic Wwise RIFF header", "loopingInfo": {"start": 1, "end": 3}}
+report = {"sampleRate": 8000, "channels": 1, "numberOfSamples": 5 if mode == "mismatch" else 4, "playSamples": 4, "metadataSource": "Audiokinetic Wwise RIFF header", "encoding": "PCM16", "streamInfo": {"total": 1, "index": 1, "name": "test"}, "loopingInfo": {"start": 1, "end": 3}}
 print(json.dumps(report))
 """
 
@@ -45,6 +45,7 @@ def test_decode_validates_and_returns_wave(tmp_path: Path) -> None:
     assert result.pcm.frames == 4
     assert result.loop == (1, 3)
     assert result.source_format == "Audiokinetic Wwise RIFF header"
+    assert result.encoding == "PCM16"
 
 
 def test_decode_accepts_non_wwise_metadata(tmp_path: Path) -> None:
@@ -58,13 +59,72 @@ def test_decode_accepts_non_wwise_metadata(tmp_path: Path) -> None:
         "open(p, 'wb').write(h + data)\n"
         "print(json.dumps({'sampleRate': 8000, 'channels': 1, "
         "'numberOfSamples': 4, 'playSamples': 4, "
-        "'metadataSource': 'Generic synthetic format', 'loopingInfo': None}))\n",
+        "'metadataSource': 'Generic synthetic format', 'encoding': 'PCM16', "
+        "'loopingInfo': None}))\n",
         encoding="utf-8",
     )
     result = VgmstreamDecoder((sys.executable, "-I", str(script))).decode(
         tmp_path / "source", tmp_path
     )
     assert result.source_format == "Generic synthetic format"
+
+
+def test_decode_passes_requested_subsong(tmp_path: Path) -> None:
+    script = tmp_path / "selection.py"
+    script.write_text(
+        "import json, struct, sys\n"
+        "assert sys.argv[sys.argv.index('-s') + 1] == '2'\n"
+        "p = sys.argv[sys.argv.index('-o') + 1]\n"
+        "d = b'\\0' * 8\n"
+        "h = struct.pack('<4sI4s4sIHHIIHH4sI', b'RIFF', 44, b'WAVE', "
+        "b'fmt ', 16, 1, 1, 8000, 16000, 2, 16, b'data', 8)\n"
+        "open(p, 'wb').write(h + d)\n"
+        "print(json.dumps({'sampleRate': 8000, 'channels': 1, "
+        "'numberOfSamples': 4, 'playSamples': 4, 'metadataSource': 'test', "
+        "'encoding': 'PCM16', 'loopingInfo': None}))\n",
+        encoding="utf-8",
+    )
+    result = VgmstreamDecoder((sys.executable, "-I", str(script))).decode(
+        tmp_path / "source", tmp_path, subsong=2
+    )
+    assert result.pcm.frames == 4
+
+
+def _metadata_decoder(
+    tmp_path: Path, total: str, name: bytes = b"valid"
+) -> VgmstreamDecoder:
+    script = tmp_path / "metadata.py"
+    script.write_text(
+        "import sys\n"
+        f'sys.stdout.buffer.write(b\'{{"streamInfo":{{"total":{total},"name":"\' + {name!r} + b\'"}}}}\')\n',
+        encoding="utf-8",
+    )
+    return VgmstreamDecoder((sys.executable, "-I", str(script)))
+
+
+@pytest.mark.parametrize(("total", "expected"), [("0", 1), ("3", 3)])
+def test_subsong_count_reports_total_and_normalizes_single_sound(
+    tmp_path: Path, total: str, expected: int
+) -> None:
+    assert (
+        _metadata_decoder(tmp_path, total).subsong_count(tmp_path / "source", tmp_path)
+        == expected
+    )
+
+
+@pytest.mark.parametrize("total", ["-1", "true", "1000001", '"3"'])
+def test_subsong_count_rejects_invalid_total(tmp_path: Path, total: str) -> None:
+    with pytest.raises(ToolFailure):
+        _metadata_decoder(tmp_path, total).subsong_count(tmp_path / "source", tmp_path)
+
+
+def test_subsong_count_tolerates_non_utf8_stream_name(tmp_path: Path) -> None:
+    assert (
+        _metadata_decoder(tmp_path, "2", b"bad\xffname").subsong_count(
+            tmp_path / "source", tmp_path
+        )
+        == 2
+    )
 
 
 @pytest.mark.parametrize("mode", ["nonzero", "truncated", "mismatch"])

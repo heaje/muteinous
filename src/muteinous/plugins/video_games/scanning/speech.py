@@ -59,6 +59,7 @@ from muteinous.plugins.video_games.formats.audio.base import (
     AudioFormat,
     AudioReader,
     Sound,
+    StagedBank,
 )
 from muteinous.plugins.video_games.formats.audio.containers import (
     VerifiedBlockMismatch,
@@ -311,6 +312,19 @@ def submit_speech_analysis(
         container_proofs: dict[SourceAssetId, _ContainerProof | BaseException] = {}
         container_proofs_locks: dict[SourceAssetId, Lock] = {}
         container_proofs_guard = Lock()
+        staged_banks: dict[tuple[SourceAssetId, str], StagedBank | BaseException] = {}
+        staged_locks: dict[tuple[SourceAssetId, str], Lock] = {}
+        staged_guard = Lock()
+        staged_references: dict[tuple[SourceAssetId, str], int] = {}
+        for occurrence in occurrences:
+            fmt = formats_by_id[str(occurrence["format_id"])]
+            if fmt.stage is not None:
+                asset = SourceAssetId(str(occurrence["asset_id"]))
+                bank = (
+                    str(occurrence["segment_id"]).rsplit("::", 1)[1].rsplit("/", 1)[0]
+                )
+                key = (asset, bank)
+                staged_references[key] = staged_references.get(key, 0) + 1
 
         def cancelled() -> bool:
             return context.cancelled or stop_workers.is_set()
@@ -326,7 +340,7 @@ def submit_speech_analysis(
             meaningful=True,
         )
 
-        def process(
+        def process_occurrence(
             occurrence: dict[str, object],
         ) -> tuple[
             str,
@@ -393,7 +407,11 @@ def submit_speech_analysis(
                         )
                     prefix = f"{fmt.id}:{asset}::"
                     sound_key = segment_id.removeprefix(prefix)
-                    sound = proof.sounds.get(sound_key)
+                    if fmt.stage is not None:
+                        bank_key, index_text = sound_key.rsplit("/", 1)
+                        sound = proof.sounds.get(bank_key)
+                    else:
+                        sound = proof.sounds.get(sound_key)
                     if sound is None:
                         raise MalformedFormat("Sound is missing from container index")
                     media_size = sound.size
@@ -411,23 +429,55 @@ def submit_speech_analysis(
                                 None,
                                 None,
                             )
-                        sound_view = cast(
-                            BinaryIO,
-                            VerifiedSlice(
-                                stream,
-                                sound.offset,
-                                sound.size,
-                                proof.block_digests,
-                                size,
-                            ),
-                        )
-                        reader_context: AbstractContextManager[AudioReader] = (
-                            fmt.read_sound(
+                        if fmt.stage is not None:
+                            key = (asset, bank_key)
+                            with staged_guard:
+                                stage_lock = staged_locks.setdefault(key, Lock())
+                            with stage_lock:
+                                staged = staged_banks.get(key)
+                                if staged is None:
+                                    try:
+                                        staged = fmt.stage(
+                                            cast(
+                                                BinaryIO,
+                                                VerifiedSlice(
+                                                    stream,
+                                                    sound.offset,
+                                                    sound.size,
+                                                    proof.block_digests,
+                                                    size,
+                                                ),
+                                            ),
+                                            sound.size,
+                                            cancelled=cancelled,
+                                        )
+                                    except BaseException as error:
+                                        staged_banks[key] = error
+                                        raise
+                                    staged_banks[key] = staged
+                                if isinstance(staged, BaseException):
+                                    raise staged.with_traceback(None)
+                            reader_context: AbstractContextManager[AudioReader] = (
+                                nullcontext(
+                                    staged.open(int(index_text), cancelled=cancelled)
+                                )
+                            )
+                        else:
+                            sound_view = cast(
+                                BinaryIO,
+                                VerifiedSlice(
+                                    stream,
+                                    sound.offset,
+                                    sound.size,
+                                    proof.block_digests,
+                                    size,
+                                ),
+                            )
+                            reader_context = fmt.read_sound(
                                 sound_view,
                                 sound,
                                 cancelled=cancelled,
                             )
-                        )
                         media_size = sound.size
                     else:
                         media_size = size
@@ -547,6 +597,36 @@ def submit_speech_analysis(
             assessment = replace(assessment, language=verdict)
             return segment_id, assessment, result, fingerprint
 
+        def process(
+            occurrence: dict[str, object],
+        ) -> tuple[
+            str,
+            SpeechAssessment,
+            SpeechAnalysisResult | None,
+            tuple[SourceAssetId, SourceFingerprint] | None,
+        ]:
+            key: tuple[SourceAssetId, str] | None = None
+            fmt = formats_by_id[str(occurrence["format_id"])]
+            if fmt.stage is not None:
+                asset = SourceAssetId(str(occurrence["asset_id"]))
+                bank = (
+                    str(occurrence["segment_id"]).rsplit("::", 1)[1].rsplit("/", 1)[0]
+                )
+                key = (asset, bank)
+            try:
+                return process_occurrence(occurrence)
+            finally:
+                if key is not None:
+                    with staged_guard:
+                        remaining = staged_references[key] - 1
+                        staged_references[key] = remaining
+                        if remaining == 0:
+                            value = staged_banks.pop(key, None)
+                            if value is not None and not isinstance(
+                                value, BaseException
+                            ):
+                                value.close()
+
         executor = ThreadPoolExecutor(max_workers=plan.workers)
         pending: dict[
             Future[
@@ -633,6 +713,12 @@ def submit_speech_analysis(
         finally:
             stop_workers.set()
             executor.shutdown(wait=True, cancel_futures=False)
+            with staged_guard:
+                remaining_banks = tuple(staged_banks.values())
+                staged_banks.clear()
+            for staged_value in remaining_banks:
+                if not isinstance(staged_value, BaseException):
+                    staged_value.close()
         if context.cancelled:
             raise ScanCancelled("Speech analysis cancelled")
         if failure is not None:

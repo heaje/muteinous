@@ -31,12 +31,13 @@ class DecodedWave:
     pcm: PCMFormat
     loop: tuple[int, int] | None
     source_format: str
+    encoding: str
 
 
-def _sizes(wave: Path, stdout: Path, stderr: Path, limits: DecodeLimits) -> None:
+def _sizes(wave: Path | None, stdout: Path, stderr: Path, limits: DecodeLimits) -> None:
     try:
         try:
-            output_size = wave.stat().st_size
+            output_size = wave.stat().st_size if wave is not None else 0
         except FileNotFoundError:
             output_size = 0
         if (
@@ -51,7 +52,7 @@ def _sizes(wave: Path, stdout: Path, stderr: Path, limits: DecodeLimits) -> None
 
 def _validated_result(wave: Path, stdout: Path) -> DecodedWave:
     try:
-        report = json.loads(stdout.read_text(encoding="utf-8"))
+        report = json.loads(stdout.read_text(encoding="utf-8", errors="replace"))
         if not isinstance(report, dict):
             raise ValueError
 
@@ -69,6 +70,9 @@ def _validated_result(wave: Path, stdout: Path) -> DecodedWave:
             raise ValueError
         metadata = report["metadataSource"]
         if not isinstance(metadata, str) or not metadata:
+            raise ValueError
+        encoding = report["encoding"]
+        if not isinstance(encoding, str) or not encoding:
             raise ValueError
 
         loop_value = report["loopingInfo"]
@@ -136,7 +140,7 @@ def _validated_result(wave: Path, stdout: Path) -> DecodedWave:
         ):
             raise ValueError
         pcm = PCMFormat(rate, channels, representation, frames, 0)  # type: ignore[arg-type]
-        return DecodedWave(wave, 44, pcm, loop, metadata)
+        return DecodedWave(wave, 44, pcm, loop, metadata, encoding)
     except ToolError:
         raise
     except (
@@ -163,14 +167,30 @@ class VgmstreamDecoder:
         source: Path,
         directory: Path,
         *,
+        subsong: int | None = None,
         cancelled: Callable[[], bool] | None = None,
     ) -> DecodedWave:
         wave = directory / "decoded.wav"
         stdout = directory / "vgmstream.stdout"
         stderr = directory / "vgmstream.stderr"
+        argv = [*self.command, "-I", "-i"]
+        if subsong is not None:
+            argv.extend(("-s", str(subsong)))
+        argv.extend(("-w", "-o", str(wave), str(source)))
+        self._run(argv, wave, directory, stdout, stderr, cancelled)
+        return _validated_result(wave, stdout)
+
+    def _run(
+        self,
+        argv: list[str],
+        wave: Path | None,
+        directory: Path,
+        stdout: Path,
+        stderr: Path,
+        cancelled: Callable[[], bool] | None,
+    ) -> None:
         if cancelled is not None and cancelled():
-            raise ToolCancelled("vgmstream decode cancelled")
-        argv = [*self.command, "-I", "-i", "-w", "-o", str(wave), str(source)]
+            raise ToolCancelled("vgmstream operation cancelled")
         child: subprocess.Popen[bytes] | None = None
         try:
             with stdout.open("wb") as out, stderr.open("wb") as err:
@@ -190,7 +210,7 @@ class VgmstreamDecoder:
                     if cancelled is not None and cancelled():
                         child.kill()
                         child.wait()
-                        raise ToolCancelled("vgmstream decode cancelled")
+                        raise ToolCancelled("vgmstream operation cancelled")
                     _sizes(wave, stdout, stderr, self.limits)
                     if time.monotonic() - started >= self.limits.timeout_seconds:
                         child.kill()
@@ -208,7 +228,36 @@ class VgmstreamDecoder:
             if child is not None and child.poll() is None:
                 child.kill()
                 child.wait()
-        return _validated_result(wave, stdout)
+
+    def subsong_count(
+        self,
+        source: Path,
+        directory: Path,
+        *,
+        cancelled: Callable[[], bool] | None = None,
+    ) -> int:
+        stdout = directory / "vgmstream.stdout"
+        stderr = directory / "vgmstream.stderr"
+        self._run(
+            [*self.command, "-I", "-i", "-m", str(source)],
+            None,
+            directory,
+            stdout,
+            stderr,
+            cancelled,
+        )
+        try:
+            report = json.loads(stdout.read_text(encoding="utf-8", errors="replace"))
+            value = report["streamInfo"]["total"]
+            if (
+                isinstance(value, bool)
+                or not isinstance(value, int)
+                or not 0 <= value <= 1_000_000
+            ):
+                raise ValueError
+            return value or 1
+        except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError) as exc:
+            raise ToolFailure("vgmstream returned invalid subsong metadata") from exc
 
 
 def managed_decoder(resolve: Callable[[], Path]) -> Callable[[], VgmstreamDecoder]:
