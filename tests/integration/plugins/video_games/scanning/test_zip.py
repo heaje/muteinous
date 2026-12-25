@@ -21,6 +21,7 @@ from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespa
 from muteinous.models.source import SourceAssetId
 from muteinous.plugins.video_games.formats.audio.containers import ContainerEvidence
 from muteinous.plugins.video_games.formats.audio.supported import audio_formats
+from muteinous.plugins.video_games.formats.containers import zip_archive
 from muteinous.plugins.video_games.scanning import job as scan_job_module
 from muteinous.plugins.video_games.scanning import speech as speech_module
 from muteinous.plugins.video_games.scanning.job import submit_scan
@@ -97,6 +98,61 @@ def test_zip_scan_lists_entries_and_reuses_ids(tmp_path: Path) -> None:
         "zip:voices.zip::folder/extensionless.bin",
     }
     assert repeated.segments == first.segments
+
+
+def test_one_zipfile_per_scan_and_speech_archive_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    wav = write_wav(tmp_path / "voice.wav", data=b"\x01\x02" * 3000)
+    archive = root / "voices.zip"
+    _archive(
+        archive,
+        [(f"voice-{index}.wav", wav, zipfile.ZIP_DEFLATED) for index in range(3)],
+    )
+    zipfile_module = getattr(zip_archive, "zipfile")
+    original = cast(Callable[..., zipfile.ZipFile], getattr(zipfile_module, "ZipFile"))
+    calls = 0
+
+    def count_zipfile(*args: object, **kwargs: object) -> zipfile.ZipFile:
+        nonlocal calls
+        calls += 1
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(zipfile_module, "ZipFile", count_zipfile)
+    namespace = ProvisionalNamespace("video-games", "known-originals")
+    formats = audio_formats()
+    pipeline = _pipeline(FakeRecognizer(), FakeAligner())
+    with make_queue() as queue:
+        scan_job = submit_scan(
+            queue,
+            namespace=namespace,
+            root=root,
+            check_original=originals,
+            formats=formats,
+        )
+        assert queue.drain(10)
+        scan = queue.snapshot(scan_job).result
+        assert isinstance(scan, ScanResult)
+        assert calls == 1
+        calls = 0
+        speech_job = submit_speech_analysis(
+            queue,
+            namespace=namespace,
+            scan=scan,
+            root=root,
+            check_original=originals,
+            plan=SpeechPlan(engine="parakeet", models=(), signature=pipeline.signature),
+            performance=PerformanceSettings(RecommendedSettings(2, 2, 1)),
+            pipeline_factory=lambda _plan: pipeline,
+            formats=formats,
+        )
+        assert queue.drain(10)
+        speech = queue.snapshot(speech_job).result
+    assert isinstance(speech, SpeechScanResult)
+    assert len(speech.analyses) == 3
+    assert calls == 1
 
 
 def test_zip_mp3_and_compressed_wav_match_loose_readers_and_speech(
@@ -317,15 +373,16 @@ def test_corrupt_zip_is_reported_as_archive_failure(tmp_path: Path) -> None:
     assert SourceAssetId("broken.zip") in scan.failures
 
 
+@pytest.mark.parametrize("method", [zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED])
 def test_zip_changed_after_fingerprint_is_unstable(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, method: int
 ) -> None:
     root = tmp_path / "install"
     root.mkdir()
     archive = root / "voices.zip"
     _archive(
         archive,
-        [("voice.wav", write_wav(tmp_path / "voice.wav"), zipfile.ZIP_STORED)],
+        [("voice.wav", write_wav(tmp_path / "voice.wav"), method)],
     )
     fingerprint = cast(
         Callable[..., ContainerEvidence],

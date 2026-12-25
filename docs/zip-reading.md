@@ -34,8 +34,13 @@ characters), duplicate names, corrupt entries, nested ZIP archives, Wwise
 sound banks/packages inside ZIP, and oversized audio entries are reported, not
 bypassed. Problems for entries whose names look like audio are reported
 individually; other entry problems are summed into one failure keyed
-`<archive>::`. Overlapping local entry records make the whole archive
-malformed.
+`<archive>::`. Python's `zipfile` checks each local header's signature, name
+and compression method when that entry is opened. Its overlap check is
+per-entry, so an overlapping entry fails without rejecting otherwise readable
+entries. CRC is checked when `zipfile` reads an entry to its end. The standard
+library tolerates trailing bytes after a deflate stream and a stored entry
+whose declared compressed and uncompressed sizes differ; those cases are not
+rejected here. We do not add stricter checks.
 
 The reader limits the central directory to 32 MiB and 200,000 entries, each
 audio entry to 512 MiB, and declared audio across one archive to 32 GiB.
@@ -43,11 +48,13 @@ audio entry to 512 MiB, and declared audio across one archive to 32 GiB.
 Scan and speech fingerprint the archive and verify every block they read
 against that fingerprint. A change during a scan makes the archive unstable;
 speech reports a changed archive as stale. An entry running past the end of
-the archive fails only that entry. Each sound is decompressed into an unnamed
-temporary file (memory up to 8 MiB, then disk), with length and CRC checked,
-and passed to the existing audio reader. Cancellation is cooperative between
-bounded steps. Listing decompresses the first bytes of every entry, so large
-archives can take time.
+the archive fails only that entry. One `zipfile.ZipFile` reads an archive's
+directory and serves all its entry reads during that pass. Listing reads the
+prefix needed for detection; each sound is later decompressed in full into an
+unnamed temporary file (memory up to 8 MiB, then disk) and passed to the
+existing audio reader using the number of bytes actually staged. Sounds from
+one archive are decompressed one at a time, including during concurrent
+speech work. Cancellation is cooperative between bounded steps.
 
 Synthetic tests do not establish behavior on every real archive. The reader
 does not write or rebuild archives; that is milestone M4.

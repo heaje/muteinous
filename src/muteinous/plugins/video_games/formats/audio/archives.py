@@ -5,7 +5,7 @@ from __future__ import annotations
 import tempfile
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from pathlib import PurePosixPath
 from typing import BinaryIO, cast
 
@@ -17,14 +17,14 @@ from muteinous.plugins.video_games.formats.audio.base import (
     SoundProblem,
 )
 from muteinous.plugins.video_games.formats.containers.zip_archive import (
+    CHUNK_SIZE,
     ZipEntry,
-    iter_entry,
     read_directory,
-    read_entry_head,
 )
 from muteinous.plugins.video_games.formats.errors import (
     DecoderUnavailable,
     MalformedFormat,
+    ReadCancelled,
     UnsupportedFormat,
 )
 
@@ -34,7 +34,7 @@ MAX_ZIP_AUDIO_BYTES = 32 * 1024 * 1024 * 1024
 
 @dataclass(frozen=True, slots=True)
 class ZipSound(Sound):
-    """A sound identity paired with its ZIP directory record."""
+    """A sound identity paired with its shared ZIP archive and directory record."""
 
     entry: ZipEntry = field(kw_only=True)
 
@@ -76,6 +76,12 @@ def zip_format(inner: Sequence[AudioFormat]) -> AudioFormat:
             summary_count += 1
             unsupported_summary |= isinstance(error, UnsupportedFormat)
 
+        def entry_problem(name: str, error: Exception) -> None:
+            if _suffix_claims_audio_or_zip(name, inner_suffixes):
+                problems.append(SoundProblem(name, error))
+            else:
+                summary(error)
+
         for problem in directory.problems:
             if _suffix_claims_audio_or_zip(problem.name, inner_suffixes):
                 problems.append(SoundProblem(problem.name, problem.error))
@@ -84,12 +90,10 @@ def zip_format(inner: Sequence[AudioFormat]) -> AudioFormat:
         for entry in directory.entries:
             suffix = _suffix(entry.name)
             try:
-                head = read_entry_head(stream, entry, max_head, cancelled=cancelled)
+                with entry.archive.open_entry(entry.info, stream, cancelled) as opened:
+                    head = opened.read(max_head)
             except (MalformedFormat, UnsupportedFormat) as error:
-                if _suffix_claims_audio_or_zip(entry.name, inner_suffixes):
-                    problems.append(SoundProblem(entry.name, error))
-                else:
-                    summary(error)
+                entry_problem(entry.name, error)
                 continue
             if suffix == ".zip" or head.startswith((b"PK\x03\x04", b"PK\x05\x06")):
                 problems.append(
@@ -112,7 +116,7 @@ def zip_format(inner: Sequence[AudioFormat]) -> AudioFormat:
                     )
                 )
                 continue
-            if entry.file_size > MAX_ZIP_SOUND_BYTES:
+            if entry.info.file_size > MAX_ZIP_SOUND_BYTES:
                 problems.append(
                     SoundProblem(
                         entry.name,
@@ -120,7 +124,7 @@ def zip_format(inner: Sequence[AudioFormat]) -> AudioFormat:
                     )
                 )
                 continue
-            total += entry.file_size
+            total += entry.info.file_size
             if total > MAX_ZIP_AUDIO_BYTES:
                 problems.append(
                     SoundProblem(
@@ -129,7 +133,7 @@ def zip_format(inner: Sequence[AudioFormat]) -> AudioFormat:
                     )
                 )
                 continue
-            sounds.append(ZipSound(entry.name, entry.offset, entry.size, entry=entry))
+            sounds.append(ZipSound(entry.name, 0, size, entry=entry))
         if summary_count:
             error_type = UnsupportedFormat if unsupported_summary else MalformedFormat
             problems.append(
@@ -152,10 +156,19 @@ def zip_format(inner: Sequence[AudioFormat]) -> AudioFormat:
         if not isinstance(sound, ZipSound):
             raise MalformedFormat("ZIP sound has no archive entry")
         with tempfile.SpooledTemporaryFile(max_size=8 * 1024 * 1024) as staged:
-            for block in iter_entry(
-                source, replace(sound.entry, offset=0), cancelled=cancelled
-            ):
-                staged.write(block)
+            staged_size = 0
+
+            with sound.entry.archive.open_entry(
+                sound.entry.info, source, cancelled
+            ) as opened:
+                while True:
+                    if cancelled is not None and cancelled():
+                        raise ReadCancelled("ZIP read cancelled")
+                    block = opened.read(CHUNK_SIZE)
+                    if not block:
+                        break
+                    staged.write(block)
+                    staged_size += len(block)
             staged.seek(0)
             head = staged.read(max_head)
             fmt = _claim(formats, sound.entry.name, head)
@@ -167,7 +180,7 @@ def zip_format(inner: Sequence[AudioFormat]) -> AudioFormat:
             try:
                 reader = fmt.open(
                     cast(BinaryIO, staged),
-                    sound.entry.file_size,
+                    staged_size,
                     cancelled=cancelled,
                 )
             except DecoderUnavailable as error:

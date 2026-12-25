@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
-import struct
+import threading
 import zipfile
 import zlib
+from collections import Counter
 from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import BinaryIO
+from typing import IO, BinaryIO, cast
 
 from muteinous.plugins.video_games.formats.errors import (
     MalformedFormat,
@@ -18,38 +20,7 @@ from muteinous.plugins.video_games.formats.errors import (
 MAX_DIRECTORY_BYTES = 32 * 1024 * 1024
 MAX_ENTRIES = 200_000
 MAX_NAME_LENGTH = 1024
-_CHUNK_SIZE = 64 * 1024
-_LOCAL_HEADER = struct.Struct("<4s2B4HL2L2H")
-
-
-@dataclass(frozen=True, slots=True)
-class ZipEntry:
-    """A central-directory entry and its bounded local-record range."""
-
-    name: str
-    offset: int
-    size: int
-    data_offset: int
-    compressed_size: int
-    file_size: int
-    method: int
-    crc: int
-
-
-@dataclass(frozen=True, slots=True)
-class ZipProblem:
-    """An entry omitted from an otherwise readable archive index."""
-
-    name: str
-    error: Exception
-
-
-@dataclass(frozen=True, slots=True)
-class ZipDirectory:
-    """Usable entries and isolated entry-level problems."""
-
-    entries: tuple[ZipEntry, ...]
-    problems: tuple[ZipProblem, ...]
+CHUNK_SIZE = 64 * 1024
 
 
 def _check_cancelled(cancelled: Callable[[], bool] | None) -> None:
@@ -57,58 +28,92 @@ def _check_cancelled(cancelled: Callable[[], bool] | None) -> None:
         raise ReadCancelled("ZIP read cancelled")
 
 
-class _DirectoryStream:
-    """ZipFile adapter limiting individual reads and observing cancellation."""
+class _StreamAdapter:
+    """Seekable ZIP file object whose every read uses the verified source."""
 
-    def __init__(self, source: BinaryIO, cancelled: Callable[[], bool] | None) -> None:
-        self.source = source
+    def __init__(self, cancelled: Callable[[], bool] | None) -> None:
+        self.source: BinaryIO | None = None
         self.cancelled = cancelled
 
     def seek(self, offset: int, whence: int = 0) -> int:
+        source = self._source()
         _check_cancelled(self.cancelled)
-        if whence == 0:
-            target = offset
-        elif whence == 1:
-            target = self.source.tell() + offset
-        elif whence == 2:
-            self.source.seek(0, 2)
-            target = self.source.tell() + offset
-        else:
-            raise ValueError("invalid seek mode")
-        if target < 0:
-            raise OSError("negative seek")
-        return self.source.seek(target, 0)
+        try:
+            return source.seek(offset, whence)
+        except ValueError as error:
+            raise OSError("invalid ZIP seek") from error
 
     def tell(self) -> int:
-        return self.source.tell()
+        return self._source().tell()
 
-    def read(self, count: int = -1) -> bytes:
+    def read(self, count: int) -> bytes:
+        source = self._source()
         _check_cancelled(self.cancelled)
-        if count < 0:
-            position = self.source.tell()
-            self.source.seek(0, 2)
-            count = max(0, self.source.tell() - position)
-            self.source.seek(position)
         if count > MAX_DIRECTORY_BYTES:
             raise UnsupportedFormat("ZIP directory read exceeds supported size limit")
-        result = self.source.read(count)
+        data = source.read(count)
         _check_cancelled(self.cancelled)
-        return result
+        return data
+
+    def seekable(self) -> bool:
+        return True
+
+    def _source(self) -> BinaryIO:
+        if self.source is None:
+            raise OSError("ZIP source is detached")
+        return self.source
 
 
-def _read_at(
-    stream: BinaryIO,
-    offset: int,
-    count: int,
-    cancelled: Callable[[], bool] | None,
-) -> bytes:
-    _check_cancelled(cancelled)
-    stream.seek(offset)
-    data = stream.read(count)
-    _check_cancelled(cancelled)
-    if len(data) != count:
-        raise MalformedFormat("truncated ZIP local record")
-    return data
+@dataclass(slots=True)
+class ZipArchive:
+    adapter: _StreamAdapter
+    file: zipfile.ZipFile
+    lock: threading.Lock
+
+    @contextmanager
+    def open_entry(
+        self,
+        info: zipfile.ZipInfo,
+        source: BinaryIO,
+        cancelled: Callable[[], bool] | None,
+    ) -> Iterator[IO[bytes]]:
+        with self.lock:
+            self.adapter.source = source
+            self.adapter.cancelled = cancelled
+            try:
+                try:
+                    with self.file.open(info) as entry:
+                        yield entry
+                except NotImplementedError as error:
+                    raise UnsupportedFormat("unsupported ZIP feature") from error
+                except (
+                    zipfile.BadZipFile,
+                    EOFError,
+                    zlib.error,
+                    UnicodeDecodeError,
+                ) as error:
+                    raise MalformedFormat("invalid ZIP entry") from error
+            finally:
+                self.adapter.source = None
+
+
+@dataclass(frozen=True, slots=True)
+class ZipEntry:
+    name: str
+    info: zipfile.ZipInfo
+    archive: ZipArchive
+
+
+@dataclass(frozen=True, slots=True)
+class ZipProblem:
+    name: str
+    error: Exception
+
+
+@dataclass(frozen=True, slots=True)
+class ZipDirectory:
+    entries: tuple[ZipEntry, ...]
+    problems: tuple[ZipProblem, ...]
 
 
 def _unsafe_name(name: str) -> bool:
@@ -129,35 +134,33 @@ def read_directory(
     *,
     cancelled: Callable[[], bool] | None = None,
 ) -> ZipDirectory:
-    """Index ZIP entries without reading or decompressing their payloads."""
+    """Read one central directory through the supplied verified view."""
     if size < 0:
         raise MalformedFormat("negative ZIP size")
     _check_cancelled(cancelled)
+    adapter = _StreamAdapter(cancelled)
+    adapter.source = stream
     try:
-        archive = zipfile.ZipFile(_DirectoryStream(stream, cancelled))
-        infos = archive.infolist()
+        archive_file = zipfile.ZipFile(cast(BinaryIO, adapter))
+        infos = archive_file.infolist()
         if len(infos) > MAX_ENTRIES:
+            archive_file.close()
             raise UnsupportedFormat("ZIP entry count exceeds supported size limit")
-        start_dir = archive.start_dir
-        candidates: list[tuple[zipfile.ZipInfo, ZipEntry]] = []
-        problems: list[ZipProblem] = []
-        name_counts: dict[str, int] = {}
-        for info in infos:
-            if not info.orig_filename.endswith("/"):
-                name_counts[info.orig_filename] = (
-                    name_counts.get(info.orig_filename, 0) + 1
-                )
-        duplicate_names = {name for name, count in name_counts.items() if count > 1}
-        problems.extend(
-            ZipProblem(name[:MAX_NAME_LENGTH], MalformedFormat("duplicate ZIP name"))
-            for name in duplicate_names
+        archive = ZipArchive(adapter, archive_file, threading.Lock())
+        adapter.source = None
+        counts = Counter(
+            info.orig_filename for info in infos if not info.orig_filename.endswith("/")
         )
+        duplicates = {name for name, count in counts.items() if count > 1}
+        problems = [
+            ZipProblem(name[:MAX_NAME_LENGTH], MalformedFormat("duplicate ZIP name"))
+            for name in duplicates
+        ]
+        entries: list[ZipEntry] = []
         for info in sorted(infos, key=lambda item: item.header_offset):
             _check_cancelled(cancelled)
             name = info.orig_filename
-            if name.endswith("/"):
-                continue
-            if name in duplicate_names:
+            if name.endswith("/") or name in duplicates:
                 continue
             if _unsafe_name(name):
                 problems.append(
@@ -166,187 +169,50 @@ def read_directory(
                     )
                 )
                 continue
-            try:
-                if not 0 <= info.header_offset < start_dir:
-                    raise MalformedFormat("ZIP local header offset is outside archive")
-                header = _read_at(stream, info.header_offset, 30, cancelled)
-                values = _LOCAL_HEADER.unpack(header)
-                signature, flags, method = values[0], values[3], values[4]
-                name_length, extra_length = values[-2:]
-                if signature != b"PK\x03\x04":
-                    raise MalformedFormat("invalid ZIP local header signature")
-                raw_name = _read_at(
-                    stream, info.header_offset + 30, name_length, cancelled
-                )
-                try:
-                    local_name = raw_name.decode("utf-8" if flags & 0x800 else "cp437")
-                except UnicodeDecodeError as error:
-                    raise MalformedFormat("invalid ZIP local name encoding") from error
-                if local_name != name or method != info.compress_type:
-                    raise MalformedFormat("ZIP local header disagrees with directory")
-                data_offset = 30 + name_length + extra_length
-                record_size = data_offset + info.compress_size
-                if info.header_offset + record_size > start_dir:
-                    raise MalformedFormat("ZIP entry data overlaps central directory")
-                flags |= info.flag_bits
-                if flags & (1 | 0x40):
-                    raise UnsupportedFormat("encrypted ZIP entries are unsupported")
-                if flags & 0x20:
-                    raise UnsupportedFormat("patched ZIP data is unsupported")
-                if method not in (0, 8):
-                    raise UnsupportedFormat(
-                        f"unsupported ZIP compression method {method}"
+            if info.header_offset < 0:
+                problems.append(
+                    ZipProblem(
+                        name[:MAX_NAME_LENGTH],
+                        MalformedFormat("negative ZIP header offset"),
                     )
-                if method == 0 and info.compress_size != info.file_size:
-                    raise MalformedFormat("stored ZIP entry sizes differ")
-                entry = ZipEntry(
-                    name,
-                    info.header_offset,
-                    record_size,
-                    data_offset,
-                    info.compress_size,
-                    info.file_size,
-                    method,
-                    info.CRC,
                 )
-                candidates.append((info, entry))
-            except (MalformedFormat, UnsupportedFormat) as error:
-                problems.append(ZipProblem(name[:MAX_NAME_LENGTH], error))
-
-        ranges = sorted(
-            (entry.offset, entry.offset + entry.size) for _, entry in candidates
-        )
-        if any(left[1] > right[0] for left, right in zip(ranges, ranges[1:])):
-            raise MalformedFormat("overlapping ZIP local records")
-        return ZipDirectory(tuple(entry for _, entry in candidates), tuple(problems))
+                continue
+            flags = info.flag_bits
+            if flags & (1 | 0x40):
+                problems.append(
+                    ZipProblem(
+                        name, UnsupportedFormat("encrypted ZIP entries are unsupported")
+                    )
+                )
+                continue
+            if flags & 0x20:
+                problems.append(
+                    ZipProblem(
+                        name, UnsupportedFormat("patched ZIP data is unsupported")
+                    )
+                )
+                continue
+            if info.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
+                problems.append(
+                    ZipProblem(
+                        name,
+                        UnsupportedFormat(
+                            f"unsupported ZIP compression method {info.compress_type}"
+                        ),
+                    )
+                )
+                continue
+            entries.append(ZipEntry(name, info, archive))
+        return ZipDirectory(tuple(entries), tuple(problems))
     except MalformedFormat, UnsupportedFormat, ReadCancelled, OSError:
         raise
-    except NotImplementedError as exc:
-        raise UnsupportedFormat("unsupported ZIP feature") from exc
+    except NotImplementedError as error:
+        raise UnsupportedFormat("unsupported ZIP feature") from error
     except (
         zipfile.BadZipFile,
-        struct.error,
+        EOFError,
+        zlib.error,
         UnicodeDecodeError,
-        OverflowError,
         ValueError,
-    ) as exc:
-        raise MalformedFormat("invalid ZIP archive") from exc
-
-
-def _raw_chunks(
-    stream: BinaryIO,
-    entry: ZipEntry,
-    cancelled: Callable[[], bool] | None,
-    read_size: int = _CHUNK_SIZE,
-) -> Iterator[bytes]:
-    remaining = entry.size
-    while remaining:
-        _check_cancelled(cancelled)
-        count = min(remaining, read_size)
-        data = stream.read(count)
-        if not data:
-            raise MalformedFormat("truncated ZIP entry")
-        remaining -= len(data)
-        yield data
-
-
-def _entry_parts(
-    stream: BinaryIO,
-    entry: ZipEntry,
-    cancelled: Callable[[], bool] | None,
-    read_size: int,
-) -> Iterator[bytes]:
-    _check_cancelled(cancelled)
-    stream.seek(entry.offset)
-    header_remaining = entry.data_offset
-    crc = 0
-    output_size = 0
-    inflater = zlib.decompressobj(-15) if entry.method == 8 else None
-    for raw in _raw_chunks(stream, entry, cancelled, read_size):
-        if header_remaining:
-            header_part = raw[:header_remaining]
-            header_remaining -= len(header_part)
-            raw = raw[len(header_part) :]
-            if not raw:
-                continue
-        if entry.method == 0:
-            result = raw
-            crc = zlib.crc32(result, crc)
-            output_size += len(result)
-            if output_size > entry.file_size:
-                raise MalformedFormat("ZIP output exceeds declared size")
-            yield result
-        else:
-            assert inflater is not None
-            pending = raw
-            drain = True
-            while pending or drain:
-                _check_cancelled(cancelled)
-                try:
-                    result = inflater.decompress(pending, _CHUNK_SIZE)
-                except zlib.error as exc:
-                    raise MalformedFormat("invalid ZIP deflate stream") from exc
-                pending = inflater.unconsumed_tail
-                drain = not pending and len(result) == _CHUNK_SIZE
-                crc = zlib.crc32(result, crc)
-                output_size += len(result)
-                if output_size > entry.file_size:
-                    raise MalformedFormat("ZIP output exceeds declared size")
-                if result:
-                    yield result
-                if not pending and inflater.unused_data:
-                    raise MalformedFormat("trailing data in ZIP deflate stream")
-    if entry.method == 8 and (inflater is None or not inflater.eof):
-        raise MalformedFormat("incomplete ZIP deflate stream")
-    if output_size != entry.file_size or crc & 0xFFFFFFFF != entry.crc:
-        raise MalformedFormat("ZIP entry size or CRC mismatch")
-
-
-def iter_entry(
-    stream: BinaryIO,
-    entry: ZipEntry,
-    *,
-    cancelled: Callable[[], bool] | None = None,
-) -> Iterator[bytes]:
-    """Yield validated decompressed entry data in chunks no larger than 64 KiB."""
-    yield from _entry_parts(stream, entry, cancelled, _CHUNK_SIZE)
-
-
-def read_entry_head(
-    stream: BinaryIO,
-    entry: ZipEntry,
-    count: int,
-    *,
-    cancelled: Callable[[], bool] | None = None,
-) -> bytes:
-    """Read at most ``count`` leading decompressed bytes without CRC validation."""
-    if count <= 0:
-        return b""
-    _check_cancelled(cancelled)
-    stream.seek(entry.offset + entry.data_offset)
-    remaining = entry.compressed_size
-    inflater = zlib.decompressobj(-15) if entry.method == 8 else None
-    result = bytearray()
-    pending = b""
-    drain = False
-    while len(result) < count and (remaining or pending or drain):
-        _check_cancelled(cancelled)
-        if not pending and not drain:
-            raw = stream.read(min(4096, remaining))
-            if not raw:
-                raise MalformedFormat("truncated ZIP entry")
-            remaining -= len(raw)
-            pending = raw
-        if inflater is None:
-            result.extend(pending[: count - len(result)])
-            pending = b""
-        else:
-            try:
-                output_limit = min(4096, count - len(result))
-                chunk = inflater.decompress(pending, output_limit)
-            except zlib.error as exc:
-                raise MalformedFormat("invalid ZIP deflate stream") from exc
-            pending = inflater.unconsumed_tail
-            drain = not pending and len(chunk) == output_limit
-            result.extend(chunk)
-    return bytes(result)
+    ) as error:
+        raise MalformedFormat("invalid ZIP archive") from error
