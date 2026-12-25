@@ -41,6 +41,7 @@ from tests.integration.plugins.video_games.scanning.test_speech import (
     FakeRecognizer,
     _pipeline,
 )
+from tests.support.audio_banks import fmod_bank, fsb5, isb_bank, sead_bank
 from tests.support.wwise import build_wem, stand_in_provider
 from tests.support.wwise_banks import build_bank
 
@@ -98,6 +99,38 @@ def test_zip_scan_lists_entries_and_reuses_ids(tmp_path: Path) -> None:
         "zip:voices.zip::folder/extensionless.bin",
     }
     assert repeated.segments == first.segments
+
+
+def test_zip_bank_entries_are_unsupported_beside_regular_audio(tmp_path: Path) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    normal_wav = write_wav(tmp_path / "normal.wav")
+    archive = root / "voices.zip"
+    _archive(
+        archive,
+        [
+            ("normal.wav", normal_wav, zipfile.ZIP_STORED),
+            ("nested.fsb", fsb5(), zipfile.ZIP_STORED),
+            ("nested.bank", fmod_bank(), zipfile.ZIP_STORED),
+            ("nested.isb", isb_bank(), zipfile.ZIP_STORED),
+            ("nested.sab", sead_bank(), zipfile.ZIP_STORED),
+        ],
+    )
+    with make_queue() as queue:
+        job = submit_scan(
+            queue,
+            namespace=ProvisionalNamespace("video-games", "known-originals"),
+            root=root,
+            check_original=originals,
+            formats=audio_formats(),
+        )
+        assert queue.drain(5)
+        scan = queue.snapshot(job).result
+    assert isinstance(scan, ScanResult)
+    assert {item.id for item in scan.segments} == {"zip:voices.zip::normal.wav"}
+    for name in ("nested.fsb", "nested.bank", "nested.isb", "nested.sab"):
+        failure = scan.failures[SourceAssetId(f"voices.zip::{name}")]
+        assert failure.kind == ScanFailureKind.UNSUPPORTED
 
 
 def test_one_zipfile_per_scan_and_speech_archive_run(

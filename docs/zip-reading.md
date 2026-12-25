@@ -30,9 +30,11 @@ directory names inside the archive do not provide language evidence.
 
 Encrypted entries, unsupported compression methods, unsafe names (absolute,
 drive-qualified, containing `..` or control characters, or longer than 1024
-characters), duplicate names, corrupt entries, nested ZIP archives, Wwise
-sound banks/packages inside ZIP, and oversized audio entries are reported, not
-bypassed. Problems for entries whose names look like audio are reported
+characters), duplicate names, corrupt entries, nested ZIP archives, audio
+containers (including Wwise banks/packages, FSB, FMOD, ISACT and SEAD) inside
+ZIP, and oversized audio entries are reported, not bypassed. Reading bank
+formats inside ZIP is deferred to [issue #267](https://github.com/heaje/muteinous/issues/267).
+Problems for entries whose names look like audio are reported
 individually; other entry problems are summed into one failure keyed
 `<archive>::`. Python's `zipfile` checks each local header's signature, name
 and compression method when that entry is opened. Its overlap check is

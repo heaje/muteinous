@@ -46,4 +46,8 @@ long time. Damage inside a codec payload may decode to silence or noise without
 an error. These readers are supported on Windows x64 only. There is no approval
 UI.
 
+These bank formats remain unsupported inside ZIP archives; the follow-up is
+tracked in [issue #267](https://github.com/heaje/muteinous/issues/267). ZIPs
+can still contain supported standalone audio entries; see [ZIP reading](zip-reading.md).
+
 Synthetic tests use a stand-in decoder and do not show that real media decodes.
