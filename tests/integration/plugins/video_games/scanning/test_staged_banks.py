@@ -1,4 +1,5 @@
 import os
+from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -16,6 +17,7 @@ from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespa
 from muteinous.models.source import SourceAssetId
 from muteinous.plugins.video_games.formats.audio.base import AudioFormat
 from muteinous.plugins.video_games.formats.audio.fsb import fmod_format
+from muteinous.plugins.video_games.scanning import job as job_module
 from muteinous.plugins.video_games.scanning import speech as speech_module
 from muteinous.plugins.video_games.scanning.job import submit_scan
 from muteinous.plugins.video_games.scanning.speech import submit_speech_analysis
@@ -204,3 +206,110 @@ def test_staged_bank_sound_range_change_after_proof_is_stale(
             item.kind == SpeechAssessmentKind.STALE_SOURCE
             for item in result.assessments.values()
         )
+
+
+def test_staged_scan_detects_change_after_container_fingerprint(
+    tmp_path: Path, monkeypatch: Any
+) -> None:
+    path = tmp_path / "voice.bank"
+    path.write_bytes(fmod_container([fsb5(marker(["01000200"]), count=1)]))
+    fingerprint: Callable[..., Any] = getattr(job_module, "fingerprint_container")
+
+    def fingerprint_then_edit(*args: Any, **kwargs: Any) -> Any:
+        evidence = fingerprint(*args, **kwargs)
+        before = path.stat()
+        data = bytearray(path.read_bytes())
+        data[-1] ^= 1
+        path.write_bytes(data)
+        os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns))
+        return evidence
+
+    monkeypatch.setattr(job_module, "fingerprint_container", fingerprint_then_edit)
+    with make_queue() as queue:
+        job = _submit(
+            queue,
+            tmp_path,
+            ProvisionalNamespace("video-games", "known-originals"),
+            _formats(),
+        )
+        assert queue.drain(10)
+        result = queue.snapshot(job).result
+    assert isinstance(result, ScanResult)
+    asset = SourceAssetId("voice.bank")
+    assert not result.segments
+    assert not result.fingerprints
+    assert result.failures[asset].kind.value == "unstable"
+
+
+def test_staged_speech_detects_change_after_container_fingerprint(
+    tmp_path: Path, monkeypatch: Any
+) -> None:
+    path = tmp_path / "voice.bank"
+    path.write_bytes(fmod_container([fsb5(marker(["01000200"]), count=1)]))
+    namespace = ProvisionalNamespace("video-games", "known-originals")
+    formats = _formats()
+    with make_queue() as queue:
+        scan_job = _submit(queue, tmp_path, namespace, formats)
+        assert queue.drain(10)
+        scan = queue.snapshot(scan_job).result
+        assert isinstance(scan, ScanResult)
+        fingerprint: Callable[..., Any] = getattr(
+            speech_module, "fingerprint_container"
+        )
+
+        def fingerprint_then_edit(*args: Any, **kwargs: Any) -> Any:
+            evidence = fingerprint(*args, **kwargs)
+            before = path.stat()
+            data = bytearray(path.read_bytes())
+            data[-1] ^= 1
+            path.write_bytes(data)
+            os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns))
+            return evidence
+
+        monkeypatch.setattr(
+            speech_module, "fingerprint_container", fingerprint_then_edit
+        )
+        pipeline = _pipeline(FakeRecognizer(), FakeAligner())
+        speech_job = submit_speech_analysis(
+            queue,
+            namespace=namespace,
+            scan=scan,
+            root=tmp_path,
+            check_original=originals,
+            plan=SpeechPlan(engine="parakeet", models=(), signature=pipeline.signature),
+            performance=PerformanceSettings(RecommendedSettings(1, 2, 1)),
+            logical_cpu_count=4,
+            max_in_flight_seconds=120,
+            pipeline_factory=lambda _plan: pipeline,
+            formats=formats,
+        )
+        assert queue.drain(10)
+        result = queue.snapshot(speech_job).result
+    assert isinstance(result, SpeechScanResult)
+    assert all(
+        item.kind == SpeechAssessmentKind.STALE_SOURCE
+        for item in result.assessments.values()
+    )
+
+
+def test_out_of_range_fmod_bank_does_not_hide_following_good_bank(
+    tmp_path: Path,
+) -> None:
+    bad = bytearray(fsb5(marker(["01000200"]), count=1))
+    # The FSB declares a bank longer than the containing SND chunk.
+    bad[20:24] = (len(bad) + 100).to_bytes(4, "little")
+    (tmp_path / "mixed.bank").write_bytes(
+        fmod_container([bytes(bad), fsb5(marker(["03000400"]), count=1)])
+    )
+    with make_queue() as queue:
+        job = _submit(
+            queue,
+            tmp_path,
+            ProvisionalNamespace("video-games", "known-originals"),
+            _formats(),
+        )
+        assert queue.drain(10)
+        result = queue.snapshot(job).result
+    assert isinstance(result, ScanResult)
+    assert {item.id for item in result.segments} == {"fmod:mixed.bank::0/1"}
+    assert any(str(key).startswith("mixed.bank::skipped") for key in result.failures)

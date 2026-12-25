@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import time
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import BinaryIO, cast
 
@@ -48,16 +48,24 @@ from muteinous.plugins.video_games.scanning.inventory import enumerate_candidate
 SCAN_BACKEND = "installation-scan"
 
 
-
 def _format_failure(error: UnsupportedFormat | MalformedFormat) -> ScanFailure:
-    kind = ScanFailureKind.UNSUPPORTED if isinstance(error, UnsupportedFormat) else ScanFailureKind.MALFORMED
+    kind = (
+        ScanFailureKind.UNSUPPORTED
+        if isinstance(error, UnsupportedFormat)
+        else ScanFailureKind.MALFORMED
+    )
     return ScanFailure(kind, str(error))
 
 
 def _scan_staged_bank(
-    fmt: AudioFormat, stream: BinaryIO, sound: Sound, asset: SourceAssetId,
-    cancelled: Callable[[], bool], report_sound: Callable[[], None],
-    block_digests: tuple[bytes, ...], source_size: int,
+    fmt: AudioFormat,
+    stream: BinaryIO,
+    sound: Sound,
+    asset: SourceAssetId,
+    cancelled: Callable[[], bool],
+    report_sound: Callable[[], None],
+    block_digests: tuple[bytes, ...],
+    source_size: int,
 ) -> tuple[list[Segment], dict[str, AudioMetadata], dict[SourceAssetId, ScanFailure]]:
     assert fmt.stage is not None
     segments: list[Segment] = []
@@ -67,7 +75,16 @@ def _scan_staged_bank(
     staged = None
     try:
         try:
-            staged = fmt.stage(cast(BinaryIO, VerifiedSlice(stream, sound.offset, sound.size, block_digests, source_size)), sound.size, cancelled=cancelled)
+            staged = fmt.stage(
+                cast(
+                    BinaryIO,
+                    VerifiedSlice(
+                        stream, sound.offset, sound.size, block_digests, source_size
+                    ),
+                ),
+                sound.size,
+                cancelled=cancelled,
+            )
             count = staged.count()
         except DecoderUnavailable:
             raise
@@ -90,7 +107,9 @@ def _scan_staged_bank(
                 continue
             segment = Segment(f"{fmt.id}:{bank_asset}/{index}")
             segments.append(segment)
-            audio[segment.id] = AudioMetadata(reader.native_encoding, reader.info, reader.loop)
+            audio[segment.id] = AudioMetadata(
+                reader.native_encoding, reader.info, reader.loop
+            )
         return segments, audio, failures
     finally:
         if staged is not None:
@@ -189,6 +208,20 @@ def submit_scan(
         )
         total = len(selected)
         buffer = new_fingerprint_buffer() if previous is not None else None
+        previous_container_segments: dict[SourceAssetId, list[Segment]] = {}
+        previous_container_failures: set[SourceAssetId] = set()
+        if previous is not None:
+            for old_segment in previous.segments:
+                for dependency in previous.dependencies.get(old_segment.id, ()):
+                    previous_container_segments.setdefault(dependency, []).append(
+                        old_segment
+                    )
+            for failure_key in previous.failures:
+                text = str(failure_key)
+                if "::" in text:
+                    previous_container_failures.add(
+                        SourceAssetId(text.rsplit("::", 1)[0])
+                    )
         for index, (relative, fmt) in enumerate(selected):
             if context.cancelled:
                 raise ScanCancelled("Scan cancelled")
@@ -249,7 +282,9 @@ def submit_scan(
                             and fingerprint == previous.fingerprints.get(asset)
                             and not previous_sound_failures
                         ):
-                            for old_segment in previous_container_segments.get(asset, ()):
+                            for old_segment in previous_container_segments.get(
+                                asset, ()
+                            ):
                                 if previous.dependencies.get(
                                     old_segment.id
                                 ) == frozenset({asset}):
@@ -288,11 +323,17 @@ def submit_scan(
                                 report(size)
                                 sound_key = f"{asset}::{sound.key}"
                                 if fmt.stage is not None:
-                                    bank_segments, bank_audio, bank_failures = _scan_staged_bank(
-                                        fmt, stream, sound, asset,
-                                        lambda: context.cancelled,
-                                        lambda: report(size),
-                                        evidence.block_digests, size,
+                                    bank_segments, bank_audio, bank_failures = (
+                                        _scan_staged_bank(
+                                            fmt,
+                                            stream,
+                                            sound,
+                                            asset,
+                                            lambda: context.cancelled,
+                                            lambda: report(size),
+                                            evidence.block_digests,
+                                            size,
+                                        )
                                     )
                                     container_segments.extend(bank_segments)
                                     container_audio.update(bank_audio)

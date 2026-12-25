@@ -320,7 +320,9 @@ def submit_speech_analysis(
             fmt = formats_by_id[str(occurrence["format_id"])]
             if fmt.stage is not None:
                 asset = SourceAssetId(str(occurrence["asset_id"]))
-                bank = str(occurrence["segment_id"]).rsplit("::", 1)[1].rsplit("/", 1)[0]
+                bank = (
+                    str(occurrence["segment_id"]).rsplit("::", 1)[1].rsplit("/", 1)[0]
+                )
                 key = (asset, bank)
                 staged_references[key] = staged_references.get(key, 0) + 1
 
@@ -435,7 +437,16 @@ def submit_speech_analysis(
                                 if staged is None:
                                     try:
                                         staged = fmt.stage(
-                                            cast(BinaryIO, VerifiedSlice(stream, sound.offset, sound.size, proof.block_digests, size)),
+                                            cast(
+                                                BinaryIO,
+                                                VerifiedSlice(
+                                                    stream,
+                                                    sound.offset,
+                                                    sound.size,
+                                                    proof.block_digests,
+                                                    size,
+                                                ),
+                                            ),
                                             sound.size,
                                             cancelled=cancelled,
                                         )
@@ -585,12 +596,21 @@ def submit_speech_analysis(
             assessment = replace(assessment, language=verdict)
             return segment_id, assessment, result, fingerprint
 
-        def process(occurrence: dict[str, object]):
+        def process(
+            occurrence: dict[str, object],
+        ) -> tuple[
+            str,
+            SpeechAssessment,
+            SpeechAnalysisResult | None,
+            tuple[SourceAssetId, SourceFingerprint] | None,
+        ]:
             key: tuple[SourceAssetId, str] | None = None
             fmt = formats_by_id[str(occurrence["format_id"])]
             if fmt.stage is not None:
                 asset = SourceAssetId(str(occurrence["asset_id"]))
-                bank = str(occurrence["segment_id"]).rsplit("::", 1)[1].rsplit("/", 1)[0]
+                bank = (
+                    str(occurrence["segment_id"]).rsplit("::", 1)[1].rsplit("/", 1)[0]
+                )
                 key = (asset, bank)
             try:
                 return process_occurrence(occurrence)
@@ -601,7 +621,9 @@ def submit_speech_analysis(
                         staged_references[key] = remaining
                         if remaining == 0:
                             value = staged_banks.pop(key, None)
-                            if value is not None and not isinstance(value, BaseException):
+                            if value is not None and not isinstance(
+                                value, BaseException
+                            ):
                                 value.close()
 
         executor = ThreadPoolExecutor(max_workers=plan.workers)
