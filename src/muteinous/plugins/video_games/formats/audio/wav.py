@@ -1,8 +1,12 @@
-"""Bounded, read-only standalone PCM WAV decoding (Issue #79, D03/D16/D132)."""
+"""PyAV-backed decoding for uncompressed RIFF/WAVE audio."""
 
+import io
 import struct
+import tempfile
 from collections.abc import Callable, Iterator
-from typing import BinaryIO
+from typing import Any, BinaryIO, cast
+
+import av
 
 from muteinous.core.audio.pcm import (
     BLOCK_FRAMES,
@@ -17,18 +21,21 @@ from muteinous.plugins.video_games.formats.errors import (
     UnsupportedFormat,
 )
 
-READ_WINDOW = 64 * 1024
-_PCM_GUID = struct.pack("<I", 1) + b"\x00\x00\x10\x00\x80\x00\x00\xaa\x00\x38\x9b\x71"
-_REPRESENTATIONS: dict[int, Representation] = {
-    8: "u8",
-    16: "s16",
-    24: "s24",
-    32: "s32",
+_COPY_WINDOW = 64 * 1024
+# WAV headers already identify the format, so avoid spending time probing streams.
+_PROBE_OPTIONS = {"probesize": "32", "analyzeduration": "0"}
+_CODECS: dict[str, tuple[str, str]] = {
+    "pcm_u8": ("u8", "u8"),
+    "pcm_s16le": ("s16", "s16le"),
+    "pcm_s24le": ("s24", "s24le"),
+    "pcm_s32le": ("s32", "s32le"),
+    "pcm_f32le": ("f32", "f32le"),
+    "pcm_f64le": ("f64", "f64le"),
 }
 
 
 class WAVReader:
-    """Read a RIFF/WAVE stream sequentially, observing its raw bytes in order."""
+    """Copy, fingerprint and decode uncompressed WAV with PyAV."""
 
     def __init__(
         self,
@@ -38,182 +45,198 @@ class WAVReader:
         observe: Callable[[bytes], None] | None = None,
         cancelled: Callable[[], bool] | None = None,
     ) -> None:
-        self._stream = stream
-        self._size = size
-        self._observe = observe
         self._cancelled = cancelled
-        header = self._read(12)
-        magic, riff_size, form = struct.unpack("<4sI4s", header)
+        self._size = size
+        self._copy = tempfile.SpooledTemporaryFile(max_size=4 * 1024 * 1024)
+        remaining = size
+        while remaining:
+            self._check()
+            data = stream.read(min(remaining, _COPY_WINDOW))
+            self._check()
+            if not data:
+                raise MalformedFormat("Truncated WAV source")
+            if len(data) > remaining:
+                data = data[:remaining]
+            if observe is not None:
+                observe(data)
+            self._copy.write(data)
+            remaining -= len(data)
+        self._copy.seek(0)
+        header = self._copy.read(12)
+        if len(header) != 12:
+            raise MalformedFormat("Truncated RIFF/WAVE header")
+        magic, _, form = struct.unpack("<4sI4s", header)
         if magic in (b"RIFX", b"RF64"):
             raise UnsupportedFormat("Only little-endian RIFF WAV is supported")
         if magic != b"RIFF":
             raise MalformedFormat("Invalid RIFF signature")
         if form != b"WAVE":
             raise MalformedFormat("Invalid WAVE form")
-        if riff_size + 8 != size:
-            raise MalformedFormat("RIFF extent differs from source size")
-
-        fmt: tuple[int, Representation, int, int, int, int] | None = None
-        while True:
-            if self._position() + 8 > size:
-                raise MalformedFormat("Missing data chunk")
-            chunk_id, chunk_size = struct.unpack("<4sI", self._read(8))
-            self._check_chunk_extent(chunk_size)
-            if chunk_id == b"fmt ":
-                if fmt is not None:
-                    raise MalformedFormat("Duplicate fmt chunk")
-                fmt = self._parse_fmt(chunk_size)
-                self._consume_pad(chunk_size)
-            elif chunk_id == b"data":
-                if fmt is None:
-                    raise MalformedFormat("Data chunk precedes fmt chunk")
-                frame_bytes, representation, rate, channels, mask, tag = fmt
-                remainder = chunk_size % frame_bytes
-                if remainder and not (chunk_size % 2 == 0 and remainder == 1):
-                    raise MalformedFormat("Data size is not frame-aligned")
-                self._data_size = chunk_size
-                self._data_extra_pad = remainder
-                self._data_remaining = chunk_size - remainder
-                self._frame_bytes = frame_bytes
-                self._info = PCMFormat(
-                    rate,
-                    channels,
-                    representation,
-                    (chunk_size - remainder) // frame_bytes,
-                    mask,
+        mask, extensible, empty_data = self._fmt_metadata()
+        self._empty_data = (
+            empty_data and struct.unpack_from("<I", header, 4)[0] + 8 == size
+        )
+        self._copy.seek(0)
+        try:
+            with av.open(
+                self._copy, mode="r", format="wav", options=_PROBE_OPTIONS
+            ) as container:
+                if len(container.streams.audio) == 0:
+                    raise MalformedFormat("WAV has no audio stream")
+                audio_stream = container.streams.audio[0]
+                codec_context = audio_stream.codec_context
+                if codec_context is None or codec_context.name is None:
+                    raise UnsupportedFormat("Unsupported WAV codec")
+                codec = codec_context.name
+                representation_info = _CODECS.get(codec)
+                if representation_info is None:
+                    raise UnsupportedFormat(f"Unsupported WAV codec: {codec}")
+                representation, label = representation_info
+                rate = codec_context.sample_rate
+                channels = codec_context.channels
+                if rate is None or channels is None:
+                    raise MalformedFormat("WAV stream has incomplete audio parameters")
+                frames = (
+                    0
+                    if self._empty_data
+                    else self._decode_count(container, audio_stream)
                 )
-                rep = {
-                    "u8": "u8",
-                    "s16": "s16le",
-                    "s24": "s24le",
-                    "s32": "s32le",
-                }[representation]
+                self._codec = codec
+                try:
+                    self._info = PCMFormat(
+                        rate,
+                        channels,
+                        cast(Representation, representation),
+                        frames,
+                        mask,
+                    )
+                except ValueError as error:
+                    raise UnsupportedFormat("Unsupported WAV PCM parameters") from error
                 self._native_encoding = (
-                    f"wav-pcm-{rep}" if tag == 1 else f"wav-extensible-pcm-{rep}"
+                    f"wav-extensible-pcm-{label}" if extensible else f"wav-pcm-{label}"
                 )
-                break
+        except UnsupportedFormat, MalformedFormat:
+            raise
+        except (av.error.FFmpegError, IndexError, ValueError) as error:
+            raise MalformedFormat("Invalid WAV data") from error
+
+    def _check(self) -> None:
+        if self._cancelled is not None and self._cancelled():
+            raise ReadCancelled("WAV decoding cancelled")
+
+    def _fmt_metadata(self) -> tuple[int, bool, bool]:
+        self._copy.seek(12)
+        mask = 0
+        extensible = False
+        empty_data = False
+        while True:
+            self._check()
+            head = self._copy.read(8)
+            if len(head) != 8:
+                return mask, extensible, empty_data
+            name, length = struct.unpack("<4sI", head)
+            if name == b"fmt ":
+                body = self._copy.read(length)
+                if len(body) != length:
+                    return mask, extensible, empty_data
+                if len(body) >= 40 and struct.unpack_from("<H", body)[0] == 0xFFFE:
+                    found_mask = struct.unpack_from("<I", body, 20)[0]
+                    channels = struct.unpack_from("<H", body, 2)[0]
+                    mask = (
+                        found_mask
+                        if found_mask.bit_count() == channels and found_mask <= 0x3FFFF
+                        else 0
+                    )
+                    extensible = True
+                if length & 1:
+                    self._copy.seek(1, io.SEEK_CUR)
             else:
-                self._skip(chunk_size)
-                self._consume_pad(chunk_size)
+                if name == b"data" and length == 0:
+                    empty_data = True
+                if self._copy.tell() + length > self._size:
+                    return mask, extensible, empty_data
+                self._copy.seek(length + (length & 1), io.SEEK_CUR)
+
+    def _decoded(self) -> Iterator[bytes]:
+        if self._empty_data:
+            return
+        self._check()
+        self._copy.seek(0)
+        try:
+            with av.open(
+                self._copy, mode="r", format="wav", options=_PROBE_OPTIONS
+            ) as container:
+                if len(container.streams.audio) == 0:
+                    raise MalformedFormat("WAV has no audio stream")
+                stream = container.streams.audio[0]
+                frame_bytes = self.info.frame_bytes
+                pending = bytearray()
+                emitted = 0
+                for frame in cast(Any, container).decode(stream):
+                    self._check()
+                    raw = _native_frame(frame, self._codec)
+                    pending.extend(raw)
+                    while len(pending) >= frame_bytes * BLOCK_FRAMES:
+                        amount = frame_bytes * BLOCK_FRAMES
+                        self._check()
+                        emitted += BLOCK_FRAMES
+                        yield bytes(pending[:amount])
+                        del pending[:amount]
+                if pending:
+                    self._check()
+                    emitted += len(pending) // frame_bytes
+                    yield bytes(pending)
+                if emitted != self.info.frames:
+                    raise MalformedFormat("Decoder output differs from WAV frame count")
+        except MalformedFormat:
+            raise
+        except av.error.FFmpegError as error:
+            raise MalformedFormat("Invalid WAV data") from error
+
+    def _decode_count(self, container: Any, stream: Any) -> int:
+        self._check()
+        count = 0
+        try:
+            for frame in container.decode(stream):
+                self._check()
+                count += frame.samples
+        except av.error.FFmpegError as error:
+            raise MalformedFormat("Invalid WAV data") from error
+        return count
 
     @property
     def info(self) -> PCMFormat:
         return self._info
 
     @property
-    def loop(self) -> tuple[int, int] | None:
+    def loop(self) -> None:
         return None
 
     @property
     def native_encoding(self) -> str:
         return self._native_encoding
 
-    def _check(self) -> None:
-        if self._cancelled is not None and self._cancelled():
-            raise ReadCancelled("WAV decoding cancelled")
-
-    def _read(self, count: int) -> bytes:
-        self._check()
-        data = self._stream.read(count)
-        self._check()
-        if len(data) != count:
-            raise MalformedFormat("Truncated WAV structure")
-        if self._observe is not None:
-            self._observe(data)
-        return data
-
-    def _position(self) -> int:
-        return self._stream.tell()
-
-    def _check_chunk_extent(self, chunk_size: int) -> None:
-        body_end = self._position() + chunk_size
-        # Odd chunks at EOF may omit padding (producer variant); otherwise _consume_pad reads it.
-        if body_end > self._size:
-            raise MalformedFormat("WAV chunk exceeds source size")
-
-    def _skip(self, count: int) -> None:
-        while count:
-            size = min(count, READ_WINDOW)
-            self._read(size)
-            count -= size
-
-    def _consume_pad(self, chunk_size: int) -> None:
-        if chunk_size & 1 and self._position() < self._size:
-            self._read(1)
-
-    def _parse_fmt(
-        self, chunk_size: int
-    ) -> tuple[int, Representation, int, int, int, int]:
-        if chunk_size < 16:
-            raise MalformedFormat("fmt chunk is too small")
-        body = self._read(16)
-        tag, channels, rate, byte_rate, block_align, bits = struct.unpack_from(
-            "<HHIIHH", body
-        )
-        if channels == 0 or rate == 0:
-            raise MalformedFormat("WAV channels and rate must be nonzero")
-        if tag == 1:
-            if chunk_size not in (16, 18):
-                raise MalformedFormat("Invalid PCM fmt size")
-            if chunk_size == 18 and struct.unpack("<H", self._read(2))[0] != 0:
-                raise MalformedFormat("Nonzero PCM fmt extension")
-            mask = 0
-        elif tag == 0xFFFE:
-            if chunk_size != 40:
-                raise MalformedFormat("Invalid extensible fmt size")
-            extension = self._read(24)
-            cb_size = struct.unpack_from("<H", extension)[0]
-            if cb_size != 22:
-                raise MalformedFormat("Invalid extensible fmt size")
-            valid_bits, mask = struct.unpack_from("<HI", extension, 2)
-            if extension[8:24] != _PCM_GUID:
-                raise UnsupportedFormat("Extensible subformat is not PCM")
-            if valid_bits != bits:
-                raise UnsupportedFormat("Valid bits differ from container bits")
-            if mask and (mask > 0x3FFFF or mask.bit_count() != channels):
-                raise UnsupportedFormat("Unsupported channel mask")
-        else:
-            raise UnsupportedFormat("WAV encoding is not integer PCM")
-
-        if channels > 32:
-            raise UnsupportedFormat("WAV channel count exceeds 32")
-        representation = _REPRESENTATIONS.get(bits)
-        if representation is None:
-            raise UnsupportedFormat("Unsupported WAV PCM bit depth")
-        frame_bytes = channels * (bits // 8)
-        if block_align != frame_bytes:
-            raise MalformedFormat("WAV block alignment is inconsistent")
-        if byte_rate != rate * block_align:
-            raise MalformedFormat("WAV byte rate is inconsistent")
-        return frame_bytes, representation, rate, channels, mask, tag
-
-    def _native_blocks(self) -> Iterator[bytes]:
-        remaining = self._data_remaining
-        while remaining:
-            frames = min(remaining // self._frame_bytes, BLOCK_FRAMES)
-            block = self._read(frames * self._frame_bytes)
-            remaining -= len(block)
-            yield block
-        if self._data_extra_pad:
-            if self._read(self._data_extra_pad) != b"\0":
-                raise MalformedFormat("Nonzero producer padding byte in data chunk")
-        self._consume_pad(self._data_size)
-        while self._position() < self._size:
-            if self._size - self._position() < 8:
-                raise MalformedFormat("Incomplete trailing WAV chunk header")
-            chunk_id, chunk_size = struct.unpack("<4sI", self._read(8))
-            self._check_chunk_extent(chunk_size)
-            if chunk_id in (b"fmt ", b"data"):
-                raise MalformedFormat("Duplicate fmt or data chunk")
-            self._skip(chunk_size)
-            self._consume_pad(chunk_size)
-        self._check()
-        if self._position() != self._size:
-            raise MalformedFormat("Unexpected trailing WAV data")
-
     def blocks(self) -> Iterator[bytes]:
-        """Yield bounded PCM blocks and validate the entire native stream."""
-        return checked_blocks(self.info, self._native_blocks())
+        return checked_blocks(self.info, self._decoded())
+
+
+def _native_frame(frame: Any, codec: str) -> bytes:
+    import numpy as np
+
+    name = frame.format.name
+    dtype = {
+        "u8": np.dtype("u1"),
+        "s16": np.dtype("<i2"),
+        "s32": np.dtype("<i4"),
+        "flt": np.dtype("<f4"),
+        "dbl": np.dtype("<f8"),
+    }.get(name)
+    if dtype is None:
+        raise UnsupportedFormat(f"Unsupported decoded WAV sample format: {name}")
+    values = frame.to_ndarray().reshape(-1).astype(dtype, copy=False)
+    if codec == "pcm_s24le":
+        return cast(bytes, values.view(np.uint8).reshape(-1, 4)[:, 1:4].tobytes())
+    return cast(bytes, values.tobytes())
 
 
 def _matches_wav_head(head: bytes) -> bool:
@@ -227,7 +250,7 @@ def _open_wav(
     observe: Callable[[bytes], None] | None = None,
     cancelled: Callable[[], bool] | None = None,
 ) -> AudioReader:
-    """Route established compressed WAVE layouts; leave all others to WAVReader."""
+    """Route established compressed WAVE layouts; leave others to WAVReader."""
     try:
         if cancelled is not None and cancelled():
             raise ReadCancelled("WAV decoding cancelled")

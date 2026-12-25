@@ -1,29 +1,26 @@
-# Native standalone PCM WAV format — Issue #79
+# Standalone WAV scanning — Issue #79 and #269
 
-This format slice follows the [approved Issue #79 amendment](architecture/decisions-amendments-m1-m2.md#amendment-2026-11-30-standalone-pcm-wav-as-the-next-native-audio-format). The [installation scanning guide](scanning.md) describes the scheduled scan, provisional namespace and results.
+The current uncompressed WAV contract is the [2026-12-25 PyAV amendment](architecture/decisions-amendments-december.md#amendment-2026-12-25-read-uncompressed-wav-with-pyav-269), which supersedes the earlier standalone-PCM scope and its strict structural requirements. The [installation scanning guide](scanning.md) describes scheduled scanning.
 
-## Supported native structure
+## Uncompressed WAV
 
-- Little-endian RIFF/WAVE only. The RIFF size plus its eight-byte header must equal the source size exactly.
-- Walk chunks in file order, including the one-byte pad after odd-sized chunks. An odd-sized final chunk may end at the source boundary without its pad byte; every odd-sized non-final chunk requires its pad. Unknown chunks are skipped. There must be one `fmt ` chunk before one `data` chunk; duplicate `fmt ` or `data` chunks and missing `data` are malformed.
-- Plain PCM (`WAVE_FORMAT_PCM`, tag 1) has a 16-byte `fmt ` body, or an 18-byte body whose extension-size field is zero. WAVE_FORMAT_EXTENSIBLE (tag `0xFFFE`) has a 40-byte body, a 22-byte extension, and the PCM subformat GUID. Standard compressed WAV formats are described in [MP3 and compressed WAV reading](mp3-adpcm-reading.md).
-- Integer PCM bit depths are 8, 16, 24 and 32, represented as unsigned 8-bit or signed 16/24/32-bit samples. At most 32 channels are supported. Extensible valid bits must equal container bits. A nonzero extensible channel mask must use only supported bits and have one bit per channel; plain PCM reports channel mask 0 (unspecified).
-- Channel count and sample rate must be nonzero. Block alignment must equal channels times bytes per sample, and byte rate must equal sample rate times block alignment. Data is frame-aligned, except that an even data size exactly one byte greater than an odd-sized whole-frame payload is accepted when its final byte is zero; that byte is padding, not decoded audio. Zero-frame data is valid.
-- Loop metadata is `None`. Native encoding is `wav-pcm-u8`, `wav-pcm-s16le`, `wav-pcm-s24le`, or `wav-pcm-s32le` for plain PCM, and `wav-extensible-pcm-` followed by the same representation label for extensible PCM.
+- WAV is copied at open in bounded windows to a small-memory `SpooledTemporaryFile`; every source byte is observed once in order. A short source is malformed. PyAV reads only the copy, counts frames at open, and decodes again in `blocks()`. Both passes are cancellable and decoded blocks are bounded by `BLOCK_FRAMES`.
+- RIFF/WAVE is required; RIFX and RF64 remain unsupported. PyAV's accepted uncompressed codecs are PCM u8, s16le, s24le, s32le, f32le and f64le. Other codecs are unsupported; decoder errors and missing audio streams are malformed. PCM metadata validation failures are unsupported.
+- Extensible WAV uses its channel mask only when it has one bit per channel and is within `0x3FFFF`; otherwise the reported mask is 0. Plain WAV reports 0. Loop metadata is `None`. Native encoding labels retain `wav-pcm-` or `wav-extensible-pcm-` with the codec representation.
+- When a `data` chunk declares zero bytes and the RIFF size plus eight equals the source size, the reader reports zero frames and yields no blocks, even if a following chunk is interpreted as audio by PyAV.
+- No project completeness or RIFF-extent check is performed. Cut-short audio can be accepted and yields the frames PyAV decodes. Trailing non-audio chunks are not emitted as samples.
 
-For this PCM reader, unsupported cases include big-endian RIFX, RF64, IEEE float, unsupported extensible subformats, valid bits differing from container bits, unsupported channel masks, more than 32 channels, and other PCM bit depths. Other supported compressed WAV encodings are described in [MP3 and compressed WAV reading](mp3-adpcm-reading.md). Invalid signatures/forms, inconsistent RIFF or chunk extents, truncated structures or required padding, invalid chunk ordering/counts, malformed `fmt ` sizes/extensions, zero channels or sample rate, inconsistent rate/alignment fields and data sizes that are not frame-aligned or the accepted padding form are malformed. These rejections do not claim that other layouts are invalid WAV.
+Standard compressed WAV routing and checks are unchanged except that the compressed reader no longer refuses a RIFF extent differing from the source size; see [compressed WAV reading](mp3-adpcm-reading.md).
 
-## Producer padding variants
+## Historical evidence
 
-A read-only real-installation header census observed two padding layouts accepted by this reader: (a) an odd-sized chunk at end of source omits its final pad byte, while the RIFF size still matches the source; (b) the even `data` size includes one zero byte after an odd-sized whole-frame payload. In both cases, all source bytes are observed once in file order and decoded samples pass through unchanged. A later rebuild would need to reproduce the source's padding layout; reconstruction is outside this slice.
-
-Reading is sequential: unknown chunks are skipped in 64 KiB windows and each data read is bounded to at most `BLOCK_FRAMES` frames. Every byte is observed exactly once in file order for the existing BLAKE3 fingerprint. The reader does not seek, buffer the whole file or create temporary files; native PCM bytes pass through unchanged.
+The 2026-11-30 installation census documented producer padding variants. The later #269 read-only local census found 5,912 of 21,175 archived sounds refused by the strict reader, with none missing audio. This evidence motivates the decoder change; it is not a broad game-compatibility claim.
 
 This reader is distinct from the lossless scratch backend in [`src/muteinous/core/audio/wav.py`](../src/muteinous/core/audio/wav.py).
 
 ## Verification
 
-Synthetic tests: [WAV reader unit tests](../tests/unit/plugins/video_games/formats/audio/test_wav_reader.py), [installation scan integration tests](../tests/integration/plugins/video_games/scanning/test_scan.py) and [speech-job integration tests](../tests/integration/plugins/video_games/scanning/test_speech.py). They cover supported byte-level representations, malformed and unsupported structures, bounded reads, source observation, scan identity/read-only behavior and speech-job flow.
+Synthetic tests: [WAV reader unit tests](../tests/unit/plugins/video_games/formats/audio/test_wav_reader.py) and [installation scan integration tests](../tests/integration/plugins/video_games/scanning/test_scan.py). Real installation behavior beyond recorded census evidence is unverified.
 
 ## Real-installation validation procedure
 

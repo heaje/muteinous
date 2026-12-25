@@ -66,8 +66,6 @@ class WAVCompressedReader:
         magic, extent, form = struct.unpack("<4sI4s", header)
         if magic != b"RIFF" or form != b"WAVE":
             raise MalformedFormat("Invalid RIFF/WAVE header")
-        if extent + 8 != size:
-            raise MalformedFormat("RIFF extent differs from source size")
         fmt: bytes | None = None
         fact: tuple[int, ...] | None = None
         data_pos = data_size = 0

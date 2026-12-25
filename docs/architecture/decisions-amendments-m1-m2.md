@@ -161,6 +161,8 @@ The table identifies investigated candidates and approved development acquisitio
 
 ## Amendment 2026-11-30: standalone PCM WAV as the next native audio format
 
+**Later amendment:** [2026-12-25 read uncompressed WAV with PyAV (#269)](decisions-amendments-december.md#amendment-2026-12-25-read-uncompressed-wav-with-pyav-269) supersedes its strict structure requirements and IEEE-float exclusion.
+
 **Status: Approved by the maintainer (2026-11-30) for [Issue #79](https://github.com/heaje/muteinous/issues/79).** Refines the M2 sequencing in the [2026-11-26 scan contract and first native format amendment](#amendment-2026-11-26-scan-contract-and-first-native-format).
 
 - Standalone PCM WAV is the next native audio format, ahead of #55 persistence and ahead of Ogg Vorbis. No installed game available to the maintainer contains AST, so real-installation validation of the M2 scan is impossible; several installed games ship thousands of standalone PCM WAV files.

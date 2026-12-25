@@ -563,6 +563,7 @@ def test_default_scan_includes_wav_candidates_and_is_read_only(tmp_path: Path) -
         "ast:voice.ast",
         "wav:voice.wav",
         "wav:stream.bin",
+        "wav:broken.wav",
     }
     assert scanned.audio["wav:voice.wav"].pcm == PCMFormat(8000, 1, "u8", 2)
     assert scanned.audio["wav:voice.wav"].native_encoding == "wav-pcm-u8"
@@ -570,18 +571,31 @@ def test_default_scan_includes_wav_candidates_and_is_read_only(tmp_path: Path) -
         SourceAssetId("voice.ast"): fingerprint_file(root / "voice.ast"),
         SourceAssetId("voice.wav"): fingerprint_file(root / "voice.wav"),
         SourceAssetId("stream.bin"): fingerprint_file(root / "stream.bin"),
+        SourceAssetId("broken.wav"): fingerprint_file(root / "broken.wav"),
     }
     assert {
         str(asset): failure.kind for asset, failure in scanned.failures.items()
     } == {
         "unsupported.wav": ScanFailureKind.UNSUPPORTED,
-        "broken.wav": ScanFailureKind.MALFORMED,
     }
     assert (root / "voice.ast").read_bytes() == ast
     assert (root / "voice.wav").read_bytes() == wav
     assert (root / "stream.bin").read_bytes() == signature_wav
     assert (root / "unsupported.wav").read_bytes() == adpcm
     assert (root / "broken.wav").read_bytes() == broken
+
+
+def test_scan_accepts_unpadded_odd_data_quirk(tmp_path: Path) -> None:
+    root = tmp_path / "selected"
+    root.mkdir()
+    raw = write_wav(root / "quirk.wav", data=b"\x10\x20\x30")
+    raw = raw[:-1]
+    raw = raw[:4] + struct.pack("<I", len(raw) - 7) + raw[8:]
+    (root / "quirk.wav").write_bytes(raw)
+    with make_queue() as queue:
+        scanned = result(queue, submit(queue, root))
+    assert [segment.id for segment in scanned.segments] == ["wav:quirk.wav"]
+    assert scanned.audio["wav:quirk.wav"].pcm == PCMFormat(8000, 1, "u8", 3)
 
 
 def test_content_detection_scans_wavc_and_ogg_named_wav(
