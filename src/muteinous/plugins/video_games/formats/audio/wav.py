@@ -10,7 +10,7 @@ from muteinous.core.audio.pcm import (
     Representation,
     checked_blocks,
 )
-from muteinous.plugins.video_games.formats.audio.base import AudioFormat
+from muteinous.plugins.video_games.formats.audio.base import AudioFormat, AudioReader
 from muteinous.plugins.video_games.formats.errors import (
     MalformedFormat,
     ReadCancelled,
@@ -220,10 +220,68 @@ def _matches_wav_head(head: bytes) -> bool:
     return len(head) >= 12 and head[:4] == b"RIFF" and head[8:12] == b"WAVE"
 
 
+def _open_wav(
+    stream: BinaryIO,
+    size: int,
+    *,
+    observe: Callable[[bytes], None] | None = None,
+    cancelled: Callable[[], bool] | None = None,
+) -> AudioReader:
+    """Route established compressed WAVE layouts; leave all others to WAVReader."""
+    try:
+        if cancelled is not None and cancelled():
+            raise ReadCancelled("WAV decoding cancelled")
+        position = 12
+        while position + 8 <= size:
+            if cancelled is not None and cancelled():
+                raise ReadCancelled("WAV decoding cancelled")
+            stream.seek(position)
+            header = stream.read(8)
+            if len(header) != 8:
+                break
+            chunk_size = struct.unpack_from("<I", header, 4)[0]
+            if position + 8 + chunk_size > size:
+                break
+            if header[:4] == b"fmt ":
+                if not 16 <= chunk_size <= 4096:
+                    break
+                body = stream.read(chunk_size)
+                if len(body) != chunk_size:
+                    break
+                tag = struct.unpack_from("<H", body)[0]
+                standard = (
+                    (tag == 2 and chunk_size >= 50)
+                    or (tag == 0x11 and chunk_size == 20)
+                    or (tag == 0x55 and chunk_size == 30)
+                ) or (
+                    tag == 0xFFFE
+                    and chunk_size == 52
+                    and body[24:40] == bytes.fromhex("d242e147ba368d4d88fc61654f8c836c")
+                )
+                if standard:
+                    from muteinous.plugins.video_games.formats.audio.wav_compressed import (
+                        WAVCompressedReader,
+                    )
+
+                    stream.seek(0)
+                    return WAVCompressedReader(
+                        stream, size, observe=observe, cancelled=cancelled
+                    )
+                break
+            if header[:4] == b"data":
+                break
+            position += 8 + chunk_size + (chunk_size & 1)
+    except OSError:
+        pass
+    finally:
+        stream.seek(0)
+    return WAVReader(stream, size, observe=observe, cancelled=cancelled)
+
+
 WAV_FORMAT = AudioFormat(
     id="wav",
     suffixes=frozenset({".wav"}),
     head_size=12,
     matches_head=_matches_wav_head,
-    open=WAVReader,
+    open=_open_wav,
 )

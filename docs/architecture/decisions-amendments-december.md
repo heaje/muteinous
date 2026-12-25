@@ -386,11 +386,15 @@ See the [format-code reuse screening](../format-code-reuse.md). It records class
 
 **Implementation note (2026-12-24):** Loose WEM reading is implemented; see [Wwise reading](../wwise-reading.md).
 
+> **Later amendment:** The [2026-12-24 amendment](#amendment-2026-12-24-extend-vgmstream-r2168-decoder-approval-236) widens this existing provisional permission beyond Wwise.
+
 ## Addendum 2026-12-23: confirm vgmstream r2168 decoder-rights scope (#232)
 
 **Maintainer answer, 2026-12-23:** Asked whether acceptance of the G.719 and Wwise-codebook rights questions for pinned vgmstream r2168 also covers its ATRAC9, G.722.1 and Bink Audio decoders, the maintainer answered: “Yes, it does”.
 
 **Coordinator's reading (not the maintainer's words):** The answer has the same scope as the original acceptance: that one pinned binary, for on-demand Wwise reading, provisionally, on Windows x64. It accepts the identified rights questions for these decoders but does not resolve them. It covers nothing about shipping or re-hosting the binary, or porting decoder code. All other original limits remain unchanged.
+
+> **Later amendment:** The [2026-12-24 amendment](#amendment-2026-12-24-extend-vgmstream-r2168-decoder-approval-236) widens the use beyond Wwise to formats PyAV cannot read; the other limits are unchanged.
 
 ## Amendment 2026-12-23: use a ready-made LGPL FFmpeg build (#64)
 
@@ -421,3 +425,17 @@ The accepted residual risk is:
 - Codec patents: codecs in the wheel, including the unused x264/x265 encoders, may be covered by others' patents. No patent research or assessment was done.
 
 These listed questions are not treated as unresolved obligations that block redistribution under the 2026-12-17 amendment. Nothing else changes: known obligations (licence texts, corresponding source, GPL v3 terms) and provenance, authenticity and expected-hash verification are still required. This is not legal clearance and may be revisited.
+
+## Amendment 2026-12-24: extend vgmstream r2168 decoder approval (#236)
+
+**Status: Approved by the maintainer on 2026-12-24.** The maintainer stated:
+
+> "We aren't going to build to a specific game though. We need a decoder that works for any game using MP3"
+>
+> "If pyav will work for something, use that. If that doesn't, then use vgmstream. If that doesn't, only then do we consider other options (like other tools or our own code)."
+>
+> "I already gave permission to use vgmstream. Why on earth would I need to give permission to use it again?"
+
+The approved decoder order is PyAV, then vgmstream, then other tools or project code. The existing provisional vgmstream r2168 permission, including the accepted decoder rights questions, applies to formats PyAV cannot read; this widens it beyond Wwise. Those rights questions remain accepted, not resolved. The SHA-256 pin, consent, on-demand upstream download, no re-hosting or shipping, and Windows x64-only scope are unchanged. Nothing uses vgmstream for these formats in this change.
+
+MP3, MS/IMA ADPCM and ATRAC9 decoding in this change uses the already-approved PyAV `av` 19.1.0 wheel; no dependency is added. Their patent position is unverified because no patent research was done. The existing [residual-risk acceptance](#amendment-2026-12-24-accept-residual-licensing-risk-of-the-bundled-pyav-wheel-140) accepts residual codec patent risk without constituting research or clearance.
