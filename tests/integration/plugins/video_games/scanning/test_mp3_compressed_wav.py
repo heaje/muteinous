@@ -1,7 +1,9 @@
 import io
+import struct
 from fractions import Fraction
 from pathlib import Path
-from typing import Any
+from types import SimpleNamespace
+from typing import Any, cast
 
 import av
 import numpy as np
@@ -10,9 +12,15 @@ import pytest
 from muteinous.core.scan import ScanResult
 from muteinous.core.speech.analysis import SpeechAssessmentKind
 from muteinous.core.speech.results import SpeechScanResult
-from muteinous.infrastructure.jobs.queue import JobState
-from muteinous.plugins.video_games.formats.audio.mp3 import MP3_FORMAT
+from muteinous.infrastructure.jobs.queue import JobContext, JobState
+from muteinous.plugins.video_games.formats.audio.mp3 import (
+    MP3_FORMAT,
+    _matches_mp3_head,
+)
+from muteinous.plugins.video_games.formats.audio.supported import audio_formats
 from muteinous.plugins.video_games.formats.audio.wav import WAV_FORMAT
+from muteinous.plugins.video_games.formats.audio.wem import _matches_wem
+from muteinous.plugins.video_games.scanning.inventory import enumerate_candidates
 from tests.integration.plugins.video_games.scanning.test_speech import (
     _setup,
 )
@@ -52,6 +60,63 @@ def _adpcm_wav() -> bytes:
         container.mux(packet)
     container.close()
     return output.getvalue()
+
+
+def _riff_fmt(tag: int, fmt_size: int, *, guid: bytes = b"") -> bytes:
+    fmt = struct.pack("<HHIIHH", tag, 1, 8000, 16000, 2, 16)
+    fmt += bytes(max(0, fmt_size - len(fmt)))
+    if guid:
+        fmt = fmt[:24] + guid + fmt[40:]
+    return (
+        b"RIFF"
+        + struct.pack("<I", 4 + 8 + fmt_size + 8)
+        + b"WAVEfmt "
+        + struct.pack("<I", fmt_size)
+        + fmt
+        + b"data"
+        + struct.pack("<I", 0)
+    )
+
+
+def test_combined_audio_routing_is_content_first(tmp_path: Path) -> None:
+    atrac9_guid = bytes.fromhex("d242e147ba368d4d88fc61654f8c836c")
+    standard = (
+        _riff_fmt(2, 50),
+        _riff_fmt(0x11, 20),
+        _riff_fmt(0x55, 30),
+        _riff_fmt(0xFFFE, 52, guid=atrac9_guid),
+    )
+    wwise = (
+        _riff_fmt(2, 0x14),
+        _riff_fmt(2, 0x18),
+        _riff_fmt(2, 0x28),
+        _riff_fmt(0x69, 0x18),
+        _riff_fmt(0xFFFF, 16),
+        _riff_fmt(0xFFFC, 16),
+        _riff_fmt(0xFFFE, 0x18),
+    )
+    for index, content in enumerate(standard):
+        (tmp_path / f"standard-{index}.wem").write_bytes(content)
+    for index, content in enumerate(wwise):
+        (tmp_path / f"wwise-{index}.wav").write_bytes(content)
+    mp3_content = _mp3()
+    (tmp_path / "audio.wem").write_bytes(mp3_content)
+    assert all(not _matches_mp3_head(content) for content in (*standard, *wwise))
+
+    formats = audio_formats()
+    assert all(not _matches_wem(content[:40]) for content in standard)
+    assert all(_matches_wem(content[:40]) for content in wwise)
+    context = cast(
+        JobContext,
+        SimpleNamespace(cancelled=False, report=lambda *_args, **_kwargs: None),
+    )
+    selected = enumerate_candidates(tmp_path, context, {}, kinds=formats)
+
+    assert {path.name: kind.id for path, kind in selected} == {
+        **{f"standard-{index}.wem": "wav" for index in range(len(standard))},
+        **{f"wwise-{index}.wav": "wem" for index in range(len(wwise))},
+        "audio.wem": "mp3",
+    }
 
 
 def test_mp3_and_compressed_wav_scan_and_speech_flow(tmp_path: Path) -> None:

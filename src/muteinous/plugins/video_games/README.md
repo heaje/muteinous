@@ -133,7 +133,7 @@ The two discovery entry points, `discover_installations()` and `select_folder()`
 - Unreadable reparse points, such as cloud-file placeholders, are not classified as links.
 - The file checks do not guarantee protection against every ancestor link or a file changing between inspection and opening. Operating-system read-ahead is outside the application's byte limits.
 - #103 added read-only Windows Steam, GOG and current-launcher Epic evidence after #79. Other machines, launcher versions, installation layouts and profiles remain unverified; see #103's closure for cases the maintainer elected not to pursue.
-- Native Linux and macOS launcher discovery and definitive game compatibility checks are future work. Explicit installation scanning (currently standalone AST and PCM WAV) is documented in [installation scanning](../../../../docs/scanning.md); local real WAV scans and CPU speech runs provide limited evidence, not broad game coverage or human-verified recognition/timing; see [#103](https://github.com/heaje/muteinous/issues/103) and [#104](https://github.com/heaje/muteinous/issues/104). The browsing limits above do not apply to separately requested scanning.
+- Native Linux and macOS launcher discovery and definitive game compatibility checks are future work. Explicit installation scanning is documented in [installation scanning](../../../../docs/scanning.md); local real WAV scans and CPU speech runs provide limited evidence, not broad game coverage or human-verified recognition/timing; see [#103](https://github.com/heaje/muteinous/issues/103) and [#104](https://github.com/heaje/muteinous/issues/104). The browsing limits above do not apply to separately requested scanning.
 
 ## Testing
 

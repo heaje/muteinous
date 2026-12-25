@@ -15,6 +15,7 @@ from muteinous.plugins.video_games.formats.audio.wav import WAV_FORMAT
 from muteinous.plugins.video_games.formats.audio.wavc import WAVC_FORMAT
 from muteinous.plugins.video_games.formats.audio.wem import wem_format
 
+
 def audio_formats(
     decoder: Callable[[], VgmstreamDecoder] | None = None,
 ) -> tuple[AudioFormat, ...]:
