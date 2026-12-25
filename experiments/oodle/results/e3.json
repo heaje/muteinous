@@ -1,0 +1,322 @@
+{
+  "containers": {
+    "audio_chunks": 0,
+    "chunks_with_path": 1027034,
+    "chunks_without_path": 15262,
+    "container_count": 92,
+    "containers_with_readable_directory_index": 84,
+    "encrypted_containers": 0,
+    "install_count": 48,
+    "installs_with_utoc": 8,
+    "missing_ucas_containers": 0,
+    "oversized_toc_files": 0,
+    "parse_failures_by_exception": {},
+    "signed_containers": 0,
+    "total_chunks": 1042296,
+    "total_oodle_blocks": 9045303,
+    "total_oodle_chunks": 991508,
+    "uasset_uexp_chunks": 847815,
+    "ubulk_chunks": 153996
+  },
+  "control": {
+    "control_count_by_toc_version": {
+      "2": 1,
+      "5": 606,
+      "8": 1071
+    },
+    "hash_algorithm_by_toc_version": {
+      "2": "sha1",
+      "5": "blake3",
+      "8": "blake3"
+    },
+    "hash_checks_by_toc_version": {
+      "2": {
+        "controls": 1,
+        "sha1_match": 3
+      },
+      "5": {
+        "blake3_match": 1818,
+        "controls": 606
+      },
+      "8": {
+        "blake3_match": 3213,
+        "controls": 1071
+      }
+    },
+    "meta_hash_zero_count_by_toc_version": {
+      "2": 0,
+      "5": 0,
+      "8": 0
+    },
+    "outcomes_by_decoder_and_toc_version": {
+      "lztans": {
+        "2": {
+          "ok": 1
+        },
+        "5": {
+          "ok": 606
+        },
+        "8": {
+          "ok": 1071
+        }
+      },
+      "oozextract": {
+        "2": {
+          "ok": 1
+        },
+        "5": {
+          "ok": 606
+        },
+        "8": {
+          "ok": 1071
+        }
+      },
+      "pyooz": {
+        "2": {
+          "ok": 1
+        },
+        "5": {
+          "ok": 606
+        },
+        "8": {
+          "ok": 1071
+        }
+      }
+    }
+  },
+  "decoders": {
+    "lztans": {
+      "audio_outcomes_by_suffix": {},
+      "crash_exit_codes": {},
+      "decoded_bytes": 2670604161,
+      "elapsed_seconds": 10.96918,
+      "outcomes": {
+        "audio": {
+          "skipped_cap": 0,
+          "skipped_size": 0
+        },
+        "other": {
+          "ok": 2560,
+          "skipped_cap": 4188,
+          "skipped_size": 23
+        }
+      },
+      "outcomes_by_toc_version": {
+        "audio": {},
+        "other": {
+          "2": {
+            "ok": 845
+          },
+          "5": {
+            "ok": 599
+          },
+          "8": {
+            "ok": 1116
+          }
+        }
+      },
+      "peak_child_memory_bytes": 8740864,
+      "throughput_mb_s": 243.464
+    },
+    "oozextract": {
+      "audio_outcomes_by_suffix": {},
+      "crash_exit_codes": {},
+      "decoded_bytes": 2670604161,
+      "elapsed_seconds": 10.350737,
+      "outcomes": {
+        "audio": {
+          "skipped_cap": 0,
+          "skipped_size": 0
+        },
+        "other": {
+          "ok": 2560,
+          "skipped_cap": 4188,
+          "skipped_size": 23
+        }
+      },
+      "outcomes_by_toc_version": {
+        "audio": {},
+        "other": {
+          "2": {
+            "ok": 845
+          },
+          "5": {
+            "ok": 599
+          },
+          "8": {
+            "ok": 1116
+          }
+        }
+      },
+      "peak_child_memory_bytes": 7647232,
+      "throughput_mb_s": 258.011
+    },
+    "pyooz": {
+      "audio_outcomes_by_suffix": {},
+      "crash_exit_codes": {},
+      "decoded_bytes": 2670604161,
+      "elapsed_seconds": 7.441387,
+      "outcomes": {
+        "audio": {
+          "skipped_cap": 0,
+          "skipped_size": 0
+        },
+        "other": {
+          "ok": 2560,
+          "skipped_cap": 4188,
+          "skipped_size": 23
+        }
+      },
+      "outcomes_by_toc_version": {
+        "audio": {},
+        "other": {
+          "2": {
+            "ok": 845
+          },
+          "5": {
+            "ok": 599
+          },
+          "8": {
+            "ok": 1116
+          }
+        }
+      },
+      "peak_child_memory_bytes": 15462400,
+      "throughput_mb_s": 358.885
+    }
+  },
+  "disagreement_patterns": {
+    "all_agree": 2560,
+    "byte_different_or_missing": 0,
+    "byte_identical": 2560
+  },
+  "format_census": {
+    "invalid_headers": 0,
+    "rows": [
+      {
+        "checksum": false,
+        "decoder_id": 6,
+        "decoder_name": "Kraken",
+        "install_count": 8,
+        "sampled_blocks": 33336,
+        "stored_blocks": 0,
+        "valid_magic_blocks": 33336
+      }
+    ],
+    "unreadable_prefixes": 0
+  },
+  "format_outcomes_by_decoder": {
+    "lztans": [
+      {
+        "checksum": false,
+        "decoder_id": 6,
+        "decoder_name": "Kraken",
+        "outcomes": {
+          "ok": 845
+        },
+        "toc_version": "2"
+      },
+      {
+        "checksum": false,
+        "decoder_id": 6,
+        "decoder_name": "Kraken",
+        "outcomes": {
+          "ok": 599
+        },
+        "toc_version": "5"
+      },
+      {
+        "checksum": false,
+        "decoder_id": 6,
+        "decoder_name": "Kraken",
+        "outcomes": {
+          "ok": 1116
+        },
+        "toc_version": "8"
+      }
+    ],
+    "oozextract": [
+      {
+        "checksum": false,
+        "decoder_id": 6,
+        "decoder_name": "Kraken",
+        "outcomes": {
+          "ok": 845
+        },
+        "toc_version": "2"
+      },
+      {
+        "checksum": false,
+        "decoder_id": 6,
+        "decoder_name": "Kraken",
+        "outcomes": {
+          "ok": 599
+        },
+        "toc_version": "5"
+      },
+      {
+        "checksum": false,
+        "decoder_id": 6,
+        "decoder_name": "Kraken",
+        "outcomes": {
+          "ok": 1116
+        },
+        "toc_version": "8"
+      }
+    ],
+    "pyooz": [
+      {
+        "checksum": false,
+        "decoder_id": 6,
+        "decoder_name": "Kraken",
+        "outcomes": {
+          "ok": 845
+        },
+        "toc_version": "2"
+      },
+      {
+        "checksum": false,
+        "decoder_id": 6,
+        "decoder_name": "Kraken",
+        "outcomes": {
+          "ok": 599
+        },
+        "toc_version": "5"
+      },
+      {
+        "checksum": false,
+        "decoder_id": 6,
+        "decoder_name": "Kraken",
+        "outcomes": {
+          "ok": 1116
+        },
+        "toc_version": "8"
+      }
+    ]
+  },
+  "installs_all_sampled_chunks_match": 8,
+  "installs_with_only_unverifiable_samples": 0,
+  "sampling": {
+    "decompressed_bytes_budgeted": 2877806476,
+    "global_decompressed_byte_cap": 10000000000,
+    "iostore_install_count": 8,
+    "max_audio_oodle_chunks_per_container": 100,
+    "max_chunk_bytes": 67108864,
+    "max_control_chunks_per_container": 100,
+    "max_oodle_chunks_per_container": 100,
+    "per_install_byte_cap": 1250000000,
+    "sampled_census_blocks": 33336,
+    "sampled_control_chunks": 1678,
+    "sampled_oodle_chunks": 2560,
+    "seed": 58213,
+    "skipped_chunks": {
+      "cap_control": 388,
+      "cap_other": 4188,
+      "size_other": 23
+    },
+    "total_chunks": 1042296,
+    "total_oodle_blocks": 9045303,
+    "total_oodle_chunks": 991508
+  },
+  "tested_install_count": 8
+}

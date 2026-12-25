@@ -1,0 +1,5322 @@
+{
+  "experiment": "E4",
+  "decoders": {
+    "oozextract": {
+      "experiment": "E4",
+      "decoder": "oozextract",
+      "parent_python": "3.14.11",
+      "platform": "Windows-11-10.0.26300-SP0",
+      "cpu_logical": 24,
+      "wheel_sha256": "9c0f22b8bec3277f807215a6256bdc6b77375e4d01067dfb580422c35b1d2d65",
+      "valid_vectors": [
+        {
+          "name": "dickens",
+          "codec": "bitknit",
+          "corpus": "silesia",
+          "expected_length": 10192446,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 10192446,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "wrong": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {
+              "panicked": 124,
+              "wrong": 57,
+              "error": 19
+            },
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 124,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.248046,
+          "decoder_mb_s": 410.909,
+          "peak_working_set_bytes": 18931712
+        },
+        {
+          "name": "dickens",
+          "codec": "kraken",
+          "corpus": "silesia",
+          "expected_length": 10192446,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 10192446,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {
+              "wrong": 128,
+              "error": 65,
+              "panicked": 6,
+              "equal": 1
+            },
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 6,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.155499,
+          "decoder_mb_s": 655.468,
+          "peak_working_set_bytes": 19120128
+        },
+        {
+          "name": "dickens",
+          "codec": "leviathan",
+          "corpus": "silesia",
+          "expected_length": 10192446,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 10192446,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "wrong": 1,
+              "error": 2
+            },
+            "mutation": {
+              "panicked": 13,
+              "wrong": 123,
+              "error": 64
+            },
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 13,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.196134,
+          "decoder_mb_s": 519.668,
+          "peak_working_set_bytes": 19238912
+        },
+        {
+          "name": "dickens",
+          "codec": "lzna",
+          "corpus": "silesia",
+          "expected_length": 10192446,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 10192446,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {
+              "panicked": 128,
+              "wrong": 30,
+              "error": 42
+            },
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 128,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.412765,
+          "decoder_mb_s": 246.931,
+          "peak_working_set_bytes": 18890752
+        },
+        {
+          "name": "dickens",
+          "codec": "mermaid",
+          "corpus": "silesia",
+          "expected_length": 10192446,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 10192446,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "prefix_of_original": 1
+            },
+            "length_too_large": {
+              "wrong": 1,
+              "error": 2
+            },
+            "mutation": {
+              "panicked": 25,
+              "wrong": 156,
+              "error": 19
+            },
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 25,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.151359,
+          "decoder_mb_s": 673.396,
+          "peak_working_set_bytes": 19451904
+        },
+        {
+          "name": "dickens",
+          "codec": "selkie",
+          "corpus": "silesia",
+          "expected_length": 10192446,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 10192446,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "prefix_of_original": 1
+            },
+            "length_too_large": {
+              "wrong": 1,
+              "error": 2
+            },
+            "mutation": {
+              "wrong": 174,
+              "panicked": 14,
+              "error": 12
+            },
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 14,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.154162,
+          "decoder_mb_s": 661.15,
+          "peak_working_set_bytes": 20103168
+        },
+        {
+          "name": "mozilla",
+          "codec": "bitknit",
+          "corpus": "silesia",
+          "expected_length": 51220480,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 51220480,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "prefix_of_original": 1
+            },
+            "length_too_large": {
+              "wrong": 1,
+              "error": 2
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 1.797378,
+          "decoder_mb_s": 284.973,
+          "peak_working_set_bytes": 71159808
+        },
+        {
+          "name": "mozilla",
+          "codec": "kraken",
+          "corpus": "silesia",
+          "expected_length": 51220480,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 51220480,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.867923,
+          "decoder_mb_s": 590.15,
+          "peak_working_set_bytes": 71249920
+        },
+        {
+          "name": "mozilla",
+          "codec": "leviathan",
+          "corpus": "silesia",
+          "expected_length": 51220480,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 51220480,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "wrong": 1,
+              "error": 2
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.980333,
+          "decoder_mb_s": 522.48,
+          "peak_working_set_bytes": 70766592
+        },
+        {
+          "name": "mozilla",
+          "codec": "lzna",
+          "corpus": "silesia",
+          "expected_length": 51220480,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 51220480,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "prefix_of_original": 1
+            },
+            "length_too_large": {
+              "wrong": 1,
+              "error": 2
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 2.26108,
+          "decoder_mb_s": 226.531,
+          "peak_working_set_bytes": 70111232
+        },
+        {
+          "name": "mozilla",
+          "codec": "mermaid",
+          "corpus": "silesia",
+          "expected_length": 51220480,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 51220480,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "prefix_of_original": 1
+            },
+            "length_too_large": {
+              "wrong": 1,
+              "error": 2
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.674511,
+          "decoder_mb_s": 759.372,
+          "peak_working_set_bytes": 73404416
+        },
+        {
+          "name": "mozilla",
+          "codec": "selkie",
+          "corpus": "silesia",
+          "expected_length": 51220480,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 51220480,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "prefix_of_original": 1
+            },
+            "length_too_large": {
+              "wrong": 1,
+              "error": 2
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.552068,
+          "decoder_mb_s": 927.792,
+          "peak_working_set_bytes": 75358208
+        },
+        {
+          "name": "mr",
+          "codec": "bitknit",
+          "corpus": "silesia",
+          "expected_length": 9970564,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 9970564,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.353137,
+          "decoder_mb_s": 282.343,
+          "peak_working_set_bytes": 18493440
+        },
+        {
+          "name": "mr",
+          "codec": "kraken",
+          "corpus": "silesia",
+          "expected_length": 9970564,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 9970564,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.175634,
+          "decoder_mb_s": 567.689,
+          "peak_working_set_bytes": 18661376
+        },
+        {
+          "name": "mr",
+          "codec": "leviathan",
+          "corpus": "silesia",
+          "expected_length": 9970564,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 9970564,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "wrong": 2,
+              "error": 1
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.20126,
+          "decoder_mb_s": 495.406,
+          "peak_working_set_bytes": 18669568
+        },
+        {
+          "name": "mr",
+          "codec": "lzna",
+          "corpus": "silesia",
+          "expected_length": 9970564,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 9970564,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.517188,
+          "decoder_mb_s": 192.784,
+          "peak_working_set_bytes": 18272256
+        },
+        {
+          "name": "mr",
+          "codec": "mermaid",
+          "corpus": "silesia",
+          "expected_length": 9970564,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 9970564,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "prefix_of_original": 1
+            },
+            "length_too_large": {
+              "wrong": 1,
+              "error": 2
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.140932,
+          "decoder_mb_s": 707.473,
+          "peak_working_set_bytes": 19030016
+        },
+        {
+          "name": "mr",
+          "codec": "selkie",
+          "corpus": "silesia",
+          "expected_length": 9970564,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 9970564,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "prefix_of_original": 1
+            },
+            "length_too_large": {
+              "wrong": 1,
+              "error": 2
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.106254,
+          "decoder_mb_s": 938.368,
+          "peak_working_set_bytes": 19853312
+        },
+        {
+          "name": "nci",
+          "codec": "bitknit",
+          "corpus": "silesia",
+          "expected_length": 33553445,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 33553445,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "wrong": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.269483,
+          "decoder_mb_s": 1245.103,
+          "peak_working_set_bytes": 42143744
+        },
+        {
+          "name": "nci",
+          "codec": "kraken",
+          "corpus": "silesia",
+          "expected_length": 33553445,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 33553445,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.155541,
+          "decoder_mb_s": 2157.212,
+          "peak_working_set_bytes": 41160704
+        },
+        {
+          "name": "nci",
+          "codec": "leviathan",
+          "corpus": "silesia",
+          "expected_length": 33553445,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 33553445,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "prefix_of_original": 1
+            },
+            "length_too_large": {
+              "wrong": 1,
+              "error": 2
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.159246,
+          "decoder_mb_s": 2107.017,
+          "peak_working_set_bytes": 41160704
+        },
+        {
+          "name": "nci",
+          "codec": "lzna",
+          "corpus": "silesia",
+          "expected_length": 33553445,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 33553445,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "wrong": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.324643,
+          "decoder_mb_s": 1033.549,
+          "peak_working_set_bytes": 41553920
+        },
+        {
+          "name": "nci",
+          "codec": "mermaid",
+          "corpus": "silesia",
+          "expected_length": 33553445,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 33553445,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "prefix_of_original": 1
+            },
+            "length_too_large": {
+              "wrong": 1,
+              "error": 2
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.135517,
+          "decoder_mb_s": 2475.953,
+          "peak_working_set_bytes": 41291776
+        },
+        {
+          "name": "nci",
+          "codec": "selkie",
+          "corpus": "silesia",
+          "expected_length": 33553445,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 33553445,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "prefix_of_original": 1
+            },
+            "length_too_large": {
+              "wrong": 1,
+              "error": 2
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.115504,
+          "decoder_mb_s": 2904.957,
+          "peak_working_set_bytes": 41857024
+        },
+        {
+          "name": "ooffice",
+          "codec": "bitknit",
+          "corpus": "silesia",
+          "expected_length": 6152192,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 6152192,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "prefix_of_original": 1
+            },
+            "length_too_large": {
+              "wrong": 1,
+              "error": 2
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.327244,
+          "decoder_mb_s": 188.0,
+          "peak_working_set_bytes": 14417920
+        },
+        {
+          "name": "ooffice",
+          "codec": "kraken",
+          "corpus": "silesia",
+          "expected_length": 6152192,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 6152192,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.173634,
+          "decoder_mb_s": 354.32,
+          "peak_working_set_bytes": 14467072
+        },
+        {
+          "name": "ooffice",
+          "codec": "leviathan",
+          "corpus": "silesia",
+          "expected_length": 6152192,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 6152192,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "wrong": 1,
+              "error": 2
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.190607,
+          "decoder_mb_s": 322.768,
+          "peak_working_set_bytes": 14536704
+        },
+        {
+          "name": "ooffice",
+          "codec": "lzna",
+          "corpus": "silesia",
+          "expected_length": 6152192,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 6152192,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "prefix_of_original": 1
+            },
+            "length_too_large": {
+              "wrong": 1,
+              "error": 2
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.412766,
+          "decoder_mb_s": 149.048,
+          "peak_working_set_bytes": 14229504
+        },
+        {
+          "name": "ooffice",
+          "codec": "mermaid",
+          "corpus": "silesia",
+          "expected_length": 6152192,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 6152192,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "prefix_of_original": 1
+            },
+            "length_too_large": {
+              "wrong": 1,
+              "error": 2
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.132411,
+          "decoder_mb_s": 464.627,
+          "peak_working_set_bytes": 14770176
+        },
+        {
+          "name": "ooffice",
+          "codec": "selkie",
+          "corpus": "silesia",
+          "expected_length": 6152192,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 6152192,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "prefix_of_original": 1
+            },
+            "length_too_large": {
+              "wrong": 1,
+              "error": 2
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.111548,
+          "decoder_mb_s": 551.531,
+          "peak_working_set_bytes": 15036416
+        },
+        {
+          "name": "osdb",
+          "codec": "bitknit",
+          "corpus": "silesia",
+          "expected_length": 10085684,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 10085684,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "wrong": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.301923,
+          "decoder_mb_s": 334.048,
+          "peak_working_set_bytes": 18845696
+        },
+        {
+          "name": "osdb",
+          "codec": "kraken",
+          "corpus": "silesia",
+          "expected_length": 10085684,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 10085684,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.109791,
+          "decoder_mb_s": 918.626,
+          "peak_working_set_bytes": 18935808
+        },
+        {
+          "name": "osdb",
+          "codec": "leviathan",
+          "corpus": "silesia",
+          "expected_length": 10085684,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 10085684,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "wrong": 1,
+              "error": 2
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.131944,
+          "decoder_mb_s": 764.392,
+          "peak_working_set_bytes": 18853888
+        },
+        {
+          "name": "osdb",
+          "codec": "lzna",
+          "corpus": "silesia",
+          "expected_length": 10085684,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 10085684,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.410629,
+          "decoder_mb_s": 245.616,
+          "peak_working_set_bytes": 18546688
+        },
+        {
+          "name": "osdb",
+          "codec": "mermaid",
+          "corpus": "silesia",
+          "expected_length": 10085684,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 10085684,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "prefix_of_original": 1
+            },
+            "length_too_large": {
+              "wrong": 1,
+              "error": 2
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.095956,
+          "decoder_mb_s": 1051.071,
+          "peak_working_set_bytes": 19009536
+        },
+        {
+          "name": "osdb",
+          "codec": "selkie",
+          "corpus": "silesia",
+          "expected_length": 10085684,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 10085684,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "prefix_of_original": 1
+            },
+            "length_too_large": {
+              "wrong": 1,
+              "error": 2
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.07982,
+          "decoder_mb_s": 1263.552,
+          "peak_working_set_bytes": 19419136
+        },
+        {
+          "name": "reymont",
+          "codec": "bitknit",
+          "corpus": "silesia",
+          "expected_length": 6627202,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 6627202,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "wrong": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.129592,
+          "decoder_mb_s": 511.389,
+          "peak_working_set_bytes": 13717504
+        },
+        {
+          "name": "reymont",
+          "codec": "kraken",
+          "corpus": "silesia",
+          "expected_length": 6627202,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 6627202,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.079154,
+          "decoder_mb_s": 837.252,
+          "peak_working_set_bytes": 14413824
+        },
+        {
+          "name": "reymont",
+          "codec": "leviathan",
+          "corpus": "silesia",
+          "expected_length": 6627202,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 6627202,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "prefix_of_original": 1
+            },
+            "length_too_large": {
+              "wrong": 1,
+              "error": 2
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.094412,
+          "decoder_mb_s": 701.945,
+          "peak_working_set_bytes": 13873152
+        },
+        {
+          "name": "reymont",
+          "codec": "lzna",
+          "corpus": "silesia",
+          "expected_length": 6627202,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 6627202,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "wrong": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.195192,
+          "decoder_mb_s": 339.523,
+          "peak_working_set_bytes": 14262272
+        },
+        {
+          "name": "reymont",
+          "codec": "mermaid",
+          "corpus": "silesia",
+          "expected_length": 6627202,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 6627202,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "prefix_of_original": 1
+            },
+            "length_too_large": {
+              "wrong": 1,
+              "error": 2
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.073066,
+          "decoder_mb_s": 907.018,
+          "peak_working_set_bytes": 14700544
+        },
+        {
+          "name": "reymont",
+          "codec": "selkie",
+          "corpus": "silesia",
+          "expected_length": 6627202,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 6627202,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "prefix_of_original": 1
+            },
+            "length_too_large": {
+              "wrong": 1,
+              "error": 2
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.066677,
+          "decoder_mb_s": 993.934,
+          "peak_working_set_bytes": 14139392
+        },
+        {
+          "name": "samba",
+          "codec": "bitknit",
+          "corpus": "silesia",
+          "expected_length": 21606400,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 21606400,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.39934,
+          "decoder_mb_s": 541.053,
+          "peak_working_set_bytes": 31293440
+        },
+        {
+          "name": "samba",
+          "codec": "kraken",
+          "corpus": "silesia",
+          "expected_length": 21606400,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 21606400,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.21668,
+          "decoder_mb_s": 997.155,
+          "peak_working_set_bytes": 31371264
+        },
+        {
+          "name": "samba",
+          "codec": "leviathan",
+          "corpus": "silesia",
+          "expected_length": 21606400,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 21606400,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "wrong": 1,
+              "error": 2
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.232188,
+          "decoder_mb_s": 930.557,
+          "peak_working_set_bytes": 31285248
+        },
+        {
+          "name": "samba",
+          "codec": "lzna",
+          "corpus": "silesia",
+          "expected_length": 21606400,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 21606400,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.567603,
+          "decoder_mb_s": 380.66,
+          "peak_working_set_bytes": 31137792
+        },
+        {
+          "name": "samba",
+          "codec": "mermaid",
+          "corpus": "silesia",
+          "expected_length": 21606400,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 21606400,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "prefix_of_original": 1
+            },
+            "length_too_large": {
+              "wrong": 1,
+              "error": 2
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.177758,
+          "decoder_mb_s": 1215.492,
+          "peak_working_set_bytes": 31805440
+        },
+        {
+          "name": "samba",
+          "codec": "selkie",
+          "corpus": "silesia",
+          "expected_length": 21606400,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 21606400,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "prefix_of_original": 1
+            },
+            "length_too_large": {
+              "wrong": 1,
+              "error": 2
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.158155,
+          "decoder_mb_s": 1366.15,
+          "peak_working_set_bytes": 32509952
+        },
+        {
+          "name": "sao",
+          "codec": "bitknit",
+          "corpus": "silesia",
+          "expected_length": 7251944,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 7251944,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "wrong": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.456755,
+          "decoder_mb_s": 158.771,
+          "peak_working_set_bytes": 17678336
+        },
+        {
+          "name": "sao",
+          "codec": "kraken",
+          "corpus": "silesia",
+          "expected_length": 7251944,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 7251944,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.133231,
+          "decoder_mb_s": 544.313,
+          "peak_working_set_bytes": 17678336
+        },
+        {
+          "name": "sao",
+          "codec": "leviathan",
+          "corpus": "silesia",
+          "expected_length": 7251944,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 7251944,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "prefix_of_original": 1
+            },
+            "length_too_large": {
+              "wrong": 2,
+              "error": 1
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.154184,
+          "decoder_mb_s": 470.345,
+          "peak_working_set_bytes": 17547264
+        },
+        {
+          "name": "sao",
+          "codec": "lzna",
+          "corpus": "silesia",
+          "expected_length": 7251944,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 7251944,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "wrong": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.630227,
+          "decoder_mb_s": 115.069,
+          "peak_working_set_bytes": 17383424
+        },
+        {
+          "name": "sao",
+          "codec": "mermaid",
+          "corpus": "silesia",
+          "expected_length": 7251944,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 7251944,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "prefix_of_original": 1
+            },
+            "length_too_large": {
+              "wrong": 1,
+              "panicked": 2
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 2,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.098283,
+          "decoder_mb_s": 737.861,
+          "peak_working_set_bytes": 18280448
+        },
+        {
+          "name": "sao",
+          "codec": "selkie",
+          "corpus": "silesia",
+          "expected_length": 7251944,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 7251944,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "prefix_of_original": 1
+            },
+            "length_too_large": {
+              "wrong": 1,
+              "panicked": 2
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 2,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.093547,
+          "decoder_mb_s": 775.219,
+          "peak_working_set_bytes": 18616320
+        },
+        {
+          "name": "webster",
+          "codec": "bitknit",
+          "corpus": "silesia",
+          "expected_length": 41458703,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 41458703,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "wrong": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.813675,
+          "decoder_mb_s": 509.524,
+          "peak_working_set_bytes": 55910400
+        },
+        {
+          "name": "webster",
+          "codec": "kraken",
+          "corpus": "silesia",
+          "expected_length": 41458703,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 41458703,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.564422,
+          "decoder_mb_s": 734.534,
+          "peak_working_set_bytes": 55939072
+        },
+        {
+          "name": "webster",
+          "codec": "leviathan",
+          "corpus": "silesia",
+          "expected_length": 41458703,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 41458703,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "wrong": 2,
+              "error": 1
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.628015,
+          "decoder_mb_s": 660.155,
+          "peak_working_set_bytes": 55959552
+        },
+        {
+          "name": "webster",
+          "codec": "lzna",
+          "corpus": "silesia",
+          "expected_length": 41458703,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 41458703,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 1.287695,
+          "decoder_mb_s": 321.961,
+          "peak_working_set_bytes": 55635968
+        },
+        {
+          "name": "webster",
+          "codec": "mermaid",
+          "corpus": "silesia",
+          "expected_length": 41458703,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 41458703,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "prefix_of_original": 1
+            },
+            "length_too_large": {
+              "wrong": 1,
+              "error": 2
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.538505,
+          "decoder_mb_s": 769.886,
+          "peak_working_set_bytes": 57491456
+        },
+        {
+          "name": "webster",
+          "codec": "selkie",
+          "corpus": "silesia",
+          "expected_length": 41458703,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 41458703,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "prefix_of_original": 1
+            },
+            "length_too_large": {
+              "wrong": 1,
+              "error": 2
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.521007,
+          "decoder_mb_s": 795.741,
+          "peak_working_set_bytes": 59723776
+        },
+        {
+          "name": "x-ray",
+          "codec": "bitknit",
+          "corpus": "silesia",
+          "expected_length": 8474240,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 8474240,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "wrong": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.48642,
+          "decoder_mb_s": 174.217,
+          "peak_working_set_bytes": 18661376
+        },
+        {
+          "name": "x-ray",
+          "codec": "kraken",
+          "corpus": "silesia",
+          "expected_length": 8474240,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 8474240,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.273623,
+          "decoder_mb_s": 309.705,
+          "peak_working_set_bytes": 19087360
+        },
+        {
+          "name": "x-ray",
+          "codec": "leviathan",
+          "corpus": "silesia",
+          "expected_length": 8474240,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 8474240,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "prefix_of_original": 1
+            },
+            "length_too_large": {
+              "wrong": 1,
+              "error": 2
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.213663,
+          "decoder_mb_s": 396.617,
+          "peak_working_set_bytes": 18747392
+        },
+        {
+          "name": "x-ray",
+          "codec": "lzna",
+          "corpus": "silesia",
+          "expected_length": 8474240,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 8474240,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "wrong": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.793353,
+          "decoder_mb_s": 106.816,
+          "peak_working_set_bytes": 18358272
+        },
+        {
+          "name": "x-ray",
+          "codec": "mermaid",
+          "corpus": "silesia",
+          "expected_length": 8474240,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 8474240,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "prefix_of_original": 1
+            },
+            "length_too_large": {
+              "wrong": 1,
+              "error": 2
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.146773,
+          "decoder_mb_s": 577.37,
+          "peak_working_set_bytes": 19771392
+        },
+        {
+          "name": "x-ray",
+          "codec": "selkie",
+          "corpus": "silesia",
+          "expected_length": 8474240,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 8474240,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "prefix_of_original": 1
+            },
+            "length_too_large": {
+              "wrong": 1,
+              "error": 2
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.109267,
+          "decoder_mb_s": 775.556,
+          "peak_working_set_bytes": 21356544
+        },
+        {
+          "name": "xml",
+          "codec": "bitknit",
+          "corpus": "silesia",
+          "expected_length": 5345280,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 5345280,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "prefix_of_original": 1
+            },
+            "length_too_large": {
+              "wrong": 1,
+              "error": 2
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.05792,
+          "decoder_mb_s": 922.865,
+          "peak_working_set_bytes": 11526144
+        },
+        {
+          "name": "xml",
+          "codec": "kraken",
+          "corpus": "silesia",
+          "expected_length": 5345280,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 5345280,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.036561,
+          "decoder_mb_s": 1462.029,
+          "peak_working_set_bytes": 11644928
+        },
+        {
+          "name": "xml",
+          "codec": "leviathan",
+          "corpus": "silesia",
+          "expected_length": 5345280,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 5345280,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "wrong": 1,
+              "error": 2
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.03871,
+          "decoder_mb_s": 1380.87,
+          "peak_working_set_bytes": 11669504
+        },
+        {
+          "name": "xml",
+          "codec": "lzna",
+          "corpus": "silesia",
+          "expected_length": 5345280,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 5345280,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "prefix_of_original": 1
+            },
+            "length_too_large": {
+              "wrong": 1,
+              "error": 2
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.08047,
+          "decoder_mb_s": 664.255,
+          "peak_working_set_bytes": 11481088
+        },
+        {
+          "name": "xml",
+          "codec": "mermaid",
+          "corpus": "silesia",
+          "expected_length": 5345280,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 5345280,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "prefix_of_original": 1
+            },
+            "length_too_large": {
+              "wrong": 1,
+              "error": 2
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.032407,
+          "decoder_mb_s": 1649.447,
+          "peak_working_set_bytes": 11661312
+        },
+        {
+          "name": "xml",
+          "codec": "selkie",
+          "corpus": "silesia",
+          "expected_length": 5345280,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 5345280,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "prefix_of_original": 1
+            },
+            "length_too_large": {
+              "wrong": 1,
+              "error": 2
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.028823,
+          "decoder_mb_s": 1854.519,
+          "peak_working_set_bytes": 11702272
+        }
+      ],
+      "extras": [
+        {
+          "name": "kraken-restart",
+          "codec": "kraken",
+          "corpus": "extra",
+          "expected_length": 524288,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 524288,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.0013,
+          "decoder_mb_s": 4033.916,
+          "peak_working_set_bytes": 6844416
+        },
+        {
+          "name": "kraken-restart-history",
+          "codec": "kraken",
+          "corpus": "extra",
+          "expected_length": 786432,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 786432,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.001896,
+          "decoder_mb_s": 4146.973,
+          "peak_working_set_bytes": 7380992
+        },
+        {
+          "name": "single-symbol-huffman",
+          "codec": "kraken",
+          "corpus": "extra",
+          "expected_length": 100,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 100,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 7.8e-05,
+          "decoder_mb_s": 12.87,
+          "peak_working_set_bytes": 5890048
+        },
+        {
+          "name": "lzb16-mixed",
+          "codec": "lzb16",
+          "corpus": "extra",
+          "expected_length": 300000,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 300000,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.004355,
+          "decoder_mb_s": 688.816,
+          "peak_working_set_bytes": 6197248
+        },
+        {
+          "name": "lzb16-short",
+          "codec": "lzb16",
+          "corpus": "extra",
+          "expected_length": 777,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 777,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 7.7e-05,
+          "decoder_mb_s": 100.388,
+          "peak_working_set_bytes": 5857280
+        }
+      ],
+      "codec_totals": {
+        "bitknit": {
+          "valid_vectors": 12,
+          "valid_matches": 12,
+          "outcomes_by_kind": {
+            "truncated": {
+              "error": 48
+            },
+            "length_too_small": {
+              "wrong": 7,
+              "prefix_of_original": 3,
+              "error": 2
+            },
+            "length_too_large": {
+              "error": 33,
+              "wrong": 3
+            },
+            "mutation": {
+              "panicked": 124,
+              "wrong": 57,
+              "error": 19
+            },
+            "random_or_zlib": {
+              "error": 24
+            }
+          },
+          "crash_exit_codes": {},
+          "panics": 124,
+          "peak_working_set_bytes": 71159808,
+          "mean_decoder_mb_s": 463.6
+        },
+        "kraken": {
+          "valid_vectors": 15,
+          "valid_matches": 15,
+          "outcomes_by_kind": {
+            "truncated": {
+              "error": 60
+            },
+            "length_too_small": {
+              "error": 15
+            },
+            "length_too_large": {
+              "error": 45
+            },
+            "mutation": {
+              "wrong": 128,
+              "error": 65,
+              "panicked": 6,
+              "equal": 1
+            },
+            "random_or_zlib": {
+              "error": 30
+            }
+          },
+          "crash_exit_codes": {},
+          "panics": 6,
+          "peak_working_set_bytes": 71249920,
+          "mean_decoder_mb_s": 1221.481
+        },
+        "leviathan": {
+          "valid_vectors": 12,
+          "valid_matches": 12,
+          "outcomes_by_kind": {
+            "truncated": {
+              "error": 48
+            },
+            "length_too_small": {
+              "error": 8,
+              "prefix_of_original": 4
+            },
+            "length_too_large": {
+              "wrong": 15,
+              "error": 21
+            },
+            "mutation": {
+              "panicked": 13,
+              "wrong": 123,
+              "error": 64
+            },
+            "random_or_zlib": {
+              "error": 24
+            }
+          },
+          "crash_exit_codes": {},
+          "panics": 13,
+          "peak_working_set_bytes": 70766592,
+          "mean_decoder_mb_s": 772.685
+        },
+        "lzna": {
+          "valid_vectors": 12,
+          "valid_matches": 12,
+          "outcomes_by_kind": {
+            "truncated": {
+              "error": 48
+            },
+            "length_too_small": {
+              "error": 5,
+              "prefix_of_original": 3,
+              "wrong": 4
+            },
+            "length_too_large": {
+              "error": 33,
+              "wrong": 3
+            },
+            "mutation": {
+              "panicked": 128,
+              "wrong": 30,
+              "error": 42
+            },
+            "random_or_zlib": {
+              "error": 24
+            }
+          },
+          "crash_exit_codes": {},
+          "panics": 128,
+          "peak_working_set_bytes": 70111232,
+          "mean_decoder_mb_s": 335.229
+        },
+        "mermaid": {
+          "valid_vectors": 12,
+          "valid_matches": 12,
+          "outcomes_by_kind": {
+            "truncated": {
+              "error": 48
+            },
+            "length_too_small": {
+              "prefix_of_original": 12
+            },
+            "length_too_large": {
+              "wrong": 12,
+              "error": 22,
+              "panicked": 2
+            },
+            "mutation": {
+              "panicked": 25,
+              "wrong": 156,
+              "error": 19
+            },
+            "random_or_zlib": {
+              "error": 24
+            }
+          },
+          "crash_exit_codes": {},
+          "panics": 27,
+          "peak_working_set_bytes": 73404416,
+          "mean_decoder_mb_s": 999.081
+        },
+        "selkie": {
+          "valid_vectors": 12,
+          "valid_matches": 12,
+          "outcomes_by_kind": {
+            "truncated": {
+              "error": 48
+            },
+            "length_too_small": {
+              "prefix_of_original": 12
+            },
+            "length_too_large": {
+              "wrong": 12,
+              "error": 22,
+              "panicked": 2
+            },
+            "mutation": {
+              "wrong": 174,
+              "panicked": 14,
+              "error": 12
+            },
+            "random_or_zlib": {
+              "error": 24
+            }
+          },
+          "crash_exit_codes": {},
+          "panics": 16,
+          "peak_working_set_bytes": 75358208,
+          "mean_decoder_mb_s": 1150.706
+        },
+        "lzb16": {
+          "valid_vectors": 2,
+          "valid_matches": 2,
+          "outcomes_by_kind": {
+            "truncated": {
+              "error": 8
+            },
+            "length_too_small": {
+              "error": 2
+            },
+            "length_too_large": {
+              "error": 6
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 4
+            }
+          },
+          "crash_exit_codes": {},
+          "panics": 0,
+          "peak_working_set_bytes": 6197248,
+          "mean_decoder_mb_s": 394.602
+        }
+      },
+      "refusal_tests": {
+        "parent": {
+          "negative_output": "refused",
+          "oversize_output": "refused",
+          "oversize_input": "refused"
+        },
+        "child": {
+          "negative_output": "refused",
+          "oversize_output": "refused",
+          "oversize_input": "refused"
+        }
+      },
+      "seed": 57957,
+      "unsupported_codecs": [],
+      "cancellation": {
+        "parent_reported": "cancelled",
+        "child_gone": true,
+        "replacement_child_works": true
+      },
+      "timeout": {
+        "parent_reported": "timeout",
+        "deadline_seconds": 1.0,
+        "elapsed_seconds": 1.009576,
+        "child_gone": true,
+        "replacement_child_works": true
+      }
+    },
+    "lztans": {
+      "experiment": "E4",
+      "decoder": "lztans",
+      "parent_python": "3.14.11",
+      "platform": "Windows-11-10.0.26300-SP0",
+      "cpu_logical": 24,
+      "wheel_sha256": "9c0f22b8bec3277f807215a6256bdc6b77375e4d01067dfb580422c35b1d2d65",
+      "valid_vectors": [
+        {
+          "name": "dickens",
+          "codec": "bitknit",
+          "corpus": "silesia",
+          "expected_length": 10192446,
+          "valid_status": "error",
+          "valid_match": false,
+          "output_length": null,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {
+              "error": 200
+            },
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 0,
+          "decoder_seconds_total": 0.0,
+          "decoder_mb_s": null,
+          "peak_working_set_bytes": 7704576
+        },
+        {
+          "name": "dickens",
+          "codec": "kraken",
+          "corpus": "silesia",
+          "expected_length": 10192446,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 10192446,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {
+              "wrong": 128,
+              "error": 71,
+              "equal": 1
+            },
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.189901,
+          "decoder_mb_s": 536.723,
+          "peak_working_set_bytes": 18182144
+        },
+        {
+          "name": "dickens",
+          "codec": "leviathan",
+          "corpus": "silesia",
+          "expected_length": 10192446,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 10192446,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {
+              "error": 130,
+              "wrong": 70
+            },
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.208732,
+          "decoder_mb_s": 488.303,
+          "peak_working_set_bytes": 19365888
+        },
+        {
+          "name": "dickens",
+          "codec": "lzna",
+          "corpus": "silesia",
+          "expected_length": 10192446,
+          "valid_status": "error",
+          "valid_match": false,
+          "output_length": null,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {
+              "error": 200
+            },
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 0,
+          "decoder_seconds_total": 0.0,
+          "decoder_mb_s": null,
+          "peak_working_set_bytes": 7667712
+        },
+        {
+          "name": "dickens",
+          "codec": "mermaid",
+          "corpus": "silesia",
+          "expected_length": 10192446,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 10192446,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {
+              "error": 57,
+              "wrong": 143
+            },
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.205852,
+          "decoder_mb_s": 495.135,
+          "peak_working_set_bytes": 18513920
+        },
+        {
+          "name": "dickens",
+          "codec": "selkie",
+          "corpus": "silesia",
+          "expected_length": 10192446,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 10192446,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {
+              "wrong": 150,
+              "error": 50
+            },
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.187232,
+          "decoder_mb_s": 544.374,
+          "peak_working_set_bytes": 19357696
+        },
+        {
+          "name": "mozilla",
+          "codec": "bitknit",
+          "corpus": "silesia",
+          "expected_length": 51220480,
+          "valid_status": "error",
+          "valid_match": false,
+          "output_length": null,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 0,
+          "decoder_seconds_total": 0.0,
+          "decoder_mb_s": null,
+          "peak_working_set_bytes": 19034112
+        },
+        {
+          "name": "mozilla",
+          "codec": "kraken",
+          "corpus": "silesia",
+          "expected_length": 51220480,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 51220480,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.866333,
+          "decoder_mb_s": 591.233,
+          "peak_working_set_bytes": 70770688
+        },
+        {
+          "name": "mozilla",
+          "codec": "leviathan",
+          "corpus": "silesia",
+          "expected_length": 51220480,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 51220480,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 1.289325,
+          "decoder_mb_s": 397.266,
+          "peak_working_set_bytes": 71696384
+        },
+        {
+          "name": "mozilla",
+          "codec": "lzna",
+          "corpus": "silesia",
+          "expected_length": 51220480,
+          "valid_status": "error",
+          "valid_match": false,
+          "output_length": null,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 0,
+          "decoder_seconds_total": 0.0,
+          "decoder_mb_s": null,
+          "peak_working_set_bytes": 18022400
+        },
+        {
+          "name": "mozilla",
+          "codec": "mermaid",
+          "corpus": "silesia",
+          "expected_length": 51220480,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 51220480,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.815037,
+          "decoder_mb_s": 628.444,
+          "peak_working_set_bytes": 72560640
+        },
+        {
+          "name": "mozilla",
+          "codec": "selkie",
+          "corpus": "silesia",
+          "expected_length": 51220480,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 51220480,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.65783,
+          "decoder_mb_s": 778.628,
+          "peak_working_set_bytes": 74407936
+        },
+        {
+          "name": "mr",
+          "codec": "bitknit",
+          "corpus": "silesia",
+          "expected_length": 9970564,
+          "valid_status": "error",
+          "valid_match": false,
+          "output_length": null,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 0,
+          "decoder_seconds_total": 0.0,
+          "decoder_mb_s": null,
+          "peak_working_set_bytes": 7626752
+        },
+        {
+          "name": "mr",
+          "codec": "kraken",
+          "corpus": "silesia",
+          "expected_length": 9970564,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 9970564,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.167893,
+          "decoder_mb_s": 593.864,
+          "peak_working_set_bytes": 17846272
+        },
+        {
+          "name": "mr",
+          "codec": "leviathan",
+          "corpus": "silesia",
+          "expected_length": 9970564,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 9970564,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.238732,
+          "decoder_mb_s": 417.646,
+          "peak_working_set_bytes": 19640320
+        },
+        {
+          "name": "mr",
+          "codec": "lzna",
+          "corpus": "silesia",
+          "expected_length": 9970564,
+          "valid_status": "error",
+          "valid_match": false,
+          "output_length": null,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 0,
+          "decoder_seconds_total": 0.0,
+          "decoder_mb_s": null,
+          "peak_working_set_bytes": 7405568
+        },
+        {
+          "name": "mr",
+          "codec": "mermaid",
+          "corpus": "silesia",
+          "expected_length": 9970564,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 9970564,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.168157,
+          "decoder_mb_s": 592.932,
+          "peak_working_set_bytes": 18284544
+        },
+        {
+          "name": "mr",
+          "codec": "selkie",
+          "corpus": "silesia",
+          "expected_length": 9970564,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 9970564,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.117526,
+          "decoder_mb_s": 848.37,
+          "peak_working_set_bytes": 19091456
+        },
+        {
+          "name": "nci",
+          "codec": "bitknit",
+          "corpus": "silesia",
+          "expected_length": 33553445,
+          "valid_status": "error",
+          "valid_match": false,
+          "output_length": null,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 0,
+          "decoder_seconds_total": 0.0,
+          "decoder_mb_s": null,
+          "peak_working_set_bytes": 7684096
+        },
+        {
+          "name": "nci",
+          "codec": "kraken",
+          "corpus": "silesia",
+          "expected_length": 33553445,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 33553445,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.169787,
+          "decoder_mb_s": 1976.203,
+          "peak_working_set_bytes": 40554496
+        },
+        {
+          "name": "nci",
+          "codec": "leviathan",
+          "corpus": "silesia",
+          "expected_length": 33553445,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 33553445,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.199423,
+          "decoder_mb_s": 1682.527,
+          "peak_working_set_bytes": 40771584
+        },
+        {
+          "name": "nci",
+          "codec": "lzna",
+          "corpus": "silesia",
+          "expected_length": 33553445,
+          "valid_status": "error",
+          "valid_match": false,
+          "output_length": null,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 0,
+          "decoder_seconds_total": 0.0,
+          "decoder_mb_s": null,
+          "peak_working_set_bytes": 7159808
+        },
+        {
+          "name": "nci",
+          "codec": "mermaid",
+          "corpus": "silesia",
+          "expected_length": 33553445,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 33553445,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.174754,
+          "decoder_mb_s": 1920.035,
+          "peak_working_set_bytes": 40693760
+        },
+        {
+          "name": "nci",
+          "codec": "selkie",
+          "corpus": "silesia",
+          "expected_length": 33553445,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 33553445,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.131708,
+          "decoder_mb_s": 2547.567,
+          "peak_working_set_bytes": 40943616
+        },
+        {
+          "name": "ooffice",
+          "codec": "bitknit",
+          "corpus": "silesia",
+          "expected_length": 6152192,
+          "valid_status": "error",
+          "valid_match": false,
+          "output_length": null,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 0,
+          "decoder_seconds_total": 0.0,
+          "decoder_mb_s": null,
+          "peak_working_set_bytes": 7385088
+        },
+        {
+          "name": "ooffice",
+          "codec": "kraken",
+          "corpus": "silesia",
+          "expected_length": 6152192,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 6152192,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.183465,
+          "decoder_mb_s": 335.333,
+          "peak_working_set_bytes": 13762560
+        },
+        {
+          "name": "ooffice",
+          "codec": "leviathan",
+          "corpus": "silesia",
+          "expected_length": 6152192,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 6152192,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.219504,
+          "decoder_mb_s": 280.276,
+          "peak_working_set_bytes": 15482880
+        },
+        {
+          "name": "ooffice",
+          "codec": "lzna",
+          "corpus": "silesia",
+          "expected_length": 6152192,
+          "valid_status": "error",
+          "valid_match": false,
+          "output_length": null,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 0,
+          "decoder_seconds_total": 0.0,
+          "decoder_mb_s": null,
+          "peak_working_set_bytes": 7233536
+        },
+        {
+          "name": "ooffice",
+          "codec": "mermaid",
+          "corpus": "silesia",
+          "expected_length": 6152192,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 6152192,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.167954,
+          "decoder_mb_s": 366.301,
+          "peak_working_set_bytes": 14012416
+        },
+        {
+          "name": "ooffice",
+          "codec": "selkie",
+          "corpus": "silesia",
+          "expected_length": 6152192,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 6152192,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.124373,
+          "decoder_mb_s": 494.657,
+          "peak_working_set_bytes": 14258176
+        },
+        {
+          "name": "osdb",
+          "codec": "bitknit",
+          "corpus": "silesia",
+          "expected_length": 10085684,
+          "valid_status": "error",
+          "valid_match": false,
+          "output_length": null,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 0,
+          "decoder_seconds_total": 0.0,
+          "decoder_mb_s": null,
+          "peak_working_set_bytes": 7868416
+        },
+        {
+          "name": "osdb",
+          "codec": "kraken",
+          "corpus": "silesia",
+          "expected_length": 10085684,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 10085684,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.131551,
+          "decoder_mb_s": 766.675,
+          "peak_working_set_bytes": 18120704
+        },
+        {
+          "name": "osdb",
+          "codec": "leviathan",
+          "corpus": "silesia",
+          "expected_length": 10085684,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 10085684,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.17149,
+          "decoder_mb_s": 588.12,
+          "peak_working_set_bytes": 18681856
+        },
+        {
+          "name": "osdb",
+          "codec": "lzna",
+          "corpus": "silesia",
+          "expected_length": 10085684,
+          "valid_status": "error",
+          "valid_match": false,
+          "output_length": null,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 0,
+          "decoder_seconds_total": 0.0,
+          "decoder_mb_s": null,
+          "peak_working_set_bytes": 7581696
+        },
+        {
+          "name": "osdb",
+          "codec": "mermaid",
+          "corpus": "silesia",
+          "expected_length": 10085684,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 10085684,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.132338,
+          "decoder_mb_s": 762.113,
+          "peak_working_set_bytes": 18227200
+        },
+        {
+          "name": "osdb",
+          "codec": "selkie",
+          "corpus": "silesia",
+          "expected_length": 10085684,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 10085684,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.09521,
+          "decoder_mb_s": 1059.314,
+          "peak_working_set_bytes": 18624512
+        },
+        {
+          "name": "reymont",
+          "codec": "bitknit",
+          "corpus": "silesia",
+          "expected_length": 6627202,
+          "valid_status": "error",
+          "valid_match": false,
+          "output_length": null,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 0,
+          "decoder_seconds_total": 0.0,
+          "decoder_mb_s": null,
+          "peak_working_set_bytes": 6922240
+        },
+        {
+          "name": "reymont",
+          "codec": "kraken",
+          "corpus": "silesia",
+          "expected_length": 6627202,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 6627202,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.094179,
+          "decoder_mb_s": 703.682,
+          "peak_working_set_bytes": 12918784
+        },
+        {
+          "name": "reymont",
+          "codec": "leviathan",
+          "corpus": "silesia",
+          "expected_length": 6627202,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 6627202,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.108094,
+          "decoder_mb_s": 613.098,
+          "peak_working_set_bytes": 13176832
+        },
+        {
+          "name": "reymont",
+          "codec": "lzna",
+          "corpus": "silesia",
+          "expected_length": 6627202,
+          "valid_status": "error",
+          "valid_match": false,
+          "output_length": null,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 0,
+          "decoder_seconds_total": 0.0,
+          "decoder_mb_s": null,
+          "peak_working_set_bytes": 6803456
+        },
+        {
+          "name": "reymont",
+          "codec": "mermaid",
+          "corpus": "silesia",
+          "expected_length": 6627202,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 6627202,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.102184,
+          "decoder_mb_s": 648.556,
+          "peak_working_set_bytes": 13037568
+        },
+        {
+          "name": "reymont",
+          "codec": "selkie",
+          "corpus": "silesia",
+          "expected_length": 6627202,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 6627202,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.084478,
+          "decoder_mb_s": 784.491,
+          "peak_working_set_bytes": 13283328
+        },
+        {
+          "name": "samba",
+          "codec": "bitknit",
+          "corpus": "silesia",
+          "expected_length": 21606400,
+          "valid_status": "error",
+          "valid_match": false,
+          "output_length": null,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 0,
+          "decoder_seconds_total": 0.0,
+          "decoder_mb_s": null,
+          "peak_working_set_bytes": 8798208
+        },
+        {
+          "name": "samba",
+          "codec": "kraken",
+          "corpus": "silesia",
+          "expected_length": 21606400,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 21606400,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.234425,
+          "decoder_mb_s": 921.676,
+          "peak_working_set_bytes": 30584832
+        },
+        {
+          "name": "samba",
+          "codec": "leviathan",
+          "corpus": "silesia",
+          "expected_length": 21606400,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 21606400,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.272435,
+          "decoder_mb_s": 793.084,
+          "peak_working_set_bytes": 31682560
+        },
+        {
+          "name": "samba",
+          "codec": "lzna",
+          "corpus": "silesia",
+          "expected_length": 21606400,
+          "valid_status": "error",
+          "valid_match": false,
+          "output_length": null,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 0,
+          "decoder_seconds_total": 0.0,
+          "decoder_mb_s": null,
+          "peak_working_set_bytes": 8626176
+        },
+        {
+          "name": "samba",
+          "codec": "mermaid",
+          "corpus": "silesia",
+          "expected_length": 21606400,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 21606400,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.238743,
+          "decoder_mb_s": 905.006,
+          "peak_working_set_bytes": 30887936
+        },
+        {
+          "name": "samba",
+          "codec": "selkie",
+          "corpus": "silesia",
+          "expected_length": 21606400,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 21606400,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.208055,
+          "decoder_mb_s": 1038.497,
+          "peak_working_set_bytes": 31698944
+        },
+        {
+          "name": "sao",
+          "codec": "bitknit",
+          "corpus": "silesia",
+          "expected_length": 7251944,
+          "valid_status": "error",
+          "valid_match": false,
+          "output_length": null,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 0,
+          "decoder_seconds_total": 0.0,
+          "decoder_mb_s": null,
+          "peak_working_set_bytes": 9523200
+        },
+        {
+          "name": "sao",
+          "codec": "kraken",
+          "corpus": "silesia",
+          "expected_length": 7251944,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 7251944,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.140856,
+          "decoder_mb_s": 514.846,
+          "peak_working_set_bytes": 16883712
+        },
+        {
+          "name": "sao",
+          "codec": "leviathan",
+          "corpus": "silesia",
+          "expected_length": 7251944,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 7251944,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.167601,
+          "decoder_mb_s": 432.69,
+          "peak_working_set_bytes": 17793024
+        },
+        {
+          "name": "sao",
+          "codec": "lzna",
+          "corpus": "silesia",
+          "expected_length": 7251944,
+          "valid_status": "error",
+          "valid_match": false,
+          "output_length": null,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 0,
+          "decoder_seconds_total": 0.0,
+          "decoder_mb_s": null,
+          "peak_working_set_bytes": 9256960
+        },
+        {
+          "name": "sao",
+          "codec": "mermaid",
+          "corpus": "silesia",
+          "expected_length": 7251944,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 7251944,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.117906,
+          "decoder_mb_s": 615.061,
+          "peak_working_set_bytes": 17317888
+        },
+        {
+          "name": "sao",
+          "codec": "selkie",
+          "corpus": "silesia",
+          "expected_length": 7251944,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 7251944,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.101748,
+          "decoder_mb_s": 712.734,
+          "peak_working_set_bytes": 17731584
+        },
+        {
+          "name": "webster",
+          "codec": "bitknit",
+          "corpus": "silesia",
+          "expected_length": 41458703,
+          "valid_status": "error",
+          "valid_match": false,
+          "output_length": null,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 0,
+          "decoder_seconds_total": 0.0,
+          "decoder_mb_s": null,
+          "peak_working_set_bytes": 13586432
+        },
+        {
+          "name": "webster",
+          "codec": "kraken",
+          "corpus": "silesia",
+          "expected_length": 41458703,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 41458703,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.609127,
+          "decoder_mb_s": 680.624,
+          "peak_working_set_bytes": 55418880
+        },
+        {
+          "name": "webster",
+          "codec": "leviathan",
+          "corpus": "silesia",
+          "expected_length": 41458703,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 41458703,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.654189,
+          "decoder_mb_s": 633.742,
+          "peak_working_set_bytes": 55894016
+        },
+        {
+          "name": "webster",
+          "codec": "lzna",
+          "corpus": "silesia",
+          "expected_length": 41458703,
+          "valid_status": "error",
+          "valid_match": false,
+          "output_length": null,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 0,
+          "decoder_seconds_total": 0.0,
+          "decoder_mb_s": null,
+          "peak_working_set_bytes": 13316096
+        },
+        {
+          "name": "webster",
+          "codec": "mermaid",
+          "corpus": "silesia",
+          "expected_length": 41458703,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 41458703,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.679775,
+          "decoder_mb_s": 609.888,
+          "peak_working_set_bytes": 56807424
+        },
+        {
+          "name": "webster",
+          "codec": "selkie",
+          "corpus": "silesia",
+          "expected_length": 41458703,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 41458703,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.615811,
+          "decoder_mb_s": 673.237,
+          "peak_working_set_bytes": 58847232
+        },
+        {
+          "name": "x-ray",
+          "codec": "bitknit",
+          "corpus": "silesia",
+          "expected_length": 8474240,
+          "valid_status": "error",
+          "valid_match": false,
+          "output_length": null,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 0,
+          "decoder_seconds_total": 0.0,
+          "decoder_mb_s": null,
+          "peak_working_set_bytes": 9277440
+        },
+        {
+          "name": "x-ray",
+          "codec": "kraken",
+          "corpus": "silesia",
+          "expected_length": 8474240,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 8474240,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.231563,
+          "decoder_mb_s": 365.958,
+          "peak_working_set_bytes": 18321408
+        },
+        {
+          "name": "x-ray",
+          "codec": "leviathan",
+          "corpus": "silesia",
+          "expected_length": 8474240,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 8474240,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.292675,
+          "decoder_mb_s": 289.544,
+          "peak_working_set_bytes": 20172800
+        },
+        {
+          "name": "x-ray",
+          "codec": "lzna",
+          "corpus": "silesia",
+          "expected_length": 8474240,
+          "valid_status": "error",
+          "valid_match": false,
+          "output_length": null,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 0,
+          "decoder_seconds_total": 0.0,
+          "decoder_mb_s": null,
+          "peak_working_set_bytes": 9015296
+        },
+        {
+          "name": "x-ray",
+          "codec": "mermaid",
+          "corpus": "silesia",
+          "expected_length": 8474240,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 8474240,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.182922,
+          "decoder_mb_s": 463.271,
+          "peak_working_set_bytes": 18972672
+        },
+        {
+          "name": "x-ray",
+          "codec": "selkie",
+          "corpus": "silesia",
+          "expected_length": 8474240,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 8474240,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.116382,
+          "decoder_mb_s": 728.138,
+          "peak_working_set_bytes": 20508672
+        },
+        {
+          "name": "xml",
+          "codec": "bitknit",
+          "corpus": "silesia",
+          "expected_length": 5345280,
+          "valid_status": "error",
+          "valid_match": false,
+          "output_length": null,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 0,
+          "decoder_seconds_total": 0.0,
+          "decoder_mb_s": null,
+          "peak_working_set_bytes": 5267456
+        },
+        {
+          "name": "xml",
+          "codec": "kraken",
+          "corpus": "silesia",
+          "expected_length": 5345280,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 5345280,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.038945,
+          "decoder_mb_s": 1372.51,
+          "peak_working_set_bytes": 10760192
+        },
+        {
+          "name": "xml",
+          "codec": "leviathan",
+          "corpus": "silesia",
+          "expected_length": 5345280,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 5345280,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.044913,
+          "decoder_mb_s": 1190.133,
+          "peak_working_set_bytes": 11411456
+        },
+        {
+          "name": "xml",
+          "codec": "lzna",
+          "corpus": "silesia",
+          "expected_length": 5345280,
+          "valid_status": "error",
+          "valid_match": false,
+          "output_length": null,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 0,
+          "decoder_seconds_total": 0.0,
+          "decoder_mb_s": null,
+          "peak_working_set_bytes": 5242880
+        },
+        {
+          "name": "xml",
+          "codec": "mermaid",
+          "corpus": "silesia",
+          "expected_length": 5345280,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 5345280,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.041661,
+          "decoder_mb_s": 1283.029,
+          "peak_working_set_bytes": 10792960
+        },
+        {
+          "name": "xml",
+          "codec": "selkie",
+          "corpus": "silesia",
+          "expected_length": 5345280,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 5345280,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.034776,
+          "decoder_mb_s": 1537.042,
+          "peak_working_set_bytes": 10895360
+        }
+      ],
+      "extras": [
+        {
+          "name": "kraken-restart",
+          "codec": "kraken",
+          "corpus": "extra",
+          "expected_length": 524288,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 524288,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.000367,
+          "decoder_mb_s": 14293.566,
+          "peak_working_set_bytes": 5939200
+        },
+        {
+          "name": "kraken-restart-history",
+          "codec": "kraken",
+          "corpus": "extra",
+          "expected_length": 786432,
+          "valid_status": "output",
+          "valid_match": true,
+          "output_length": 786432,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 10,
+          "decoder_seconds_total": 0.000438,
+          "decoder_mb_s": 17950.97,
+          "peak_working_set_bytes": 7303168
+        },
+        {
+          "name": "single-symbol-huffman",
+          "codec": "kraken",
+          "corpus": "extra",
+          "expected_length": 100,
+          "valid_status": "error",
+          "valid_match": false,
+          "output_length": null,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 0,
+          "decoder_seconds_total": 0.0,
+          "decoder_mb_s": null,
+          "peak_working_set_bytes": 4837376
+        },
+        {
+          "name": "lzb16-mixed",
+          "codec": "lzb16",
+          "corpus": "extra",
+          "expected_length": 300000,
+          "valid_status": "error",
+          "valid_match": false,
+          "output_length": null,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 0,
+          "decoder_seconds_total": 0.0,
+          "decoder_mb_s": null,
+          "peak_working_set_bytes": 5361664
+        },
+        {
+          "name": "lzb16-short",
+          "codec": "lzb16",
+          "corpus": "extra",
+          "expected_length": 777,
+          "valid_status": "error",
+          "valid_match": false,
+          "output_length": null,
+          "bad_outcomes": {
+            "truncated": {
+              "error": 4
+            },
+            "length_too_small": {
+              "error": 1
+            },
+            "length_too_large": {
+              "error": 3
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 2
+            }
+          },
+          "truncated_always_refused": true,
+          "crash_exit_codes": {},
+          "panics": 0,
+          "throughput_repetitions": 0,
+          "decoder_seconds_total": 0.0,
+          "decoder_mb_s": null,
+          "peak_working_set_bytes": 4825088
+        }
+      ],
+      "codec_totals": {
+        "bitknit": {
+          "valid_vectors": 12,
+          "valid_matches": 0,
+          "outcomes_by_kind": {
+            "truncated": {
+              "error": 48
+            },
+            "length_too_small": {
+              "error": 12
+            },
+            "length_too_large": {
+              "error": 36
+            },
+            "mutation": {
+              "error": 200
+            },
+            "random_or_zlib": {
+              "error": 24
+            }
+          },
+          "crash_exit_codes": {},
+          "panics": 0,
+          "peak_working_set_bytes": 19034112,
+          "mean_decoder_mb_s": null
+        },
+        "kraken": {
+          "valid_vectors": 15,
+          "valid_matches": 14,
+          "outcomes_by_kind": {
+            "truncated": {
+              "error": 60
+            },
+            "length_too_small": {
+              "error": 15
+            },
+            "length_too_large": {
+              "error": 45
+            },
+            "mutation": {
+              "wrong": 128,
+              "error": 71,
+              "equal": 1
+            },
+            "random_or_zlib": {
+              "error": 30
+            }
+          },
+          "crash_exit_codes": {},
+          "panics": 0,
+          "peak_working_set_bytes": 70770688,
+          "mean_decoder_mb_s": 2971.705
+        },
+        "leviathan": {
+          "valid_vectors": 12,
+          "valid_matches": 12,
+          "outcomes_by_kind": {
+            "truncated": {
+              "error": 48
+            },
+            "length_too_small": {
+              "error": 12
+            },
+            "length_too_large": {
+              "error": 36
+            },
+            "mutation": {
+              "error": 130,
+              "wrong": 70
+            },
+            "random_or_zlib": {
+              "error": 24
+            }
+          },
+          "crash_exit_codes": {},
+          "panics": 0,
+          "peak_working_set_bytes": 71696384,
+          "mean_decoder_mb_s": 650.536
+        },
+        "lzna": {
+          "valid_vectors": 12,
+          "valid_matches": 0,
+          "outcomes_by_kind": {
+            "truncated": {
+              "error": 48
+            },
+            "length_too_small": {
+              "error": 12
+            },
+            "length_too_large": {
+              "error": 36
+            },
+            "mutation": {
+              "error": 200
+            },
+            "random_or_zlib": {
+              "error": 24
+            }
+          },
+          "crash_exit_codes": {},
+          "panics": 0,
+          "peak_working_set_bytes": 18022400,
+          "mean_decoder_mb_s": null
+        },
+        "mermaid": {
+          "valid_vectors": 12,
+          "valid_matches": 12,
+          "outcomes_by_kind": {
+            "truncated": {
+              "error": 48
+            },
+            "length_too_small": {
+              "error": 12
+            },
+            "length_too_large": {
+              "error": 36
+            },
+            "mutation": {
+              "error": 57,
+              "wrong": 143
+            },
+            "random_or_zlib": {
+              "error": 24
+            }
+          },
+          "crash_exit_codes": {},
+          "panics": 0,
+          "peak_working_set_bytes": 72560640,
+          "mean_decoder_mb_s": 774.148
+        },
+        "selkie": {
+          "valid_vectors": 12,
+          "valid_matches": 12,
+          "outcomes_by_kind": {
+            "truncated": {
+              "error": 48
+            },
+            "length_too_small": {
+              "error": 12
+            },
+            "length_too_large": {
+              "error": 36
+            },
+            "mutation": {
+              "wrong": 150,
+              "error": 50
+            },
+            "random_or_zlib": {
+              "error": 24
+            }
+          },
+          "crash_exit_codes": {},
+          "panics": 0,
+          "peak_working_set_bytes": 74407936,
+          "mean_decoder_mb_s": 978.921
+        },
+        "lzb16": {
+          "valid_vectors": 2,
+          "valid_matches": 0,
+          "outcomes_by_kind": {
+            "truncated": {
+              "error": 8
+            },
+            "length_too_small": {
+              "error": 2
+            },
+            "length_too_large": {
+              "error": 6
+            },
+            "mutation": {},
+            "random_or_zlib": {
+              "error": 4
+            }
+          },
+          "crash_exit_codes": {},
+          "panics": 0,
+          "peak_working_set_bytes": 5361664,
+          "mean_decoder_mb_s": null
+        }
+      },
+      "refusal_tests": {
+        "parent": {
+          "negative_output": "refused",
+          "oversize_output": "refused",
+          "oversize_input": "refused"
+        },
+        "child": {
+          "negative_output": "refused",
+          "oversize_output": "refused",
+          "oversize_input": "refused"
+        }
+      },
+      "seed": 57957,
+      "unsupported_codecs": [
+        "lzna",
+        "bitknit"
+      ],
+      "cancellation": {
+        "parent_reported": "cancelled",
+        "child_gone": true,
+        "replacement_child_works": true
+      },
+      "timeout": {
+        "parent_reported": "timeout",
+        "deadline_seconds": 1.0,
+        "elapsed_seconds": 1.014479,
+        "child_gone": true,
+        "replacement_child_works": true
+      }
+    }
+  }
+}

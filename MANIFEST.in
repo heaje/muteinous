@@ -1,2 +1,3 @@
 # The production catalog and its required notices/licenses are package data.
 # Development-only provenance and benign regression sets remain under benchmarks/.
+prune experiments

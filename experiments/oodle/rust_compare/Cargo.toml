@@ -1,0 +1,9 @@
+[package]
+name = "rust_compare"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+oozextract = "=0.5.8"
+lztans = "=0.1.1"
+bytes = "=1.11.1"

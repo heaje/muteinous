@@ -1,0 +1,124 @@
+{
+  "containers": {
+    "encrypted_entries_by_pak_version": {},
+    "encrypted_indexes_by_pak_version": {
+      "4": 25,
+      "5": 4,
+      "6": 483
+    },
+    "install_count": 48,
+    "oodle_entries": 23155,
+    "parse_failures_by_exception": {
+      "ArchiveError": 58
+    }
+  },
+  "decoder_header_census": {
+    "invalid_headers": 0,
+    "rows": [
+      {
+        "blocks": 63811,
+        "checksum": false,
+        "decoder_id": 6,
+        "install_count": 8
+      }
+    ],
+    "unreadable_by_pak_version": {}
+  },
+  "decoders": {
+    "lztans": {
+      "audio_signatures_by_suffix": {
+        ".bnk": {
+          "match": 763
+        },
+        ".wem": {
+          "match": 11543
+        }
+      },
+      "decoded_bytes": 2977529920,
+      "outcomes": {
+        "length_match": 23155
+      },
+      "outcomes_by_audio_suffix": {
+        ".bnk": {
+          "length_match": 763
+        },
+        ".wem": {
+          "length_match": 11543
+        }
+      }
+    },
+    "oozextract": {
+      "audio_signatures_by_suffix": {
+        ".bnk": {
+          "match": 763
+        },
+        ".wem": {
+          "match": 11543
+        }
+      },
+      "decoded_bytes": 2977529920,
+      "outcomes": {
+        "length_match": 23155
+      },
+      "outcomes_by_audio_suffix": {
+        ".bnk": {
+          "length_match": 763
+        },
+        ".wem": {
+          "length_match": 11543
+        }
+      }
+    },
+    "pyooz": {
+      "audio_signatures_by_suffix": {
+        ".bnk": {
+          "match": 763
+        },
+        ".wem": {
+          "match": 11543
+        }
+      },
+      "decoded_bytes": 2977529920,
+      "outcomes": {
+        "length_match": 23155
+      },
+      "outcomes_by_audio_suffix": {
+        ".bnk": {
+          "length_match": 763
+        },
+        ".wem": {
+          "length_match": 11543
+        }
+      }
+    }
+  },
+  "output_identity": {
+    "byte_different_or_missing": 0,
+    "byte_identical": 23155
+  },
+  "read_control": {
+    "read_failures_by_pak_version": {},
+    "sha1_matches_by_pak_version": {
+      "11": 23155
+    },
+    "sha1_mismatches_by_pak_version": {},
+    "validation_failures_by_pak_version": {}
+  },
+  "sampling": {
+    "candidate_uncompressed_bytes": 2977529920,
+    "global_decompressed_byte_cap": 10000000000,
+    "max_entry_bytes": 67108864,
+    "sampled_entries": 23155,
+    "seed": 58981,
+    "skipped_by_cap": 0,
+    "skipped_over_size": 0
+  },
+  "uncompressed_audio_signature_controls": {
+    ".bnk": {
+      "match": 131
+    },
+    ".wem": {
+      "match": 185134
+    }
+  }
+}

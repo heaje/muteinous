@@ -1,0 +1,108 @@
+{
+  "container_counts_by_version": {
+    "pak": {
+      "11": 89,
+      "3": 12,
+      "4": 29,
+      "5": 11,
+      "6": 484,
+      "7": 1
+    },
+    "utoc": {
+      "2": 51,
+      "5": 12,
+      "8": 29
+    }
+  },
+  "counts_by_container_kind": {
+    "iostore": {
+      "audio_entries": 0,
+      "package_entries": 1001811
+    },
+    "pak": {
+      "audio_entries": 197571,
+      "package_entries": 65465
+    }
+  },
+  "encrypted_counts": {
+    "pak_index": 512
+  },
+  "install_count": 48,
+  "installs_with_archive_kind": {
+    "pak": 14,
+    "utoc": 8
+  },
+  "iostore_chunks_with_path": 1027034,
+  "iostore_chunks_without_path": 15262,
+  "methods": {
+    "gzip": {
+      "audio_entries": 0,
+      "blocks": 0,
+      "chunks": 0,
+      "entries": 0,
+      "installs": 0,
+      "package_entries": 0,
+      "uncompressed_bytes": 0
+    },
+    "lz4": {
+      "audio_entries": 0,
+      "blocks": 0,
+      "chunks": 0,
+      "entries": 0,
+      "installs": 0,
+      "package_entries": 0,
+      "uncompressed_bytes": 0
+    },
+    "none": {
+      "audio_entries": 185265,
+      "blocks": 157982,
+      "chunks": 50788,
+      "entries": 294342,
+      "installs": 13,
+      "package_entries": 91125,
+      "uncompressed_bytes": 7177532525
+    },
+    "oodle": {
+      "audio_entries": 12306,
+      "blocks": 9109114,
+      "chunks": 991508,
+      "entries": 23155,
+      "installs": 8,
+      "package_entries": 966263,
+      "uncompressed_bytes": 549021777805
+    },
+    "other": {
+      "audio_entries": 0,
+      "blocks": 0,
+      "chunks": 0,
+      "entries": 0,
+      "installs": 0,
+      "package_entries": 0,
+      "uncompressed_bytes": 0
+    },
+    "zlib": {
+      "audio_entries": 0,
+      "blocks": 1792232,
+      "chunks": 0,
+      "entries": 322109,
+      "installs": 3,
+      "package_entries": 9888,
+      "uncompressed_bytes": 100142814428
+    },
+    "zstd": {
+      "audio_entries": 0,
+      "blocks": 0,
+      "chunks": 0,
+      "entries": 0,
+      "installs": 0,
+      "package_entries": 0,
+      "uncompressed_bytes": 0
+    }
+  },
+  "other_method_names": [],
+  "parse_failures_by_reason": {
+    "no_pak_magic_in_last_1k": 58
+  },
+  "unparsed_pak_footer_magic_offsets": {},
+  "unparsed_pak_footer_versions": {}
+}

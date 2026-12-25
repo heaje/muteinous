@@ -1,0 +1,36 @@
+{
+  "experiment": "E5",
+  "scope": "offline synthetic repak fixtures; no engine or loader",
+  "fixture_files": 4,
+  "source_pack_byte_length": 14086,
+  "rebuilt_pack_byte_length": 14086,
+  "stored_pack_byte_equal": true,
+  "stored_pack_differing_offsets": [],
+  "stored_pack_differing_offset_count": 0,
+  "compressed_fixture_entries_equal_originals": true,
+  "replacement_roundtrips": {
+    "none": {
+      "entries": 5,
+      "byte_equal": true,
+      "stored_sha1_valid": true
+    },
+    "zlib": {
+      "entries": 5,
+      "byte_equal": true,
+      "stored_sha1_valid": true
+    },
+    "zstd": {
+      "entries": 5,
+      "byte_equal": true,
+      "stored_sha1_valid": true
+    }
+  },
+  "multi_block_entry": "e5/multi-block.bin",
+  "verified_by": "our writer, unreal_index parser and standard-library decompression",
+  "not_verified_by": [
+    "repak",
+    "Unreal Engine",
+    "a loader"
+  ],
+  "iostore_rewriting_attempted": false
+}
