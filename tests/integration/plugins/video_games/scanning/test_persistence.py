@@ -1,7 +1,9 @@
 """Explicit discovery, scan, speech, restart and verified reuse."""
 
 import os
+from collections.abc import Iterator
 from pathlib import Path
+from typing import BinaryIO
 
 import pytest
 
@@ -14,7 +16,10 @@ from muteinous.infrastructure.persistence.performance_settings import (
     PerformanceSettings,
     RecommendedSettings,
 )
-from muteinous.infrastructure.sources.fingerprints import UnstableSourceError
+from muteinous.infrastructure.sources.fingerprints import (
+    UnstableSourceError,
+    open_stable_source,
+)
 from muteinous.infrastructure.sources.paths import source_path
 from muteinous.infrastructure.storage._filesystem import StorageError
 from muteinous.infrastructure.storage.bundles import ResultStore, Selection
@@ -34,6 +39,8 @@ from tests.integration.plugins.video_games.scanning.test_speech import (
     _queue,
 )
 from tests.support.job_queue import ControlledWorker, plan
+from tests.support.wwise import build_wem
+from tests.support.wwise_banks import build_bank
 
 pytestmark = pytest.mark.portable
 
@@ -186,6 +193,72 @@ def test_unverified_dependency_does_not_discard_verified_other_asset(
         new = _speech(installation, refreshed, recognizer)
         assert recognizer.calls == 0
         assert new.analyses["ast:other.ast"] == old.analyses["ast:other.ast"]
+
+
+@pytest.mark.parametrize(
+    "contents",
+    [
+        build_bank([], extra_chunks=[(b"HIRC", b"events only")]),
+        build_bank([(52, build_wem(b"\x01\x00\x02\x00")[:-1])]),
+        build_bank([(53, b"not RIFF audio")]),
+    ],
+    ids=("events-only", "prefetch-only", "all-sounds-fail"),
+)
+def test_segmentless_container_scan_round_trips_through_persistence(
+    tmp_path: Path, contents: bytes
+) -> None:
+    root = tmp_path / "original"
+    root.mkdir()
+    storage = tmp_path / "storage"
+    storage.mkdir()
+    (root / "empty.bnk").write_bytes(contents)
+    with _queue() as queue:
+        installation = _installation(queue, root, storage)
+        result = _scan(installation)
+        assert not result.segments
+    with _queue() as queue:
+        restarted = _installation(queue, root, storage)
+        assert restarted.persistence.load_scan(restarted.configuration) == result
+
+
+def test_container_source_change_discards_local_sounds_and_keeps_asset_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from contextlib import contextmanager
+
+    root = tmp_path / "original"
+    root.mkdir()
+    storage = tmp_path / "storage"
+    storage.mkdir()
+    path = root / "changing.bnk"
+    original = build_bank(
+        [(61, build_wem(b"\x01\x00\x02\x00")), (62, build_wem(b"\x03\x00\x04\x00"))]
+    )
+    path.write_bytes(original)
+
+    @contextmanager
+    def change_on_close(source: Path) -> Iterator[tuple[BinaryIO, int]]:
+        with open_stable_source(source) as opened:
+            yield opened
+            source.write_bytes(original + b"x")
+
+    monkeypatch.setattr(
+        "muteinous.plugins.video_games.scanning.job.open_stable_source",
+        change_on_close,
+    )
+    with _queue() as queue:
+        installation = _installation(queue, root, storage)
+        job = installation.start_scan()
+        assert queue.drain(5)
+        snapshot = queue.snapshot(job)
+        assert snapshot.state == JobState.COMPLETED
+        result = snapshot.result
+        assert isinstance(result, ScanResult)
+        assert not result.segments
+        assert not result.audio
+        assert not result.dependencies
+        assert not result.fingerprints
+        assert set(result.failures) == {SourceAssetId("changing.bnk")}
 
 
 def test_cancelled_scan_cannot_replace_previous_commit(tmp_path: Path) -> None:

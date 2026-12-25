@@ -36,6 +36,26 @@ class OpenAudio(Protocol):
 
 
 @dataclass(frozen=True, slots=True)
+class Sound:
+    key: str
+    offset: int
+    size: int
+    prefetch: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class SoundProblem:
+    key: str
+    error: Exception
+
+
+@dataclass(frozen=True, slots=True)
+class SoundListing:
+    sounds: tuple[Sound, ...]
+    problems: tuple[SoundProblem, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
 class AudioFormat:
     """One built-in game audio format: candidate recognition and its PCM reader."""
 
@@ -45,3 +65,4 @@ class AudioFormat:
     matches_head: Callable[[bytes], bool]
     open: OpenAudio
     decoder: str | None = None
+    sounds: Callable[..., SoundListing] | None = None

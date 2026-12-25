@@ -39,6 +39,7 @@ from muteinous.plugins.video_games.formats.audio.base import (
     AudioFormat,
     AudioReader,
 )
+from muteinous.plugins.video_games.formats.audio.supported import audio_formats
 from muteinous.plugins.video_games.formats.errors import MalformedFormat, ReadCancelled
 from muteinous.plugins.video_games.scanning import inventory
 from muteinous.plugins.video_games.scanning.job import (
@@ -47,6 +48,9 @@ from muteinous.plugins.video_games.scanning.job import (
     validate_scan_plan,
 )
 from tests.support.job_queue import ControlledWorker, eventually, plan
+from tests.support.wwise import build_wem, stand_in_provider
+from tests.support.wwise_banks import build_bank
+from tests.support.wwise_packages import build_package
 
 pytestmark = pytest.mark.portable
 
@@ -254,9 +258,127 @@ def submit(
 def result(queue: JobQueue, job: str) -> ScanResult:
     assert queue.drain(5)
     snapshot = queue.snapshot(job)
-    assert snapshot.state == JobState.COMPLETED
+    assert snapshot.state == JobState.COMPLETED, snapshot.detail
     assert isinstance(snapshot.result, ScanResult)
     return snapshot.result
+
+
+def test_wwise_bank_and_package_scan_complete_sounds(tmp_path: Path) -> None:
+    left = build_wem(b"\x01\x00\x02\x00")
+    right = build_wem(b"\x03\x00\x04\x00")
+    (tmp_path / "voice.bnk").write_bytes(build_bank([(17, left), (18, right)]))
+    package = build_package(
+        streams=[(29, 0, left)],
+        banks=[(31, 0, build_bank([(32, right)]))],
+    )
+    (tmp_path / "voice.pck").write_bytes(package)
+    formats = audio_formats(stand_in_provider())
+    with make_queue() as queue:
+        job = submit_scan(
+            queue,
+            namespace=ProvisionalNamespace("video-games", "known-originals"),
+            root=tmp_path,
+            check_original=originals,
+            formats=formats,
+        )
+        scan = result(queue, job)
+    assert {segment.id for segment in scan.segments} == {
+        "bnk:voice.bnk::17",
+        "bnk:voice.bnk::18",
+        "pck:voice.pck::stream:English:29",
+        "pck:voice.pck::bank:English:31:32",
+    }, scan.failures
+    assert not scan.failures
+
+
+def test_bad_package_sound_keeps_other_sound_and_fails_by_sound_key(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "mixed.pck").write_bytes(
+        build_package(
+            streams=[
+                (41, 0, build_wem(b"\x01\x00\x02\x00")),
+                (42, 0, b"not a WEM"),
+            ]
+        )
+    )
+    with make_queue() as queue:
+        job = submit_scan(
+            queue,
+            namespace=ProvisionalNamespace("video-games", "known-originals"),
+            root=tmp_path,
+            check_original=originals,
+            formats=audio_formats(stand_in_provider()),
+        )
+        scan = result(queue, job)
+    assert {segment.id for segment in scan.segments} == {
+        "pck:mixed.pck::stream:English:41"
+    }
+    assert "mixed.pck::stream:English:42" in scan.failures
+    assert "mixed.pck" not in scan.failures
+
+
+def test_incomplete_bank_prefetch_is_not_listed_or_failed(tmp_path: Path) -> None:
+    complete = build_wem(b"\x01\x00\x02\x00")
+    incomplete_prefetch = build_wem(b"\x03\x00\x04\x00")[:-1]
+    (tmp_path / "prefetch.bnk").write_bytes(
+        build_bank([(51, complete), (52, incomplete_prefetch)])
+    )
+    with make_queue() as queue:
+        job = submit_scan(
+            queue,
+            namespace=ProvisionalNamespace("video-games", "known-originals"),
+            root=tmp_path,
+            check_original=originals,
+            formats=audio_formats(stand_in_provider()),
+        )
+        scan = result(queue, job)
+    assert {segment.id for segment in scan.segments} == {"bnk:prefetch.bnk::51"}
+    assert not scan.failures
+
+
+def test_bad_embedded_bank_is_per_bank_problem_and_keeps_package_sounds(
+    tmp_path: Path,
+) -> None:
+    wem = build_wem(b"\x01\x00\x02\x00")
+    (tmp_path / "mixed.pck").write_bytes(
+        build_package(
+            streams=[(71, 0, wem)],
+            banks=[(72, 0, b"bad bank bytes")],
+        )
+    )
+    with make_queue() as queue:
+        job = submit_scan(
+            queue,
+            namespace=ProvisionalNamespace("video-games", "known-originals"),
+            root=tmp_path,
+            check_original=originals,
+            formats=audio_formats(stand_in_provider()),
+        )
+        scan = result(queue, job)
+    assert {segment.id for segment in scan.segments} == {
+        "pck:mixed.pck::stream:English:71"
+    }
+    assert "mixed.pck::bank:English:72" in scan.failures
+    assert "mixed.pck" not in scan.failures
+
+
+def test_non_riff_bank_media_is_unsupported_per_sound(tmp_path: Path) -> None:
+    (tmp_path / "unsupported.bnk").write_bytes(
+        build_bank([(81, b"bank media that is not RIFF")])
+    )
+    with make_queue() as queue:
+        job = submit_scan(
+            queue,
+            namespace=ProvisionalNamespace("video-games", "known-originals"),
+            root=tmp_path,
+            check_original=originals,
+            formats=audio_formats(stand_in_provider()),
+        )
+        scan = result(queue, job)
+    assert not scan.segments
+    failure = scan.failures[SourceAssetId("unsupported.bnk::81")]
+    assert failure.kind == ScanFailureKind.UNSUPPORTED
 
 
 def test_scan_is_explicit_compact_read_only_and_isolates_errors(

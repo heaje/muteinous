@@ -6,6 +6,7 @@ import json
 import time
 from collections.abc import Mapping, Sequence
 from pathlib import Path
+from typing import BinaryIO, cast
 
 from muteinous.core.filtering.language import LanguagePortion, with_language_evidence
 from muteinous.core.scan import AudioMetadata, ScanFailure, ScanFailureKind, ScanResult
@@ -29,8 +30,11 @@ from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespa
 from muteinous.models.segment import Segment
 from muteinous.models.source import SourceAssetId, SourceFingerprint
 from muteinous.plugins.video_games.formats.audio.base import AudioFormat
+from muteinous.plugins.video_games.formats.audio.containers import BoundedSlice
 from muteinous.plugins.video_games.formats.audio.supported import AUDIO_FORMATS
 from muteinous.plugins.video_games.formats.errors import (
+    DecoderUnavailable,
+    IncompleteMedia,
     MalformedFormat,
     UnsupportedFormat,
 )
@@ -173,6 +177,121 @@ def submit_scan(
             report(0)
             try:
                 path = source_path(root, relative)
+                if fmt.sounds is not None:
+                    container_segments: list[Segment] = []
+                    container_audio: dict[str, AudioMetadata] = {}
+                    container_failures: dict[SourceAssetId, ScanFailure] = {}
+                    with open_stable_source(path) as (stream, size):
+                        listing = fmt.sounds(
+                            stream, size, cancelled=lambda: context.cancelled
+                        )
+                        hasher = SourceHasher()
+                        stream.seek(0)
+                        while True:
+                            if context.cancelled:
+                                raise ScanCancelled("Scan cancelled")
+                            block = stream.read(256 * 1024)
+                            if not block:
+                                break
+                            hasher.update(block)
+                            report_hash(hasher.bytes_read)
+                        if hasher.bytes_read != size:
+                            raise UnstableSourceError("Incomplete source fingerprint")
+                        fingerprint = hasher.fingerprint()
+                        previous_sound_failures = previous is not None and any(
+                            str(key).startswith(f"{asset}::")
+                            for key in previous.failures
+                        )
+                        if (
+                            previous is not None
+                            and fingerprint == previous.fingerprints.get(asset)
+                            and not previous_sound_failures
+                        ):
+                            for old_segment in previous.segments:
+                                if previous.dependencies.get(
+                                    old_segment.id
+                                ) == frozenset({asset}):
+                                    container_segments.append(old_segment)
+                                    container_audio[old_segment.id] = previous.audio[
+                                        old_segment.id
+                                    ]
+                        else:
+                            for problem in listing.problems:
+                                failure_key = SourceAssetId(f"{asset}::{problem.key}")
+                                if isinstance(problem.error, UnsupportedFormat):
+                                    container_failures[failure_key] = ScanFailure(
+                                        ScanFailureKind.UNSUPPORTED, str(problem.error)
+                                    )
+                                else:
+                                    container_failures[failure_key] = ScanFailure(
+                                        ScanFailureKind.MALFORMED, str(problem.error)
+                                    )
+                            for sound in listing.sounds:
+                                if context.cancelled:
+                                    raise ScanCancelled("Scan cancelled")
+                                report(hasher.bytes_read)
+                                sound_key = f"{asset}::{sound.key}"
+                                try:
+                                    reader = fmt.open(
+                                        cast(
+                                            BinaryIO,
+                                            BoundedSlice(
+                                                stream, sound.offset, sound.size
+                                            ),
+                                        ),
+                                        sound.size,
+                                        cancelled=lambda: context.cancelled,
+                                    )
+                                    for _ in reader.blocks():
+                                        pass
+                                except IncompleteMedia:
+                                    if sound.prefetch:
+                                        continue
+                                    container_failures[SourceAssetId(sound_key)] = (
+                                        ScanFailure(
+                                            ScanFailureKind.MALFORMED,
+                                            "Incomplete Wwise media",
+                                        )
+                                    )
+                                    continue
+                                except DecoderUnavailable:
+                                    raise
+                                except UnsupportedFormat as error:
+                                    container_failures[SourceAssetId(sound_key)] = (
+                                        ScanFailure(
+                                            ScanFailureKind.UNSUPPORTED, str(error)
+                                        )
+                                    )
+                                    continue
+                                except MalformedFormat as error:
+                                    container_failures[SourceAssetId(sound_key)] = (
+                                        ScanFailure(
+                                            ScanFailureKind.MALFORMED, str(error)
+                                        )
+                                    )
+                                    continue
+                                segment = Segment(f"{fmt.id}:{asset}::{sound.key}")
+                                container_segments.append(segment)
+                                container_audio[segment.id] = AudioMetadata(
+                                    reader.native_encoding, reader.info, reader.loop
+                                )
+                    try:
+                        source_path(root, relative)
+                    except OSError as error:
+                        raise UnstableSourceError(
+                            "Source path changed during scan"
+                        ) from error
+                    for container_segment in container_segments:
+                        segments.append(container_segment)
+                        audio[container_segment.id] = container_audio[
+                            container_segment.id
+                        ]
+                        dependencies[container_segment.id] = frozenset({asset})
+                    failures.update(container_failures)
+                    if container_segments:
+                        fingerprints[asset] = fingerprint
+                    report(size, done=True)
+                    continue
                 if (
                     previous is not None
                     and segment.id in previous.audio

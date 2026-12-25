@@ -1,3 +1,4 @@
+import os
 import time
 from collections.abc import Callable, Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
@@ -43,6 +44,7 @@ from muteinous.models.source import SourceAssetId
 from muteinous.models.speech import SpeechAnalysisResult, WordTiming
 from muteinous.plugins.video_games.formats.audio.ast import AST_FORMAT
 from muteinous.plugins.video_games.formats.audio.base import AudioFormat, AudioReader
+from muteinous.plugins.video_games.formats.audio.supported import audio_formats
 from muteinous.plugins.video_games.formats.audio.wav import WAV_FORMAT
 from muteinous.plugins.video_games.scanning import speech as speech_module
 from muteinous.plugins.video_games.scanning.job import submit_scan
@@ -61,6 +63,8 @@ from tests.integration.plugins.video_games.scanning.test_scan import (
 from tests.integration.plugins.video_games.scanning.test_scan import (
     result as scan_result,
 )
+from tests.support.wwise import build_wem, stand_in_provider
+from tests.support.wwise_banks import build_bank
 
 pytestmark = pytest.mark.portable
 PERFORMANCE = PerformanceSettings(RecommendedSettings(1, 2, 1))
@@ -315,6 +319,36 @@ def test_speech_success_and_stale_occurrence(tmp_path: Path) -> None:
             assessment.kind == SpeechAssessmentKind.SPEECH_RECOGNIZED
             for segment_id, assessment in result.assessments.items()
             if segment_id != stale_id[0]
+        )
+
+
+def test_container_sound_range_change_after_proof_is_stale(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "voice.bnk"
+    original = build_bank([(1, build_wem(b"\x01\x00\x02\x00"))])
+    changed = build_bank([(1, build_wem(b"\x03\x00\x04\x00"))])
+    path.write_bytes(original)
+    formats = audio_formats(stand_in_provider())
+    prove = speech_module._prove_container
+
+    def prove_then_edit(*args: Any, **kwargs: Any) -> Any:
+        proof = prove(*args, **kwargs)
+        before = path.stat()
+        path.write_bytes(changed)
+        os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns))
+        return proof
+
+    monkeypatch.setattr(speech_module, "_prove_container", prove_then_edit)
+    with _setup(tmp_path, formats=formats) as (queue, _scan, job, *_):
+        assert queue.drain(5)
+        snapshot = queue.snapshot(job)
+        assert snapshot.state == JobState.COMPLETED
+        result = snapshot.result
+        assert isinstance(result, SpeechScanResult)
+        assert (
+            next(iter(result.assessments.values())).kind
+            == SpeechAssessmentKind.STALE_SOURCE
         )
 
 

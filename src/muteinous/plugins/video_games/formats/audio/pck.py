@@ -170,7 +170,11 @@ def read_package(
                 if block_size < 1:
                     raise MalformedFormat("invalid package block size")
                 offset = start_block * block_size
-                if offset < header_end or offset > size or entry_size > size - offset:
+                if (
+                    offset < header_end
+                    or offset > size
+                    or (kind == "bank" and entry_size > size - offset)
+                ):
                     raise MalformedFormat("package entry is outside the file")
                 identity = (kind, languages[language_id], file_id)
                 if identity in identities:

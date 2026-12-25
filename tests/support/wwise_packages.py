@@ -8,9 +8,9 @@ from collections.abc import Iterable
 
 def build_package(
     *,
-    banks: Iterable[tuple[int, int, int]] = (),
-    streams: Iterable[tuple[int, int, int]] = (),
-    externals: Iterable[tuple[int, int, int]] = (),
+    banks: Iterable[tuple[int, int, bytes | int]] = (),
+    streams: Iterable[tuple[int, int, bytes | int]] = (),
+    externals: Iterable[tuple[int, int, bytes | int]] = (),
     languages: Iterable[tuple[int, str]] = ((0, "English"),),
     block_size: int = 1,
 ) -> bytes:
@@ -36,12 +36,14 @@ def build_package(
     next_offset = ((data_start + block_size - 1) // block_size) * block_size
     payloads: list[tuple[int, bytes]] = []
 
-    def make_table(records: tuple[tuple[int, int, int], ...], external: bool) -> bytes:
+    def make_table(
+        records: tuple[tuple[int, int, bytes | int], ...], external: bool
+    ) -> bytes:
         nonlocal next_offset
         rows = bytearray(struct.pack("<I", len(records)))
         for file_id, language_id, payload in records:
             next_offset = ((next_offset + block_size - 1) // block_size) * block_size
-            contents = bytes((payload,))
+            contents = payload if isinstance(payload, bytes) else bytes((payload,))
             offset = next_offset
             next_offset += len(contents)
             payloads.append((offset, contents))

@@ -62,7 +62,9 @@ def inspect_wem(
     magic, _, form = struct.unpack("<4sI4s", header)
     if magic == b"RIFX":
         raise UnsupportedFormat("Big-endian console Wwise media is unsupported")
-    if magic != b"RIFF" or form not in (b"WAVE", b"XWMA"):
+    if magic != b"RIFF":
+        raise UnsupportedFormat("Wwise media is not RIFF audio")
+    if form not in (b"WAVE", b"XWMA"):
         raise MalformedFormat("Invalid Wwise RIFF/WAVE form")
     position = 12
     fmt: tuple[str, int, int] | None = None
