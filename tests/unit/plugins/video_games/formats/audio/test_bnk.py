@@ -1,0 +1,77 @@
+from __future__ import annotations
+
+from io import BytesIO
+
+import pytest
+
+from muteinous.plugins.video_games.formats.audio.bnk import BankMedia, read_bank
+from muteinous.plugins.video_games.formats.errors import (
+    MalformedFormat,
+    ReadCancelled,
+    UnsupportedFormat,
+)
+from tests.support.wwise_banks import build_bank
+
+
+def test_lists_media_in_didx_order_at_nonzero_base() -> None:
+    bank = build_bank([(9, b"abc"), (3, b"xy")])
+    prefix = b"prefix!"
+    result = read_bank(BytesIO(prefix + bank), len(prefix), len(bank))
+    data_body = len(prefix) + 16 + 32 + 8
+    assert result == (
+        BankMedia(9, data_body, 3),
+        BankMedia(3, data_body + 3, 2),
+    )
+
+
+def test_no_media_bank_returns_empty() -> None:
+    assert read_bank(BytesIO(build_bank([])), 0, len(build_bank([]))) == ()
+
+
+@pytest.mark.parametrize(
+    "bank",
+    [
+        b"BKHD" + b"\x08\x00\x00\x00" + b"\x80\x00",
+        build_bank([(1, b"a")]) + b"x",
+    ],
+)
+def test_rejects_truncated_or_trailing_data(bank: bytes) -> None:
+    with pytest.raises(MalformedFormat):
+        read_bank(BytesIO(bank), 0, len(bank))
+
+
+def test_rejects_out_of_range_media_entry() -> None:
+    bank = b"".join(
+        [
+            b"BKHD\x08\x00\x00\x00" + b"\x80\x00\x00\x00" + b"\x01\x00\x00\x00",
+            b"DIDX\x0c\x00\x00\x00"
+            + b"\x01\x00\x00\x00\x00\x00\x00\x00\x02\x00\x00\x00",
+            b"DATA\x01\x00\x00\x00x",
+        ]
+    )
+    with pytest.raises(MalformedFormat):
+        read_bank(BytesIO(bank), 0, len(bank))
+
+
+def test_rejects_duplicate_media_id() -> None:
+    bank = build_bank([(4, b"a"), (4, b"b")])
+    with pytest.raises(MalformedFormat):
+        read_bank(BytesIO(bank), 0, len(bank))
+
+
+@pytest.mark.parametrize(
+    "bank",
+    [
+        b"BKHD" + (8).to_bytes(4, "big") + (128).to_bytes(4, "big") + b"\0" * 4,
+        build_bank([], version=26),
+    ],
+)
+def test_rejects_big_endian_and_old_versions(bank: bytes) -> None:
+    with pytest.raises(UnsupportedFormat):
+        read_bank(BytesIO(bank), 0, len(bank))
+
+
+def test_cancellation_is_reported() -> None:
+    bank = build_bank([(1, b"payload")])
+    with pytest.raises(ReadCancelled):
+        read_bank(BytesIO(bank), 0, len(bank), cancelled=lambda: True)

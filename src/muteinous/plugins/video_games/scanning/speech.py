@@ -7,12 +7,13 @@ can trigger the bounded retry contract.
 from __future__ import annotations
 
 import json
+import os
 from collections.abc import Callable, Sequence
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import asdict, replace
 from pathlib import Path
-from threading import Event
-from typing import Any, cast
+from threading import Event, Lock
+from typing import Any, BinaryIO, cast
 
 from muteinous.core.audio.pcm import PCMFormat
 from muteinous.core.audio.resample import prepare_analysis_audio
@@ -53,7 +54,15 @@ from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespa
 from muteinous.models.segment import SegmentKey
 from muteinous.models.source import SourceAssetId, SourceFingerprint
 from muteinous.models.speech import SpeechAnalysisResult
-from muteinous.plugins.video_games.formats.audio.base import AudioFormat
+from muteinous.plugins.video_games.formats.audio.base import (
+    AudioFormat,
+    Sound,
+)
+from muteinous.plugins.video_games.formats.audio.containers import (
+    VerifiedBlockMismatch,
+    VerifiedSlice,
+    fingerprint_container,
+)
 from muteinous.plugins.video_games.formats.audio.supported import AUDIO_FORMATS
 from muteinous.plugins.video_games.formats.errors import (
     MalformedFormat,
@@ -62,6 +71,49 @@ from muteinous.plugins.video_games.formats.errors import (
 )
 
 SPEECH_BACKEND = "speech-analysis"
+
+
+class _ContainerProof:
+    def __init__(
+        self,
+        fingerprint: SourceFingerprint | None,
+        sounds: dict[str, Sound],
+        block_digests: tuple[bytes, ...],
+        stat_identity: tuple[int, int],
+    ) -> None:
+        self.fingerprint = fingerprint
+        self.sounds = sounds
+        self.block_digests = block_digests
+        self.stat_identity = stat_identity
+
+
+def _prove_container(
+    path: Path,
+    fmt: AudioFormat,
+    expected: SourceFingerprint,
+    cancelled: Callable[[], bool],
+) -> _ContainerProof:
+    assert fmt.sounds is not None
+    with open_stable_source(path) as (stream, size):
+        evidence = fingerprint_container(stream, size, cancelled=cancelled)
+        listing = fmt.sounds(
+            cast(
+                BinaryIO,
+                VerifiedSlice(stream, 0, size, evidence.block_digests, size),
+            ),
+            size,
+            cancelled=cancelled,
+        )
+        identity = (
+            os.fstat(stream.fileno()).st_size,
+            os.fstat(stream.fileno()).st_mtime_ns,
+        )
+    return _ContainerProof(
+        evidence.fingerprint if evidence.fingerprint == expected else None,
+        {sound.key: sound for sound in listing.sounds},
+        evidence.block_digests,
+        identity,
+    )
 
 
 def _pcm_value(pcm: PCMFormat) -> dict[str, object]:
@@ -254,6 +306,9 @@ def submit_speech_analysis(
         language = {item.segment_id: item for item in assess_language(scan).outcomes}
         total = len(occurrences)
         stop_workers = Event()
+        container_proofs: dict[SourceAssetId, _ContainerProof | BaseException] = {}
+        container_proofs_locks: dict[SourceAssetId, Lock] = {}
+        container_proofs_guard = Lock()
 
         def cancelled() -> bool:
             return context.cancelled or stop_workers.is_set()
@@ -301,13 +356,81 @@ def submit_speech_analysis(
             fingerprint: tuple[SourceAssetId, SourceFingerprint] | None = None
             try:
                 path = source_path(root, Path(str(asset)))
+                media_expected = expected
+                media_size: int | None = None
+                sound = None
+                proof_identity: tuple[int, int] | None = None
+                if fmt.sounds is not None:
+                    with container_proofs_guard:
+                        proof_lock = container_proofs_locks.setdefault(asset, Lock())
+                    with proof_lock:
+                        cached_proof = container_proofs.get(asset)
+                        if cached_proof is None:
+                            try:
+                                cached_proof = _prove_container(
+                                    path, fmt, expected, cancelled
+                                )
+                            except BaseException as error:
+                                container_proofs[asset] = error
+                                raise
+                            container_proofs[asset] = cached_proof
+                    if isinstance(cached_proof, BaseException):
+                        raise cached_proof
+                    proof = cached_proof
+                    if proof is None:
+                        raise RuntimeError("Container proof cache is inconsistent")
+                    if proof.fingerprint is None:
+                        return (
+                            segment_id,
+                            SpeechAssessment(
+                                SpeechAssessmentKind.STALE_SOURCE,
+                                "Source evidence changed",
+                            ),
+                            None,
+                            None,
+                        )
+                    sound_key = segment_id.rsplit("::", 1)[1]
+                    sound = proof.sounds.get(sound_key)
+                    if sound is None:
+                        raise MalformedFormat("Sound is missing from container index")
+                    media_size = sound.size
+                    proof_identity = proof.stat_identity
                 with open_stable_source(path) as (stream, size):
-                    reader = fmt.open(
-                        stream,
-                        size,
-                        observe=hasher.update,
-                        cancelled=cancelled,
-                    )
+                    if sound is not None:
+                        before = os.fstat(stream.fileno())
+                        if (before.st_size, before.st_mtime_ns) != proof_identity:
+                            return (
+                                segment_id,
+                                SpeechAssessment(
+                                    SpeechAssessmentKind.STALE_SOURCE,
+                                    "Source evidence changed",
+                                ),
+                                None,
+                                None,
+                            )
+                        reader = fmt.open(
+                            cast(
+                                BinaryIO,
+                                VerifiedSlice(
+                                    stream,
+                                    sound.offset,
+                                    sound.size,
+                                    proof.block_digests,
+                                    size,
+                                ),
+                            ),
+                            sound.size,
+                            cancelled=cancelled,
+                        )
+                        media_size = sound.size
+                    else:
+                        media_size = size
+                        reader = fmt.open(
+                            stream,
+                            size,
+                            observe=hasher.update,
+                            cancelled=cancelled,
+                        )
                     if reader.info != pcm:
                         return (
                             segment_id,
@@ -320,8 +443,8 @@ def submit_speech_analysis(
                         )
                     # A skipped clip is still read to verify it, but not kept.
                     blocks = tuple(b for b in reader.blocks() if not unsupported)
-                    if hasher.bytes_read != size:
-                        raise UnstableSourceError("Incomplete source fingerprint")
+                if sound is None and hasher.bytes_read != media_size:
+                    raise UnstableSourceError("Incomplete source fingerprint")
                 try:
                     source_path(root, Path(str(asset)))
                 except OSError:
@@ -334,7 +457,7 @@ def submit_speech_analysis(
                         None,
                     )
                 verified_fingerprint = hasher.fingerprint()
-                if verified_fingerprint != expected:
+                if sound is None and verified_fingerprint != media_expected:
                     return (
                         segment_id,
                         SpeechAssessment(
@@ -343,7 +466,7 @@ def submit_speech_analysis(
                         None,
                         None,
                     )
-                fingerprint = (asset, verified_fingerprint)
+                fingerprint = (asset, expected)
                 if unsupported:
                     return (
                         segment_id,
@@ -364,6 +487,16 @@ def submit_speech_analysis(
                         fingerprint,
                     )
                 samples = prepare_analysis_audio(reader.info, blocks)
+            except VerifiedBlockMismatch:
+                return (
+                    segment_id,
+                    SpeechAssessment(
+                        SpeechAssessmentKind.STALE_SOURCE,
+                        "Source evidence changed",
+                    ),
+                    None,
+                    None,
+                )
             except ValueError as error:
                 return (
                     segment_id,

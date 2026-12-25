@@ -1,3 +1,4 @@
+import os
 import time
 from collections.abc import Callable, Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
@@ -43,6 +44,7 @@ from muteinous.models.source import SourceAssetId
 from muteinous.models.speech import SpeechAnalysisResult, WordTiming
 from muteinous.plugins.video_games.formats.audio.ast import AST_FORMAT
 from muteinous.plugins.video_games.formats.audio.base import AudioFormat, AudioReader
+from muteinous.plugins.video_games.formats.audio.supported import audio_formats
 from muteinous.plugins.video_games.formats.audio.wav import WAV_FORMAT
 from muteinous.plugins.video_games.scanning import speech as speech_module
 from muteinous.plugins.video_games.scanning.job import submit_scan
@@ -61,6 +63,9 @@ from tests.integration.plugins.video_games.scanning.test_scan import (
 from tests.integration.plugins.video_games.scanning.test_scan import (
     result as scan_result,
 )
+from tests.support.wwise import build_wem, stand_in_provider
+from tests.support.wwise_banks import build_bank
+from tests.support.wwise_packages import build_package
 
 pytestmark = pytest.mark.portable
 PERFORMANCE = PerformanceSettings(RecommendedSettings(1, 2, 1))
@@ -316,6 +321,111 @@ def test_speech_success_and_stale_occurrence(tmp_path: Path) -> None:
             for segment_id, assessment in result.assessments.items()
             if segment_id != stale_id[0]
         )
+
+
+def test_container_sound_range_change_after_proof_is_stale(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "voice.bnk"
+    original = build_bank([(1, build_wem(b"\x01\x00\x02\x00"))])
+    changed = build_bank([(1, build_wem(b"\x03\x00\x04\x00"))])
+    path.write_bytes(original)
+    formats = audio_formats(stand_in_provider())
+    prove = speech_module._prove_container
+
+    def prove_then_edit(*args: Any, **kwargs: Any) -> Any:
+        proof = prove(*args, **kwargs)
+        before = path.stat()
+        path.write_bytes(changed)
+        os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns))
+        return proof
+
+    monkeypatch.setattr(speech_module, "_prove_container", prove_then_edit)
+    with _setup(tmp_path, formats=formats) as (queue, _scan, job, *_):
+        assert queue.drain(5)
+        snapshot = queue.snapshot(job)
+        assert snapshot.state == JobState.COMPLETED
+        result = snapshot.result
+        assert isinstance(result, SpeechScanResult)
+        assert (
+            next(iter(result.assessments.values())).kind
+            == SpeechAssessmentKind.STALE_SOURCE
+        )
+
+
+def test_container_block_boundary_change_after_proof_is_stale(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "voice.bnk"
+    path.write_bytes(
+        build_bank(
+            [
+                (1, build_wem(bytes(60_000))),
+                (2, build_wem(bytes(12_000))),
+            ]
+        )
+    )
+    formats = audio_formats(stand_in_provider())
+    prove = speech_module._prove_container
+
+    def prove_then_edit(*args: Any, **kwargs: Any) -> Any:
+        proof = prove(*args, **kwargs)
+        sound = proof.sounds["2"]
+        boundary = ((sound.offset // 65_536) + 1) * 65_536
+        assert sound.offset < boundary - 1 < boundary < sound.offset + sound.size
+        before = path.stat()
+        data = bytearray(path.read_bytes())
+        data[boundary - 1] ^= 0x01
+        data[boundary] ^= 0x01
+        path.write_bytes(data)
+        os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns))
+        return proof
+
+    monkeypatch.setattr(speech_module, "_prove_container", prove_then_edit)
+    with _setup(tmp_path, formats=formats) as (queue, _scan, job, *_):
+        assert queue.drain(5)
+        result = queue.snapshot(job).result
+        assert isinstance(result, SpeechScanResult)
+        assert (
+            result.assessments[
+                next(
+                    segment.id
+                    for segment in _scan.segments
+                    if segment.id.endswith("::2")
+                )
+            ].kind
+            == SpeechAssessmentKind.STALE_SOURCE
+        )
+
+
+def test_package_entries_sharing_range_are_each_assessed(
+    tmp_path: Path,
+) -> None:
+    payload = build_wem(b"\x01\x00\x02\x00")
+    package = bytearray(
+        build_package(streams=((1, 0, payload), (2, 0, payload)), block_size=1)
+    )
+    language_row_size = 4 + 8 + len("English".encode("utf-16-le")) + 2
+    streams_table = 28 + language_row_size + 4
+    first_offset_field = streams_table + 4 + 12
+    second_offset_field = streams_table + 4 + 20 + 12
+    package[second_offset_field : second_offset_field + 4] = package[
+        first_offset_field : first_offset_field + 4
+    ]
+    (tmp_path / "shared.pck").write_bytes(package)
+    formats = audio_formats(stand_in_provider())
+
+    with _setup(tmp_path, formats=formats) as (queue, scan, job, *_):
+        assert queue.drain(5)
+        result = queue.snapshot(job).result
+        assert isinstance(result, SpeechScanResult)
+        assert len(scan.segments) == 2
+        for segment in scan.segments:
+            assert (
+                result.assessments[segment.id].kind
+                == SpeechAssessmentKind.SPEECH_RECOGNIZED
+            )
+            assert segment.id in result.analyses
 
 
 def test_changed_header_is_stale_before_blocks_are_decoded(

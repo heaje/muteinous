@@ -1,8 +1,27 @@
-# Reading loose Wwise media — Issue #232
+# Reading Wwise media — Issue #232
 
-This guide covers loose Wwise `.wem` media only. Sound banks (`.bnk`) and
-packages (`.pck`) are not read. The [installation scanning guide](scanning.md)
+This guide covers loose Wwise `.wem` media and media indexed by Wwise sound
+banks (`.bnk`) and packages (`.pck`). The [installation scanning guide](scanning.md)
 describes the bounded, read-only scan contract.
+
+Container formats are recognized from `BKHD` and `AKPK` content, with `.bnk`
+and `.pck` used as fallback claims. A suffix claim with another magic is
+unsupported. Banks list indexed `DIDX` media in `DATA`; packages list streamed,
+external, and bank entries. Media inside package banks is indexed as bank
+media. A prefetch copy is not a complete sound. Zero-size entries are ignored.
+A malformed container index fails the container, while a bad individual sound
+or embedded bank is reported against that sound or bank and does not hide other
+package entries. Bank media that is not RIFF audio is reported as unsupported.
+An individual streamed or external package sound whose declared range extends
+past the end of the container is reported as malformed; the container and its
+other entries remain available.
+
+Stable identities do not include offsets: bank media uses its decimal media
+ID; package streams and external media use `stream:{language}:{id}` and
+`external:{language}:{id}`; package bank media uses
+`bank:{language}:{bankid}:{mediaid}`. Package language names are identity
+labels only; no language evidence is derived from the package language map,
+and event names are not resolved.
 
 ## Recognition and reading
 
@@ -69,7 +88,7 @@ WAV size, a 300-second timeout, cooperative cancellation, and child termination
 on cancellation or timeout. The WAV header and exact PCM data size are checked
 before use; PCM is copied into a temporary file and exposed in bounded blocks.
 
-The reader refuses WEM files over 512 MiB, malformed or incomplete chunk
+The WEM reader refuses media over 512 MiB, malformed or incomplete chunk
 structures, including declared audio data extending beyond the available bytes
 (as can occur in an incomplete prefetch copy), big-endian RIFX, unsupported
 codec tags, and invalid decoder results.
@@ -81,6 +100,12 @@ error. A timeout is reported as a malformed failure with a “timed out” detai
 on a very slow machine, that detail can reflect runtime rather than damaged
 media. The wrapper itself does not assume Wwise: the WEM reader rejects media
 that vgmstream does not identify as Wwise.
+
+Each sound is decoded in its own decoder process. Large packages, including
+those with many thousands of sounds, can therefore take a long time. Container
+indexes are read without copying the whole container into memory. Speech
+analysis fingerprints the container once per job and verifies each exact sound
+range again when opening it.
 
 Synthetic tests use a stand-in decoder; they do not show that real Wwise audio
 decodes correctly. CI never downloads vgmstream. This reader does not write or
