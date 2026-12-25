@@ -242,22 +242,23 @@ def submit_scan(
                                 report(size)
                                 sound_key = f"{asset}::{sound.key}"
                                 try:
-                                    reader = fmt.open(
-                                        cast(
-                                            BinaryIO,
-                                            VerifiedSlice(
-                                                stream,
-                                                sound.offset,
-                                                sound.size,
-                                                evidence.block_digests,
-                                                size,
-                                            ),
+                                    sound_view = cast(
+                                        BinaryIO,
+                                        VerifiedSlice(
+                                            stream,
+                                            sound.offset,
+                                            sound.size,
+                                            evidence.block_digests,
+                                            size,
                                         ),
-                                        sound.size,
-                                        cancelled=lambda: context.cancelled,
                                     )
-                                    for _ in reader.blocks():
-                                        pass
+                                    with fmt.read_sound(
+                                        sound_view,
+                                        sound,
+                                        cancelled=lambda: context.cancelled,
+                                    ) as reader:
+                                        for _ in reader.blocks():
+                                            pass
                                 except IncompleteMedia:
                                     if sound.prefetch:
                                         continue

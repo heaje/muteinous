@@ -66,9 +66,18 @@ class _DirectoryStream:
 
     def seek(self, offset: int, whence: int = 0) -> int:
         _check_cancelled(self.cancelled)
-        if whence == 0 and offset < 0:
+        if whence == 0:
+            target = offset
+        elif whence == 1:
+            target = self.source.tell() + offset
+        elif whence == 2:
+            self.source.seek(0, 2)
+            target = self.source.tell() + offset
+        else:
+            raise ValueError("invalid seek mode")
+        if target < 0:
             raise OSError("negative seek")
-        return self.source.seek(offset, whence)
+        return self.source.seek(target, 0)
 
     def tell(self) -> int:
         return self.source.tell()
@@ -143,7 +152,7 @@ def read_directory(
             ZipProblem(name[:MAX_NAME_LENGTH], MalformedFormat("duplicate ZIP name"))
             for name in duplicate_names
         )
-        for info in infos:
+        for info in sorted(infos, key=lambda item: item.header_offset):
             _check_cancelled(cancelled)
             name = info.orig_filename
             if name.endswith("/"):
@@ -227,7 +236,6 @@ def read_directory(
 def _raw_chunks(
     stream: BinaryIO,
     entry: ZipEntry,
-    observe: Callable[[bytes], None] | None,
     cancelled: Callable[[], bool] | None,
     read_size: int = _CHUNK_SIZE,
 ) -> Iterator[bytes]:
@@ -238,8 +246,6 @@ def _raw_chunks(
         data = stream.read(count)
         if not data:
             raise MalformedFormat("truncated ZIP entry")
-        if observe is not None:
-            observe(data)
         remaining -= len(data)
         yield data
 
@@ -247,7 +253,6 @@ def _raw_chunks(
 def _entry_parts(
     stream: BinaryIO,
     entry: ZipEntry,
-    observe: Callable[[bytes], None] | None,
     cancelled: Callable[[], bool] | None,
     read_size: int,
 ) -> Iterator[bytes]:
@@ -257,7 +262,7 @@ def _entry_parts(
     crc = 0
     output_size = 0
     inflater = zlib.decompressobj(-15) if entry.method == 8 else None
-    for raw in _raw_chunks(stream, entry, observe, cancelled, read_size):
+    for raw in _raw_chunks(stream, entry, cancelled, read_size):
         if header_remaining:
             header_part = raw[:header_remaining]
             header_remaining -= len(header_part)
@@ -301,11 +306,10 @@ def iter_entry(
     stream: BinaryIO,
     entry: ZipEntry,
     *,
-    observe: Callable[[bytes], None] | None = None,
     cancelled: Callable[[], bool] | None = None,
 ) -> Iterator[bytes]:
     """Yield validated decompressed entry data in chunks no larger than 64 KiB."""
-    yield from _entry_parts(stream, entry, observe, cancelled, _CHUNK_SIZE)
+    yield from _entry_parts(stream, entry, cancelled, _CHUNK_SIZE)
 
 
 def read_entry_head(

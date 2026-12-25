@@ -3,6 +3,7 @@
 from collections.abc import Callable
 
 from muteinous.infrastructure.tools.vgmstream import VgmstreamDecoder
+from muteinous.plugins.video_games.formats.audio.archives import zip_format
 from muteinous.plugins.video_games.formats.audio.ast import AST_FORMAT
 from muteinous.plugins.video_games.formats.audio.base import AudioFormat
 from muteinous.plugins.video_games.formats.audio.containers import (
@@ -21,7 +22,7 @@ def audio_formats(
 ) -> tuple[AudioFormat, ...]:
     """Build the supported format list with an optional Wwise decoder."""
     # Earlier formats win when more than one format recognizes a candidate.
-    return (
+    inner = (
         AST_FORMAT,
         wem_format(decoder),
         bank_format(decoder),
@@ -31,6 +32,7 @@ def audio_formats(
         OGG_FORMAT,
         MP3_FORMAT,
     )
+    return (*inner, zip_format(inner))
 
 
 AUDIO_FORMATS: tuple[AudioFormat, ...] = audio_formats()

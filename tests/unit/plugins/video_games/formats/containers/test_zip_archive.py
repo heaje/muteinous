@@ -4,9 +4,16 @@ import io
 import struct
 import zipfile
 import zlib
+from typing import BinaryIO, cast
 
 import pytest
+from blake3 import blake3
 
+from muteinous.plugins.video_games.formats.audio.containers import (
+    CONTAINER_BLOCK_SIZE,
+    VerifiedSlice,
+)
+from muteinous.plugins.video_games.formats.audio.supported import audio_formats
 from muteinous.plugins.video_games.formats.containers import zip_archive as reader
 from muteinous.plugins.video_games.formats.errors import (
     MalformedFormat,
@@ -27,7 +34,7 @@ def _directory(data: bytes) -> reader.ZipDirectory:
     return reader.read_directory(io.BytesIO(data), len(data))
 
 
-def test_stored_and_deflated_round_trip_and_raw_observation() -> None:
+def test_stored_and_deflated_round_trip() -> None:
     target = io.BytesIO()
     with zipfile.ZipFile(target, "w") as archive:
         archive.writestr("stored.bin", b"stored", compress_type=zipfile.ZIP_STORED)
@@ -41,11 +48,9 @@ def test_stored_and_deflated_round_trip_and_raw_observation() -> None:
         "nested/identity.dat",
     ]
     for entry, expected in zip(directory.entries, (b"stored", b"deflated" * 100)):
-        seen = bytearray()
         stream = io.BytesIO(data)
-        chunks = list(reader.iter_entry(stream, entry, observe=seen.extend))
+        chunks = list(reader.iter_entry(stream, entry))
         assert b"".join(chunks) == expected
-        assert bytes(seen) == data[entry.offset : entry.offset + entry.size]
     assert (
         reader.read_entry_head(io.BytesIO(data), directory.entries[1], 8) == b"deflated"
     )
@@ -126,6 +131,60 @@ def test_directory_limits_and_archive_errors(monkeypatch: pytest.MonkeyPatch) ->
         _directory(b"not zip")
     with pytest.raises(MalformedFormat):
         _directory(data[:-8])
+
+
+@pytest.mark.parametrize(
+    ("data", "entry_count"),
+    [(b"PK\x05\x06" + b"\0" * 18, 0), (_archive([("x", b"a")]), 1)],
+    ids=["empty", "tiny"],
+)
+def test_small_archive_through_verified_slice(data: bytes, entry_count: int) -> None:
+    digests = tuple(
+        blake3(data[offset : offset + CONTAINER_BLOCK_SIZE], max_threads=1).digest()
+        for offset in range(0, len(data), CONTAINER_BLOCK_SIZE)
+    )
+    view = VerifiedSlice(io.BytesIO(data), 0, len(data), digests, len(data))
+    assert (
+        len(reader.read_directory(cast(BinaryIO, view), len(data)).entries)
+        == entry_count
+    )
+
+
+def test_shuffled_zip_listing_reads_blocks_linearly() -> None:
+    target = io.BytesIO()
+    names = [f"entry-{index:03}.wav" for index in range(36)]
+    with zipfile.ZipFile(target, "w", compression=zipfile.ZIP_STORED) as archive:
+        for name in names:
+            archive.writestr(name, b"x" * 6000)
+        archive.filelist[:] = [
+            archive.filelist[block * 9 + lane]
+            for lane in range(9)
+            for block in range(4)
+        ]
+    data = target.getvalue()
+
+    class CountingSource(io.BytesIO):
+        bytes_read = 0
+
+        def read(self, size: int | None = -1) -> bytes:
+            data = super().read(size)
+            self.bytes_read += len(data)
+            return data
+
+    source = CountingSource(data)
+    digests = tuple(
+        blake3(data[offset : offset + CONTAINER_BLOCK_SIZE], max_threads=1).digest()
+        for offset in range(0, len(data), CONTAINER_BLOCK_SIZE)
+    )
+    view = VerifiedSlice(source, 0, len(data), digests, len(data))
+    zip_fmt = next(fmt for fmt in audio_formats() if fmt.id == "zip")
+    assert zip_fmt.sounds is not None
+    listing = zip_fmt.sounds(cast(BinaryIO, view), len(data))
+
+    assert source.bytes_read <= 4 * len(data), (
+        f"read {source.bytes_read} underlying bytes for {len(data)} archive bytes"
+    )
+    assert [sound.key for sound in listing.sounds] == names
 
 
 def test_crc_overlong_and_overlapping_records() -> None:
