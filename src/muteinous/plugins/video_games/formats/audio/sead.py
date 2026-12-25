@@ -134,7 +134,9 @@ def _check_unencrypted(
             raise UnsupportedFormat(_ENCRYPTED)
         hca = extra + 0x10
         header_length = struct.unpack(">H", _read(stream, hca + 6, 2, size))[0]
-        hca_end = min(hca + header_length, size)
+        if header_length < 8 or hca + header_length > extra_end:
+            raise MalformedFormat("truncated or invalid SEAD HCA header")
+        hca_end = hca + header_length
         position = hca + 8
         while position + 6 <= hca_end:
             _check_cancelled(cancelled)

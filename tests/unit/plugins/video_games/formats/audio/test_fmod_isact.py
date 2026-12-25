@@ -3,9 +3,11 @@ from __future__ import annotations
 import io
 import struct
 from collections.abc import Callable
+from typing import cast
 
 import pytest
 
+from muteinous.infrastructure.tools.vgmstream import VgmstreamDecoder
 from muteinous.plugins.video_games.formats.audio.base import (
     AudioFormat,
     SoundListing,
@@ -141,6 +143,35 @@ def test_sead_clean_hca_and_non_hca_decode(kind: bytes) -> None:
             assert b"".join(staged.open(1).blocks()) == b"\x01\x00\x02\x00"
         finally:
             staged.close()
+
+
+@pytest.mark.parametrize("header_length", [7, 0x30])
+def test_sead_invalid_hca_extent_refuses_before_decoder(header_length: int) -> None:
+    value = bytearray(sead_bank())
+    # The synthetic material begins at 0x80 and its extradata at 0xA0.
+    # Keep its declaration shorter than the HCA header's required extent.
+    struct.pack_into("<I", value, 0x94, 0x10 + 0x2F)
+    struct.pack_into(">H", value, 0xB6, header_length)
+    decode_calls = 0
+
+    class Decoder:
+        def decode(self, *args: object, **kwargs: object) -> None:
+            nonlocal decode_calls
+            decode_calls += 1
+            raise AssertionError("invalid HCA header reached the decoder")
+
+    def decoder() -> Decoder:
+        return Decoder()
+
+    descriptor = sead_format(cast(Callable[[], VgmstreamDecoder], decoder))
+    assert descriptor.stage is not None
+    staged = descriptor.stage(io.BytesIO(value), len(value))
+    try:
+        with pytest.raises(MalformedFormat, match="SEAD HCA header"):
+            staged.open(1)
+        assert decode_calls == 0
+    finally:
+        staged.close()
 
 
 def test_isb_extent_is_validated() -> None:
