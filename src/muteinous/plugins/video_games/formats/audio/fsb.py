@@ -290,7 +290,7 @@ def fmod_format(
         return StagedVgmstreamBank(
             stream,
             size,
-            ".bank",
+            ".fsb",
             "fmod",
             decoder,
             None,

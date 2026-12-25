@@ -15,6 +15,8 @@ def _fail(message: str) -> None:
 def main(args: list[str]) -> None:
     source = Path(args[-1])
     raw = source.read_bytes()
+    if raw.startswith(b"FSB") and source.suffix.lower() != ".fsb":
+        _fail("FSB banks require the .fsb extension")
     selected = int(args[args.index("-s") + 1]) if "-s" in args else 1
     marker = raw.find(b"STANDIN1")
     if marker >= 0:
