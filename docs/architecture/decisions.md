@@ -1104,6 +1104,9 @@ Related records: [11-29 Issue #53](decisions-amendments-m1-m2.md#approved-issue-
 ## [Approved Issue #54 implementation decisions (2026-11-29)](decisions-amendments-m1-m2.md#approved-issue-54-implementation-decisions-2026-11-29)
 
 ## [Amendment 2026-11-30: standalone PCM WAV as the next native audio format](decisions-amendments-m1-m2.md#amendment-2026-11-30-standalone-pcm-wav-as-the-next-native-audio-format)
+Later amendment: [2026-12-25 read uncompressed WAV with PyAV (#269)](decisions-amendments-december.md#amendment-2026-12-25-read-uncompressed-wav-with-pyav-269).
+
+## [Amendment 2026-12-25: read uncompressed WAV with PyAV (#269)](decisions-amendments-december.md#amendment-2026-12-25-read-uncompressed-wav-with-pyav-269)
 
 ## [Approved Issue #55 implementation decisions (2026-12-01)](decisions-amendments-m1-m2.md#approved-issue-55-implementation-decisions-2026-12-01)
 

@@ -445,3 +445,15 @@ MP3, MS/IMA ADPCM and ATRAC9 decoding in this change uses the already-approved P
 **Status: Approved by the maintainer on 2026-12-24.** On per-file checks in an installed vgmstream copy, the maintainer said: “This smells like an edge case that is extremely unlikely”. On verifying a copy the user brings, the maintainer said: “If someone is including their own copy, it's on them to make sure it is what they expect.  Not ours.”
 
 Muteinous does not verify the identity or version of a tool copy the user supplies; the user is responsible for it. For D169's existing managed vgmstream install, the first quote applies narrowly: Muteinous does not check individual files after installation. This changes nothing about managed downloads: consent and the pinned archive SHA-256 verification remain required. This amendment says nothing about tools Muteinous finds on the system by itself.
+
+## Amendment 2026-12-25: read uncompressed WAV with PyAV (#269)
+
+**Status: Decided by the maintainer on 2026-12-25**, choosing PyAV alone after being told that a cut-off sound then passes as normal.
+
+- Uncompressed WAV is parsed and decoded by the already-approved PyAV `av` 19.1.0, following the #236 decoder order. No project completeness check is added.
+- A cut-short uncompressed WAV is accepted and yields the audio present. Sounds inside ZIP and VPK archives keep their checksum verification.
+- Integer PCM and IEEE float are supported. This supersedes the strict structural rules and the float exclusion of the 2026-11-30 standalone PCM WAV amendment.
+- A zero-byte `data` chunk is empty when the RIFF size plus eight equals the source size, including when another chunk follows it.
+- Compressed WAV no longer refuses a RIFF size that differs from the file size; its other checks remain unchanged.
+- Evidence: a read-only local census of two Source installations found 5,912 of 21,175 archived sounds refused by the strict reader, none with audio missing.
+- No dependency is added; the PyAV release gate is unchanged.
