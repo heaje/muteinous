@@ -3,11 +3,17 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import BinaryIO
 
 from blake3 import blake3
 
+from muteinous.infrastructure.sources.fingerprints import (
+    SourceHasher,
+    UnstableSourceError,
+)
 from muteinous.infrastructure.tools.vgmstream import VgmstreamDecoder
+from muteinous.models.source import SourceFingerprint
 from muteinous.plugins.video_games.formats.audio.base import (
     AudioFormat,
     Sound,
@@ -19,8 +25,52 @@ from muteinous.plugins.video_games.formats.audio.pck import read_package
 from muteinous.plugins.video_games.formats.audio.wem import WEMReader
 from muteinous.plugins.video_games.formats.errors import (
     MalformedFormat,
+    ReadCancelled,
     UnsupportedFormat,
 )
+
+CONTAINER_BLOCK_SIZE = 64 * 1024
+
+
+@dataclass(frozen=True, slots=True)
+class ContainerEvidence:
+    fingerprint: SourceFingerprint
+    block_digests: tuple[bytes, ...]
+
+
+def fingerprint_container(
+    source: BinaryIO,
+    size: int,
+    *,
+    cancelled: Callable[[], bool],
+    progress: Callable[[int], None] | None = None,
+) -> ContainerEvidence:
+    """Fingerprint a container and retain fixed-size block digests in one pass."""
+    hasher = SourceHasher()
+    block_digests: list[bytes] = []
+    source.seek(0)
+    while hasher.bytes_read < size:
+        if cancelled():
+            raise ReadCancelled("Container fingerprinting cancelled")
+        expected_length = min(CONTAINER_BLOCK_SIZE, size - hasher.bytes_read)
+        pieces: list[bytes] = []
+        remaining = expected_length
+        while remaining:
+            piece = source.read(remaining)
+            if not piece:
+                raise UnstableSourceError("Incomplete source fingerprint")
+            pieces.append(piece)
+            remaining -= len(piece)
+        block = b"".join(pieces)
+        hasher.update(block)
+        block_digests.append(blake3(block, max_threads=1).digest())
+        if progress is not None:
+            progress(hasher.bytes_read)
+    if hasher.bytes_read != size:
+        raise UnstableSourceError("Incomplete source fingerprint")
+    if cancelled():
+        raise ReadCancelled("Container fingerprinting cancelled")
+    return ContainerEvidence(hasher.fingerprint(), tuple(block_digests))
 
 
 def list_bank(
@@ -162,15 +212,14 @@ class VerifiedSlice:
         source: BinaryIO,
         offset: int,
         size: int,
-        block_digests: tuple[tuple[int, str], ...],
-        *,
-        block_size: int = 64 * 1024,
+        block_digests: tuple[bytes, ...],
+        source_size: int,
     ) -> None:
         self.source = source
         self.offset = offset
         self.size = size
         self.block_digests = block_digests
-        self.block_size = block_size
+        self.source_size = source_size
         self.position = 0
         self.cached_index: int | None = None
         self.cached_data = b""
@@ -197,12 +246,15 @@ class VerifiedSlice:
             return self.cached_data
         if index >= len(self.block_digests):
             raise VerifiedBlockMismatch("Source block is missing")
-        expected_length, expected_digest = self.block_digests[index]
-        self.source.seek(index * self.block_size)
+        expected_length = min(
+            CONTAINER_BLOCK_SIZE, self.source_size - index * CONTAINER_BLOCK_SIZE
+        )
+        expected_digest = self.block_digests[index]
+        self.source.seek(index * CONTAINER_BLOCK_SIZE)
         data = self.source.read(expected_length)
         if (
             len(data) != expected_length
-            or blake3(data, max_threads=1).hexdigest() != expected_digest
+            or blake3(data, max_threads=1).digest() != expected_digest
         ):
             raise VerifiedBlockMismatch("Source block changed after verification")
         self.cached_index = index
@@ -217,8 +269,8 @@ class VerifiedSlice:
         result: list[bytes] = []
         while wanted:
             absolute = self.offset + self.position
-            block_index = absolute // self.block_size
-            in_block = absolute % self.block_size
+            block_index = absolute // CONTAINER_BLOCK_SIZE
+            in_block = absolute % CONTAINER_BLOCK_SIZE
             block = self._verified_block(block_index)
             amount = min(wanted, len(block) - in_block)
             if amount <= 0:

@@ -6,9 +6,10 @@ import struct
 import subprocess
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from dataclasses import replace
 from pathlib import Path
 from threading import Event
-from typing import BinaryIO
+from typing import BinaryIO, cast
 
 import av
 import numpy as np
@@ -38,10 +39,13 @@ from muteinous.plugins.video_games.formats.audio.ast import AST_FORMAT, ASTReade
 from muteinous.plugins.video_games.formats.audio.base import (
     AudioFormat,
     AudioReader,
+    SoundListing,
 )
+from muteinous.plugins.video_games.formats.audio.containers import ContainerEvidence
 from muteinous.plugins.video_games.formats.audio.supported import audio_formats
 from muteinous.plugins.video_games.formats.errors import MalformedFormat, ReadCancelled
 from muteinous.plugins.video_games.scanning import inventory
+from muteinous.plugins.video_games.scanning import job as scan_job_module
 from muteinous.plugins.video_games.scanning.job import (
     SCAN_BACKEND,
     submit_scan,
@@ -289,6 +293,86 @@ def test_wwise_bank_and_package_scan_complete_sounds(tmp_path: Path) -> None:
         "pck:voice.pck::bank:English:31:32",
     }, scan.failures
     assert not scan.failures
+
+
+@pytest.mark.parametrize("edit_target", ("index", "sound"))
+def test_container_edit_after_hash_is_asset_unstable(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    edit_target: str,
+) -> None:
+    path = tmp_path / "voice.bnk"
+    path.write_bytes(build_bank([(17, build_wem(b"\x01\x00\x02\x00"))]))
+
+    def edit_file(offset: int) -> None:
+        before = path.stat()
+        data = bytearray(path.read_bytes())
+        data[offset] ^= 1
+        path.write_bytes(data)
+        os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns))
+
+    formats = audio_formats(stand_in_provider())
+    if edit_target == "index":
+        fingerprint = cast(
+            Callable[..., ContainerEvidence],
+            getattr(scan_job_module, "fingerprint_container"),
+        )
+
+        def fingerprint_then_edit(
+            stream: BinaryIO,
+            size: int,
+            *,
+            cancelled: Callable[[], bool],
+            progress: Callable[[int], None] | None = None,
+        ) -> ContainerEvidence:
+            evidence = fingerprint(stream, size, cancelled=cancelled, progress=progress)
+            edit_file(0)
+            return evidence
+
+        monkeypatch.setattr(
+            scan_job_module, "fingerprint_container", fingerprint_then_edit
+        )
+    else:
+        container = next(
+            audio_format for audio_format in formats if audio_format.sounds
+        )
+        assert container.sounds is not None
+        list_sounds = container.sounds
+
+        def list_then_edit(
+            stream: BinaryIO,
+            size: int,
+            *,
+            cancelled: Callable[[], bool] | None = None,
+        ) -> SoundListing:
+            listing = list_sounds(stream, size, cancelled=cancelled)
+            edit_file(listing.sounds[0].offset)
+            return listing
+
+        formats = tuple(
+            replace(audio_format, sounds=list_then_edit)
+            if audio_format is container
+            else audio_format
+            for audio_format in formats
+        )
+
+    with make_queue() as queue:
+        scan = result(
+            queue,
+            submit_scan(
+                queue,
+                namespace=ProvisionalNamespace("video-games", "known-originals"),
+                root=tmp_path,
+                check_original=originals,
+                formats=formats,
+            ),
+        )
+
+    asset = SourceAssetId("voice.bnk")
+    assert not scan.segments
+    assert not scan.fingerprints
+    assert set(scan.failures) == {asset}
+    assert scan.failures[asset].kind == ScanFailureKind.UNSTABLE
 
 
 def test_bad_package_sound_keeps_other_sound_and_fails_by_sound_key(

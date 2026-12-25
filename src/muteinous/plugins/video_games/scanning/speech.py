@@ -15,8 +15,6 @@ from pathlib import Path
 from threading import Event, Lock
 from typing import Any, BinaryIO, cast
 
-from blake3 import blake3
-
 from muteinous.core.audio.pcm import PCMFormat
 from muteinous.core.audio.resample import prepare_analysis_audio
 from muteinous.core.filtering.language import LanguageVerdict, assess_language
@@ -63,6 +61,7 @@ from muteinous.plugins.video_games.formats.audio.base import (
 from muteinous.plugins.video_games.formats.audio.containers import (
     VerifiedBlockMismatch,
     VerifiedSlice,
+    fingerprint_container,
 )
 from muteinous.plugins.video_games.formats.audio.supported import AUDIO_FORMATS
 from muteinous.plugins.video_games.formats.errors import (
@@ -72,7 +71,6 @@ from muteinous.plugins.video_games.formats.errors import (
 )
 
 SPEECH_BACKEND = "speech-analysis"
-_PROOF_BLOCK_SIZE = 64 * 1024
 
 
 class _ContainerProof:
@@ -80,7 +78,7 @@ class _ContainerProof:
         self,
         fingerprint: SourceFingerprint | None,
         sounds: dict[str, Sound],
-        block_digests: tuple[tuple[int, str], ...],
+        block_digests: tuple[bytes, ...],
         stat_identity: tuple[int, int],
     ) -> None:
         self.fingerprint = fingerprint
@@ -97,42 +95,23 @@ def _prove_container(
 ) -> _ContainerProof:
     assert fmt.sounds is not None
     with open_stable_source(path) as (stream, size):
-        listing = fmt.sounds(stream, size, cancelled=cancelled)
-        hash_all = blake3(max_threads=1)
-        block_digests: list[tuple[int, str]] = []
-        position = 0
-        stream.seek(0)
-        while True:
-            if cancelled():
-                raise ScanCancelled("Speech analysis cancelled")
-            expected_length = min(_PROOF_BLOCK_SIZE, size - position)
-            if expected_length <= 0:
-                break
-            parts: list[bytes] = []
-            remaining = expected_length
-            while remaining:
-                part = stream.read(remaining)
-                if not part:
-                    raise UnstableSourceError("Incomplete source fingerprint")
-                parts.append(part)
-                remaining -= len(part)
-            data = b"".join(parts)
-            if not data:
-                break
-            hash_all.update(data)
-            block_digests.append((len(data), blake3(data, max_threads=1).hexdigest()))
-            position += len(data)
-        if position != size:
-            raise UnstableSourceError("Incomplete source fingerprint")
-        fingerprint = SourceFingerprint(f"blake3:{hash_all.hexdigest()}")
+        evidence = fingerprint_container(stream, size, cancelled=cancelled)
+        listing = fmt.sounds(
+            cast(
+                BinaryIO,
+                VerifiedSlice(stream, 0, size, evidence.block_digests, size),
+            ),
+            size,
+            cancelled=cancelled,
+        )
         identity = (
             os.fstat(stream.fileno()).st_size,
             os.fstat(stream.fileno()).st_mtime_ns,
         )
     return _ContainerProof(
-        fingerprint if fingerprint == expected else None,
+        evidence.fingerprint if evidence.fingerprint == expected else None,
         {sound.key: sound for sound in listing.sounds},
-        tuple(block_digests),
+        evidence.block_digests,
         identity,
     )
 
@@ -437,6 +416,7 @@ def submit_speech_analysis(
                                     sound.offset,
                                     sound.size,
                                     proof.block_digests,
+                                    size,
                                 ),
                             ),
                             sound.size,

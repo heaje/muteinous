@@ -30,12 +30,17 @@ from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespa
 from muteinous.models.segment import Segment
 from muteinous.models.source import SourceAssetId, SourceFingerprint
 from muteinous.plugins.video_games.formats.audio.base import AudioFormat
-from muteinous.plugins.video_games.formats.audio.containers import BoundedSlice
+from muteinous.plugins.video_games.formats.audio.containers import (
+    VerifiedBlockMismatch,
+    VerifiedSlice,
+    fingerprint_container,
+)
 from muteinous.plugins.video_games.formats.audio.supported import AUDIO_FORMATS
 from muteinous.plugins.video_games.formats.errors import (
     DecoderUnavailable,
     IncompleteMedia,
     MalformedFormat,
+    ReadCancelled,
     UnsupportedFormat,
 )
 from muteinous.plugins.video_games.scanning.inventory import enumerate_candidates
@@ -182,22 +187,13 @@ def submit_scan(
                     container_audio: dict[str, AudioMetadata] = {}
                     container_failures: dict[SourceAssetId, ScanFailure] = {}
                     with open_stable_source(path) as (stream, size):
-                        listing = fmt.sounds(
-                            stream, size, cancelled=lambda: context.cancelled
+                        evidence = fingerprint_container(
+                            stream,
+                            size,
+                            cancelled=lambda: context.cancelled,
+                            progress=report_hash,
                         )
-                        hasher = SourceHasher()
-                        stream.seek(0)
-                        while True:
-                            if context.cancelled:
-                                raise ScanCancelled("Scan cancelled")
-                            block = stream.read(256 * 1024)
-                            if not block:
-                                break
-                            hasher.update(block)
-                            report_hash(hasher.bytes_read)
-                        if hasher.bytes_read != size:
-                            raise UnstableSourceError("Incomplete source fingerprint")
-                        fingerprint = hasher.fingerprint()
+                        fingerprint = evidence.fingerprint
                         previous_sound_failures = previous is not None and any(
                             str(key).startswith(f"{asset}::")
                             for key in previous.failures
@@ -216,6 +212,20 @@ def submit_scan(
                                         old_segment.id
                                     ]
                         else:
+                            listing = fmt.sounds(
+                                cast(
+                                    BinaryIO,
+                                    VerifiedSlice(
+                                        stream,
+                                        0,
+                                        size,
+                                        evidence.block_digests,
+                                        size,
+                                    ),
+                                ),
+                                size,
+                                cancelled=lambda: context.cancelled,
+                            )
                             for problem in listing.problems:
                                 failure_key = SourceAssetId(f"{asset}::{problem.key}")
                                 if isinstance(problem.error, UnsupportedFormat):
@@ -229,14 +239,18 @@ def submit_scan(
                             for sound in listing.sounds:
                                 if context.cancelled:
                                     raise ScanCancelled("Scan cancelled")
-                                report(hasher.bytes_read)
+                                report(size)
                                 sound_key = f"{asset}::{sound.key}"
                                 try:
                                     reader = fmt.open(
                                         cast(
                                             BinaryIO,
-                                            BoundedSlice(
-                                                stream, sound.offset, sound.size
+                                            VerifiedSlice(
+                                                stream,
+                                                sound.offset,
+                                                sound.size,
+                                                evidence.block_digests,
+                                                size,
                                             ),
                                         ),
                                         sound.size,
@@ -334,7 +348,11 @@ def submit_scan(
                 failures[asset] = ScanFailure(ScanFailureKind.UNSUPPORTED, str(error))
             except MalformedFormat as error:
                 failures[asset] = ScanFailure(ScanFailureKind.MALFORMED, str(error))
-            except UnstableSourceError as error:
+            except ReadCancelled as error:
+                if context.cancelled:
+                    raise ScanCancelled("Scan cancelled") from error
+                raise
+            except (UnstableSourceError, VerifiedBlockMismatch) as error:
                 failures[asset] = ScanFailure(ScanFailureKind.UNSTABLE, str(error))
             except OSError as error:
                 failures[asset] = ScanFailure(ScanFailureKind.INACCESSIBLE, str(error))
@@ -345,7 +363,7 @@ def submit_scan(
                 )
                 dependencies[segment.id] = frozenset({asset})
                 fingerprints[asset] = hasher.fingerprint()
-            report(hasher.bytes_read, done=True)
+            report(hasher.bytes_read if fmt.sounds is None else hashed_bytes, done=True)
         if context.cancelled:
             raise ScanCancelled("Scan cancelled")
         reason = validate_scan_plan(submitted, check_original)
