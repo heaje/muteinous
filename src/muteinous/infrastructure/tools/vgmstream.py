@@ -1,0 +1,218 @@
+"""Bounded, validated wrapper for the managed vgmstream CLI."""
+
+import json
+import struct
+import subprocess
+import time
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+from muteinous.core.audio.pcm import PCMFormat
+from muteinous.infrastructure.tools import (
+    ToolCancelled,
+    ToolError,
+    ToolFailure,
+    ToolUnavailable,
+)
+
+
+@dataclass(frozen=True, slots=True)
+class DecodeLimits:
+    timeout_seconds: float = 300.0
+    max_output_bytes: int = 1 << 31
+    max_report_bytes: int = 64 * 1024
+
+
+@dataclass(frozen=True, slots=True)
+class DecodedWave:
+    path: Path
+    data_offset: int
+    pcm: PCMFormat
+    loop: tuple[int, int] | None
+    source_format: str
+
+
+def _sizes(wave: Path, stdout: Path, stderr: Path, limits: DecodeLimits) -> None:
+    try:
+        try:
+            output_size = wave.stat().st_size
+        except FileNotFoundError:
+            output_size = 0
+        if (
+            output_size > limits.max_output_bytes
+            or stdout.stat().st_size > limits.max_report_bytes
+            or stderr.stat().st_size > limits.max_report_bytes
+        ):
+            raise ToolFailure("vgmstream output exceeded its size limit")
+    except OSError as exc:
+        raise ToolFailure("vgmstream output is unavailable") from exc
+
+
+def _validated_result(wave: Path, stdout: Path) -> DecodedWave:
+    try:
+        report = json.loads(stdout.read_text(encoding="utf-8"))
+        if not isinstance(report, dict):
+            raise ValueError
+
+        def positive_int(key: str) -> int:
+            value = report[key]
+            if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+                raise ValueError
+            return value
+
+        rate = positive_int("sampleRate")
+        channels = positive_int("channels")
+        frames = positive_int("numberOfSamples")
+        play_samples = positive_int("playSamples")
+        if play_samples != frames or channels > 32:
+            raise ValueError
+        metadata = report["metadataSource"]
+        if not isinstance(metadata, str) or not metadata:
+            raise ValueError
+
+        loop_value = report["loopingInfo"]
+        loop = None
+        if loop_value is not None:
+            if not isinstance(loop_value, dict):
+                raise ValueError
+            start, end = loop_value["start"], loop_value["end"]
+            if (
+                isinstance(start, bool)
+                or not isinstance(start, int)
+                or isinstance(end, bool)
+                or not isinstance(end, int)
+                or not 0 <= start < end <= frames
+            ):
+                raise ValueError
+            loop = (start, end)
+
+        with wave.open("rb") as stream:
+            header = stream.read(44)
+            size = wave.stat().st_size
+        if len(header) != 44 or size < 44:
+            raise ValueError
+        (
+            riff,
+            riff_size,
+            form,
+            fmt,
+            fmt_size,
+            tag,
+            count,
+            wave_rate,
+            byte_rate,
+            align,
+            bits,
+            data,
+            data_size,
+        ) = struct.unpack("<4sI4s4sIHHIIHH4sI", header)
+        if (
+            riff != b"RIFF"
+            or form != b"WAVE"
+            or fmt != b"fmt "
+            or fmt_size != 16
+            or data != b"data"
+            or tag not in (1, 3)
+            or count != channels
+            or wave_rate != rate
+            or channels > 32
+            or (tag, bits) not in ((1, 16), (1, 24), (1, 32), (3, 32))
+        ):
+            raise ValueError
+        representation = {
+            (1, 16): "s16",
+            (1, 24): "s24",
+            (1, 32): "s32",
+            (3, 32): "f32",
+        }[(tag, bits)]
+        frame_bytes = channels * bits // 8
+        if (
+            align != frame_bytes
+            or byte_rate != rate * frame_bytes
+            or data_size != frames * frame_bytes
+            or riff_size != 36 + data_size
+            or size != 44 + data_size
+        ):
+            raise ValueError
+        pcm = PCMFormat(rate, channels, representation, frames, 0)  # type: ignore[arg-type]
+        return DecodedWave(wave, 44, pcm, loop, metadata)
+    except ToolError:
+        raise
+    except (
+        OSError,
+        ValueError,
+        KeyError,
+        TypeError,
+        UnicodeError,
+        json.JSONDecodeError,
+        struct.error,
+    ) as exc:
+        raise ToolFailure("vgmstream returned an invalid decode result") from exc
+
+
+class VgmstreamDecoder:
+    def __init__(
+        self, command: Sequence[str], *, limits: DecodeLimits = DecodeLimits()
+    ) -> None:
+        self.command = tuple(command)
+        self.limits = limits
+
+    def decode(
+        self,
+        source: Path,
+        directory: Path,
+        *,
+        cancelled: Callable[[], bool] | None = None,
+    ) -> DecodedWave:
+        wave = directory / "decoded.wav"
+        stdout = directory / "vgmstream.stdout"
+        stderr = directory / "vgmstream.stderr"
+        if cancelled is not None and cancelled():
+            raise ToolCancelled("vgmstream decode cancelled")
+        argv = [*self.command, "-I", "-i", "-w", "-o", str(wave), str(source)]
+        child: subprocess.Popen[bytes] | None = None
+        try:
+            with stdout.open("wb") as out, stderr.open("wb") as err:
+                try:
+                    child = subprocess.Popen(
+                        argv,
+                        cwd=directory,
+                        stdin=subprocess.DEVNULL,
+                        stdout=out,
+                        stderr=err,
+                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                    )
+                except OSError as exc:
+                    raise ToolUnavailable("vgmstream could not be started") from exc
+                started = time.monotonic()
+                while child.poll() is None:
+                    if cancelled is not None and cancelled():
+                        child.kill()
+                        child.wait()
+                        raise ToolCancelled("vgmstream decode cancelled")
+                    _sizes(wave, stdout, stderr, self.limits)
+                    if time.monotonic() - started >= self.limits.timeout_seconds:
+                        child.kill()
+                        child.wait()
+                        raise ToolFailure("vgmstream decode timed out")
+                    time.sleep(0.01)
+                _sizes(wave, stdout, stderr, self.limits)
+                if child.returncode == 0xC0000135 or child.returncode == -1073741515:
+                    raise ToolUnavailable("vgmstream dependency is unavailable")
+                if child.returncode != 0:
+                    raise ToolFailure("vgmstream exited unsuccessfully")
+        except OSError as exc:
+            raise ToolFailure("vgmstream output could not be accessed") from exc
+        finally:
+            if child is not None and child.poll() is None:
+                child.kill()
+                child.wait()
+        return _validated_result(wave, stdout)
+
+
+def managed_decoder(resolve: Callable[[], Path]) -> Callable[[], VgmstreamDecoder]:
+    def create() -> VgmstreamDecoder:
+        return VgmstreamDecoder((str(resolve()),))
+
+    return create

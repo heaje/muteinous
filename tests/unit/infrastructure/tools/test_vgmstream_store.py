@@ -1,0 +1,202 @@
+from __future__ import annotations
+
+import hashlib
+import http.client
+import io
+import zipfile
+from pathlib import Path
+from typing import BinaryIO
+
+import pytest
+
+from muteinous.infrastructure.tools import ToolCancelled, ToolUnavailable
+from muteinous.infrastructure.tools.vgmstream_store import (
+    Cancelled,
+    DownloadApproval,
+    Progress,
+    ToolArtifact,
+    VgmstreamStore,
+)
+
+
+def _fixture(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, contents: dict[str, bytes]
+) -> tuple[VgmstreamStore, list[str]]:
+    monkeypatch.setattr(
+        "muteinous.infrastructure.tools.vgmstream_store._platform_supported",
+        lambda: True,
+    )
+    archive = io.BytesIO()
+    with zipfile.ZipFile(archive, "w") as bundle:
+        for name, content in contents.items():
+            bundle.writestr(name, content)
+    zipped = archive.getvalue()
+    members = tuple(
+        (name, len(data), hashlib.sha256(data).hexdigest())
+        for name, data in contents.items()
+    )
+    artifact = ToolArtifact(
+        "vgmstream",
+        "test",
+        "https://example.invalid/tool.zip",
+        len(zipped),
+        hashlib.sha256(zipped).hexdigest(),
+        members,
+        next(iter(contents)),
+        "test license",
+        "test rights",
+    )
+    calls = []
+
+    def fetch(
+        url: str, output: BinaryIO, cancelled: Cancelled, progress: Progress | None
+    ) -> None:
+        calls.append(url)
+        output.write(zipped)
+
+    return VgmstreamStore(tmp_path, artifact=artifact, fetch=fetch), calls
+
+
+def test_requires_matching_approval_without_network(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store, calls = _fixture(tmp_path, monkeypatch, {"tool.exe": b"tool"})
+    with pytest.raises(ToolUnavailable):
+        store.download(DownloadApproval("wrong"))
+    assert calls == []
+
+
+@pytest.mark.parametrize("bad_archive", ["extra", "missing"])
+def test_rejects_wrong_archive_inventory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, bad_archive: str
+) -> None:
+    contents = {"tool.exe": b"tool", "COPYING": b"license"}
+    store, _ = _fixture(tmp_path, monkeypatch, contents)
+    replacement = io.BytesIO()
+    with zipfile.ZipFile(replacement, "w") as bundle:
+        pairs = contents.items() if bad_archive == "extra" else (("tool.exe", b"tool"),)
+        for name, value in pairs:
+            bundle.writestr(name, value)
+        if bad_archive == "extra":
+            bundle.writestr("other", b"x")
+    data = replacement.getvalue()
+    store.artifact = ToolArtifact(
+        store.artifact.tool,
+        store.artifact.version,
+        store.artifact.url,
+        len(data),
+        hashlib.sha256(data).hexdigest(),
+        store.artifact.members,
+        "tool.exe",
+        "L",
+        "R",
+    )
+
+    def fetch(
+        url: str, output: BinaryIO, cancelled: Cancelled, progress: Progress | None
+    ) -> None:
+        output.write(data)
+
+    store._fetch = fetch
+    with pytest.raises(ToolUnavailable):
+        store.download(DownloadApproval(store.request().artifact_key))
+    assert not store._install_path().exists()
+
+
+def test_wrong_archive_hash_rejected_before_extraction(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store, _ = _fixture(tmp_path, monkeypatch, {"tool.exe": b"tool"})
+    store.artifact = ToolArtifact(
+        store.artifact.tool,
+        store.artifact.version,
+        store.artifact.url,
+        store.artifact.size,
+        "0" * 64,
+        store.artifact.members,
+        "tool.exe",
+        "L",
+        "R",
+    )
+    with pytest.raises(ToolUnavailable):
+        store.download(DownloadApproval(store.request().artifact_key))
+    assert not store._install_path().exists()
+
+
+def test_oversize_download_is_stopped_before_extraction(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store, _ = _fixture(tmp_path, monkeypatch, {"tool.exe": b"tool"})
+
+    def fetch(
+        url: str, output: BinaryIO, cancelled: Cancelled, progress: Progress | None
+    ) -> None:
+        output.write(b"x" * (store.artifact.size + 1))
+
+    store._fetch = fetch
+    with pytest.raises(ToolUnavailable):
+        store.download(DownloadApproval(store.request().artifact_key))
+    assert not store._install_path().exists()
+
+
+def test_http_transfer_error_is_unavailable_and_progress_uses_artifact_size(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store, _ = _fixture(tmp_path, monkeypatch, {"tool.exe": b"tool"})
+    reported: list[tuple[int, int]] = []
+
+    def fetch(
+        url: str, output: BinaryIO, cancelled: Cancelled, progress: Progress | None
+    ) -> None:
+        if progress is not None:
+            progress(2, 0)
+        raise http.client.IncompleteRead(b"x", 3)
+
+    store._fetch = fetch
+    with pytest.raises(ToolUnavailable):
+        store.download(
+            DownloadApproval(store.request().artifact_key),
+            progress=lambda received, total: reported.append((received, total)),
+        )
+    assert reported == [(2, store.artifact.size)]
+    assert not store._install_path().exists()
+
+
+def test_successful_install_resolves_offline_and_detects_tampering(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store, calls = _fixture(tmp_path, monkeypatch, {"tool.exe": b"tool"})
+    executable = store.download(DownloadApproval(store.request().artifact_key))
+    assert executable.read_bytes() == b"tool"
+    assert store.resolve() == executable
+    assert len(calls) == 1
+    executable.write_bytes(b"evil")
+    with pytest.raises(ToolUnavailable):
+        store.resolve()
+
+
+def test_cancel_leaves_no_install(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store, _ = _fixture(tmp_path, monkeypatch, {"tool.exe": b"tool"})
+    with pytest.raises(ToolCancelled):
+        store.download(
+            DownloadApproval(store.request().artifact_key), cancelled=lambda: True
+        )
+    assert not store._install_path().exists()
+
+
+def test_import_existing_and_unsupported_platform(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store, _ = _fixture(tmp_path / "store", monkeypatch, {"tool.exe": b"tool"})
+    source = tmp_path / "provided"
+    source.mkdir()
+    (source / "tool.exe").write_bytes(b"tool")
+    assert store.import_existing(source).read_bytes() == b"tool"
+    monkeypatch.setattr(
+        "muteinous.infrastructure.tools.vgmstream_store._platform_supported",
+        lambda: False,
+    )
+    with pytest.raises(ToolUnavailable, match="Windows x64 only"):
+        store.resolve()

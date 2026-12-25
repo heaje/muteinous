@@ -1,0 +1,87 @@
+# Reading loose Wwise media — Issue #232
+
+This guide covers loose Wwise `.wem` media only. Sound banks (`.bnk`) and
+packages (`.pck`) are not read. The [installation scanning guide](scanning.md)
+describes the bounded, read-only scan contract.
+
+## Recognition and reading
+
+Audio candidates are identified by content first and suffix second; `.wem` is
+the fallback claim when content does not identify a format. WEM content is
+recognized from a RIFF/RIFX WAVE or XWMA header and `fmt ` chunk with a
+Wwise-specific codec tag or one of the supported Wwise format-tag/size
+combinations. A generic PCM WAV `fmt ` chunk is not enough. The WEM structure
+check validates chunk extents, the format tag, and a nonempty data chunk; it
+does not validate codec payloads.
+
+The WEM reader stages the exact source bytes privately, observes each source
+byte once, and decodes through vgmstream. It returns bounded PCM blocks and
+preserves loop metadata when reported. A default WEM format has no decoder:
+opening a recognized WEM reports that the decoder is unavailable. Callers can
+provide a decoder through `wem_format(decoder)` or use
+`audio_formats(decoder=...)`; `audio_formats()` without an argument leaves WEM
+decoding unavailable.
+
+Because the decoder is carried by the format list, pass the same
+`audio_formats(managed_decoder(store.resolve))` list to `submit_scan`,
+`submit_speech_analysis`, and `InstallationPersistence` when used; otherwise
+the default list reports WEM as decoder-unavailable.
+
+## vgmstream acquisition
+
+`VgmstreamStore.request()` returns the approval request for vgmstream r2168:
+the upstream GitHub release URL, version, licences, unresolved-rights note,
+Windows x64 platform, download size (4,574,355 bytes), and unpacked size
+(11,001,512 bytes). Approval is explicit; there is no user interface or command
+for granting it yet. Download is never automatic.
+
+`VgmstreamStore.download(approval)` accepts a matching approval, downloads the
+upstream ZIP, verifies the pinned SHA-256
+`692d45070852a35c1fa42726aa3c9de528e44eec925d37d99b1074256b99a229` before
+extraction, then verifies the exact pinned members and their individual sizes
+and hashes:
+
+- `avcodec-vgmstream-63.dll`
+- `avformat-vgmstream-63.dll`
+- `avutil-vgmstream-61.dll`
+- `COPYING`
+- `libcelt-0061.dll`
+- `libcelt-0110.dll`
+- `libmpg123-0.dll`
+- `libspeex-1.dll`
+- `libvorbis.dll`
+- `README.md`
+- `swresample-vgmstream-7.dll`
+- `USAGE.md`
+- `vgmstream-cli.exe`
+
+The binary is not shipped or re-hosted. `import_existing(directory)` imports
+only an identical copy after checking the same exact inventory and hashes;
+`resolve()` verifies an installed copy before returning its executable.
+Acquisition and resolution are supported on Windows x64 only.
+
+## Process limits and refusals
+
+`managed_decoder(resolve)` supplies the lazy decoder factory used by a format
+descriptor. The wrapper runs vgmstream as a separate process in a private
+temporary directory, with no stdin, bounded stdout/stderr reports and decoded
+WAV size, a 300-second timeout, cooperative cancellation, and child termination
+on cancellation or timeout. The WAV header and exact PCM data size are checked
+before use; PCM is copied into a temporary file and exposed in bounded blocks.
+
+The reader refuses WEM files over 512 MiB, malformed or incomplete chunk
+structures, including declared audio data extending beyond the available bytes
+(as can occur in an incomplete prefetch copy), big-endian RIFX, unsupported
+codec tags, and invalid decoder results.
+The wrapper also refuses oversized output and reports, unsuccessful process
+exit, or invalid WAV/metadata. The structure check does not validate codec
+payloads. vgmstream can report success for damaged payload data, so damage
+inside a structurally complete file may decode to silence or noise without an
+error. A timeout is reported as a malformed failure with a “timed out” detail;
+on a very slow machine, that detail can reflect runtime rather than damaged
+media. The wrapper itself does not assume Wwise: the WEM reader rejects media
+that vgmstream does not identify as Wwise.
+
+Synthetic tests use a stand-in decoder; they do not show that real Wwise audio
+decodes correctly. CI never downloads vgmstream. This reader does not write or
+install Wwise audio.
