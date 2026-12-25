@@ -6,7 +6,6 @@ from pathlib import Path
 from typing import Any
 
 from muteinous.core.scan import ScanResult
-from muteinous.infrastructure.tools.vgmstream import VgmstreamDecoder
 from muteinous.core.speech.analysis import SpeechAssessmentKind
 from muteinous.core.speech.results import SpeechScanResult
 from muteinous.infrastructure.inference.pipeline import SpeechPlan
@@ -16,6 +15,7 @@ from muteinous.infrastructure.persistence.performance_settings import (
     RecommendedSettings,
 )
 from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespace
+from muteinous.infrastructure.tools.vgmstream import VgmstreamDecoder
 from muteinous.models.source import SourceAssetId
 from muteinous.plugins.video_games.formats.audio.base import AudioFormat
 from muteinous.plugins.video_games.formats.audio.fsb import fmod_format
@@ -332,7 +332,9 @@ def test_cancelling_scan_stops_vgmstream_bank_count(tmp_path: Path) -> None:
         "time.sleep(60)\n",
         encoding="utf-8",
     )
-    decoder = VgmstreamDecoder((sys.executable, "-I", str(decoder_script), str(started)))
+    decoder = VgmstreamDecoder(
+        (sys.executable, "-I", str(decoder_script), str(started))
+    )
     formats = (fmod_format(lambda: decoder),)
     with make_queue() as queue:
         job = _submit(
