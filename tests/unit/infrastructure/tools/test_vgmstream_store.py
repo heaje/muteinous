@@ -61,9 +61,19 @@ def test_requires_matching_approval_without_network(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     store, calls = _fixture(tmp_path, monkeypatch, {"tool.exe": b"tool"})
+    assert store.request().purpose == "Read Wwise, FMOD/FSB, ISACT and SEAD audio"
     with pytest.raises(ToolUnavailable):
         store.download(DownloadApproval("wrong"))
     assert calls == []
+
+
+def test_request_preserves_licence_and_rights_details(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store, _ = _fixture(tmp_path, monkeypatch, {"tool.exe": b"tool"})
+    request = store.request()
+    assert request.licenses == "test license"
+    assert request.rights_note == "test rights"
 
 
 @pytest.mark.parametrize("bad_archive", ["extra", "missing"])

@@ -110,8 +110,8 @@ _LICENSES = (
 )
 _RIGHTS = (
     "Includes decoders with unresolved rights questions: G.719, Wwise Vorbis "
-    "codebooks, ATRAC9, G.722.1 and Bink Audio. Provisional use for Wwise reading "
-    "only."
+    "codebooks, ATRAC9, G.722.1 and Bink Audio. Provisional use for Wwise, "
+    "FMOD/FSB, ISACT and SEAD audio reading only."
 )
 
 
@@ -211,7 +211,7 @@ class VgmstreamStore:
         return DownloadRequest(
             artifact.tool,
             artifact.version,
-            "Read Wwise audio",
+            "Read Wwise, FMOD/FSB, ISACT and SEAD audio",
             artifact.url,
             artifact.licenses,
             artifact.rights_note,
@@ -480,7 +480,9 @@ class VgmstreamStore:
 
     def _require_platform(self) -> None:
         if not _platform_supported():
-            raise ToolUnavailable("Wwise decoding is available on Windows x64 only")
+            raise ToolUnavailable(
+                "Wwise, FMOD/FSB, ISACT and SEAD decoding is available on Windows x64 only"
+            )
 
 
 class _BoundedOutput:
