@@ -48,77 +48,87 @@ class WAVReader:
         self._cancelled = cancelled
         self._size = size
         self._copy = tempfile.SpooledTemporaryFile(max_size=4 * 1024 * 1024)
-        remaining = size
-        while remaining:
-            self._check()
-            data = stream.read(min(remaining, _COPY_WINDOW))
-            self._check()
-            if not data:
-                raise MalformedFormat("Truncated WAV source")
-            if len(data) > remaining:
-                data = data[:remaining]
-            if observe is not None:
-                observe(data)
-            self._copy.write(data)
-            remaining -= len(data)
-        self._copy.seek(0)
-        header = self._copy.read(12)
-        if len(header) != 12:
-            raise MalformedFormat("Truncated RIFF/WAVE header")
-        magic, _, form = struct.unpack("<4sI4s", header)
-        if magic in (b"RIFX", b"RF64"):
-            raise UnsupportedFormat("Only little-endian RIFF WAV is supported")
-        if magic != b"RIFF":
-            raise MalformedFormat("Invalid RIFF signature")
-        if form != b"WAVE":
-            raise MalformedFormat("Invalid WAVE form")
-        mask, extensible, empty_data = self._fmt_metadata()
-        self._empty_data = (
-            empty_data and struct.unpack_from("<I", header, 4)[0] + 8 == size
-        )
-        self._copy.seek(0)
         try:
-            with av.open(
-                self._copy, mode="r", format="wav", options=_PROBE_OPTIONS
-            ) as container:
-                if len(container.streams.audio) == 0:
-                    raise MalformedFormat("WAV has no audio stream")
-                audio_stream = container.streams.audio[0]
-                codec_context = audio_stream.codec_context
-                if codec_context is None or codec_context.name is None:
-                    raise UnsupportedFormat("Unsupported WAV codec")
-                codec = codec_context.name
-                representation_info = _CODECS.get(codec)
-                if representation_info is None:
-                    raise UnsupportedFormat(f"Unsupported WAV codec: {codec}")
-                representation, label = representation_info
-                rate = codec_context.sample_rate
-                channels = codec_context.channels
-                if rate is None or channels is None:
-                    raise MalformedFormat("WAV stream has incomplete audio parameters")
-                frames = (
-                    0
-                    if self._empty_data
-                    else self._decode_count(container, audio_stream)
-                )
-                self._codec = codec
-                try:
-                    self._info = PCMFormat(
-                        rate,
-                        channels,
-                        cast(Representation, representation),
-                        frames,
-                        mask,
+            remaining = size
+            while remaining:
+                self._check()
+                data = stream.read(min(remaining, _COPY_WINDOW))
+                self._check()
+                if not data:
+                    raise MalformedFormat("Truncated WAV source")
+                if len(data) > remaining:
+                    data = data[:remaining]
+                if observe is not None:
+                    observe(data)
+                self._copy.write(data)
+                remaining -= len(data)
+            self._copy.seek(0)
+            header = self._copy.read(12)
+            if len(header) != 12:
+                raise MalformedFormat("Truncated RIFF/WAVE header")
+            magic, _, form = struct.unpack("<4sI4s", header)
+            if magic in (b"RIFX", b"RF64"):
+                raise UnsupportedFormat("Only little-endian RIFF WAV is supported")
+            if magic != b"RIFF":
+                raise MalformedFormat("Invalid RIFF signature")
+            if form != b"WAVE":
+                raise MalformedFormat("Invalid WAVE form")
+            mask, extensible, empty_data = self._fmt_metadata()
+            self._empty_data = (
+                empty_data and struct.unpack_from("<I", header, 4)[0] + 8 == size
+            )
+            self._copy.seek(0)
+            try:
+                with av.open(
+                    self._copy, mode="r", format="wav", options=_PROBE_OPTIONS
+                ) as container:
+                    if len(container.streams.audio) == 0:
+                        raise MalformedFormat("WAV has no audio stream")
+                    audio_stream = container.streams.audio[0]
+                    codec_context = audio_stream.codec_context
+                    if codec_context is None or codec_context.name is None:
+                        raise UnsupportedFormat("Unsupported WAV codec")
+                    codec = codec_context.name
+                    representation_info = _CODECS.get(codec)
+                    if representation_info is None:
+                        raise UnsupportedFormat(f"Unsupported WAV codec: {codec}")
+                    representation, label = representation_info
+                    rate = codec_context.sample_rate
+                    channels = codec_context.channels
+                    if rate is None or channels is None:
+                        raise MalformedFormat(
+                            "WAV stream has incomplete audio parameters"
+                        )
+                    frames = (
+                        0
+                        if self._empty_data
+                        else self._decode_count(container, audio_stream)
                     )
-                except ValueError as error:
-                    raise UnsupportedFormat("Unsupported WAV PCM parameters") from error
-                self._native_encoding = (
-                    f"wav-extensible-pcm-{label}" if extensible else f"wav-pcm-{label}"
-                )
-        except UnsupportedFormat, MalformedFormat:
+                    self._codec = codec
+                    try:
+                        self._info = PCMFormat(
+                            rate,
+                            channels,
+                            cast(Representation, representation),
+                            frames,
+                            mask,
+                        )
+                    except ValueError as error:
+                        raise UnsupportedFormat(
+                            "Unsupported WAV PCM parameters"
+                        ) from error
+                    self._native_encoding = (
+                        f"wav-extensible-pcm-{label}"
+                        if extensible
+                        else f"wav-pcm-{label}"
+                    )
+            except UnsupportedFormat, MalformedFormat:
+                raise
+            except (av.error.FFmpegError, IndexError, ValueError) as error:
+                raise MalformedFormat("Invalid WAV data") from error
+        except BaseException:
+            self._copy.close()
             raise
-        except (av.error.FFmpegError, IndexError, ValueError) as error:
-            raise MalformedFormat("Invalid WAV data") from error
 
     def _check(self) -> None:
         if self._cancelled is not None and self._cancelled():
