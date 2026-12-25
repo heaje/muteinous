@@ -75,6 +75,7 @@ def sead_bank(
     hca = extra + 0x10
     data = bytearray(hca + 0x30)
     data[:4] = kind
+    struct.pack_into("<H", data, 0x06, 1)
     data[9] = 0
     for index, tag in enumerate(tags):
         at = table + index * 0x10

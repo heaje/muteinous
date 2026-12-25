@@ -145,6 +145,24 @@ def test_sead_clean_hca_and_non_hca_decode(kind: bytes) -> None:
             staged.close()
 
 
+def test_sead_refuses_vgmstream_big_endian_probe_at_listing_and_staging() -> None:
+    # 0x06 selects big-endian (LE > BE); the file-size bytes are palindromic,
+    # so the old size-only probe would incorrectly accept the listing.
+    target_size = 0x00010100
+    value = bytearray(sead_bank())
+    value.extend(bytes(target_size - len(value)))
+    value[0x06:0x08] = b"\x01\x02"
+    struct.pack_into("<I", value, 0x0C, target_size)
+    assert int.from_bytes(value[0x0C:0x10], "little") == int.from_bytes(
+        value[0x0C:0x10], "big"
+    )
+    descriptor = sead_format(stand_in_provider())
+    with pytest.raises(UnsupportedFormat, match="big-endian SEAD is unsupported"):
+        _list(descriptor, bytes(value))
+    with pytest.raises(UnsupportedFormat, match="big-endian SEAD is unsupported"):
+        _stage(descriptor, bytes(value))
+
+
 @pytest.mark.parametrize("header_length", [7, 0x30])
 def test_sead_invalid_hca_extent_refuses_before_decoder(header_length: int) -> None:
     value = bytearray(sead_bank())

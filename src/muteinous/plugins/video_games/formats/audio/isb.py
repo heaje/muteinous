@@ -71,5 +71,5 @@ def isb_format(
         _no_plain_reader,
         "vgmstream-r2168",
         _listing,
-        stage_bank,
+        stage=stage_bank,
     )

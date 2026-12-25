@@ -274,7 +274,7 @@ def fsb_format(
         _no_plain_reader,
         "vgmstream-r2168",
         _fsb_listing,
-        stage_bank,
+        stage=stage_bank,
     )
 
 
@@ -306,5 +306,5 @@ def fmod_format(
         _no_plain_reader,
         "vgmstream-r2168",
         _fmod_listing,
-        stage_bank,
+        stage=stage_bank,
     )

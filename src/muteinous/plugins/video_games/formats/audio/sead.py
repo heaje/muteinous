@@ -41,11 +41,13 @@ def _check_header(stream: BinaryIO, size: int) -> bytes:
     magic = _read(stream, 0, 4, size)
     if magic not in (b"sabf", b"mabf"):
         raise UnsupportedFormat("not a SEAD bank")
+    endian_probe = _read(stream, 0x06, 2, size)
+    little_probe = struct.unpack("<H", endian_probe)[0]
+    big_probe = struct.unpack(">H", endian_probe)[0]
+    if little_probe > big_probe:
+        raise UnsupportedFormat("big-endian SEAD is unsupported")
     declared = struct.unpack("<I", _read(stream, 0x0C, 4, size))[0]
     if declared != size:
-        big_endian = struct.unpack(">I", _read(stream, 0x0C, 4, size))[0]
-        if big_endian == size:
-            raise UnsupportedFormat("big-endian SEAD is unsupported")
         raise MalformedFormat("invalid SEAD file size")
     return magic
 
@@ -188,5 +190,5 @@ def sead_format(
         _no_plain_reader,
         "vgmstream-r2168",
         _listing,
-        stage_bank,
+        stage=stage_bank,
     )
