@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import BinaryIO
 
+from blake3 import blake3
+
 from muteinous.infrastructure.tools.vgmstream import VgmstreamDecoder
 from muteinous.plugins.video_games.formats.audio.base import (
     AudioFormat,
@@ -150,3 +152,82 @@ class BoundedSlice:
         data = self.source.read(count)
         self.position += len(data)
         return data
+
+
+class VerifiedSlice:
+    """Expose a sound slice only after verifying its covering file blocks."""
+
+    def __init__(
+        self,
+        source: BinaryIO,
+        offset: int,
+        size: int,
+        block_digests: tuple[tuple[int, str], ...],
+        *,
+        block_size: int = 64 * 1024,
+    ) -> None:
+        self.source = source
+        self.offset = offset
+        self.size = size
+        self.block_digests = block_digests
+        self.block_size = block_size
+        self.position = 0
+        self.cached_index: int | None = None
+        self.cached_data = b""
+
+    def seek(self, offset: int, whence: int = 0) -> int:
+        if whence == 0:
+            target = offset
+        elif whence == 1:
+            target = self.position + offset
+        elif whence == 2:
+            target = self.size + offset
+        else:
+            raise ValueError("invalid seek mode")
+        if target < 0:
+            raise ValueError("negative seek")
+        self.position = target
+        return target
+
+    def tell(self) -> int:
+        return self.position
+
+    def _verified_block(self, index: int) -> bytes:
+        if index == self.cached_index:
+            return self.cached_data
+        if index >= len(self.block_digests):
+            raise VerifiedBlockMismatch("Source block is missing")
+        expected_length, expected_digest = self.block_digests[index]
+        self.source.seek(index * self.block_size)
+        data = self.source.read(expected_length)
+        if (
+            len(data) != expected_length
+            or blake3(data, max_threads=1).hexdigest() != expected_digest
+        ):
+            raise VerifiedBlockMismatch("Source block changed after verification")
+        self.cached_index = index
+        self.cached_data = data
+        return data
+
+    def read(self, count: int = -1) -> bytes:
+        if self.position >= self.size:
+            return b""
+        remaining = self.size - self.position
+        wanted = remaining if count < 0 else min(count, remaining)
+        result: list[bytes] = []
+        while wanted:
+            absolute = self.offset + self.position
+            block_index = absolute // self.block_size
+            in_block = absolute % self.block_size
+            block = self._verified_block(block_index)
+            amount = min(wanted, len(block) - in_block)
+            if amount <= 0:
+                raise VerifiedBlockMismatch("Sound extends beyond verified blocks")
+            result.append(block[in_block : in_block + amount])
+            self.position += amount
+            wanted -= amount
+        return b"".join(result)
+
+
+class VerifiedBlockMismatch(RuntimeError):
+    """A source block differs from the block verified for this speech job."""

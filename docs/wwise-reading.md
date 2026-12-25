@@ -12,6 +12,9 @@ media. A prefetch copy is not a complete sound. Zero-size entries are ignored.
 A malformed container index fails the container, while a bad individual sound
 or embedded bank is reported against that sound or bank and does not hide other
 package entries. Bank media that is not RIFF audio is reported as unsupported.
+An individual streamed or external package sound whose declared range extends
+past the end of the container is reported as malformed; the container and its
+other entries remain available.
 
 Stable identities do not include offsets: bank media uses its decimal media
 ID; package streams and external media use `stream:{language}:{id}` and

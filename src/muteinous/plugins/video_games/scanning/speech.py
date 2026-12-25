@@ -58,10 +58,11 @@ from muteinous.models.source import SourceAssetId, SourceFingerprint
 from muteinous.models.speech import SpeechAnalysisResult
 from muteinous.plugins.video_games.formats.audio.base import (
     AudioFormat,
-    SoundListing,
+    Sound,
 )
 from muteinous.plugins.video_games.formats.audio.containers import (
-    BoundedSlice,
+    VerifiedBlockMismatch,
+    VerifiedSlice,
 )
 from muteinous.plugins.video_games.formats.audio.supported import AUDIO_FORMATS
 from muteinous.plugins.video_games.formats.errors import (
@@ -71,19 +72,20 @@ from muteinous.plugins.video_games.formats.errors import (
 )
 
 SPEECH_BACKEND = "speech-analysis"
+_PROOF_BLOCK_SIZE = 64 * 1024
 
 
 class _ContainerProof:
     def __init__(
         self,
         fingerprint: SourceFingerprint | None,
-        listing: SoundListing,
-        range_digests: dict[str, str],
+        sounds: dict[str, Sound],
+        block_digests: tuple[tuple[int, str], ...],
         stat_identity: tuple[int, int],
     ) -> None:
         self.fingerprint = fingerprint
-        self.listing = listing
-        self.range_digests = range_digests
+        self.sounds = sounds
+        self.block_digests = block_digests
         self.stat_identity = stat_identity
 
 
@@ -96,34 +98,30 @@ def _prove_container(
     assert fmt.sounds is not None
     with open_stable_source(path) as (stream, size):
         listing = fmt.sounds(stream, size, cancelled=cancelled)
-        ranges = sorted(
-            (sound.offset, sound.offset + sound.size, sound.key)
-            for sound in listing.sounds
-        )
         hash_all = blake3(max_threads=1)
-        range_hashes = {key: blake3(max_threads=1) for _, _, key in ranges}
+        block_digests: list[tuple[int, str]] = []
         position = 0
-        next_range = 0
-        active: list[tuple[int, str, int]] = []
         stream.seek(0)
         while True:
             if cancelled():
                 raise ScanCancelled("Speech analysis cancelled")
-            data = stream.read(256 * 1024)
+            expected_length = min(_PROOF_BLOCK_SIZE, size - position)
+            if expected_length <= 0:
+                break
+            parts: list[bytes] = []
+            remaining = expected_length
+            while remaining:
+                part = stream.read(remaining)
+                if not part:
+                    raise UnstableSourceError("Incomplete source fingerprint")
+                parts.append(part)
+                remaining -= len(part)
+            data = b"".join(parts)
             if not data:
                 break
             hash_all.update(data)
-            chunk_end = position + len(data)
-            while next_range < len(ranges) and ranges[next_range][0] < chunk_end:
-                start, end, key = ranges[next_range]
-                active.append((end, key, start))
-                next_range += 1
-            active = [item for item in active if item[0] > position]
-            for end, key, start in active:
-                left, right = max(start, position), min(end, chunk_end)
-                if left < right:
-                    range_hashes[key].update(data[left - position : right - position])
-            position = chunk_end
+            block_digests.append((len(data), blake3(data, max_threads=1).hexdigest()))
+            position += len(data)
         if position != size:
             raise UnstableSourceError("Incomplete source fingerprint")
         fingerprint = SourceFingerprint(f"blake3:{hash_all.hexdigest()}")
@@ -133,8 +131,8 @@ def _prove_container(
         )
     return _ContainerProof(
         fingerprint if fingerprint == expected else None,
-        listing,
-        {key: value.hexdigest() for key, value in range_hashes.items()},
+        {sound.key: sound for sound in listing.sounds},
+        tuple(block_digests),
         identity,
     )
 
@@ -413,13 +411,9 @@ def submit_speech_analysis(
                             None,
                         )
                     sound_key = segment_id.rsplit("::", 1)[1]
-                    sounds = {item.key: item for item in proof.listing.sounds}
-                    sound = sounds.get(sound_key)
+                    sound = proof.sounds.get(sound_key)
                     if sound is None:
                         raise MalformedFormat("Sound is missing from container index")
-                    media_expected = SourceFingerprint(
-                        f"blake3:{proof.range_digests[sound.key]}"
-                    )
                     media_size = sound.size
                     proof_identity = proof.stat_identity
                 with open_stable_source(path) as (stream, size):
@@ -438,10 +432,14 @@ def submit_speech_analysis(
                         reader = fmt.open(
                             cast(
                                 BinaryIO,
-                                BoundedSlice(stream, sound.offset, sound.size),
+                                VerifiedSlice(
+                                    stream,
+                                    sound.offset,
+                                    sound.size,
+                                    proof.block_digests,
+                                ),
                             ),
                             sound.size,
-                            observe=hasher.update,
                             cancelled=cancelled,
                         )
                         media_size = sound.size
@@ -465,7 +463,7 @@ def submit_speech_analysis(
                         )
                     # A skipped clip is still read to verify it, but not kept.
                     blocks = tuple(b for b in reader.blocks() if not unsupported)
-                if hasher.bytes_read != media_size:
+                if sound is None and hasher.bytes_read != media_size:
                     raise UnstableSourceError("Incomplete source fingerprint")
                 try:
                     source_path(root, Path(str(asset)))
@@ -479,7 +477,7 @@ def submit_speech_analysis(
                         None,
                     )
                 verified_fingerprint = hasher.fingerprint()
-                if verified_fingerprint != media_expected:
+                if sound is None and verified_fingerprint != media_expected:
                     return (
                         segment_id,
                         SpeechAssessment(
@@ -509,6 +507,16 @@ def submit_speech_analysis(
                         fingerprint,
                     )
                 samples = prepare_analysis_audio(reader.info, blocks)
+            except VerifiedBlockMismatch:
+                return (
+                    segment_id,
+                    SpeechAssessment(
+                        SpeechAssessmentKind.STALE_SOURCE,
+                        "Source evidence changed",
+                    ),
+                    None,
+                    None,
+                )
             except ValueError as error:
                 return (
                     segment_id,
