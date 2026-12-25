@@ -3,8 +3,9 @@
 This guide covers FSB banks, FMOD `.bank` files, ISACT `.isb` banks and SEAD
 `.sab`/`.mab` banks. The [installation scanning guide](scanning.md) describes
 the bounded, read-only scan contract. See [Wwise reading](wwise-reading.md) for
-vgmstream acquisition, approval, verification and process limits shared with
-these readers.
+vgmstream acquisition, approval, archive verification and process limits shared
+with these readers. A tool copy the user supplies is their responsibility; see
+the [D169 amendment](architecture/decisions-amendments-december.md#amendment-2026-12-24-user-supplied-tool-identity-238).
 
 ## Formats and recognition
 
@@ -16,8 +17,9 @@ Project code locates those payloads because vgmstream r2168 did not directly
 open the sampled banks. ISACT banks are RIFF `isbf` files with an `.isb`
 suffix. SEAD banks use `sabf`/`mabf` content and `.sab`/`.mab` suffixes.
 
-PyAV is the maintainer's first decoder choice, followed by vgmstream and then
-other decoders. PyAV does not read these containers: its FSB demuxer exposes
+The [approved decoder order](architecture/decisions-amendments-december.md#amendment-2026-12-24-extend-vgmstream-r2168-decoder-approval-236)
+is PyAV first, followed by vgmstream and then other decoders. PyAV does not
+read these containers: its FSB demuxer exposes
 only one stream of a multi-sound FSB. The current implementation uses
 vgmstream r2168. vgmstream counts and decodes subsongs; project code parses
 only enough bank structure to locate slices and refuse encrypted input.

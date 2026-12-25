@@ -200,6 +200,8 @@ Maintain the dependency inventory through D167's [licensing guidance](../licensi
 ### D169 — Approved external-tool acquisition, selection and lifecycle
 
 > **Related record:** The [2026-12-23 vgmstream r2168 amendment](decisions-amendments-december.md#amendment-2026-12-23-use-the-official-vgmstream-r2168-release-for-wwise-reading-64) applies D169 consent and SHA-256 verification to this artifact.
+>
+> **Later amendment:** The [2026-12-24 user-supplied tool amendment](decisions-amendments-december.md#amendment-2026-12-24-user-supplied-tool-identity-238) clarifies responsibility for copies the user supplies.
 
 **Status: Agreed (discussion decisions 3, 4, 6 and 8).** Support application-managed downloads, existing system installations, explicit user-provided paths, legitimately available game-provided components and justified bundled dependencies. For an actual operation prefer an explicitly selected compatible tool, then a verified managed version, then a compatible system tool, then an applicable game-provided tool; offer the approved managed download if no eligible local tool is available. A tool-specific acquisition/rights restriction takes precedence. If an explicit choice is unsuitable, explain why and offer alternatives rather than silently override it. Validate actual executable identity, supported version/build, needed capabilities, relevant known incompatibilities and acquisition/usage eligibility; a version string or path alone is insufficient. Record actual artifact/processing identity for reproducibility and relevant cache validity; no exhaustive compatibility database.
 

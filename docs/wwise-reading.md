@@ -57,8 +57,7 @@ for granting it yet. Download is never automatic.
 `VgmstreamStore.download(approval)` accepts a matching approval, downloads the
 upstream ZIP, verifies the pinned SHA-256
 `692d45070852a35c1fa42726aa3c9de528e44eec925d37d99b1074256b99a229` before
-extraction, then verifies the exact pinned members and their individual sizes
-and hashes:
+extraction, and safely extracts only the expected flat archive members:
 
 - `avcodec-vgmstream-63.dll`
 - `avformat-vgmstream-63.dll`
@@ -74,10 +73,11 @@ and hashes:
 - `USAGE.md`
 - `vgmstream-cli.exe`
 
-The binary is not shipped or re-hosted. `import_existing(directory)` imports
-only an identical copy after checking the same exact inventory and hashes;
-`resolve()` verifies an installed copy before returning its executable.
-Acquisition and resolution are supported on Windows x64 only.
+The binary is not shipped or re-hosted. `resolve()` returns the executable path
+when it exists in the managed install; it does not re-verify the installed
+files. Muteinous does not verify the identity or version of a copy the user
+supplies; the user is responsible for it. Acquisition and resolution are
+supported on Windows x64 only.
 
 ## Process limits and refusals
 
