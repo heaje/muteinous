@@ -162,48 +162,6 @@ def package_format(
     )
 
 
-class BoundedSlice:
-    """Seekable view constrained to one range of a caller-owned source."""
-
-    def __init__(
-        self,
-        source: BinaryIO,
-        offset: int,
-        size: int,
-    ) -> None:
-        self.source = source
-        self.offset = offset
-        self.size = size
-        self.position = 0
-
-    def seek(self, offset: int, whence: int = 0) -> int:
-        if whence == 0:
-            target = offset
-        elif whence == 1:
-            target = self.position + offset
-        elif whence == 2:
-            target = self.size + offset
-        else:
-            raise ValueError("invalid seek mode")
-        if target < 0:
-            raise ValueError("negative seek")
-        self.position = target
-        return target
-
-    def tell(self) -> int:
-        return self.position
-
-    def read(self, count: int = -1) -> bytes:
-        if self.position >= self.size:
-            return b""
-        remaining = self.size - self.position
-        count = remaining if count < 0 else min(count, remaining)
-        self.source.seek(self.offset + self.position)
-        data = self.source.read(count)
-        self.position += len(data)
-        return data
-
-
 class VerifiedSlice:
     """Expose a sound slice only after verifying its covering file blocks."""
 
@@ -244,8 +202,6 @@ class VerifiedSlice:
     def _verified_block(self, index: int) -> bytes:
         if index == self.cached_index:
             return self.cached_data
-        if index >= len(self.block_digests):
-            raise VerifiedBlockMismatch("Source block is missing")
         expected_length = min(
             CONTAINER_BLOCK_SIZE, self.source_size - index * CONTAINER_BLOCK_SIZE
         )
@@ -269,12 +225,14 @@ class VerifiedSlice:
         result: list[bytes] = []
         while wanted:
             absolute = self.offset + self.position
+            available = self.source_size - absolute
+            if available <= 0:
+                break
+            wanted = min(wanted, available)
             block_index = absolute // CONTAINER_BLOCK_SIZE
             in_block = absolute % CONTAINER_BLOCK_SIZE
             block = self._verified_block(block_index)
             amount = min(wanted, len(block) - in_block)
-            if amount <= 0:
-                raise VerifiedBlockMismatch("Sound extends beyond verified blocks")
             result.append(block[in_block : in_block + amount])
             self.position += amount
             wanted -= amount
@@ -282,4 +240,4 @@ class VerifiedSlice:
 
 
 class VerifiedBlockMismatch(RuntimeError):
-    """A source block differs from the block verified for this speech job."""
+    """A source block differs from verified evidence during scan or speech."""

@@ -402,6 +402,36 @@ def test_bad_package_sound_keeps_other_sound_and_fails_by_sound_key(
     assert "mixed.pck" not in scan.failures
 
 
+def test_package_sound_past_eof_fails_only_that_sound(tmp_path: Path) -> None:
+    intact = build_wem(b"\x01\x00\x02\x00")
+    past_eof = build_wem(b"\x03\x00\x04\x00")
+    package = bytearray(build_package(streams=[(41, 0, intact), (42, 0, past_eof)]))
+    language_row_size = 4 + 8 + len("English".encode("utf-16-le")) + 2
+    streams_table = 28 + language_row_size + 4
+    second_size_field = streams_table + 4 + 20 + 8
+    struct.pack_into("<I", package, second_size_field, len(package) + len(past_eof))
+    (tmp_path / "mixed.pck").write_bytes(package)
+
+    with make_queue() as queue:
+        scan = result(
+            queue,
+            submit_scan(
+                queue,
+                namespace=ProvisionalNamespace("video-games", "known-originals"),
+                root=tmp_path,
+                check_original=originals,
+                formats=audio_formats(stand_in_provider()),
+            ),
+        )
+
+    assert {segment.id for segment in scan.segments} == {
+        "pck:mixed.pck::stream:English:41"
+    }
+    failure_key = SourceAssetId("mixed.pck::stream:English:42")
+    assert set(scan.failures) == {failure_key}
+    assert scan.failures[failure_key].kind == ScanFailureKind.MALFORMED
+
+
 def test_incomplete_bank_prefetch_is_not_listed_or_failed(tmp_path: Path) -> None:
     complete = build_wem(b"\x01\x00\x02\x00")
     incomplete_prefetch = build_wem(b"\x03\x00\x04\x00")[:-1]
