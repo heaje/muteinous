@@ -1,0 +1,310 @@
+"""FSB and FMOD bank indexing."""
+
+from __future__ import annotations
+
+import struct
+from collections.abc import Callable
+from typing import BinaryIO
+
+from muteinous.infrastructure.tools.vgmstream import VgmstreamDecoder
+from muteinous.plugins.video_games.formats.audio.base import (
+    AudioFormat,
+    AudioReader,
+    Sound,
+    SoundListing,
+    SoundProblem,
+    StageBank,
+)
+from muteinous.plugins.video_games.formats.audio.staged import StagedVgmstreamBank
+from muteinous.plugins.video_games.formats.errors import (
+    MalformedFormat,
+    ReadCancelled,
+    UnsupportedFormat,
+)
+
+_MAX_BANKS = 100_000
+_MAX_CHUNKS = 100_000
+
+
+def _check(cancelled: Callable[[], bool] | None) -> None:
+    if cancelled is not None and cancelled():
+        raise ReadCancelled("bank listing cancelled")
+
+
+def _read(stream: BinaryIO, offset: int, count: int, size: int) -> bytes:
+    if offset < 0 or count < 0 or offset + count > size:
+        raise MalformedFormat("bank structure exceeds source size")
+    stream.seek(offset)
+    data = stream.read(count)
+    if len(data) != count:
+        raise MalformedFormat("truncated bank structure")
+    return data
+
+
+def _skip_zeros(
+    stream: BinaryIO, start: int, end: int, cancelled: Callable[[], bool] | None
+) -> tuple[int, bool]:
+    position = start
+    while position < end:
+        _check(cancelled)
+        block = _read(stream, position, min(64 * 1024, end - position), end)
+        for index, byte in enumerate(block):
+            if byte:
+                return position + index, position + index - start <= 256
+        position += len(block)
+    return end, True
+
+
+def _fsb_size(
+    stream: BinaryIO,
+    offset: int,
+    end: int,
+    cancelled: Callable[[], bool] | None,
+) -> tuple[int, int]:
+    _check(cancelled)
+    magic = _read(stream, offset, 4, end)
+    if magic not in (b"FSB1", b"FSB2", b"FSB3", b"FSB4", b"FSB5"):
+        raise MalformedFormat("invalid FSB bank magic")
+    if magic == b"FSB5":
+        prefix = _read(stream, offset, 0x18, end)
+        version, count, headers, names, data = struct.unpack_from("<5I", prefix, 4)
+        if version not in (0, 1):
+            raise MalformedFormat("unsupported FSB5 version")
+        header_size = 0x40 if version == 0 else 0x3C
+        _read(stream, offset, header_size, end)
+        total = header_size + headers + names + data
+    else:
+        header_size = {
+            b"FSB1": 0x10,
+            b"FSB2": 0x10,
+            b"FSB3": 0x18,
+            b"FSB4": 0x30,
+        }[magic]
+        header = _read(stream, offset, header_size, end)
+        if magic == b"FSB1":
+            count, data = struct.unpack_from("<II", header, 4)
+            total = header_size + 0x40 * count + data
+        else:
+            count, headers, data = struct.unpack_from("<3I", header, 4)
+            total = header_size + headers + data
+            if magic in (b"FSB3", b"FSB4"):
+                flags = struct.unpack_from("<I", header, 0x14)[0]
+                if flags & 4:
+                    raise UnsupportedFormat(
+                        "encrypted FSB sample data is not supported"
+                    )
+    if count > 200_000:
+        raise UnsupportedFormat("FSB sample count exceeds supported limit")
+    if total > end - offset:
+        raise MalformedFormat("truncated FSB bank")
+    if total > 2 * 1024**3:
+        raise UnsupportedFormat("bank exceeds the 2 GiB limit")
+    return total, count
+
+
+def _fsb_chain(
+    stream: BinaryIO,
+    start: int,
+    end: int,
+    cancelled: Callable[[], bool] | None,
+    *,
+    strict_first: bool,
+) -> tuple[list[tuple[int, int]], list[Exception]]:
+    banks: list[tuple[int, int]] = []
+    problems: list[Exception] = []
+    position = start
+    first = True
+    while position < end:
+        _check(cancelled)
+        trimmed, within_limit = _skip_zeros(stream, position, end, cancelled)
+        if trimmed == end:
+            break
+        if trimmed != position:
+            if not within_limit:
+                problems.append(
+                    UnsupportedFormat(
+                        "data after the FSB5 banks is not read"
+                        if not banks
+                        else "data after the FSB bank is not read"
+                    )
+                )
+                break
+            position = trimmed
+        try:
+            length, count = _fsb_size(stream, position, end, cancelled)
+        except (MalformedFormat, UnsupportedFormat) as error:
+            if strict_first and first:
+                raise
+            problems.append(
+                UnsupportedFormat("data after the FSB5 banks is not read")
+                if banks
+                else error
+            )
+            break
+        first = False
+        if count:
+            banks.append((position, length))
+            if len(banks) > _MAX_BANKS:
+                raise UnsupportedFormat("too many FSB banks")
+        position += length
+    return banks, problems
+
+
+def _fsb_listing(
+    stream: BinaryIO,
+    size: int,
+    *,
+    cancelled: Callable[[], bool] | None = None,
+) -> SoundListing:
+    magic = _read(stream, 0, 4, size)
+    if magic == b"FSB5":
+        banks, errors = _fsb_chain(stream, 0, size, cancelled, strict_first=True)
+    else:
+        length, count = _fsb_size(stream, 0, size, cancelled)
+        banks = [(0, length)] if count else []
+        errors = []
+        trailing, _ = _skip_zeros(stream, length, size, cancelled)
+        if trailing < size:
+            errors.append(UnsupportedFormat("data after the FSB bank is not read"))
+    sounds = tuple(
+        Sound(str(index), offset, length)
+        for index, (offset, length) in enumerate(banks)
+    )
+    problems = tuple(
+        SoundProblem(f"skipped{index}", error) for index, error in enumerate(errors)
+    )
+    return SoundListing(sounds, problems)
+
+
+def _fmod_listing(
+    stream: BinaryIO,
+    size: int,
+    *,
+    cancelled: Callable[[], bool] | None = None,
+) -> SoundListing:
+    if (
+        size < 12
+        or _read(stream, 0, 4, size) != b"RIFF"
+        or _read(stream, 8, 4, size) != b"FEV "
+    ):
+        raise UnsupportedFormat("not an FMOD bank")
+    riff_end = struct.unpack("<I", _read(stream, 4, 4, size))[0] + 8
+    if not 12 <= riff_end <= size:
+        raise MalformedFormat("invalid FMOD RIFF size")
+    position = 12
+    chunks = 0
+    sounds: list[Sound] = []
+    problems: list[SoundProblem] = []
+    while position < riff_end:
+        _check(cancelled)
+        chunks += 1
+        if chunks > _MAX_CHUNKS or riff_end - position < 8:
+            raise MalformedFormat("invalid or excessive FMOD chunks")
+        tag, length = struct.unpack("<4sI", _read(stream, position, 8, riff_end))
+        body = position + 8
+        chunk_end = body + length
+        next_position = chunk_end + (length & 1)
+        if next_position > riff_end:
+            raise MalformedFormat("FMOD RIFF chunk exceeds file")
+        if tag == b"SND ":
+            payload, padding_ok = _skip_zeros(stream, body, chunk_end, cancelled)
+            if (
+                payload == chunk_end
+                or chunk_end - payload < 4
+                or not padding_ok
+                or _read(stream, payload, 4, chunk_end) != b"FSB5"
+            ):
+                problems.append(
+                    SoundProblem(
+                        f"skipped{len(problems)}",
+                        UnsupportedFormat(
+                            "SND data is not FSB5 (encrypted or unsupported)"
+                        ),
+                    )
+                )
+            else:
+                banks, errors = _fsb_chain(
+                    stream, payload, chunk_end, cancelled, strict_first=False
+                )
+                for offset, bank_size in banks:
+                    sounds.append(Sound(str(len(sounds)), offset, bank_size))
+                problems.extend(
+                    SoundProblem(f"skipped{len(problems) + index}", error)
+                    for index, error in enumerate(errors)
+                )
+        position = next_position
+    return SoundListing(tuple(sounds), tuple(problems))
+
+
+def _no_plain_reader(
+    stream: BinaryIO,
+    size: int,
+    *,
+    observe: Callable[[bytes], None] | None = None,
+    cancelled: Callable[[], bool] | None = None,
+) -> AudioReader:
+    raise UnsupportedFormat("bank formats do not have a whole-file reader")
+
+
+def fsb_format(
+    decoder: Callable[[], VgmstreamDecoder] | None = None,
+) -> AudioFormat:
+    def stage(
+        stream: BinaryIO,
+        size: int,
+        *,
+        cancelled: Callable[[], bool] | None = None,
+    ) -> StagedVgmstreamBank:
+        return StagedVgmstreamBank(
+            stream,
+            size,
+            ".fsb",
+            "fsb",
+            decoder,
+            None,
+            cancelled,
+        )
+
+    stage_bank: StageBank = stage
+    return AudioFormat(
+        "fsb",
+        frozenset({".fsb"}),
+        4,
+        lambda head: head.startswith((b"FSB1", b"FSB2", b"FSB3", b"FSB4", b"FSB5")),
+        _no_plain_reader,
+        "vgmstream-r2168",
+        _fsb_listing,
+        stage_bank,
+    )
+
+
+def fmod_format(
+    decoder: Callable[[], VgmstreamDecoder] | None = None,
+) -> AudioFormat:
+    def stage(
+        stream: BinaryIO,
+        size: int,
+        *,
+        cancelled: Callable[[], bool] | None = None,
+    ) -> StagedVgmstreamBank:
+        return StagedVgmstreamBank(
+            stream,
+            size,
+            ".bank",
+            "fmod",
+            decoder,
+            None,
+            cancelled,
+        )
+
+    stage_bank: StageBank = stage
+    return AudioFormat(
+        "fmod",
+        frozenset({".bank"}),
+        12,
+        lambda head: len(head) >= 12 and head[:4] == b"RIFF" and head[8:12] == b"FEV ",
+        _no_plain_reader,
+        "vgmstream-r2168",
+        _fmod_listing,
+        stage_bank,
+    )

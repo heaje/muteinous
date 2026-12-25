@@ -1,0 +1,150 @@
+from __future__ import annotations
+
+import io
+import struct
+from collections.abc import Callable
+
+import pytest
+
+from muteinous.plugins.video_games.formats.audio.base import (
+    AudioFormat,
+    SoundListing,
+    StagedBank,
+)
+from muteinous.plugins.video_games.formats.audio.fsb import fmod_format, fsb_format
+from muteinous.plugins.video_games.formats.audio.isb import isb_format
+from muteinous.plugins.video_games.formats.audio.sead import sead_format
+from muteinous.plugins.video_games.formats.errors import (
+    DecoderUnavailable,
+    MalformedFormat,
+    ReadCancelled,
+    UnsupportedFormat,
+)
+from tests.support.audio_banks import (
+    fmod_bank,
+    fmod_container,
+    fsb4,
+    fsb5,
+    isb_bank,
+    sead_bank,
+)
+from tests.support.wwise import stand_in_provider
+
+
+def _stage(format_: AudioFormat, value: bytes) -> StagedBank:
+    assert format_.stage is not None
+    return format_.stage(io.BytesIO(value), len(value))
+
+
+def _list(format_: AudioFormat, value: bytes) -> SoundListing:
+    assert format_.sounds is not None
+    return format_.sounds(io.BytesIO(value), len(value))
+
+
+def test_fsb5_chain_padding_and_leftover_problem() -> None:
+    one, two = fsb5(), fsb5()
+    value = one + bytes(256) + two + b"junk"
+    listing = _list(fsb_format(), value)
+    assert len(listing.sounds) == 2
+    assert len(listing.problems) == 1
+    assert isinstance(listing.problems[0].error, UnsupportedFormat)
+    trailing = one + bytes(5000)
+    assert len(_list(fsb_format(), trailing).sounds) == 1
+
+
+def test_fsb_truncation_and_fsb4_encryption() -> None:
+    with pytest.raises(MalformedFormat):
+        _list(fsb_format(), b"FSB5")
+    with pytest.raises(UnsupportedFormat):
+        _list(fsb_format(), fsb4(encrypted=True))
+
+
+def test_fsb4_leftover_message_does_not_name_fsb5() -> None:
+    listing = _list(fsb_format(), fsb4() + b"junk")
+    assert len(listing.problems) == 1
+    assert str(listing.problems[0].error) == "data after the FSB bank is not read"
+
+
+def test_fmod_encrypted_payload_refusal_and_metadata_only_bank() -> None:
+    encrypted = fmod_bank(b"secret")
+    listing = _list(fmod_format(), encrypted)
+    assert not listing.sounds
+    assert isinstance(listing.problems[0].error, UnsupportedFormat)
+    body = b"FEV "
+    empty = b"RIFF" + struct.pack("<I", len(body)) + body
+    assert _list(fmod_format(), empty).sounds == ()
+
+
+def test_fmod_reports_each_bad_snd_chunk() -> None:
+    listing = _list(fmod_format(), fmod_container([b"bad!", b"nope"]))
+    assert [problem.key for problem in listing.problems] == ["skipped0", "skipped1"]
+
+
+@pytest.mark.parametrize(
+    ("format_factory", "bank"),
+    [
+        (fsb_format, fsb5()),
+        (fmod_format, fmod_bank()),
+        (isb_format, isb_bank()),
+    ],
+)
+def test_staging_counts_and_opens_bank_subsounds(
+    format_factory: Callable[..., AudioFormat], bank: bytes
+) -> None:
+    staged = _stage(format_factory(stand_in_provider()), bank)
+    try:
+        assert staged.count() == 2
+        reader = staged.open(2)
+        assert reader.native_encoding.startswith(format_factory().id + "-")
+        assert b"".join(reader.blocks()) == b"\x03\x00\x04\x00"
+    finally:
+        staged.close()
+        staged.close()
+
+
+def test_staging_checks_decoder_before_copy_and_honors_cancellation() -> None:
+    bank = fsb5()
+    with pytest.raises(DecoderUnavailable):
+        _stage(fsb_format(), bank)
+    with pytest.raises(ReadCancelled):
+        descriptor = fsb_format(stand_in_provider())
+        assert descriptor.stage is not None
+        descriptor.stage(io.BytesIO(bank), len(bank), cancelled=lambda: True)
+
+
+@pytest.mark.parametrize("kind", [b"sabf", b"mabf"])
+def test_sead_encryption_flags_and_ciph_refuse(kind: bytes) -> None:
+    descriptor = sead_format(stand_in_provider())
+    assert descriptor.stage is not None
+    for value in (
+        sead_bank(kind, flag=1),
+        sead_bank(kind, ciph=1),
+        sead_bank(kind, ciph=56),
+        sead_bank(kind, ciph=56, high_bits=True),
+    ):
+        staged = descriptor.stage(io.BytesIO(value), len(value))
+        try:
+            with pytest.raises(UnsupportedFormat, match="encrypted SEAD"):
+                staged.open(1)
+        finally:
+            staged.close()
+
+
+@pytest.mark.parametrize("kind", [b"sabf", b"mabf"])
+def test_sead_clean_hca_and_non_hca_decode(kind: bytes) -> None:
+    descriptor = sead_format(stand_in_provider())
+    assert descriptor.stage is not None
+    for value in (sead_bank(kind), sead_bank(kind, codec=1)):
+        staged = descriptor.stage(io.BytesIO(value), len(value))
+        try:
+            assert staged.count() == 2
+            assert b"".join(staged.open(1).blocks()) == b"\x01\x00\x02\x00"
+        finally:
+            staged.close()
+
+
+def test_isb_extent_is_validated() -> None:
+    value = isb_bank()
+    assert len(_list(isb_format(), value).sounds) == 1
+    with pytest.raises(MalformedFormat):
+        _list(isb_format(), value + b"x")

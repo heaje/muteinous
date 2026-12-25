@@ -8,10 +8,11 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import BinaryIO
 
-from muteinous.core.audio.pcm import BLOCK_FRAMES, PCMFormat, checked_blocks
+from muteinous.core.audio.pcm import PCMFormat
 from muteinous.infrastructure.tools import ToolCancelled, ToolError, ToolUnavailable
 from muteinous.infrastructure.tools.vgmstream import VgmstreamDecoder
-from muteinous.plugins.video_games.formats.audio.base import AudioFormat
+from muteinous.plugins.video_games.formats.audio.base import AudioFormat, AudioReader
+from muteinous.plugins.video_games.formats.audio.decoded import DecodedPCMReader
 from muteinous.plugins.video_games.formats.errors import (
     DecoderUnavailable,
     IncompleteMedia,
@@ -154,96 +155,66 @@ class WEMReader:
     ) -> None:
         if size > MAX_WEM_BYTES:
             raise UnsupportedFormat("Wwise media exceeds the 512 MiB limit")
-        temporary = tempfile.TemporaryFile()
-        try:
-            with tempfile.TemporaryDirectory() as directory:
-                source = Path(directory) / "media.wem"
-                stream.seek(0)
-                remaining = size
-                with source.open("wb") as staged:
-                    while remaining:
-                        _check(cancelled)
-                        block = stream.read(min(64 * 1024, remaining))
-                        if not block:
-                            raise MalformedFormat("Short Wwise source")
-                        staged.write(block)
-                        if observe is not None:
-                            observe(block)
-                        remaining -= len(block)
-                    if stream.read(1):
-                        raise MalformedFormat("Long Wwise source")
-                with source.open("rb") as staged_input:
-                    codec, channels, _rate = inspect_wem(
-                        staged_input, size, cancelled=cancelled
-                    )
-                if decoder is None:
-                    raise DecoderUnavailable(
-                        "vgmstream r2168 is not set up; it is downloaded only after approval; Windows x64 only"
-                    )
-                try:
-                    tool = decoder()
-                except ToolUnavailable as error:
-                    raise DecoderUnavailable(str(error)) from error
-                try:
-                    decoded = tool.decode(source, Path(directory), cancelled=cancelled)
-                except ToolCancelled as error:
-                    raise ReadCancelled(str(error)) from error
-                except ToolUnavailable as error:
-                    raise DecoderUnavailable(str(error)) from error
-                except ToolError as error:
-                    raise MalformedFormat(str(error)) from error
-                if "Wwise" not in decoded.source_format:
-                    raise UnsupportedFormat("vgmstream did not identify Wwise media")
-                self._info = decoded.pcm
-                if self._info.channels != channels:
-                    raise MalformedFormat(
-                        "Decoded Wwise channel count differs from header"
-                    )
-                # Use the decoder's PCM rate; vgmstream r2168 reports 48 kHz for Wwise Opus
-                # regardless of the header rate, so comparing the two would reject valid output.
-                self._loop = decoded.loop
-                self._encoding = f"wwise-{codec}"
-                self._cancelled = cancelled
-                with decoded.path.open("rb") as wav:
-                    wav.seek(decoded.data_offset)
-                    remaining = self._info.frames * self._info.frame_bytes
-                    while remaining:
-                        block = wav.read(min(64 * 1024, remaining))
-                        if not block:
-                            raise MalformedFormat("Truncated decoded PCM")
-                        temporary.write(block)
-                        remaining -= len(block)
-            temporary.seek(0)
-        except BaseException:
-            temporary.close()
-            raise
-        self._pcm = temporary
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "media.wem"
+            stream.seek(0)
+            remaining = size
+            with source.open("wb") as staged:
+                while remaining:
+                    _check(cancelled)
+                    block = stream.read(min(64 * 1024, remaining))
+                    if not block:
+                        raise MalformedFormat("Short Wwise source")
+                    staged.write(block)
+                    if observe is not None:
+                        observe(block)
+                    remaining -= len(block)
+                if stream.read(1):
+                    raise MalformedFormat("Long Wwise source")
+            with source.open("rb") as staged_input:
+                codec, channels, _rate = inspect_wem(
+                    staged_input, size, cancelled=cancelled
+                )
+            if decoder is None:
+                raise DecoderUnavailable(
+                    "vgmstream r2168 is not set up; it is downloaded only after approval; Windows x64 only"
+                )
+            try:
+                tool = decoder()
+            except ToolUnavailable as error:
+                raise DecoderUnavailable(str(error)) from error
+            try:
+                decoded = tool.decode(source, Path(directory), cancelled=cancelled)
+            except ToolCancelled as error:
+                raise ReadCancelled(str(error)) from error
+            except ToolUnavailable as error:
+                raise DecoderUnavailable(str(error)) from error
+            except ToolError as error:
+                raise MalformedFormat(str(error)) from error
+            if "Wwise" not in decoded.source_format:
+                raise UnsupportedFormat("vgmstream did not identify Wwise media")
+            if decoded.pcm.channels != channels:
+                raise MalformedFormat("Decoded Wwise channel count differs from header")
+            # Use the decoder's PCM rate; vgmstream r2168 reports 48 kHz for Wwise Opus /
+            # regardless of the header rate, so comparing the two would reject valid output.
+            self._reader: AudioReader = DecodedPCMReader(
+                decoded, f"wwise-{codec}", cancelled
+            )
 
     @property
     def info(self) -> PCMFormat:
-        return self._info
+        return self._reader.info
 
     @property
     def loop(self) -> tuple[int, int] | None:
-        return self._loop
+        return self._reader.loop
 
     @property
     def native_encoding(self) -> str:
-        return self._encoding
+        return self._reader.native_encoding
 
     def blocks(self) -> Iterator[bytes]:
-        def read_blocks() -> Iterator[bytes]:
-            remaining = self.info.frames
-            while remaining:
-                _check(self._cancelled)
-                count = min(BLOCK_FRAMES, remaining) * self.info.frame_bytes
-                block = self._pcm.read(count)
-                if len(block) != count:
-                    raise MalformedFormat("Truncated decoded PCM")
-                remaining -= count // self.info.frame_bytes
-                yield block
-
-        return checked_blocks(self.info, read_blocks())
+        return self._reader.blocks()
 
 
 def wem_format(

@@ -48,6 +48,26 @@ class OpenSound(Protocol):
     ) -> AbstractContextManager[AudioReader]: ...
 
 
+class StagedBank(Protocol):
+    def count(self) -> int: ...
+
+    def open(
+        self, index: int, *, cancelled: Callable[[], bool] | None = None
+    ) -> AudioReader: ...
+
+    def close(self) -> None: ...
+
+
+class StageBank(Protocol):
+    def __call__(
+        self,
+        stream: BinaryIO,
+        size: int,
+        *,
+        cancelled: Callable[[], bool] | None = None,
+    ) -> StagedBank: ...
+
+
 @dataclass(frozen=True, slots=True)
 class Sound:
     key: str
@@ -80,6 +100,7 @@ class AudioFormat:
     decoder: str | None = None
     sounds: Callable[..., SoundListing] | None = None
     open_sound: OpenSound | None = None
+    stage: StageBank | None = None
 
     @contextmanager
     def read_sound(
