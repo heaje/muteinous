@@ -101,6 +101,8 @@ def test_combined_audio_routing_is_content_first(tmp_path: Path) -> None:
         (tmp_path / f"wwise-{index}.wav").write_bytes(content)
     mp3_content = _mp3()
     (tmp_path / "audio.wem").write_bytes(mp3_content)
+    (tmp_path / "bank.data").write_bytes(b"BKHD")
+    (tmp_path / "package.wav").write_bytes(b"AKPK")
     assert all(not _matches_mp3_head(content) for content in (*standard, *wwise))
 
     formats = audio_formats()
@@ -115,6 +117,8 @@ def test_combined_audio_routing_is_content_first(tmp_path: Path) -> None:
     assert {path.name: kind.id for path, kind in selected} == {
         **{f"standard-{index}.wem": "wav" for index in range(len(standard))},
         **{f"wwise-{index}.wav": "wem" for index in range(len(wwise))},
+        "bank.data": "bnk",
+        "package.wav": "pck",
         "audio.wem": "mp3",
     }
 
