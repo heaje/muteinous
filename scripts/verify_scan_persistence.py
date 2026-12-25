@@ -35,6 +35,7 @@ import sys
 import tempfile
 import time
 from collections import Counter
+from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
 from typing import Any, cast
@@ -92,12 +93,42 @@ def _formats(
     def counted(fmt_id: str, opener: Any) -> Any:
         def open_counted(*args: Any, **kwargs: Any) -> Any:
             opens[fmt_id] += 1
-            opened_assets.add(Path(args[0].name).resolve().relative_to(root).as_posix())
+            source = getattr(args[0], "source", args[0])
+            opened_assets.add(Path(source.name).resolve().relative_to(root).as_posix())
             return opener(*args, **kwargs)
 
         return open_counted
 
-    return tuple(replace(fmt, open=counted(fmt.id, fmt.open)) for fmt in AUDIO_FORMATS)
+    wrapped = []
+    for fmt in AUDIO_FORMATS:
+        open_sound = fmt.open_sound
+        counted_sound = None
+        if open_sound is not None:
+
+            @contextmanager
+            def open_counted_sound(
+                *args: Any,
+                _fmt_id: str = fmt.id,
+                _opener: Any = open_sound,
+                **kwargs: Any,
+            ) -> Any:
+                opens[_fmt_id] += 1
+                source = getattr(args[0], "source", args[0])
+                opened_assets.add(
+                    Path(source.name).resolve().relative_to(root).as_posix()
+                )
+                with _opener(*args, **kwargs) as reader:
+                    yield reader
+
+            counted_sound = open_counted_sound
+        wrapped.append(
+            replace(
+                fmt,
+                open=counted(fmt.id, fmt.open),
+                open_sound=counted_sound,
+            )
+        )
+    return tuple(wrapped)
 
 
 def _original(_provider: str, _source: str, root: Path) -> str | None:

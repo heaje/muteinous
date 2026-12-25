@@ -10,6 +10,7 @@ import json
 import os
 from collections.abc import Callable, Sequence
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import asdict, replace
 from pathlib import Path
 from threading import Event, Lock
@@ -56,6 +57,7 @@ from muteinous.models.source import SourceAssetId, SourceFingerprint
 from muteinous.models.speech import SpeechAnalysisResult
 from muteinous.plugins.video_games.formats.audio.base import (
     AudioFormat,
+    AudioReader,
     Sound,
 )
 from muteinous.plugins.video_games.formats.audio.containers import (
@@ -389,7 +391,8 @@ def submit_speech_analysis(
                             None,
                             None,
                         )
-                    sound_key = segment_id.rsplit("::", 1)[1]
+                    prefix = f"{fmt.id}:{asset}::"
+                    sound_key = segment_id.removeprefix(prefix)
                     sound = proof.sounds.get(sound_key)
                     if sound is None:
                         raise MalformedFormat("Sound is missing from container index")
@@ -408,41 +411,47 @@ def submit_speech_analysis(
                                 None,
                                 None,
                             )
-                        reader = fmt.open(
-                            cast(
-                                BinaryIO,
-                                VerifiedSlice(
-                                    stream,
-                                    sound.offset,
-                                    sound.size,
-                                    proof.block_digests,
-                                    size,
-                                ),
+                        sound_view = cast(
+                            BinaryIO,
+                            VerifiedSlice(
+                                stream,
+                                sound.offset,
+                                sound.size,
+                                proof.block_digests,
+                                size,
                             ),
-                            sound.size,
-                            cancelled=cancelled,
+                        )
+                        reader_context: AbstractContextManager[AudioReader] = (
+                            fmt.read_sound(
+                                sound_view,
+                                sound,
+                                cancelled=cancelled,
+                            )
                         )
                         media_size = sound.size
                     else:
                         media_size = size
-                        reader = fmt.open(
-                            stream,
-                            size,
-                            observe=hasher.update,
-                            cancelled=cancelled,
+                        reader_context = nullcontext(
+                            fmt.open(
+                                stream,
+                                size,
+                                observe=hasher.update,
+                                cancelled=cancelled,
+                            )
                         )
-                    if reader.info != pcm:
-                        return (
-                            segment_id,
-                            SpeechAssessment(
-                                SpeechAssessmentKind.STALE_SOURCE,
-                                "Source evidence changed",
-                            ),
-                            None,
-                            None,
-                        )
-                    # A skipped clip is still read to verify it, but not kept.
-                    blocks = tuple(b for b in reader.blocks() if not unsupported)
+                    with reader_context as reader:
+                        if reader.info != pcm:
+                            return (
+                                segment_id,
+                                SpeechAssessment(
+                                    SpeechAssessmentKind.STALE_SOURCE,
+                                    "Source evidence changed",
+                                ),
+                                None,
+                                None,
+                            )
+                        # A skipped clip is still read to verify it, but not kept.
+                        blocks = tuple(b for b in reader.blocks() if not unsupported)
                 if sound is None and hasher.bytes_read != media_size:
                     raise UnstableSourceError("Incomplete source fingerprint")
                 try:

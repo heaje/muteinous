@@ -1,6 +1,9 @@
 """Shared interfaces for game audio readers and format descriptions."""
 
+from __future__ import annotations
+
 from collections.abc import Callable, Iterator
+from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass
 from typing import BinaryIO, Protocol
 
@@ -35,6 +38,16 @@ class OpenAudio(Protocol):
     ) -> AudioReader: ...
 
 
+class OpenSound(Protocol):
+    def __call__(
+        self,
+        source: BinaryIO,
+        sound: Sound,
+        *,
+        cancelled: Callable[[], bool] | None = None,
+    ) -> AbstractContextManager[AudioReader]: ...
+
+
 @dataclass(frozen=True, slots=True)
 class Sound:
     key: str
@@ -66,3 +79,19 @@ class AudioFormat:
     open: OpenAudio
     decoder: str | None = None
     sounds: Callable[..., SoundListing] | None = None
+    open_sound: OpenSound | None = None
+
+    @contextmanager
+    def read_sound(
+        self,
+        source: BinaryIO,
+        sound: Sound,
+        *,
+        cancelled: Callable[[], bool] | None = None,
+    ) -> Iterator[AudioReader]:
+        """Open one listed sound and keep any owned staging resource scoped."""
+        if self.open_sound is not None:
+            with self.open_sound(source, sound, cancelled=cancelled) as reader:
+                yield reader
+            return
+        yield self.open(source, sound.size, cancelled=cancelled)

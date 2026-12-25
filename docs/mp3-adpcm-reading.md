@@ -17,3 +17,5 @@ Decoding uses an in-process native decoder. A native decoder crash ends the appl
 MP3, MS/IMA ADPCM and ATRAC9 use the existing PyAV `av` 19.1.0 dependency. Patent position is unverified; no patent research was done. The [2026-12-24 residual-risk acceptance](architecture/decisions-amendments-december.md#amendment-2026-12-24-accept-residual-licensing-risk-of-the-bundled-pyav-wheel-140) accepts codec patent risk, but is not patent research or clearance.
 
 Synthetic reader and integration tests cover format behavior, scanning and speech-job plumbing. They do not establish broad game coverage or ATRAC9 sample correctness.
+
+These readers also handle matching entries in ZIP archives; see [ZIP reading](zip-reading.md).
