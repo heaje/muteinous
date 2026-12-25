@@ -405,7 +405,8 @@ def submit_speech_analysis(
                             None,
                             None,
                         )
-                    sound_key = segment_id.rsplit("::", 1)[1]
+                    prefix = f"{fmt.id}:{asset}::"
+                    sound_key = segment_id.removeprefix(prefix)
                     if fmt.stage is not None:
                         bank_key, index_text = sound_key.rsplit("/", 1)
                         sound = proof.sounds.get(bank_key)
