@@ -989,6 +989,8 @@ Coverage: [D160](decision-coverage-governance.md#d160).
 
 Related records: [11-24 replaceable lossless intermediate encoding](decisions-native-boundaries.md#amendment-2026-11-24-replaceable-lossless-intermediate-encoding) · [11-28 external-tool architecture](decisions-governance.md#approved-external-tool-architecture-2026-11-28) · [11-29 video-game plugin format and scanning layout](decisions-amendments-m1-m2.md#amendment-2026-11-29-video-game-plugin-format-and-scanning-layout).
 
+Later amendment: [2026-12-26 native Windows and containerised Linux builds, and optional oozextract (#277, #276)](decisions-amendments-december.md#amendment-2026-12-26-native-windows-and-containerised-linux-builds-and-the-optional-oozextract-package-277-276).
+
 ## [D161 — Keep routine test execution fast with explicit CI budgets](decisions-governance.md#d161--keep-routine-test-execution-fast-with-explicit-ci-budgets)
 
 Coverage: [D161](decision-coverage-governance.md#d161).
@@ -1013,17 +1015,23 @@ Coverage: [D164](decision-coverage-governance.md#d164).
 
 Related records: [11-28 external-tool architecture](decisions-governance.md#approved-external-tool-architecture-2026-11-28).
 
+Later amendment: [2026-12-26 native Windows and containerised Linux builds, and optional oozextract (#277, #276)](decisions-amendments-december.md#amendment-2026-12-26-native-windows-and-containerised-linux-builds-and-the-optional-oozextract-package-277-276).
+
 ## [D165 — Keep Windows comprehensive CI and require focused Linux/macOS portability checks](decisions-governance.md#d165--keep-windows-comprehensive-ci-and-require-focused-linuxmacos-portability-checks)
 
 Coverage: [D165](decision-coverage-governance.md#d165).
 
 Related records: [11-26 four-vCPU Windows CI baseline](decisions-governance.md#amendment-2026-11-26-four-vcpu-windows-ci-baseline) · [11-28 external-tool architecture](decisions-governance.md#approved-external-tool-architecture-2026-11-28).
 
+Later amendment: [2026-12-26 native Windows and containerised Linux builds, and optional oozextract (#277, #276)](decisions-amendments-december.md#amendment-2026-12-26-native-windows-and-containerised-linux-builds-and-the-optional-oozextract-package-277-276).
+
 ## [D166 — Version and publish intentionally through Git tags and draft GitHub Releases](decisions-governance.md#d166--version-and-publish-intentionally-through-git-tags-and-draft-github-releases)
 
 Coverage: [D166](decision-coverage-governance.md#d166).
 
 Related records: [11-24 draft-first publication](decisions-governance.md#amendment-2026-11-24-draft-first-publication) · [11-26 Pin model artifact provenance in the repository](decisions-amendments-m1-m2.md#amendment-2026-11-26-pin-model-artifact-provenance-in-the-repository) · [11-28 external-tool architecture](decisions-governance.md#approved-external-tool-architecture-2026-11-28) · [12-10 Windows code signing route (#141)](decisions-amendments-december.md#amendment-2026-12-10-windows-code-signing-route-141).
+
+Later amendment: [2026-12-26 native Windows and containerised Linux builds, and optional oozextract (#277, #276)](decisions-amendments-december.md#amendment-2026-12-26-native-windows-and-containerised-linux-builds-and-the-optional-oozextract-package-277-276).
 
 ### [Amendment (2026-11-24): draft-first publication](decisions-governance.md#amendment-2026-11-24-draft-first-publication)
 
@@ -1073,6 +1081,8 @@ Related record: [12-23 vgmstream r2168 exception](decisions-amendments-december.
 
 Related records: [11-29 Issue #53](decisions-amendments-m1-m2.md#approved-issue-53-implementation-decisions-2026-11-29) · [11-29 Issue #54](decisions-amendments-m1-m2.md#approved-issue-54-implementation-decisions-2026-11-29) · [12-02 D172](decisions-filtering.md#d172--data-driven-word-catalog-and-effective-preferences) · [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120).
 
+Later amendment: [2026-12-26 native Windows and containerised Linux builds, and optional oozextract (#277, #276)](decisions-amendments-december.md#amendment-2026-12-26-native-windows-and-containerised-linux-builds-and-the-optional-oozextract-package-277-276).
+
 ### [D169 — Approved external-tool acquisition, selection and lifecycle](decisions-governance.md#d169--approved-external-tool-acquisition-selection-and-lifecycle)
 
 Coverage: [D169](decision-coverage-governance.md#d169).
@@ -1097,6 +1107,8 @@ Related record: [12-23 vgmstream r2168 exception](decisions-amendments-december.
 
 Related records: [11-29 Issue #53](decisions-amendments-m1-m2.md#approved-issue-53-implementation-decisions-2026-11-29) · [11-29 Issue #54](decisions-amendments-m1-m2.md#approved-issue-54-implementation-decisions-2026-11-29) · [12-02 D172](decisions-filtering.md#d172--data-driven-word-catalog-and-effective-preferences) · [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120).
 
+Later amendment: [2026-12-26 native Windows and containerised Linux builds, and optional oozextract (#277, #276)](decisions-amendments-december.md#amendment-2026-12-26-native-windows-and-containerised-linux-builds-and-the-optional-oozextract-package-277-276).
+
 ## [Approved Issue #53 implementation decisions (2026-11-29)](decisions-amendments-m1-m2.md#approved-issue-53-implementation-decisions-2026-11-29)
 
 ## [Amendment 2026-11-29: video-game plugin format and scanning layout](decisions-amendments-m1-m2.md#amendment-2026-11-29-video-game-plugin-format-and-scanning-layout)
@@ -1107,6 +1119,10 @@ Related records: [11-29 Issue #53](decisions-amendments-m1-m2.md#approved-issue-
 Later amendment: [2026-12-25 read uncompressed WAV with PyAV (#269)](decisions-amendments-december.md#amendment-2026-12-25-read-uncompressed-wav-with-pyav-269).
 
 ## [Amendment 2026-12-25: read uncompressed WAV with PyAV (#269)](decisions-amendments-december.md#amendment-2026-12-25-read-uncompressed-wav-with-pyav-269)
+
+## [Amendment 2026-12-26: native Windows and containerised Linux builds, and the optional oozextract package (#277, #276)](decisions-amendments-december.md#amendment-2026-12-26-native-windows-and-containerised-linux-builds-and-the-optional-oozextract-package-277-276)
+
+See the [build architecture plan](../build-architecture.md).
 
 ## [Approved Issue #55 implementation decisions (2026-12-01)](decisions-amendments-m1-m2.md#approved-issue-55-implementation-decisions-2026-12-01)
 
