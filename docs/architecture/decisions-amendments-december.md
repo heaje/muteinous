@@ -466,7 +466,8 @@ setup, CI/release sequence and evidence.
 - **D160.** Permit one additional distributable package in this repository:
   the optional compiled `oozextract` binding. `muteinous` remains one
   pure-Python package and works without the binding; Oodle entries then report
-  unsupported.
+  unsupported. #276 proposed this packaging shape subject to confirmation;
+  merging the pull request that adds this record confirms it.
 - **D163–D165.** D163 is unchanged: build commands are Task targets. D164's uv
   rules are unchanged; add committed `Cargo.lock`, a pinned Rust toolchain, and
   Dependabot Cargo and Docker updates. D165 PR checks also build and test the

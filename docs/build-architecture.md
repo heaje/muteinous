@@ -90,7 +90,9 @@ added. D165's existing PR gates remain and gain binding build/test coverage.
 D166 keeps Git-tag-derived versions, draft-only releases, human publication,
 and no PyPI; release assets gain the two binding wheels and corresponding source
 and notices. D160's narrow additional optional compiled package and D168's
-pinned GPL exception are recorded in the accompanying amendment.
+pinned GPL exception are recorded in the accompanying amendment. #276 proposed
+the separate-package shape subject to confirmation; merging the pull request
+that adds this record confirms it.
 
 The Windows installer remains deferred until the desktop application exists.
 The current #140 planning choice is Inno Setup EXE; it is not yet a formal
