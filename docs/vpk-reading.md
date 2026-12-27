@@ -40,9 +40,13 @@ but are not verified. Reads are read-only and cancellable.
 Bank entries are copied to a private temporary directory using a fixed filename;
 each scan or speech run copies an entry once to list it and once for its reading
 pass (speech lists the archive again). Rescanning an unchanged archive from a
-previous scan reuses its results without copying bank entries. Bank reader
-staging can temporarily require about twice an FSB, FMOD, ISACT or SEAD bank's
-size. Copies are bounded, cancellable, and cleaned after use.
+previous scan reuses its results without copying bank entries. While a sound is
+read, temporary disk use can include the copy of the archive entry, the
+decoder's own copy of the bank or media, and the decoded audio, which is briefly
+held twice and is often much larger than the bank. Each speech worker can need
+this at the same time. Free space is not checked beforehand
+([issue #282](https://github.com/heaje/muteinous/issues/282)). Copies are
+bounded, cancellable, and cleaned after use.
 The directory and each referenced chunk are fingerprinted. Segment
 dependencies include the directory plus any used chunk. An inaccessible chunk
 fails only sounds that need it; a changing directory or chunk makes the archive

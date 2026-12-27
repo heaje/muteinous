@@ -40,7 +40,8 @@ not located. Other `.sab` header variants are not read by PyAV or vgmstream and
 are reported as unsupported.
 
 Each bank is staged once as a private copy, requiring temporary disk space up
-to the bank size; speech analysis may stage several banks at once. Each sound
+to the bank size for that staged copy; decoded audio needs additional space.
+Speech analysis may stage several banks at once. Each sound
 uses one decoder process, so banks with tens of thousands of sounds can take a
 long time. Damage inside a codec payload may decode to silence or noise without
 an error. These readers are supported on Windows x64 only. There is no approval
@@ -55,8 +56,12 @@ loose bank behavior is unchanged. Each scan run and each speech run copies an
 archive bank entry twice in private temporary directories with fixed filenames:
 once to list and once for the reading pass (speech lists the archive again).
 Rescanning an unchanged archive from a previous scan reuses its results without
-copying bank entries. Together with this reader's own staging, a bank
-temporarily needs about twice its size in disk space; copies are cleaned on all
-exits.
+copying bank entries. While a sound is read, temporary disk use can include the
+copy of the archive entry, the decoder's own copy of the bank or media, and the
+decoded audio, which is briefly held twice and is often much larger than the
+bank. Each speech worker can need this at the same time. Free space is not
+checked beforehand
+([issue #282](https://github.com/heaje/muteinous/issues/282)). Copies are
+cleaned on all exits.
 
 Synthetic tests use a stand-in decoder and do not show that real media decodes.

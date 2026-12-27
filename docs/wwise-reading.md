@@ -118,9 +118,13 @@ limit) and count toward the 32 GiB archive total. A bank entry is copied to a
 private fixed-name temporary file twice in each scan run and each speech run:
 once to list and once for that run's reading pass (speech lists the archive
 again). Rescanning an unchanged archive from a previous scan reuses its results
-without copying bank entries. A Wwise bank's additional staging can temporarily
-require about twice its size in disk space. Copies are cleaned on success,
-error, and cancellation.
+without copying bank entries. While a sound is read, temporary disk use can
+include the copy of the archive entry, the decoder's own copy of the bank or
+media, and the decoded audio, which is briefly held twice and is often much
+larger than the bank. Each speech worker can need this at the same time. Free
+space is not checked beforehand
+([issue #282](https://github.com/heaje/muteinous/issues/282)). Copies are
+cleaned on success, error, and cancellation.
 
 Synthetic tests use a stand-in decoder; they do not show that real Wwise audio
 decodes correctly. CI never downloads vgmstream. This reader does not write or

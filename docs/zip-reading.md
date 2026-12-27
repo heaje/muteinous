@@ -61,10 +61,14 @@ prefix needed for detection. Each scan run and each speech run copies a bank
 entry twice to a private temporary directory with a fixed filename: once to
 list it and once for that run's reading pass (speech lists the archive again).
 Rescanning an unchanged archive from a previous scan reuses its results without
-copying bank entries. Bank readers stage their own sound data as needed; FSB, FMOD, ISACT and
-SEAD banks can therefore temporarily require about twice their size in disk
-space. Plain audio retains its prior staging behavior. Copies are cleaned on
-success, error, or cancellation, and cancellation is checked between blocks.
+copying bank entries. Bank readers stage their own sound data as needed. While a
+sound is read, temporary disk use can include the copy of the archive entry, the
+decoder's own copy of the bank or media, and the decoded audio, which is briefly
+held twice and is often much larger than the bank. Each speech worker can need
+this at the same time. Free space is not checked beforehand
+([issue #282](https://github.com/heaje/muteinous/issues/282)). Plain audio
+retains its prior staging behavior. Copies are cleaned on success, error, or
+cancellation, and cancellation is checked between blocks.
 
 Synthetic tests do not establish behavior on every real archive. The reader
 does not write or rebuild archives; that is milestone M4.
