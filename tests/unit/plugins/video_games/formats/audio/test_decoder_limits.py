@@ -34,7 +34,9 @@ else:
 def _decoder(tmp_path: Path, mode: str, limits: DecodeLimits) -> VgmstreamDecoder:
     script = tmp_path / "decoder.py"
     script.write_text(_DECODER, encoding="utf-8")
-    return VgmstreamDecoder((sys.executable, "-I", str(script), mode), limits=limits)
+    # Fakes need only the standard library; avoid Windows' venv launcher process.
+    interpreter = getattr(sys, "_base_executable", sys.executable)
+    return VgmstreamDecoder((interpreter, "-I", str(script), mode), limits=limits)
 
 
 @pytest.mark.parametrize("kind", ["wem", "bank"])

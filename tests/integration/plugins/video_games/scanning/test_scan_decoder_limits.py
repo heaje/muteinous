@@ -17,8 +17,10 @@ def _decoder(tmp_path: Path, failing: bool) -> VgmstreamDecoder:
         script.write_text("raise SystemExit(4)\n", encoding="utf-8")
     else:
         script = Path(__file__).parents[4] / "support" / "vgmstream_stand_in.py"
+    # Fakes need only the standard library; avoid Windows' venv launcher process.
+    interpreter = getattr(sys, "_base_executable", sys.executable)
     return VgmstreamDecoder(
-        (sys.executable, "-I", str(script)),
+        (interpreter, "-I", str(script)),
         limits=DecodeLimits(max_output_bytes=44) if not failing else DecodeLimits(),
     )
 
