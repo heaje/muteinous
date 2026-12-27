@@ -46,8 +46,14 @@ long time. Damage inside a codec payload may decode to silence or noise without
 an error. These readers are supported on Windows x64 only. There is no approval
 UI.
 
-These bank formats remain unsupported inside ZIP archives; the follow-up is
-tracked in [issue #267](https://github.com/heaje/muteinous/issues/267). ZIPs
-can still contain supported standalone audio entries; see [ZIP reading](zip-reading.md).
+ZIP and VPK bank entries use these same bank readers and preserve each reader's
+sound key after the stored entry name (for example,
+`zip:voices.zip::v.fsb::0/1`). Plain entries whose names begin with a claimed
+bank entry name plus `::` are refused to avoid identity collisions. A missing
+decoder inside an archive is an unsupported failure for that bank/sound only;
+loose bank behavior is unchanged. Archive banks are copied once to list and
+once for each scan or speech pass, in private temporary directories with fixed
+filenames. Together with this reader's own staging, a bank temporarily needs
+about twice its size in disk space; copies are cleaned on all exits.
 
 Synthetic tests use a stand-in decoder and do not show that real media decodes.

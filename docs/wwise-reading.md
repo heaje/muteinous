@@ -16,6 +16,12 @@ An individual streamed or external package sound whose declared range extends
 past the end of the container is reported as malformed; the container and its
 other entries remain available.
 
+Inside ZIP and VPK archives, Wwise bank/package sounds preserve their reader key
+after the entry name (for example, `zip:voices.zip::v.bnk::123` or
+`zip:voices.zip::v.pck::bank:English:1:2`). Plain entries beginning with a
+claimed bank entry name plus `::` are refused to avoid identity conflicts.
+Missing decoders inside an archive fail only the affected bank or sound.
+
 Stable identities do not include offsets: bank media uses its decimal media
 ID; package streams and external media use `stream:{language}:{id}` and
 `external:{language}:{id}`; package bank media uses
@@ -106,6 +112,12 @@ those with many thousands of sounds, can therefore take a long time. Container
 indexes are read without copying the whole container into memory. Speech
 analysis fingerprints the container once per job and verifies each exact sound
 range again when opening it.
+
+Archive bank entries are limited to 2 GiB (rather than the 512 MiB plain-audio
+limit) and count toward the 32 GiB archive total. A bank entry is copied to a
+private fixed-name temporary file once to list and once per scan/speech reading
+pass. A Wwise bank's additional staging can temporarily require about twice its
+size in disk space. Copies are cleaned on success, error, and cancellation.
 
 Synthetic tests use a stand-in decoder; they do not show that real Wwise audio
 decodes correctly. CI never downloads vgmstream. This reader does not write or

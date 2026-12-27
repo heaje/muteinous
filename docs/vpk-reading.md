@@ -15,8 +15,10 @@ extracting files.
 Each entry is claimed like a loose file: content first, then suffix. Unclaimed
 entries are ignored. Supported entry audio uses the same readers as loose
 files. An entry's identity is
-`vpk:<directory archive path>::<entry path as stored>`; it has no offset
-component. Preload bytes are part of the entry and may be followed by bytes
+`vpk:<directory archive path>::<entry path as stored>`; embedded bank sound
+identity appends `::<bank sound key>`, with no byte-offset component. A plain
+entry beginning with a claimed bank entry name plus `::` is refused. Preload
+bytes are part of the entry and may be followed by bytes
 from the directory file or one numbered chunk. A sound uses at most one chunk.
 Chunk names are derived only from the directory filename and archive index.
 
@@ -24,16 +26,20 @@ Chunk names are derived only from the directory filename and archive index.
 
 Unsupported versions, malformed or truncated trees, invalid entry
 terminators, unsafe or duplicate names, invalid text names, out-of-range
-embedded data, corrupt entry CRCs, nested ZIP/VPK archives, audio containers
-(including banks and packages), and oversized audio entries are reported.
-Bank formats inside VPK are refused; [issue #267](https://github.com/heaje/muteinous/issues/267)
-tracks bank-format reading inside ZIP, not VPK.
+embedded data, corrupt entry CRCs, nested ZIP/VPK archives, and oversized audio
+entries are reported. Bank entries use their existing readers; their CRC is
+checked both when listing and when copying for scan or speech. Missing decoders
+are unsupported failures for only the affected bank or sound.
 
 The tree is limited to 64 MiB and 200,000 entries; entry names are limited to
-1024 characters. Each audio entry is limited to 512 MiB and declared audio
+1024 characters. Each plain audio entry is limited to 512 MiB, bank entries to
+2 GiB, and declared audio
 across one archive to 32 GiB. Version 2 MD5 and signature sections are bounded
 but are not verified. Reads are read-only and cancellable.
 
+Bank entries are copied to a private temporary directory using a fixed filename;
+bank reader staging can temporarily require about twice an FSB, FMOD, ISACT or
+SEAD bank's size. Copies are bounded, cancellable, and cleaned after use.
 The directory and each referenced chunk are fingerprinted. Segment
 dependencies include the directory plus any used chunk. An inaccessible chunk
 fails only sounds that need it; a changing directory or chunk makes the archive

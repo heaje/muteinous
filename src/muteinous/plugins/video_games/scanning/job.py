@@ -30,12 +30,21 @@ from muteinous.infrastructure.sources.scheduled import OriginalCheck
 from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespace
 from muteinous.models.segment import Segment
 from muteinous.models.source import SourceAssetId, SourceFingerprint
-from muteinous.plugins.video_games.formats.audio.base import AudioFormat, Sound
+from muteinous.plugins.video_games.formats.audio.base import (
+    AudioFormat,
+    Sound,
+    StagedBank,
+)
 from muteinous.plugins.video_games.formats.audio.containers import (
     VerifiedBlockMismatch,
     VerifiedSlice,
     fingerprint_container,
     verified_sound_view,
+)
+from muteinous.plugins.video_games.formats.audio.embedded import (
+    EmbeddedEntryCopy,
+    EmbeddedSound,
+    bounded_slice,
 )
 from muteinous.plugins.video_games.formats.audio.supported import AUDIO_FORMATS
 from muteinous.plugins.video_games.formats.errors import (
@@ -63,6 +72,21 @@ def _format_failure(error: UnsupportedFormat | MalformedFormat) -> ScanFailure:
     return ScanFailure(kind, str(error))
 
 
+def _stage_embedded_bank(
+    fmt: AudioFormat,
+    copied: EmbeddedEntryCopy,
+    sound: Sound,
+    cancelled: Callable[[], bool],
+) -> StagedBank:
+    assert fmt.stage is not None
+    with copied.open() as bank_source:
+        return fmt.stage(
+            bounded_slice(bank_source, sound.offset, sound.size, copied.size),
+            sound.size,
+            cancelled=cancelled,
+        )
+
+
 def _scan_staged_bank(
     fmt: AudioFormat,
     stream: BinaryIO,
@@ -72,35 +96,55 @@ def _scan_staged_bank(
     report_sound: Callable[[], None],
     block_digests: tuple[bytes, ...],
     source_size: int,
-) -> tuple[list[Segment], dict[str, AudioMetadata], dict[SourceAssetId, ScanFailure]]:
+    *,
+    stage_factory: Callable[[], StagedBank] | None = None,
+    bank_asset: SourceAssetId | None = None,
+    segment_prefix: str | None = None,
+    fatal_decoder: bool = True,
+    dependencies: frozenset[SourceAssetId] | None = None,
+) -> tuple[
+    list[Segment],
+    dict[str, AudioMetadata],
+    dict[SourceAssetId, ScanFailure],
+    dict[str, frozenset[SourceAssetId]],
+]:
     assert fmt.stage is not None
     segments: list[Segment] = []
     audio: dict[str, AudioMetadata] = {}
     failures: dict[SourceAssetId, ScanFailure] = {}
-    bank_asset = SourceAssetId(f"{asset}::{sound.key}")
+    segment_dependencies: dict[str, frozenset[SourceAssetId]] = {}
+    sound_dependencies = dependencies or frozenset({asset})
+    bank_asset = bank_asset or SourceAssetId(f"{asset}::{sound.key}")
     staged = None
     try:
         try:
-            staged = fmt.stage(
-                cast(
-                    BinaryIO,
-                    VerifiedSlice(
-                        stream, sound.offset, sound.size, block_digests, source_size
+            staged = (
+                stage_factory()
+                if stage_factory is not None
+                else fmt.stage(
+                    cast(
+                        BinaryIO,
+                        VerifiedSlice(
+                            stream, sound.offset, sound.size, block_digests, source_size
+                        ),
                     ),
-                ),
-                sound.size,
-                cancelled=cancelled,
+                    sound.size,
+                    cancelled=cancelled,
+                )
             )
             count = staged.count(cancelled=cancelled)
         except ReadCancelled as error:
             if cancelled():
                 raise ScanCancelled("Scan cancelled") from error
             raise
-        except DecoderUnavailable:
-            raise
+        except DecoderUnavailable as error:
+            if fatal_decoder:
+                raise
+            failures[bank_asset] = _format_failure(error)
+            return segments, audio, failures, segment_dependencies
         except (UnsupportedFormat, MalformedFormat) as error:
             failures[bank_asset] = _format_failure(error)
-            return segments, audio, failures
+            return segments, audio, failures, segment_dependencies
         for index in range(1, count + 1):
             if cancelled():
                 raise ScanCancelled("Scan cancelled")
@@ -110,17 +154,25 @@ def _scan_staged_bank(
                 reader = staged.open(index, cancelled=cancelled)
                 for _ in reader.blocks():
                     pass
-            except DecoderUnavailable:
-                raise
+            except DecoderUnavailable as error:
+                if fatal_decoder:
+                    raise
+                failures[sound_asset] = _format_failure(error)
+                continue
             except (UnsupportedFormat, MalformedFormat) as error:
                 failures[sound_asset] = _format_failure(error)
                 continue
-            segment = Segment(f"{fmt.id}:{bank_asset}/{index}")
+            segment = Segment(
+                f"{segment_prefix}/{index}"
+                if segment_prefix is not None
+                else f"{fmt.id}:{bank_asset}/{index}"
+            )
             segments.append(segment)
             audio[segment.id] = AudioMetadata(
                 reader.native_encoding, reader.info, reader.loop
             )
-        return segments, audio, failures
+            segment_dependencies[segment.id] = sound_dependencies
+        return segments, audio, failures, segment_dependencies
     finally:
         if staged is not None:
             staged.close()
@@ -228,9 +280,10 @@ def submit_scan(
                     )
             for failure_key in previous.failures:
                 text = str(failure_key)
-                if "::" in text:
+                parts = text.split("::")
+                for index in range(1, len(parts)):
                     previous_container_failures.add(
-                        SourceAssetId(text.rsplit("::", 1)[0])
+                        SourceAssetId("::".join(parts[:index]))
                     )
         for index, (relative, fmt) in enumerate(selected):
             if context.cancelled:
@@ -374,7 +427,11 @@ def submit_scan(
                                 )
                             for problem in listing.problems:
                                 failure_key = SourceAssetId(f"{asset}::{problem.key}")
-                                if isinstance(problem.error, UnsupportedFormat):
+                                if isinstance(problem.error, OSError):
+                                    container_failures[failure_key] = ScanFailure(
+                                        ScanFailureKind.INACCESSIBLE, str(problem.error)
+                                    )
+                                elif isinstance(problem.error, UnsupportedFormat):
                                     container_failures[failure_key] = ScanFailure(
                                         ScanFailureKind.UNSUPPORTED, str(problem.error)
                                     )
@@ -443,25 +500,211 @@ def submit_scan(
                                             chunk_size,
                                             chunk_evidence.block_digests,
                                         )
+                                    active_copy_key: str | None = None
+                                    active_copy: EmbeddedEntryCopy | None = None
+                                    active_copy_error: (
+                                        MalformedFormat | UnsupportedFormat | None
+                                    ) = None
                                     for sound in grouped_sounds:
                                         report(size)
                                         sound_key = f"{asset}::{sound.key}"
-                                        if fmt.stage is not None:
-                                            bank_segments, bank_audio, bank_failures = (
-                                                _scan_staged_bank(
-                                                    fmt,
+                                        if (
+                                            not isinstance(sound, EmbeddedSound)
+                                            and active_copy is not None
+                                        ):
+                                            active_copy.close()
+                                            active_copy = None
+                                            active_copy_key = None
+                                            active_copy_error = None
+                                        if isinstance(sound, EmbeddedSound):
+                                            if fmt.copy_entry is None:
+                                                container_failures[
+                                                    SourceAssetId(sound_key)
+                                                ] = ScanFailure(
+                                                    ScanFailureKind.MALFORMED,
+                                                    "Archive cannot copy embedded entries",
+                                                )
+                                                continue
+                                            if active_copy_key != sound.entry.key:
+                                                if active_copy is not None:
+                                                    active_copy.close()
+                                                active_copy_key = sound.entry.key
+                                                active_copy = None
+                                                active_copy_error = None
+                                                try:
+                                                    entry_view = verified_sound_view(
+                                                        stream,
+                                                        size,
+                                                        sound.entry,
+                                                        evidence.block_digests,
+                                                        volume=volume_data,
+                                                    )
+                                                    active_copy = EmbeddedEntryCopy(
+                                                        fmt.copy_entry,
+                                                        entry_view,
+                                                        sound.entry,
+                                                        cancelled=lambda: (
+                                                            context.cancelled
+                                                        ),
+                                                    )
+                                                    stack.callback(active_copy.close)
+                                                except (
+                                                    MalformedFormat,
+                                                    UnsupportedFormat,
+                                                ) as error:
+                                                    active_copy_error = error
+                                            if active_copy_error is not None:
+                                                container_failures[
+                                                    SourceAssetId(sound_key)
+                                                ] = _format_failure(active_copy_error)
+                                                continue
+                                            copied = active_copy
+                                            assert copied is not None
+                                            inner_fmt = sound.format
+                                            inner_sound = sound.inner
+                                            inner_asset = SourceAssetId(sound_key)
+                                            segment_prefix = (
+                                                f"{fmt.id}:{asset}::{sound.key}"
+                                            )
+                                            if inner_fmt.stage is not None:
+                                                (
+                                                    bank_segments,
+                                                    bank_audio,
+                                                    bank_failures,
+                                                    bank_dependencies,
+                                                ) = _scan_staged_bank(
+                                                    inner_fmt,
                                                     stream,
-                                                    sound,
+                                                    inner_sound,
                                                     asset,
                                                     lambda: context.cancelled,
                                                     lambda: report(size),
-                                                    evidence.block_digests,
-                                                    size,
+                                                    (),
+                                                    copied.size,
+                                                    stage_factory=lambda: (
+                                                        _stage_embedded_bank(
+                                                            inner_fmt,
+                                                            copied,
+                                                            inner_sound,
+                                                            lambda: context.cancelled,
+                                                        )
+                                                    ),
+                                                    bank_asset=inner_asset,
+                                                    segment_prefix=segment_prefix,
+                                                    fatal_decoder=False,
+                                                    dependencies=frozenset(
+                                                        {asset}
+                                                        | (
+                                                            {chunk_asset}
+                                                            if chunk_asset is not None
+                                                            else set()
+                                                        )
+                                                    ),
                                                 )
+                                                container_segments.extend(bank_segments)
+                                                container_audio.update(bank_audio)
+                                                container_failures.update(bank_failures)
+                                                container_dependencies.update(
+                                                    bank_dependencies
+                                                )
+                                                if chunk_asset is not None:
+                                                    assert chunk_evidence is not None
+                                                    container_chunk_fingerprints[
+                                                        chunk_asset
+                                                    ] = chunk_evidence.fingerprint
+                                                continue
+                                            try:
+                                                with copied.open() as bank_source:
+                                                    inner_view = bounded_slice(
+                                                        bank_source,
+                                                        inner_sound.offset,
+                                                        inner_sound.size,
+                                                        copied.size,
+                                                    )
+                                                    with inner_fmt.read_sound(
+                                                        inner_view,
+                                                        inner_sound,
+                                                        cancelled=lambda: (
+                                                            context.cancelled
+                                                        ),
+                                                    ) as reader:
+                                                        for _ in reader.blocks():
+                                                            pass
+                                                embedded_segment = Segment(
+                                                    segment_prefix
+                                                )
+                                                container_segments.append(
+                                                    embedded_segment
+                                                )
+                                                container_audio[embedded_segment.id] = (
+                                                    AudioMetadata(
+                                                        reader.native_encoding,
+                                                        reader.info,
+                                                        reader.loop,
+                                                    )
+                                                )
+                                                deps = {asset}
+                                                if chunk_asset is not None:
+                                                    deps.add(chunk_asset)
+                                                    assert chunk_evidence is not None
+                                                    container_chunk_fingerprints[
+                                                        chunk_asset
+                                                    ] = chunk_evidence.fingerprint
+                                                container_dependencies[
+                                                    embedded_segment.id
+                                                ] = frozenset(deps)
+                                            except IncompleteMedia:
+                                                if not sound.prefetch:
+                                                    container_failures[inner_asset] = (
+                                                        ScanFailure(
+                                                            ScanFailureKind.MALFORMED,
+                                                            "Incomplete Wwise media",
+                                                        )
+                                                    )
+                                            except DecoderUnavailable as error:
+                                                container_failures[inner_asset] = (
+                                                    ScanFailure(
+                                                        ScanFailureKind.UNSUPPORTED,
+                                                        str(error),
+                                                    )
+                                                )
+                                            except UnsupportedFormat as error:
+                                                container_failures[inner_asset] = (
+                                                    ScanFailure(
+                                                        ScanFailureKind.UNSUPPORTED,
+                                                        str(error),
+                                                    )
+                                                )
+                                            except MalformedFormat as error:
+                                                container_failures[inner_asset] = (
+                                                    ScanFailure(
+                                                        ScanFailureKind.MALFORMED,
+                                                        str(error),
+                                                    )
+                                                )
+                                            continue
+                                        if fmt.stage is not None:
+                                            (
+                                                bank_segments,
+                                                bank_audio,
+                                                bank_failures,
+                                                bank_dependencies,
+                                            ) = _scan_staged_bank(
+                                                fmt,
+                                                stream,
+                                                sound,
+                                                asset,
+                                                lambda: context.cancelled,
+                                                lambda: report(size),
+                                                evidence.block_digests,
+                                                size,
                                             )
                                             container_segments.extend(bank_segments)
                                             container_audio.update(bank_audio)
                                             container_failures.update(bank_failures)
+                                            container_dependencies.update(
+                                                bank_dependencies
+                                            )
                                             continue
                                         try:
                                             sound_view = verified_sound_view(

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from muteinous.core.scan import ScanResult
+from muteinous.core.scan import ScanFailureKind, ScanResult
 from muteinous.core.speech.analysis import SpeechAssessmentKind
 from muteinous.core.speech.results import SpeechScanResult
 from muteinous.infrastructure.inference.pipeline import SpeechPlan
@@ -14,6 +14,7 @@ from muteinous.infrastructure.persistence.performance_settings import (
     PerformanceSettings,
     RecommendedSettings,
 )
+from muteinous.infrastructure.sources.fingerprints import UnstableSourceError
 from muteinous.infrastructure.storage.scan_payloads import (
     decode_scan,
     decode_speech,
@@ -22,6 +23,7 @@ from muteinous.infrastructure.storage.scan_payloads import (
 )
 from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespace
 from muteinous.models.source import SourceAssetId
+from muteinous.plugins.video_games.formats.audio import vpk as vpk_module
 from muteinous.plugins.video_games.formats.audio.supported import audio_formats
 from muteinous.plugins.video_games.formats.containers.vpk import read_directory
 from muteinous.plugins.video_games.formats.errors import (
@@ -41,7 +43,10 @@ from tests.integration.plugins.video_games.scanning.test_speech import (
     FakeRecognizer,
     _pipeline,
 )
+from tests.support.audio_banks import fsb5
 from tests.support.vpk import build_vpk
+from tests.support.wwise import build_wem, stand_in_provider
+from tests.support.wwise_banks import build_bank
 
 
 def test_vpk_parser_versions_and_preload(tmp_path: Path) -> None:
@@ -288,7 +293,7 @@ def test_vpk_non_dir_chunk_failure_does_not_block_embedded_sound(
     root.mkdir()
     chunked_wav = write_wav(tmp_path / "chunked.wav", data=b"\x01\x02" * 3000)
     embedded_wav = write_wav(tmp_path / "embedded.wav", data=b"\x03\x04" * 3000)
-    archive, _ = build_vpk(
+    archive, chunk = build_vpk(
         "chunked.wav",
         chunked_wav,
         version=2,
@@ -359,32 +364,268 @@ def test_vpk_changed_chunk_before_speech_is_stale(tmp_path: Path) -> None:
     )
 
 
-def test_vpk_refuses_nested_archives_and_banks(tmp_path: Path) -> None:
+def test_vpk_refuses_nested_archives_and_reads_banks(tmp_path: Path) -> None:
     root = tmp_path / "install"
     root.mkdir()
-    archive, _ = build_vpk(
+    archive, chunk = build_vpk(
         "nested.zip",
         b"PK\x03\x04" + b"\0" * 40,
         version=2,
         entries=(
             ("nested.zip", b"PK\x03\x04" + b"\0" * 40, 0, False),
-            ("sound.bnk", b"BKHD" + b"\0" * 40, 0, False),
+            ("sound.bnk", build_bank([(17, build_wem(b"\x01\x00\x02\x00"))]), 4, True),
         ),
     )
     (root / "refusals_dir.vpk").write_bytes(archive)
-    (root / "refusals_000.vpk").write_bytes(b"not a VPK volume")
+    assert chunk is not None
+    (root / "refusals_000.vpk").write_bytes(chunk)
     with make_queue() as queue:
         job = submit_scan(
             queue,
             namespace=ProvisionalNamespace("video-games", "known-originals"),
             root=root,
             check_original=originals,
-            formats=audio_formats(),
+            formats=audio_formats(stand_in_provider()),
         )
         assert queue.drain(10)
         scan = queue.snapshot(job).result
     assert isinstance(scan, ScanResult)
-    assert not scan.segments
+    assert {segment.id for segment in scan.segments} == {
+        "vpk:refusals_dir.vpk::sound.bnk::17"
+    }
     assert SourceAssetId("refusals_dir.vpk::nested.zip") in scan.failures
-    assert SourceAssetId("refusals_dir.vpk::sound.bnk") in scan.failures
     assert SourceAssetId("refusals_000.vpk") not in scan.failures
+
+
+def test_vpk_extensionless_chunked_bank_is_claimed_by_preload_content(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    archive, chunk = build_vpk(
+        "voice",
+        fsb5(),
+        version=2,
+        preload_size=12,
+        chunked=True,
+    )
+    assert chunk is not None
+    (root / "voice_dir.vpk").write_bytes(archive)
+    (root / "voice_000.vpk").write_bytes(chunk)
+    with make_queue() as queue:
+        job = submit_scan(
+            queue,
+            namespace=ProvisionalNamespace("video-games", "known-originals"),
+            root=root,
+            check_original=originals,
+            formats=audio_formats(stand_in_provider()),
+        )
+        assert queue.drain(10)
+        scan = queue.snapshot(job).result
+    assert isinstance(scan, ScanResult)
+    assert {segment.id for segment in scan.segments} == {
+        "vpk:voice_dir.vpk::voice::0/1",
+        "vpk:voice_dir.vpk::voice::0/2",
+    }
+
+
+def test_vpk_chunked_banks_depend_on_chunk_and_speech_detects_changes(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    bnk = build_bank([(17, build_wem(b"\x01\x00\x02\x00"))])
+    fsb = fsb5()
+    directory, chunk = build_vpk(
+        "unused",
+        b"",
+        version=2,
+        entries=(("sound.bnk", bnk, 0, True), ("sound.fsb", fsb, 0, True)),
+    )
+    (root / "banks_dir.vpk").write_bytes(directory)
+    assert chunk is not None
+    chunk_path = root / "banks_000.vpk"
+    chunk_path.write_bytes(chunk)
+    expected = {
+        "vpk:banks_dir.vpk::sound.bnk::17",
+        "vpk:banks_dir.vpk::sound.fsb::0/1",
+        "vpk:banks_dir.vpk::sound.fsb::0/2",
+    }
+    namespace = ProvisionalNamespace("video-games", "known-originals")
+    formats = audio_formats(stand_in_provider())
+    pipeline = _pipeline(FakeRecognizer(), FakeAligner())
+    with make_queue() as queue:
+        scan_job = submit_scan(
+            queue,
+            namespace=namespace,
+            root=root,
+            check_original=originals,
+            formats=formats,
+        )
+        assert queue.drain(10)
+        scan = queue.snapshot(scan_job).result
+        assert isinstance(scan, ScanResult)
+        assert {segment.id for segment in scan.segments} == expected
+        chunk_asset = SourceAssetId("banks_000.vpk")
+        assert all(
+            scan.dependencies[segment_id] >= {chunk_asset} for segment_id in expected
+        )
+        speech_job = submit_speech_analysis(
+            queue,
+            namespace=namespace,
+            scan=scan,
+            root=root,
+            check_original=originals,
+            plan=SpeechPlan(engine="parakeet", models=(), signature=pipeline.signature),
+            performance=PerformanceSettings(RecommendedSettings(1, 2, 1)),
+            pipeline_factory=lambda _plan: pipeline,
+            formats=formats,
+        )
+        assert queue.drain(10)
+        speech = queue.snapshot(speech_job).result
+        assert isinstance(speech, SpeechScanResult)
+        assert set(speech.assessments) == expected
+        assert all(
+            assessment.kind
+            not in {SpeechAssessmentKind.FAILED, SpeechAssessmentKind.STALE_SOURCE}
+            for assessment in speech.assessments.values()
+        )
+        chunk_path.write_bytes(chunk[:-1] + bytes([chunk[-1] ^ 1]))
+        stale_job = submit_speech_analysis(
+            queue,
+            namespace=namespace,
+            scan=scan,
+            root=root,
+            check_original=originals,
+            plan=SpeechPlan(engine="parakeet", models=(), signature=pipeline.signature),
+            performance=PerformanceSettings(RecommendedSettings(1, 2, 1)),
+            pipeline_factory=lambda _plan: pipeline,
+            formats=formats,
+        )
+        assert queue.drain(10)
+        stale = queue.snapshot(stale_job).result
+    assert isinstance(stale, SpeechScanResult)
+    assert all(
+        stale.assessments[segment_id].kind == SpeechAssessmentKind.STALE_SOURCE
+        for segment_id in expected
+    )
+
+
+def test_vpk_crc_mismatch_fails_only_one_bank_entry(tmp_path: Path) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    good_bank = build_bank([(17, build_wem(b"\x01\x00\x02\x00"))])
+    bad_bank = build_bank([(18, build_wem(b"\x03\x00\x04\x00"))])
+    wav = write_wav(tmp_path / "plain.wav")
+    archive, _ = build_vpk(
+        "unused",
+        b"",
+        entries=(
+            ("bad.bnk", bad_bank, 0, False),
+            ("good.bnk", good_bank, 0, False),
+            ("plain.wav", wav, 0, False),
+        ),
+    )
+    damaged = bytearray(archive)
+    offset = damaged.find(bad_bank)
+    assert offset >= 0
+    damaged[offset + len(bad_bank) // 2] ^= 1
+    (root / "banks.vpk").write_bytes(damaged)
+    with make_queue() as queue:
+        job = submit_scan(
+            queue,
+            namespace=ProvisionalNamespace("video-games", "known-originals"),
+            root=root,
+            check_original=originals,
+            formats=audio_formats(stand_in_provider()),
+        )
+        assert queue.drain(10)
+        scan = queue.snapshot(job).result
+    assert isinstance(scan, ScanResult)
+    assert {segment.id for segment in scan.segments} == {
+        "vpk:banks.vpk::good.bnk::17",
+        "vpk:banks.vpk::plain.wav",
+    }
+    assert SourceAssetId("banks.vpk::bad.bnk") in scan.failures
+
+
+def test_vpk_corrupt_bank_entry_fails_alone_beside_good_sounds(tmp_path: Path) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    wav = write_wav(tmp_path / "plain.wav")
+    good_bank = build_bank([(17, build_wem(b"\x01\x00\x02\x00"))])
+    archive, _ = build_vpk(
+        "unused",
+        b"",
+        entries=(
+            ("bad.bnk", b"not a parseable sound bank", 0, False),
+            ("good.bnk", good_bank, 0, False),
+            ("plain.wav", wav, 0, False),
+        ),
+    )
+    (root / "partial.vpk").write_bytes(archive)
+    with make_queue() as queue:
+        job = submit_scan(
+            queue,
+            namespace=ProvisionalNamespace("video-games", "known-originals"),
+            root=root,
+            check_original=originals,
+            formats=audio_formats(stand_in_provider()),
+        )
+        assert queue.drain(10)
+        scan = queue.snapshot(job).result
+    assert isinstance(scan, ScanResult)
+    assert {segment.id for segment in scan.segments} == {
+        "vpk:partial.vpk::good.bnk::17",
+        "vpk:partial.vpk::plain.wav",
+    }
+    assert SourceAssetId("partial.vpk::bad.bnk") in scan.failures
+
+
+def test_vpk_refuses_entry_identity_conflict_with_embedded_bank(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    bank = build_bank([(17, build_wem(b"\x01\x00\x02\x00"))])
+    conflict_wav = write_wav(tmp_path / "conflict.wav")
+    archive, _ = build_vpk(
+        "sound.bnk",
+        bank,
+        entries=(
+            ("sound.bnk", bank, 0, False),
+            ("sound.bnk::something.wav", conflict_wav, 0, False),
+        ),
+    )
+    (root / "identities.vpk").write_bytes(archive)
+    with make_queue() as queue:
+        job = submit_scan(
+            queue,
+            namespace=ProvisionalNamespace("video-games", "known-originals"),
+            root=root,
+            check_original=originals,
+            formats=audio_formats(stand_in_provider()),
+        )
+        assert queue.drain(10)
+        scan = queue.snapshot(job).result
+    assert isinstance(scan, ScanResult)
+    assert {segment.id for segment in scan.segments} == {
+        "vpk:identities.vpk::sound.bnk::17"
+    }
+    conflict = SourceAssetId("identities.vpk::sound.bnk::something.wav")
+    assert scan.failures[conflict].kind == ScanFailureKind.UNSUPPORTED
+
+
+def test_vpk_bank_listing_propagates_unstable_copy(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    archive, _ = build_vpk("bank.fsb", fsb5())
+
+    def unstable(*_args: object, **_kwargs: object) -> None:
+        raise UnstableSourceError("synthetic source changed")
+
+    monkeypatch.setattr(vpk_module, "_copy_crc_checked", unstable)
+    vpk_fmt = next(fmt for fmt in audio_formats() if fmt.id == "vpk")
+    assert vpk_fmt.sounds is not None
+    with pytest.raises(UnstableSourceError):
+        vpk_fmt.sounds(io.BytesIO(archive), len(archive))
