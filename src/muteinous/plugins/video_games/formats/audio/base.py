@@ -51,6 +51,17 @@ class OpenSound(Protocol):
 OpenVolume = Callable[[int], AbstractContextManager[tuple[BinaryIO, int]]]
 
 
+class CopyEntry(Protocol):
+    def __call__(
+        self,
+        source: BinaryIO,
+        entry_sound: Sound,
+        write: Callable[[bytes], object],
+        *,
+        cancelled: Callable[[], bool] | None = None,
+    ) -> None: ...
+
+
 class StagedBank(Protocol):
     def count(self, *, cancelled: Callable[[], bool] | None = None) -> int: ...
 
@@ -117,6 +128,7 @@ class AudioFormat:
     volume_name: Callable[[str, int], str] | None = None
     volume_owner: Callable[[str], str | None] | None = None
     sound_data: Callable[[BinaryIO, Sound], BinaryIO] | None = None
+    copy_entry: CopyEntry | None = None
 
     @contextmanager
     def read_sound(

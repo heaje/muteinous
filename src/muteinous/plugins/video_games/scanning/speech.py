@@ -68,6 +68,12 @@ from muteinous.plugins.video_games.formats.audio.containers import (
     staged_sound_data,
     verified_sound_view,
 )
+from muteinous.plugins.video_games.formats.audio.embedded import (
+    EmbeddedEntryCopy,
+    EmbeddedSound,
+    bounded_slice,
+    open_copied_inner_sound,
+)
 from muteinous.plugins.video_games.formats.audio.supported import AUDIO_FORMATS
 from muteinous.plugins.video_games.formats.errors import (
     MalformedFormat,
@@ -156,6 +162,10 @@ def _prove_container(
 
 def _pcm_value(pcm: PCMFormat) -> dict[str, object]:
     return cast(dict[str, object], asdict(pcm))
+
+
+def _embedded_entry_key(sound_key: str) -> str | None:
+    return sound_key.rsplit("::", 1)[0] if "::" in sound_key else None
 
 
 def _plan_value(plan: SpeechPlan) -> dict[str, object]:
@@ -375,8 +385,27 @@ def submit_speech_analysis(
         staged_locks: dict[tuple[SourceAssetId, str], Lock] = {}
         staged_guard = Lock()
         staged_references: dict[tuple[SourceAssetId, str], int] = {}
+        embedded_copies: dict[
+            tuple[SourceAssetId, str], EmbeddedEntryCopy | BaseException
+        ] = {}
+        embedded_copy_locks: dict[tuple[SourceAssetId, str], Lock] = {}
+        embedded_copy_guard = Lock()
+        embedded_stages: dict[
+            tuple[SourceAssetId, str, str], StagedBank | BaseException
+        ] = {}
+        embedded_stage_locks: dict[tuple[SourceAssetId, str, str], Lock] = {}
+        embedded_stage_guard = Lock()
+        embedded_references: dict[tuple[SourceAssetId, str], int] = {}
         for occurrence in occurrences:
             fmt = formats_by_id[str(occurrence["format_id"])]
+            if fmt.sounds is not None:
+                asset = SourceAssetId(str(occurrence["asset_id"]))
+                prefix = f"{fmt.id}:{asset}::"
+                sound_key = str(occurrence["segment_id"]).removeprefix(prefix)
+                entry_key = _embedded_entry_key(sound_key)
+                if entry_key is not None:
+                    key = (asset, entry_key)
+                    embedded_references[key] = embedded_references.get(key, 0) + 1
             if fmt.stage is not None:
                 asset = SourceAssetId(str(occurrence["asset_id"]))
                 bank = (
@@ -520,11 +549,14 @@ def submit_speech_analysis(
                         )
                     prefix = f"{fmt.id}:{asset}::"
                     sound_key = segment_id.removeprefix(prefix)
+                    bank_key = index_text = ""
                     if fmt.stage is not None:
                         bank_key, index_text = sound_key.rsplit("/", 1)
                         sound = proof.sounds.get(bank_key)
                     else:
                         sound = proof.sounds.get(sound_key)
+                        if sound is None and "/" in sound_key:
+                            sound = proof.sounds.get(sound_key.rsplit("/", 1)[0])
                     if sound is None:
                         raise MalformedFormat("Sound is missing from container index")
                     media_size = sound.size
@@ -579,6 +611,26 @@ def submit_speech_analysis(
                                 None,
                                 None,
                             )
+                        if sound.extents and chunk_opened is not None:
+                            if selected_chunk_asset is None:
+                                raise MalformedFormat("VPK chunk identity is missing")
+                            chunk_stream, _ = chunk_opened
+                            chunk_stat = os.fstat(chunk_stream.fileno())
+                            if (
+                                chunk_stat.st_size,
+                                chunk_stat.st_mtime_ns,
+                            ) != occurrence_chunks[selected_chunk_asset][
+                                1
+                            ].stat_identity:
+                                return (
+                                    segment_id,
+                                    SpeechAssessment(
+                                        SpeechAssessmentKind.STALE_SOURCE,
+                                        "Source evidence changed",
+                                    ),
+                                    None,
+                                    None,
+                                )
                         if fmt.stage is not None:
                             key = (asset, bank_key)
                             with staged_guard:
@@ -609,31 +661,89 @@ def submit_speech_analysis(
                                     staged.open(int(index_text), cancelled=cancelled)
                                 )
                             )
+                        elif isinstance(sound, EmbeddedSound):
+                            if fmt.copy_entry is None:
+                                raise MalformedFormat(
+                                    "Archive does not support embedded entry copies"
+                                )
+                            sound_view = verified_sound_view(
+                                stream,
+                                size,
+                                sound,
+                                proof.block_digests,
+                                volume=(
+                                    chunk_opened[0],
+                                    chunk_opened[1],
+                                    chunk_proof.block_digests,
+                                )
+                                if chunk_opened is not None and chunk_proof is not None
+                                else None,
+                            )
+                            embedded_key = (asset, sound.entry.key)
+                            with embedded_copy_guard:
+                                copy_lock = embedded_copy_locks.setdefault(
+                                    embedded_key, Lock()
+                                )
+                            with copy_lock:
+                                copied = embedded_copies.get(embedded_key)
+                                if copied is None:
+                                    try:
+                                        copied = EmbeddedEntryCopy(
+                                            fmt.copy_entry,
+                                            sound_view,
+                                            sound.entry,
+                                            cancelled=cancelled,
+                                        )
+                                    except BaseException as error:
+                                        embedded_copies[embedded_key] = error
+                                        raise
+                                    embedded_copies[embedded_key] = copied
+                                if isinstance(copied, BaseException):
+                                    raise copied.with_traceback(None)
+                            if sound.format.stage is not None:
+                                inner_bank_key = sound.inner.key
+                                inner_index = sound_key.rsplit("/", 1)[1]
+                                stage_key = (
+                                    asset,
+                                    sound.entry.key,
+                                    inner_bank_key,
+                                )
+                                with embedded_stage_guard:
+                                    stage_lock = embedded_stage_locks.setdefault(
+                                        stage_key, Lock()
+                                    )
+                                with stage_lock:
+                                    embedded_stage = embedded_stages.get(stage_key)
+                                    if embedded_stage is None:
+                                        try:
+                                            with copied.open() as bank_source:
+                                                embedded_stage = sound.format.stage(
+                                                    bounded_slice(
+                                                        bank_source,
+                                                        sound.inner.offset,
+                                                        sound.inner.size,
+                                                        copied.size,
+                                                    ),
+                                                    sound.inner.size,
+                                                    cancelled=cancelled,
+                                                )
+                                        except BaseException as error:
+                                            embedded_stages[stage_key] = error
+                                            raise
+                                        embedded_stages[stage_key] = embedded_stage
+                                    if isinstance(embedded_stage, BaseException):
+                                        raise embedded_stage.with_traceback(None)
+                                reader_context = nullcontext(
+                                    embedded_stage.open(
+                                        int(inner_index), cancelled=cancelled
+                                    )
+                                )
+                            else:
+                                reader_context = open_copied_inner_sound(
+                                    copied, sound, cancelled=cancelled
+                                )
                         else:
                             if sound.extents:
-                                chunk_proof = None
-                                if (
-                                    chunk_opened is not None
-                                    and selected_chunk_asset is not None
-                                ):
-                                    chunk_stream, chunk_size = chunk_opened
-                                    chunk_proof = occurrence_chunks[
-                                        selected_chunk_asset
-                                    ][1]
-                                    info = os.fstat(chunk_stream.fileno())
-                                    if (
-                                        info.st_size,
-                                        info.st_mtime_ns,
-                                    ) != chunk_proof.stat_identity:
-                                        return (
-                                            segment_id,
-                                            SpeechAssessment(
-                                                SpeechAssessmentKind.STALE_SOURCE,
-                                                "Source evidence changed",
-                                            ),
-                                            None,
-                                            None,
-                                        )
                                 sound_view = verified_sound_view(
                                     stream,
                                     size,
@@ -795,6 +905,7 @@ def submit_speech_analysis(
             tuple[tuple[SourceAssetId, SourceFingerprint], ...] | None,
         ]:
             key: tuple[SourceAssetId, str] | None = None
+            embedded_key: tuple[SourceAssetId, str] | None = None
             fmt = formats_by_id[str(occurrence["format_id"])]
             if fmt.stage is not None:
                 asset = SourceAssetId(str(occurrence["asset_id"]))
@@ -802,6 +913,13 @@ def submit_speech_analysis(
                     str(occurrence["segment_id"]).rsplit("::", 1)[1].rsplit("/", 1)[0]
                 )
                 key = (asset, bank)
+            elif fmt.sounds is not None:
+                asset = SourceAssetId(str(occurrence["asset_id"]))
+                prefix = f"{fmt.id}:{asset}::"
+                sound_key = str(occurrence["segment_id"]).removeprefix(prefix)
+                entry_key = _embedded_entry_key(sound_key)
+                if entry_key is not None:
+                    embedded_key = (asset, entry_key)
             try:
                 return process_occurrence(occurrence)
             finally:
@@ -815,6 +933,21 @@ def submit_speech_analysis(
                                 value, BaseException
                             ):
                                 value.close()
+                if embedded_key is not None:
+                    with embedded_copy_guard:
+                        remaining = embedded_references[embedded_key] - 1
+                        embedded_references[embedded_key] = remaining
+                        if remaining == 0:
+                            copied = embedded_copies.pop(embedded_key, None)
+                            for stage_key in tuple(embedded_stages):
+                                if stage_key[:2] == embedded_key:
+                                    stage_value = embedded_stages.pop(stage_key)
+                                    if not isinstance(stage_value, BaseException):
+                                        stage_value.close()
+                            if copied is not None and not isinstance(
+                                copied, BaseException
+                            ):
+                                copied.close()
 
         executor = ThreadPoolExecutor(max_workers=plan.workers)
         pending: dict[
@@ -908,6 +1041,18 @@ def submit_speech_analysis(
             for staged_value in remaining_banks:
                 if not isinstance(staged_value, BaseException):
                     staged_value.close()
+            with embedded_copy_guard:
+                remaining_embedded = tuple(embedded_copies.values())
+                embedded_copies.clear()
+            with embedded_stage_guard:
+                remaining_stages = tuple(embedded_stages.values())
+                embedded_stages.clear()
+            for stage_value in remaining_stages:
+                if not isinstance(stage_value, BaseException):
+                    stage_value.close()
+            for copied in remaining_embedded:
+                if not isinstance(copied, BaseException):
+                    copied.close()
         if context.cancelled:
             raise ScanCancelled("Speech analysis cancelled")
         if failure is not None:

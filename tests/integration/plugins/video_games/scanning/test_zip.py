@@ -2,9 +2,11 @@ from __future__ import annotations
 
 import os
 import struct
+import tempfile
 import zipfile
 from collections import Counter
 from pathlib import Path
+from threading import Event
 from typing import Callable, cast
 
 import pytest
@@ -13,15 +15,25 @@ from muteinous.core.scan import ScanFailureKind, ScanResult
 from muteinous.core.speech.analysis import SpeechAssessmentKind
 from muteinous.core.speech.results import SpeechScanResult
 from muteinous.infrastructure.inference.pipeline import SpeechPlan
+from muteinous.infrastructure.jobs.queue import JobState
 from muteinous.infrastructure.persistence.performance_settings import (
     PerformanceSettings,
     RecommendedSettings,
 )
+from muteinous.infrastructure.sources.fingerprints import UnstableSourceError
 from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespace
+from muteinous.infrastructure.tools.vgmstream import VgmstreamDecoder
 from muteinous.models.source import SourceAssetId
+from muteinous.plugins.video_games.formats.audio import archives as archives_module
 from muteinous.plugins.video_games.formats.audio.containers import ContainerEvidence
+from muteinous.plugins.video_games.formats.audio.embedded import EmbeddedEntryCopy
 from muteinous.plugins.video_games.formats.audio.supported import audio_formats
 from muteinous.plugins.video_games.formats.containers import zip_archive
+from muteinous.plugins.video_games.formats.errors import (
+    DecoderUnavailable,
+    ReadCancelled,
+    UnsupportedFormat,
+)
 from muteinous.plugins.video_games.scanning import job as scan_job_module
 from muteinous.plugins.video_games.scanning import speech as speech_module
 from muteinous.plugins.video_games.scanning.job import submit_scan
@@ -41,9 +53,17 @@ from tests.integration.plugins.video_games.scanning.test_speech import (
     FakeRecognizer,
     _pipeline,
 )
-from tests.support.audio_banks import fmod_bank, fsb5, isb_bank, sead_bank
+from tests.support.audio_banks import (
+    fmod_bank,
+    fmod_container,
+    fsb5,
+    isb_bank,
+    marker,
+    sead_bank,
+)
 from tests.support.wwise import build_wem, stand_in_provider
 from tests.support.wwise_banks import build_bank
+from tests.support.wwise_packages import build_package
 
 
 def _archive(path: Path, members: list[tuple[str, bytes, int]]) -> None:
@@ -101,19 +121,90 @@ def test_zip_scan_lists_entries_and_reuses_ids(tmp_path: Path) -> None:
     assert repeated.segments == first.segments
 
 
-def test_zip_bank_entries_are_unsupported_beside_regular_audio(tmp_path: Path) -> None:
+@pytest.mark.parametrize("method", [zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED])
+def test_zip_bank_entries_are_scanned_and_analyzed(tmp_path: Path, method: int) -> None:
     root = tmp_path / "install"
     root.mkdir()
     normal_wav = write_wav(tmp_path / "normal.wav")
     archive = root / "voices.zip"
+    bank = build_bank([(17, build_wem(b"\x01\x00\x02\x00"))])
     _archive(
         archive,
         [
-            ("normal.wav", normal_wav, zipfile.ZIP_STORED),
-            ("nested.fsb", fsb5(), zipfile.ZIP_STORED),
-            ("nested.bank", fmod_bank(), zipfile.ZIP_STORED),
-            ("nested.isb", isb_bank(), zipfile.ZIP_STORED),
-            ("nested.sab", sead_bank(), zipfile.ZIP_STORED),
+            ("normal.wav", normal_wav, method),
+            ("nested.bnk", bank, method),
+            (
+                "nested.pck",
+                build_package(banks=[(1, 0, bank)]),
+                method,
+            ),
+            ("nested.fsb", fsb5(), method),
+            ("nested.bank", fmod_bank(), method),
+            ("nested.isb", isb_bank(), method),
+            ("nested.sab", sead_bank(), method),
+        ],
+    )
+    formats = audio_formats(stand_in_provider())
+    pipeline = _pipeline(FakeRecognizer(), FakeAligner())
+    namespace = ProvisionalNamespace("video-games", "known-originals")
+    with make_queue() as queue:
+        job = submit_scan(
+            queue,
+            namespace=namespace,
+            root=root,
+            check_original=originals,
+            formats=formats,
+        )
+        assert queue.drain(5)
+        snapshot = queue.snapshot(job)
+        scan = snapshot.result
+        assert isinstance(scan, ScanResult)
+        expected = {
+            "zip:voices.zip::normal.wav",
+            "zip:voices.zip::nested.bnk::17",
+            "zip:voices.zip::nested.pck::bank:English:1:17",
+            "zip:voices.zip::nested.fsb::0/1",
+            "zip:voices.zip::nested.fsb::0/2",
+            "zip:voices.zip::nested.bank::0/1",
+            "zip:voices.zip::nested.bank::0/2",
+            "zip:voices.zip::nested.isb::0/1",
+            "zip:voices.zip::nested.isb::0/2",
+            "zip:voices.zip::nested.sab::0/1",
+        }
+        assert {item.id for item in scan.segments} == expected
+        speech_job = submit_speech_analysis(
+            queue,
+            namespace=namespace,
+            scan=scan,
+            root=root,
+            check_original=originals,
+            plan=SpeechPlan(engine="parakeet", models=(), signature=pipeline.signature),
+            performance=PerformanceSettings(RecommendedSettings(2, 2, 1)),
+            pipeline_factory=lambda _plan: pipeline,
+            formats=formats,
+        )
+        assert queue.drain(10)
+        speech = queue.snapshot(speech_job).result
+    assert isinstance(speech, SpeechScanResult)
+    assert set(speech.assessments) == expected
+    assert {
+        key: item
+        for key, item in speech.assessments.items()
+        if item.kind == SpeechAssessmentKind.FAILED
+    } == {}
+
+
+def test_zip_corrupt_bank_entry_fails_alone_beside_good_sounds(tmp_path: Path) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    wav = write_wav(tmp_path / "plain.wav")
+    good_bank = build_bank([(17, build_wem(b"\x01\x00\x02\x00"))])
+    _archive(
+        root / "partial.zip",
+        [
+            ("bad.bnk", b"not a parseable sound bank", zipfile.ZIP_STORED),
+            ("good.bnk", good_bank, zipfile.ZIP_STORED),
+            ("plain.wav", wav, zipfile.ZIP_STORED),
         ],
     )
     with make_queue() as queue:
@@ -122,15 +213,789 @@ def test_zip_bank_entries_are_unsupported_beside_regular_audio(tmp_path: Path) -
             namespace=ProvisionalNamespace("video-games", "known-originals"),
             root=root,
             check_original=originals,
-            formats=audio_formats(),
+            formats=audio_formats(stand_in_provider()),
         )
-        assert queue.drain(5)
+        assert queue.drain(10)
         scan = queue.snapshot(job).result
     assert isinstance(scan, ScanResult)
-    assert {item.id for item in scan.segments} == {"zip:voices.zip::normal.wav"}
-    for name in ("nested.fsb", "nested.bank", "nested.isb", "nested.sab"):
-        failure = scan.failures[SourceAssetId(f"voices.zip::{name}")]
-        assert failure.kind == ScanFailureKind.UNSUPPORTED
+    assert {segment.id for segment in scan.segments} == {
+        "zip:partial.zip::good.bnk::17",
+        "zip:partial.zip::plain.wav",
+    }
+    assert SourceAssetId("partial.zip::bad.bnk") in scan.failures
+
+
+@pytest.mark.parametrize(
+    ("bank_name", "bank"),
+    [
+        ("missing.bnk", build_bank([(17, build_wem(b"\x01\x00\x02\x00"))])),
+        ("missing.fsb", fsb5()),
+    ],
+)
+def test_zip_missing_bank_decoder_fails_only_bank(
+    tmp_path: Path, bank_name: str, bank: bytes
+) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    wav = write_wav(tmp_path / "plain.wav")
+    _archive(
+        root / "partial.zip",
+        [
+            (bank_name, bank, zipfile.ZIP_STORED),
+            ("plain.wav", wav, zipfile.ZIP_STORED),
+        ],
+    )
+
+    def unavailable() -> object:
+        raise DecoderUnavailable("decoder unavailable in test")
+
+    with make_queue() as queue:
+        job = submit_scan(
+            queue,
+            namespace=ProvisionalNamespace("video-games", "known-originals"),
+            root=root,
+            check_original=originals,
+            formats=audio_formats(unavailable),  # type: ignore[arg-type]
+        )
+        assert queue.drain(10)
+        scan = queue.snapshot(job).result
+    assert isinstance(scan, ScanResult)
+    bank_failures = {
+        failure
+        for key, failure in scan.failures.items()
+        if str(key).startswith(f"partial.zip::{bank_name}")
+    }
+    assert bank_failures
+    assert all(failure.kind == ScanFailureKind.UNSUPPORTED for failure in bank_failures)
+    assert {segment.id for segment in scan.segments} == {"zip:partial.zip::plain.wav"}
+
+
+def test_zip_decoder_unavailable_during_speech_fails_only_bank_sounds(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    bank = build_bank([(17, build_wem(b"\x01\x00\x02\x00"))])
+    _archive(
+        root / "voices.zip",
+        [
+            ("voice.bnk", bank, zipfile.ZIP_STORED),
+            ("plain.wav", write_wav(tmp_path / "plain.wav"), zipfile.ZIP_STORED),
+        ],
+    )
+    provider: list[Callable[[], VgmstreamDecoder] | None] = [stand_in_provider()]
+
+    def current_provider() -> VgmstreamDecoder:
+        active = provider[0]
+        if active is not None:
+            return active()
+        raise DecoderUnavailable("decoder unavailable in test")
+
+    formats = audio_formats(current_provider)
+    pipeline = _pipeline(FakeRecognizer(), FakeAligner())
+    namespace = ProvisionalNamespace("video-games", "known-originals")
+    with make_queue() as queue:
+        scan_job = submit_scan(
+            queue,
+            namespace=namespace,
+            root=root,
+            check_original=originals,
+            formats=formats,
+        )
+        assert queue.drain(10)
+        scan = queue.snapshot(scan_job).result
+        assert isinstance(scan, ScanResult)
+        provider[0] = None
+        speech_job = submit_speech_analysis(
+            queue,
+            namespace=namespace,
+            scan=scan,
+            root=root,
+            check_original=originals,
+            plan=SpeechPlan(engine="parakeet", models=(), signature=pipeline.signature),
+            performance=PerformanceSettings(RecommendedSettings(2, 2, 1)),
+            pipeline_factory=lambda _plan: pipeline,
+            formats=formats,
+        )
+        assert queue.drain(10)
+        speech = queue.snapshot(speech_job).result
+    assert isinstance(speech, SpeechScanResult)
+    assert speech.assessments["zip:voices.zip::voice.bnk::17"].kind == (
+        SpeechAssessmentKind.FAILED
+    )
+    assert speech.assessments["zip:voices.zip::plain.wav"].kind != (
+        SpeechAssessmentKind.FAILED
+    )
+
+
+def test_zip_rescan_retains_failure_inside_bank(tmp_path: Path) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    bank = build_bank([(17, b"not Wwise media")])
+    _archive(
+        root / "partial.zip",
+        [("bad.bnk", bank, zipfile.ZIP_STORED)],
+    )
+    formats = audio_formats(stand_in_provider())
+    namespace = ProvisionalNamespace("video-games", "known-originals")
+    with make_queue() as queue:
+        first_job = submit_scan(
+            queue,
+            namespace=namespace,
+            root=root,
+            check_original=originals,
+            formats=formats,
+        )
+        assert queue.drain(10)
+        first = queue.snapshot(first_job).result
+        assert isinstance(first, ScanResult)
+        second_job = submit_scan(
+            queue,
+            namespace=namespace,
+            root=root,
+            check_original=originals,
+            formats=formats,
+            previous=first,
+        )
+        assert queue.drain(10)
+        second = queue.snapshot(second_job).result
+    assert isinstance(second, ScanResult)
+    failure_key = SourceAssetId("partial.zip::bad.bnk::17")
+    assert second.failures[failure_key].kind == ScanFailureKind.UNSUPPORTED
+
+
+def test_zip_refuses_entry_identity_conflict_with_embedded_bank(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    _archive(
+        root / "identities.zip",
+        [
+            ("sound.bnk", build_bank([(17, build_wem())]), zipfile.ZIP_STORED),
+            (
+                "sound.bnk::something.wav",
+                write_wav(tmp_path / "conflict.wav"),
+                zipfile.ZIP_STORED,
+            ),
+        ],
+    )
+    with make_queue() as queue:
+        job = submit_scan(
+            queue,
+            namespace=ProvisionalNamespace("video-games", "known-originals"),
+            root=root,
+            check_original=originals,
+            formats=audio_formats(stand_in_provider()),
+        )
+        assert queue.drain(10)
+        scan = queue.snapshot(job).result
+    assert isinstance(scan, ScanResult)
+    assert {segment.id for segment in scan.segments} == {
+        "zip:identities.zip::sound.bnk::17"
+    }
+    conflict = SourceAssetId("identities.zip::sound.bnk::something.wav")
+    assert scan.failures[conflict].kind == ScanFailureKind.UNSUPPORTED
+
+
+def test_zip_fmod_and_chained_fsb_stage_each_inner_bank_slice(tmp_path: Path) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    first = fsb5(marker(["0100"]))
+    second = fsb5(marker(["010002000300"]))
+    archive = root / "multi.zip"
+    _archive(
+        archive,
+        [
+            ("multi.bank", fmod_container([first, second]), zipfile.ZIP_STORED),
+            ("chained.fsb", first + second, zipfile.ZIP_STORED),
+        ],
+    )
+    with make_queue() as queue:
+        job = submit_scan(
+            queue,
+            namespace=ProvisionalNamespace("video-games", "known-originals"),
+            root=root,
+            check_original=originals,
+            formats=audio_formats(stand_in_provider()),
+        )
+        assert queue.drain(10)
+        scan = queue.snapshot(job).result
+    assert isinstance(scan, ScanResult)
+    assert {
+        segment.id: scan.audio[segment.id].pcm.frames for segment in scan.segments
+    } == {
+        "zip:multi.zip::multi.bank::0/1": 1,
+        "zip:multi.zip::multi.bank::1/1": 3,
+        "zip:multi.zip::chained.fsb::0/1": 1,
+        "zip:multi.zip::chained.fsb::1/1": 3,
+    }
+
+
+def test_zip_separate_staged_banks_keep_distinct_speech_cache_entries(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    archive = root / "banks.zip"
+    _archive(
+        archive,
+        [
+            (
+                "a.fsb",
+                fsb5(marker(["0100", "01000200"])),
+                zipfile.ZIP_STORED,
+            ),
+            (
+                "dir/v.fsb",
+                fsb5(marker(["010002000300", "0100020003000400"])),
+                zipfile.ZIP_STORED,
+            ),
+        ],
+    )
+    formats = audio_formats(stand_in_provider())
+    namespace = ProvisionalNamespace("video-games", "known-originals")
+    pipeline = _pipeline(FakeRecognizer(), FakeAligner())
+    with make_queue() as queue:
+        job = submit_scan(
+            queue,
+            namespace=namespace,
+            root=root,
+            check_original=originals,
+            formats=formats,
+        )
+        assert queue.drain(10)
+        scan = queue.snapshot(job).result
+        assert isinstance(scan, ScanResult)
+        assert {
+            segment.id: scan.audio[segment.id].pcm.frames for segment in scan.segments
+        } == {
+            "zip:banks.zip::a.fsb::0/1": 1,
+            "zip:banks.zip::a.fsb::0/2": 2,
+            "zip:banks.zip::dir/v.fsb::0/1": 3,
+            "zip:banks.zip::dir/v.fsb::0/2": 4,
+        }
+        speech_job = submit_speech_analysis(
+            queue,
+            namespace=namespace,
+            scan=scan,
+            root=root,
+            check_original=originals,
+            plan=SpeechPlan(engine="parakeet", models=(), signature=pipeline.signature),
+            performance=PerformanceSettings(RecommendedSettings(2, 2, 1)),
+            pipeline_factory=lambda _plan: pipeline,
+            formats=formats,
+        )
+        assert queue.drain(10)
+        speech = queue.snapshot(speech_job).result
+    assert isinstance(speech, SpeechScanResult)
+    assert set(speech.assessments) == {segment.id for segment in scan.segments}
+    assert all(
+        assessment.kind
+        not in {SpeechAssessmentKind.FAILED, SpeechAssessmentKind.STALE_SOURCE}
+        for assessment in speech.assessments.values()
+    )
+
+
+def test_embedded_copy_format_failure_is_scoped_to_that_sound(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    _archive(
+        root / "partial.zip",
+        [
+            ("bad.fsb", fsb5(), zipfile.ZIP_STORED),
+            ("plain.wav", write_wav(tmp_path / "plain.wav"), zipfile.ZIP_STORED),
+        ],
+    )
+
+    def fail_copy(*_args: object, **_kwargs: object) -> None:
+        raise UnsupportedFormat("synthetic changed entry")
+
+    monkeypatch.setattr(scan_job_module, "EmbeddedEntryCopy", fail_copy)
+    with make_queue() as queue:
+        job = submit_scan(
+            queue,
+            namespace=ProvisionalNamespace("video-games", "known-originals"),
+            root=root,
+            check_original=originals,
+            formats=audio_formats(stand_in_provider()),
+        )
+        assert queue.drain(10)
+        snapshot = queue.snapshot(job)
+        scan = snapshot.result
+    assert isinstance(scan, ScanResult), (snapshot.state, snapshot.detail)
+    assert {segment.id for segment in scan.segments} == {"zip:partial.zip::plain.wav"}
+    assert SourceAssetId("partial.zip::bad.fsb::0") in scan.failures
+
+
+def test_zip_bank_listing_propagates_unstable_copy(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    archive_path = tmp_path / "changing.zip"
+    _archive(archive_path, [("bank.fsb", fsb5(), zipfile.ZIP_STORED)])
+
+    def unstable(*_args: object, **_kwargs: object) -> None:
+        raise UnstableSourceError("synthetic source changed")
+
+    monkeypatch.setattr(archives_module, "copy_blocks", unstable)
+    zip_fmt = next(fmt for fmt in audio_formats() if fmt.id == "zip")
+    assert zip_fmt.sounds is not None
+    with archive_path.open("rb") as stream:
+        with pytest.raises(UnstableSourceError):
+            zip_fmt.sounds(stream, archive_path.stat().st_size)
+
+
+def test_zip_embedded_copy_oserror_is_scoped_to_bank_entry(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    _archive(
+        root / "partial.zip",
+        [
+            (
+                "bad.bnk",
+                build_bank([(17, build_wem()), (18, build_wem())]),
+                zipfile.ZIP_STORED,
+            ),
+            ("good.bnk", build_bank([(19, build_wem())]), zipfile.ZIP_STORED),
+            ("plain.wav", write_wav(tmp_path / "plain.wav"), zipfile.ZIP_STORED),
+        ],
+    )
+    real_copy = cast(
+        Callable[..., EmbeddedEntryCopy], getattr(scan_job_module, "EmbeddedEntryCopy")
+    )
+    failed_attempts = 0
+
+    def fail_bad_entry(
+        copy_entry: object,
+        source: object,
+        entry: object,
+        **kwargs: object,
+    ) -> EmbeddedEntryCopy:
+        nonlocal failed_attempts
+        if getattr(entry, "key", None) == "bad.bnk":
+            failed_attempts += 1
+            raise OSError("synthetic bank copy failure")
+        return real_copy(copy_entry, source, entry, **kwargs)
+
+    monkeypatch.setattr(scan_job_module, "EmbeddedEntryCopy", fail_bad_entry)
+    with make_queue() as queue:
+        job = submit_scan(
+            queue,
+            namespace=ProvisionalNamespace("video-games", "known-originals"),
+            root=root,
+            check_original=originals,
+            formats=audio_formats(stand_in_provider()),
+        )
+        assert queue.drain(10)
+        scan = queue.snapshot(job).result
+    assert isinstance(scan, ScanResult)
+    assert failed_attempts == 1
+    assert {segment.id for segment in scan.segments} == {
+        "zip:partial.zip::good.bnk::19",
+        "zip:partial.zip::plain.wav",
+    }
+    assert scan.failures[SourceAssetId("partial.zip::bad.bnk::17")].kind == (
+        ScanFailureKind.INACCESSIBLE
+    )
+    assert scan.failures[SourceAssetId("partial.zip::bad.bnk::18")].kind == (
+        ScanFailureKind.INACCESSIBLE
+    )
+
+
+def test_zip_embedded_stage_oserror_is_scoped_to_bank(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    _archive(
+        root / "partial.zip",
+        [
+            ("bad.fsb", fsb5(), zipfile.ZIP_STORED),
+            ("good.bnk", build_bank([(19, build_wem())]), zipfile.ZIP_STORED),
+            ("plain.wav", write_wav(tmp_path / "plain.wav"), zipfile.ZIP_STORED),
+        ],
+    )
+    stage = scan_job_module._stage_embedded_bank
+
+    def fail_bad_stage(
+        fmt: object, copied: object, sound: object, cancelled: Callable[[], bool]
+    ) -> object:
+        if getattr(copied, "path").name == "bank.bin" and getattr(copied, "size") > 0:
+            if getattr(sound, "key", None) == "0":
+                raise OSError("synthetic stage failure")
+        return stage(fmt, copied, sound, cancelled)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(scan_job_module, "_stage_embedded_bank", fail_bad_stage)
+    with make_queue() as queue:
+        job = submit_scan(
+            queue,
+            namespace=ProvisionalNamespace("video-games", "known-originals"),
+            root=root,
+            check_original=originals,
+            formats=audio_formats(stand_in_provider()),
+        )
+        assert queue.drain(10)
+        scan = queue.snapshot(job).result
+    assert isinstance(scan, ScanResult)
+    assert {segment.id for segment in scan.segments} == {
+        "zip:partial.zip::good.bnk::19",
+        "zip:partial.zip::plain.wav",
+    }
+    assert scan.failures[SourceAssetId("partial.zip::bad.fsb::0")].kind == (
+        ScanFailureKind.INACCESSIBLE
+    )
+
+
+def test_zip_embedded_copy_unstable_source_marks_archive_unstable_in_scan(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    _archive(
+        root / "changing.zip",
+        [("bank.bnk", build_bank([(17, build_wem())]), zipfile.ZIP_STORED)],
+    )
+    real_copy = cast(
+        Callable[..., EmbeddedEntryCopy], getattr(scan_job_module, "EmbeddedEntryCopy")
+    )
+
+    def unstable_copy(
+        copy_entry: object,
+        source: object,
+        entry: object,
+        **kwargs: object,
+    ) -> EmbeddedEntryCopy:
+        if getattr(entry, "key", None) == "bank.bnk":
+            raise UnstableSourceError("synthetic source changed during read")
+        return real_copy(copy_entry, source, entry, **kwargs)
+
+    monkeypatch.setattr(scan_job_module, "EmbeddedEntryCopy", unstable_copy)
+    with make_queue() as queue:
+        job = submit_scan(
+            queue,
+            namespace=ProvisionalNamespace("video-games", "known-originals"),
+            root=root,
+            check_original=originals,
+            formats=audio_formats(stand_in_provider()),
+        )
+        assert queue.drain(10)
+        scan = queue.snapshot(job).result
+    assert isinstance(scan, ScanResult)
+    assert scan.failures[SourceAssetId("changing.zip")].kind == ScanFailureKind.UNSTABLE
+
+
+def test_zip_changed_bank_entries_before_speech_are_stale(tmp_path: Path) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    archive = root / "banks.zip"
+    bnk = build_bank([(17, build_wem(b"\x01\x00\x02\x00"))])
+    _archive(
+        archive,
+        [
+            ("voice.bnk", bnk, zipfile.ZIP_STORED),
+            ("voice.fsb", fsb5(marker(["0100"])), zipfile.ZIP_STORED),
+        ],
+    )
+    namespace = ProvisionalNamespace("video-games", "known-originals")
+    formats = audio_formats(stand_in_provider())
+    pipeline = _pipeline(FakeRecognizer(), FakeAligner())
+    with make_queue() as queue:
+        scan_job = submit_scan(
+            queue,
+            namespace=namespace,
+            root=root,
+            check_original=originals,
+            formats=formats,
+        )
+        assert queue.drain(10)
+        scan = queue.snapshot(scan_job).result
+        assert isinstance(scan, ScanResult)
+        _archive(
+            archive,
+            [
+                (
+                    "voice.bnk",
+                    build_bank([(17, build_wem(b"\x03\x00\x04\x00"))]),
+                    zipfile.ZIP_STORED,
+                ),
+                ("voice.fsb", fsb5(marker(["0300"])), zipfile.ZIP_STORED),
+            ],
+        )
+        speech_job = submit_speech_analysis(
+            queue,
+            namespace=namespace,
+            scan=scan,
+            root=root,
+            check_original=originals,
+            plan=SpeechPlan(engine="parakeet", models=(), signature=pipeline.signature),
+            performance=PerformanceSettings(RecommendedSettings(2, 2, 1)),
+            pipeline_factory=lambda _plan: pipeline,
+            formats=formats,
+        )
+        assert queue.drain(10)
+        speech = queue.snapshot(speech_job).result
+    assert isinstance(speech, SpeechScanResult)
+    bank_ids = {segment.id for segment in scan.segments}
+    assert bank_ids == {
+        "zip:banks.zip::voice.bnk::17",
+        "zip:banks.zip::voice.fsb::0/1",
+    }
+    assert all(
+        speech.assessments[key].kind == SpeechAssessmentKind.STALE_SOURCE
+        for key in bank_ids
+    )
+
+
+def test_zip_cancel_during_embedded_bank_copy_cancels_scan(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    _archive(
+        root / "banks.zip",
+        [("voice.fsb", fsb5(), zipfile.ZIP_STORED)],
+    )
+    entered_copy = Event()
+    allow_copy = Event()
+    copy_stopped = Event()
+    original_copy = cast(Callable[..., None], getattr(archives_module, "copy_blocks"))
+
+    def cancel_during_copy(*args: object, **kwargs: object) -> None:
+        entered_copy.set()
+        assert allow_copy.wait(5)
+        try:
+            original_copy(*args, **kwargs)
+        except ReadCancelled:
+            copy_stopped.set()
+            raise
+
+    # The worker is held inside the copy until its submitted job can be cancelled.
+    monkeypatch.setattr(archives_module, "copy_blocks", cancel_during_copy)
+    with make_queue() as queue:
+        job = submit_scan(
+            queue,
+            namespace=ProvisionalNamespace("video-games", "known-originals"),
+            root=root,
+            check_original=originals,
+            formats=audio_formats(stand_in_provider()),
+        )
+        assert entered_copy.wait(5)
+        assert queue.cancel(job)
+        allow_copy.set()
+        assert queue.drain(10)
+        snapshot = queue.snapshot(job)
+    assert snapshot.state == JobState.CANCELLED
+    assert copy_stopped.is_set()
+
+
+@pytest.mark.parametrize(
+    ("bank_name", "bank"),
+    [
+        ("voice.bnk", build_bank([(17, build_wem(b"\x01\x00\x02\x00"))])),
+        ("voice.fsb", fsb5(marker(["0100"]))),
+    ],
+)
+def test_zip_cancel_during_speech_embedded_bank_copy_cleans_temporary_directories(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    bank_name: str,
+    bank: bytes,
+) -> None:
+    temp_root = tmp_path / "bank-temp"
+    temp_root.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(temp_root))
+    created: list[Path] = []
+    real_temporary_directory = cast(
+        Callable[..., tempfile.TemporaryDirectory[str]],
+        tempfile.TemporaryDirectory,
+    )
+
+    def tracking_temporary_directory(
+        *args: object, **kwargs: object
+    ) -> tempfile.TemporaryDirectory[str]:
+        directory = real_temporary_directory(*args, **kwargs)
+        created.append(Path(directory.name))
+        return directory
+
+    monkeypatch.setattr(tempfile, "TemporaryDirectory", tracking_temporary_directory)
+    root = tmp_path / "install"
+    root.mkdir()
+    _archive(root / "banks.zip", [(bank_name, bank, zipfile.ZIP_STORED)])
+    namespace = ProvisionalNamespace("video-games", "known-originals")
+    formats = audio_formats(stand_in_provider())
+    pipeline = _pipeline(FakeRecognizer(), FakeAligner())
+    with make_queue() as queue:
+        scan_job = submit_scan(
+            queue,
+            namespace=namespace,
+            root=root,
+            check_original=originals,
+            formats=formats,
+        )
+        assert queue.drain(10)
+        scan = queue.snapshot(scan_job).result
+        assert isinstance(scan, ScanResult)
+
+        real_copy = cast(
+            Callable[..., EmbeddedEntryCopy],
+            getattr(speech_module, "EmbeddedEntryCopy"),
+        )
+        job_id: list[str] = []
+        job_ready = Event()
+        entered_read_copy = Event()
+        copy_stopped = Event()
+
+        def cancel_in_read_copy(
+            copy_entry: object,
+            source: object,
+            entry: object,
+            **kwargs: object,
+        ) -> EmbeddedEntryCopy:
+            def cancel_copy(
+                source_stream: object,
+                sound: object,
+                write: object,
+                **copy_kwargs: object,
+            ) -> None:
+                entered_read_copy.set()
+                assert job_ready.wait(5)
+                assert queue.cancel(job_id[0])
+                try:
+                    cast(Callable[..., None], copy_entry)(
+                        source_stream, sound, write, **copy_kwargs
+                    )
+                except ReadCancelled:
+                    copy_stopped.set()
+                    raise
+
+            return real_copy(
+                cancel_copy,
+                source,
+                entry,
+                **kwargs,
+            )
+
+        monkeypatch.setattr(speech_module, "EmbeddedEntryCopy", cancel_in_read_copy)
+        speech_job = submit_speech_analysis(
+            queue,
+            namespace=namespace,
+            scan=scan,
+            root=root,
+            check_original=originals,
+            plan=SpeechPlan(engine="parakeet", models=(), signature=pipeline.signature),
+            performance=PerformanceSettings(RecommendedSettings(2, 2, 1)),
+            pipeline_factory=lambda _plan: pipeline,
+            formats=formats,
+        )
+        job_id.append(speech_job)
+        job_ready.set()
+        assert entered_read_copy.wait(5)
+        assert queue.drain(10)
+        snapshot = queue.snapshot(speech_job)
+
+    assert snapshot.state == JobState.CANCELLED
+    assert copy_stopped.is_set()
+    assert created
+    assert all(path.parent == temp_root for path in created)
+    assert all(not path.exists() for path in created)
+
+
+@pytest.mark.parametrize("outcome", ["success", "failure", "cancelled"])
+def test_zip_bank_temporary_directories_are_cleaned_for_all_outcomes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, outcome: str
+) -> None:
+    temp_root = tmp_path / "bank-temp"
+    temp_root.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(temp_root))
+    created: list[Path] = []
+    real_temporary_directory = cast(
+        Callable[..., tempfile.TemporaryDirectory[str]],
+        tempfile.TemporaryDirectory,
+    )
+
+    def tracking_temporary_directory(
+        *args: object, **kwargs: object
+    ) -> tempfile.TemporaryDirectory[str]:
+        directory = real_temporary_directory(*args, **kwargs)
+        created.append(Path(directory.name))
+        return directory
+
+    monkeypatch.setattr(tempfile, "TemporaryDirectory", tracking_temporary_directory)
+    root = tmp_path / "install"
+    root.mkdir()
+    good = build_bank([(17, build_wem(b"\x01\x00\x02\x00"))])
+    members = (
+        [
+            ("first.bnk", good, zipfile.ZIP_STORED),
+            ("second.fsb", fsb5(), zipfile.ZIP_STORED),
+        ]
+        if outcome == "success"
+        else [
+            ("bad.bnk", b"not a parseable bank", zipfile.ZIP_STORED),
+            ("good.bnk", good, zipfile.ZIP_STORED),
+        ]
+    )
+    _archive(root / "banks.zip", members)
+    entered_copy = Event()
+    allow_copy = Event()
+    original_copy = cast(Callable[..., None], getattr(archives_module, "copy_blocks"))
+    pipeline = _pipeline(FakeRecognizer(), FakeAligner())
+    namespace = ProvisionalNamespace("video-games", "known-originals")
+    formats = audio_formats(stand_in_provider())
+
+    def controlled_copy(*args: object, **kwargs: object) -> None:
+        if outcome == "cancelled":
+            entered_copy.set()
+            assert allow_copy.wait(5)
+        original_copy(*args, **kwargs)
+
+    if outcome == "cancelled":
+        monkeypatch.setattr(archives_module, "copy_blocks", controlled_copy)
+    with make_queue() as queue:
+        job = submit_scan(
+            queue,
+            namespace=namespace,
+            root=root,
+            check_original=originals,
+            formats=formats,
+        )
+        if outcome == "cancelled":
+            assert entered_copy.wait(5)
+            assert queue.cancel(job)
+            allow_copy.set()
+        assert queue.drain(10)
+        snapshot = queue.snapshot(job)
+        if outcome == "success":
+            assert isinstance(snapshot.result, ScanResult)
+            speech_job = submit_speech_analysis(
+                queue,
+                namespace=namespace,
+                scan=snapshot.result,
+                root=root,
+                check_original=originals,
+                plan=SpeechPlan(
+                    engine="parakeet", models=(), signature=pipeline.signature
+                ),
+                performance=PerformanceSettings(RecommendedSettings(2, 2, 1)),
+                pipeline_factory=lambda _plan: pipeline,
+                formats=formats,
+            )
+            assert queue.drain(10)
+            assert isinstance(queue.snapshot(speech_job).result, SpeechScanResult)
+    assert created
+    assert all(path.parent == temp_root for path in created)
+    assert all(not path.exists() for path in created)
+    if outcome == "cancelled":
+        assert snapshot.state == JobState.CANCELLED
+    elif outcome == "success":
+        assert isinstance(snapshot.result, ScanResult)
+    else:
+        assert isinstance(snapshot.result, ScanResult)
+        assert SourceAssetId("banks.zip::bad.bnk") in snapshot.result.failures
 
 
 def test_one_zipfile_per_scan_and_speech_archive_run(

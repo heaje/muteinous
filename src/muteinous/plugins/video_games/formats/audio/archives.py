@@ -8,6 +8,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import BinaryIO, cast
 
+from muteinous.infrastructure.sources.fingerprints import UnstableSourceError
 from muteinous.plugins.video_games.formats.audio.archive_claims import claim as _claim
 from muteinous.plugins.video_games.formats.audio.archive_claims import nested_archive
 from muteinous.plugins.video_games.formats.audio.archive_claims import suffix as _suffix
@@ -18,6 +19,16 @@ from muteinous.plugins.video_games.formats.audio.base import (
     SoundListing,
     SoundProblem,
 )
+from muteinous.plugins.video_games.formats.audio.containers import (
+    VerifiedBlockMismatch,
+)
+from muteinous.plugins.video_games.formats.audio.embedded import (
+    EmbeddedSound,
+    copied_entry,
+    copy_blocks,
+    reject_identity_conflicts,
+)
+from muteinous.plugins.video_games.formats.audio.staged import MAX_BANK_BYTES
 from muteinous.plugins.video_games.formats.containers.zip_archive import (
     CHUNK_SIZE,
     ZipEntry,
@@ -55,7 +66,7 @@ def zip_format(inner: Sequence[AudioFormat]) -> AudioFormat:
         stream: BinaryIO, size: int, *, cancelled: Callable[[], bool] | None = None
     ) -> SoundListing:
         directory = read_directory(stream, size, cancelled=cancelled)
-        sounds: list[ZipSound] = []
+        sounds: list[Sound] = []
         problems: list[SoundProblem] = []
         total = 0
         unsupported_summary = False
@@ -77,6 +88,7 @@ def zip_format(inner: Sequence[AudioFormat]) -> AudioFormat:
                 problems.append(SoundProblem(problem.name, problem.error))
             else:
                 summary(problem.error)
+        bank_names: set[str] = set()
         for entry in directory.entries:
             suffix = _suffix(entry.name)
             try:
@@ -103,17 +115,27 @@ def zip_format(inner: Sequence[AudioFormat]) -> AudioFormat:
             fmt = _claim(formats, entry.name, head)
             if fmt is None:
                 continue
-            if fmt.sounds is not None:
+            if fmt.id == "unity":
                 problems.append(
                     SoundProblem(
                         entry.name,
                         UnsupportedFormat(
-                            "Nested audio containers are unsupported in ZIP archives"
+                            "Unity bundles are unsupported in ZIP archives"
                         ),
                     )
                 )
                 continue
-            if entry.info.file_size > MAX_ZIP_SOUND_BYTES:
+            if fmt.sounds is not None:
+                bank_names.add(entry.name)
+            if fmt.sounds is not None and entry.info.file_size > MAX_BANK_BYTES:
+                problems.append(
+                    SoundProblem(
+                        entry.name,
+                        UnsupportedFormat("ZIP bank entry exceeds the 2 GiB limit"),
+                    )
+                )
+                continue
+            if fmt.sounds is None and entry.info.file_size > MAX_ZIP_SOUND_BYTES:
                 problems.append(
                     SoundProblem(
                         entry.name,
@@ -130,7 +152,46 @@ def zip_format(inner: Sequence[AudioFormat]) -> AudioFormat:
                     )
                 )
                 continue
-            sounds.append(ZipSound(entry.name, 0, size, entry=entry))
+            zip_sound = ZipSound(entry.name, 0, size, entry=entry)
+            if fmt.sounds is not None:
+                try:
+                    with copied_entry(
+                        copy_entry, stream, zip_sound, cancelled=cancelled
+                    ) as staged:
+                        staged.seek(0, 2)
+                        bank_size = staged.tell()
+                        staged.seek(0)
+                        if bank_size > MAX_BANK_BYTES:
+                            raise UnsupportedFormat(
+                                "ZIP bank entry exceeds the 2 GiB limit"
+                            )
+                        bank_listing = fmt.sounds(
+                            staged, bank_size, cancelled=cancelled
+                        )
+                except UnstableSourceError, VerifiedBlockMismatch, ReadCancelled:
+                    raise
+                except (MalformedFormat, UnsupportedFormat, OSError) as error:
+                    problems.append(SoundProblem(entry.name, error))
+                    continue
+                problems.extend(
+                    SoundProblem(f"{entry.name}::{p.key}", p.error)
+                    for p in bank_listing.problems
+                )
+                sounds.extend(
+                    EmbeddedSound(
+                        f"{entry.name}::{item.key}",
+                        zip_sound.offset,
+                        zip_sound.size,
+                        item.prefetch,
+                        zip_sound.extents,
+                        format=fmt,
+                        inner=item,
+                        entry=zip_sound,
+                    )
+                    for item in bank_listing.sounds
+                )
+            else:
+                sounds.append(zip_sound)
         if summary_count:
             error_type = UnsupportedFormat if unsupported_summary else MalformedFormat
             problems.append(
@@ -141,6 +202,8 @@ def zip_format(inner: Sequence[AudioFormat]) -> AudioFormat:
                     ),
                 )
             )
+        sounds, conflicts = reject_identity_conflicts(sounds, bank_names)
+        problems.extend(conflicts)
         return SoundListing(tuple(sounds), tuple(problems))
 
     @contextmanager
@@ -150,6 +213,8 @@ def zip_format(inner: Sequence[AudioFormat]) -> AudioFormat:
         *,
         cancelled: Callable[[], bool] | None = None,
     ) -> Iterator[AudioReader]:
+        if isinstance(sound, EmbeddedSound):
+            raise UnsupportedFormat("Embedded bank sounds require a staged bank reader")
         if not isinstance(sound, ZipSound):
             raise MalformedFormat("ZIP sound has no archive entry")
         with tempfile.SpooledTemporaryFile(max_size=8 * 1024 * 1024) as staged:
@@ -187,6 +252,20 @@ def zip_format(inner: Sequence[AudioFormat]) -> AudioFormat:
     def unsupported_open(*_args: object, **_kwargs: object) -> AudioReader:
         raise UnsupportedFormat("ZIP sounds must be opened individually")
 
+    def copy_entry(
+        source: BinaryIO,
+        entry_sound: Sound,
+        write: Callable[[bytes], object],
+        *,
+        cancelled: Callable[[], bool] | None = None,
+    ) -> None:
+        if not isinstance(entry_sound, ZipSound):
+            raise MalformedFormat("ZIP entry has no directory record")
+        with entry_sound.entry.archive.open_entry(
+            entry_sound.entry.info, source, cancelled
+        ) as opened:
+            copy_blocks(cast(BinaryIO, opened), write, cancelled=cancelled)
+
     return AudioFormat(
         "zip",
         frozenset({".zip"}),
@@ -195,4 +274,5 @@ def zip_format(inner: Sequence[AudioFormat]) -> AudioFormat:
         unsupported_open,
         sounds=listing,
         open_sound=open_sound,
+        copy_entry=copy_entry,
     )
