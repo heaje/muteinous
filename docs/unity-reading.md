@@ -8,7 +8,7 @@ serialized node name and object path ID.
 
 Unity audio inside ZIP or VPK archives is not read. `UnityWeb` and `UnityRaw`,
 encrypted/vendor flags, unsupported compression and malformed tables are
-refused. LZMA bundles are not read (issue #279); serialized versions 17–22
+refused. LZMA bundles are read; serialized versions 17–22
 only. Loose serialized files are not read; audio is read only through a
 `.resource` file starting with FSB5, so other layouts (for example a
 `.resource` beginning with video) are not read.
@@ -17,6 +17,8 @@ Blocks-info is limited to 64 MiB, blocks to 1,000,000, nodes to 100,000,
 serialized metadata to 128 MiB, objects to 4,000,000 per file, AudioClip
 records retained to 200,000 per serialized file, and clips to 64 KiB and
 200,000 per bundle. Exceeding the bundle clip limit refuses the bundle.
-Compressed blocks are limited to 16 MiB uncompressed. One decoder
-run per sound plus one count per clip makes large games slow. Each clip needs
-temporary disk space. Synthetic tests do not show real media decodes.
+LZMA blocks are unpacked in order only as far as needed into one temporary file
+per bundle (up to 16 MiB held in memory), removed after its sounds are processed.
+LZMA data is limited to 4 GiB per bundle and dictionaries to 64 MiB. The 16 MiB
+block limit applies to LZ4 blocks. Unpacking large bundles is slow. Tests use
+synthetic data only; no real LZMA bundle was available.

@@ -337,6 +337,7 @@ def submit_scan(
                     last_report = now
 
             report(0)
+            release = None
             try:
                 path = source_path(root, relative)
                 if fmt.sounds is not None:
@@ -437,6 +438,7 @@ def submit_scan(
                                 listing = fmt.sounds(
                                     *listing_args, cancelled=lambda: context.cancelled
                                 )
+                            release = listing.release
                             for problem in listing.problems:
                                 failure_key = SourceAssetId(f"{asset}::{problem.key}")
                                 if isinstance(problem.error, OSError):
@@ -891,6 +893,9 @@ def submit_scan(
                 )
                 dependencies[segment.id] = frozenset({asset})
                 fingerprints[asset] = hasher.fingerprint()
+            finally:
+                if release is not None:
+                    release()
             report(hasher.bytes_read if fmt.sounds is None else hashed_bytes, done=True)
         if context.cancelled:
             raise ScanCancelled("Scan cancelled")

@@ -95,11 +95,13 @@ class _ContainerProof:
         sounds: dict[str, Sound],
         block_digests: tuple[bytes, ...],
         stat_identity: tuple[int, int],
+        release: Callable[[], None] | None,
     ) -> None:
         self.fingerprint = fingerprint
         self.sounds = sounds
         self.block_digests = block_digests
         self.stat_identity = stat_identity
+        self.release = release
 
 
 @dataclass(frozen=True, slots=True)
@@ -157,6 +159,7 @@ def _prove_container(
         {sound.key: sound for sound in listing.sounds},
         evidence.block_digests,
         identity,
+        listing.release,
     )
 
 
@@ -378,6 +381,7 @@ def submit_speech_analysis(
         container_proofs: dict[SourceAssetId, _ContainerProof | BaseException] = {}
         container_proofs_locks: dict[SourceAssetId, Lock] = {}
         container_proofs_guard = Lock()
+        container_references: dict[SourceAssetId, int] = {}
         volume_proofs: dict[SourceAssetId, _VolumeProof | BaseException] = {}
         volume_proofs_locks: dict[SourceAssetId, Lock] = {}
         volume_proofs_guard = Lock()
@@ -400,6 +404,7 @@ def submit_speech_analysis(
             fmt = formats_by_id[str(occurrence["format_id"])]
             if fmt.sounds is not None:
                 asset = SourceAssetId(str(occurrence["asset_id"]))
+                container_references[asset] = container_references.get(asset, 0) + 1
                 prefix = f"{fmt.id}:{asset}::"
                 sound_key = str(occurrence["segment_id"]).removeprefix(prefix)
                 entry_key = _embedded_entry_key(sound_key)
@@ -923,6 +928,14 @@ def submit_speech_analysis(
             try:
                 return process_occurrence(occurrence)
             finally:
+                if fmt.sounds is not None:
+                    with container_proofs_guard:
+                        remaining = container_references[asset] - 1
+                        container_references[asset] = remaining
+                        if remaining == 0:
+                            proof = container_proofs.pop(asset, None)
+                            if isinstance(proof, _ContainerProof) and proof.release:
+                                proof.release()
                 if key is not None:
                     with staged_guard:
                         remaining = staged_references[key] - 1
@@ -1053,6 +1066,12 @@ def submit_speech_analysis(
             for copied in remaining_embedded:
                 if not isinstance(copied, BaseException):
                     copied.close()
+            with container_proofs_guard:
+                remaining_proofs = tuple(container_proofs.values())
+                container_proofs.clear()
+            for proof in remaining_proofs:
+                if isinstance(proof, _ContainerProof) and proof.release is not None:
+                    proof.release()
         if context.cancelled:
             raise ScanCancelled("Speech analysis cancelled")
         if failure is not None:
