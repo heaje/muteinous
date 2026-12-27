@@ -40,14 +40,28 @@ not located. Other `.sab` header variants are not read by PyAV or vgmstream and
 are reported as unsupported.
 
 Each bank is staged once as a private copy, requiring temporary disk space up
-to the bank size; speech analysis may stage several banks at once. Each sound
+to the bank size for that staged copy; decoded audio needs additional space.
+Speech analysis may stage several banks at once. Each sound
 uses one decoder process, so banks with tens of thousands of sounds can take a
 long time. Damage inside a codec payload may decode to silence or noise without
 an error. These readers are supported on Windows x64 only. There is no approval
 UI.
 
-These bank formats remain unsupported inside ZIP archives; the follow-up is
-tracked in [issue #267](https://github.com/heaje/muteinous/issues/267). ZIPs
-can still contain supported standalone audio entries; see [ZIP reading](zip-reading.md).
+ZIP and VPK bank entries use these same bank readers and preserve each reader's
+sound key after the stored entry name (for example,
+`zip:voices.zip::v.fsb::0/1`). Plain entries whose names begin with a claimed
+bank entry name plus `::` are refused to avoid identity collisions. A missing
+decoder inside an archive is an unsupported failure for that bank/sound only;
+loose bank behavior is unchanged. Each scan run and each speech run copies an
+archive bank entry twice in private temporary directories with fixed filenames:
+once to list and once for the reading pass (speech lists the archive again).
+Rescanning an unchanged archive from a previous scan reuses its results without
+copying bank entries. While a sound is read, temporary disk use can include the
+copy of the archive entry, the decoder's own copy of the bank or media, and the
+decoded audio, which is briefly held twice and is often much larger than the
+bank. Each speech worker can need this at the same time. Free space is not
+checked beforehand
+([issue #282](https://github.com/heaje/muteinous/issues/282)). Copies are
+cleaned on all exits.
 
 Synthetic tests use a stand-in decoder and do not show that real media decodes.

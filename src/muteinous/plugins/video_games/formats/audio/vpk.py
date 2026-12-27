@@ -7,7 +7,7 @@ from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import PurePosixPath
-from typing import BinaryIO
+from typing import BinaryIO, cast
 
 from muteinous.infrastructure.sources.fingerprints import UnstableSourceError
 from muteinous.plugins.video_games.formats.audio.archive_claims import (
@@ -18,12 +18,22 @@ from muteinous.plugins.video_games.formats.audio.archive_claims import (
 from muteinous.plugins.video_games.formats.audio.base import (
     AudioFormat,
     AudioReader,
+    CopyEntry,
     Extent,
     OpenVolume,
     Sound,
     SoundListing,
     SoundProblem,
 )
+from muteinous.plugins.video_games.formats.audio.containers import (
+    VerifiedBlockMismatch,
+)
+from muteinous.plugins.video_games.formats.audio.embedded import (
+    EmbeddedSound,
+    copied_entry,
+    reject_identity_conflicts,
+)
+from muteinous.plugins.video_games.formats.audio.staged import MAX_BANK_BYTES
 from muteinous.plugins.video_games.formats.containers.vpk import (
     CHUNK_SIZE,
     VPKDirectory,
@@ -39,6 +49,75 @@ from muteinous.plugins.video_games.formats.errors import (
 
 MAX_VPK_SOUND_BYTES = 512 * 1024 * 1024
 MAX_VPK_AUDIO_BYTES = 32 * 1024 * 1024 * 1024
+
+
+def _copy_crc_checked(
+    entry: VPKEntry,
+    blocks: Iterator[bytes],
+    write: Callable[[bytes], object],
+    cancelled: Callable[[], bool] | None,
+) -> None:
+    crc = 0
+    for block in blocks:
+        if cancelled is not None and cancelled():
+            raise ReadCancelled("VPK read cancelled")
+        write(block)
+        crc = zlib.crc32(block, crc)
+    if crc & 0xFFFFFFFF != entry.crc32:
+        raise MalformedFormat("VPK entry CRC mismatch")
+
+
+def _extent_blocks(
+    extents: tuple[Extent, ...],
+    source: BinaryIO,
+    source_size: int,
+    volume: tuple[BinaryIO, int] | None,
+    cancelled: Callable[[], bool] | None,
+) -> Iterator[bytes]:
+    for extent in extents:
+        if extent.volume is None:
+            extent_source, extent_size = source, source_size
+        elif volume is None:
+            raise MalformedFormat("VPK entry volume is unavailable")
+        else:
+            extent_source, extent_size = volume
+        if extent.offset + extent.size > extent_size:
+            raise MalformedFormat("VPK entry extent exceeds source size")
+        extent_source.seek(extent.offset)
+        remaining = extent.size
+        while remaining:
+            if cancelled is not None and cancelled():
+                raise ReadCancelled("VPK read cancelled")
+            block = extent_source.read(min(CHUNK_SIZE, remaining))
+            if not block:
+                raise MalformedFormat("truncated VPK entry")
+            remaining -= len(block)
+            yield block
+
+
+@dataclass(frozen=True)
+class _ListedVPKEntryCopy:
+    entry: VPKEntry
+    extents: tuple[Extent, ...]
+    source_size: int
+    volume: tuple[BinaryIO, int] | None
+
+    def __call__(
+        self,
+        source: BinaryIO,
+        _sound: Sound,
+        write: Callable[[bytes], object],
+        *,
+        cancelled: Callable[[], bool] | None = None,
+    ) -> None:
+        _copy_crc_checked(
+            self.entry,
+            _extent_blocks(
+                self.extents, source, self.source_size, self.volume, cancelled
+            ),
+            write,
+            cancelled,
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -140,7 +219,7 @@ def vpk_format(inner: Sequence[AudioFormat]) -> AudioFormat:
         volumes: OpenVolume | None = None,
     ) -> SoundListing:
         directory = read_directory(stream, size, cancelled=cancelled)
-        sounds: list[VPKSound] = []
+        sounds: list[Sound] = []
         problems: list[SoundProblem] = []
         summary = 0
         unsupported_summary = False
@@ -156,6 +235,7 @@ def vpk_format(inner: Sequence[AudioFormat]) -> AudioFormat:
         for name, exc in directory.problems:
             error(name, exc)
         total = 0
+        claimed_bank_names: set[str] = set()
 
         def add_entry(
             entry: VPKEntry,
@@ -182,19 +262,21 @@ def vpk_format(inner: Sequence[AudioFormat]) -> AudioFormat:
                 if read_error is not None:
                     error(entry.name, read_error)
                 return
-            if fmt.sounds is not None:
+            sound_size = sum(extent.size for extent in extents)
+            is_bank = fmt.sounds is not None
+            if is_bank:
+                claimed_bank_names.add(entry.name)
+                if read_error is not None:
+                    error(entry.name, read_error)
+                    return
+            if sound_size > (MAX_BANK_BYTES if is_bank else MAX_VPK_SOUND_BYTES):
                 error(
                     entry.name,
                     UnsupportedFormat(
-                        "Nested audio containers are unsupported in VPK archives"
+                        "VPK bank entry exceeds the 2 GiB limit"
+                        if is_bank
+                        else "VPK audio entry exceeds the 512 MiB limit"
                     ),
-                )
-                return
-            sound_size = sum(extent.size for extent in extents)
-            if sound_size > MAX_VPK_SOUND_BYTES:
-                error(
-                    entry.name,
-                    UnsupportedFormat("VPK audio entry exceeds the 512 MiB limit"),
                 )
                 return
             total += sound_size
@@ -204,9 +286,52 @@ def vpk_format(inner: Sequence[AudioFormat]) -> AudioFormat:
                     UnsupportedFormat("VPK audio exceeds the 32 GiB limit"),
                 )
                 return
-            sounds.append(
-                VPKSound(entry.name, 0, sound_size, extents=extents, entry=entry)
+            vpk_sound = VPKSound(
+                entry.name, 0, sound_size, extents=extents, entry=entry
             )
+            if is_bank:
+                try:
+                    with copied_entry(
+                        cast(
+                            CopyEntry,
+                            _ListedVPKEntryCopy(entry, extents, size, opened),
+                        ),
+                        stream,
+                        vpk_sound,
+                        cancelled=cancelled,
+                    ) as staged:
+                        staged.seek(0, 2)
+                        bank_size = staged.tell()
+                        staged.seek(0)
+                        bank_lister = fmt.sounds
+                        assert bank_lister is not None
+                        bank_listing = bank_lister(
+                            staged, bank_size, cancelled=cancelled
+                        )
+                except UnstableSourceError, VerifiedBlockMismatch, ReadCancelled:
+                    raise
+                except (MalformedFormat, UnsupportedFormat, OSError) as exc:
+                    error(entry.name, exc)
+                    return
+                for problem in bank_listing.problems:
+                    problems.append(
+                        SoundProblem(f"{entry.name}::{problem.key}", problem.error)
+                    )
+                sounds.extend(
+                    EmbeddedSound(
+                        f"{entry.name}::{item.key}",
+                        0,
+                        sound_size,
+                        item.prefetch,
+                        extents,
+                        format=fmt,
+                        inner=item,
+                        entry=vpk_sound,
+                    )
+                    for item in bank_listing.sounds
+                )
+            else:
+                sounds.append(vpk_sound)
 
         grouped: dict[int | None, list[VPKEntry]] = {}
         for entry in directory.entries:
@@ -216,7 +341,19 @@ def vpk_format(inner: Sequence[AudioFormat]) -> AudioFormat:
             if cancelled is not None and cancelled():
                 raise ReadCancelled("VPK read cancelled")
             needs_volume = volume_id is not None and any(
-                len(entry.preload) < max_head and entry.data_size > 0
+                (
+                    len(entry.preload) < max_head
+                    or (
+                        (
+                            claimed := claim(
+                                formats, entry.name, entry.preload[:max_head]
+                            )
+                        )
+                        is not None
+                        and claimed.sounds is not None
+                    )
+                )
+                and entry.data_size > 0
                 for entry in entries
             )
             if not needs_volume:
@@ -250,6 +387,8 @@ def vpk_format(inner: Sequence[AudioFormat]) -> AudioFormat:
                     ),
                 )
             )
+        sounds, conflicts = reject_identity_conflicts(sounds, claimed_bank_names)
+        problems.extend(conflicts)
         return SoundListing(tuple(sounds), tuple(problems))
 
     @contextmanager
@@ -289,6 +428,30 @@ def vpk_format(inner: Sequence[AudioFormat]) -> AudioFormat:
     def unsupported_open(*_args: object, **_kwargs: object) -> AudioReader:
         raise UnsupportedFormat("VPK sounds must be opened individually")
 
+    def copy_entry(
+        source: BinaryIO,
+        entry_sound: Sound,
+        write: Callable[[bytes], object],
+        *,
+        cancelled: Callable[[], bool] | None = None,
+    ) -> None:
+        if not isinstance(entry_sound, VPKSound):
+            raise MalformedFormat("VPK entry has no directory record")
+
+        def blocks() -> Iterator[bytes]:
+            source.seek(0)
+            remaining = entry_sound.size
+            while remaining:
+                if cancelled is not None and cancelled():
+                    raise ReadCancelled("VPK read cancelled")
+                block = source.read(min(CHUNK_SIZE, remaining))
+                if not block:
+                    raise MalformedFormat("truncated VPK entry")
+                remaining -= len(block)
+                yield block
+
+        _copy_crc_checked(entry_sound.entry, blocks(), write, cancelled)
+
     return AudioFormat(
         "vpk",
         frozenset({".vpk"}),
@@ -297,6 +460,7 @@ def vpk_format(inner: Sequence[AudioFormat]) -> AudioFormat:
         unsupported_open,
         sounds=listing,
         open_sound=open_sound,
+        copy_entry=copy_entry,
         volume_name=_volume_name,
         volume_owner=_volume_owner,
     )
