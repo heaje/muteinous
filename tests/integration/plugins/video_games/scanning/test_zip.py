@@ -31,6 +31,7 @@ from muteinous.plugins.video_games.formats.audio.supported import audio_formats
 from muteinous.plugins.video_games.formats.containers import zip_archive
 from muteinous.plugins.video_games.formats.errors import (
     DecoderUnavailable,
+    ReadCancelled,
     UnsupportedFormat,
 )
 from muteinous.plugins.video_games.scanning import job as scan_job_module
@@ -760,12 +761,17 @@ def test_zip_cancel_during_embedded_bank_copy_cancels_scan(
     )
     entered_copy = Event()
     allow_copy = Event()
+    copy_stopped = Event()
     original_copy = cast(Callable[..., None], getattr(archives_module, "copy_blocks"))
 
     def cancel_during_copy(*args: object, **kwargs: object) -> None:
         entered_copy.set()
         assert allow_copy.wait(5)
-        original_copy(*args, **kwargs)
+        try:
+            original_copy(*args, **kwargs)
+        except ReadCancelled:
+            copy_stopped.set()
+            raise
 
     # The worker is held inside the copy until its submitted job can be cancelled.
     monkeypatch.setattr(archives_module, "copy_blocks", cancel_during_copy)
@@ -783,6 +789,119 @@ def test_zip_cancel_during_embedded_bank_copy_cancels_scan(
         assert queue.drain(10)
         snapshot = queue.snapshot(job)
     assert snapshot.state == JobState.CANCELLED
+    assert copy_stopped.is_set()
+
+
+@pytest.mark.parametrize(
+    ("bank_name", "bank"),
+    [
+        ("voice.bnk", build_bank([(17, build_wem(b"\x01\x00\x02\x00"))])),
+        ("voice.fsb", fsb5(marker(["0100"]))),
+    ],
+)
+def test_zip_cancel_during_speech_embedded_bank_copy_cleans_temporary_directories(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    bank_name: str,
+    bank: bytes,
+) -> None:
+    temp_root = tmp_path / "bank-temp"
+    temp_root.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(temp_root))
+    created: list[Path] = []
+    real_temporary_directory = cast(
+        Callable[..., tempfile.TemporaryDirectory[str]],
+        tempfile.TemporaryDirectory,
+    )
+
+    def tracking_temporary_directory(
+        *args: object, **kwargs: object
+    ) -> tempfile.TemporaryDirectory[str]:
+        directory = real_temporary_directory(*args, **kwargs)
+        created.append(Path(directory.name))
+        return directory
+
+    monkeypatch.setattr(tempfile, "TemporaryDirectory", tracking_temporary_directory)
+    root = tmp_path / "install"
+    root.mkdir()
+    _archive(root / "banks.zip", [(bank_name, bank, zipfile.ZIP_STORED)])
+    namespace = ProvisionalNamespace("video-games", "known-originals")
+    formats = audio_formats(stand_in_provider())
+    pipeline = _pipeline(FakeRecognizer(), FakeAligner())
+    with make_queue() as queue:
+        scan_job = submit_scan(
+            queue,
+            namespace=namespace,
+            root=root,
+            check_original=originals,
+            formats=formats,
+        )
+        assert queue.drain(10)
+        scan = queue.snapshot(scan_job).result
+        assert isinstance(scan, ScanResult)
+
+        real_copy = cast(
+            Callable[..., EmbeddedEntryCopy],
+            getattr(speech_module, "EmbeddedEntryCopy"),
+        )
+        job_id: list[str] = []
+        job_ready = Event()
+        entered_read_copy = Event()
+        copy_stopped = Event()
+
+        def cancel_in_read_copy(
+            copy_entry: object,
+            source: object,
+            entry: object,
+            **kwargs: object,
+        ) -> EmbeddedEntryCopy:
+            def cancel_copy(
+                source_stream: object,
+                sound: object,
+                write: object,
+                **copy_kwargs: object,
+            ) -> None:
+                entered_read_copy.set()
+                assert job_ready.wait(5)
+                assert queue.cancel(job_id[0])
+                try:
+                    cast(Callable[..., None], copy_entry)(
+                        source_stream, sound, write, **copy_kwargs
+                    )
+                except ReadCancelled:
+                    copy_stopped.set()
+                    raise
+
+            return real_copy(
+                cancel_copy,
+                source,
+                entry,
+                **kwargs,
+            )
+
+        monkeypatch.setattr(speech_module, "EmbeddedEntryCopy", cancel_in_read_copy)
+        speech_job = submit_speech_analysis(
+            queue,
+            namespace=namespace,
+            scan=scan,
+            root=root,
+            check_original=originals,
+            plan=SpeechPlan(engine="parakeet", models=(), signature=pipeline.signature),
+            performance=PerformanceSettings(RecommendedSettings(2, 2, 1)),
+            pipeline_factory=lambda _plan: pipeline,
+            formats=formats,
+        )
+        job_id.append(speech_job)
+        job_ready.set()
+        assert entered_read_copy.wait(5)
+        assert queue.drain(10)
+        snapshot = queue.snapshot(speech_job)
+
+    assert snapshot.state == JobState.CANCELLED
+    assert copy_stopped.is_set()
+    assert created
+    assert all(path.parent == temp_root for path in created)
+    assert all(not path.exists() for path in created)
 
 
 @pytest.mark.parametrize("outcome", ["success", "failure", "cancelled"])
