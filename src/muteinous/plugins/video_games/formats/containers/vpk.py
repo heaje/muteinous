@@ -16,6 +16,15 @@ from muteinous.plugins.video_games.formats.errors import (
 )
 
 SIGNATURE = 0x55AA1234
+SIGNATURE_BYTES = struct.pack("<I", SIGNATURE)
+EMBEDDED_ARCHIVE_INDEX = 0x7FFF
+V1_HEADER_SIZE = 12
+V2_HEADER_SIZE = 28
+V2_EXTRA_HEADER_SIZE = V2_HEADER_SIZE - V1_HEADER_SIZE
+ENTRY_RECORD_SIZE = 18
+ENTRY_TERMINATOR = 0xFFFF
+ABSENT_PATH_COMPONENT_BYTES = b" "
+ABSENT_PATH_COMPONENT = " "
 MAX_TREE_BYTES = 64 * 1024 * 1024
 MAX_ENTRIES = 200_000
 MAX_NAME_LENGTH = 1024
@@ -61,25 +70,25 @@ def read_directory(
     *,
     cancelled: Callable[[], bool] | None = None,
 ) -> VPKDirectory:
-    if size < 12:
+    if size < V1_HEADER_SIZE:
         raise MalformedFormat("truncated VPK header")
     _cancel(cancelled)
     stream.seek(0)
-    header = stream.read(12)
-    if len(header) != 12:
+    header = stream.read(V1_HEADER_SIZE)
+    if len(header) != V1_HEADER_SIZE:
         raise MalformedFormat("truncated VPK header")
     signature, version, tree_size = struct.unpack("<III", header)
     if signature != SIGNATURE:
         raise MalformedFormat("invalid VPK signature")
     if version not in (1, 2):
         raise UnsupportedFormat(f"unsupported VPK version {version}")
-    header_size = 12 if version == 1 else 28
+    header_size = V1_HEADER_SIZE if version == 1 else V2_HEADER_SIZE
     if size < header_size:
         raise MalformedFormat("truncated VPK header")
     embedded = 0
     if version == 2:
-        rest = stream.read(16)
-        if len(rest) != 16:
+        rest = stream.read(V2_EXTRA_HEADER_SIZE)
+        if len(rest) != V2_EXTRA_HEADER_SIZE:
             raise MalformedFormat("truncated VPK header")
         embedded, archive_md5, other_md5, signature_size = struct.unpack("<IIII", rest)
         if (
@@ -135,13 +144,13 @@ def read_directory(
                     raise UnsupportedFormat(
                         "VPK entry count exceeds supported size limit"
                     )
-                if pos + 18 > len(tree):
+                if pos + ENTRY_RECORD_SIZE > len(tree):
                     raise MalformedFormat("truncated VPK entry record")
                 crc, preload_len, archive_index, offset, data_size, terminator = (
                     struct.unpack_from("<IHHIIH", tree, pos)
                 )
-                pos += 18
-                if terminator != 0xFFFF:
+                pos += ENTRY_RECORD_SIZE
+                if terminator != ENTRY_TERMINATOR:
                     raise MalformedFormat("invalid VPK entry terminator")
                 if pos + preload_len > len(tree):
                     raise MalformedFormat("truncated VPK preload data")
@@ -150,10 +159,10 @@ def read_directory(
                 pos += preload_len
                 display_name = stem.decode("utf-8", errors="backslashreplace") + (
                     ""
-                    if extension == b" "
+                    if extension == ABSENT_PATH_COMPONENT_BYTES
                     else "." + extension.decode("utf-8", errors="backslashreplace")
                 )
-                if directory != b" ":
+                if directory != ABSENT_PATH_COMPONENT_BYTES:
                     display_name = (
                         directory.decode("utf-8", errors="backslashreplace")
                         + "/"
@@ -165,9 +174,11 @@ def read_directory(
                     directory_text = directory.decode("utf-8")
                     extension_text = parts[1]
                     name = parts[0] + (
-                        "" if extension_text == " " else "." + extension_text
+                        ""
+                        if extension_text == ABSENT_PATH_COMPONENT
+                        else "." + extension_text
                     )
-                    if directory_text != " ":
+                    if directory_text != ABSENT_PATH_COMPONENT:
                         name = directory_text + "/" + name
                     name.encode("utf-8")
                     if unsafe_name(name):

@@ -6,6 +6,7 @@ from typing import Any
 
 import numpy as np
 
+from muteinous.core.audio.resample import ANALYSIS_RATE
 from muteinous.core.speech.stages import (
     AnalysisCancelled,
     Cancelled,
@@ -34,7 +35,7 @@ class ParakeetRecognizer:
             joiner=str(paths["joiner.int8.onnx"]),
             tokens=str(paths["tokens.txt"]),
             num_threads=threads,
-            sample_rate=16000,
+            sample_rate=ANALYSIS_RATE,
             feature_dim=80,
             decoding_method="greedy_search",
             model_type="nemo_transducer",
@@ -47,7 +48,7 @@ class ParakeetRecognizer:
             raise AnalysisCancelled("recognition cancelled")
         try:
             stream = self.recognizer.create_stream()
-            stream.accept_waveform(16000, np.asarray(samples, dtype=np.float32))
+            stream.accept_waveform(ANALYSIS_RATE, np.asarray(samples, dtype=np.float32))
             self.recognizer.decode_stream(stream)
             transcript = str(stream.result.text).strip()
         except Exception as error:

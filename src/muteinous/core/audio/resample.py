@@ -12,6 +12,12 @@ from numpy.typing import NDArray
 
 from .pcm import PCMFormat, checked_blocks
 
+ANALYSIS_RATE = 16_000
+SINC_ZERO_CROSSINGS = 12
+KAISER_BETA = 8.6
+OUTPUT_SAMPLES_PER_STEP = 16_384
+MINIMUM_KERNEL_WEIGHT_TOTAL = 1e-12
+
 PREPARATION_IDENTITY = {"method": "numpy-kaiser-polyphase", "version": 2}
 
 
@@ -41,13 +47,13 @@ def _decode(data: bytes, representation: str) -> NDArray[np.float64]:
 
 
 def _resample(samples: NDArray[np.float64], source_rate: int) -> NDArray[np.float32]:
-    target = 16000
+    target = ANALYSIS_RATE
     if source_rate == target:
         return samples.astype(np.float32)
     divisor = gcd(source_rate, target)
     up, down = target // divisor, source_rate // divisor
     output_count = math.ceil(len(samples) * up / down)
-    radius = 12 * max(up, down) // up
+    radius = SINC_ZERO_CROSSINGS * max(up, down) // up
     output = np.empty(output_count, dtype=np.float64)
     cutoff = min(1.0, target / source_rate)
     offsets = np.arange(-radius, radius + 1)
@@ -57,10 +63,10 @@ def _resample(samples: NDArray[np.float64], source_rate: int) -> NDArray[np.floa
     phase_sources = phase_centers[:, None] + offsets
     phase_distances = phase_positions[:, None] - phase_sources
     window_arg = np.clip(phase_distances / (radius + 1), -1, 1)
-    phase_windows = np.i0(8.6 * np.sqrt(1 - window_arg**2)) / np.i0(8.6)
+    phase_windows = np.i0(KAISER_BETA * np.sqrt(1 - window_arg**2)) / np.i0(KAISER_BETA)
     phase_weights = cutoff * np.sinc(cutoff * phase_distances) * phase_windows
-    for first in range(0, output_count, 16384):
-        indices = np.arange(first, min(first + 16384, output_count))
+    for first in range(0, output_count, OUTPUT_SAMPLES_PER_STEP):
+        indices = np.arange(first, min(first + OUTPUT_SAMPLES_PER_STEP, output_count))
         centers = np.floor(indices * down / up).astype(np.int64)
         source = centers[:, None] + offsets
         weights = phase_weights[indices % up].copy()
@@ -70,7 +76,7 @@ def _resample(samples: NDArray[np.float64], source_rate: int) -> NDArray[np.floa
         totals = weights.sum(axis=1)
         output[first : first + len(indices)] = (weights * values).sum(
             axis=1
-        ) / np.where(np.abs(totals) > 1e-12, totals, 1)
+        ) / np.where(np.abs(totals) > MINIMUM_KERNEL_WEIGHT_TOTAL, totals, 1)
     return output.astype(np.float32)
 
 

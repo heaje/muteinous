@@ -5,13 +5,14 @@ from collections.abc import Iterator
 import numpy as np
 from numpy.typing import NDArray
 
-SAMPLE_RATE = 16_000
+from muteinous.core.audio.resample import ANALYSIS_RATE
+
 PIECE_SECONDS = 60
 MAXIMUM_CLIP_SECONDS = 1800
 QUIET_WINDOW_SECONDS = 0.2
 QUIET_SEARCH_STEP_SECONDS = 0.01
-QUIET_WINDOW_SAMPLES = int(QUIET_WINDOW_SECONDS * SAMPLE_RATE)
-QUIET_SEARCH_STEP = int(QUIET_SEARCH_STEP_SECONDS * SAMPLE_RATE)
+QUIET_WINDOW_SAMPLES = int(QUIET_WINDOW_SECONDS * ANALYSIS_RATE)
+QUIET_SEARCH_STEP = int(QUIET_SEARCH_STEP_SECONDS * ANALYSIS_RATE)
 
 
 def piece_seconds(max_clip_seconds: float) -> float:

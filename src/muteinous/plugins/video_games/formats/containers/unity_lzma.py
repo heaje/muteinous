@@ -15,6 +15,8 @@ from muteinous.plugins.video_games.formats.errors import (
     UnsupportedFormat,
 )
 
+LZMA_PROPERTIES_SIZE = 5
+LZMA_BLOCK_MODE = 1
 DICTIONARY_LIMIT = 64 * 1024 * 1024
 SPOOL_THRESHOLD = 16 * 1024 * 1024
 INPUT_CHUNK = 64 * 1024
@@ -22,7 +24,7 @@ OUTPUT_CHUNK = 1024 * 1024
 
 
 def _decoder(properties: bytes) -> lzma.LZMADecompressor:
-    if len(properties) < 5:
+    if len(properties) < LZMA_PROPERTIES_SIZE:
         raise MalformedFormat("truncated Unity LZMA properties")
     dictionary_size = struct.unpack_from("<I", properties, 1)[0]
     if dictionary_size > DICTIONARY_LIMIT:
@@ -37,10 +39,12 @@ def _decoder(properties: bytes) -> lzma.LZMADecompressor:
 
 def decompress_info(encoded: bytes, unpacked_size: int) -> bytes:
     """Decode one declared-size Unity LZMA stream."""
-    decoder = _decoder(encoded[:5])
+    decoder = _decoder(encoded[:LZMA_PROPERTIES_SIZE])
     try:
         result = decoder.decompress(
-            encoded[:5] + struct.pack("<Q", unpacked_size) + encoded[5:],
+            encoded[:LZMA_PROPERTIES_SIZE]
+            + struct.pack("<Q", unpacked_size)
+            + encoded[LZMA_PROPERTIES_SIZE:],
             max_length=unpacked_size + 1,
         )
     except lzma.LZMAError as error:
@@ -60,7 +64,9 @@ class UnityLzmaStore:
     ) -> None:
         self.blocks = blocks
         self.lzma_blocks = tuple(
-            (index, block) for index, block in enumerate(blocks) if block[3] == 1
+            (index, block)
+            for index, block in enumerate(blocks)
+            if block[3] == LZMA_BLOCK_MODE
         )
         self.block_offsets = [0] * len(blocks)
         self.order_by_index = [-1] * len(blocks)
@@ -88,12 +94,12 @@ class UnityLzmaStore:
         try:
             if self.decoder is None:
                 source.seek(offset)
-                properties = source.read(5)
-                if len(properties) != 5:
+                properties = source.read(LZMA_PROPERTIES_SIZE)
+                if len(properties) != LZMA_PROPERTIES_SIZE:
                     raise MalformedFormat("truncated Unity LZMA block properties")
                 self.decoder = _decoder(properties)
                 self.properties = properties
-                self.consumed = 5
+                self.consumed = LZMA_PROPERTIES_SIZE
             if self.decoder.needs_input:
                 remaining_compressed = compressed - self.consumed
                 if remaining_compressed <= 0:

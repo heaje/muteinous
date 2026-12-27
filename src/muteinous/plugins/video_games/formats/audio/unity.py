@@ -33,6 +33,10 @@ from muteinous.plugins.video_games.formats.errors import (
 )
 
 _MAX_CLIPS_PER_BUNDLE = 200_000
+MAX_AUDIOCLIP_OBJECT_BYTES = 64 * 1024
+MAX_CLIP_STRING_BYTES = 64 * 1024
+MAX_BUNDLE_ENTRY_BYTES = 8 * 1024 * 1024 * 1024
+SERIALIZED_FILE_NODE_FLAG = 4
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,7 +45,7 @@ class UnitySound(Sound):
 
 
 def _clip(data: bytes, endian: str) -> tuple[str, str, int, int]:
-    if len(data) > 64 * 1024:
+    if len(data) > MAX_AUDIOCLIP_OBJECT_BYTES:
         raise UnsupportedFormat("Unity AudioClip object exceeds 64 KiB")
     position = 0
 
@@ -61,7 +65,7 @@ def _clip(data: bytes, endian: str) -> tuple[str, str, int, int]:
     def string() -> str:
         nonlocal position
         length = int(number("i"))
-        if length < 0 or length > 64 * 1024:
+        if length < 0 or length > MAX_CLIP_STRING_BYTES:
             raise MalformedFormat("invalid Unity AudioClip string length")
         try:
             value = take(length).decode("utf-8")
@@ -93,7 +97,7 @@ def unity_format(decoder: Callable[[], VgmstreamDecoder] | None = None) -> Audio
         bundle: UnityBundle, cancelled: Callable[[], bool] | None
     ) -> SoundListing:
         nodes = bundle.nodes
-        available = [node for node in nodes if not node[2] & 4]
+        available = [node for node in nodes if not node[2] & SERIALIZED_FILE_NODE_FLAG]
         nodes_by_name = {node[3]: node for node in available}
         tails: dict[str, list[tuple[int, int, int, str]]] = {}
         for node in available:
@@ -101,7 +105,9 @@ def unity_format(decoder: Callable[[], VgmstreamDecoder] | None = None) -> Audio
         sounds: list[Sound] = []
         problems: list[SoundProblem] = []
         clip_count = 0
-        for serialized in (node for node in nodes if node[2] & 4):
+        for serialized in (
+            node for node in nodes if node[2] & SERIALIZED_FILE_NODE_FLAG
+        ):
             node_start, node_size, _, node_name = serialized
             try:
                 file_stream = cast(BinaryIO, bundle.view(node_start, node_size))
@@ -121,7 +127,7 @@ def unity_format(decoder: Callable[[], VgmstreamDecoder] | None = None) -> Audio
                     )
                 key = f"{node_name}/{path_id}"
                 try:
-                    if obj_size > 64 * 1024:
+                    if obj_size > MAX_AUDIOCLIP_OBJECT_BYTES:
                         raise UnsupportedFormat("Unity AudioClip object exceeds 64 KiB")
                     file_stream.seek(obj_offset)
                     _, source_name, data_offset, data_size = _clip(
@@ -213,5 +219,5 @@ def unity_format(decoder: Callable[[], VgmstreamDecoder] | None = None) -> Audio
         listing,
         stage=stage,
         sound_data=sound_data,
-        max_entry_bytes=8 * 1024 * 1024 * 1024,
+        max_entry_bytes=MAX_BUNDLE_ENTRY_BYTES,
     )

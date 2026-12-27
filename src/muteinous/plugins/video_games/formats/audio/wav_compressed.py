@@ -7,7 +7,12 @@ from typing import Any, BinaryIO, cast
 
 import av
 
-from muteinous.core.audio.pcm import BLOCK_FRAMES, PCMFormat, checked_blocks
+from muteinous.core.audio.pcm import (
+    BLOCK_FRAMES,
+    WAVE_SPEAKER_MASK,
+    PCMFormat,
+    checked_blocks,
+)
 from muteinous.plugins.video_games.formats.audio.decode import interleaved
 from muteinous.plugins.video_games.formats.errors import (
     MalformedFormat,
@@ -15,7 +20,7 @@ from muteinous.plugins.video_games.formats.errors import (
     UnsupportedFormat,
 )
 
-_ATRAC9_GUID = bytes.fromhex("d242e147ba368d4d88fc61654f8c836c")
+ATRAC9_GUID = bytes.fromhex("d242e147ba368d4d88fc61654f8c836c")
 _MS_COEFFICIENTS = (
     (256, 0),
     (512, -256),
@@ -25,6 +30,26 @@ _MS_COEFFICIENTS = (
     (460, -208),
     (392, -232),
 )
+FMT_CHUNK_MAX_SIZE = 4096
+MS_ADPCM_TAG = 2
+IMA_ADPCM_TAG = 0x11
+MP3_TAG = 0x55
+EXTENSIBLE_TAG = 0xFFFE
+MS_ADPCM_FMT_MIN_SIZE = 50
+IMA_ADPCM_FMT_SIZE = 20
+MP3_FMT_SIZE = 30
+ATRAC9_FMT_SIZE = 52
+ATRAC9_EXTENSION_SIZE = 34
+MS_ADPCM_BLOCK_HEADER_BYTES_PER_CHANNEL = 7
+MS_ADPCM_HEADER_SAMPLES = 2
+MS_ADPCM_COEFFICIENT_COUNT = len(_MS_COEFFICIENTS)
+IMA_ADPCM_BLOCK_HEADER_BYTES_PER_CHANNEL = 4
+IMA_ADPCM_NIBBLE_GROUP_BYTES_PER_CHANNEL = 4
+IMA_ADPCM_HEADER_SAMPLES = 1
+IMA_ADPCM_MAX_STEP_INDEX = 88
+MS_ADPCM_EXTENSION_MIN_SIZE = 32
+IMA_ADPCM_EXTENSION_SIZE = 2
+MP3_EXTENSION_SIZE = 12
 _WINDOW = 64 * 1024
 _ATRAC9_FRAME_LOG2 = (6, 6, 7, 7, 7, 8, 8, 8, 6, 6, 7, 7, 7, 8, 8, 8)
 _ATRAC9_RATES = (
@@ -78,7 +103,7 @@ class WAVCompressedReader:
             if name == b"fmt ":
                 if fmt is not None or data_pos:
                     raise MalformedFormat("Duplicate or late fmt chunk")
-                if length > 4096:
+                if length > FMT_CHUNK_MAX_SIZE:
                     raise UnsupportedFormat("Compressed WAV fmt chunk is too large")
                 fmt = self._read(length)
             elif name == b"data":
@@ -105,13 +130,17 @@ class WAVCompressedReader:
         self._fact = fact
         self._data_pos, self._data_size = data_pos, data_size
         self._mask = 0
-        if self._tag in (2, 0x11, 0x55) and self._channels not in (1, 2):
+        if self._tag in (
+            MS_ADPCM_TAG,
+            IMA_ADPCM_TAG,
+            MP3_TAG,
+        ) and self._channels not in (1, 2):
             raise UnsupportedFormat("Only mono or stereo compressed WAV is supported")
-        if self._tag == 2:
+        if self._tag == MS_ADPCM_TAG:
             self._parse_ms()
-        elif self._tag == 0x11:
+        elif self._tag == IMA_ADPCM_TAG:
             self._parse_ima()
-        elif self._tag == 0x55:
+        elif self._tag == MP3_TAG:
             self._parse_mp3()
         else:
             self._parse_atrac9()
@@ -126,42 +155,66 @@ class WAVCompressedReader:
         return tag, channels, rate, align, bits
 
     def _parse_ms(self) -> None:
-        if len(self._fmt) < 50 or self._bits != 4:
+        if len(self._fmt) < MS_ADPCM_FMT_MIN_SIZE or self._bits != 4:
             raise UnsupportedFormat("Unsupported MS ADPCM fmt layout")
         cb = struct.unpack_from("<H", self._fmt, 16)[0]
         self._samples = struct.unpack_from("<H", self._fmt, 18)[0]
         count = struct.unpack_from("<H", self._fmt, 20)[0]
-        if cb < 32 or count != 7 or len(self._fmt) != 18 + cb:
+        if (
+            cb < MS_ADPCM_EXTENSION_MIN_SIZE
+            or count != MS_ADPCM_COEFFICIENT_COUNT
+            or len(self._fmt) != 18 + cb
+        ):
             raise UnsupportedFormat("Unsupported MS ADPCM coefficient table")
         coeff = tuple(
-            struct.unpack_from("<hh", self._fmt, 22 + 4 * i) for i in range(7)
+            struct.unpack_from("<hh", self._fmt, 22 + 4 * i)
+            for i in range(MS_ADPCM_COEFFICIENT_COUNT)
         )
         if coeff != _MS_COEFFICIENTS:
             raise UnsupportedFormat("Nonstandard MS ADPCM coefficient table")
         if (
             self._samples
-            != (self._align - 7 * self._channels) * 2 // self._channels + 2
+            != (self._align - MS_ADPCM_BLOCK_HEADER_BYTES_PER_CHANNEL * self._channels)
+            * 2
+            // self._channels
+            + MS_ADPCM_HEADER_SAMPLES
         ):
             raise MalformedFormat("Invalid MS ADPCM samples per block")
         self._kind = "ms"
-        self._capacity = self._capacity_for_data(self._data_size, 7 * self._channels, 2)
+        self._capacity = self._capacity_for_data(
+            self._data_size,
+            MS_ADPCM_BLOCK_HEADER_BYTES_PER_CHANNEL * self._channels,
+            MS_ADPCM_HEADER_SAMPLES,
+        )
         self._finish_info("s16", self._fact[0] if self._fact else self._capacity)
 
     def _parse_ima(self) -> None:
-        if len(self._fmt) != 20 or self._bits != 4:
+        if len(self._fmt) != IMA_ADPCM_FMT_SIZE or self._bits != 4:
             raise UnsupportedFormat("Unsupported IMA ADPCM fmt layout")
         cb, self._samples = struct.unpack_from("<HH", self._fmt, 16)
-        unit = 4 * self._channels
-        if cb != 2 or self._align < unit or (self._align - unit) % unit:
+        unit = IMA_ADPCM_BLOCK_HEADER_BYTES_PER_CHANNEL * self._channels
+        if (
+            cb != IMA_ADPCM_EXTENSION_SIZE
+            or self._align < unit
+            or (self._align - unit) % unit
+        ):
             raise MalformedFormat("Invalid IMA ADPCM block alignment")
-        if self._samples != (self._align - unit) * 2 // self._channels + 1:
+        if (
+            self._samples
+            != (self._align - unit) * 2 // self._channels + IMA_ADPCM_HEADER_SAMPLES
+        ):
             raise MalformedFormat("Invalid IMA ADPCM samples per block")
         self._kind = "ima"
-        self._capacity = self._capacity_for_data(self._data_size, unit, 1)
+        self._capacity = self._capacity_for_data(
+            self._data_size, unit, IMA_ADPCM_HEADER_SAMPLES
+        )
         self._finish_info("s16", self._fact[0] if self._fact else self._capacity)
 
     def _parse_mp3(self) -> None:
-        if len(self._fmt) != 30 or struct.unpack_from("<H", self._fmt, 16)[0] != 12:
+        if (
+            len(self._fmt) != MP3_FMT_SIZE
+            or struct.unpack_from("<H", self._fmt, 16)[0] != MP3_EXTENSION_SIZE
+        ):
             raise UnsupportedFormat("Unsupported MPEG Layer III fmt layout")
         from muteinous.plugins.video_games.formats.audio.mp3 import inspect_mp3
 
@@ -174,13 +227,13 @@ class WAVCompressedReader:
         self._stream.seek(0)
 
     def _parse_atrac9(self) -> None:
-        if len(self._fmt) != 52:
+        if len(self._fmt) != ATRAC9_FMT_SIZE:
             raise UnsupportedFormat("Unsupported ATRAC9 fmt layout")
         cb = struct.unpack_from("<H", self._fmt, 16)[0]
-        if cb != 34 or self._fmt[24:40] != _ATRAC9_GUID:
+        if cb != ATRAC9_EXTENSION_SIZE or self._fmt[24:40] != ATRAC9_GUID:
             raise UnsupportedFormat("Unsupported ATRAC9 subformat")
         mask = struct.unpack_from("<I", self._fmt, 20)[0]
-        if mask and (mask > 0x3FFFF or mask.bit_count() != self._channels):
+        if mask and (mask > WAVE_SPEAKER_MASK or mask.bit_count() != self._channels):
             raise UnsupportedFormat("Unsupported ATRAC9 channel mask")
         self._mask = mask
         self._samples = struct.unpack_from("<H", self._fmt, 18)[0]
@@ -221,7 +274,9 @@ class WAVCompressedReader:
         if rem:
             if rem < header:
                 raise MalformedFormat("Compressed WAV final block is too short")
-            if self._kind == "ima" and (rem - header) % (4 * self._channels):
+            if self._kind == "ima" and (rem - header) % (
+                IMA_ADPCM_NIBBLE_GROUP_BYTES_PER_CHANNEL * self._channels
+            ):
                 raise MalformedFormat("Incomplete IMA ADPCM nibble group")
             capacity += minimum_samples + (rem - header) * 2 // self._channels
         return cast(int, capacity)
@@ -313,11 +368,14 @@ class WAVCompressedReader:
             amount = min(self._align, remaining)
             packet = self._read(amount, observe=False)
             if self._kind == "ima" and any(
-                packet[channel * 4 + 2] > 88 for channel in range(self._channels)
+                packet[channel * IMA_ADPCM_BLOCK_HEADER_BYTES_PER_CHANNEL + 2]
+                > IMA_ADPCM_MAX_STEP_INDEX
+                for channel in range(self._channels)
             ):
                 raise MalformedFormat("Invalid IMA ADPCM step index")
             if self._kind == "ms" and any(
-                predictor > 6 for predictor in packet[: self._channels]
+                predictor >= MS_ADPCM_COEFFICIENT_COUNT
+                for predictor in packet[: self._channels]
             ):
                 raise MalformedFormat("Invalid MS ADPCM predictor")
             try:

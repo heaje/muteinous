@@ -8,8 +8,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from muteinous.core.audio.resample import ANALYSIS_RATE
 from muteinous.core.speech.stages import (
-    ANALYSIS_RATE,
     AnalysisCancelled,
     Cancelled,
     ClipAnalysisError,

@@ -161,7 +161,10 @@ def _stat_walk(root: Path, formats: tuple[Any, ...]) -> dict[str, Any]:
                 for entry in entries:
                     try:
                         info = entry.stat(follow_symlinks=False)
-                        if getattr(info, "st_file_attributes", 0) & 0x400:
+                        if (
+                            getattr(info, "st_file_attributes", 0)
+                            & stat.FILE_ATTRIBUTE_REPARSE_POINT
+                        ):
                             continue
                         if stat.S_ISDIR(info.st_mode):
                             directories += 1

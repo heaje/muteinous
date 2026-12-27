@@ -140,7 +140,8 @@ class DiscoveryContext:
                     return False
                 if not (
                     stat.S_ISLNK(info.st_mode)
-                    or getattr(info, "st_file_attributes", 0) & 0x400
+                    or getattr(info, "st_file_attributes", 0)
+                    & stat.FILE_ATTRIBUTE_REPARSE_POINT
                 ):
                     continue
                 target = _link_target(prefix)
@@ -244,7 +245,8 @@ class DiscoveryContext:
 def _ordinary(info: os.stat_result) -> bool:
     # Do not follow symlinks or Windows junctions/reparse points during probes.
     return not (
-        stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400
+        stat.S_ISLNK(info.st_mode)
+        or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
     )
 
 

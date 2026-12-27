@@ -11,7 +11,11 @@ from typing import BinaryIO
 from muteinous.core.audio.pcm import PCMFormat
 from muteinous.infrastructure.tools import ToolCancelled, ToolError, ToolUnavailable
 from muteinous.infrastructure.tools.vgmstream import VgmstreamDecoder
-from muteinous.plugins.video_games.formats.audio.base import AudioFormat, AudioReader
+from muteinous.plugins.video_games.formats.audio.base import (
+    MAX_SOUND_BYTES,
+    AudioFormat,
+    AudioReader,
+)
 from muteinous.plugins.video_games.formats.audio.decoded import DecodedPCMReader
 from muteinous.plugins.video_games.formats.errors import (
     DecoderUnavailable,
@@ -21,7 +25,6 @@ from muteinous.plugins.video_games.formats.errors import (
     UnsupportedFormat,
 )
 
-MAX_WEM_BYTES = 512 * 1024 * 1024
 _CODECS = {
     1: "pcm",
     0xFFFE: "pcm",
@@ -52,7 +55,7 @@ def inspect_wem(
     stream: BinaryIO, size: int, *, cancelled: Callable[[], bool] | None = None
 ) -> tuple[str, int, int]:
     """Validate Wwise chunk extents without reading the audio payload."""
-    if size > MAX_WEM_BYTES:
+    if size > MAX_SOUND_BYTES:
         raise UnsupportedFormat("Wwise media exceeds the 512 MiB limit")
     if size < 12:
         raise MalformedFormat("Truncated Wwise RIFF header")
@@ -153,7 +156,7 @@ class WEMReader:
         cancelled: Callable[[], bool] | None = None,
         decoder: Callable[[], VgmstreamDecoder] | None = None,
     ) -> None:
-        if size > MAX_WEM_BYTES:
+        if size > MAX_SOUND_BYTES:
             raise UnsupportedFormat("Wwise media exceeds the 512 MiB limit")
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory) / "media.wem"

@@ -12,7 +12,10 @@ class ScanCancelled(RuntimeError):
 def ordinary_path(path: Path, *, directory: bool) -> None:
     info = path.lstat()
     expected = stat.S_ISDIR if directory else stat.S_ISREG
-    if not expected(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400:
+    if (
+        not expected(info.st_mode)
+        or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+    ):
         raise OSError("Not an ordinary source path")
 
 

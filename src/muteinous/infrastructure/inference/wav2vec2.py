@@ -10,6 +10,7 @@ from typing import Any, cast
 
 import numpy as np
 
+from muteinous.core.audio.resample import ANALYSIS_RATE
 from muteinous.core.speech.stages import (
     AnalysisCancelled,
     Cancelled,
@@ -27,8 +28,13 @@ class PlacementError(RuntimeError):
     """The inference provider did not honor required execution placement."""
 
 
-MIN_ALIGNMENT_SAMPLES = 400
+FRAME_STRIDE_SAMPLES = 320
+RECEPTIVE_FIELD_SAMPLES = 400
 # The wav2vec2 convolutional feature extractor has a 400-sample receptive field.
+MAX_SINGLE_CALL_SAMPLES = 20 * ANALYSIS_RATE
+WINDOW_CORE_SAMPLES = 19 * ANALYSIS_RATE
+WINDOW_CONTEXT_SAMPLES = ANALYSIS_RATE
+MIN_ALIGNMENT_SAMPLES = RECEPTIVE_FIELD_SAMPLES
 
 
 def normalize_word(word: str) -> str | None:
@@ -208,7 +214,7 @@ class Wav2Vec2Aligner:
         values = np.asarray(samples, dtype=np.float32)
         std = float(values.std())
         normalized = (values - float(values.mean())) / max(std, 1e-7)
-        if len(values) <= 20 * 16000:
+        if len(values) <= MAX_SINGLE_CALL_SAMPLES:
             try:
                 result: Any = self.session.run(
                     None, {self.input_name: normalized[None, :]}
@@ -219,7 +225,7 @@ class Wav2Vec2Aligner:
                 ) from error
             logits = np.asarray(result[0])[0]
         else:
-            core_size, context = 19 * 16000, 16000
+            core_size, context = WINDOW_CORE_SAMPLES, WINDOW_CONTEXT_SAMPLES
             pieces: list[np.ndarray] = []
             for core_start in range(0, len(values), core_size):
                 core_end = min(core_start + core_size, len(values))
@@ -236,8 +242,8 @@ class Wav2Vec2Aligner:
                         "wav2vec2 inference failed for this clip"
                     ) from error
                 result = np.asarray(output[0])[0]
-                first = (core_start - start) // 320
-                last = min(len(result), (core_end - start) // 320)
+                first = (core_start - start) // FRAME_STRIDE_SAMPLES
+                last = min(len(result), (core_end - start) // FRAME_STRIDE_SAMPLES)
                 pieces.append(result[first:last])
             logits = np.concatenate(pieces, axis=0)
         maximum = logits.max(axis=-1, keepdims=True)
@@ -277,7 +283,9 @@ class Wav2Vec2Aligner:
         aligned = forced_align(
             emissions, tuple(sequences), self.blank_id, self.token_ids.get("|")
         )
-        expected_frames = max(0, (len(samples) - 400) // 320 + 1)
+        expected_frames = max(
+            0, (len(samples) - RECEPTIVE_FIELD_SAMPLES) // FRAME_STRIDE_SAMPLES + 1
+        )
         if abs(emissions.shape[0] - expected_frames) > 1:
             raise ClipAnalysisError("wav2vec2 frame stride is inconsistent")
         output = []
@@ -289,8 +297,8 @@ class Wav2Vec2Aligner:
                 output.append(
                     WordTiming(
                         word,
-                        float(start * 320 / 16000),
-                        float(end * 320 / 16000),
+                        float(start * FRAME_STRIDE_SAMPLES / ANALYSIS_RATE),
+                        float(end * FRAME_STRIDE_SAMPLES / ANALYSIS_RATE),
                         float(score),
                     )
                 )

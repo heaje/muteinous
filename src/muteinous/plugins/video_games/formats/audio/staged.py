@@ -19,6 +19,7 @@ from muteinous.plugins.video_games.formats.errors import (
 )
 
 MAX_BANK_BYTES = 2 * 1024**3
+MAX_BANK_SOUNDS = 200_000
 
 
 class BankSource(Protocol):
@@ -108,14 +109,14 @@ class StagedVgmstreamBank(StagedBank):
                 raise DecoderUnavailable(str(error)) from error
             except ToolError as error:
                 raise MalformedFormat(str(error)) from error
-        if count > 200_000:
+        if count > MAX_BANK_SOUNDS:
             raise UnsupportedFormat("subsong count exceeds supported limit")
         return count
 
     def open(
         self, index: int, *, cancelled: Callable[[], bool] | None = None
     ) -> AudioReader:
-        if isinstance(index, bool) or not 1 <= index <= 200_000:
+        if isinstance(index, bool) or not 1 <= index <= MAX_BANK_SOUNDS:
             raise UnsupportedFormat("invalid subsong index")
         if cancelled is not None and cancelled():
             raise ReadCancelled("bank decoding cancelled")

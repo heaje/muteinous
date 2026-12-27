@@ -28,6 +28,20 @@ _BITRATES = {
 }
 _RATES = (44100, 48000, 32000)
 _READ_WINDOW = 64 * 1024
+MP3_DECODER_DELAY = 529
+MPEG1_SAMPLES_PER_FRAME = 1152
+MPEG2_SAMPLES_PER_FRAME = 576
+MAX_APEV2_TRAILER_BYTES = 16 * 1024 * 1024
+ID3V2_HEADER_SIZE = 10
+ID3V2_FOOTER_SIZE = 10
+ID3V24_FOOTER_FLAG = 0x10
+ID3V1_SIZE = 128
+ID3V1_TAG_PLUS_SIZE = 227
+APEV2_HEADER_FOOTER_SIZE = 32
+XING_TOC_SIZE = 100
+LAME_DELAY_FIELD_OFFSET = 21
+VBRI_OFFSET = 36
+MP3_HEAD_SIZE = 1450
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,32 +87,42 @@ def _header(data: bytes) -> _Header | None:
     rate = _RATES[rate_index] // (1 if version == 1 else 2 if version == 2 else 4)
     channels = 1 if (value >> 6) & 3 == 3 else 2
     bitrate = _BITRATES[1 if version == 1 else 2][bitrate_index] * 1000
-    size = (144 if version == 1 else 72) * bitrate // rate + ((value >> 9) & 1)
-    return _Header(version, rate, channels, 1152 if version == 1 else 576, size)
+    samples = MPEG1_SAMPLES_PER_FRAME if version == 1 else MPEG2_SAMPLES_PER_FRAME
+    size = samples // 8 * bitrate // rate + ((value >> 9) & 1)
+    return _Header(
+        version,
+        rate,
+        channels,
+        samples,
+        size,
+    )
 
 
 def _matches_mp3_head(head: bytes) -> bool:
     pos = 0
     while pos < len(head):
         if head[pos : pos + 3] == b"ID3":
-            if len(head) - pos < 10:
+            if len(head) - pos < ID3V2_HEADER_SIZE:
                 return False
             size_bytes = head[pos + 6 : pos + 10]
             if any(byte & 0x80 for byte in size_bytes):
                 return False
             end = (
                 pos
-                + 10
+                + ID3V2_HEADER_SIZE
                 + sum(byte << shift for byte, shift in zip(size_bytes, (21, 14, 7, 0)))
             )
             if head[pos + 3] not in (2, 3, 4) or head[pos + 4] == 0xFF:
                 return False
-            if head[pos + 3] == 4 and head[pos + 5] & 0x10:
-                if len(head) < end + 10 or head[end : end + 3] != b"3DI":
+            if head[pos + 3] == 4 and head[pos + 5] & ID3V24_FOOTER_FLAG:
+                if len(head) < end + ID3V2_FOOTER_SIZE or head[end : end + 3] != b"3DI":
                     return False
-                if head[end + 3 : end + 10] != head[pos + 3 : pos + 10]:
+                if (
+                    head[end + 3 : end + ID3V2_FOOTER_SIZE]
+                    != head[pos + 3 : pos + ID3V2_HEADER_SIZE]
+                ):
                     return False
-                end += 10
+                end += ID3V2_FOOTER_SIZE
             if end >= len(head):
                 return False
             pos = end
@@ -163,7 +187,7 @@ def inspect_mp3(read: Callable[[int], bytes], length: int) -> MP3Layout:
             raise MalformedFormat("Truncated MP3 frame")
         frame = raw + rest
         if count == 0:
-            side = (
+            side_information_size = (
                 17
                 if header.version == 1 and header.channels == 1
                 else 32
@@ -172,7 +196,7 @@ def inspect_mp3(read: Callable[[int], bytes], length: int) -> MP3Layout:
                 if header.channels == 1
                 else 17
             )
-            xoff = 4 + side
+            xoff = 4 + side_information_size
             if frame[xoff : xoff + 4] in (b"Xing", b"Info"):
                 skip = True
                 if xoff + 8 > len(frame):
@@ -188,18 +212,22 @@ def inspect_mp3(read: Callable[[int], bytes], length: int) -> MP3Layout:
                 if flags & 2:
                     cursor += 4
                 if flags & 4:
-                    cursor += 100
+                    cursor += XING_TOC_SIZE
                 if flags & 8:
                     cursor += 4
                 if cursor > len(frame):
                     raise MalformedFormat("Truncated Xing metadata")
                 if frame[cursor : cursor + 4] in (b"LAME", b"Lavf", b"Lavc"):
-                    packed = frame[cursor + 21 : cursor + 24]
+                    packed = frame[
+                        cursor + LAME_DELAY_FIELD_OFFSET : cursor
+                        + LAME_DELAY_FIELD_OFFSET
+                        + 3
+                    ]
                     if len(packed) == 3:
                         delay = (packed[0] << 4) | (packed[1] >> 4)
                         padding = ((packed[1] & 15) << 8) | packed[2]
                         gapless = True
-            elif frame[36:40] == b"VBRI":
+            elif frame[VBRI_OFFSET : VBRI_OFFSET + 4] == b"VBRI":
                 skip = True
         count += 1
         offset += header.size
@@ -207,8 +235,8 @@ def inspect_mp3(read: Callable[[int], bytes], length: int) -> MP3Layout:
         raise MalformedFormat("MP3 has no audio frames")
     if xing_count is not None and xing_count != count - 1:
         raise MalformedFormat("Xing frame count differs from the MP3 stream")
-    trim_start = delay + 529 if gapless else 0
-    trim_end = max(padding - 529, 0) if gapless else 0
+    trim_start = delay + MP3_DECODER_DELAY if gapless else 0
+    trim_end = max(padding - MP3_DECODER_DELAY, 0) if gapless else 0
     total = (count - int(skip)) * first.samples - trim_start - trim_end
     if total < 0:
         raise MalformedFormat("MP3 gapless trimming exceeds decoded length")
@@ -241,7 +269,7 @@ def mp3_blocks(
     remaining = length
     produced = 0
     emitted = 0
-    trim_start = layout._delay + 529 if layout._gapless else 0
+    trim_start = layout._delay + MP3_DECODER_DELAY if layout._gapless else 0
     packet_index = 0
     pending = bytearray()
     block_bytes = BLOCK_FRAMES * layout.channels * 4
@@ -287,7 +315,9 @@ def mp3_blocks(
         if len(interleaved(decoded)) != 0:
             raise MalformedFormat("MP3 decoder emitted samples while flushing")
     if (
-        produced != layout._audio_frames * (1152 if layout._version == 1 else 576)
+        produced
+        != layout._audio_frames
+        * (MPEG1_SAMPLES_PER_FRAME if layout._version == 1 else MPEG2_SAMPLES_PER_FRAME)
         or emitted != layout.frames
     ):
         raise MalformedFormat(
@@ -385,22 +415,28 @@ class MP3Reader:
                 position += len(window)
                 continue
             position += nonzero
-            head = self._read_at(position, min(10, self._size - position))
+            head = self._read_at(
+                position, min(ID3V2_HEADER_SIZE, self._size - position)
+            )
             if head[:3] != b"ID3":
                 return position
-            if len(head) < 10:
+            if len(head) < ID3V2_HEADER_SIZE:
                 raise MalformedFormat("Truncated ID3v2 header")
             if head[3] not in (2, 3, 4) or head[4] == 0xFF:
                 raise MalformedFormat("Unsupported ID3v2 version")
             if any(byte & 0x80 for byte in head[6:10]):
                 raise MalformedFormat("Invalid ID3 syncsafe size")
             body = sum(byte << shift for byte, shift in zip(head[6:10], (21, 14, 7, 0)))
-            footer_size = 10 if head[3] == 4 and head[5] & 0x10 else 0
-            tag_end = position + 10 + body
+            footer_size = (
+                ID3V2_FOOTER_SIZE
+                if head[3] == 4 and head[5] & ID3V24_FOOTER_FLAG
+                else 0
+            )
+            tag_end = position + ID3V2_HEADER_SIZE + body
             if tag_end + footer_size > self._size:
                 raise MalformedFormat("ID3v2 tag exceeds source size")
             if footer_size:
-                footer = self._read_at(tag_end, 10)
+                footer = self._read_at(tag_end, ID3V2_FOOTER_SIZE)
                 if footer[:3] != b"3DI" or footer[3:10] != head[3:10]:
                     raise MalformedFormat("Invalid ID3v2.4 footer")
             position = tag_end + footer_size
@@ -415,26 +451,26 @@ class MP3Reader:
                     return
                 raise MalformedFormat("Unexpected nonzero bytes after MP3 padding")
             if window.startswith(b"TAG+"):
-                if remaining < 227:
+                if remaining < ID3V1_TAG_PLUS_SIZE:
                     raise MalformedFormat("Truncated ID3v1 TAG+ block")
-                position += 227
+                position += ID3V1_TAG_PLUS_SIZE
             elif window.startswith(b"TAG"):
-                if remaining < 128:
+                if remaining < ID3V1_SIZE:
                     raise MalformedFormat("Truncated ID3v1 tag")
-                position += 128
+                position += ID3V1_SIZE
             elif window.startswith(b"APETAGEX"):
-                header = self._read_at(position, 32)
-                if len(header) != 32:
+                header = self._read_at(position, APEV2_HEADER_FOOTER_SIZE)
+                if len(header) != APEV2_HEADER_FOOTER_SIZE:
                     raise MalformedFormat("Truncated APEv2 header")
                 tag_size = struct.unpack_from("<I", header, 12)[0]
-                if tag_size > 16 * 1024 * 1024:
+                if tag_size > MAX_APEV2_TRAILER_BYTES:
                     raise MalformedFormat("APEv2 trailer exceeds 16 MiB")
-                extent = 32 + tag_size
-                if tag_size < 32 or extent > remaining:
+                extent = APEV2_HEADER_FOOTER_SIZE + tag_size
+                if tag_size < APEV2_HEADER_FOOTER_SIZE or extent > remaining:
                     raise MalformedFormat("Invalid APEv2 header size")
                 position += extent
             else:
-                if remaining > 16 * 1024 * 1024:
+                if remaining > MAX_APEV2_TRAILER_BYTES:
                     raise MalformedFormat("Unexpected bytes after MP3 frames")
                 footer_end = self._headerless_ape_end(position, self._size)
                 if footer_end is None:
@@ -451,14 +487,14 @@ class MP3Reader:
             index = data.find(b"APETAGEX")
             while index >= 0:
                 candidate = base + index
-                if candidate + 32 <= end:
-                    footer = self._read_at(candidate, 32)
+                if candidate + APEV2_HEADER_FOOTER_SIZE <= end:
+                    footer = self._read_at(candidate, APEV2_HEADER_FOOTER_SIZE)
                     size = struct.unpack_from("<I", footer, 12)[0]
-                    footer_end = candidate + 32
+                    footer_end = candidate + APEV2_HEADER_FOOTER_SIZE
                     if footer[:8] == b"APETAGEX" and size == footer_end - start:
                         return footer_end
                 index = data.find(b"APETAGEX", index + 1)
-            carry = data[-7:]
+            carry = data[-(len(b"APETAGEX") - 1) :]
             position += amount
         return None
 
@@ -507,4 +543,6 @@ class MP3Reader:
         return data
 
 
-MP3_FORMAT = AudioFormat("mp3", frozenset({".mp3"}), 1450, _matches_mp3_head, MP3Reader)
+MP3_FORMAT = AudioFormat(
+    "mp3", frozenset({".mp3"}), MP3_HEAD_SIZE, _matches_mp3_head, MP3Reader
+)
