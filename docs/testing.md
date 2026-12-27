@@ -29,6 +29,15 @@ Use small generic synthetic fixtures and controlled inference fakes; required PR
 
 The optional native binding tests live under `native/oozextract/tests/`, outside the required pytest collection. PR checks build and test the Windows and Linux wheels with `task build-oozextract` / `task test-oozextract` and `task build-oozextract-linux` / `task test-oozextract-linux`; neither is part of `task test` or `task check`.
 
+The Windows PR job also runs `task notices-check` with pinned cargo-about
+0.8.4, so a Cargo dependency update cannot leave the committed dual-target
+notices stale. The release workflow tests both binding wheels before assembly.
+Its release-helper tests cover refusal of missing, extra and version-mismatched
+binding assets and per-asset checksum/provenance validation. The release
+workflow itself needs to be exercised only after its changes are on `main`;
+local disposable-clone preflight does not verify GitHub Actions artifact
+transfer or live draft behavior.
+
 **Timeout failure-path verification:** A configured test-step timeout is not, by itself, proof that a timeout fails the required CI check. In a separately scheduled negative-control run, deliberately overrun the test step, verify that the step and job fail independently of the whole-job timeout, and record the run URL and diagnostic logs in the relevant Issue/PR. Keep this deliberately failing check out of routine PR validation. The historical negative control in [PR #44](https://github.com/heaje/muteinous/pull/44) ([run 45868334827](https://github.com/heaje/muteinous/actions/runs/45868334827)) failed the Windows pytest step and Windows job while both portable jobs passed; it is not a normal successful PR run. See the ledger for its revision and timing. For a configuration without applicable negative-control evidence, report timeout behavior as configured but **not verified**; record verification status in the [coverage ledger](architecture/decision-coverage.md), relevant Issue/PR, and [deferred verification register](../.agents/current-state.md#deferred-verification) if externally blocked.
 
 ## Mandatory portability checks — D165

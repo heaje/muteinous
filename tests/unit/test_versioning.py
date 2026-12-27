@@ -166,6 +166,15 @@ def test_build_records_artifact_provenance(
             release_notes="Release notes",
             channel="rc",
         )
+        for name in (
+            f"muteinous_oozextract-{version}-cp314-cp314-win_amd64.whl",
+            f"muteinous_oozextract-{version}-cp314-cp314-manylinux_2_28_x86_64.whl",
+            f"muteinous_oozextract-{version}-source.tar.gz",
+            "THIRD-PARTY-NOTICES.txt",
+            "LICENSE-GPL-3.0.txt",
+        ):
+            (output / name).write_bytes(b"synthetic release asset")
+        release.update_artifact_metadata(output)
         assert release.validate_artifacts(output, SHA, "rc") == (tag, previous)
         assert (output / "release-notes.md").read_text("utf-8") == "Release notes\n"
     else:
@@ -178,7 +187,7 @@ def test_build_records_artifact_provenance(
         tmp_path / "uv.lock"
     )
     assert metadata["artifacts"] == {
-        name: release.digest(output / name) for name in (wheel_name, sdist_name)
+        path.name: release.digest(path) for path in release.artifact_files(output)
     }
     for line in (output / "SHA256SUMS").read_text("utf-8").splitlines():
         expected, name = line.split("  ", 1)

@@ -38,6 +38,10 @@ jobs:
       - name: Install pinned Rust toolchain
         working-directory: native/oozextract
         run: rustup toolchain install
+      - name: Install pinned cargo-about
+        run: cargo install cargo-about --locked --version 0.8.4
+      - name: Check generated binding notices
+        run: task notices-check
       - name: Build Windows oozextract wheel
         run: task build-oozextract
       - name: Test Windows oozextract wheel

@@ -76,6 +76,14 @@ tasks:
     desc: Test the Linux oozextract wheel in Docker
     cmds:
       - '"{{.PYTHON}}" scripts/oozextract.py test-linux'
+  notices:
+    desc: Regenerate pinned oozextract third-party notices
+    cmds:
+      - '"{{.PYTHON}}" scripts/oozextract_notices.py'
+  notices-check:
+    desc: Check pinned oozextract third-party notices are current
+    cmds:
+      - '"{{.PYTHON}}" scripts/oozextract_notices.py --check'
   release-material:
     desc: Generate PyAV notices from verified pinned inputs
     deps: [ready]

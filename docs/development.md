@@ -83,6 +83,12 @@ winget install --id Microsoft.VisualStudio.BuildTools --override "--passive --wa
 
 Run `task build-oozextract` to create the Windows release wheel in `dist/oozextract/`, and `task test-oozextract` to test it without modifying `.venv`. The build uses the pinned Rust 1.101.0 toolchain and does not install it automatically; if absent, the task prints `rustup toolchain install 1.101.0`. For Linux x86_64, install Docker Desktop (`winget install --id Docker.DockerDesktop` on Windows), then run `task build-oozextract-linux` and `task test-oozextract-linux`. These use the pinned manylinux container locally and in CI; Rust and MSVC are not needed on the host.
 
+The committed Rust dependency notices use pinned `cargo-about` 0.8.4.
+`task notices` regenerates `native/oozextract/THIRD-PARTY-NOTICES.txt` after
+reviewed Cargo dependency changes; `task notices-check` verifies it is current.
+The Windows PR job runs this check. Both binding wheels carry the GPL-3.0 text
+and third-party notices in their `.dist-info/licenses` directory.
+
 ### Git versions and commits
 
 D166 uses Git tags of the form `v0.2.0` (PEP 440 prerelease tags such as `v0.2.0a1`), setuptools-scm for package metadata, and Commitizen for the next release proposal. No manually maintained project version or changelog. Use Conventional Commits for all new commits and the PR title; e.g. `fix: correct sample boundaries`. The Windows PR workflow validates the full PR commit range and title with Commitizen, not just the squash title. Commitizen’s default nonconventional prefix exemptions are disabled. Merge commits from GitHub’s “Update branch” button and default `git revert` subjects fail commit validation; rebase, and use a `revert: ...` subject. After setup, check a message locally with `.venv/bin/python -m commitizen check --message "fix: correct sample boundaries"` (Linux/macOS) or `.\.venv\Scripts\python.exe -m commitizen check --message "fix: correct sample boundaries"` (Windows PowerShell).
@@ -113,7 +119,28 @@ Follow [D166](architecture/decisions.md). The [manual development-build workflow
 
 For an official release, use **Actions → Manual official draft release → Run workflow**, normally from `main` (or an intentional `release/*` stabilization branch). Choose alpha, beta, rc, or stable. The [release workflow](../.github/workflows/release.yml) runs the same Windows and Linux/macOS checks against the triggering SHA before preparing a version. [The release helper](../scripts/release.py) checks Conventional Commits after the bootstrap commit. Commitizen proposes the version and prerelease number; `packaging.version.Version` checks canonical PEP 440 tag ordering. The helper rejects channel mismatches, non-increasing or existing tags, divergent history and any 1.0+ version. Graduation to 1.0 requires a separate reviewed policy/configuration change. A stable tag with no eligible new commits cannot create a new release; an existing prerelease can progress without a new source commit.
 
-The preparation job has read-only repository permissions. It creates the proposed tag in its disposable checkout and builds both distributions afresh from that exact tag. For cumulative notes and same-SHA channel promotions, it hides earlier local prerelease tags to avoid ambiguous Git resolution; it never changes remote tags. The stdlib-only draft job verifies transferred checksums and source SHA/tag/version/channel consistency, confirms local and remote tags match, refuses any existing draft or release/tag inventory mismatch, and refuses an already-existing release tag. It creates a **draft** GitHub Release targeting the validated SHA, without creating a remote tag. After upload, it verifies the unique draft, target SHA, asset sizes and GitHub SHA-256 digests against local files, tolerating bounded read-after-write lag. GitHub creates the tag at the draft's target SHA when a maintainer publishes, even if the source branch has moved. Alpha/beta/RC are prereleases; stable is not. Each channel builds fresh wheel and sdist assets, build metadata and a SHA-256 manifest. Generated notes are editable on GitHub, not committed to a changelog.
+The preparation job has read-only repository permissions. It creates the proposed
+tag in its disposable checkout and builds the existing distributions plus the
+Windows binding wheel from that exact tag; the Windows wheel is tested before
+assembly. A Linux runner creates the same local tag at the triggering SHA,
+builds and tests the Linux wheel, and uploads it for assembly. Preparation also
+creates a `git archive` source bundle with `cargo vendor --locked` dependencies
+and verifies an extracted copy using `cargo build --release --offline --locked`
+with a separate empty Cargo home. Neither job pushes a tag. For cumulative notes
+and same-SHA channel promotions, it hides earlier local prerelease tags to avoid
+ambiguous Git resolution; it never changes remote tags. The stdlib-only draft
+job verifies transferred checksums and the exact asset set, source
+SHA/tag/version/channel consistency, confirms local and remote tags match,
+refuses any existing draft or release/tag inventory mismatch, and refuses an
+already-existing release tag. It creates a **draft** GitHub Release targeting
+the validated SHA, without creating a remote tag. After upload, it verifies the
+unique draft, target SHA, asset sizes and GitHub SHA-256 digests against local
+files, tolerating bounded read-after-write lag. GitHub creates the tag at the
+draft's target SHA when a maintainer publishes, even if the source branch has
+moved. Alpha/beta/RC are prereleases; stable is not. The release carries the
+existing wheel/sdist, both binding wheels, corresponding source, GPL text,
+third-party notices, metadata, checksums and editable generated notes. There is
+no PyPI publication.
 
 Before publication, confirm the workflow succeeded, review the draft classification, notes, tag/SHA and metadata, download the assets and verify the checksums (e.g. `sha256sum -c SHA256SUMS` from the download directory, or PowerShell `Get-FileHash -Algorithm SHA256` for each listed file). Edit notes if needed, then explicitly select **Publish release** in GitHub. Nothing publishes automatically. GitHub Releases are the authoritative changelog and sole official wheel/sdist distribution channel; no PyPI or committed `CHANGELOG.md`. Installer selection remains deferred until the desktop application exists. The Windows code signing route is recorded in the [2026-12-10 amendment](architecture/decisions-amendments-december.md#amendment-2026-12-10-windows-code-signing-route-141): the first release may ship unsigned, and the current workflow signs nothing.
 

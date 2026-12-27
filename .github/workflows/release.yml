@@ -40,12 +40,13 @@ jobs:
     uses: ./.github/workflows/pr.yml
 
   prepare:
-    name: Propose version and build from its tag
+    name: Propose version and build Windows release assets
     needs: validation
     runs-on: windows-2025
     timeout-minutes: 30
     outputs:
       artifact: ${{ steps.artifact-name.outputs.name }}
+      tag: ${{ steps.release.outputs.tag }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -58,14 +59,22 @@ jobs:
       - uses: go-task/setup-task@v2
       - name: Set up locked environment
         run: task setup
+      - name: Install pinned Rust toolchain
+        working-directory: native/oozextract
+        run: rustup toolchain install
+      - name: Install pinned cargo-about
+        run: cargo install cargo-about --locked --version 0.8.4
       - name: Validate history, propose tag, build and checksum
+        id: release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
           CHANNEL: ${{ inputs.channel }}
         run: |
           & .\.venv\Scripts\python.exe scripts/release.py prepare --sha "$env:GITHUB_SHA" --channel "$env:CHANNEL" --output "$env:RUNNER_TEMP/release-artifacts"
-          exit $LASTEXITCODE
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $metadata = Get-Content "$env:RUNNER_TEMP/release-artifacts/build-metadata.json" -Raw | ConvertFrom-Json
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "tag=$($metadata.tag)"
       - name: Select run-attempt-specific artifact name
         id: artifact-name
         shell: pwsh
@@ -77,9 +86,45 @@ jobs:
           path: ${{ runner.temp }}/release-artifacts/
           if-no-files-found: error
 
+  linux-binding:
+    name: Build and test Linux binding wheel
+    needs: prepare
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: '0.13.17'
+      - uses: go-task/setup-task@v2
+      - name: Set up locked environment
+        run: task setup
+      - name: Create same-SHA local release tag
+        shell: bash
+        env:
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          set -e
+          .venv/bin/python scripts/release.py local-tag --sha "$GITHUB_SHA" --tag "$TAG"
+      - name: Build and test Linux wheel
+        shell: bash
+        run: |
+          set -e
+          task build-oozextract-linux
+          task test-oozextract-linux
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-binding-${{ github.run_id }}-${{ github.run_attempt }}
+          path: dist/oozextract/muteinous_oozextract-*-manylinux_2_28_x86_64.whl
+          if-no-files-found: error
+
   draft:
     name: Create draft release for validated source
-    needs: prepare
+    needs: [prepare, linux-binding]
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
@@ -94,6 +139,17 @@ jobs:
         with:
           name: ${{ needs.prepare.outputs.artifact }}
           path: ${{ runner.temp }}/release-artifacts
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-binding-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/linux-binding
+      - name: Assemble and validate complete asset inventory
+        shell: bash
+        run: |
+          set -e
+          mapfile -t wheels < <(find "$RUNNER_TEMP/linux-binding" -maxdepth 1 -type f -name '*.whl')
+          test "${#wheels[@]}" -eq 1
+          python3 scripts/release.py assemble --output "$RUNNER_TEMP/release-artifacts" --linux-wheel "${wheels[0]}"
       - name: Check provenance and create draft only
         shell: bash
         env:
