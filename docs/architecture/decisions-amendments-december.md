@@ -499,3 +499,7 @@ Nothing here implements the build, binding, tests or release changes. The
 throwaway Windows MSVC trial recorded in the [plan](../build-architecture.md)
 succeeded; it is not the #276 binding. The licensing and distribution gates
 above must be satisfied before distribution.
+
+## Amendment 2026-12-26: one legacy release-history commit (#277)
+
+**Status: Maintainer-approved on 2026-12-26 for [#277](https://github.com/heaje/muteinous/issues/277).** D166's Conventional Commit check exempts exactly commit `70c4813d6480b38ad9a2d083707204c5dc646912`, an existing nonconventional commit on `main`. Every other commit after the bootstrap commit remains subject to the existing check, including commits before and after this SHA. No other commit-rule behavior changes.

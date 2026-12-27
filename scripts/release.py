@@ -19,6 +19,8 @@ from typing import TYPE_CHECKING, Any
 CHANNELS = {"alpha": "a", "beta": "b", "rc": "rc", "stable": None}
 SHA = re.compile(r"[0-9a-f]{40}\Z")
 BOOTSTRAP = "922b92ec08f6f711be2b5734000304459b13ba62"
+# This existing main commit predates the release check; no other commit is exempt.
+HISTORY_EXEMPT_COMMIT = "70c4813d6480b38ad9a2d083707204c5dc646912"
 
 if TYPE_CHECKING:
     from packaging.version import Version
@@ -104,7 +106,13 @@ def check_history() -> None:
         raise RuntimeError(
             "Release history does not include the Python bootstrap commit"
         )
-    if BOOTSTRAP != git("rev-parse", "HEAD"):
+    if HISTORY_EXEMPT_COMMIT in commits:
+        parent = git("rev-parse", f"{HISTORY_EXEMPT_COMMIT}^")
+        ranges = (f"{BOOTSTRAP}..{parent}", f"{HISTORY_EXEMPT_COMMIT}..HEAD")
+        for rev_range in ranges:
+            if git("rev-list", "--count", rev_range) != "0":
+                cz("check", "--rev-range", rev_range)
+    elif BOOTSTRAP != git("rev-parse", "HEAD"):
         cz("check", "--rev-range", f"{BOOTSTRAP}..HEAD")
 
 

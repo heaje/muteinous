@@ -119,6 +119,8 @@ Follow [D166](architecture/decisions.md). The [manual development-build workflow
 
 For an official release, use **Actions → Manual official draft release → Run workflow**, normally from `main` (or an intentional `release/*` stabilization branch). Choose alpha, beta, rc, or stable. The [release workflow](../.github/workflows/release.yml) runs the same Windows and Linux/macOS checks against the triggering SHA before preparing a version. [The release helper](../scripts/release.py) checks Conventional Commits after the bootstrap commit. Commitizen proposes the version and prerelease number; `packaging.version.Version` checks canonical PEP 440 tag ordering. The helper rejects channel mismatches, non-increasing or existing tags, divergent history and any 1.0+ version. Graduation to 1.0 requires a separate reviewed policy/configuration change. A stable tag with no eligible new commits cannot create a new release; an existing prerelease can progress without a new source commit.
 
+Release history exempts only the existing commit named in the [2026-12-26 D166 amendment](architecture/decisions-amendments-december.md#amendment-2026-12-26-one-legacy-release-history-commit-277); all other commits after bootstrap remain checked.
+
 The preparation job has read-only repository permissions. It creates the proposed
 tag in its disposable checkout and builds the existing distributions plus the
 Windows binding wheel from that exact tag; the Windows wheel is tested before
