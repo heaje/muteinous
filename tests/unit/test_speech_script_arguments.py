@@ -11,7 +11,16 @@ def test_validate_installation_performance_options_default_to_recommendations(
     monkeypatch.setattr(
         sys,
         "argv",
-        ["validate_installation", "--root", "root", "--out", "out", "--scan-only"],
+        [
+            "validate_installation",
+            "--root",
+            "root",
+            "--out",
+            "out",
+            "--tools-root",
+            "tools",
+            "--scan-only",
+        ],
     )
 
     args = validate_installation._arguments()
@@ -32,6 +41,8 @@ def test_validate_installation_accepts_positive_performance_overrides(
             "root",
             "--out",
             "out",
+            "--tools-root",
+            "tools",
             "--scan-only",
             "--threads",
             "3",
@@ -62,10 +73,25 @@ def test_validate_installation_rejects_nonpositive_overrides(
             "root",
             "--out",
             "out",
+            "--tools-root",
+            "tools",
             "--scan-only",
             option,
             value,
         ],
+    )
+
+    with pytest.raises(SystemExit):
+        validate_installation._arguments()
+
+
+def test_validate_installation_requires_tools_root_even_for_scan_only(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["validate_installation", "--root", "root", "--out", "out", "--scan-only"],
     )
 
     with pytest.raises(SystemExit):
