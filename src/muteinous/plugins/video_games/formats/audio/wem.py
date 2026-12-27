@@ -17,6 +17,7 @@ from muteinous.plugins.video_games.formats.audio.base import (
     AudioReader,
 )
 from muteinous.plugins.video_games.formats.audio.decoded import DecodedPCMReader
+from muteinous.plugins.video_games.formats.audio.reading import copy_exact
 from muteinous.plugins.video_games.formats.errors import (
     DecoderUnavailable,
     IncompleteMedia,
@@ -160,20 +161,15 @@ class WEMReader:
             raise UnsupportedFormat("Wwise media exceeds the 512 MiB limit")
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory) / "media.wem"
-            stream.seek(0)
-            remaining = size
-            with source.open("wb") as staged:
-                while remaining:
-                    _check(cancelled)
-                    block = stream.read(min(64 * 1024, remaining))
-                    if not block:
-                        raise MalformedFormat("Short Wwise source")
-                    staged.write(block)
-                    if observe is not None:
-                        observe(block)
-                    remaining -= len(block)
-                if stream.read(1):
-                    raise MalformedFormat("Long Wwise source")
+            copy_exact(
+                stream,
+                size,
+                source,
+                observe=observe,
+                check=lambda: _check(cancelled),
+                short="Short Wwise source",
+                long="Long Wwise source",
+            )
             with source.open("rb") as staged_input:
                 codec, channels, _rate = inspect_wem(
                     staged_input, size, cancelled=cancelled

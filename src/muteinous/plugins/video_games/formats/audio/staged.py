@@ -5,12 +5,20 @@ from __future__ import annotations
 import tempfile
 from collections.abc import Callable
 from pathlib import Path
-from typing import Protocol
+from typing import BinaryIO
 
 from muteinous.infrastructure.tools import ToolCancelled, ToolError, ToolUnavailable
 from muteinous.infrastructure.tools.vgmstream import VgmstreamDecoder
-from muteinous.plugins.video_games.formats.audio.base import AudioReader, StagedBank
+from muteinous.plugins.video_games.formats.audio.base import (
+    AudioReader,
+    StageBank,
+    StagedBank,
+)
 from muteinous.plugins.video_games.formats.audio.decoded import DecodedPCMReader
+from muteinous.plugins.video_games.formats.audio.reading import (
+    SeekableSource,
+    copy_exact,
+)
 from muteinous.plugins.video_games.formats.errors import (
     DecoderUnavailable,
     MalformedFormat,
@@ -20,12 +28,6 @@ from muteinous.plugins.video_games.formats.errors import (
 
 MAX_BANK_BYTES = 2 * 1024**3
 MAX_BANK_SOUNDS = 200_000
-
-
-class BankSource(Protocol):
-    def seek(self, offset: int) -> int: ...
-
-    def read(self, count: int = -1) -> bytes: ...
 
 
 def encoding_slug(value: str) -> str:
@@ -57,7 +59,7 @@ class StagedVgmstreamBank(StagedBank):
 
     def __init__(
         self,
-        stream: BankSource,
+        stream: SeekableSource,
         size: int,
         extension: str,
         format_id: str,
@@ -78,21 +80,20 @@ class StagedVgmstreamBank(StagedBank):
         self.format_id = format_id
         self._before_open = before_open
         try:
-            stream.seek(0)
-            remaining = size
-            with self.path.open("wb") as output:
-                while remaining:
-                    if cancelled is not None and cancelled():
-                        raise ReadCancelled("bank staging cancelled")
-                    block = stream.read(min(64 * 1024, remaining))
-                    if not block:
-                        raise MalformedFormat("short bank source")
-                    output.write(block)
-                    if observe is not None:
-                        observe(block)
-                    remaining -= len(block)
-                if stream.read(1):
-                    raise MalformedFormat("long bank source")
+
+            def check() -> None:
+                if cancelled is not None and cancelled():
+                    raise ReadCancelled("bank staging cancelled")
+
+            copy_exact(
+                stream,
+                size,
+                self.path,
+                observe=observe,
+                check=check,
+                short="short bank source",
+                long="long bank source",
+            )
         except BaseException:
             self.close()
             raise
@@ -143,3 +144,34 @@ class StagedVgmstreamBank(StagedBank):
         if self._directory is not None:
             self._directory.cleanup()
             self._directory = None
+
+
+def bank_stage(
+    extension: str,
+    format_id: str,
+    decoder: Callable[[], VgmstreamDecoder] | None,
+) -> StageBank:
+    """Build staging for banks that need no check before staging."""
+
+    def stage(
+        stream: BinaryIO,
+        size: int,
+        *,
+        cancelled: Callable[[], bool] | None = None,
+    ) -> StagedVgmstreamBank:
+        return StagedVgmstreamBank(
+            stream, size, extension, format_id, decoder, None, cancelled
+        )
+
+    return stage
+
+
+def refuse_whole_bank_reader(
+    stream: BinaryIO,
+    size: int,
+    *,
+    observe: Callable[[bytes], None] | None = None,
+    cancelled: Callable[[], bool] | None = None,
+) -> AudioReader:
+    """Reject whole-file reads for bank formats."""
+    raise UnsupportedFormat("bank formats do not have a whole-file reader")

@@ -10,14 +10,15 @@ from typing import BinaryIO
 from muteinous.infrastructure.tools.vgmstream import VgmstreamDecoder
 from muteinous.plugins.video_games.formats.audio.base import (
     AudioFormat,
-    AudioReader,
     Sound,
     SoundListing,
     StageBank,
 )
+from muteinous.plugins.video_games.formats.audio.reading import read_within
 from muteinous.plugins.video_games.formats.audio.staged import (
     MAX_BANK_BYTES,
     StagedVgmstreamBank,
+    refuse_whole_bank_reader,
 )
 from muteinous.plugins.video_games.formats.errors import (
     MalformedFormat,
@@ -38,13 +39,14 @@ MINIMUM_HCA_HEADER_LENGTH = 8
 
 
 def _read(stream: BinaryIO, offset: int, count: int, size: int) -> bytes:
-    if offset < 0 or count < 0 or offset + count > size:
-        raise MalformedFormat("SEAD structure exceeds file")
-    stream.seek(offset)
-    value = stream.read(count)
-    if len(value) != count:
-        raise MalformedFormat("truncated SEAD structure")
-    return value
+    return read_within(
+        stream,
+        offset,
+        count,
+        size,
+        outside="SEAD structure exceeds file",
+        truncated="truncated SEAD structure",
+    )
 
 
 def _check_header(stream: BinaryIO, size: int) -> bytes:
@@ -164,16 +166,6 @@ def _check_unencrypted(
             position += 1
 
 
-def _no_plain_reader(
-    stream: BinaryIO,
-    size: int,
-    *,
-    observe: Callable[[bytes], None] | None = None,
-    cancelled: Callable[[], bool] | None = None,
-) -> AudioReader:
-    raise UnsupportedFormat("bank formats do not have a whole-file reader")
-
-
 def sead_format(
     decoder: Callable[[], VgmstreamDecoder] | None = None,
 ) -> AudioFormat:
@@ -201,7 +193,7 @@ def sead_format(
         frozenset({".sab", ".mab"}),
         4,
         lambda head: head.startswith((b"sabf", b"mabf")),
-        _no_plain_reader,
+        refuse_whole_bank_reader,
         "vgmstream-r2168",
         _listing,
         stage=stage_bank,

@@ -14,6 +14,7 @@ from muteinous.core.audio.pcm import (
     checked_blocks,
 )
 from muteinous.plugins.video_games.formats.audio.decode import interleaved
+from muteinous.plugins.video_games.formats.audio.reading import read_exact
 from muteinous.plugins.video_games.formats.errors import (
     MalformedFormat,
     ReadCancelled,
@@ -310,11 +311,9 @@ class WAVCompressedReader:
             raise ReadCancelled("Compressed WAV decoding cancelled")
 
     def _read(self, count: int, *, observe: bool = True) -> bytes:
-        self._check()
-        data = self._stream.read(count)
-        self._check()
-        if len(data) != count:
-            raise MalformedFormat("Truncated WAV structure")
+        data = read_exact(
+            self._stream, count, "Truncated WAV structure", check=self._check
+        )
         self._pos += count
         if observe and self._observe is not None:
             self._observe(data)

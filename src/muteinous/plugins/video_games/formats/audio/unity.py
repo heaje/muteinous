@@ -16,7 +16,7 @@ from muteinous.plugins.video_games.formats.audio.base import (
     SoundProblem,
 )
 from muteinous.plugins.video_games.formats.audio.fsb import fsb_size
-from muteinous.plugins.video_games.formats.audio.staged import StagedVgmstreamBank
+from muteinous.plugins.video_games.formats.audio.staged import bank_stage
 from muteinous.plugins.video_games.formats.containers.unity_bundle import (
     UnityBlockView,
     UnityBundle,
@@ -202,12 +202,7 @@ def unity_format(decoder: Callable[[], VgmstreamDecoder] | None = None) -> Audio
     def unsupported_open(*_args: object, **_kwargs: object) -> object:
         raise UnsupportedFormat("Unity bundles do not have a whole-file reader")
 
-    def stage(
-        stream: BinaryIO, size: int, *, cancelled: Callable[[], bool] | None = None
-    ) -> StagedVgmstreamBank:
-        return StagedVgmstreamBank(
-            stream, size, ".fsb", "unity", decoder, None, cancelled
-        )
+    stage = bank_stage(".fsb", "unity", decoder)
 
     return AudioFormat(
         "unity",
