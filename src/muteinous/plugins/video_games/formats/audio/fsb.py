@@ -9,16 +9,16 @@ from typing import BinaryIO
 from muteinous.infrastructure.tools.vgmstream import VgmstreamDecoder
 from muteinous.plugins.video_games.formats.audio.base import (
     AudioFormat,
-    AudioReader,
     Sound,
     SoundListing,
     SoundProblem,
-    StageBank,
 )
+from muteinous.plugins.video_games.formats.audio.reading import read_within
 from muteinous.plugins.video_games.formats.audio.staged import (
     MAX_BANK_BYTES,
     MAX_BANK_SOUNDS,
-    StagedVgmstreamBank,
+    bank_stage,
+    refuse_whole_bank_reader,
 )
 from muteinous.plugins.video_games.formats.errors import (
     MalformedFormat,
@@ -36,13 +36,14 @@ def _check(cancelled: Callable[[], bool] | None) -> None:
 
 
 def _read(stream: BinaryIO, offset: int, count: int, size: int) -> bytes:
-    if offset < 0 or count < 0 or offset + count > size:
-        raise MalformedFormat("bank structure exceeds source size")
-    stream.seek(offset)
-    data = stream.read(count)
-    if len(data) != count:
-        raise MalformedFormat("truncated bank structure")
-    return data
+    return read_within(
+        stream,
+        offset,
+        count,
+        size,
+        outside="bank structure exceeds source size",
+        truncated="truncated bank structure",
+    )
 
 
 def _skip_zeros(
@@ -240,42 +241,16 @@ def _fmod_listing(
     return SoundListing(tuple(sounds), tuple(problems))
 
 
-def _no_plain_reader(
-    stream: BinaryIO,
-    size: int,
-    *,
-    observe: Callable[[bytes], None] | None = None,
-    cancelled: Callable[[], bool] | None = None,
-) -> AudioReader:
-    raise UnsupportedFormat("bank formats do not have a whole-file reader")
-
-
 def fsb_format(
     decoder: Callable[[], VgmstreamDecoder] | None = None,
 ) -> AudioFormat:
-    def stage(
-        stream: BinaryIO,
-        size: int,
-        *,
-        cancelled: Callable[[], bool] | None = None,
-    ) -> StagedVgmstreamBank:
-        return StagedVgmstreamBank(
-            stream,
-            size,
-            ".fsb",
-            "fsb",
-            decoder,
-            None,
-            cancelled,
-        )
-
-    stage_bank: StageBank = stage
+    stage_bank = bank_stage(".fsb", "fsb", decoder)
     return AudioFormat(
         "fsb",
         frozenset({".fsb"}),
         4,
         lambda head: head.startswith((b"FSB1", b"FSB2", b"FSB3", b"FSB4", b"FSB5")),
-        _no_plain_reader,
+        refuse_whole_bank_reader,
         "vgmstream-r2168",
         _fsb_listing,
         stage=stage_bank,
@@ -285,29 +260,13 @@ def fsb_format(
 def fmod_format(
     decoder: Callable[[], VgmstreamDecoder] | None = None,
 ) -> AudioFormat:
-    def stage(
-        stream: BinaryIO,
-        size: int,
-        *,
-        cancelled: Callable[[], bool] | None = None,
-    ) -> StagedVgmstreamBank:
-        return StagedVgmstreamBank(
-            stream,
-            size,
-            ".fsb",
-            "fmod",
-            decoder,
-            None,
-            cancelled,
-        )
-
-    stage_bank: StageBank = stage
+    stage_bank = bank_stage(".fsb", "fmod", decoder)
     return AudioFormat(
         "fmod",
         frozenset({".bank"}),
         12,
         lambda head: len(head) >= 12 and head[:4] == b"RIFF" and head[8:12] == b"FEV ",
-        _no_plain_reader,
+        refuse_whole_bank_reader,
         "vgmstream-r2168",
         _fmod_listing,
         stage=stage_bank,

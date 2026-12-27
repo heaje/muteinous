@@ -16,6 +16,7 @@ from muteinous.plugins.video_games.formats.audio.decode import (
     decode_packet,
     interleaved,
 )
+from muteinous.plugins.video_games.formats.audio.reading import read_exact
 from muteinous.plugins.video_games.formats.errors import (
     MalformedFormat,
     ReadCancelled,
@@ -358,11 +359,7 @@ class MP3Reader:
             raise ReadCancelled("MP3 reading cancelled")
 
     def _read_observed(self, n: int) -> bytes:
-        self._check()
-        data = self._stream.read(n)
-        self._check()
-        if len(data) != n:
-            raise MalformedFormat("Truncated MP3 source")
+        data = read_exact(self._stream, n, "Truncated MP3 source", check=self._check)
         if self._observe is not None:
             self._observe(data)
         return data
@@ -499,13 +496,13 @@ class MP3Reader:
         return None
 
     def _read_at(self, position: int, count: int) -> bytes:
-        self._check()
-        self._stream.seek(position)
-        data = self._stream.read(count)
-        self._check()
-        if len(data) != count:
-            raise MalformedFormat("Truncated MP3 source")
-        return data
+        return read_exact(
+            self._stream,
+            count=count,
+            truncated="Truncated MP3 source",
+            offset=position,
+            check=self._check,
+        )
 
     def _zero_suffix(self, position: int) -> bool:
         while position < self._size:
@@ -535,12 +532,7 @@ class MP3Reader:
         )
 
     def _read_unobserved(self, n: int) -> bytes:
-        self._check()
-        data = self._stream.read(n)
-        self._check()
-        if len(data) != n:
-            raise MalformedFormat("Truncated MP3 source")
-        return data
+        return read_exact(self._stream, n, "Truncated MP3 source", check=self._check)
 
 
 MP3_FORMAT = AudioFormat(

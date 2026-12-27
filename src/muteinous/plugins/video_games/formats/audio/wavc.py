@@ -11,6 +11,7 @@ from muteinous.plugins.video_games.formats.audio.decode import (
     decode_packet,
     interleaved,
 )
+from muteinous.plugins.video_games.formats.audio.reading import read_exact
 from muteinous.plugins.video_games.formats.errors import (
     MalformedFormat,
     ReadCancelled,
@@ -95,11 +96,9 @@ class WAVCReader:
             raise ReadCancelled("WAVC decoding cancelled")
 
     def _read(self, count: int) -> bytes:
-        self._check()
-        data = self._stream.read(count)
-        self._check()
-        if len(data) != count:
-            raise MalformedFormat("Truncated WAVC/ACM source")
+        data = read_exact(
+            self._stream, count, "Truncated WAVC/ACM source", check=self._check
+        )
         self._position += count
         if self._observe is not None:
             self._observe(data)

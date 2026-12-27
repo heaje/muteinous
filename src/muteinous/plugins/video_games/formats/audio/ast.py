@@ -8,6 +8,7 @@ from typing import BinaryIO
 from muteinous.core.audio.pcm import BLOCK_FRAMES, PCMFormat, checked_blocks
 from muteinous.infrastructure.sources.fingerprints import UnstableSourceError
 from muteinous.plugins.video_games.formats.audio.base import AudioFormat
+from muteinous.plugins.video_games.formats.audio.reading import read_exact
 from muteinous.plugins.video_games.formats.errors import (
     MalformedFormat,
     ReadCancelled,
@@ -96,12 +97,9 @@ class ASTReader:
             raise ReadCancelled("AST decoding cancelled")
 
     def _read(self, count: int) -> bytes:
-        self._check()
-        data = self._stream.read(count)
-        self._check()
-        if len(data) != count:
-            raise MalformedFormat("Truncated AST structure")
-        return data
+        return read_exact(
+            self._stream, count, "Truncated AST structure", check=self._check
+        )
 
     def _record(self, data: bytes) -> None:
         if self._observe is not None:

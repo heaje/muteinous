@@ -12,6 +12,7 @@ from muteinous.plugins.video_games.formats.audio.decode import (
     decode_packet,
     interleaved,
 )
+from muteinous.plugins.video_games.formats.audio.reading import read_exact
 from muteinous.plugins.video_games.formats.errors import (
     MalformedFormat,
     ReadCancelled,
@@ -100,11 +101,7 @@ class OGGReader:
             raise ReadCancelled("Ogg decoding cancelled")
 
     def _read(self, count: int, *, observe: bool = True) -> bytes:
-        self._check()
-        data = self._stream.read(count)
-        self._check()
-        if len(data) != count:
-            raise MalformedFormat("Truncated Ogg page")
+        data = read_exact(self._stream, count, "Truncated Ogg page", check=self._check)
         self._position += count
         if observe and self._observe is not None:
             self._observe(data)
