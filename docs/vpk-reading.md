@@ -27,9 +27,10 @@ Chunk names are derived only from the directory filename and archive index.
 Unsupported versions, malformed or truncated trees, invalid entry
 terminators, unsafe or duplicate names, invalid text names, out-of-range
 embedded data, corrupt entry CRCs, nested ZIP/VPK archives, and oversized audio
-entries are reported. Bank entries use their existing readers; their CRC is
-checked both when listing and when copying for scan or speech. Missing decoders
-are unsupported failures for only the affected bank or sound.
+entries and Unity bundles are reported. Other bank entries use their existing
+readers; their CRC is checked both when listing and when copying for scan or
+speech. Missing decoders are unsupported failures for only the affected bank
+or sound.
 
 The tree is limited to 64 MiB and 200,000 entries; entry names are limited to
 1024 characters. Each plain audio entry is limited to 512 MiB, bank entries to

@@ -36,7 +36,8 @@ data flag in FSB3/FSB4. SEAD HCA material with its encryption flag or any
 nonzero cipher value is refused; vgmstream may otherwise decrypt or strip it. Big-endian
 SEAD is unsupported. A bank is limited to 2 GiB and a bank to 200,000 sounds.
 FSB5 data embedded inside other engine data, rather than starting a file, is
-not located. Other `.sab` header variants are not read by PyAV or vgmstream and
+not located by these readers; the separate [Unity reader](unity-reading.md)
+supports its documented in-bundle streamed FSB5 layout. Other `.sab` header variants are not read by PyAV or vgmstream and
 are reported as unsupported.
 
 Each bank is staged once as a private copy, requiring temporary disk space up

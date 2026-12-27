@@ -78,6 +78,22 @@ def verified_sound_view(
     return ConcatenatedVerifiedSlice(tuple(slices))  # type: ignore[return-value]
 
 
+def staged_sound_data(
+    fmt: AudioFormat,
+    source: BinaryIO,
+    size: int,
+    sound: Sound,
+    digests: tuple[bytes, ...],
+) -> BinaryIO:
+    """Return a staged sound view while retaining source block verification."""
+    whole = cast(BinaryIO, VerifiedSlice(source, 0, size, digests, size))
+    if fmt.sound_data is not None:
+        return fmt.sound_data(whole, sound)
+    return cast(
+        BinaryIO, VerifiedSlice(source, sound.offset, sound.size, digests, size)
+    )
+
+
 def fingerprint_container(
     source: BinaryIO,
     size: int,

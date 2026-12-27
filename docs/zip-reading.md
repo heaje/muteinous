@@ -34,10 +34,10 @@ directory names inside the archive do not provide language evidence.
 
 Encrypted entries, unsupported compression methods, unsafe names (absolute,
 drive-qualified, containing `..` or control characters, or longer than 1024
-characters), duplicate names, corrupt entries, nested ZIP or VPK archives, and
-oversized audio entries are reported, not bypassed. Bank entries are listed
-with their existing readers; an unavailable decoder is an unsupported failure
-for that bank or sound, not the whole archive.
+characters), duplicate names, corrupt entries, nested ZIP or VPK archives,
+Unity bundles, and oversized audio entries are reported, not bypassed. Other
+bank entries are listed with their existing readers; an unavailable decoder is
+an unsupported failure for that bank or sound, not the whole archive.
 Problems for entries whose names look like audio are reported
 individually; other entry problems are summed into one failure keyed
 `<archive>::`. Python's `zipfile` checks each local header's signature, name

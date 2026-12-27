@@ -616,6 +616,35 @@ def test_vpk_refuses_entry_identity_conflict_with_embedded_bank(
     assert scan.failures[conflict].kind == ScanFailureKind.UNSUPPORTED
 
 
+def test_vpk_refuses_unity_bundles_by_content_and_suffix(tmp_path: Path) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    archive, _ = build_vpk(
+        "unused",
+        b"",
+        entries=(
+            ("named.unity3d", b"UnityFS\0bundle", 0, False),
+            ("extensionless", b"UnityFS\0bundle", 0, False),
+        ),
+    )
+    (root / "unity.vpk").write_bytes(archive)
+    with make_queue() as queue:
+        job = submit_scan(
+            queue,
+            namespace=ProvisionalNamespace("video-games", "known-originals"),
+            root=root,
+            check_original=originals,
+            formats=audio_formats(),
+        )
+        assert queue.drain(10)
+        scan = queue.snapshot(job).result
+    assert isinstance(scan, ScanResult)
+    assert not scan.segments
+    for name in ("named.unity3d", "extensionless"):
+        failure = scan.failures[SourceAssetId(f"unity.vpk::{name}")]
+        assert failure.kind == ScanFailureKind.UNSUPPORTED
+
+
 def test_vpk_bank_listing_propagates_unstable_copy(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

@@ -127,6 +127,7 @@ class AudioFormat:
     stage: StageBank | None = None
     volume_name: Callable[[str, int], str] | None = None
     volume_owner: Callable[[str], str | None] | None = None
+    sound_data: Callable[[BinaryIO, Sound], BinaryIO] | None = None
     copy_entry: CopyEntry | None = None
 
     @contextmanager

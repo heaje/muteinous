@@ -115,6 +115,16 @@ def zip_format(inner: Sequence[AudioFormat]) -> AudioFormat:
             fmt = _claim(formats, entry.name, head)
             if fmt is None:
                 continue
+            if fmt.id == "unity":
+                problems.append(
+                    SoundProblem(
+                        entry.name,
+                        UnsupportedFormat(
+                            "Unity bundles are unsupported in ZIP archives"
+                        ),
+                    )
+                )
+                continue
             if fmt.sounds is not None:
                 bank_names.add(entry.name)
             if fmt.sounds is not None and entry.info.file_size > MAX_BANK_BYTES:

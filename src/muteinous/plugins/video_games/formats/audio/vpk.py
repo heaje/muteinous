@@ -262,6 +262,16 @@ def vpk_format(inner: Sequence[AudioFormat]) -> AudioFormat:
                 if read_error is not None:
                     error(entry.name, read_error)
                 return
+            if fmt.id == "unity":
+                problems.append(
+                    SoundProblem(
+                        entry.name,
+                        UnsupportedFormat(
+                            "Unity bundles are unsupported in VPK archives"
+                        ),
+                    )
+                )
+                return
             sound_size = sum(extent.size for extent in extents)
             is_bank = fmt.sounds is not None
             if is_bank:

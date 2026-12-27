@@ -55,7 +55,7 @@ def _skip_zeros(
     return end, True
 
 
-def _fsb_size(
+def fsb_size(
     stream: BinaryIO,
     offset: int,
     end: int,
@@ -131,7 +131,7 @@ def _fsb_chain(
                 break
             position = trimmed
         try:
-            length, count = _fsb_size(stream, position, end, cancelled)
+            length, count = fsb_size(stream, position, end, cancelled)
         except (MalformedFormat, UnsupportedFormat) as error:
             if strict_first and first:
                 raise
@@ -160,7 +160,7 @@ def _fsb_listing(
     if magic == b"FSB5":
         banks, errors = _fsb_chain(stream, 0, size, cancelled, strict_first=True)
     else:
-        length, count = _fsb_size(stream, 0, size, cancelled)
+        length, count = fsb_size(stream, 0, size, cancelled)
         banks = [(0, length)] if count else []
         errors = []
         trailing, _ = _skip_zeros(stream, length, size, cancelled)
