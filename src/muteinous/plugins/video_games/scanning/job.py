@@ -35,6 +35,7 @@ from muteinous.plugins.video_games.formats.audio.containers import (
     VerifiedBlockMismatch,
     VerifiedSlice,
     fingerprint_container,
+    staged_sound_data,
     verified_sound_view,
 )
 from muteinous.plugins.video_games.formats.audio.supported import AUDIO_FORMATS
@@ -82,12 +83,7 @@ def _scan_staged_bank(
     try:
         try:
             staged = fmt.stage(
-                cast(
-                    BinaryIO,
-                    VerifiedSlice(
-                        stream, sound.offset, sound.size, block_digests, source_size
-                    ),
-                ),
+                staged_sound_data(fmt, stream, source_size, sound, block_digests),
                 sound.size,
                 cancelled=cancelled,
             )

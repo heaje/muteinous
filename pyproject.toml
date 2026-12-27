@@ -12,6 +12,7 @@ requires-python = ">=3.14,<3.15"
 dependencies = [
     "av==19.1.0",
     "blake3",
+    "lz4==4.4.5",
     "numpy>=2.2,<3",
     "onnxruntime>=1.23,<2",
     "sherpa-onnx>=2,<3",

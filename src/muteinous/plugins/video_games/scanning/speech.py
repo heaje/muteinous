@@ -65,6 +65,7 @@ from muteinous.plugins.video_games.formats.audio.containers import (
     VerifiedBlockMismatch,
     VerifiedSlice,
     fingerprint_container,
+    staged_sound_data,
     verified_sound_view,
 )
 from muteinous.plugins.video_games.formats.audio.supported import AUDIO_FORMATS
@@ -587,15 +588,12 @@ def submit_speech_analysis(
                                 if staged is None:
                                     try:
                                         staged = fmt.stage(
-                                            cast(
-                                                BinaryIO,
-                                                VerifiedSlice(
-                                                    stream,
-                                                    sound.offset,
-                                                    sound.size,
-                                                    proof.block_digests,
-                                                    size,
-                                                ),
+                                            staged_sound_data(
+                                                fmt,
+                                                stream,
+                                                size,
+                                                sound,
+                                                proof.block_digests,
                                             ),
                                             sound.size,
                                             cancelled=cancelled,
