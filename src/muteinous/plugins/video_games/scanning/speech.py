@@ -71,7 +71,7 @@ from muteinous.plugins.video_games.formats.audio.containers import (
 from muteinous.plugins.video_games.formats.audio.embedded import (
     EmbeddedEntryCopy,
     EmbeddedSound,
-    bounded_slice,
+    inner_sound_data,
     open_copied_inner_sound,
 )
 from muteinous.plugins.video_games.formats.audio.supported import AUDIO_FORMATS
@@ -562,6 +562,13 @@ def submit_speech_analysis(
                         sound = proof.sounds.get(sound_key)
                         if sound is None and "/" in sound_key:
                             sound = proof.sounds.get(sound_key.rsplit("/", 1)[0])
+                        elif sound is not None and "/" in sound_key:
+                            shortened = proof.sounds.get(sound_key.rsplit("/", 1)[0])
+                            if (
+                                isinstance(shortened, EmbeddedSound)
+                                and shortened.format.stage is not None
+                            ):
+                                sound = shortened
                     if sound is None:
                         raise MalformedFormat("Sound is missing from container index")
                     media_size = sound.size
@@ -698,6 +705,7 @@ def submit_speech_analysis(
                                             sound_view,
                                             sound.entry,
                                             cancelled=cancelled,
+                                            release=sound.release,
                                         )
                                     except BaseException as error:
                                         embedded_copies[embedded_key] = error
@@ -723,10 +731,10 @@ def submit_speech_analysis(
                                         try:
                                             with copied.open() as bank_source:
                                                 embedded_stage = sound.format.stage(
-                                                    bounded_slice(
+                                                    inner_sound_data(
+                                                        sound.format,
                                                         bank_source,
-                                                        sound.inner.offset,
-                                                        sound.inner.size,
+                                                        sound.inner,
                                                         copied.size,
                                                     ),
                                                     sound.inner.size,

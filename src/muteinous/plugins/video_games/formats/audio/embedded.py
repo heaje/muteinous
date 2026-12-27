@@ -33,6 +33,7 @@ class EmbeddedSound(Sound):
     format: AudioFormat = dataclass_field(kw_only=True)
     inner: Sound = dataclass_field(kw_only=True)
     entry: Sound = dataclass_field(kw_only=True)
+    release: Callable[[], None] | None = dataclass_field(default=None, compare=False)
 
 
 class BoundedSlice:
@@ -110,8 +111,10 @@ class EmbeddedEntryCopy:
         entry: Sound,
         *,
         cancelled: Callable[[], bool] | None = None,
+        release: Callable[[], None] | None = None,
     ) -> None:
         self.directory = tempfile.TemporaryDirectory(prefix="muteinous-bank-")
+        self.release = release
         self.path = Path(self.directory.name) / "bank.bin"
         try:
             with self.path.open("w+b") as target:
@@ -126,7 +129,21 @@ class EmbeddedEntryCopy:
         return self.path.open("rb")
 
     def close(self) -> None:
-        self.directory.cleanup()
+        try:
+            self.directory.cleanup()
+        finally:
+            if self.release is not None:
+                release, self.release = self.release, None
+                release()
+
+
+def inner_sound_data(
+    fmt: AudioFormat, source: BinaryIO, sound: Sound, bound: int
+) -> BinaryIO:
+    """Return the format-aware view used to read one sound from an entry copy."""
+    if fmt.sound_data is not None:
+        return fmt.sound_data(source, sound)
+    return bounded_slice(source, sound.offset, sound.size, bound)
 
 
 @contextmanager
@@ -169,9 +186,7 @@ def open_copied_inner_sound(
     cancelled: Callable[[], bool] | None = None,
 ) -> Iterator[AudioReader]:
     with copied.open() as source:
-        bounded = bounded_slice(
-            source, sound.inner.offset, sound.inner.size, copied.size
-        )
+        bounded = inner_sound_data(sound.format, source, sound.inner, copied.size)
         with sound.format.read_sound(
             bounded, sound.inner, cancelled=cancelled
         ) as reader:

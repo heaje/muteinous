@@ -6,7 +6,10 @@ existing staged vgmstream path. Loose `.resource` files beginning with FSB5
 remain handled by the FSB reader. Clip names are not used; identities use the
 serialized node name and object path ID.
 
-Unity audio inside ZIP or VPK archives is not read. `UnityWeb` and `UnityRaw`,
+Unity bundles inside ZIP or VPK archives are read. Each claimed bundle entry is
+copied to temporary disk for listing, even when it contains no audio. The bundle
+entry limit is 8 GiB; archive limits and temporary storage are described in the
+ZIP and VPK guides. `UnityWeb` and `UnityRaw`,
 encrypted/vendor flags, unsupported compression and malformed tables are
 refused. LZMA bundles are read; serialized versions 17–22
 only. Loose serialized files are not read; audio is read only through a

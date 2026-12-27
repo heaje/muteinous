@@ -45,7 +45,7 @@ from muteinous.plugins.video_games.formats.audio.containers import (
 from muteinous.plugins.video_games.formats.audio.embedded import (
     EmbeddedEntryCopy,
     EmbeddedSound,
-    bounded_slice,
+    inner_sound_data,
 )
 from muteinous.plugins.video_games.formats.audio.supported import AUDIO_FORMATS
 from muteinous.plugins.video_games.formats.errors import (
@@ -82,7 +82,7 @@ def _stage_embedded_bank(
     assert fmt.stage is not None
     with copied.open() as bank_source:
         return fmt.stage(
-            bounded_slice(bank_source, sound.offset, sound.size, copied.size),
+            inner_sound_data(fmt, bank_source, sound, copied.size),
             sound.size,
             cancelled=cancelled,
         )
@@ -563,6 +563,7 @@ def submit_scan(
                                                         cancelled=lambda: (
                                                             context.cancelled
                                                         ),
+                                                        release=sound.release,
                                                     )
                                                     stack.callback(active_copy.close)
                                                 except UnstableSourceError:
@@ -648,10 +649,10 @@ def submit_scan(
                                                 continue
                                             try:
                                                 with copied.open() as bank_source:
-                                                    inner_view = bounded_slice(
+                                                    inner_view = inner_sound_data(
+                                                        inner_fmt,
                                                         bank_source,
-                                                        inner_sound.offset,
-                                                        inner_sound.size,
+                                                        inner_sound,
                                                         copied.size,
                                                     )
                                                     with inner_fmt.read_sound(

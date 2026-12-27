@@ -213,4 +213,5 @@ def unity_format(decoder: Callable[[], VgmstreamDecoder] | None = None) -> Audio
         listing,
         stage=stage,
         sound_data=sound_data,
+        max_entry_bytes=8 * 1024 * 1024 * 1024,
     )

@@ -13,8 +13,8 @@ file has a `.zip` suffix.
 Each entry is claimed like a loose file: content first, then suffix. Unclaimed
 entries are ignored. Supported entry audio is AST, WAV, WAVC, Ogg Vorbis/Opus,
 MP3, compressed WAV (MS ADPCM, IMA ADPCM, MP3-in-WAV, and ATRAC9), and loose
-Wwise WEM (which needs the same optional decoder as loose WEM), and banks
-(`.bnk`, `.pck`, `.fsb`, `.bank`, `.isb`, `.sab`, `.mab`). Only stored
+Wwise WEM (which needs the same optional decoder as loose WEM), banks
+(`.bnk`, `.pck`, `.fsb`, `.bank`, `.isb`, `.sab`, `.mab`), and Unity bundles. Only stored
 and deflate-compressed entries are supported. MP3 and compressed WAV entries
 are decoded by the same readers as loose files, with the same recognition
 order and limits; see [MP3 and compressed WAV reading](mp3-adpcm-reading.md)
@@ -35,9 +35,10 @@ directory names inside the archive do not provide language evidence.
 Encrypted entries, unsupported compression methods, unsafe names (absolute,
 drive-qualified, containing `..` or control characters, or longer than 1024
 characters), duplicate names, corrupt entries, nested ZIP or VPK archives,
-Unity bundles, and oversized audio entries are reported, not bypassed. Other
-bank entries are listed with their existing readers; an unavailable decoder is
-an unsupported failure for that bank or sound, not the whole archive.
+or oversized audio entries are reported, not bypassed. Unity bundles are listed
+like other banks. Other bank entries are listed with their existing readers; an
+unavailable decoder is an unsupported failure for that bank or sound, not the
+whole archive.
 Problems for entries whose names look like audio are reported
 individually; other entry problems are summed into one failure keyed
 `<archive>::`. Python's `zipfile` checks each local header's signature, name
@@ -49,8 +50,8 @@ whose declared compressed and uncompressed sizes differ; those cases are not
 rejected here. We do not add stricter checks.
 
 The reader limits the central directory to 32 MiB and 200,000 entries, each
-plain audio entry to 512 MiB, bank entries to 2 GiB, and declared audio across
-one archive (including banks) to 32 GiB.
+plain audio entry to 512 MiB, Unity bundle entries to 8 GiB, other bank entries
+to 2 GiB, and declared audio across one archive (including banks) to 32 GiB.
 
 Scan and speech fingerprint the archive and verify every block they read
 against that fingerprint. A change during a scan makes the archive unstable;
@@ -62,10 +63,11 @@ entry twice to a private temporary directory with a fixed filename: once to
 list it and once for that run's reading pass (speech lists the archive again).
 Rescanning an unchanged archive from a previous scan reuses its results without
 copying bank entries. Bank readers stage their own sound data as needed. While a
-sound is read, temporary disk use can include the copy of the archive entry, the
-decoder's own copy of the bank or media, and the decoded audio, which is briefly
-held twice and is often much larger than the bank. Each speech worker can need
-this at the same time. Free space is not checked beforehand
+sound is read, temporary disk use can include the copy of the archive entry,
+for an LZMA bundle, its unpacked data (up to 4 GiB), the decoder's own copy of
+the bank or media, and decoded audio, which is briefly held twice and is often
+much larger than the bank. Each speech worker can need this at the same time.
+Free space is not checked beforehand
 ([issue #282](https://github.com/heaje/muteinous/issues/282)). Plain audio
 retains its prior staging behavior. Copies are cleaned on success, error, or
 cancellation, and cancellation is checked between blocks.

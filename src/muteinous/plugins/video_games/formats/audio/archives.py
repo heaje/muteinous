@@ -115,23 +115,18 @@ def zip_format(inner: Sequence[AudioFormat]) -> AudioFormat:
             fmt = _claim(formats, entry.name, head)
             if fmt is None:
                 continue
-            if fmt.id == "unity":
+            if fmt.sounds is not None:
+                bank_names.add(entry.name)
+            bank_limit = (
+                MAX_BANK_BYTES if fmt.max_entry_bytes is None else fmt.max_entry_bytes
+            )
+            if fmt.sounds is not None and entry.info.file_size > bank_limit:
                 problems.append(
                     SoundProblem(
                         entry.name,
                         UnsupportedFormat(
-                            "Unity bundles are unsupported in ZIP archives"
+                            f"ZIP {'Unity bundle' if fmt.id == 'unity' else 'bank'} entry exceeds the {bank_limit // (1024**3)} GiB limit"
                         ),
-                    )
-                )
-                continue
-            if fmt.sounds is not None:
-                bank_names.add(entry.name)
-            if fmt.sounds is not None and entry.info.file_size > MAX_BANK_BYTES:
-                problems.append(
-                    SoundProblem(
-                        entry.name,
-                        UnsupportedFormat("ZIP bank entry exceeds the 2 GiB limit"),
                     )
                 )
                 continue
@@ -161,13 +156,18 @@ def zip_format(inner: Sequence[AudioFormat]) -> AudioFormat:
                         staged.seek(0, 2)
                         bank_size = staged.tell()
                         staged.seek(0)
-                        if bank_size > MAX_BANK_BYTES:
+                        if bank_size > bank_limit:
                             raise UnsupportedFormat(
-                                "ZIP bank entry exceeds the 2 GiB limit"
+                                f"ZIP {'Unity bundle' if fmt.id == 'unity' else 'bank'} entry exceeds the {bank_limit // (1024**3)} GiB limit"
                             )
                         bank_listing = fmt.sounds(
                             staged, bank_size, cancelled=cancelled
                         )
+                        inner_sounds = bank_listing.sounds
+                        inner_problems = bank_listing.problems
+                        inner_release = bank_listing.release
+                        if inner_release is not None:
+                            inner_release()
                 except UnstableSourceError, VerifiedBlockMismatch, ReadCancelled:
                     raise
                 except (MalformedFormat, UnsupportedFormat, OSError) as error:
@@ -175,7 +175,7 @@ def zip_format(inner: Sequence[AudioFormat]) -> AudioFormat:
                     continue
                 problems.extend(
                     SoundProblem(f"{entry.name}::{p.key}", p.error)
-                    for p in bank_listing.problems
+                    for p in inner_problems
                 )
                 sounds.extend(
                     EmbeddedSound(
@@ -187,8 +187,9 @@ def zip_format(inner: Sequence[AudioFormat]) -> AudioFormat:
                         format=fmt,
                         inner=item,
                         entry=zip_sound,
+                        release=inner_release,
                     )
-                    for item in bank_listing.sounds
+                    for item in inner_sounds
                 )
             else:
                 sounds.append(zip_sound)

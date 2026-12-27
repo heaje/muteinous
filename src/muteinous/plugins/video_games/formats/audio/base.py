@@ -133,6 +133,7 @@ class AudioFormat:
     volume_owner: Callable[[str], str | None] | None = None
     sound_data: Callable[[BinaryIO, Sound], BinaryIO] | None = None
     copy_entry: CopyEntry | None = None
+    max_entry_bytes: int | None = None
 
     @contextmanager
     def read_sound(

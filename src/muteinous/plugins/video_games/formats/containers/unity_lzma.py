@@ -7,7 +7,7 @@ import struct
 import tempfile
 from collections.abc import Callable
 from threading import Lock
-from typing import BinaryIO
+from typing import BinaryIO, cast
 
 from muteinous.plugins.video_games.formats.errors import (
     MalformedFormat,
@@ -70,8 +70,8 @@ class UnityLzmaStore:
             self.order_by_index[index] = order
             total += block[2]
         self.cancelled = cancelled
-        self.spool = tempfile.SpooledTemporaryFile(max_size=SPOOL_THRESHOLD)
         self.lock = Lock()
+        self.spool: BinaryIO | None = None
         self.decoded_total = 0
         self.current = 0
         self.decoder: lzma.LZMADecompressor | None = None
@@ -80,7 +80,6 @@ class UnityLzmaStore:
         self.consumed = 0
         self.produced = 0
         self.failure: Exception | None = None
-        self.closed = False
 
     def _step(self, source: BinaryIO) -> None:
         _, (offset, compressed, unpacked, _) = self.lzma_blocks[self.current]
@@ -118,6 +117,7 @@ class UnityLzmaStore:
             if self.decoder.eof and self.produced + len(output) < unpacked:
                 raise MalformedFormat("early end of Unity LZMA data block")
             if output:
+                assert self.spool is not None
                 self.spool.seek(self.decoded_total + self.produced)
                 self.spool.write(output)
                 self.produced += len(output)
@@ -148,6 +148,11 @@ class UnityLzmaStore:
             raise MalformedFormat("Unity LZMA block read exceeds block")
         target = self.block_offsets[index] + offset + count
         with self.lock:
+            if self.spool is None:
+                self.spool = cast(
+                    BinaryIO,
+                    tempfile.SpooledTemporaryFile(max_size=SPOOL_THRESHOLD),
+                )
             while self.decoded_total + self.produced < target:
                 if self.failure is not None:
                     raise self.failure.with_traceback(None)
@@ -157,6 +162,7 @@ class UnityLzmaStore:
             if self.failure is not None and target > self.decoded_total + self.produced:
                 raise self.failure.with_traceback(None)
             start = self.block_offsets[index] + offset
+            assert self.spool is not None
             self.spool.seek(start)
             data = self.spool.read(count)
             if len(data) != count:
@@ -165,6 +171,11 @@ class UnityLzmaStore:
 
     def close(self) -> None:
         with self.lock:
-            if not self.closed:
-                self.closed = True
+            if self.spool is not None:
                 self.spool.close()
+                self.spool = None
+            self.decoded_total = self.current = self.consumed = self.produced = 0
+            self.decoder = None
+            self.properties = b""
+            self.started = False
+            self.failure = None

@@ -224,9 +224,13 @@ def vpk_format(inner: Sequence[AudioFormat]) -> AudioFormat:
         summary = 0
         unsupported_summary = False
 
-        def error(name: str, exc: Exception) -> None:
+        def error(name: str, exc: Exception, *, identified: bool = False) -> None:
             nonlocal summary, unsupported_summary
-            if suffix(name) in inner_suffixes or suffix(name) in {".vpk", ".zip"}:
+            if (
+                identified
+                or suffix(name) in inner_suffixes
+                or suffix(name) in {".vpk", ".zip"}
+            ):
                 problems.append(SoundProblem(name, exc))
             else:
                 summary += 1
@@ -262,31 +266,25 @@ def vpk_format(inner: Sequence[AudioFormat]) -> AudioFormat:
                 if read_error is not None:
                     error(entry.name, read_error)
                 return
-            if fmt.id == "unity":
-                problems.append(
-                    SoundProblem(
-                        entry.name,
-                        UnsupportedFormat(
-                            "Unity bundles are unsupported in VPK archives"
-                        ),
-                    )
-                )
-                return
             sound_size = sum(extent.size for extent in extents)
             is_bank = fmt.sounds is not None
+            bank_limit = (
+                MAX_BANK_BYTES if fmt.max_entry_bytes is None else fmt.max_entry_bytes
+            )
             if is_bank:
                 claimed_bank_names.add(entry.name)
                 if read_error is not None:
-                    error(entry.name, read_error)
+                    error(entry.name, read_error, identified=True)
                     return
-            if sound_size > (MAX_BANK_BYTES if is_bank else MAX_VPK_SOUND_BYTES):
+            if sound_size > (bank_limit if is_bank else MAX_VPK_SOUND_BYTES):
                 error(
                     entry.name,
                     UnsupportedFormat(
-                        "VPK bank entry exceeds the 2 GiB limit"
+                        f"VPK {'Unity bundle' if fmt.id == 'unity' else 'bank'} entry exceeds the {bank_limit // (1024**3)} GiB limit"
                         if is_bank
                         else "VPK audio entry exceeds the 512 MiB limit"
                     ),
+                    identified=True,
                 )
                 return
             total += sound_size
@@ -294,6 +292,7 @@ def vpk_format(inner: Sequence[AudioFormat]) -> AudioFormat:
                 error(
                     entry.name,
                     UnsupportedFormat("VPK audio exceeds the 32 GiB limit"),
+                    identified=True,
                 )
                 return
             vpk_sound = VPKSound(
@@ -318,12 +317,17 @@ def vpk_format(inner: Sequence[AudioFormat]) -> AudioFormat:
                         bank_listing = bank_lister(
                             staged, bank_size, cancelled=cancelled
                         )
+                        inner_sounds = bank_listing.sounds
+                        inner_problems = bank_listing.problems
+                        inner_release = bank_listing.release
+                        if inner_release is not None:
+                            inner_release()
                 except UnstableSourceError, VerifiedBlockMismatch, ReadCancelled:
                     raise
                 except (MalformedFormat, UnsupportedFormat, OSError) as exc:
-                    error(entry.name, exc)
+                    error(entry.name, exc, identified=True)
                     return
-                for problem in bank_listing.problems:
+                for problem in inner_problems:
                     problems.append(
                         SoundProblem(f"{entry.name}::{problem.key}", problem.error)
                     )
@@ -337,8 +341,9 @@ def vpk_format(inner: Sequence[AudioFormat]) -> AudioFormat:
                         format=fmt,
                         inner=item,
                         entry=vpk_sound,
+                        release=inner_release,
                     )
-                    for item in bank_listing.sounds
+                    for item in inner_sounds
                 )
             else:
                 sounds.append(vpk_sound)
