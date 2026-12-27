@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import re
 import tempfile
+import time
 import unittest
 from contextlib import redirect_stdout
 from io import StringIO
@@ -231,7 +232,7 @@ class MethodologyTests(unittest.TestCase):
             (
                 "over-limit",
                 np.ones(160, dtype=np.float32),
-                11.0,
+                1801.0,
                 True,
                 Recognition("", ()),
                 (),
@@ -340,7 +341,13 @@ class MethodologyTests(unittest.TestCase):
 
     def test_over_limit_occurrence_does_not_open_source(self) -> None:
         item = WorkItem(
-            0, "segment", "asset", "fingerprint", "wav", {"rate": 1, "frames": 11}, ""
+            0,
+            "segment",
+            "asset",
+            "fingerprint",
+            "wav",
+            {"rate": 1, "frames": 1801},
+            "",
         )
         pipeline = SimpleNamespace(max_clip_seconds=10.0)
         with patch("common.open_stable_source") as open_source:
@@ -349,6 +356,78 @@ class MethodologyTests(unittest.TestCase):
         self.assertEqual(record["assessment_kind"], "not-assessed")
         self.assertEqual(record["reference_checked"], 1)
         self.assertEqual(record["reference_mismatches"], 0)
+
+    def test_multi_piece_prepared_analysis_matches_production_and_accumulates_stage_times(
+        self,
+    ) -> None:
+        class Gate:
+            def has_speech(self, samples: np.ndarray) -> bool:
+                return True
+
+        class Recognizer:
+            max_clip_seconds = 1.0
+
+            def __init__(self) -> None:
+                self.calls = 0
+
+            def recognize(self, samples: np.ndarray, cancelled: object) -> Recognition:
+                self.calls += 1
+                time.sleep(0.001)
+                return Recognition("hello", ("hello",))
+
+        class Aligner:
+            max_clip_seconds = 1.0
+
+            def __init__(self) -> None:
+                self.calls = 0
+
+            def align(
+                self, samples: np.ndarray, words: tuple[str, ...], cancelled: object
+            ) -> tuple[WordTiming, ...]:
+                self.calls += 1
+                time.sleep(0.001)
+                return tuple(WordTiming(word, 0.1, 0.2) for word in words)
+
+        samples = np.ones(32000, dtype=np.float32)
+        item = WorkItem(
+            0,
+            "segment",
+            "asset",
+            "fingerprint",
+            "wav",
+            {"rate": 16000, "frames": len(samples)},
+            "",
+        )
+        recognizer = Recognizer()
+        aligner = Aligner()
+        pipeline = SimpleNamespace(
+            gate=Gate(),
+            recognizer=recognizer,
+            aligner=aligner,
+            max_clip_seconds=1.0,
+        )
+
+        actual_assessment, actual_result, times = analyze_prepared_occurrence(
+            item, pipeline, samples
+        )
+        actual_calls = recognizer.calls
+        actual_align_calls = aligner.calls
+        expected_assessment, expected_result = analyze_clip(
+            SegmentKey("local-corpus", item.segment_id),
+            samples,
+            item.duration,
+            pipeline,
+            lambda: False,
+        )
+
+        self.assertGreater(actual_calls, 1)
+        self.assertEqual(actual_calls, actual_align_calls)
+        self.assertEqual(
+            (actual_assessment, actual_result),
+            (expected_assessment, expected_result),
+        )
+        self.assertGreater(times["recognize"], 0)
+        self.assertGreater(times["align"], 0)
 
     def test_repeated_sweep_configurations_are_labeled_and_summarized(self) -> None:
         config = {

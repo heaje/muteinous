@@ -50,6 +50,7 @@ from muteinous.plugins.video_games.scanning import speech as speech_module
 from muteinous.plugins.video_games.scanning.job import submit_scan
 from muteinous.plugins.video_games.scanning.speech import (
     SPEECH_BACKEND,
+    in_flight_duration_seconds,
     submit_speech_analysis,
     validate_speech_plan,
 )
@@ -838,7 +839,8 @@ def test_clip_longer_than_in_flight_limit_runs_alone_and_completes(
 def test_over_pipeline_limit_clip_counts_as_zero_toward_duration_budget(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    (tmp_path / "0-over-max.fake").write_bytes(
+    monkeypatch.setattr(speech_module, "MAXIMUM_CLIP_SECONDS", 0.5)
+    (tmp_path / "0-over-maximum.fake").write_bytes(
         b"FAKEHEAD" + bytes(48000 - len(b"FAKEHEAD"))
     )
     for index in range(1, 3):
@@ -860,7 +862,7 @@ def test_over_pipeline_limit_clip_counts_as_zero_toward_duration_budget(
         ) -> Future[Any]:
             occurrence = args[0]
             assert isinstance(occurrence, dict)
-            if str(occurrence["segment_id"]).endswith("0-over-max.fake"):
+            if str(occurrence["segment_id"]).endswith("0-over-maximum.fake"):
                 return super().submit(self._run_held, fn, args, kwargs)
             return super().submit(fn, *args, **kwargs)
 
@@ -885,8 +887,9 @@ def test_over_pipeline_limit_clip_counts_as_zero_toward_duration_budget(
     ) -> tuple[SpeechAssessment, SpeechAnalysisResult | None]:
         with lock:
             short_started.append(key.segment_id)
-        short_pair.wait(timeout=5)
-        short_pair_entered.set()
+        if "short" in key.segment_id:
+            short_pair.wait(timeout=5)
+            short_pair_entered.set()
         return SpeechAssessment(SpeechAssessmentKind.NOT_ASSESSED), None
 
     monkeypatch.setattr(
@@ -896,7 +899,7 @@ def test_over_pipeline_limit_clip_counts_as_zero_toward_duration_budget(
     with _setup(
         tmp_path,
         performance=performance,
-        max_in_flight_seconds=0.25,
+        max_in_flight_seconds=1.0,
     ) as (queue, scan, job, *_):
         try:
             assert short_pair_entered.wait(5)
@@ -909,6 +912,13 @@ def test_over_pipeline_limit_clip_counts_as_zero_toward_duration_budget(
         assert set(short_started) == {
             segment.id for segment in scan.segments if "short" in segment.id
         }
+
+
+def test_eligible_long_clip_counts_as_about_one_piece_in_flight() -> None:
+    accounted = in_flight_duration_seconds(180, 60)
+
+    assert accounted == pytest.approx(64)
+    assert accounted < 180
 
 
 def test_real_clip_analysis_is_equivalent_across_worker_counts(
@@ -1262,7 +1272,7 @@ def test_over_limit_is_skipped_before_source_open(tmp_path: Path) -> None:
     segment_id = scan.segments[0].id
     audio = dict(scan.audio)
     audio[segment_id] = replace(
-        audio[segment_id], pcm=PCMFormat(8000, 2, "s16", 16000, 3)
+        audio[segment_id], pcm=PCMFormat(8000, 2, "s16", 14_408_000, 3)
     )
     scan = replace(scan, audio=audio)
     recognizer = FakeRecognizer()
