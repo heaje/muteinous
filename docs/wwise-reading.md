@@ -99,13 +99,18 @@ structures, including declared audio data extending beyond the available bytes
 (as can occur in an incomplete prefetch copy), big-endian RIFX, unsupported
 codec tags, and invalid decoder results.
 The wrapper also refuses oversized output and reports, unsuccessful process
-exit, or invalid WAV/metadata. The structure check does not validate codec
-payloads. vgmstream can report success for damaged payload data, so damage
-inside a structurally complete file may decode to silence or noise without an
-error. A timeout is reported as a malformed failure with a “timed out” detail;
-on a very slow machine, that detail can reflect runtime rather than damaged
-media. The wrapper itself does not assume Wwise: the WEM reader rejects media
-that vgmstream does not identify as Wwise.
+exit, or invalid WAV/metadata. Reaching the 300-second time limit or the 2 GiB
+decoded-output limit is reported as unsupported, naming the limit, for Wwise
+media and banks read through vgmstream. A slow machine can hit the time limit
+on valid media. Other decoder failures, including oversized reports, remain
+malformed. The structure check does not validate codec payloads. vgmstream can
+report success for damaged payload data, so damage inside a structurally
+complete file may decode to silence or noise without an error. The wrapper
+itself does not assume Wwise: the WEM reader rejects media that vgmstream does
+not identify as Wwise.
+
+Entries saved as malformed by an earlier version keep that record until the
+next scan, which decodes failed entries again; there is no migration.
 
 Each sound is decoded in its own decoder process. Large packages, including
 those with many thousands of sounds, can therefore take a long time. Container

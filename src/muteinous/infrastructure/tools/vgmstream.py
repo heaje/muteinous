@@ -13,6 +13,7 @@ from muteinous.infrastructure.tools import (
     ToolCancelled,
     ToolError,
     ToolFailure,
+    ToolLimitExceeded,
     ToolUnavailable,
 )
 
@@ -40,14 +41,25 @@ def _sizes(wave: Path | None, stdout: Path, stderr: Path, limits: DecodeLimits) 
             output_size = wave.stat().st_size if wave is not None else 0
         except FileNotFoundError:
             output_size = 0
+        if output_size > limits.max_output_bytes:
+            raise ToolLimitExceeded(
+                "vgmstream decoded audio exceeded "
+                f"the {_format_bytes(limits.max_output_bytes)} output limit"
+            )
         if (
-            output_size > limits.max_output_bytes
-            or stdout.stat().st_size > limits.max_report_bytes
+            stdout.stat().st_size > limits.max_report_bytes
             or stderr.stat().st_size > limits.max_report_bytes
         ):
             raise ToolFailure("vgmstream output exceeded its size limit")
     except OSError as exc:
         raise ToolFailure("vgmstream output is unavailable") from exc
+
+
+def _format_bytes(value: int) -> str:
+    for unit, label in ((1 << 30, "GiB"), (1 << 20, "MiB"), (1 << 10, "KiB")):
+        if value >= unit and value % unit == 0:
+            return f"{value // unit} {label}"
+    return f"{value} bytes"
 
 
 def _validated_result(wave: Path, stdout: Path) -> DecodedWave:
@@ -215,7 +227,10 @@ class VgmstreamDecoder:
                     if time.monotonic() - started >= self.limits.timeout_seconds:
                         child.kill()
                         child.wait()
-                        raise ToolFailure("vgmstream decode timed out")
+                        raise ToolLimitExceeded(
+                            "vgmstream exceeded the "
+                            f"{self.limits.timeout_seconds:g}-second time limit"
+                        )
                     time.sleep(0.01)
                 _sizes(wave, stdout, stderr, self.limits)
                 if child.returncode == 0xC0000135 or child.returncode == -1073741515:

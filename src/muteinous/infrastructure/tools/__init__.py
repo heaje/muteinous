@@ -13,5 +13,9 @@ class ToolFailure(ToolError):
     """A tool rejected input, failed or exceeded a bound."""
 
 
+class ToolLimitExceeded(ToolFailure):
+    """A tool stopped at an enforced time or output-size limit."""
+
+
 class ToolCancelled(ToolError):
     """The caller cancelled; no result was accepted."""
