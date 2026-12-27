@@ -7,10 +7,15 @@ import struct
 from bisect import bisect_right
 from collections.abc import Callable
 from dataclasses import dataclass
+from dataclasses import field as dataclass_field
 from typing import BinaryIO, cast
 
 import lz4.block  # type: ignore[import-untyped]
 
+from muteinous.plugins.video_games.formats.containers.unity_lzma import (
+    UnityLzmaStore,
+    decompress_info,
+)
 from muteinous.plugins.video_games.formats.errors import (
     MalformedFormat,
     ReadCancelled,
@@ -20,6 +25,7 @@ from muteinous.plugins.video_games.formats.errors import (
 _MAX_INFO = 64 * 1024 * 1024
 _MAX_BLOCK = 16 * 1024 * 1024
 _MAX_BLOCKS = 1_000_000
+_MAX_LZMA_TOTAL = 4 * 1024 * 1024 * 1024
 
 
 @dataclass(frozen=True, slots=True)
@@ -28,6 +34,7 @@ class UnityLayout:
     starts: tuple[int, ...]
     nodes: tuple[tuple[int, int, int, str], ...]
     uncompressed_size: int
+    lzma_store: UnityLzmaStore | None = dataclass_field(default=None, compare=False)
 
 
 def _cancel(cancelled: Callable[[], bool] | None) -> None:
@@ -75,6 +82,7 @@ class UnityBlockView:
         starts: tuple[int, ...],
         start: int,
         size: int,
+        lzma_store: UnityLzmaStore | None = None,
     ) -> None:
         self.source, self.blocks, self.starts, self.start, self.size = (
             source,
@@ -84,6 +92,7 @@ class UnityBlockView:
             size,
         )
         self.position = 0
+        self.lzma_store = lzma_store
         self.cache_index: int | None = None
         self.cache = b""
 
@@ -139,6 +148,10 @@ class UnityBlockView:
                 part = self.source.read(amount)
                 if len(part) != amount:
                     raise MalformedFormat("truncated Unity data block")
+            elif mode == 1:
+                if self.lzma_store is None:
+                    raise MalformedFormat("Unity LZMA store is unavailable")
+                part = self.lzma_store.read(index, local, amount, self.source)
             else:
                 data = self._block(index)
                 part = data[local : local + amount]
@@ -197,9 +210,7 @@ class UnityBundle:
             if total != size or info_compressed > _MAX_INFO or info_size > _MAX_INFO:
                 raise MalformedFormat("invalid UnityFS sizes")
             compression = flags & 0x3F
-            if compression == 1:
-                raise UnsupportedFormat("UnityFS LZMA compression is not supported")
-            if compression not in (0, 2, 3):
+            if compression not in (0, 1, 2, 3):
                 raise UnsupportedFormat("unsupported UnityFS compression")
             if flags & ~0x2FF:
                 raise UnsupportedFormat("encrypted or unknown UnityFS flags")
@@ -238,8 +249,14 @@ class UnityBundle:
                 info = (
                     encoded
                     if compression == 0
-                    else lz4.block.decompress(encoded, uncompressed_size=info_size)
+                    else (
+                        decompress_info(encoded, info_size)
+                        if compression == 1
+                        else lz4.block.decompress(encoded, uncompressed_size=info_size)
+                    )
                 )
+            except MalformedFormat, UnsupportedFormat:
+                raise
             except (lz4.block.LZ4BlockError, ValueError, OverflowError) as error:
                 raise MalformedFormat("corrupt UnityFS block info") from error
             if len(info) != info_size:
@@ -261,13 +278,13 @@ class UnityBundle:
                     reader.uint("H"),
                 )
                 mode = block_flags & 0x3F
-                if mode == 1:
-                    raise UnsupportedFormat("UnityFS LZMA block is not supported")
-                if mode not in (0, 2, 3) or block_flags & ~0x7F:
+                if mode not in (0, 1, 2, 3) or block_flags & ~0x7F:
                     raise UnsupportedFormat("unsupported UnityFS block flags")
                 if mode == 0 and compressed != unpacked:
                     raise MalformedFormat("invalid uncompressed UnityFS block")
-                if mode and (unpacked > _MAX_BLOCK or compressed > _MAX_BLOCK * 2):
+                if mode in (2, 3) and (
+                    unpacked > _MAX_BLOCK or compressed > _MAX_BLOCK * 2
+                ):
                     raise UnsupportedFormat("UnityFS compressed block exceeds limit")
                 blocks.append(
                     (data_start + compressed_total, compressed, unpacked, mode)
@@ -308,11 +325,20 @@ class UnityBundle:
                 names.add(name)
                 nodes.append((offset, node_size, node_flags, name))
             data_limit = info_offset if flags & 0x80 else size
+            if sum(block[2] for block in blocks if block[3] == 1) > _MAX_LZMA_TOTAL:
+                raise UnsupportedFormat("Unity LZMA data exceeds bundle limit")
             if reader.pos != len(info) or data_start + compressed_total > data_limit:
                 raise MalformedFormat("invalid UnityFS block table")
             self.source = source
+            block_tuple = tuple(blocks)
             self.layout = UnityLayout(
-                tuple(blocks), tuple(starts), tuple(nodes), uncompressed_total
+                block_tuple,
+                tuple(starts),
+                tuple(nodes),
+                uncompressed_total,
+                UnityLzmaStore(block_tuple, cancelled)
+                if any(block[3] == 1 for block in block_tuple)
+                else None,
             )
         except (struct.error, OverflowError, ValueError) as error:
             if isinstance(error, (MalformedFormat, UnsupportedFormat)):
@@ -323,8 +349,17 @@ class UnityBundle:
         if offset < 0 or size < 0 or offset + size > self.layout.uncompressed_size:
             raise MalformedFormat("UnityFS view exceeds stream")
         return UnityBlockView(
-            self.source, self.layout.blocks, self.layout.starts, offset, size
+            self.source,
+            self.layout.blocks,
+            self.layout.starts,
+            offset,
+            size,
+            self.layout.lzma_store,
         )
+
+    def close(self) -> None:
+        if self.layout.lzma_store is not None:
+            self.layout.lzma_store.close()
 
     @property
     def nodes(self) -> tuple[tuple[int, int, int, str], ...]:

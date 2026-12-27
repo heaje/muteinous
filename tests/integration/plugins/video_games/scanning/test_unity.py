@@ -1,7 +1,10 @@
 import os
+import tempfile
 import zipfile
 from pathlib import Path
 from typing import Any
+
+import pytest
 
 from muteinous.core.scan import ScanFailureKind, ScanResult
 from muteinous.core.speech.analysis import SpeechAssessmentKind
@@ -34,7 +37,7 @@ from tests.support.unity import audio_clip, serialized_file, unity_bundle
 from tests.support.wwise import stand_in_provider
 
 
-def _source() -> bytes:
+def _source(compression: int = 2) -> bytes:
     bank = fsb5(marker(["01000200"]))
     return unity_bundle(
         [
@@ -47,6 +50,7 @@ def _source() -> bytes:
         ],
         block_size=29,
         flags=0x200,
+        compression=compression,
     )
 
 
@@ -67,10 +71,13 @@ def _format(stage_calls: list[Path] | None = None) -> AudioFormat:
     return replace(base, stage=stage)
 
 
-def test_extensionless_unity_scan_reuse_and_speech(tmp_path: Path) -> None:
+@pytest.mark.parametrize("compression", [2, 1])
+def test_extensionless_unity_scan_reuse_and_speech(
+    tmp_path: Path, compression: int
+) -> None:
     root = tmp_path / "install"
     root.mkdir()
-    (root / "bundle").write_bytes(_source())
+    (root / "bundle").write_bytes(_source(compression))
     namespace = ProvisionalNamespace("video-games", "known-originals")
     stages: list[Path] = []
     fmt = _format(stages)
@@ -183,3 +190,59 @@ def test_unity_bundle_inside_zip_is_unsupported(tmp_path: Path) -> None:
     assert not result.segments
     failure = result.failures[SourceAssetId("voices.zip::nested.unity3d")]
     assert failure.kind == ScanFailureKind.UNSUPPORTED
+
+
+def test_lzma_spools_release_during_scan_and_single_worker_speech(
+    tmp_path: Path, monkeypatch: Any
+) -> None:
+    original_spool = tempfile.SpooledTemporaryFile
+    spools: list[Any] = []
+
+    class RecordingSpool(original_spool):  # type: ignore[misc, valid-type]
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            assert all(spool.closed for spool in spools)
+            super().__init__(*args, **kwargs)
+            spools.append(self)
+
+    monkeypatch.setattr(tempfile, "SpooledTemporaryFile", RecordingSpool)
+    root = tmp_path / "install"
+    root.mkdir()
+    (root / "bundle-a").write_bytes(_source(compression=1))
+    (root / "bundle-b").write_bytes(_source(compression=1))
+    namespace = ProvisionalNamespace("video-games", "known-originals")
+    fmt = _format()
+    pipeline = _pipeline(FakeRecognizer(), FakeAligner())
+    with make_queue() as queue:
+        job = submit_scan(
+            queue,
+            namespace=namespace,
+            root=root,
+            check_original=originals,
+            formats=(fmt,),
+        )
+        assert queue.drain(10)
+        scan = queue.snapshot(job).result
+        assert isinstance(scan, ScanResult)
+        assert len(spools) == 2
+        assert all(spool.closed for spool in spools)
+
+        spools.clear()
+        speech_job = submit_speech_analysis(
+            queue,
+            namespace=namespace,
+            scan=scan,
+            root=root,
+            check_original=originals,
+            plan=SpeechPlan(engine="parakeet", models=(), signature=pipeline.signature),
+            performance=PerformanceSettings(RecommendedSettings(1, 2, 1)),
+            logical_cpu_count=4,
+            max_in_flight_seconds=120,
+            pipeline_factory=lambda _plan: pipeline,
+            formats=(fmt,),
+        )
+        assert queue.drain(10)
+        speech_snapshot = queue.snapshot(speech_job)
+        assert speech_snapshot.state == JobState.COMPLETED, speech_snapshot.detail
+        assert isinstance(speech_snapshot.result, SpeechScanResult)
+        assert len(spools) == 2
+        assert all(spool.closed for spool in spools)

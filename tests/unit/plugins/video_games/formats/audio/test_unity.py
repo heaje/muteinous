@@ -1,3 +1,5 @@
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
 
 import pytest
@@ -6,6 +8,9 @@ from muteinous.plugins.video_games.formats.audio import unity as unity_format_mo
 from muteinous.plugins.video_games.formats.audio.unity import unity_format
 from muteinous.plugins.video_games.formats.containers import (
     unity_bundle as unity_bundle_module,
+)
+from muteinous.plugins.video_games.formats.containers import (
+    unity_lzma as unity_lzma_module,
 )
 from muteinous.plugins.video_games.formats.containers import (
     unity_serialized as unity_serialized_module,
@@ -157,14 +162,195 @@ def test_non_fsb_payload_and_unsupported_serialized_node_do_not_hide_valid_node(
     assert malformed.problems[0].key == "main.assets/4"
 
 
-def test_bundle_lzma_and_encrypted_or_unknown_flags_are_refused() -> None:
+def test_encrypted_or_unknown_flags_are_refused() -> None:
     for raw in (
-        unity_bundle([("x.resource", b"x", 0)], compression=1),
         unity_bundle([("x.resource", b"x", 0)], flags=0x100),
         unity_bundle([("x.resource", b"x", 0)], flags=0x200, revision="2019.4.14f1"),
     ):
         with pytest.raises(UnsupportedFormat):
             UnityBundle(BytesIO(raw), len(raw))
+
+
+@pytest.mark.portable
+@pytest.mark.parametrize("block_size", [1024 * 1024, 19])
+def test_lzma_bundle_sounds_read_back(block_size: int) -> None:
+    bank = fsb5(marker())
+    raw = unity_bundle(
+        [
+            (
+                "assets/main.assets",
+                serialized_file([(71, audio_clip("voice.resource", len(bank)))]),
+                4,
+            ),
+            ("voice.resource", bank, 0),
+        ],
+        compression=1,
+        block_size=block_size,
+        flags=0x200,
+    )
+    fmt = unity_format()
+    assert fmt.sounds is not None and fmt.sound_data is not None
+    listing = fmt.sounds(BytesIO(raw), len(raw))
+    assert [sound.key for sound in listing.sounds] == ["assets/main.assets/71"]
+    assert fmt.sound_data(BytesIO(raw), listing.sounds[0]).read() == bank
+    assert listing.release is not None
+    listing.release()
+
+
+def test_lzma_dictionary_limit() -> None:
+    raw = unity_bundle(
+        [("x.resource", b"x", 0)],
+        compression=1,
+        lzma_dictionary_size=64 * 1024 * 1024 + 1,
+    )
+    with pytest.raises(UnsupportedFormat):
+        UnityBundle(BytesIO(raw), len(raw))
+
+
+def test_lzma_total_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(unity_bundle_module, "_MAX_LZMA_TOTAL", 0)
+    raw = unity_bundle([("x.resource", b"x", 0)], compression=1)
+    with pytest.raises(UnsupportedFormat):
+        UnityBundle(BytesIO(raw), len(raw))
+
+
+def test_lzma_read_checks_cancellation_after_listing() -> None:
+    bank = fsb5(marker())
+    raw = unity_bundle(
+        [
+            (
+                "assets/main.assets",
+                serialized_file([(71, audio_clip("voice.resource", len(bank)))]),
+                4,
+            ),
+            ("voice.resource", bank, 0),
+        ],
+        compression=1,
+        block_size=19,
+    )
+    cancelled = False
+    fmt = unity_format()
+    assert fmt.sounds is not None and fmt.sound_data is not None
+    listing = fmt.sounds(BytesIO(raw), len(raw), cancelled=lambda: cancelled)
+    cancelled = True
+    with pytest.raises(ReadCancelled):
+        fmt.sound_data(BytesIO(raw), listing.sounds[0]).read()
+    assert listing.release is not None
+    listing.release()
+
+
+def test_lzma_high_ratio_block_with_small_output_chunks(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(unity_lzma_module, "OUTPUT_CHUNK", 7)
+    payload = bytes(4096)
+    raw = unity_bundle([("data", payload, 0)], compression=1)
+    assert UnityBundle(BytesIO(raw), len(raw)).view(0, len(payload)).read() == payload
+
+
+def test_mixed_stored_and_lzma_blocks() -> None:
+    payload = b"stored-block!!" + b"lzma-block-data"
+    raw = unity_bundle(
+        [("data", payload, 0)],
+        compression=1,
+        block_size=15,
+        block_modes=[0, 1],
+    )
+    assert UnityBundle(BytesIO(raw), len(raw)).view(0, len(payload)).read() == payload
+
+
+def test_damaged_later_lzma_block_preserves_earlier_read() -> None:
+    payload = b"first block data" + b"second block data"
+    raw = unity_bundle([("data", payload, 0)], compression=1, block_size=16)
+    source = BytesIO(raw)
+    bundle = UnityBundle(source, len(raw))
+    offset, _, _, _ = bundle.layout.blocks[1]
+    source.getbuffer()[offset + 6] ^= 0xFF
+    view = bundle.view(0, len(payload))
+    assert view.read(16) == payload[:16]
+    with pytest.raises(MalformedFormat):
+        view.read()
+
+
+def test_corrupt_lzma_block_info_is_malformed() -> None:
+    raw = bytearray(unity_bundle([("data", b"payload", 0)], compression=1))
+    raw[70] ^= 0xFF
+    with pytest.raises(MalformedFormat):
+        UnityBundle(BytesIO(raw), len(raw))
+
+
+def test_wrong_lzma_declared_size_is_malformed() -> None:
+    payload = b"declared size mismatch"
+    raw = unity_bundle(
+        [("data", payload, 0)],
+        compression=1,
+        declared_block_sizes=[len(payload) + 1],
+    )
+    with pytest.raises(MalformedFormat):
+        UnityBundle(BytesIO(raw), len(raw)).view(0, len(payload) + 1).read()
+
+
+def test_concurrent_lzma_sound_reads_share_store() -> None:
+    first, second = fsb5(marker(["01000200"])), fsb5(marker(["02000300"]))
+    serialized = serialized_file(
+        [
+            (71, audio_clip("first.resource", len(first))),
+            (72, audio_clip("second.resource", len(second))),
+        ]
+    )
+    raw = unity_bundle(
+        [
+            ("main.assets", serialized, 4),
+            ("first.resource", first, 0),
+            ("second.resource", second, 0),
+        ],
+        compression=1,
+        block_size=29,
+    )
+    fmt = unity_format()
+    assert fmt.sounds is not None and fmt.sound_data is not None
+    sound_data = fmt.sound_data
+    listing = fmt.sounds(BytesIO(raw), len(raw))
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = tuple(
+            pool.map(
+                lambda sound: sound_data(BytesIO(raw), sound).read(),
+                listing.sounds,
+            )
+        )
+    assert results == (first, second)
+    assert listing.release is not None
+    listing.release()
+
+
+def test_lzma_listing_failure_closes_spool(monkeypatch: pytest.MonkeyPatch) -> None:
+    original_spool = tempfile.SpooledTemporaryFile
+    spools: list[object] = []
+
+    class RecordingSpool(original_spool):  # type: ignore[misc, valid-type]
+        def __init__(self, *args: object, **kwargs: object) -> None:
+            super().__init__(*args, **kwargs)
+            spools.append(self)
+
+    monkeypatch.setattr(tempfile, "SpooledTemporaryFile", RecordingSpool)
+    monkeypatch.setattr(unity_format_module, "_MAX_CLIPS_PER_BUNDLE", 0)
+    bank = fsb5(marker())
+    raw = unity_bundle(
+        [
+            (
+                "assets/main.assets",
+                serialized_file([(71, audio_clip("voice.resource", len(bank)))]),
+                4,
+            ),
+            ("voice.resource", bank, 0),
+        ],
+        compression=1,
+    )
+    listing = unity_format().sounds
+    assert listing is not None
+    with pytest.raises(UnsupportedFormat):
+        listing(BytesIO(raw), len(raw))
+    assert len(spools) == 1 and spools[0].closed  # type: ignore[attr-defined]
 
 
 def test_block_count_limit_is_checked_before_block_table_materialization(

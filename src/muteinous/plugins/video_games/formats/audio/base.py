@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass
+from dataclasses import field as dataclass_field
 from typing import BinaryIO, Protocol
 
 from muteinous.core.audio.pcm import PCMFormat
@@ -108,8 +109,11 @@ class SoundProblem:
 
 @dataclass(frozen=True, slots=True)
 class SoundListing:
+    """Listed sounds; call release once they will not be read again."""
+
     sounds: tuple[Sound, ...]
     problems: tuple[SoundProblem, ...] = ()
+    release: Callable[[], None] | None = dataclass_field(default=None, compare=False)
 
 
 @dataclass(frozen=True, slots=True)

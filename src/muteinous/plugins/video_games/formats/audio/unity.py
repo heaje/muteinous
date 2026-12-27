@@ -89,10 +89,9 @@ def _clip(data: bytes, endian: str) -> tuple[str, str, int, int]:
 
 
 def unity_format(decoder: Callable[[], VgmstreamDecoder] | None = None) -> AudioFormat:
-    def listing(
-        stream: BinaryIO, size: int, *, cancelled: Callable[[], bool] | None = None
+    def collect(
+        bundle: UnityBundle, cancelled: Callable[[], bool] | None
     ) -> SoundListing:
-        bundle = UnityBundle(stream, size, cancelled)
         nodes = bundle.nodes
         available = [node for node in nodes if not node[2] & 4]
         nodes_by_name = {node[3]: node for node in available}
@@ -151,7 +150,8 @@ def unity_format(decoder: Callable[[], VgmstreamDecoder] | None = None) -> Audio
                             "Unity AudioClip data exceeds resource node"
                         )
                     data_view = cast(
-                        BinaryIO, bundle.view(source_node[0] + data_offset, data_size)
+                        BinaryIO,
+                        bundle.view(source_node[0] + data_offset, data_size),
                     )
                     if data_view.read(4) != b"FSB5":
                         raise UnsupportedFormat("Unity AudioClip data is not FSB5")
@@ -166,7 +166,17 @@ def unity_format(decoder: Callable[[], VgmstreamDecoder] | None = None) -> Audio
                     )
                 except (MalformedFormat, UnsupportedFormat) as error:
                     problems.append(SoundProblem(key, error))
-        return SoundListing(tuple(sounds), tuple(problems))
+        return SoundListing(tuple(sounds), tuple(problems), bundle.close)
+
+    def listing(
+        stream: BinaryIO, size: int, *, cancelled: Callable[[], bool] | None = None
+    ) -> SoundListing:
+        bundle = UnityBundle(stream, size, cancelled)
+        try:
+            return collect(bundle, cancelled)
+        except BaseException:
+            bundle.close()
+            raise
 
     def sound_data(container: BinaryIO, sound: Sound) -> BinaryIO:
         if not isinstance(sound, UnitySound):
@@ -179,6 +189,7 @@ def unity_format(decoder: Callable[[], VgmstreamDecoder] | None = None) -> Audio
                 sound.layout.starts,
                 sound.offset,
                 sound.size,
+                sound.layout.lzma_store,
             ),
         )
 
