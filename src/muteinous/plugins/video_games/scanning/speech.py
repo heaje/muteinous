@@ -8,13 +8,17 @@ from __future__ import annotations
 
 import json
 import os
-from collections.abc import Callable, Sequence
+from collections import deque
+from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from contextlib import AbstractContextManager, nullcontext
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from threading import Event, Lock
 from typing import Any, BinaryIO, cast
+
+import numpy as np
+from numpy.typing import NDArray
 
 from muteinous.core.audio.pcm import PCMFormat
 from muteinous.core.audio.resample import prepare_analysis_audio
@@ -93,6 +97,30 @@ SPEECH_BACKEND = "speech-analysis"
 IN_FLIGHT_LONG_CLIP_SHARE = (
     1 / 30
 )  # Held decoded audio is about 1 MB/s vs 30 MB/s analyzed.
+
+
+def _prepare_reader_audio(
+    reader: AudioReader,
+) -> tuple[NDArray[np.float32] | None, ValueError | None]:
+    """Hold conversion errors until the source stream has been verified."""
+    reader_failed = False
+
+    def blocks() -> Iterator[bytes]:
+        nonlocal reader_failed
+        try:
+            yield from reader.blocks()
+        except ValueError:
+            reader_failed = True
+            raise
+
+    stream = blocks()
+    try:
+        return prepare_analysis_audio(reader.info, stream), None
+    except ValueError as error:
+        if reader_failed:
+            raise
+        deque(stream, maxlen=0)
+        return None, error.with_traceback(None)
 
 
 def in_flight_duration_seconds(duration: float, piece: float) -> float:
@@ -820,8 +848,14 @@ def submit_speech_analysis(
                                 None,
                                 None,
                             )
-                        # A skipped clip is still read to verify it, but not kept.
-                        blocks = tuple(b for b in reader.blocks() if not unsupported)
+                        conversion_error: ValueError | None = None
+                        samples = None
+                        if unsupported or (
+                            old_speech is not None and segment_id in reusable
+                        ):
+                            deque(reader.blocks(), maxlen=0)
+                        else:
+                            samples, conversion_error = _prepare_reader_audio(reader)
                 if sound is None and hasher.bytes_read != media_size:
                     raise UnstableSourceError("Incomplete source fingerprint")
                 try:
@@ -871,8 +905,9 @@ def submit_speech_analysis(
                         old_speech.analyses.get(segment_id),
                         fingerprint,
                     )
-                samples = prepare_analysis_audio(reader.info, blocks)
-                del blocks
+                if conversion_error is not None:
+                    raise conversion_error.with_traceback(None)
+                assert samples is not None
             except VerifiedBlockMismatch:
                 return (
                     segment_id,
