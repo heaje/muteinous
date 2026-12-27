@@ -29,11 +29,22 @@ The licence-review exemption approved on 2026-11-28 applies to exclusively devel
 
 **Optional `oozextract` binding (#276):** The separate `native/oozextract` package pins `oozextract` 0.5.8 in `Cargo.lock`; its crate manifest declares MIT, and the lockfile checksum is `df732fee7a2c1896251517570b2504b4724069397ef83bbf019652b8851e0e53`. The [2026-12-26 D168 exception](architecture/decisions-amendments-december.md#amendment-2026-12-26-native-windows-and-containerised-linux-builds-and-the-optional-oozextract-package-277-276) records that this crate ports GPL-3.0+ `ooz`, is to be treated as GPL, and that the binding wheel and any distributed application including it are under GPL v3. The exception is for the exact pinned version; it is not legal clearance.
 
+The Linux manylinux build installs the complete `dev` dependency group exported
+from [`uv.lock`](../uv.lock), with hashes, into the builder image. This includes
+maturin `1.17.1`, pytest `9.2.0`, and the remaining development tools and
+transitive dependencies; it is not limited to the two binding tools. Rust is
+installed from the pinned `rust-toolchain.toml` channel; the rustup installer
+version and SHA-256 are pinned in `native/oozextract/Dockerfile`. The container
+image is pinned by digest there as well. These are build identity controls, not
+licensing review or release-time artifact evidence.
+
 Regenerate this inventory from `native/oozextract` with these exact commands:
 
 ```text
 cargo tree --locked --target x86_64-pc-windows-msvc -e "normal,no-proc-macro" --prefix none -f "{p}|{l}"
 cargo tree --locked --target x86_64-pc-windows-msvc -e "normal,build" --prefix none -f "{p}|{l}"
+cargo tree --locked --target x86_64-unknown-linux-gnu -e "normal,no-proc-macro" --prefix none -f "{p}|{l}"
+cargo tree --locked --target x86_64-unknown-linux-gnu -e "normal,build" --prefix none -f "{p}|{l}"
 ```
 
 The first output is the linked set (35 third-party crates); the second also
@@ -45,6 +56,11 @@ despite the D168 GPL treatment above. No graph row has a missing declared
 license. The Unlicense option itself does not require preserving a notice;
 other declared alternatives (such as MIT or Apache-2.0) have their own terms.
 Zlib, LLVM-exception and Unicode terms are also present in the declarations.
+Compared with the Windows linked set (35 crates), the Linux linked set (31
+crates) has no additions and lacks `anstyle-wincon` (MIT OR Apache-2.0),
+`once_cell_polyfill` 1.70.2 (MIT OR Apache-2.0), `windows-link` (MIT OR
+Apache-2.0), and `windows-sys` (MIT OR Apache-2.0). The 13 build-time-only
+crates and their declared licenses are the same for both targets.
 The two `unsafe` blocks in `oozextract` 0.5.8 must be rechecked on updates.
 GPL text, corresponding source for the binding and linked crates at exact
 versions, and release notices remain release work.

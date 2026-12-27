@@ -35,6 +35,13 @@ jobs:
 
       - name: Set up locked environment
         run: task setup
+      - name: Install pinned Rust toolchain
+        working-directory: native/oozextract
+        run: rustup toolchain install
+      - name: Build Windows oozextract wheel
+        run: task build-oozextract
+      - name: Test Windows oozextract wheel
+        run: task test-oozextract
       - name: Validate editable import and built distributions
         run: |
           .\.venv\Scripts\python.exe -c "import muteinous; print(muteinous.__file__)"
@@ -94,8 +101,10 @@ jobs:
         include:
           - runner: ubuntu-26.04
             check: Linux portability
+            oozextract: true
           - runner: macos-26
             check: macOS portability
+            oozextract: false
     steps:
       - uses: actions/checkout@v7
         with:
@@ -113,6 +122,14 @@ jobs:
         run: |
           .venv/bin/python -c "import muteinous; print(muteinous.__file__)"
           task build
+
+      - name: Build and test Linux oozextract wheel
+        if: matrix.oozextract
+        shell: bash
+        run: |
+          set -e
+          task build-oozextract-linux
+          task test-oozextract-linux
 
       - name: Portable pytest subset
         run: task test -- -m portable -n 2

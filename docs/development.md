@@ -81,7 +81,7 @@ winget install --id Rustlang.Rustup
 winget install --id Microsoft.VisualStudio.BuildTools --override "--passive --wait --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
 ~~~
 
-Run `task build-oozextract` to create the release wheel in `dist/oozextract/`, and `task test-oozextract` to test it without modifying `.venv`. The build uses the pinned Rust 1.101.0 toolchain and does not install it automatically; if absent, the task prints `rustup toolchain install 1.101.0`. Linux building is a later step.
+Run `task build-oozextract` to create the Windows release wheel in `dist/oozextract/`, and `task test-oozextract` to test it without modifying `.venv`. The build uses the pinned Rust 1.101.0 toolchain and does not install it automatically; if absent, the task prints `rustup toolchain install 1.101.0`. For Linux x86_64, install Docker Desktop (`winget install --id Docker.DockerDesktop` on Windows), then run `task build-oozextract-linux` and `task test-oozextract-linux`. These use the pinned manylinux container locally and in CI; Rust and MSVC are not needed on the host.
 
 ### Git versions and commits
 
