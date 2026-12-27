@@ -22,6 +22,7 @@ dependencies = [
 dev = [
     "commitizen",
     "mypy",
+    "maturin>=1.10,<2",
     "packaging",
     "pytest",
     "pytest-xdist[psutil]",

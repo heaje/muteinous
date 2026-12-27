@@ -27,12 +27,12 @@ tasks:
     desc: Check Ruff lint rules
     deps: [ready]
     cmds:
-      - '"{{.PYTHON}}" -m ruff check src scripts tests'
+      - '"{{.PYTHON}}" -m ruff check src scripts tests native'
   format-check:
     desc: Check formatting without editing files
     deps: [ready]
     cmds:
-      - '"{{.PYTHON}}" -m ruff format --check src scripts tests'
+      - '"{{.PYTHON}}" -m ruff format --check src scripts tests native'
   typecheck:
     desc: Run strict mypy
     deps: [ready]
@@ -58,6 +58,16 @@ tasks:
     deps: [ready]
     cmds:
       - '"{{.PYTHON}}" scripts/check_package.py'
+  build-oozextract:
+    desc: Build the optional Windows oozextract wheel
+    deps: [ready]
+    cmds:
+      - '"{{.PYTHON}}" scripts/oozextract.py build'
+  test-oozextract:
+    desc: Test the optional oozextract wheel without changing .venv
+    deps: [ready]
+    cmds:
+      - '"{{.PYTHON}}" scripts/oozextract.py test'
   release-material:
     desc: Generate PyAV notices from verified pinned inputs
     deps: [ready]

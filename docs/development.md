@@ -72,6 +72,17 @@ The [Taskfile](../Taskfile.yml) explicitly installs the managed Python patch pin
 
 Individual commands: `task lint`, `task format-check`, `task typecheck`, `task decisions`, `task test`, `task speech-reference-check`, `task build`, and `task version-preview`. The speech-reference harness runs with synthetic fixtures only, outside the repository. CI does not run its contracts or its browser verification; run them manually as described in the [interface usage guide](../benchmarks/speech_reference/interface-usage.md). The build command creates wheel and sdist from a fresh temporary output directory, checks the SCM, sdist, wheel and installed metadata versions, validates an isolated wheel import, and copies the distributions to dist/. Older distributions remain in dist/; use only artifacts from the current build, not a glob over accumulated versions. The clean task removes only reproducible pytest, Ruff and mypy cache directories and does not require setup; it leaves .venv, distributions and unrelated files intact. See [testing policy](testing.md#local-validation-commands).
 
+#### Building oozextract (optional)
+
+The pure-Python workflow does not need Rust. To build or test the optional Windows binding, install Rustup and the Visual Studio C++ Build Tools, then open a new PowerShell terminal:
+
+~~~powershell
+winget install --id Rustlang.Rustup
+winget install --id Microsoft.VisualStudio.BuildTools --override "--passive --wait --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+~~~
+
+Run `task build-oozextract` to create the release wheel in `dist/oozextract/`, and `task test-oozextract` to test it without modifying `.venv`. The build uses the pinned Rust 1.101.0 toolchain and does not install it automatically; if absent, the task prints `rustup toolchain install 1.101.0`. Linux building is a later step.
+
 ### Git versions and commits
 
 D166 uses Git tags of the form `v0.2.0` (PEP 440 prerelease tags such as `v0.2.0a1`), setuptools-scm for package metadata, and Commitizen for the next release proposal. No manually maintained project version or changelog. Use Conventional Commits for all new commits and the PR title; e.g. `fix: correct sample boundaries`. The Windows PR workflow validates the full PR commit range and title with Commitizen, not just the squash title. Commitizen’s default nonconventional prefix exemptions are disabled. Merge commits from GitHub’s “Update branch” button and default `git revert` subjects fail commit validation; rebase, and use a `revert: ...` subject. After setup, check a message locally with `.venv/bin/python -m commitizen check --message "fix: correct sample boundaries"` (Linux/macOS) or `.\.venv\Scripts\python.exe -m commitizen check --message "fix: correct sample boundaries"` (Windows PowerShell).

@@ -9,3 +9,4 @@ __pycache__/
 .ci/
 dist/
 build/
+/native/oozextract/target/

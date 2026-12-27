@@ -27,6 +27,78 @@ not legal clearance.
 
 The licence-review exemption approved on 2026-11-28 applies to exclusively development and build tools locked in [uv.lock](../uv.lock) that are not distributed in Muteinous wheels, sdists or releases. Review such a tool's terms if the tool itself, or material copied or generated from it, is redistributed. A package also required at runtime is outside this development-only exemption.
 
+**Optional `oozextract` binding (#276):** The separate `native/oozextract` package pins `oozextract` 0.5.8 in `Cargo.lock`; its crate manifest declares MIT, and the lockfile checksum is `df732fee7a2c1896251517570b2504b4724069397ef83bbf019652b8851e0e53`. The [2026-12-26 D168 exception](architecture/decisions-amendments-december.md#amendment-2026-12-26-native-windows-and-containerised-linux-builds-and-the-optional-oozextract-package-277-276) records that this crate ports GPL-3.0+ `ooz`, is to be treated as GPL, and that the binding wheel and any distributed application including it are under GPL v3. The exception is for the exact pinned version; it is not legal clearance.
+
+Regenerate this inventory from `native/oozextract` with these exact commands:
+
+```text
+cargo tree --locked --target x86_64-pc-windows-msvc -e "normal,no-proc-macro" --prefix none -f "{p}|{l}"
+cargo tree --locked --target x86_64-pc-windows-msvc -e "normal,build" --prefix none -f "{p}|{l}"
+```
+
+The first output is the linked set (35 third-party crates); the second also
+shows build-time-only crates. The table's two groups are that first set and
+the additional crates in the second output (13 crates). Repeated tree rows
+represent repeated dependency paths, not additional crates. Cargo's declared
+license expressions are metadata, not clearance. `oozextract` declares MIT
+despite the D168 GPL treatment above. No graph row has a missing declared
+license. The Unlicense option itself does not require preserving a notice;
+other declared alternatives (such as MIT or Apache-2.0) have their own terms.
+Zlib, LLVM-exception and Unicode terms are also present in the declarations.
+The two `unsafe` blocks in `oozextract` 0.5.8 must be rechecked on updates.
+GPL text, corresponding source for the binding and linked crates at exact
+versions, and release notices remain release work.
+
+| Crate | Version | Declared license | Group |
+| --- | ---: | --- | --- |
+| anstream | 1.0.1 | MIT OR Apache-2.0 | Linked |
+| anstyle | 1.0.15 | MIT OR Apache-2.0 | Linked |
+| anstyle-parse | 1.0.1 | MIT OR Apache-2.0 | Linked |
+| anstyle-query | 1.1.6 | MIT OR Apache-2.0 | Linked |
+| anstyle-wincon | 3.0.12 | MIT OR Apache-2.0 | Linked |
+| bytemuck | 1.25.2 | Zlib OR Apache-2.0 OR MIT | Linked |
+| bytes | 1.12.2 | MIT | Linked |
+| colorchoice | 1.0.6 | MIT OR Apache-2.0 | Linked |
+| env_filter | 2.1.0 | MIT OR Apache-2.0 | Linked |
+| env_logger | 0.11.13 | MIT OR Apache-2.0 | Linked |
+| futures | 0.3.34 | MIT OR Apache-2.0 | Linked |
+| futures-channel | 0.3.34 | MIT OR Apache-2.0 | Linked |
+| futures-core | 0.3.34 | MIT OR Apache-2.0 | Linked |
+| futures-executor | 0.3.34 | MIT OR Apache-2.0 | Linked |
+| futures-io | 0.3.34 | MIT OR Apache-2.0 | Linked |
+| futures-sink | 0.3.34 | MIT OR Apache-2.0 | Linked |
+| futures-task | 0.3.34 | MIT OR Apache-2.0 | Linked |
+| futures-util | 0.3.34 | MIT OR Apache-2.0 | Linked |
+| is_terminal_polyfill | 1.70.2 | MIT OR Apache-2.0 | Linked |
+| libc | 0.2.192 | MIT OR Apache-2.0 | Linked |
+| log | 0.4.35 | MIT OR Apache-2.0 | Linked |
+| memchr | 2.8.4 | Unlicense OR MIT | Linked |
+| once_cell | 1.21.4 | MIT OR Apache-2.0 | Linked |
+| once_cell_polyfill | 1.70.2 | MIT OR Apache-2.0 | Linked |
+| oozextract | 0.5.8 | MIT (treated as GPL-3.0+; see D168) | Linked |
+| pin-project-lite | 0.2.19 | Apache-2.0 OR MIT | Linked |
+| pyo3 | 0.30.1 | MIT OR Apache-2.0 | Linked |
+| pyo3-ffi | 0.30.1 | MIT OR Apache-2.0 | Linked |
+| safe_arch | 0.7.4 | Zlib OR Apache-2.0 OR MIT | Linked |
+| slab | 0.4.12 | MIT | Linked |
+| test-log | 0.2.21 | Apache-2.0 OR MIT | Linked |
+| utf8parse | 0.2.2 | Apache-2.0 OR MIT | Linked |
+| wide | 0.7.33 | Zlib OR Apache-2.0 OR MIT | Linked |
+| windows-link | 0.101.0 | MIT OR Apache-2.0 | Linked |
+| windows-sys | 0.101.0 | MIT OR Apache-2.0 | Linked |
+| futures-macro | 0.3.34 | MIT OR Apache-2.0 | Build-time only |
+| heck | 0.5.0 | MIT OR Apache-2.0 | Build-time only |
+| proc-macro2 | 1.0.112 | MIT OR Apache-2.0 | Build-time only |
+| pyo3-build-config | 0.30.1 | MIT OR Apache-2.0 | Build-time only |
+| pyo3-macros | 0.30.1 | MIT OR Apache-2.0 | Build-time only |
+| pyo3-macros-backend | 0.30.1 | MIT OR Apache-2.0 | Build-time only |
+| quote | 1.0.47 | MIT OR Apache-2.0 | Build-time only |
+| syn | 2.0.119 | MIT OR Apache-2.0 | Build-time only |
+| syn | 3.0.10 | MIT OR Apache-2.0 | Build-time only |
+| target-lexicon | 0.13.6 | Apache-2.0 WITH LLVM-exception | Build-time only |
+| test-log-core | 0.2.21 | Apache-2.0 OR MIT | Build-time only |
+| test-log-macros | 0.2.21 | Apache-2.0 OR MIT | Build-time only |
+| unicode-ident | 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 | Build-time only |
 ## Name and trademark
 
 A preliminary name search on 2026-11-28 found no conflicts: a Trademarkia search for "muteinous" returned no records, and web searches for "Muteinous", "Muteinous trademark" and "Muteinous software" found no product or mark of that name (results concerned the unrelated biochemistry term "mutein"). This is not legal clearance. Formal clearance and registration are deferred and do not block [#62](https://github.com/heaje/muteinous/issues/62).
