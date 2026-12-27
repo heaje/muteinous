@@ -24,13 +24,13 @@ Synthetic tests: [WAV reader unit tests](../tests/unit/plugins/video_games/forma
 
 ## Real-installation validation procedure
 
-[`scripts/validate_installation.py`](../scripts/validate_installation.py) accepts required `--root` and `--out`, optional `--models-root`, `--scan-only`, `--threads`, `--workers` and `--label`. By default, there is one thread per worker, and the worker count follows the hardware recommendation (physical cores, RAM-capped), limited to the occurrence count, under the [audio limit and per-core worker default amendment](architecture/decisions-amendments-december.md#amendment-2026-12-08-audio-limit-and-per-core-worker-default). Speech analysis therefore runs concurrently by default; use `--workers 1` for sequential analysis. It is read-only and offline: the caller confirms that the original installation is unmodified; provenance is not inferred, and models resolve locally without downloads. The output directory must be outside both the repository and the selected installation. `summary.json` contains aggregate results. `occurrences.jsonl` contains installation paths and transcripts, is local-only, and must never be committed. Keep `--out` outside the repository and `--root`.
+[`scripts/validate_installation.py`](../scripts/validate_installation.py) accepts required `--root`, `--out` and `--tools-root`, optional `--models-root`, `--scan-only`, `--threads`, `--workers` and `--label`. The tools root must contain `tools/vgmstream/r2168/vgmstream-cli.exe`. This decoder is Windows x64 only and must already be installed there; there is no command for downloading it yet, and the script never downloads it. See [vgmstream acquisition](wwise-reading.md#vgmstream-acquisition). By default, there is one thread per worker, and the worker count follows the hardware recommendation (physical cores, RAM-capped), limited to the occurrence count, under the [audio limit and per-core worker default amendment](architecture/decisions-amendments-december.md#amendment-2026-12-08-audio-limit-and-per-core-worker-default). Speech analysis therefore runs concurrently by default; use `--workers 1` for sequential analysis. It is read-only and offline: the caller confirms that the original installation is unmodified; provenance is not inferred, and models resolve locally without downloads. The output directory must be outside both the repository and the selected installation. `summary.json` contains aggregate results. `occurrences.jsonl` contains installation paths and transcripts, is local-only, and must never be committed. Keep `--out` outside the repository and `--root`.
 
 PowerShell examples:
 
 ```powershell
-.venv\Scripts\python.exe scripts\validate_installation.py --root <original installation> --out <local output folder> --models-root <models root>
-.venv\Scripts\python.exe scripts\validate_installation.py --root <original installation> --out <local output folder> --scan-only
+.venv\Scripts\python.exe scripts\validate_installation.py --root <original installation> --out <local output folder> --tools-root <tools root> --models-root <models root>
+.venv\Scripts\python.exe scripts\validate_installation.py --root <original installation> --out <local output folder> --tools-root <tools root> --scan-only
 ```
 
 ## Real-installation validation (2026-11-30, local only)

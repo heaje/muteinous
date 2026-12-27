@@ -4,6 +4,8 @@ The caller asserts that ``--root`` is an unmodified original; this script never
 infers provenance. Output must stay outside the repository and installation.
 Models resolve offline from an existing models root: this script never
 downloads models and never passes download or activation approvals.
+The required ``--tools-root`` supplies an already-installed Windows x64
+vgmstream decoder; this script never downloads the decoder.
 
 ``occurrences.jsonl`` contains installation paths and transcripts. It is local
 only and must never be committed.
@@ -43,11 +45,14 @@ from muteinous.infrastructure.persistence.performance_settings import (
 )
 from muteinous.infrastructure.platform.hardware import detect_hardware
 from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespace
+from muteinous.infrastructure.tools import ToolUnavailable
+from muteinous.infrastructure.tools.vgmstream import managed_decoder
+from muteinous.infrastructure.tools.vgmstream_store import VgmstreamStore
 from muteinous.plugins.video_games.discovery.service import (
     discover_installations,
     select_folder,
 )
-from muteinous.plugins.video_games.formats.audio.supported import AUDIO_FORMATS
+from muteinous.plugins.video_games.formats.audio.supported import audio_formats
 from muteinous.plugins.video_games.scanning.inventory import enumerate_candidates
 from muteinous.plugins.video_games.scanning.job import (
     submit_scan,
@@ -63,6 +68,7 @@ def _arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", required=True, type=Path)
     parser.add_argument("--out", required=True, type=Path)
+    parser.add_argument("--tools-root", required=True, type=Path)
     parser.add_argument("--models-root", type=Path)
     parser.add_argument("--scan-only", action="store_true")
     parser.add_argument("--threads", type=int)
@@ -144,9 +150,9 @@ def _counts(failures: Any) -> dict[str, int]:
     return dict(sorted(Counter(item.kind.value for item in failures.values()).items()))
 
 
-def _stat_walk(root: Path) -> dict[str, Any]:
+def _stat_walk(root: Path, formats: tuple[Any, ...]) -> dict[str, Any]:
     directories = regular = suffix_claimed = 0
-    suffixes = {suffix.casefold() for fmt in AUDIO_FORMATS for suffix in fmt.suffixes}
+    suffixes = {suffix.casefold() for fmt in formats for suffix in fmt.suffixes}
     pending = [root]
     while pending:
         directory = pending.pop()
@@ -189,6 +195,16 @@ def _wait(queue: JobQueue, job_id: str, operation: str) -> Any:
 
 
 def _run(args: argparse.Namespace) -> int:
+    decoder_store = VgmstreamStore(args.tools_root)
+    try:
+        decoder_store.resolve()
+    except ToolUnavailable as error:
+        raise ToolUnavailable(
+            "Decoder unavailable. Expected tools/vgmstream/r2168/vgmstream-cli.exe "
+            "under --tools-root; this script never downloads it. Cause: "
+            f"{error}"
+        ) from error
+    formats = audio_formats(managed_decoder(decoder_store.resolve))
     root, out = _validate_paths(args.root, args.out)
     out.mkdir(parents=True, exist_ok=True)
     discovery_start = time.perf_counter()
@@ -251,7 +267,7 @@ def _run(args: argparse.Namespace) -> int:
         def enumerate_worker(_plan: JobPlan, context: Any) -> object:
             nonlocal enumeration_result
             enumeration_result = enumerate_candidates(
-                root, context, enumeration_failures, kinds=AUDIO_FORMATS
+                root, context, enumeration_failures, kinds=formats
             )
             return enumeration_result, enumeration_failures
 
@@ -277,13 +293,17 @@ def _run(args: argparse.Namespace) -> int:
             else enum_snapshot.progress.stage_count.completed,
             "candidates_by_format": by_format,
             "failures_by_kind": _counts(enumeration_failures),
-            "stat_only_walk": _stat_walk(root),
+            "stat_only_walk": _stat_walk(root, formats),
         }
 
         namespace = ProvisionalNamespace("video-games", "local-validation")
         scan_started = time.perf_counter()
         scan_id = submit_scan(
-            queue, namespace=namespace, root=root, check_original=original
+            queue,
+            namespace=namespace,
+            root=root,
+            check_original=original,
+            formats=formats,
         )
         scan_value = _wait(queue, scan_id, "Scan")
         if not isinstance(scan_value, ScanResult):
@@ -371,6 +391,7 @@ def _run(args: argparse.Namespace) -> int:
                 logical_cpu_count=hardware.logical_cpu_count,
                 pipeline_factory=lambda _plan: pipeline,
                 models_available=lambda _p: None,
+                formats=formats,
             )
             speech_value = _wait(queue, speech_id, "Speech analysis")
             if not isinstance(speech_value, SpeechScanResult):
