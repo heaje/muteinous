@@ -1126,6 +1126,8 @@ Later amendment: [2026-12-25 read uncompressed WAV with PyAV (#269)](decisions-a
 
 See the [build architecture plan](../build-architecture.md).
 
+## [Amendment 2026-12-27: long clips are analyzed in pieces (#286)](decisions-amendments-december.md#amendment-2026-12-27-long-clips-are-analyzed-in-pieces-286)
+
 ## [Approved Issue #55 implementation decisions (2026-12-01)](decisions-amendments-m1-m2.md#approved-issue-55-implementation-decisions-2026-12-01)
 
 ## [Approved M2 exit and M3 filtering decisions (2026-12-02)](decisions-filtering.md#approved-m2-exit-and-m3-filtering-decisions-2026-12-02)
@@ -1236,7 +1238,6 @@ Related amendments: [2026-12-11 word-catalog amendment](decisions-amendments-dec
 
 Later amendment: [2026-12-27 long clips are analyzed in pieces (#286)](decisions-amendments-december.md#amendment-2026-12-27-long-clips-are-analyzed-in-pieces-286).
 
-## [Amendment 2026-12-27: long clips are analyzed in pieces (#286)](decisions-amendments-december.md#amendment-2026-12-27-long-clips-are-analyzed-in-pieces-286)
 
 ## [Amendment 2026-12-10: language evidence precedence and tag classification (#96)](decisions-amendments-december.md#amendment-2026-12-10-language-evidence-precedence-and-tag-classification-96)
 
