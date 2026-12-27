@@ -10,6 +10,7 @@ import threading
 import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
@@ -22,6 +23,11 @@ from muteinous.core.speech.analysis import (
     analyze_clip,
 )
 from muteinous.core.speech.limits import bound_recognition
+from muteinous.core.speech.pieces import (
+    MAXIMUM_CLIP_SECONDS,
+    SAMPLE_RATE,
+    piece_seconds,
+)
 from muteinous.core.speech.stages import ClipAnalysisError
 from muteinous.infrastructure.inference.models import ModelStore
 from muteinous.infrastructure.inference.pipeline import (
@@ -150,13 +156,13 @@ def run_digest(records: list[dict[str, Any]]) -> str:
 def analyze_prepared_occurrence(
     item: WorkItem, pipeline: Any, samples: Any
 ) -> tuple[SpeechAssessment, Any, dict[str, float]]:
-    """Time analyze_clip-equivalent stages for a single-piece clip only."""
+    """Time reimplemented single-piece or production multi-piece analysis."""
     times = {
         key: 0.0 for key in ("read_verify", "prepare", "recognize", "align", "other")
     }
     key = SegmentKey("local-corpus", item.segment_id)
     started = time.perf_counter()
-    if item.duration > pipeline.max_clip_seconds:
+    if item.duration > MAXIMUM_CLIP_SECONDS:
         times["other"] = time.perf_counter() - started
         return (
             SpeechAssessment(
@@ -166,6 +172,42 @@ def analyze_prepared_occurrence(
             None,
             times,
         )
+    max_piece_samples = int(piece_seconds(pipeline.max_clip_seconds) * SAMPLE_RATE)
+    if len(samples) > max_piece_samples:
+        class TimedRecognizer:
+            def recognize(self, *args: Any) -> Any:
+                call_started = time.perf_counter()
+                try:
+                    return pipeline.recognizer.recognize(*args)
+                finally:
+                    times["recognize"] += time.perf_counter() - call_started
+
+        class TimedAligner:
+            def align(self, *args: Any) -> Any:
+                call_started = time.perf_counter()
+                try:
+                    return pipeline.aligner.align(*args)
+                finally:
+                    times["align"] += time.perf_counter() - call_started
+
+        started = time.perf_counter()
+        assessment, result = analyze_clip(
+            key,
+            samples,
+            item.duration,
+            SimpleNamespace(
+                gate=pipeline.gate,
+                recognizer=TimedRecognizer(),
+                aligner=TimedAligner(),
+                max_clip_seconds=pipeline.max_clip_seconds,
+            ),
+            lambda: False,
+        )
+        elapsed = time.perf_counter() - started
+        times["other"] += max(
+            0.0, elapsed - times["recognize"] - times["align"]
+        )
+        return assessment, result, times
     if not samples.any():
         times["other"] = time.perf_counter() - started
         return SpeechAssessment(SpeechAssessmentKind.SILENT), None, times
@@ -298,7 +340,7 @@ def analyze_occurrence(
         key: 0.0 for key in ("read_verify", "prepare", "recognize", "align", "other")
     }
     key = SegmentKey("local-corpus", item.segment_id)
-    if item.duration > pipeline.max_clip_seconds:
+    if item.duration > MAXIMUM_CLIP_SECONDS:
         assessment = SpeechAssessment(
             SpeechAssessmentKind.NOT_ASSESSED,
             "Decoded duration exceeds the qualified clip limit",

@@ -205,12 +205,16 @@ submits the selected clips through the production scan and speech-job path and
 reports the pipeline-factory and validation timings, remaining job-path time,
 and comparisons with both harness stage sum and full harness wall time.
 
-`analyze_occurrence` reimplements `analyze_clip`'s control flow stage by stage so
-the harness can report separate timings. The controlled fake-pipeline unit test
-compares `analyze_prepared_occurrence` with `analyze_clip` for representative
-analysis cases. `--verify-reference-all` runs compare the full
-`analyze_occurrence` path with production `analyze_clip` for every processed
-clip.
+For clips of at most one piece, `analyze_prepared_occurrence` reimplements
+`analyze_clip`'s control flow stage by stage so the harness can report separate
+timings. Longer clips go through production `analyze_clip` with lightweight
+recognizer and aligner wrappers that accumulate stage time across piece calls;
+remaining elapsed time is reported as `other`. `analyze_occurrence` reimplements
+source reading, verification, and preparation, then uses the applicable prepared
+analysis path. Controlled fake-pipeline tests compare both paths with
+`analyze_clip`, including a multi-piece case. `--verify-reference-all` compares
+the full `analyze_occurrence` path with production `analyze_clip` for every
+processed clip.
 
 The `analyze_occurrence` harness wraps the full occurrence body—source read and
 verification, preparation, and analysis—in a try block; its `except Exception`
