@@ -332,9 +332,10 @@ def test_cancelling_scan_stops_vgmstream_bank_count(tmp_path: Path) -> None:
         "time.sleep(60)\n",
         encoding="utf-8",
     )
-    decoder = VgmstreamDecoder(
-        (sys.executable, "-I", str(decoder_script), str(started))
-    )
+    interpreter = getattr(sys, "_base_executable", sys.executable)
+    # A Windows venv's python.exe launches a second process; killing it can leave
+    # that process holding the decoder's temporary directory.
+    decoder = VgmstreamDecoder((interpreter, "-I", str(decoder_script), str(started)))
     formats = (fmod_format(lambda: decoder),)
     with make_queue() as queue:
         job = _submit(
