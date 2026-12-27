@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from math import gcd
 from typing import cast
 
@@ -47,14 +47,25 @@ def _decode(data: bytes, representation: str) -> NDArray[np.float64]:
 
 
 def _resample(samples: NDArray[np.float64], source_rate: int) -> NDArray[np.float32]:
+    return _resample_blocks((samples,), source_rate, len(samples))
+
+
+def _resample_blocks(
+    blocks: Iterable[NDArray[np.float64]], source_rate: int, total: int
+) -> NDArray[np.float32]:
+    """Hold only samples still reached by the next output batch."""
     target = ANALYSIS_RATE
-    if source_rate == target:
-        return samples.astype(np.float32)
     divisor = gcd(source_rate, target)
     up, down = target // divisor, source_rate // divisor
-    output_count = math.ceil(len(samples) * up / down)
+    output_count = math.ceil(total * up / down)
+    output = np.empty(output_count, dtype=np.float32)
+    if source_rate == target:
+        offset = 0
+        for block in blocks:
+            output[offset : offset + len(block)] = block
+            offset += len(block)
+        return output
     radius = SINC_ZERO_CROSSINGS * max(up, down) // up
-    output = np.empty(output_count, dtype=np.float64)
     cutoff = min(1.0, target / source_rate)
     offsets = np.arange(-radius, radius + 1)
     phase_indices = np.arange(min(up, output_count), dtype=np.int64)
@@ -65,27 +76,44 @@ def _resample(samples: NDArray[np.float64], source_rate: int) -> NDArray[np.floa
     window_arg = np.clip(phase_distances / (radius + 1), -1, 1)
     phase_windows = np.i0(KAISER_BETA * np.sqrt(1 - window_arg**2)) / np.i0(KAISER_BETA)
     phase_weights = cutoff * np.sinc(cutoff * phase_distances) * phase_windows
-    for first in range(0, output_count, OUTPUT_SAMPLES_PER_STEP):
-        indices = np.arange(first, min(first + OUTPUT_SAMPLES_PER_STEP, output_count))
-        centers = np.floor(indices * down / up).astype(np.int64)
-        source = centers[:, None] + offsets
-        weights = phase_weights[indices % up].copy()
-        valid = (source >= 0) & (source < len(samples))
-        values = samples[np.clip(source, 0, max(0, len(samples) - 1))]
-        weights *= valid
-        totals = weights.sum(axis=1)
-        output[first : first + len(indices)] = (weights * values).sum(
-            axis=1
-        ) / np.where(np.abs(totals) > MINIMUM_KERNEL_WEIGHT_TOTAL, totals, 1)
-    return output.astype(np.float32)
+    pending: list[NDArray[np.float64]] = []
+    received = 0
+    base = 0
+    first = 0
+
+    for block in blocks:
+        pending.append(block)
+        received += len(block)
+        while first < output_count:
+            end = min(first + OUTPUT_SAMPLES_PER_STEP, output_count)
+            indices = np.arange(first, end)
+            centers = np.floor(indices * down / up).astype(np.int64)
+            needed = min(int(centers[-1]) + radius + 1, total)
+            if received < needed:
+                break
+            samples = np.concatenate(pending)
+            source = centers[:, None] + offsets
+            weights = phase_weights[indices % up].copy()
+            valid = (source >= 0) & (source < total)
+            values = samples[np.clip(source, 0, max(0, total - 1)) - base]
+            weights *= valid
+            totals = weights.sum(axis=1)
+            output[first:end] = (
+                (weights * values).sum(axis=1)
+                / np.where(np.abs(totals) > MINIMUM_KERNEL_WEIGHT_TOTAL, totals, 1)
+            ).astype(np.float32)
+            first = end
+            keep = max(0, math.floor(end * down / up) - radius)
+            pending = [samples[keep - base :]]
+            base = keep
+    return output
 
 
 def prepare_analysis_audio(
     info: PCMFormat, blocks: Iterable[bytes]
 ) -> NDArray[np.float32]:
-    decoded = [
+    decoded: Iterator[NDArray[np.float64]] = (
         _decode(block, info.representation).reshape(-1, info.channels).mean(axis=1)
         for block in checked_blocks(info, blocks)
-    ]
-    mono = np.concatenate(decoded) if decoded else np.empty(0, dtype=np.float64)
-    return _resample(mono, info.rate)
+    )
+    return _resample_blocks(decoded, info.rate, info.frames)
