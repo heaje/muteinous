@@ -3,11 +3,10 @@
 from __future__ import annotations
 
 import json
-import os
-import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
+from muteinous.infrastructure.persistence.atomic_write import write_text_atomically
 from muteinous.infrastructure.platform.hardware import HardwareInfo, detect_hardware
 
 SETTINGS_FILENAME = "performance-settings.json"
@@ -224,23 +223,13 @@ def _write(path: Path, settings: PerformanceSettings) -> None:
         },
     }
     path.parent.mkdir(parents=True, exist_ok=True)
-    temporary: str | None = None
-    try:
-        with tempfile.NamedTemporaryFile(
-            "w", encoding="utf-8", dir=path.parent, delete=False
-        ) as stream:
-            temporary = stream.name
-            json.dump(data, stream, sort_keys=True)
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.replace(temporary, path)
-    except OSError as exc:
-        raise PerformanceSettingsError(
+    write_text_atomically(
+        path,
+        json.dumps(data, sort_keys=True),
+        write_error=lambda exc: PerformanceSettingsError(
             f"Cannot write performance settings: {exc}"
-        ) from exc
-    finally:
-        if temporary is not None and os.path.exists(temporary):
-            os.unlink(temporary)
+        ),
+    )
 
 
 def load_or_detect(

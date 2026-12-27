@@ -10,14 +10,13 @@ import shutil
 import sys
 import tempfile
 import threading
-import urllib.parse
-import urllib.request
 import zipfile
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import IO, BinaryIO, cast
 
+from muteinous.infrastructure.downloads import BoundedOutput, fetch_https, hash_file
 from muteinous.infrastructure.storage._filesystem import (
     StorageError,
     checked_stat,
@@ -118,21 +117,16 @@ def _platform_supported() -> bool:
 def _default_fetch(
     url: str, output: BinaryIO, cancelled: Cancelled, progress: Progress | None
 ) -> None:
-    request = urllib.request.Request(url, headers={"User-Agent": "muteinous"})
-    with urllib.request.urlopen(request, timeout=60) as response:
-        if urllib.parse.urlsplit(response.geturl()).scheme.lower() != "https":
-            raise ToolUnavailable("vgmstream download redirected to a non-HTTPS URL")
-        received = 0
-        while True:
-            if cancelled():
-                raise ToolCancelled("vgmstream download cancelled")
-            chunk = response.read(1024 * 1024)
-            if not chunk:
-                return
-            received += len(chunk)
-            output.write(chunk)
-            if progress is not None:
-                progress(received, 0)
+    fetch_https(
+        url,
+        output,
+        cancelled,
+        None if progress is None else lambda received, _headers: progress(received, 0),
+        cancelled_error=lambda: ToolCancelled("vgmstream download cancelled"),
+        non_https_error=lambda: ToolUnavailable(
+            "vgmstream download redirected to a non-HTTPS URL"
+        ),
+    )
 
 
 class VgmstreamStore:
@@ -212,7 +206,16 @@ class VgmstreamStore:
                         )
                         self._fetch(
                             self.artifact.url,
-                            cast(BinaryIO, _BoundedOutput(output, self.artifact.size)),
+                            cast(
+                                BinaryIO,
+                                BoundedOutput(
+                                    output,
+                                    self.artifact.size,
+                                    lambda: ToolUnavailable(
+                                        "vgmstream download exceeded its pinned size"
+                                    ),
+                                ),
+                            ),
                             cancelled,
                             report_progress,
                         )
@@ -296,17 +299,8 @@ class VgmstreamStore:
     @staticmethod
     def _verify_archive(path: Path, artifact: ToolArtifact) -> None:
         info = checked_stat(path, directory=False)
-        hasher = hashlib.sha256()
-        size = 0
-        with path.open("rb") as stream:
-            while chunk := stream.read(1024 * 1024):
-                size += len(chunk)
-                hasher.update(chunk)
-        if (
-            size != artifact.size
-            or info.st_size != size
-            or hasher.hexdigest() != artifact.sha256
-        ):
+        size, digest = hash_file(path)
+        if size != artifact.size or info.st_size != size or digest != artifact.sha256:
             raise ToolUnavailable("vgmstream archive failed pinned verification")
 
     @staticmethod
@@ -339,17 +333,3 @@ class VgmstreamStore:
             raise ToolUnavailable(
                 "Wwise, FMOD/FSB, ISACT and SEAD decoding is available on Windows x64 only"
             )
-
-
-class _BoundedOutput:
-    def __init__(self, output: BinaryIO, limit: int) -> None:
-        self._output = output
-        self._limit = limit
-        self._written = 0
-
-    def write(self, data: bytes) -> int:
-        if self._written + len(data) > self._limit:
-            raise ToolUnavailable("vgmstream download exceeded its pinned size")
-        written = self._output.write(data)
-        self._written += written
-        return written
