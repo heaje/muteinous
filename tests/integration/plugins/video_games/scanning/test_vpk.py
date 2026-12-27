@@ -44,6 +44,7 @@ from tests.integration.plugins.video_games.scanning.test_speech import (
     _pipeline,
 )
 from tests.support.audio_banks import fsb5
+from tests.support.unity import audio_clip, serialized_file, unity_bundle
 from tests.support.vpk import build_vpk
 from tests.support.wwise import build_wem, stand_in_provider
 from tests.support.wwise_banks import build_bank
@@ -616,18 +617,78 @@ def test_vpk_refuses_entry_identity_conflict_with_embedded_bank(
     assert scan.failures[conflict].kind == ScanFailureKind.UNSUPPORTED
 
 
-def test_vpk_refuses_unity_bundles_by_content_and_suffix(tmp_path: Path) -> None:
+@pytest.mark.parametrize("compression", [0, 2, 1])
+def test_vpk_reads_extensionless_unity_bundle_scan_and_speech(
+    tmp_path: Path, compression: int
+) -> None:
     root = tmp_path / "install"
     root.mkdir()
+    bank = fsb5()
+    bundle = unity_bundle(
+        [
+            (
+                "assets/main.assets",
+                serialized_file([(71, audio_clip("voice.resource", len(bank)))]),
+                4,
+            ),
+            ("voice.resource", bank, 0),
+        ],
+        block_size=29,
+        flags=0x200,
+        compression=compression,
+    )
     archive, _ = build_vpk(
         "unused",
         b"",
-        entries=(
-            ("named.unity3d", b"UnityFS\0bundle", 0, False),
-            ("extensionless", b"UnityFS\0bundle", 0, False),
-        ),
+        entries=(("extensionless", bundle, 0, False),),
     )
-    (root / "unity.vpk").write_bytes(archive)
+    (root / "unity_dir.vpk").write_bytes(archive)
+    namespace = ProvisionalNamespace("video-games", "known-originals")
+    formats = audio_formats(stand_in_provider())
+    pipeline = _pipeline(FakeRecognizer(), FakeAligner())
+    with make_queue() as queue:
+        job = submit_scan(
+            queue,
+            namespace=namespace,
+            root=root,
+            check_original=originals,
+            formats=formats,
+        )
+        assert queue.drain(10)
+        scan = queue.snapshot(job).result
+        assert isinstance(scan, ScanResult)
+        segment_ids = {
+            "vpk:unity_dir.vpk::extensionless::assets/main.assets/71/1",
+            "vpk:unity_dir.vpk::extensionless::assets/main.assets/71/2",
+        }
+        assert {segment.id for segment in scan.segments} == segment_ids
+        speech_job = submit_speech_analysis(
+            queue,
+            namespace=namespace,
+            scan=scan,
+            root=root,
+            check_original=originals,
+            plan=SpeechPlan(engine="parakeet", models=(), signature=pipeline.signature),
+            performance=PerformanceSettings(RecommendedSettings(1, 2, 1)),
+            logical_cpu_count=4,
+            max_in_flight_seconds=120,
+            pipeline_factory=lambda _plan: pipeline,
+            formats=formats,
+        )
+        assert queue.drain(10)
+        speech = queue.snapshot(speech_job).result
+    assert isinstance(speech, SpeechScanResult)
+    assert all(
+        speech.assessments[segment_id].kind == SpeechAssessmentKind.SPEECH_RECOGNIZED
+        for segment_id in segment_ids
+    )
+
+
+def test_corrupt_extensionless_vpk_bundle_reports_its_entry(tmp_path: Path) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    archive, _ = build_vpk("extensionless", b"UnityFS\0corrupt")
+    (root / "broken_dir.vpk").write_bytes(archive)
     with make_queue() as queue:
         job = submit_scan(
             queue,
@@ -639,10 +700,8 @@ def test_vpk_refuses_unity_bundles_by_content_and_suffix(tmp_path: Path) -> None
         assert queue.drain(10)
         scan = queue.snapshot(job).result
     assert isinstance(scan, ScanResult)
-    assert not scan.segments
-    for name in ("named.unity3d", "extensionless"):
-        failure = scan.failures[SourceAssetId(f"unity.vpk::{name}")]
-        assert failure.kind == ScanFailureKind.UNSUPPORTED
+    failure = scan.failures[SourceAssetId("broken_dir.vpk::extensionless")]
+    assert failure.kind == ScanFailureKind.MALFORMED
 
 
 def test_vpk_bank_listing_propagates_unstable_copy(
