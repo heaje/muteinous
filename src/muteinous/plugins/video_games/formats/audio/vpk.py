@@ -16,6 +16,8 @@ from muteinous.plugins.video_games.formats.audio.archive_claims import (
     suffix,
 )
 from muteinous.plugins.video_games.formats.audio.base import (
+    MAX_ARCHIVE_AUDIO_BYTES,
+    MAX_SOUND_BYTES,
     AudioFormat,
     AudioReader,
     CopyEntry,
@@ -36,6 +38,8 @@ from muteinous.plugins.video_games.formats.audio.embedded import (
 from muteinous.plugins.video_games.formats.audio.staged import MAX_BANK_BYTES
 from muteinous.plugins.video_games.formats.containers.vpk import (
     CHUNK_SIZE,
+    EMBEDDED_ARCHIVE_INDEX,
+    SIGNATURE_BYTES,
     VPKDirectory,
     VPKEntry,
     read_directory,
@@ -47,8 +51,8 @@ from muteinous.plugins.video_games.formats.errors import (
     UnsupportedFormat,
 )
 
-MAX_VPK_SOUND_BYTES = 512 * 1024 * 1024
-MAX_VPK_AUDIO_BYTES = 32 * 1024 * 1024 * 1024
+DIRECTORY_FILE_SUFFIX = "_dir.vpk"
+VOLUME_NUMBER_WIDTH = 3
 
 
 def _copy_crc_checked(
@@ -126,10 +130,14 @@ class VPKSound(Sound):
 
 
 def _volume_name(filename: str, index: int) -> str:
-    stem = filename[:-8] if filename.casefold().endswith("_dir.vpk") else None
+    stem = (
+        filename[: -len(DIRECTORY_FILE_SUFFIX)]
+        if filename.casefold().endswith(DIRECTORY_FILE_SUFFIX)
+        else None
+    )
     if stem is None:
         raise MalformedFormat("VPK container name cannot have numbered volumes")
-    return f"{stem}_{index:03d}.vpk"
+    return f"{stem}_{index:0{VOLUME_NUMBER_WIDTH}d}.vpk"
 
 
 def _volume_owner(filename: str) -> str | None:
@@ -138,8 +146,8 @@ def _volume_owner(filename: str) -> str | None:
     if stem.casefold().endswith(".vpk"):
         marker = stem[:-4].rfind("_")
         suffix_text = stem[marker + 1 : -4] if marker >= 0 else ""
-        if len(suffix_text) >= 3 and suffix_text.isdecimal():
-            return f"{stem[:marker]}_dir.vpk"
+        if len(suffix_text) >= VOLUME_NUMBER_WIDTH and suffix_text.isdecimal():
+            return f"{stem[:marker]}{DIRECTORY_FILE_SUFFIX}"
     return None
 
 
@@ -150,7 +158,7 @@ def _entry_extents(
     if entry.preload:
         result.append(Extent(None, entry.preload_offset, len(entry.preload)))
     if entry.data_size:
-        if entry.archive_index == 0x7FFF:
+        if entry.archive_index == EMBEDDED_ARCHIVE_INDEX:
             offset = directory.header_size + directory.tree_size + entry.offset
             boundary = (
                 directory.header_size
@@ -276,7 +284,7 @@ def vpk_format(inner: Sequence[AudioFormat]) -> AudioFormat:
                 if read_error is not None:
                     error(entry.name, read_error, identified=True)
                     return
-            if sound_size > (bank_limit if is_bank else MAX_VPK_SOUND_BYTES):
+            if sound_size > (bank_limit if is_bank else MAX_SOUND_BYTES):
                 error(
                     entry.name,
                     UnsupportedFormat(
@@ -288,7 +296,7 @@ def vpk_format(inner: Sequence[AudioFormat]) -> AudioFormat:
                 )
                 return
             total += sound_size
-            if total > MAX_VPK_AUDIO_BYTES:
+            if total > MAX_ARCHIVE_AUDIO_BYTES:
                 error(
                     entry.name,
                     UnsupportedFormat("VPK audio exceeds the 32 GiB limit"),
@@ -350,7 +358,11 @@ def vpk_format(inner: Sequence[AudioFormat]) -> AudioFormat:
 
         grouped: dict[int | None, list[VPKEntry]] = {}
         for entry in directory.entries:
-            volume_id = entry.archive_index if entry.archive_index != 0x7FFF else None
+            volume_id = (
+                entry.archive_index
+                if entry.archive_index != EMBEDDED_ARCHIVE_INDEX
+                else None
+            )
             grouped.setdefault(volume_id, []).append(entry)
         for volume_id, entries in grouped.items():
             if cancelled is not None and cancelled():
@@ -471,7 +483,7 @@ def vpk_format(inner: Sequence[AudioFormat]) -> AudioFormat:
         "vpk",
         frozenset({".vpk"}),
         4,
-        lambda head: head.startswith(b"\x34\x12\xaa\x55"),
+        lambda head: head.startswith(SIGNATURE_BYTES),
         unsupported_open,
         sounds=listing,
         open_sound=open_sound,

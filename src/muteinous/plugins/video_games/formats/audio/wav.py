@@ -10,11 +10,25 @@ import av
 
 from muteinous.core.audio.pcm import (
     BLOCK_FRAMES,
+    WAVE_SPEAKER_MASK,
     PCMFormat,
     Representation,
     checked_blocks,
 )
 from muteinous.plugins.video_games.formats.audio.base import AudioFormat, AudioReader
+from muteinous.plugins.video_games.formats.audio.wav_compressed import (
+    ATRAC9_FMT_SIZE,
+    ATRAC9_GUID,
+    EXTENSIBLE_TAG,
+    FMT_CHUNK_MAX_SIZE,
+    IMA_ADPCM_FMT_SIZE,
+    IMA_ADPCM_TAG,
+    MP3_FMT_SIZE,
+    MP3_TAG,
+    MS_ADPCM_FMT_MIN_SIZE,
+    MS_ADPCM_TAG,
+    WAVCompressedReader,
+)
 from muteinous.plugins.video_games.formats.errors import (
     MalformedFormat,
     ReadCancelled,
@@ -149,12 +163,16 @@ class WAVReader:
                 body = self._copy.read(length)
                 if len(body) != length:
                     return mask, extensible, empty_data
-                if len(body) >= 40 and struct.unpack_from("<H", body)[0] == 0xFFFE:
+                if (
+                    len(body) >= 40
+                    and struct.unpack_from("<H", body)[0] == EXTENSIBLE_TAG
+                ):
                     found_mask = struct.unpack_from("<I", body, 20)[0]
                     channels = struct.unpack_from("<H", body, 2)[0]
                     mask = (
                         found_mask
-                        if found_mask.bit_count() == channels and found_mask <= 0x3FFFF
+                        if found_mask.bit_count() == channels
+                        and found_mask <= WAVE_SPEAKER_MASK
                         else 0
                     )
                     extensible = True
@@ -276,26 +294,22 @@ def _open_wav(
             if position + 8 + chunk_size > size:
                 break
             if header[:4] == b"fmt ":
-                if not 16 <= chunk_size <= 4096:
+                if not 16 <= chunk_size <= FMT_CHUNK_MAX_SIZE:
                     break
                 body = stream.read(chunk_size)
                 if len(body) != chunk_size:
                     break
                 tag = struct.unpack_from("<H", body)[0]
                 standard = (
-                    (tag == 2 and chunk_size >= 50)
-                    or (tag == 0x11 and chunk_size == 20)
-                    or (tag == 0x55 and chunk_size == 30)
+                    (tag == MS_ADPCM_TAG and chunk_size >= MS_ADPCM_FMT_MIN_SIZE)
+                    or (tag == IMA_ADPCM_TAG and chunk_size == IMA_ADPCM_FMT_SIZE)
+                    or (tag == MP3_TAG and chunk_size == MP3_FMT_SIZE)
                 ) or (
-                    tag == 0xFFFE
-                    and chunk_size == 52
-                    and body[24:40] == bytes.fromhex("d242e147ba368d4d88fc61654f8c836c")
+                    tag == EXTENSIBLE_TAG
+                    and chunk_size == ATRAC9_FMT_SIZE
+                    and body[24:40] == ATRAC9_GUID
                 )
                 if standard:
-                    from muteinous.plugins.video_games.formats.audio.wav_compressed import (
-                        WAVCompressedReader,
-                    )
-
                     stream.seek(0)
                     return WAVCompressedReader(
                         stream, size, observe=observe, cancelled=cancelled

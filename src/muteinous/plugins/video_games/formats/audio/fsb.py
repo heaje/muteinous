@@ -15,7 +15,11 @@ from muteinous.plugins.video_games.formats.audio.base import (
     SoundProblem,
     StageBank,
 )
-from muteinous.plugins.video_games.formats.audio.staged import StagedVgmstreamBank
+from muteinous.plugins.video_games.formats.audio.staged import (
+    MAX_BANK_BYTES,
+    MAX_BANK_SOUNDS,
+    StagedVgmstreamBank,
+)
 from muteinous.plugins.video_games.formats.errors import (
     MalformedFormat,
     ReadCancelled,
@@ -93,11 +97,11 @@ def fsb_size(
                     raise UnsupportedFormat(
                         "encrypted FSB sample data is not supported"
                     )
-    if count > 200_000:
+    if count > MAX_BANK_SOUNDS:
         raise UnsupportedFormat("FSB sample count exceeds supported limit")
     if total > end - offset:
         raise MalformedFormat("truncated FSB bank")
-    if total > 2 * 1024**3:
+    if total > MAX_BANK_BYTES:
         raise UnsupportedFormat("bank exceeds the 2 GiB limit")
     return total, count
 

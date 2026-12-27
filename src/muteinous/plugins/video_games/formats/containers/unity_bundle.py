@@ -13,6 +13,7 @@ from typing import BinaryIO, cast
 import lz4.block  # type: ignore[import-untyped]
 
 from muteinous.plugins.video_games.formats.containers.unity_lzma import (
+    LZMA_BLOCK_MODE,
     UnityLzmaStore,
     decompress_info,
 )
@@ -26,6 +27,17 @@ _MAX_INFO = 64 * 1024 * 1024
 _MAX_BLOCK = 16 * 1024 * 1024
 _MAX_BLOCKS = 1_000_000
 _MAX_LZMA_TOTAL = 4 * 1024 * 1024 * 1024
+COMPRESSION_MASK = 0x3F
+STORED_COMPRESSION_MODE = 0
+SUPPORTED_FORMAT_VERSIONS = (6, 7, 8)
+KNOWN_ARCHIVE_FLAGS_MASK = 0x2FF
+BLOCK_INFO_AT_END_FLAG = 0x80
+PADDING_OR_VENDOR_ENCRYPTION_FLAG = 0x200
+KNOWN_BLOCK_FLAGS_MASK = 0x7F
+MAX_CSTRING_BYTES = 4096
+MAX_NODE_NAME_LENGTH = 1024
+MAX_NODE_COUNT = 100_000
+LZ4_COMPRESSION_MODES = (2, 3)
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,7 +70,7 @@ class _Reader:
     def uint(self, fmt: str = "I") -> int:
         return int(struct.unpack(self.endian + fmt, self.take(struct.calcsize(fmt)))[0])
 
-    def cstring(self, maximum: int = 4096) -> str:
+    def cstring(self, maximum: int = MAX_CSTRING_BYTES) -> str:
         end = self.data.find(
             b"\0", self.pos, min(len(self.data), self.pos + maximum + 1)
         )
@@ -143,12 +155,12 @@ class UnityBlockView:
             _, compressed, unpacked, mode = self.blocks[index]
             local = absolute_position - block_start
             amount = min(wanted, unpacked - local)
-            if mode == 0:
+            if mode == STORED_COMPRESSION_MODE:
                 self.source.seek(self.blocks[index][0] + local)
                 part = self.source.read(amount)
                 if len(part) != amount:
                     raise MalformedFormat("truncated Unity data block")
-            elif mode == 1:
+            elif mode == LZMA_BLOCK_MODE:
                 if self.lzma_store is None:
                     raise MalformedFormat("Unity LZMA store is unavailable")
                 part = self.lzma_store.read(index, local, amount, self.source)
@@ -179,7 +191,7 @@ class UnityBundle:
                 header_bytes.extend(block)
                 return block
 
-            def read_header_string(maximum: int = 4096) -> None:
+            def read_header_string(maximum: int = MAX_CSTRING_BYTES) -> None:
                 for _ in range(maximum + 1):
                     if read_header(1) == b"\0":
                         return
@@ -197,7 +209,7 @@ class UnityBundle:
             if signature != "UnityFS":
                 raise UnsupportedFormat("Unity bundle signature is not UnityFS")
             version = header.uint()
-            if version not in (6, 7, 8):
+            if version not in SUPPORTED_FORMAT_VERSIONS:
                 raise UnsupportedFormat("unsupported UnityFS version")
             header.cstring()
             revision = header.cstring()
@@ -209,10 +221,14 @@ class UnityBundle:
             )
             if total != size or info_compressed > _MAX_INFO or info_size > _MAX_INFO:
                 raise MalformedFormat("invalid UnityFS sizes")
-            compression = flags & 0x3F
-            if compression not in (0, 1, 2, 3):
+            compression = flags & COMPRESSION_MASK
+            if compression not in (
+                STORED_COMPRESSION_MODE,
+                LZMA_BLOCK_MODE,
+                *LZ4_COMPRESSION_MODES,
+            ):
                 raise UnsupportedFormat("unsupported UnityFS compression")
-            if flags & ~0x2FF:
+            if flags & ~KNOWN_ARCHIVE_FLAGS_MASK:
                 raise UnsupportedFormat("encrypted or unknown UnityFS flags")
             align = version >= 7 or (
                 version == 6
@@ -229,17 +245,21 @@ class UnityBundle:
                 or (major == 2022 and (minor, patch) >= (1, 1))
                 or major >= 2023
             )
-            if flags & 0x200 and not supported_200:
+            if flags & PADDING_OR_VENDOR_ENCRYPTION_FLAG and not supported_200:
                 raise UnsupportedFormat(
                     "legacy UnityFS 0x200 vendor encryption is unsupported"
                 )
-            if flags & 0x80:
+            if flags & BLOCK_INFO_AT_END_FLAG:
                 info_offset = size - info_compressed
-                data_start = (aligned_end + 15) & ~15 if flags & 0x200 else aligned_end
+                data_start = (
+                    (aligned_end + 15) & ~15
+                    if flags & PADDING_OR_VENDOR_ENCRYPTION_FLAG
+                    else aligned_end
+                )
             else:
                 info_offset = aligned_end
                 data_start = aligned_end + info_compressed
-                if flags & 0x200:
+                if flags & PADDING_OR_VENDOR_ENCRYPTION_FLAG:
                     data_start = (data_start + 15) & ~15
             source.seek(info_offset)
             encoded = source.read(info_compressed)
@@ -248,10 +268,10 @@ class UnityBundle:
             try:
                 info = (
                     encoded
-                    if compression == 0
+                    if compression == STORED_COMPRESSION_MODE
                     else (
                         decompress_info(encoded, info_size)
-                        if compression == 1
+                        if compression == LZMA_BLOCK_MODE
                         else lz4.block.decompress(encoded, uncompressed_size=info_size)
                     )
                 )
@@ -277,12 +297,20 @@ class UnityBundle:
                     reader.uint(),
                     reader.uint("H"),
                 )
-                mode = block_flags & 0x3F
-                if mode not in (0, 1, 2, 3) or block_flags & ~0x7F:
+                mode = block_flags & COMPRESSION_MASK
+                if (
+                    mode
+                    not in (
+                        STORED_COMPRESSION_MODE,
+                        LZMA_BLOCK_MODE,
+                        *LZ4_COMPRESSION_MODES,
+                    )
+                    or block_flags & ~KNOWN_BLOCK_FLAGS_MASK
+                ):
                     raise UnsupportedFormat("unsupported UnityFS block flags")
-                if mode == 0 and compressed != unpacked:
+                if mode == STORED_COMPRESSION_MODE and compressed != unpacked:
                     raise MalformedFormat("invalid uncompressed UnityFS block")
-                if mode in (2, 3) and (
+                if mode in LZ4_COMPRESSION_MODES and (
                     unpacked > _MAX_BLOCK or compressed > _MAX_BLOCK * 2
                 ):
                     raise UnsupportedFormat("UnityFS compressed block exceeds limit")
@@ -293,7 +321,7 @@ class UnityBundle:
                 compressed_total += compressed
                 uncompressed_total += unpacked
             node_count = reader.uint()
-            if node_count > 100_000:
+            if node_count > MAX_NODE_COUNT:
                 raise UnsupportedFormat("too many UnityFS nodes")
             nodes: list[tuple[int, int, int, str]] = []
             names: set[str] = set()
@@ -304,10 +332,10 @@ class UnityBundle:
                     reader.uint("q"),
                     reader.uint(),
                 )
-                name = reader.cstring(4096)
+                name = reader.cstring(MAX_CSTRING_BYTES)
                 if (
                     not name
-                    or len(name) > 1024
+                    or len(name) > MAX_NODE_NAME_LENGTH
                     or name in names
                     or "::" in name
                     or any(
@@ -324,8 +352,11 @@ class UnityBundle:
                     raise MalformedFormat("UnityFS node exceeds stream")
                 names.add(name)
                 nodes.append((offset, node_size, node_flags, name))
-            data_limit = info_offset if flags & 0x80 else size
-            if sum(block[2] for block in blocks if block[3] == 1) > _MAX_LZMA_TOTAL:
+            data_limit = info_offset if flags & BLOCK_INFO_AT_END_FLAG else size
+            if (
+                sum(block[2] for block in blocks if block[3] == LZMA_BLOCK_MODE)
+                > _MAX_LZMA_TOTAL
+            ):
                 raise UnsupportedFormat("Unity LZMA data exceeds bundle limit")
             if reader.pos != len(info) or data_start + compressed_total > data_limit:
                 raise MalformedFormat("invalid UnityFS block table")
@@ -337,7 +368,7 @@ class UnityBundle:
                 tuple(nodes),
                 uncompressed_total,
                 UnityLzmaStore(block_tuple, cancelled)
-                if any(block[3] == 1 for block in block_tuple)
+                if any(block[3] == LZMA_BLOCK_MODE for block in block_tuple)
                 else None,
             )
         except (struct.error, OverflowError, ValueError) as error:

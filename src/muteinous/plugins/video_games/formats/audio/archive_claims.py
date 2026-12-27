@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from pathlib import PurePosixPath
 
 from muteinous.plugins.video_games.formats.audio.base import AudioFormat
+from muteinous.plugins.video_games.formats.containers.vpk import SIGNATURE_BYTES
 
 
 def suffix(name: str) -> str:
@@ -23,5 +24,5 @@ def claim(inner: Sequence[AudioFormat], name: str, head: bytes) -> AudioFormat |
 def nested_archive(name: str, head: bytes) -> bool:
     ext = suffix(name)
     return ext in {".zip", ".vpk"} or head.startswith(
-        (b"PK\x03\x04", b"PK\x05\x06", b"\x34\x12\xaa\x55")
+        (b"PK\x03\x04", b"PK\x05\x06", SIGNATURE_BYTES)
     )

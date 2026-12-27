@@ -10,6 +10,9 @@ from typing import BinaryIO, Protocol
 
 from muteinous.core.audio.pcm import PCMFormat
 
+MAX_SOUND_BYTES = 512 * 1024 * 1024
+MAX_ARCHIVE_AUDIO_BYTES = 32 * 1024 * 1024 * 1024
+
 
 class AudioReader(Protocol):
     """A bounded reader whose blocks validate its complete native stream."""

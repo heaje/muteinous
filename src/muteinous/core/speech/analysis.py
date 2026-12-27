@@ -3,13 +3,13 @@
 from dataclasses import dataclass
 from enum import StrEnum
 
-from muteinous.core.audio.resample import PREPARATION_IDENTITY
+from muteinous.core.audio.resample import ANALYSIS_RATE, PREPARATION_IDENTITY
 from muteinous.core.filtering.language import LanguageVerdict
 from muteinous.models.segment import SegmentKey
 from muteinous.models.speech import SpeechAnalysisResult, WordTiming
 
 from .limits import LIMITS_IDENTITY, bound_recognition
-from .pieces import MAXIMUM_CLIP_SECONDS, SAMPLE_RATE, piece_seconds, split_pieces
+from .pieces import MAXIMUM_CLIP_SECONDS, piece_seconds, split_pieces
 from .signature import AnalysisSignature, analysis_signature
 from .stages import (
     Aligner,
@@ -107,7 +107,7 @@ def analyze_clip(
     if not pipeline.gate.has_speech(samples):
         return SpeechAssessment(SpeechAssessmentKind.GATE_SKIPPED), None
 
-    max_piece_samples = int(piece_seconds(pipeline.max_clip_seconds) * SAMPLE_RATE)
+    max_piece_samples = int(piece_seconds(pipeline.max_clip_seconds) * ANALYSIS_RATE)
     pieces = (
         ((0, samples),)
         if len(samples) <= max_piece_samples
@@ -126,7 +126,7 @@ def analyze_clip(
         duration = (
             decoded_duration
             if len(samples) <= max_piece_samples
-            else len(piece) / SAMPLE_RATE
+            else len(piece) / ANALYSIS_RATE
         )
         bounded, piece_bounded = bound_recognition(recognition, duration)
         was_bounded = was_bounded or piece_bounded
@@ -154,8 +154,8 @@ def analyze_clip(
         all_words.extend(
             WordTiming(
                 word.text,
-                None if word.start is None else word.start + offset / SAMPLE_RATE,
-                None if word.end is None else word.end + offset / SAMPLE_RATE,
+                None if word.start is None else word.start + offset / ANALYSIS_RATE,
+                None if word.end is None else word.end + offset / ANALYSIS_RATE,
                 word.alignment_score,
             )
             for word in aligned

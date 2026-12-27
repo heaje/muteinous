@@ -16,6 +16,10 @@ WORKER_MEMORY_BYTES = 2 * GIB
 # Retain a 120-second minimum even though clips may now be analyzed in pieces.
 MIN_AUDIO_IN_FLIGHT_SECONDS = 120
 AUDIO_SECONDS_PER_GIB = 15
+WORKER_RAM_SHARE_NUMERATOR = 7
+WORKER_RAM_SHARE_DENOMINATOR = 10
+LOGICAL_CPUS_PER_CORE_ESTIMATE = 2
+DEFAULT_THREADS_PER_WORKER = 1
 
 
 class PerformanceSettingsError(ValueError):
@@ -62,7 +66,15 @@ def audio_in_flight_limit_seconds(physical_memory_bytes: int | None) -> int:
 
 def recommend_settings(hardware: HardwareInfo) -> RecommendedSettings:
     cap = (
-        max(1, (7 * hardware.physical_memory_bytes // 10) // WORKER_MEMORY_BYTES)
+        max(
+            1,
+            (
+                WORKER_RAM_SHARE_NUMERATOR
+                * hardware.physical_memory_bytes
+                // WORKER_RAM_SHARE_DENOMINATOR
+            )
+            // WORKER_MEMORY_BYTES,
+        )
         if hardware.physical_memory_bytes is not None
         else 1
     )
@@ -74,7 +86,7 @@ def recommend_settings(hardware: HardwareInfo) -> RecommendedSettings:
     if hardware.physical_cpu_count is not None:
         cores = hardware.physical_cpu_count
     elif hardware.logical_cpu_count is not None:
-        cores = max(1, hardware.logical_cpu_count // 2)
+        cores = max(1, hardware.logical_cpu_count // LOGICAL_CPUS_PER_CORE_ESTIMATE)
         reasons.append(
             "Physical CPU cores could not be detected; estimating from logical CPUs."
         )
@@ -91,7 +103,9 @@ def recommend_settings(hardware: HardwareInfo) -> RecommendedSettings:
             else cores,
         ),
     )
-    return RecommendedSettings(workers, 1, cap, " ".join(reasons) or None)
+    return RecommendedSettings(
+        workers, DEFAULT_THREADS_PER_WORKER, cap, " ".join(reasons) or None
+    )
 
 
 def resolve_workers(

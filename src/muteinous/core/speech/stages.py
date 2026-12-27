@@ -11,7 +11,6 @@ from numpy.typing import NDArray
 
 from muteinous.models.speech import WordTiming
 
-ANALYSIS_RATE = 16000
 Samples: TypeAlias = NDArray[np.float32]
 Cancelled: TypeAlias = Callable[[], bool]
 Identity: TypeAlias = Mapping[str, Any]

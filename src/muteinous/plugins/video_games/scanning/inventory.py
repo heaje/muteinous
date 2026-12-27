@@ -102,7 +102,10 @@ def enumerate_candidates[K: CandidateKind](
                         last_report = now
                     try:
                         info = entry.stat(follow_symlinks=False)
-                        if getattr(info, "st_file_attributes", 0) & 0x400:
+                        if (
+                            getattr(info, "st_file_attributes", 0)
+                            & stat.FILE_ATTRIBUTE_REPARSE_POINT
+                        ):
                             raise OSError("Reparse point is outside scan boundary")
                         if stat.S_ISDIR(info.st_mode):
                             pending.append(relative)

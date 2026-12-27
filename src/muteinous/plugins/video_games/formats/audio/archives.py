@@ -13,6 +13,8 @@ from muteinous.plugins.video_games.formats.audio.archive_claims import claim as 
 from muteinous.plugins.video_games.formats.audio.archive_claims import nested_archive
 from muteinous.plugins.video_games.formats.audio.archive_claims import suffix as _suffix
 from muteinous.plugins.video_games.formats.audio.base import (
+    MAX_ARCHIVE_AUDIO_BYTES,
+    MAX_SOUND_BYTES,
     AudioFormat,
     AudioReader,
     Sound,
@@ -29,6 +31,7 @@ from muteinous.plugins.video_games.formats.audio.embedded import (
     reject_identity_conflicts,
 )
 from muteinous.plugins.video_games.formats.audio.staged import MAX_BANK_BYTES
+from muteinous.plugins.video_games.formats.containers.vpk import SIGNATURE_BYTES
 from muteinous.plugins.video_games.formats.containers.zip_archive import (
     CHUNK_SIZE,
     ZipEntry,
@@ -40,9 +43,6 @@ from muteinous.plugins.video_games.formats.errors import (
     ReadCancelled,
     UnsupportedFormat,
 )
-
-MAX_ZIP_SOUND_BYTES = 512 * 1024 * 1024
-MAX_ZIP_AUDIO_BYTES = 32 * 1024 * 1024 * 1024
 
 
 @dataclass(frozen=True, slots=True)
@@ -100,7 +100,7 @@ def zip_format(inner: Sequence[AudioFormat]) -> AudioFormat:
             if nested_archive(entry.name, head):
                 nested_name = (
                     "VPK"
-                    if suffix == ".vpk" or head.startswith(b"\x34\x12\xaa\x55")
+                    if suffix == ".vpk" or head.startswith(SIGNATURE_BYTES)
                     else "ZIP"
                 )
                 problems.append(
@@ -130,7 +130,7 @@ def zip_format(inner: Sequence[AudioFormat]) -> AudioFormat:
                     )
                 )
                 continue
-            if fmt.sounds is None and entry.info.file_size > MAX_ZIP_SOUND_BYTES:
+            if fmt.sounds is None and entry.info.file_size > MAX_SOUND_BYTES:
                 problems.append(
                     SoundProblem(
                         entry.name,
@@ -139,7 +139,7 @@ def zip_format(inner: Sequence[AudioFormat]) -> AudioFormat:
                 )
                 continue
             total += entry.info.file_size
-            if total > MAX_ZIP_AUDIO_BYTES:
+            if total > MAX_ARCHIVE_AUDIO_BYTES:
                 problems.append(
                     SoundProblem(
                         entry.name,

@@ -15,7 +15,10 @@ from muteinous.plugins.video_games.formats.audio.base import (
     SoundListing,
     StageBank,
 )
-from muteinous.plugins.video_games.formats.audio.staged import StagedVgmstreamBank
+from muteinous.plugins.video_games.formats.audio.staged import (
+    MAX_BANK_BYTES,
+    StagedVgmstreamBank,
+)
 from muteinous.plugins.video_games.formats.errors import (
     MalformedFormat,
     ReadCancelled,
@@ -23,6 +26,15 @@ from muteinous.plugins.video_games.formats.errors import (
 )
 
 _ENCRYPTED = "encrypted SEAD audio is not supported"
+HEADER_SIZE = 0x10
+SECTION_ENTRY_SIZE = 0x10
+DEFAULT_FILENAME_SIZE = 0x0F
+TABLE_ALIGNMENT = 16
+MATERIAL_HEADER_SIZE = 0x20
+HCA_CODEC_ID = 7
+HCA_EXTRADATA_HEADER_SIZE = 0x10
+HCA_ENCRYPTION_FLAG_OFFSET = 0x0D
+MINIMUM_HCA_HEADER_LENGTH = 8
 
 
 def _read(stream: BinaryIO, offset: int, count: int, size: int) -> bytes:
@@ -36,7 +48,7 @@ def _read(stream: BinaryIO, offset: int, count: int, size: int) -> bytes:
 
 
 def _check_header(stream: BinaryIO, size: int) -> bytes:
-    if size > 2 * 1024**3:
+    if size > MAX_BANK_BYTES:
         raise UnsupportedFormat("bank exceeds the 2 GiB limit")
     magic = _read(stream, 0, 4, size)
     if magic not in (b"sabf", b"mabf"):
@@ -53,8 +65,10 @@ def _check_header(stream: BinaryIO, size: int) -> bytes:
 
 
 def _section_layout(stream: BinaryIO, size: int, magic: bytes) -> int:
-    filename_size = _read(stream, 9, 1, size)[0] or 0x0F
-    table = (0x10 + filename_size + 1 + 0x0F) & ~0x0F
+    filename_size = _read(stream, 9, 1, size)[0] or DEFAULT_FILENAME_SIZE
+    table = (HEADER_SIZE + filename_size + 1 + TABLE_ALIGNMENT - 1) & ~(
+        TABLE_ALIGNMENT - 1
+    )
     tags = (
         (b"snd ", b"seq ", b"trk ", b"mtrl")
         if magic == b"sabf"
@@ -62,13 +76,13 @@ def _section_layout(stream: BinaryIO, size: int, magic: bytes) -> int:
     )
     material_offset: int | None = None
     for expected in tags:
-        raw = _read(stream, table, 0x10, size)
+        raw = _read(stream, table, SECTION_ENTRY_SIZE, size)
         if raw[:4] != expected:
             raise MalformedFormat("invalid SEAD section table order")
         offset = struct.unpack_from("<I", raw, 8)[0]
         if expected == b"mtrl":
             material_offset = offset
-        table += 0x10
+        table += SECTION_ENTRY_SIZE
     if material_offset is None or material_offset >= size:
         raise MalformedFormat("invalid SEAD material section offset")
     return material_offset
@@ -94,7 +108,7 @@ def _material_offsets(
         )[0]
         if stored < size:
             material = section + stored
-            _read(stream, material, 0x20, size)
+            _read(stream, material, MATERIAL_HEADER_SIZE, size)
             offsets.append(material)
     return offsets
 
@@ -123,20 +137,20 @@ def _check_unencrypted(
             raise MalformedFormat("SEAD subsong index is out of range")
         material = offsets[index - 1]
         codec = _read(stream, material + 5, 1, size)[0]
-        if codec != 7:
+        if codec != HCA_CODEC_ID:
             return
         extra_size = struct.unpack("<I", _read(stream, material + 0x14, 4, size))[0]
-        extra = material + 0x20
+        extra = material + MATERIAL_HEADER_SIZE
         extra_end = extra + extra_size
         if extra_end > size:
             raise MalformedFormat("invalid SEAD material extradata")
-        if extra_size < 0x10:
+        if extra_size < HCA_EXTRADATA_HEADER_SIZE:
             raise MalformedFormat("truncated SEAD HCA extradata")
-        if _read(stream, extra + 0x0D, 1, size)[0]:
+        if _read(stream, extra + HCA_ENCRYPTION_FLAG_OFFSET, 1, size)[0]:
             raise UnsupportedFormat(_ENCRYPTED)
-        hca = extra + 0x10
+        hca = extra + HCA_EXTRADATA_HEADER_SIZE
         header_length = struct.unpack(">H", _read(stream, hca + 6, 2, size))[0]
-        if header_length < 8 or hca + header_length > extra_end:
+        if header_length < MINIMUM_HCA_HEADER_LENGTH or hca + header_length > extra_end:
             raise MalformedFormat("truncated or invalid SEAD HCA header")
         hca_end = hca + header_length
         position = hca + 8

@@ -16,7 +16,7 @@ from typing import Any
 import numpy as np
 import psutil
 
-from muteinous.core.audio.resample import prepare_analysis_audio
+from muteinous.core.audio.resample import ANALYSIS_RATE, prepare_analysis_audio
 from muteinous.core.speech.analysis import (
     SpeechAssessment,
     SpeechAssessmentKind,
@@ -25,7 +25,6 @@ from muteinous.core.speech.analysis import (
 from muteinous.core.speech.limits import bound_recognition
 from muteinous.core.speech.pieces import (
     MAXIMUM_CLIP_SECONDS,
-    SAMPLE_RATE,
     piece_seconds,
 )
 from muteinous.core.speech.stages import ClipAnalysisError
@@ -172,7 +171,7 @@ def analyze_prepared_occurrence(
             None,
             times,
         )
-    max_piece_samples = int(piece_seconds(pipeline.max_clip_seconds) * SAMPLE_RATE)
+    max_piece_samples = int(piece_seconds(pipeline.max_clip_seconds) * ANALYSIS_RATE)
     if len(samples) > max_piece_samples:
         class TimedRecognizer:
             def recognize(self, *args: Any) -> Any:

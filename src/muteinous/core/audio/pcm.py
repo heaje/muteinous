@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from itertools import chain
 from typing import Literal
 
+WAVE_SPEAKER_MASK = 0x3FFFF
 BLOCK_FRAMES = 4096
 Curve = Literal["linear", "cosine", "equal_power"]
 Representation = Literal["u8", "s16", "s24", "s32", "f32", "f64"]
@@ -23,7 +24,7 @@ class PCMFormat:
     def __post_init__(self) -> None:
         if not (0 < self.rate <= 0xFFFFFFFF and 0 < self.channels <= 32):
             raise ValueError("unsupported rate or channel count")
-        if self.frames < 0 or not 0 <= self.channel_mask <= 0x3FFFF:
+        if self.frames < 0 or not 0 <= self.channel_mask <= WAVE_SPEAKER_MASK:
             raise ValueError("invalid frame count or layout")
         if self.channel_mask and self.channel_mask.bit_count() != self.channels:
             raise ValueError("channel mask does not match channel count")
