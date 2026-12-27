@@ -73,20 +73,26 @@ from muteinous.plugins.video_games.formats.audio.containers import (
     VerifiedBlockMismatch,
     VerifiedSlice,
     fingerprint_container,
-    staged_sound_data,
     verified_sound_view,
 )
 from muteinous.plugins.video_games.formats.audio.embedded import (
     EmbeddedEntryCopy,
     EmbeddedSound,
-    inner_sound_data,
-    open_copied_inner_sound,
 )
 from muteinous.plugins.video_games.formats.audio.supported import AUDIO_FORMATS
 from muteinous.plugins.video_games.formats.errors import (
     MalformedFormat,
     ReadCancelled,
     UnsupportedFormat,
+)
+from muteinous.plugins.video_games.scanning.readers import (
+    copy_bank_entry,
+    read_bank_sound,
+    read_file,
+    read_inner_sound,
+    read_listed_sound,
+    stage_bank,
+    stage_inner_bank,
 )
 from muteinous.plugins.video_games.scanning.volumes import (
     open_volume_asset,
@@ -692,15 +698,12 @@ def submit_speech_analysis(
                                 staged = staged_banks.get(key)
                                 if staged is None:
                                     try:
-                                        staged = fmt.stage(
-                                            staged_sound_data(
-                                                fmt,
-                                                stream,
-                                                size,
-                                                sound,
-                                                proof.block_digests,
-                                            ),
-                                            sound.size,
+                                        staged = stage_bank(
+                                            fmt,
+                                            stream,
+                                            size,
+                                            sound,
+                                            proof.block_digests,
                                             cancelled=cancelled,
                                         )
                                     except BaseException as error:
@@ -710,8 +713,10 @@ def submit_speech_analysis(
                                 if isinstance(staged, BaseException):
                                     raise staged.with_traceback(None)
                             reader_context: AbstractContextManager[AudioReader] = (
-                                nullcontext(
-                                    staged.open(int(index_text), cancelled=cancelled)
+                                read_bank_sound(
+                                    staged,
+                                    int(index_text),
+                                    cancelled=cancelled,
                                 )
                             )
                         elif isinstance(sound, EmbeddedSound):
@@ -741,12 +746,11 @@ def submit_speech_analysis(
                                 copied = embedded_copies.get(embedded_key)
                                 if copied is None:
                                     try:
-                                        copied = EmbeddedEntryCopy(
+                                        copied = copy_bank_entry(
                                             fmt.copy_entry,
                                             sound_view,
-                                            sound.entry,
+                                            sound,
                                             cancelled=cancelled,
-                                            release=sound.release,
                                         )
                                     except BaseException as error:
                                         embedded_copies[embedded_key] = error
@@ -770,30 +774,22 @@ def submit_speech_analysis(
                                     embedded_stage = embedded_stages.get(stage_key)
                                     if embedded_stage is None:
                                         try:
-                                            with copied.open() as bank_source:
-                                                embedded_stage = sound.format.stage(
-                                                    inner_sound_data(
-                                                        sound.format,
-                                                        bank_source,
-                                                        sound.inner,
-                                                        copied.size,
-                                                    ),
-                                                    sound.inner.size,
-                                                    cancelled=cancelled,
-                                                )
+                                            embedded_stage = stage_inner_bank(
+                                                copied, sound, cancelled=cancelled
+                                            )
                                         except BaseException as error:
                                             embedded_stages[stage_key] = error
                                             raise
                                         embedded_stages[stage_key] = embedded_stage
                                     if isinstance(embedded_stage, BaseException):
                                         raise embedded_stage.with_traceback(None)
-                                reader_context = nullcontext(
-                                    embedded_stage.open(
-                                        int(inner_index), cancelled=cancelled
-                                    )
+                                reader_context = read_bank_sound(
+                                    embedded_stage,
+                                    int(inner_index),
+                                    cancelled=cancelled,
                                 )
                             else:
-                                reader_context = open_copied_inner_sound(
+                                reader_context = read_inner_sound(
                                     copied, sound, cancelled=cancelled
                                 )
                         else:
@@ -823,19 +819,18 @@ def submit_speech_analysis(
                                         size,
                                     ),
                                 )
-                            reader_context = fmt.read_sound(
-                                sound_view, sound, cancelled=cancelled
+                            reader_context = read_listed_sound(
+                                fmt, sound_view, sound, cancelled=cancelled
                             )
                         media_size = sound.size
                     else:
                         media_size = size
-                        reader_context = nullcontext(
-                            fmt.open(
-                                stream,
-                                size,
-                                observe=hasher.update,
-                                cancelled=cancelled,
-                            )
+                        reader_context = read_file(
+                            fmt,
+                            stream,
+                            size,
+                            observe=hasher.update,
+                            cancelled=cancelled,
                         )
                     with reader_context as reader:
                         if reader.info != pcm:

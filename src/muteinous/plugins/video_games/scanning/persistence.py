@@ -89,6 +89,7 @@ class InstallationPersistence:
         asset_hints: Mapping[SourceAssetId, str] | None = None,
         segment_hints: Mapping[str, str] | None = None,
         portions: Mapping[str, tuple[LanguagePortion, ...]] | None = None,
+        on_read: Callable[[str, SourceAssetId], None] | None = None,
     ) -> str:
         """Refresh inventory explicitly; reuse only content-verified prior data.
 
@@ -107,6 +108,7 @@ class InstallationPersistence:
             asset_hints=asset_hints,
             segment_hints=segment_hints,
             portions=portions,
+            on_read=on_read,
         )
         self._scan = (job, expected)
         self._speech = None

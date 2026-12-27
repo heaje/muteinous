@@ -11,9 +11,10 @@ cleanup removes every inactive staging directory, including leftovers from
 normal publication. Only scenario F kills a child inside ``store.stage()`` and
 checks that child's specific stage token in the cleanup report, demonstrating
 abandoned-stage reclamation and lease release on process death.
-``decoded_count`` counts assets that were opened and ended up in the successful
-scan mappings. Failed assets are re-attempted on every scan; reuse applies only
-to successfully decoded assets whose fingerprints remain unchanged.
+``decoded_count`` counts assets with reader opens that ended up in the successful
+scan mappings and had no asset or contained-sound failures. Failed files and
+containers with failed sounds are re-attempted on every scan. Real mode accepts
+an optional ``--tools-root`` for an already-installed vgmstream decoder.
 Scratch cleanup ignores Windows removal errors so a blocked cleanup cannot mask
 the original verification failure.
 On Windows, a terminated process's byte-range lock may be released after a
@@ -35,8 +36,6 @@ import sys
 import tempfile
 import time
 from collections import Counter
-from contextlib import contextmanager
-from dataclasses import replace
 from pathlib import Path
 from typing import Any, cast
 
@@ -44,7 +43,14 @@ from muteinous.core.scan import ScanResult
 from muteinous.infrastructure.jobs.queue import JobQueue, JobState
 from muteinous.infrastructure.storage._filesystem import StorageError
 from muteinous.infrastructure.storage.bundles import ResultStore
-from muteinous.plugins.video_games.formats.audio.supported import AUDIO_FORMATS
+from muteinous.infrastructure.tools import ToolUnavailable
+from muteinous.infrastructure.tools.vgmstream import managed_decoder
+from muteinous.infrastructure.tools.vgmstream_store import VgmstreamStore
+from muteinous.models.source import SourceAssetId
+from muteinous.plugins.video_games.formats.audio.supported import (
+    AUDIO_FORMATS,
+    audio_formats,
+)
 from muteinous.plugins.video_games.scanning.job import validate_scan_plan
 from muteinous.plugins.video_games.scanning.persistence import InstallationPersistence
 
@@ -85,50 +91,6 @@ def write_wav(path: Path) -> None:
     payload = b"WAVEfmt " + struct.pack("<I", len(fmt)) + fmt
     payload += b"data" + struct.pack("<I", 2) + b"\x01\x02"
     path.write_bytes(b"RIFF" + struct.pack("<I", len(payload)) + payload)
-
-
-def _formats(
-    root: Path, opens: Counter[str], opened_assets: set[str]
-) -> tuple[Any, ...]:
-    def counted(fmt_id: str, opener: Any) -> Any:
-        def open_counted(*args: Any, **kwargs: Any) -> Any:
-            opens[fmt_id] += 1
-            source = getattr(args[0], "source", args[0])
-            opened_assets.add(Path(source.name).resolve().relative_to(root).as_posix())
-            return opener(*args, **kwargs)
-
-        return open_counted
-
-    wrapped = []
-    for fmt in AUDIO_FORMATS:
-        open_sound = fmt.open_sound
-        counted_sound = None
-        if open_sound is not None:
-
-            @contextmanager
-            def open_counted_sound(
-                *args: Any,
-                _fmt_id: str = fmt.id,
-                _opener: Any = open_sound,
-                **kwargs: Any,
-            ) -> Any:
-                opens[_fmt_id] += 1
-                source = getattr(args[0], "source", args[0])
-                opened_assets.add(
-                    Path(source.name).resolve().relative_to(root).as_posix()
-                )
-                with _opener(*args, **kwargs) as reader:
-                    yield reader
-
-            counted_sound = open_counted_sound
-        wrapped.append(
-            replace(
-                fmt,
-                open=counted(fmt.id, fmt.open),
-                open_sound=counted_sound,
-            )
-        )
-    return tuple(wrapped)
 
 
 def _original(_provider: str, _source: str, root: Path) -> str | None:
@@ -189,7 +151,18 @@ def _perform(data: dict[str, Any]) -> dict[str, Any]:
     root, store_path = Path(data["root"]), Path(data["store"])
     opens: Counter[str] = Counter()
     opened_assets: set[str] = set()
-    formats = _formats(root.resolve(), opens, opened_assets)
+    formats = (
+        AUDIO_FORMATS
+        if not data.get("tools_root")
+        else audio_formats(
+            managed_decoder(VgmstreamStore(Path(data["tools_root"])).resolve)
+        )
+    )
+
+    def on_read(fmt_id: str, asset: SourceAssetId) -> None:
+        opens[fmt_id] += 1
+        opened_assets.add(str(asset))
+
     queue = _queue()
     started = time.perf_counter()
     try:
@@ -209,7 +182,7 @@ def _perform(data: dict[str, Any]) -> dict[str, Any]:
             reuse = False
         else:
             reuse = data["phase"] != "A"
-        job = installation.start_scan(reuse=reuse)
+        job = installation.start_scan(reuse=reuse, on_read=on_read)
         if not queue.drain(_SCAN_TIMEOUT_SECONDS):
             raise RuntimeError("Scan job timed out")
         snapshot = queue.snapshot(job)
@@ -226,8 +199,13 @@ def _perform(data: dict[str, Any]) -> dict[str, Any]:
             "failure_counts": _counts(result),
             "complete": result.complete,
             "reader_open_attempts_by_format": dict(sorted(opens.items())),
+            # A failed sound makes its whole container ineligible for reuse.
             "decoded_count": sum(
-                asset in result.fingerprints and asset not in result.failures
+                asset in result.fingerprints
+                and asset not in result.failures
+                and not any(
+                    str(failure).startswith(f"{asset}::") for failure in result.failures
+                )
                 for asset in opened_assets
             ),
             "fingerprints": {
@@ -496,16 +474,32 @@ def _validate_real(
 
 
 def run_real(
-    root_path: Path, store_path: Path, out_path: Path, label: str
+    root_path: Path,
+    store_path: Path,
+    out_path: Path,
+    label: str,
+    tools_root: Path | None = None,
 ) -> dict[str, Any]:
     root, store, out = _validate_real(root_path, store_path, out_path)
+    if tools_root is not None:
+        VgmstreamStore(tools_root).resolve()
     store.mkdir(parents=True, exist_ok=True)
     out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=out, ignore_cleanup_errors=True) as temporary:
         scratch = Path(temporary)
-        a = _invoke("A", root, store, scratch, source_id=label)
-        b = _invoke("B", root, store, scratch, source_id=label)
-        c = _invoke("C", root, scratch / "independent-store", scratch, source_id=label)
+        tools_extra = (
+            {} if tools_root is None else {"tools_root": str(tools_root.resolve())}
+        )
+        a = _invoke("A", root, store, scratch, source_id=label, **tools_extra)
+        b = _invoke("B", root, store, scratch, source_id=label, **tools_extra)
+        c = _invoke(
+            "C",
+            root,
+            scratch / "independent-store",
+            scratch,
+            source_id=label,
+            **tools_extra,
+        )
     phases = {"A": a, "B": b, "C": c}
     summary = _summary(phases, synthetic=False)
     required_checks = (
@@ -536,6 +530,7 @@ def main(argv: list[str] | None = None) -> int:
     real.add_argument("--store", required=True, type=Path)
     real.add_argument("--out", required=True, type=Path)
     real.add_argument("--label", required=True)
+    real.add_argument("--tools-root", type=Path)
     child = subparsers.add_parser("_child")
     child.add_argument("data", type=Path)
     args = parser.parse_args(argv)
@@ -544,7 +539,7 @@ def main(argv: list[str] | None = None) -> int:
     summary = (
         run_synthetic(args.work)
         if args.command == "synthetic"
-        else run_real(args.root, args.store, args.out, args.label)
+        else run_real(args.root, args.store, args.out, args.label, args.tools_root)
     )
     print(json.dumps(summary, sort_keys=True))
     return 0
@@ -555,6 +550,13 @@ if __name__ == "__main__":
         raise SystemExit(main())
     except ContractFailure as error:
         print(str(error), file=sys.stderr)
+        raise SystemExit(2)
+    except ToolUnavailable:
+        print(
+            "Decoder unavailable. Expected tools/vgmstream/r2168/vgmstream-cli.exe "
+            "under --tools-root; this script never downloads it.",
+            file=sys.stderr,
+        )
         raise SystemExit(2)
     except (OSError, ValueError, RuntimeError, StorageError) as error:
         print(type(error).__name__, file=sys.stderr)
