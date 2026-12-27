@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 import argparse
-import ctypes
 import json
-import os
 import random
 import sys
 import time
@@ -30,6 +28,7 @@ from muteinous.infrastructure.inference.pipeline import (
     build_speech_pipeline,
     plan_speech_analysis,
 )
+from muteinous.infrastructure.platform.process_memory import peak_working_set_bytes
 from muteinous.models.segment import SegmentKey
 from muteinous.models.speech import WordTiming
 
@@ -100,44 +99,6 @@ def _wav_samples(path: Path) -> tuple[np.ndarray, PCMFormat]:
             read_frames += len(block) // info.frame_bytes
         samples = prepare_analysis_audio(info, blocks)
     return samples, info
-
-
-def _memory_peak_bytes() -> int | None:
-    if os.name != "nt":
-        return None
-    from ctypes import wintypes
-
-    class ProcessMemoryCounters(ctypes.Structure):
-        _fields_ = [
-            ("cb", wintypes.DWORD),
-            ("PageFaultCount", wintypes.DWORD),
-            ("PeakWorkingSetSize", ctypes.c_size_t),
-            ("WorkingSetSize", ctypes.c_size_t),
-            ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
-            ("QuotaPagedPoolUsage", ctypes.c_size_t),
-            ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
-            ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
-            ("PagefileUsage", ctypes.c_size_t),
-            ("PeakPagefileUsage", ctypes.c_size_t),
-        ]
-
-    psapi = ctypes.WinDLL("Psapi.dll")
-    kernel = ctypes.WinDLL("Kernel32.dll")
-    kernel.GetCurrentProcess.restype = wintypes.HANDLE
-    kernel.GetCurrentProcess.argtypes = []
-    psapi.GetProcessMemoryInfo.argtypes = [
-        wintypes.HANDLE,
-        ctypes.POINTER(ProcessMemoryCounters),
-        wintypes.DWORD,
-    ]
-    psapi.GetProcessMemoryInfo.restype = wintypes.BOOL
-    counters = ProcessMemoryCounters()
-    counters.cb = ctypes.sizeof(counters)
-    if not psapi.GetProcessMemoryInfo(
-        kernel.GetCurrentProcess(), ctypes.byref(counters), counters.cb
-    ):
-        return None
-    return int(counters.PeakWorkingSetSize)
 
 
 def _percentile(values: Sequence[float], percentile: float) -> float | None:
@@ -376,7 +337,7 @@ def _run(args: argparse.Namespace) -> int:
             )
     total_elapsed = time.perf_counter() - started
     summary = _summary(
-        records, args.label, found_count, total_elapsed, _memory_peak_bytes()
+        records, args.label, found_count, total_elapsed, peak_working_set_bytes()
     )
     (output_dir / "summary.json").write_text(
         json.dumps(summary, ensure_ascii=False, indent=2, allow_nan=False) + "\n",

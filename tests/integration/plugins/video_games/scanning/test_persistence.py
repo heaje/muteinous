@@ -27,18 +27,18 @@ from muteinous.models.source import SourceAssetId
 from muteinous.plugins.video_games.discovery import probe_installation, select_folder
 from muteinous.plugins.video_games.scanning import job as scan_job
 from muteinous.plugins.video_games.scanning.persistence import InstallationPersistence
-from tests.integration.plugins.video_games.scanning.test_scan import (
+from tests.support.job_queue import ControlledWorker, plan
+from tests.support.scanning import (
     make_queue,
     originals,
     write_ast,
     write_wav,
 )
-from tests.integration.plugins.video_games.scanning.test_speech import (
+from tests.support.speech import (
     FakeRecognizer,
-    _pipeline,
-    _queue,
+    speech_pipeline,
+    speech_queue,
 )
-from tests.support.job_queue import ControlledWorker, plan
 from tests.support.wwise import build_wem
 from tests.support.wwise_banks import build_bank
 
@@ -68,7 +68,7 @@ def _scan(installation: InstallationPersistence) -> ScanResult:
 def _speech(
     installation: InstallationPersistence, scan: ScanResult, recognizer: FakeRecognizer
 ) -> SpeechScanResult:
-    pipeline = _pipeline(recognizer)
+    pipeline = speech_pipeline(recognizer)
     plan = SpeechPlan(engine="parakeet", models=(), signature=pipeline.signature)
     job = installation.start_speech(
         scan,
@@ -98,7 +98,7 @@ def test_restart_revalidates_native_inventory_and_reuses_only_unchanged_speech(
     assert len(candidates) == 1
     assert probe_installation(candidates[0]).ast_signature
 
-    with _queue() as queue:
+    with speech_queue() as queue:
         initial = _installation(queue, root, storage)
         scan = _scan(initial)
         speech = _speech(initial, scan, FakeRecognizer())
@@ -108,7 +108,7 @@ def test_restart_revalidates_native_inventory_and_reuses_only_unchanged_speech(
             "wav:removed.wav",
         }
 
-    with _queue() as queue:
+    with speech_queue() as queue:
         restarted = _installation(queue, root, storage)
         restarted.persistence.store.cleanup_abandoned()
         assert restarted.namespace.content_id == scan.content_id
@@ -129,7 +129,7 @@ def test_restart_revalidates_native_inventory_and_reuses_only_unchanged_speech(
     os.utime(first, ns=(before.st_atime_ns, before.st_mtime_ns))
     (root / "removed.wav").unlink()
     write_wav(root / "added.wav", data=b"\x80\x81")
-    with _queue() as queue:
+    with speech_queue() as queue:
         restarted = _installation(queue, root, storage)
         refreshed = _scan(restarted)
         assert refreshed.content_id == scan.content_id
@@ -172,7 +172,7 @@ def test_unverified_dependency_does_not_discard_verified_other_asset(
     storage.mkdir()
     write_ast(root / "unreadable.ast")
     write_ast(root / "other.ast")
-    with _queue() as queue:
+    with speech_queue() as queue:
         installation = _installation(queue, root, storage)
         scan = _scan(installation)
         old = _speech(installation, scan, FakeRecognizer())
@@ -183,7 +183,7 @@ def test_unverified_dependency_does_not_discard_verified_other_asset(
         return source_path(root, relative, directory=directory)
 
     monkeypatch.setattr(scan_job, "source_path", deny)
-    with _queue() as queue:
+    with speech_queue() as queue:
         installation = _installation(queue, root, storage)
         refreshed = _scan(installation)
         assert not refreshed.complete
@@ -212,11 +212,11 @@ def test_segmentless_container_scan_round_trips_through_persistence(
     storage = tmp_path / "storage"
     storage.mkdir()
     (root / "empty.bnk").write_bytes(contents)
-    with _queue() as queue:
+    with speech_queue() as queue:
         installation = _installation(queue, root, storage)
         result = _scan(installation)
         assert not result.segments
-    with _queue() as queue:
+    with speech_queue() as queue:
         restarted = _installation(queue, root, storage)
         assert restarted.persistence.load_scan(restarted.configuration) == result
 
@@ -246,7 +246,7 @@ def test_container_source_change_discards_local_sounds_and_keeps_asset_failure(
         "muteinous.plugins.video_games.scanning.job.open_stable_source",
         change_on_close,
     )
-    with _queue() as queue:
+    with speech_queue() as queue:
         installation = _installation(queue, root, storage)
         job = installation.start_scan()
         assert queue.drain(5)
@@ -360,13 +360,13 @@ def test_cached_speech_rechecks_source_changed_after_refresh(tmp_path: Path) -> 
     first = root / "first.ast"
     write_ast(first)
     write_ast(root / "second.ast", left=52)
-    with _queue() as queue:
+    with speech_queue() as queue:
         initial = _installation(queue, root, storage)
         scan = _scan(initial)
         old = _speech(initial, scan, FakeRecognizer())
         assert set(old.analyses) == {"ast:first.ast", "ast:second.ast"}
 
-    with _queue() as queue:
+    with speech_queue() as queue:
         restarted = _installation(queue, root, storage)
         refreshed = _scan(restarted)
         assert refreshed == scan
@@ -389,7 +389,7 @@ def test_cached_speech_rechecks_source_changed_after_refresh(tmp_path: Path) -> 
         }
         assert recognizer.calls == 0
 
-    with _queue() as queue:
+    with speech_queue() as queue:
         restarted = _installation(queue, root, storage)
         assert restarted.persistence.load_speech(
             updated.signature, restarted.configuration

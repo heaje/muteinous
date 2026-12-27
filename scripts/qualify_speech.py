@@ -51,6 +51,7 @@ from muteinous.infrastructure.persistence.performance_settings import (
     resolve_workers,
 )
 from muteinous.infrastructure.platform.hardware import detect_hardware
+from muteinous.infrastructure.platform.process_memory import peak_working_set_bytes
 from muteinous.infrastructure.sources.scheduled import validate_source_plan
 from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespace
 from muteinous.models.speech import SpeechAnalysisResult, WordTiming
@@ -385,30 +386,10 @@ def _memory_and_dlls() -> tuple[int | None, list[str]]:
         return None, []
     from ctypes import wintypes
 
-    class PROCESS_MEMORY_COUNTERS(ctypes.Structure):
-        _fields_ = [
-            ("cb", wintypes.DWORD),
-            ("PageFaultCount", wintypes.DWORD),
-            ("PeakWorkingSetSize", ctypes.c_size_t),
-            ("WorkingSetSize", ctypes.c_size_t),
-            ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
-            ("QuotaPagedPoolUsage", ctypes.c_size_t),
-            ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
-            ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
-            ("PagefileUsage", ctypes.c_size_t),
-            ("PeakPagefileUsage", ctypes.c_size_t),
-        ]
-
     psapi = ctypes.WinDLL("Psapi.dll")
     kernel = ctypes.WinDLL("Kernel32.dll")
     kernel.GetCurrentProcess.restype = wintypes.HANDLE
     kernel.GetCurrentProcess.argtypes = []
-    psapi.GetProcessMemoryInfo.argtypes = [
-        wintypes.HANDLE,
-        ctypes.POINTER(PROCESS_MEMORY_COUNTERS),
-        wintypes.DWORD,
-    ]
-    psapi.GetProcessMemoryInfo.restype = wintypes.BOOL
     psapi.EnumProcessModules.argtypes = [
         wintypes.HANDLE,
         ctypes.POINTER(wintypes.HMODULE),
@@ -423,13 +404,7 @@ def _memory_and_dlls() -> tuple[int | None, list[str]]:
         wintypes.DWORD,
     ]
     psapi.GetModuleFileNameExW.restype = wintypes.DWORD
-    counters = PROCESS_MEMORY_COUNTERS()
-    counters.cb = ctypes.sizeof(counters)
-    peak: int | None = None
-    if psapi.GetProcessMemoryInfo(
-        kernel.GetCurrentProcess(), ctypes.byref(counters), counters.cb
-    ):
-        peak = int(counters.PeakWorkingSetSize)
+    peak = peak_working_set_bytes()
     modules = (wintypes.HMODULE * 4096)()
     needed = wintypes.DWORD()
     dlls: list[str] = []

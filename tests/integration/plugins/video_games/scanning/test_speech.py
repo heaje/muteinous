@@ -2,7 +2,6 @@ import os
 import time
 from collections.abc import Callable, Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
-from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
 from threading import Barrier, Event, Lock
@@ -19,18 +18,16 @@ from muteinous.core.speech.analysis import (
 )
 from muteinous.core.speech.results import SpeechScanResult, speech_coverage
 from muteinous.core.speech.stages import (
-    Aligner,
     AnalysisCancelled,
     Cancelled,
     ClipAnalysisError,
     Identity,
     Recognition,
-    Recognizer,
     Samples,
 )
 from muteinous.infrastructure.inference.pipeline import SpeechPlan
 from muteinous.infrastructure.inference.wav2vec2 import PlacementError
-from muteinous.infrastructure.jobs.queue import JobQueue, JobState
+from muteinous.infrastructure.jobs.queue import JobState
 from muteinous.infrastructure.persistence.performance_settings import (
     GIB,
     PerformanceSettings,
@@ -43,85 +40,37 @@ from muteinous.models.segment import SegmentKey
 from muteinous.models.source import SourceAssetId
 from muteinous.models.speech import SpeechAnalysisResult, WordTiming
 from muteinous.plugins.video_games.formats.audio.ast import AST_FORMAT
-from muteinous.plugins.video_games.formats.audio.base import AudioFormat, AudioReader
+from muteinous.plugins.video_games.formats.audio.base import AudioReader
 from muteinous.plugins.video_games.formats.audio.supported import audio_formats
 from muteinous.plugins.video_games.formats.audio.wav import WAV_FORMAT
 from muteinous.plugins.video_games.scanning import speech as speech_module
 from muteinous.plugins.video_games.scanning.job import submit_scan
 from muteinous.plugins.video_games.scanning.speech import (
-    SPEECH_BACKEND,
     in_flight_duration_seconds,
     submit_speech_analysis,
     validate_speech_plan,
 )
-from tests.integration.plugins.video_games.scanning.test_scan import (
+from tests.support.scanning import (
     FAKE_FORMAT,
     make_queue,
     originals,
     write_ast,
     write_wav,
 )
-from tests.integration.plugins.video_games.scanning.test_scan import (
-    result as scan_result,
+from tests.support.scanning import result as scan_result
+from tests.support.speech import (
+    PERFORMANCE,
+    FakeAligner,
+    FakeRecognizer,
+    speech_pipeline,
+    speech_queue,
+    speech_setup,
 )
 from tests.support.wwise import build_wem, stand_in_provider
 from tests.support.wwise_banks import build_bank
 from tests.support.wwise_packages import build_package
 
 pytestmark = pytest.mark.portable
-PERFORMANCE = PerformanceSettings(RecommendedSettings(1, 2, 1))
-
-
-class FakeRecognizer:
-    identity: Identity = {"recognizer": "fake"}
-    max_clip_seconds = 1.0
-
-    def __init__(
-        self,
-        mode: str = "recognize",
-        entered: Event | None = None,
-        release: Event | None = None,
-    ):
-        self.mode, self.entered, self.release = mode, entered, release
-        self.calls = 0
-
-    def recognize(self, samples: Samples, cancelled: Cancelled) -> Recognition:
-        self.calls += 1
-        if self.mode == "blocked":
-            assert self.entered is not None and self.release is not None
-            self.entered.set()
-            assert self.release.wait(5)
-            raise AnalysisCancelled("cancelled")
-        if self.mode == "placement":
-            raise PlacementError("provider placement failure")
-        if self.mode == "clip" or (self.mode == "clip-once" and self.calls == 1):
-            raise ClipAnalysisError("clip tool failure")
-        return Recognition("hello", ("hello",))
-
-
-class FakeAligner:
-    identity: Identity = {"aligner": "fake"}
-    max_clip_seconds = 1.0
-
-    def __init__(self, fail_first: bool = False):
-        self.fail_first = fail_first
-        self.calls = 0
-
-    def align(
-        self, samples: Samples, words: tuple[str, ...], cancelled: Cancelled
-    ) -> tuple[WordTiming, ...]:
-        self.calls += 1
-        if self.fail_first and self.calls == 1:
-            raise ClipAnalysisError("clip alignment failure")
-        duration = len(samples) / 16000
-        return tuple(WordTiming(word, 0.0, duration) for word in words)
-
-
-class Gate:
-    identity: Identity = {"gate": "none"}
-
-    def has_speech(self, samples: Samples) -> bool:
-        return True
 
 
 class OrderedCompletion:
@@ -198,92 +147,10 @@ class OrderedFakeAligner:
         return tuple(WordTiming(word, 0.0, duration) for word in words)
 
 
-def _pipeline(
-    recognizer: Recognizer | None = None, aligner: Aligner | None = None
-) -> SpeechPipeline:
-    return SpeechPipeline.create(
-        recognizer or FakeRecognizer(), aligner or FakeAligner(), Gate()
-    )
-
-
-@contextmanager
-def _queue(
-    models_available: Callable[[SpeechPlan], str | None] = lambda _plan: None,
-) -> Iterator[JobQueue]:
-    queue = JobQueue(
-        lambda plan: (
-            validate_speech_plan(plan, originals, models_available)
-            if plan.backend == SPEECH_BACKEND
-            else None
-        ),
-    )
-    try:
-        yield queue
-    finally:
-        queue.close()
-
-
-@contextmanager
-def _setup(
-    root: Path,
-    *,
-    recognizer: FakeRecognizer | None = None,
-    aligner: FakeAligner | None = None,
-    models_available: Callable[[SpeechPlan], str | None] = lambda _plan: None,
-    after_scan: Callable[[ScanResult], None] | None = None,
-    formats: tuple[AudioFormat, ...] = (AST_FORMAT, FAKE_FORMAT),
-    performance: PerformanceSettings = PERFORMANCE,
-    on_factory: Callable[[SpeechPlan], None] | None = None,
-    max_in_flight_seconds: float | None = 120,
-) -> Iterator[
-    tuple[JobQueue, ScanResult, str, SpeechPipeline, ProvisionalNamespace, SpeechPlan]
-]:
-    namespace = ProvisionalNamespace("video-games", "known-originals")
-    with _queue(models_available) as queue:
-        scan_job = submit_scan(
-            queue,
-            namespace=namespace,
-            root=root,
-            check_original=originals,
-            formats=formats,
-        )
-        assert queue.drain(5)
-        scan = queue.snapshot(scan_job).result
-        assert isinstance(scan, ScanResult)
-        if after_scan is not None:
-            after_scan(scan)
-        pipe = _pipeline(recognizer, aligner)
-        plan = SpeechPlan(engine="parakeet", models=(), signature=pipe.signature)
-
-        def factory(pinned: SpeechPlan) -> SpeechPipeline:
-            if on_factory is not None:
-                on_factory(pinned)
-            return pipe
-
-        submit_kwargs: dict[str, Any] = {}
-        if max_in_flight_seconds is not None:
-            submit_kwargs["max_in_flight_seconds"] = max_in_flight_seconds
-        speech_job = submit_speech_analysis(
-            queue,
-            namespace=namespace,
-            scan=scan,
-            root=root,
-            check_original=originals,
-            plan=plan,
-            performance=performance,
-            logical_cpu_count=8,
-            pipeline_factory=factory,
-            formats=formats,
-            models_available=models_available,
-            **submit_kwargs,
-        )
-        yield queue, scan, speech_job, pipe, namespace, plan
-
-
 def test_speech_success_and_stale_occurrence(tmp_path: Path) -> None:
     write_ast(tmp_path / "first.ast")
     write_ast(tmp_path / "second.ast", left=52)
-    with _setup(tmp_path) as (queue, scan, job, _pipe, _namespace, _plan):
+    with speech_setup(tmp_path) as (queue, scan, job, _pipe, _namespace, _plan):
         assert queue.drain(5)
         snapshot = queue.snapshot(job)
         assert snapshot.state == JobState.COMPLETED
@@ -305,7 +172,7 @@ def test_speech_success_and_stale_occurrence(tmp_path: Path) -> None:
         stale_id.append(target.id)
         write_ast(tmp_path / "first.ast", left=44)
 
-    with _setup(tmp_path, after_scan=update_after_scan) as (
+    with speech_setup(tmp_path, after_scan=update_after_scan) as (
         queue,
         scan,
         job,
@@ -342,7 +209,7 @@ def test_container_sound_range_change_after_proof_is_stale(
         return proof
 
     monkeypatch.setattr(speech_module, "_prove_container", prove_then_edit)
-    with _setup(tmp_path, formats=formats) as (queue, _scan, job, *_):
+    with speech_setup(tmp_path, formats=formats) as (queue, _scan, job, *_):
         assert queue.drain(5)
         snapshot = queue.snapshot(job)
         assert snapshot.state == JobState.COMPLETED
@@ -383,7 +250,7 @@ def test_container_block_boundary_change_after_proof_is_stale(
         return proof
 
     monkeypatch.setattr(speech_module, "_prove_container", prove_then_edit)
-    with _setup(tmp_path, formats=formats) as (queue, _scan, job, *_):
+    with speech_setup(tmp_path, formats=formats) as (queue, _scan, job, *_):
         assert queue.drain(5)
         result = queue.snapshot(job).result
         assert isinstance(result, SpeechScanResult)
@@ -416,7 +283,7 @@ def test_package_entries_sharing_range_are_each_assessed(
     (tmp_path / "shared.pck").write_bytes(package)
     formats = audio_formats(stand_in_provider())
 
-    with _setup(tmp_path, formats=formats) as (queue, scan, job, *_):
+    with speech_setup(tmp_path, formats=formats) as (queue, scan, job, *_):
         assert queue.drain(5)
         result = queue.snapshot(job).result
         assert isinstance(result, SpeechScanResult)
@@ -466,7 +333,7 @@ def test_changed_header_is_stale_before_blocks_are_decoded(
         return_changed_header = True
 
     changed_format = replace(FAKE_FORMAT, open=open_with_changed_header)
-    with _setup(
+    with speech_setup(
         tmp_path, formats=(changed_format,), after_scan=change_header_after_scan
     ) as (
         queue,
@@ -503,7 +370,7 @@ def test_submission_uses_detected_ram_for_duration_limit(
         "muteinous.plugins.video_games.scanning.speech.audio_in_flight_limit_seconds",
         observe_limit,
     )
-    with _setup(tmp_path, max_in_flight_seconds=None) as (queue, _scan, job, *_):
+    with speech_setup(tmp_path, max_in_flight_seconds=None) as (queue, _scan, job, *_):
         assert applied_limits == [240]
         assert queue.drain(5)
         assert queue.snapshot(job).state == JobState.COMPLETED
@@ -511,7 +378,7 @@ def test_submission_uses_detected_ram_for_duration_limit(
 
 def test_wav_occurrence_flows_through_speech_job(tmp_path: Path) -> None:
     write_wav(tmp_path / "voice.wav", data=b"\x80\x81")
-    with _setup(tmp_path, formats=(AST_FORMAT, FAKE_FORMAT, WAV_FORMAT)) as (
+    with speech_setup(tmp_path, formats=(AST_FORMAT, FAKE_FORMAT, WAV_FORMAT)) as (
         queue,
         scan,
         job,
@@ -546,7 +413,7 @@ def test_provider_failures_are_clip_or_job_scoped(
     write_ast(tmp_path / "first.ast")
     write_ast(tmp_path / "second.ast", left=52)
     recognizer = FakeRecognizer(mode)
-    with _setup(tmp_path, recognizer=recognizer) as (queue, _scan, job, *_):
+    with speech_setup(tmp_path, recognizer=recognizer) as (queue, _scan, job, *_):
         assert queue.drain(5)
         snapshot = queue.snapshot(job)
         assert snapshot.state == state
@@ -562,7 +429,7 @@ def test_provider_failures_are_clip_or_job_scoped(
 def test_aligner_clip_failure_does_not_fail_speech_job(tmp_path: Path) -> None:
     write_ast(tmp_path / "first.ast")
     write_ast(tmp_path / "second.ast", left=52)
-    with _setup(tmp_path, aligner=FakeAligner(fail_first=True)) as (
+    with speech_setup(tmp_path, aligner=FakeAligner(fail_first=True)) as (
         queue,
         _scan,
         job,
@@ -585,7 +452,7 @@ def test_preparation_value_error_keeps_verified_source_fingerprint(
         "muteinous.plugins.video_games.scanning.speech.prepare_analysis_audio",
         lambda _info, _blocks: (_ for _ in ()).throw(ValueError("invalid samples")),
     )
-    with _setup(tmp_path) as (queue, scan, job, *_):
+    with speech_setup(tmp_path) as (queue, scan, job, *_):
         assert queue.drain(5)
         result = queue.snapshot(job).result
         assert isinstance(result, SpeechScanResult)
@@ -607,7 +474,7 @@ def test_unexpected_analysis_cancelled_is_a_provider_failure(
         "muteinous.plugins.video_games.scanning.speech.analyze_clip",
         unexpectedly_cancelled,
     )
-    with _setup(tmp_path) as (queue, _scan, job, *_):
+    with speech_setup(tmp_path) as (queue, _scan, job, *_):
         assert queue.drain(5)
         snapshot = queue.snapshot(job)
         assert snapshot.state == JobState.FAILED
@@ -674,7 +541,7 @@ def test_workers_are_bounded_and_apply_outcomes_in_occurrence_order(
         "muteinous.plugins.video_games.scanning.speech.analyze_clip",
         controlled_analysis,
     )
-    with _setup(
+    with speech_setup(
         tmp_path,
         performance=performance,
         on_factory=observed.append,
@@ -758,7 +625,7 @@ def test_audio_duration_limit_bounds_concurrency_and_completes_all_clips(
         "muteinous.plugins.video_games.scanning.speech.analyze_clip",
         controlled_analysis,
     )
-    with _setup(tmp_path, performance=performance, max_in_flight_seconds=1.0) as (
+    with speech_setup(tmp_path, performance=performance, max_in_flight_seconds=1.0) as (
         queue,
         scan,
         job,
@@ -817,7 +684,9 @@ def test_clip_longer_than_in_flight_limit_runs_alone_and_completes(
         "muteinous.plugins.video_games.scanning.speech.analyze_clip",
         controlled_analysis,
     )
-    with _setup(tmp_path, performance=performance, max_in_flight_seconds=0.25) as (
+    with speech_setup(
+        tmp_path, performance=performance, max_in_flight_seconds=0.25
+    ) as (
         queue,
         scan,
         job,
@@ -896,7 +765,7 @@ def test_over_pipeline_limit_clip_counts_as_zero_toward_duration_budget(
         "muteinous.plugins.video_games.scanning.speech.analyze_clip",
         controlled_analysis,
     )
-    with _setup(
+    with speech_setup(
         tmp_path,
         performance=performance,
         max_in_flight_seconds=1.0,
@@ -935,7 +804,7 @@ def test_real_clip_analysis_is_equivalent_across_worker_counts(
     slow_samples: bytes | None = None
     failure_samples: bytes | None = None
     namespace = ProvisionalNamespace("video-games", "known-originals")
-    with _queue() as queue:
+    with speech_queue() as queue:
         scan_job = submit_scan(
             queue,
             namespace=namespace,
@@ -952,7 +821,7 @@ def test_real_clip_analysis_is_equivalent_across_worker_counts(
                 worker_override=workers,
                 threads_override=threads,
             )
-            pipe = _pipeline(
+            pipe = speech_pipeline(
                 OrderedFakeRecognizer(completion, block_slow=workers == 4),
                 OrderedFakeAligner(completion),
             )
@@ -1029,7 +898,7 @@ def test_initial_progress_publishes_worker_resolution_before_completion(
         "muteinous.plugins.video_games.scanning.speech.analyze_clip",
         blocked_analysis,
     )
-    with _setup(tmp_path, performance=performance) as (queue, _scan, job, *_):
+    with speech_setup(tmp_path, performance=performance) as (queue, _scan, job, *_):
         try:
             assert entered.wait(5)
             progress = queue.snapshot(job).progress
@@ -1088,7 +957,7 @@ def test_cancellation_joins_all_in_flight_workers(
         "muteinous.plugins.video_games.scanning.speech.analyze_clip",
         blocked_analysis,
     )
-    with _setup(tmp_path, performance=performance) as (queue, _scan, job, *_):
+    with speech_setup(tmp_path, performance=performance) as (queue, _scan, job, *_):
         try:
             assert workers_entered.wait(5)
             assert queue.cancel(job)
@@ -1156,7 +1025,7 @@ def test_worker_failure_stops_and_joins_others_and_surfaces_original(
         "muteinous.plugins.video_games.scanning.speech.analyze_clip",
         failing_analysis,
     )
-    with _setup(tmp_path, performance=performance) as (queue, _scan, job, *_):
+    with speech_setup(tmp_path, performance=performance) as (queue, _scan, job, *_):
         try:
             assert workers_entered.wait(5)
             assert error_raised.wait(5)
@@ -1178,7 +1047,7 @@ def test_unusable_thread_override_needs_attention_without_factory_call(
     write_ast(tmp_path / "voice.ast")
     performance = PerformanceSettings(RecommendedSettings(1, 2, 1), threads_override=9)
     factory_calls: list[SpeechPlan] = []
-    with _setup(
+    with speech_setup(
         tmp_path,
         performance=performance,
         on_factory=factory_calls.append,
@@ -1198,7 +1067,7 @@ def test_cancellation_mid_clip_publishes_no_result(tmp_path: Path) -> None:
     write_ast(tmp_path / "voice.ast")
     entered, release = Event(), Event()
     recognizer = FakeRecognizer("blocked", entered, release)
-    with _setup(tmp_path, recognizer=recognizer) as (queue, _scan, job, *_):
+    with speech_setup(tmp_path, recognizer=recognizer) as (queue, _scan, job, *_):
         try:
             assert entered.wait(5)
             assert queue.cancel(job)
@@ -1214,7 +1083,9 @@ def test_cancellation_mid_clip_publishes_no_result(tmp_path: Path) -> None:
 def test_validator_and_coverage_include_uninspected_assets(tmp_path: Path) -> None:
     write_ast(tmp_path / "voice.ast")
     (tmp_path / "unsupported.ast").write_bytes(b"STRM")
-    with _setup(tmp_path, models_available=lambda _plan: "models unavailable") as (
+    with speech_setup(
+        tmp_path, models_available=lambda _plan: "models unavailable"
+    ) as (
         queue,
         scan,
         job,
@@ -1243,7 +1114,13 @@ def test_validator_and_coverage_include_uninspected_assets(tmp_path: Path) -> No
 def test_silent_clip_skips_recognizer(tmp_path: Path) -> None:
     (tmp_path / "silent.fake").write_bytes(bytes(16))
     recognizer = FakeRecognizer()
-    with _setup(tmp_path, recognizer=recognizer) as (queue, _scan, job, _pipe, *_):
+    with speech_setup(tmp_path, recognizer=recognizer) as (
+        queue,
+        _scan,
+        job,
+        _pipe,
+        *_,
+    ):
         assert queue.drain(5)
         result = queue.snapshot(job).result
         assert isinstance(result, SpeechScanResult)
@@ -1279,9 +1156,9 @@ def test_over_limit_is_skipped_before_source_open(tmp_path: Path) -> None:
     # Analysis submit itself does not decode; a source replacement proves the
     # duration guard occurs before opening.
     (tmp_path / "long.ast").unlink()
-    pipe = _pipeline(recognizer)
+    pipe = speech_pipeline(recognizer)
     plan = SpeechPlan(engine="parakeet", models=(), signature=pipe.signature)
-    with _queue() as queue:
+    with speech_queue() as queue:
         job = submit_speech_analysis(
             queue,
             namespace=namespace,

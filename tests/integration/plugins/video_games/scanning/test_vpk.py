@@ -33,17 +33,17 @@ from muteinous.plugins.video_games.formats.errors import (
 )
 from muteinous.plugins.video_games.scanning.job import submit_scan
 from muteinous.plugins.video_games.scanning.speech import submit_speech_analysis
-from tests.integration.plugins.video_games.scanning.test_scan import (
+from tests.support.audio_banks import fsb5
+from tests.support.scanning import (
     make_queue,
     originals,
     write_wav,
 )
-from tests.integration.plugins.video_games.scanning.test_speech import (
+from tests.support.speech import (
     FakeAligner,
     FakeRecognizer,
-    _pipeline,
+    speech_pipeline,
 )
-from tests.support.audio_banks import fsb5
 from tests.support.unity import audio_clip, serialized_file, unity_bundle
 from tests.support.vpk import build_vpk
 from tests.support.wwise import build_wem, stand_in_provider
@@ -89,7 +89,7 @@ def test_vpk_split_scan_speech_and_chunk_owner(tmp_path: Path) -> None:
     (root / "orphan_001.vpk").write_bytes(wav)
     namespace = ProvisionalNamespace("video-games", "known-originals")
     formats = audio_formats()
-    pipeline = _pipeline(FakeRecognizer(), FakeAligner())
+    pipeline = speech_pipeline(FakeRecognizer(), FakeAligner())
     with make_queue() as queue:
         job = submit_scan(
             queue,
@@ -333,7 +333,7 @@ def test_vpk_changed_chunk_before_speech_is_stale(tmp_path: Path) -> None:
     chunk_path.write_bytes(chunk)
     namespace = ProvisionalNamespace("video-games", "known-originals")
     formats = audio_formats()
-    pipeline = _pipeline(FakeRecognizer(), FakeAligner())
+    pipeline = speech_pipeline(FakeRecognizer(), FakeAligner())
     with make_queue() as queue:
         scan_job = submit_scan(
             queue,
@@ -454,7 +454,7 @@ def test_vpk_chunked_banks_depend_on_chunk_and_speech_detects_changes(
     }
     namespace = ProvisionalNamespace("video-games", "known-originals")
     formats = audio_formats(stand_in_provider())
-    pipeline = _pipeline(FakeRecognizer(), FakeAligner())
+    pipeline = speech_pipeline(FakeRecognizer(), FakeAligner())
     with make_queue() as queue:
         scan_job = submit_scan(
             queue,
@@ -645,7 +645,7 @@ def test_vpk_reads_extensionless_unity_bundle_scan_and_speech(
     (root / "unity_dir.vpk").write_bytes(archive)
     namespace = ProvisionalNamespace("video-games", "known-originals")
     formats = audio_formats(stand_in_provider())
-    pipeline = _pipeline(FakeRecognizer(), FakeAligner())
+    pipeline = speech_pipeline(FakeRecognizer(), FakeAligner())
     with make_queue() as queue:
         job = submit_scan(
             queue,
