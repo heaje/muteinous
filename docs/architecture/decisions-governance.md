@@ -23,6 +23,7 @@ Reference-based navigation, not a determination of amendment scope. Read the [fu
 - [Amendment 2026-12-19: first release gate and U1-U4 ownership (#120, #160)](decisions-amendments-december.md#amendment-2026-12-19-first-release-gate-and-u1-u4-ownership-120-160)
 - [Amendment 2026-12-23: split of #160 ownership (#140, #209, #210)](decisions-amendments-december.md#amendment-2026-12-23-split-of-160-ownership-140-209-210)
 - [Amendment 2026-12-23: wav2vec2 aligner artifact decision and FP32 label (#209)](decisions-amendments-december.md#amendment-2026-12-23-wav2vec2-aligner-artifact-decision-and-fp32-label-209)
+- [Amendment 2026-12-26: native Windows and containerised Linux builds, and the optional oozextract package (#277, #276)](decisions-amendments-december.md#amendment-2026-12-26-native-windows-and-containerised-linux-builds-and-the-optional-oozextract-package-277-276)
 
 ## Numbered decisions
 
@@ -35,6 +36,8 @@ Reference-based navigation, not a determination of amendment scope. Read the [fu
 ## D160 — Organize the Python implementation around models, core, plugins, infrastructure, and presentation
 
 > **Current interpretation:** The [D06 amendment](decisions-native-boundaries.md#amendment-2026-11-24-replaceable-lossless-intermediate-encoding) supersedes WAV-specific wording below; preserve the original-quality decoded PCM and use the narrow replaceable lossless storage boundary. The original decision text is retained for history.
+>
+> **Later amendment:** The [2026-12-26 amendment](decisions-amendments-december.md#amendment-2026-12-26-native-windows-and-containerised-linux-builds-and-the-optional-oozextract-package-277-276) permits only the optional compiled `oozextract` package alongside the pure-Python `muteinous` package.
 
 **Status: Agreed (implementation-organization baseline; illustrative module names, not frozen signatures).** Use one installable Python application package in a standard `src/muteinous/` layout with `pyproject.toml`, not multiple distributable packages, microservices, or a speculative framework. The main package groups are **`models/`**, **`core/`**, **`plugins/`**, **`infrastructure/`**, **`ui/`**, and an optional, small **`cli/`**. Prefer simple modules and add subpackages only when real implementation complexity requires them. Keep the chosen module names and file splits flexible during implementation while preserving the ownership and dependency boundaries below.
 
@@ -115,6 +118,8 @@ This is the chosen future command contract, not a claim that the current reposit
 
 ## D164 — Use the newest verified Python series and locked uv dependencies
 
+> **Later amendment:** The [2026-12-26 amendment](decisions-amendments-december.md#amendment-2026-12-26-native-windows-and-containerised-linux-builds-and-the-optional-oozextract-package-277-276) leaves uv rules unchanged and adds Cargo.lock, a pinned Rust toolchain, and Dependabot Cargo/Docker updates.
+
 **Status: Agreed (Python and dependencies).** Support **one Python minor series at a time**, chosen as the newest stable CPython release verified compatible with **all required application libraries, native extensions, inference/GUI integrations, build tooling, and supported platforms**. Python **3.14 is the provisional target**, subject to real dependency resolution and test evidence; use the newest compatible patch release of the selected series. Advance to Python 3.15 only after equivalent verification, and do not use prerelease interpreters for official builds. The earlier Hushpatch dependencies are inputs for compatibility investigation, not automatically adopted Muteinous v2 requirements. If 3.14 cannot be verified, record exact blockers and request a reviewed policy adjustment rather than claiming support. Do not keep an older compatibility range solely for hypothetical pip users; official standalone packaging will carry its own runtime when implemented.
 
 Use [uv](https://docs.astral.sh/uv/) for explicit `.venv` setup and commit a **cross-platform `uv.lock`**. Local development and CI must install from the lock rather than independently resolving dependencies; [`pyproject.toml`](../../pyproject.toml) retains suitable compatible dependency constraints, including actual build/tooling dependencies. Pin or otherwise control versions needed for verified releases. Dependency resolution must account for platform-specific wheels and native binaries, without assuming Linux/macOS application support from a successful portable installation.
@@ -122,6 +127,8 @@ Use [uv](https://docs.astral.sh/uv/) for explicit `.venv` setup and commit a **c
 Use **Dependabot** for weekly grouped Python/uv and GitHub Actions maintenance updates, with security updates handled separately. Require Conventional Commit-shaped update titles/messages, CI and review as appropriate; **no auto-merge**. Do not treat Dependabot automation as a substitute for verifying native/inference compatibility. Migration from the current Python 3.11+ declaration and 3.12 Windows CI is implementation work, not a completed change.
 
 ## D165 — Keep Windows comprehensive CI and require focused Linux/macOS portability checks
+
+> **Later amendment:** The [2026-12-26 amendment](decisions-amendments-december.md#amendment-2026-12-26-native-windows-and-containerised-linux-builds-and-the-optional-oozextract-package-277-276) adds binding build/test coverage on Windows and in the Linux container, without requiring Rust for local `task check` or `task setup`.
 
 > **Current interpretation:** See the [2026-11-26 four-vCPU Windows CI baseline amendment](#amendment-2026-11-26-four-vcpu-windows-ci-baseline) for the current runner baseline and timeout-verification status. Original text is retained for history.
 
@@ -132,6 +139,8 @@ On **every PR**, require passing full Windows checks plus lightweight **Linux an
 Protect `main` through available GitHub repository rulesets or branch protection: require PRs and the named passing Windows/Linux/macOS checks, block force pushes and deletion, and do not require a human approval on every PR. Verify the protections actually exist in repository settings, not merely in YAML; if access or plan limitations prevent enforcement, document the precise blocker and leave the acceptance requirement open. CI-only orchestration remains in GitHub Actions; common checks invoke Task where suitable. The baseline and other D161 testing safeguards remain authoritative.
 
 ## D166 — Version and publish intentionally through Git tags and draft GitHub Releases
+
+> **Later amendment:** The [2026-12-26 amendment](decisions-amendments-december.md#amendment-2026-12-26-native-windows-and-containerised-linux-builds-and-the-optional-oozextract-package-277-276) adds Windows x64 and Linux x86_64 binding wheels, source and notices to same-revision releases.
 
 > **Current interpretation:** The [2026-12-10 code signing amendment](decisions-amendments-december.md#amendment-2026-12-10-windows-code-signing-route-141) records that the first Windows release may ship unsigned and states the intended later signing route. The rest of D166 is unchanged.
 
@@ -185,6 +194,8 @@ Provide canonical LICENSE, appropriate NOTICE, package metadata and release-time
 
 ### D168 — Evidence-driven integration and dependency licensing
 
+> **Later amendment:** The [2026-12-26 amendment](decisions-amendments-december.md#amendment-2026-12-26-native-windows-and-containerised-linux-builds-and-the-optional-oozextract-package-277-276) records the pinned `oozextract` 0.5.8 GPL exception and its still-open source, licence-text and dependency-review release gates.
+
 > **Later amendment:** The [2026-12-23 vgmstream r2168 amendment](decisions-amendments-december.md#amendment-2026-12-23-use-the-official-vgmstream-r2168-release-for-wwise-reading-64) is an explicit exception for one artifact and use only.
 >
 > **Later amendment:** The [2026-12-23 PyAV amendment](decisions-amendments-december.md#amendment-2026-12-23-use-the-published-pyav-wheel-for-ogg-and-wavc-228) is an approved exception to the permissive preference for this dependency; the release gate remains open.
@@ -214,6 +225,8 @@ Keep managed versions in application-owned versioned storage. Notify users of su
 **Status: Agreed (discussion decision 7).** Introduce shared execution/resolution infrastructure as needed for process management, bounded output capture, cancellation, timeouts, error reporting and coordination with existing job/resource budgets; retain resource ownership until physical work stops. Tool-specific wrappers own safe argument construction, tool capability checks, command semantics and interpretation of outputs. Native adapters own source/format interpretation, reconstruction and validation. Use verified inputs and application-owned staging outputs; external tools receive no independent authority for game-facing writes, and secrets must not be exposed in command-line arguments (D134). The shared installer remains the sole write authority (D17–D19). Prefer ordinary file/stream/CLI boundaries for genuinely independent programs; a helper boundary alone does not prove license independence. Keep the core content-neutral; share proven multimedia operations across future content types without introducing a universal tool SDK, dynamic discovery, speculative public codec API or generic FFI framework.
 
 ### D171 — Incremental adoption and early feasibility investigations
+
+> **Later amendment:** The [2026-12-26 amendment](decisions-amendments-december.md#amendment-2026-12-26-native-windows-and-containerised-linux-builds-and-the-optional-oozextract-package-277-276) records adoption approval for the pinned `oozextract` version only.
 
 > **Later amendment:** The [2026-12-23 vgmstream r2168 amendment](decisions-amendments-december.md#amendment-2026-12-23-use-the-official-vgmstream-r2168-release-for-wwise-reading-64) is provisional approval for one binary and use only.
 >

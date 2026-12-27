@@ -457,3 +457,45 @@ Muteinous does not verify the identity or version of a tool copy the user suppli
 - Compressed WAV no longer refuses a RIFF size that differs from the file size; its other checks remain unchanged.
 - Evidence: a read-only local census of two Source installations found 5,912 of 21,175 archived sounds refused by the strict reader, none with audio missing.
 - No dependency is added; the PyAV release gate is unchanged.
+
+## Amendment 2026-12-26: native Windows and containerised Linux builds, and the optional oozextract package (#277, #276)
+
+**Status: Approved when the maintainer merges the pull request that adds this record ([#277](https://github.com/heaje/muteinous/issues/277)).** The [build architecture plan](../build-architecture.md) contains the build matrix,
+setup, CI/release sequence and evidence.
+
+- **D160.** Permit one additional distributable package in this repository:
+  the optional compiled `oozextract` binding. `muteinous` remains one
+  pure-Python package and works without the binding; Oodle entries then report
+  unsupported. #276 proposed this packaging shape subject to confirmation;
+  merging the pull request that adds this record confirms it.
+- **D163–D165.** D163 is unchanged: build commands are Task targets. D164's uv
+  rules are unchanged; add committed `Cargo.lock`, a pinned Rust toolchain, and
+  Dependabot Cargo and Docker updates. D165 PR checks also build and test the
+  binding on Windows and in the Linux container. Local `task check` and
+  `task setup` do not require Rust. macOS does not build it.
+- **D166.** Releases also carry `oozextract` wheels for Windows x64 and Linux
+  x86_64, with corresponding source and notices, built from the same source
+  revision and sharing the `muteinous` version. No PyPI, draft-only release,
+  and human publication remain unchanged. The shared version and Linux wheel
+  inclusion are defaults approved by merging the pull request that adds this
+  record, not separately selected maintainer choices.
+- **D168 exception.** The maintainer chose `oozextract` on 2026-12-25 after
+  being told it needs a D168 exception (#276). Adopt `oozextract` 0.5.8, commit
+  `f78768845bde41a7c528815e57660d5c5ceec369`, crate SHA-256
+  `df732fee7a2c1896251517570b2504b4724069397ef83bbf019652b8851e0e53`, used
+  in process. Although labelled MIT, it ports GPL-3.0+ `ooz`, whose author
+  declined to relicense (#276); treat it as GPL. The binding wheel and any
+  distributed application including it are under GPL v3; project source stays
+  Apache-2.0. Before distribution, corresponding source for the binding and
+  linked crates at exact versions, licence texts, and dependency review remain
+  required; this amendment does not claim the licensing inventory or dependency
+  review is complete. The crate panics on some corrupted input, so the binding
+  must raise an ordinary Python exception; it can return wrong data without an
+  error, so callers check the container hash. Version 0.5.8 has two `unsafe`
+  blocks; recheck on updates.
+- **D171.** This records adoption approval for this pinned version only.
+
+Nothing here implements the build, binding, tests or release changes. The
+throwaway Windows MSVC trial recorded in the [plan](../build-architecture.md)
+succeeded; it is not the #276 binding. The licensing and distribution gates
+above must be satisfied before distribution.

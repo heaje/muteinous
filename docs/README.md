@@ -25,6 +25,7 @@ The [decision coverage index](architecture/decision-coverage.md) records impleme
 | Speech and job execution | [Speech recognition](speech-recognition.md), [job infrastructure](../src/muteinous/infrastructure/jobs/README.md) |
 | Language and filtering configuration | [Language assessment](language-assessment.md), [censorship configuration](censorship-configuration.md), [word catalog requirements](word-catalog-requirements.md) |
 | Environment and compatibility | [Python compatibility](python-compatibility.md), [development](development.md) |
+| Build architecture | [Build architecture plan](build-architecture.md) |
 
 ## Research, qualification and evidence
 
