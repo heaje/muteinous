@@ -25,3 +25,32 @@ updates:
         applies-to: version-updates
         patterns:
           - "*"
+
+  - package-ecosystem: "cargo"
+    directory: "/native/oozextract"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "build"
+      include: "scope"
+    groups:
+      cargo-dependencies:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        # oozextract's GPL exception covers only 0.5.8; updates need a new review.
+        exclude-patterns:
+          - "oozextract"
+
+  - package-ecosystem: "docker"
+    directory: "/native/oozextract"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "build"
+      include: "scope"
+    groups:
+      docker-dependencies:
+        applies-to: version-updates
+        patterns:
+          - "*"

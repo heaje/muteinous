@@ -68,6 +68,14 @@ tasks:
     deps: [ready]
     cmds:
       - '"{{.PYTHON}}" scripts/oozextract.py test'
+  build-oozextract-linux:
+    desc: Build the Linux manylinux oozextract wheel in Docker
+    cmds:
+      - '"{{.PYTHON}}" scripts/oozextract.py build-linux'
+  test-oozextract-linux:
+    desc: Test the Linux oozextract wheel in Docker
+    cmds:
+      - '"{{.PYTHON}}" scripts/oozextract.py test-linux'
   release-material:
     desc: Generate PyAV notices from verified pinned inputs
     deps: [ready]

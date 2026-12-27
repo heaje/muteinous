@@ -140,6 +140,8 @@ These are later, separate implementation PRs:
 6. Add the installer when the desktop app exists.
 7. Add Linux distro packages later.
 
+Steps 1–4 now have implementations in this work.
+
 ## Windows build trial
 
 On 2026-12-26, a subagent ran a throwaway binding trial on one Windows 11
