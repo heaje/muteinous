@@ -140,6 +140,8 @@ Protect `main` through available GitHub repository rulesets or branch protection
 
 ## D166 — Version and publish intentionally through Git tags and draft GitHub Releases
 
+> **Later amendment:** The [2026-12-26 amendment](decisions-amendments-december.md#amendment-2026-12-26-one-legacy-release-history-commit-277) exempts exactly one existing commit from release-history validation.
+
 > **Later amendment:** The [2026-12-26 amendment](decisions-amendments-december.md#amendment-2026-12-26-native-windows-and-containerised-linux-builds-and-the-optional-oozextract-package-277-276) adds Windows x64 and Linux x86_64 binding wheels, source and notices to same-revision releases.
 
 > **Current interpretation:** The [2026-12-10 code signing amendment](decisions-amendments-december.md#amendment-2026-12-10-windows-code-signing-route-141) records that the first Windows release may ship unsigned and states the intended later signing route. The rest of D166 is unchanged.

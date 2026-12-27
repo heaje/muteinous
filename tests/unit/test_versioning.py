@@ -95,6 +95,63 @@ def test_release_history_boundary(monkeypatch: pytest.MonkeyPatch, state: str) -
         cz.assert_called_once_with("check", "--rev-range", f"{bootstrap}..HEAD")
 
 
+@pytest.mark.parametrize(
+    ("bad_range", "expected_range"),
+    [
+        ("before", f"{release.BOOTSTRAP}..{'c' * 40}"),
+        ("after", f"{release.HISTORY_EXEMPT_COMMIT}..HEAD"),
+    ],
+)
+def test_history_exemption_does_not_exempt_other_commits(
+    monkeypatch: pytest.MonkeyPatch, bad_range: str, expected_range: str
+) -> None:
+    history = f"{release.HISTORY_EXEMPT_COMMIT}\n{release.BOOTSTRAP}"
+
+    def git(*args: str) -> str:
+        if args == ("rev-list", "HEAD"):
+            return history
+        if args == ("rev-parse", f"{release.HISTORY_EXEMPT_COMMIT}^"):
+            return "c" * 40
+        if args[:2] == ("rev-list", "--count"):
+            return "1" if args[2] == expected_range else "0"
+        raise AssertionError(args)
+
+    cz = Mock(
+        side_effect=RuntimeError(f"nonconventional {bad_range} commit"),
+    )
+    monkeypatch.setattr(release, "git", git)
+    monkeypatch.setattr(release, "cz", cz)
+    with pytest.raises(RuntimeError, match=f"nonconventional {bad_range} commit"):
+        release.check_history()
+    cz.assert_called_once_with("check", "--rev-range", expected_range)
+
+
+def test_exempt_commit_at_head_skips_empty_ranges(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    history = f"{release.HISTORY_EXEMPT_COMMIT}\n{release.BOOTSTRAP}"
+    responses = {
+        ("rev-list", "HEAD"): history,
+        ("rev-parse", f"{release.HISTORY_EXEMPT_COMMIT}^"): release.BOOTSTRAP,
+        (
+            "rev-list",
+            "--count",
+            f"{release.BOOTSTRAP}..{release.BOOTSTRAP}",
+        ): "0",
+        (
+            "rev-list",
+            "--count",
+            f"{release.HISTORY_EXEMPT_COMMIT}..HEAD",
+        ): "0",
+    }
+    git = Mock(side_effect=lambda *args: responses[args])
+    cz = Mock()
+    monkeypatch.setattr(release, "git", git)
+    monkeypatch.setattr(release, "cz", cz)
+    release.check_history()
+    cz.assert_not_called()
+
+
 def test_divergent_release_tag_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(release, "local_tags", lambda: {"v0.1.0": OTHER_SHA})
     git = Mock(side_effect=RuntimeError("merge-base"))

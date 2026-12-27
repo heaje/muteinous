@@ -1122,6 +1122,8 @@ Later amendment: [2026-12-25 read uncompressed WAV with PyAV (#269)](decisions-a
 
 ## [Amendment 2026-12-26: native Windows and containerised Linux builds, and the optional oozextract package (#277, #276)](decisions-amendments-december.md#amendment-2026-12-26-native-windows-and-containerised-linux-builds-and-the-optional-oozextract-package-277-276)
 
+## [Amendment 2026-12-26: one legacy release-history commit (#277)](decisions-amendments-december.md#amendment-2026-12-26-one-legacy-release-history-commit-277)
+
 See the [build architecture plan](../build-architecture.md).
 
 ## [Approved Issue #55 implementation decisions (2026-12-01)](decisions-amendments-m1-m2.md#approved-issue-55-implementation-decisions-2026-12-01)

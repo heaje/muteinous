@@ -228,6 +228,8 @@ Navigate to the detailed coverage row; canonical decision text and amendments re
 
 ## [Issue 55 PR 85 evidence](decision-coverage-evidence.md#issue-55-pr-85-evidence)
 
+## [Issues 276/277 and PRs 278, 281, 284, 285 evidence](decision-coverage-evidence.md#issues-276277-and-prs-278-281-284-285-evidence)
+
 ## Updating this tracker
 
 The [deferred verification register](../../.agents/current-state.md#deferred-verification) is the cross-task home for outstanding checks transferred from closed implementation issues; issue closure does not change verification status. Experimental branch-only evidence is not main-branch implementation.
