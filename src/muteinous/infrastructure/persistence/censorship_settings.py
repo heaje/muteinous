@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import json
-import os
-import tempfile
 import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -26,6 +24,7 @@ from muteinous.core.filtering.settings import (
     TextSettings,
     TextStyle,
 )
+from muteinous.infrastructure.persistence.atomic_write import write_text_atomically
 from muteinous.infrastructure.platform.region import detect_country_code
 
 SETTINGS_FILENAME = "censorship-settings.json"
@@ -312,22 +311,17 @@ def _write(path: Path, configuration: UserConfiguration) -> None:
         serialized = json.dumps(data, sort_keys=True, ensure_ascii=True)
     except (TypeError, ValueError, AttributeError) as exc:
         raise CensorshipSettingsError("Cannot serialize censorship settings.") from exc
-    temporary: str | None = None
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        with tempfile.NamedTemporaryFile(
-            "w", encoding="utf-8", dir=path.parent, delete=False
-        ) as stream:
-            temporary = stream.name
-            stream.write(serialized)
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.replace(temporary, path)
     except OSError as exc:
         raise CensorshipSettingsError("Cannot write censorship settings.") from exc
-    finally:
-        if temporary is not None and os.path.exists(temporary):
-            os.unlink(temporary)
+    write_text_atomically(
+        path,
+        serialized,
+        write_error=lambda _exc: CensorshipSettingsError(
+            "Cannot write censorship settings."
+        ),
+    )
 
 
 def load_configuration(

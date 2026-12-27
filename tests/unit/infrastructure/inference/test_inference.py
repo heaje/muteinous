@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import sys
 import time
+import urllib.request
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
@@ -170,6 +171,46 @@ def test_size_mismatch_is_rejected_without_publishing(tmp_path: Path) -> None:
     assert not (
         tmp_path / "root" / "models" / manifest.model_id / manifest.revision
     ).exists()
+
+
+@pytest.mark.portable
+def test_oversized_default_download_stops_early_and_cleans_stage(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    manifest, _ = _manifest()
+    chunk = b"x" * (1024 * 1024)
+    manifest = replace(
+        manifest, files=(replace(manifest.files[0], size=len(chunk) + 1),)
+    )
+
+    class Response:
+        headers: dict[str, str] = {}
+        reads = 0
+
+        def __enter__(self) -> Response:
+            return self
+
+        def __exit__(self, *_args: object) -> None:
+            return None
+
+        def geturl(self) -> str:
+            return "https://example.test/model"
+
+        def read(self, _size: int) -> bytes:
+            self.reads += 1
+            return chunk if self.reads <= 20 else b""
+
+    response = Response()
+    monkeypatch.setattr(urllib.request, "urlopen", lambda *_args, **_kwargs: response)
+    store = ModelStore(tmp_path / "root")
+
+    with pytest.raises(ModelStoreError, match="exceeded its pinned size"):
+        store.download(manifest, DownloadApproval(store.request(manifest).artifact_key))
+
+    model_dir = tmp_path / "root" / "models" / manifest.model_id
+    assert response.reads == 2
+    assert not (model_dir / manifest.revision).exists()
+    assert not list(model_dir.glob(".model-stage-*"))
 
 
 @pytest.mark.portable

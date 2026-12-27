@@ -179,16 +179,6 @@ def _overlap(a: tuple[float, float], b: tuple[float, float]) -> bool:
     return max(a[0], b[0]) < min(a[1], b[1])
 
 
-def _merge_text(ranges: tuple[tuple[int, int], ...]) -> tuple[tuple[int, int], ...]:
-    merged: list[tuple[int, int]] = []
-    for start, end in sorted(ranges):
-        if merged and start <= merged[-1][1]:
-            merged[-1] = (merged[-1][0], max(merged[-1][1], end))
-        else:
-            merged.append((start, end))
-    return tuple(merged)
-
-
 def _portion_values(raw: object) -> tuple[LanguagePortion | None, ...]:
     if not isinstance(raw, (tuple, list)):
         return (None,)
@@ -390,7 +380,7 @@ def _mixed_isolation(
         )
         audio_frames = tuple(sorted((lo, hi) for lo, hi in rounded if lo < hi))
         audio_valid = bool(audio_frames)
-    text_ranges = _merge_text(tuple(english_text)) if text_valid else ()
+    text_ranges = merge_ranges(tuple(english_text)) if text_valid else ()
     if text_valid:
         text_valid = bool(text_ranges)
     return (
@@ -399,7 +389,7 @@ def _mixed_isolation(
         audio_frames,
         merge_ranges(tuple(protected_audio)),
         text_ranges,
-        _merge_text(tuple(protected_text)),
+        merge_ranges(tuple(protected_text)),
     )
 
 

@@ -43,10 +43,10 @@ def inward_frames(
     )
 
 
-def merge_ranges(
-    ranges: tuple[tuple[float, float], ...],
-) -> tuple[tuple[float, float], ...]:
-    merged: list[tuple[float, float]] = []
+def merge_ranges[T: (int, float)](
+    ranges: tuple[tuple[T, T], ...],
+) -> tuple[tuple[T, T], ...]:
+    merged: list[tuple[T, T]] = []
     for start, end in sorted(ranges):
         if merged and start <= merged[-1][1]:
             merged[-1] = (merged[-1][0], max(merged[-1][1], end))

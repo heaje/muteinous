@@ -4,19 +4,23 @@ from __future__ import annotations
 
 import hashlib
 import json
-import re
 import unicodedata
 from dataclasses import dataclass
 from importlib.resources import files
 from typing import Any
 
-from muteinous.core.filtering.catalog import Catalog, CatalogEntry, RegionalMembership
+from muteinous.core.filtering.catalog import (
+    BUILTIN_PRESET_IDS,
+    CUSTOM_ID_PREFIX,
+    Catalog,
+    CatalogEntry,
+    RegionalMembership,
+    is_valid_id,
+)
 from muteinous.core.filtering.regions import REGION_IDS
 
-PRESETS = frozenset({"light", "moderate", "strict"})
 TIERS = frozenset({"mild", "moderate", "strong", "severe"})
 CATEGORIES = frozenset({"profanity", "slur", "deity", "crude", "sexual-anatomical"})
-_ID = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}\Z", re.ASCII)
 
 
 class WordCatalogError(ValueError):
@@ -26,8 +30,8 @@ class WordCatalogError(ValueError):
 def _valid_id(value: object) -> bool:
     return (
         isinstance(value, str)
-        and bool(_ID.fullmatch(value))
-        and not value.startswith("custom.")
+        and is_valid_id(value)
+        and not value.startswith(CUSTOM_ID_PREFIX)
     )
 
 
@@ -177,7 +181,7 @@ def _profile(raw: object) -> Profile:
         or not presets
         or any(not isinstance(x, str) for x in presets)
         or len(set(presets)) != len(presets)
-        or not set(presets) <= PRESETS
+        or not set(presets) <= set(BUILTIN_PRESET_IDS)
         or "strict" not in presets
     ):
         raise WordCatalogError("invalid explicit preset memberships")

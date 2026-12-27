@@ -9,12 +9,12 @@ import shutil
 import tempfile
 import threading
 import urllib.parse
-import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import BinaryIO
+from typing import BinaryIO, cast
 
+from muteinous.infrastructure.downloads import BoundedOutput, fetch_https, hash_file
 from muteinous.infrastructure.storage._filesystem import (
     StorageError,
     checked_stat,
@@ -100,21 +100,20 @@ def describe_download(manifest: ModelManifest) -> DownloadRequest:
 def _default_fetch(
     url: str, output: BinaryIO, cancelled: Cancelled, progress: Progress | None
 ) -> None:
-    request = urllib.request.Request(url, headers={"User-Agent": "muteinous"})
-    with urllib.request.urlopen(request, timeout=60) as response:
-        if urllib.parse.urlsplit(response.geturl()).scheme != "https":
-            raise ModelStoreError("Model download redirected to a non-HTTPS URL")
-        received = 0
-        while True:
-            if cancelled():
-                raise DownloadCancelled("Model download cancelled")
-            chunk = response.read(1024 * 1024)
-            if not chunk:
-                break
-            output.write(chunk)
-            received += len(chunk)
-            if progress is not None:
-                progress(received, int(response.headers.get("Content-Length", "0")))
+    fetch_https(
+        url,
+        output,
+        cancelled,
+        None
+        if progress is None
+        else lambda received, headers: progress(
+            received, int(headers.get("Content-Length", "0"))
+        ),
+        cancelled_error=lambda: DownloadCancelled("Model download cancelled"),
+        non_https_error=lambda: ModelStoreError(
+            "Model download redirected to a non-HTTPS URL"
+        ),
+    )
 
 
 class ModelStore:
@@ -179,7 +178,22 @@ class ModelStore:
                                 completed_bytes + received, request.total_bytes
                             )
                         )
-                        self._fetch(url, output, cancelled, report)
+                        self._fetch(
+                            url,
+                            cast(
+                                BinaryIO,
+                                BoundedOutput(
+                                    output,
+                                    entry.size,
+                                    lambda: ModelStoreError(
+                                        "Model download exceeded its pinned size: "
+                                        f"{entry.local_filename}"
+                                    ),
+                                ),
+                            ),
+                            cancelled,
+                            report,
+                        )
                     if cancelled():
                         raise DownloadCancelled("Model download cancelled")
                     self._verify_file(target, entry)
@@ -298,13 +312,8 @@ class ModelStore:
     @staticmethod
     def _verify_file(path: Path, entry: ModelFile) -> None:
         checked_stat(path, directory=False)
-        hasher = hashlib.sha256()
-        size = 0
-        with path.open("rb") as stream:
-            while chunk := stream.read(1024 * 1024):
-                size += len(chunk)
-                hasher.update(chunk)
-        if size != entry.size or hasher.hexdigest() != entry.sha256:
+        size, digest = hash_file(path)
+        if size != entry.size or digest != entry.sha256:
             raise ModelStoreError(
                 f"Model artifact failed verification: {entry.local_filename}"
             )

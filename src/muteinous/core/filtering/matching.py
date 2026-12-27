@@ -11,6 +11,7 @@ from muteinous.core.filtering.word_catalog import (
     Profile,
     Variant,
     WordCatalog,
+    _base_word,
     _normal,
     _tokens,
     _word,
@@ -59,10 +60,6 @@ class Occurrence:
     entry_id: str
     variant_id: str
     match: Match
-
-
-def _base_word(character: str) -> bool:
-    return unicodedata.category(character)[0] in "LNM"
 
 
 def _mapped(text: str) -> tuple[str, tuple[int, ...], tuple[int, ...]]:
