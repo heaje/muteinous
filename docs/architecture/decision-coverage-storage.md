@@ -154,7 +154,7 @@
 
 | Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
 | --- | --- | --- | --- | --- |
-| D123 | Initial / as applicable | In progress | [#22](https://github.com/heaje/muteinous/issues/22) / [PR #28](https://github.com/heaje/muteinous/pull/28) | Known minima per filesystem and runtime shortage handling; application estimates/composition remain open. [Storage foundation](../storage-foundation.md); Current M1 CI evidence and limits: see note above; POSIX/nonportable platform cases remain unverified ([evidence and limits](../../.agents/current-state.md#deferred-verification)). |
+| D123 | Initial / as applicable | In progress | [#22](https://github.com/heaje/muteinous/issues/22) / [PR #28](https://github.com/heaje/muteinous/pull/28) | Known minima per filesystem and runtime shortage handling; application estimates/composition remain open. [Storage foundation](../storage-foundation.md); Current M1 CI evidence and limits: see note above; POSIX/nonportable platform cases remain unverified ([evidence and limits](../../.agents/current-state.md#deferred-verification)). Temporary bank, archive entry and unpacked bundle copies are made without a free-space check ([PR #265](https://github.com/heaje/muteinous/pull/265), [PR #280](https://github.com/heaje/muteinous/pull/280), [PR #293](https://github.com/heaje/muteinous/pull/293), [PR #295](https://github.com/heaje/muteinous/pull/295); [#282](https://github.com/heaje/muteinous/issues/282)); [shared evidence](decision-coverage-evidence.md#game-audio-reading-evidence-prs-233-to-295). |
 
 ## D124
 
