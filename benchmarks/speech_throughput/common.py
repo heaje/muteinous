@@ -150,7 +150,7 @@ def run_digest(records: list[dict[str, Any]]) -> str:
 def analyze_prepared_occurrence(
     item: WorkItem, pipeline: Any, samples: Any
 ) -> tuple[SpeechAssessment, Any, dict[str, float]]:
-    """Reimplement analyze_clip stage by stage to expose per-stage timings."""
+    """Time analyze_clip-equivalent stages for a single-piece clip only."""
     times = {
         key: 0.0 for key in ("read_verify", "prepare", "recognize", "align", "other")
     }

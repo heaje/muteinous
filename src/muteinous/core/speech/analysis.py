@@ -6,9 +6,10 @@ from enum import StrEnum
 from muteinous.core.audio.resample import PREPARATION_IDENTITY
 from muteinous.core.filtering.language import LanguageVerdict
 from muteinous.models.segment import SegmentKey
-from muteinous.models.speech import SpeechAnalysisResult
+from muteinous.models.speech import SpeechAnalysisResult, WordTiming
 
 from .limits import LIMITS_IDENTITY, bound_recognition
+from .pieces import MAXIMUM_CLIP_SECONDS, SAMPLE_RATE, piece_seconds, split_pieces
 from .signature import AnalysisSignature, analysis_signature
 from .stages import (
     Aligner,
@@ -96,7 +97,7 @@ def analyze_clip(
     pipeline: SpeechPipeline,
     cancelled: Cancelled,
 ) -> tuple[SpeechAssessment, SpeechAnalysisResult | None]:
-    if decoded_duration > pipeline.max_clip_seconds:
+    if decoded_duration > MAXIMUM_CLIP_SECONDS:
         return SpeechAssessment(
             SpeechAssessmentKind.NOT_ASSESSED,
             "Decoded duration exceeds the qualified clip limit",
@@ -106,43 +107,70 @@ def analyze_clip(
     if not pipeline.gate.has_speech(samples):
         return SpeechAssessment(SpeechAssessmentKind.GATE_SKIPPED), None
 
-    try:
-        recognition = pipeline.recognizer.recognize(samples, cancelled)
-    except ClipAnalysisError as error:
-        return SpeechAssessment(SpeechAssessmentKind.FAILED, str(error)), None
-    bounded, was_bounded = bound_recognition(recognition, decoded_duration)
-    if not bounded.words:
-        if bounded.transcript:
-            return SpeechAssessment(
-                SpeechAssessmentKind.FAILED,
-                "Recognizer returned transcript without recognized words",
-                was_bounded,
-            ), None
+    max_piece_samples = int(piece_seconds(pipeline.max_clip_seconds) * SAMPLE_RATE)
+    pieces = (
+        ((0, samples),)
+        if len(samples) <= max_piece_samples
+        else split_pieces(samples, max_piece_samples)
+    )
+    transcripts: list[str] = []
+    all_words: list[WordTiming] = []
+    was_bounded = False
+    for offset, piece in pieces:
+        if not piece.any():
+            continue
         try:
-            result = SpeechAnalysisResult(key, "", (), decoded_duration)
-        except ValueError as error:
+            recognition = pipeline.recognizer.recognize(piece, cancelled)
+        except ClipAnalysisError as error:
+            return SpeechAssessment(SpeechAssessmentKind.FAILED, str(error)), None
+        duration = (
+            decoded_duration
+            if len(samples) <= max_piece_samples
+            else len(piece) / SAMPLE_RATE
+        )
+        bounded, piece_bounded = bound_recognition(recognition, duration)
+        was_bounded = was_bounded or piece_bounded
+        if not bounded.words:
+            if bounded.transcript:
+                return SpeechAssessment(
+                    SpeechAssessmentKind.FAILED,
+                    "Recognizer returned transcript without recognized words",
+                    was_bounded,
+                ), None
+            continue
+        try:
+            aligned = pipeline.aligner.align(piece, bounded.words, cancelled)
+        except ClipAnalysisError as error:
             return SpeechAssessment(
                 SpeechAssessmentKind.FAILED, str(error), was_bounded
             ), None
+        if tuple(word.text for word in aligned) != bounded.words:
+            return SpeechAssessment(
+                SpeechAssessmentKind.FAILED,
+                "Aligner output words differ from recognition",
+                was_bounded,
+            ), None
+        transcripts.append(bounded.transcript)
+        all_words.extend(
+            WordTiming(
+                word.text,
+                None if word.start is None else word.start + offset / SAMPLE_RATE,
+                None if word.end is None else word.end + offset / SAMPLE_RATE,
+                word.alignment_score,
+            )
+            for word in aligned
+        )
+    if not all_words:
+        try:
+            result = SpeechAnalysisResult(key, "", (), decoded_duration)
+        except ValueError as error:
+            return SpeechAssessment(SpeechAssessmentKind.FAILED, str(error)), None
         return SpeechAssessment(
             SpeechAssessmentKind.NO_SPEECH_RECOGNIZED, bounded_output=was_bounded
         ), result
-
-    try:
-        aligned = pipeline.aligner.align(samples, bounded.words, cancelled)
-    except ClipAnalysisError as error:
-        return SpeechAssessment(
-            SpeechAssessmentKind.FAILED, str(error), was_bounded
-        ), None
-    if tuple(word.text for word in aligned) != bounded.words:
-        return SpeechAssessment(
-            SpeechAssessmentKind.FAILED,
-            "Aligner output words differ from recognition",
-            was_bounded,
-        ), None
     try:
         result = SpeechAnalysisResult(
-            key, bounded.transcript, tuple(aligned), decoded_duration
+            key, " ".join(transcripts), tuple(all_words), decoded_duration
         )
     except (ValueError, TypeError) as error:
         return SpeechAssessment(

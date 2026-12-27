@@ -26,6 +26,10 @@ from muteinous.core.speech.analysis import (
     SpeechPipeline,
     analyze_clip,
 )
+from muteinous.core.speech.pieces import (
+    MAXIMUM_CLIP_SECONDS,
+    piece_seconds,
+)
 from muteinous.core.speech.results import SpeechScanResult
 from muteinous.core.speech.signature import AnalysisSignature
 from muteinous.core.speech.stages import AnalysisCancelled
@@ -86,6 +90,15 @@ from muteinous.plugins.video_games.scanning.volumes import (
 )
 
 SPEECH_BACKEND = "speech-analysis"
+IN_FLIGHT_LONG_CLIP_SHARE = (
+    1 / 30
+)  # Held decoded audio is about 1 MB/s vs 30 MB/s analyzed.
+
+
+def in_flight_duration_seconds(duration: float, piece: float) -> float:
+    if duration > MAXIMUM_CLIP_SECONDS:
+        return 0.0
+    return min(duration, piece) + max(0.0, duration - piece) * IN_FLIGHT_LONG_CLIP_SHARE
 
 
 class _ContainerProof:
@@ -448,7 +461,7 @@ def submit_speech_analysis(
             verdict = language[segment_id].verdict
             unsupported = verdict == LanguageVerdict.UNSUPPORTED
             # A language skip applies at any length, so it is reported as such.
-            if duration > pipeline.max_clip_seconds and not unsupported:
+            if duration > MAXIMUM_CLIP_SECONDS and not unsupported:
                 return (
                     segment_id,
                     SpeechAssessment(
@@ -859,6 +872,7 @@ def submit_speech_analysis(
                         fingerprint,
                     )
                 samples = prepare_analysis_audio(reader.info, blocks)
+                del blocks
             except VerifiedBlockMismatch:
                 return (
                     segment_id,
@@ -986,8 +1000,8 @@ def submit_speech_analysis(
         for index, occurrence in enumerate(occurrences):
             pcm = PCMFormat(**cast(dict[str, Any], occurrence["pcm"]))
             duration = pcm.frames / pcm.rate
-            in_flight_seconds[index] = (
-                0.0 if duration > pipeline.max_clip_seconds else duration
+            in_flight_seconds[index] = in_flight_duration_seconds(
+                duration, piece_seconds(pipeline.max_clip_seconds)
             )
         outcomes: list[
             tuple[

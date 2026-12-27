@@ -6,9 +6,11 @@ from muteinous.core.speech.analysis import (
     SpeechPipeline,
     analyze_clip,
 )
+from muteinous.core.speech.pieces import MAXIMUM_CLIP_SECONDS
 from muteinous.core.speech.stages import (
     AnalysisCancelled,
     Cancelled,
+    ClipAnalysisError,
     Identity,
     Recognition,
     Samples,
@@ -73,12 +75,13 @@ def test_assessments_and_no_clamping() -> None:
     )
     assert assessment.kind == SpeechAssessmentKind.SILENT and result is None
     assessment, result = analyze_clip(key, samples, 1.1, pipeline, lambda: False)
-    assert assessment.kind == SpeechAssessmentKind.NOT_ASSESSED and result is None
+    assert assessment.kind == SpeechAssessmentKind.SPEECH_RECOGNIZED
+    assert result is not None
 
     gated = SpeechPipeline.create(recognizer, Aligner(), Gate(False))
     assessment, _ = analyze_clip(key, samples, 1.0, gated, lambda: False)
     assert assessment.kind == SpeechAssessmentKind.GATE_SKIPPED
-    assert recognizer.calls == 1
+    assert recognizer.calls == 2
 
     empty = SpeechPipeline.create(Recognizer(Recognition("", ())), Aligner(), Gate())
     assessment, result = analyze_clip(key, samples, 1.0, empty, lambda: False)
@@ -121,3 +124,112 @@ def test_assessments_and_no_clamping() -> None:
     )
     with pytest.raises(AnalysisCancelled):
         analyze_clip(key, samples, 1.0, cancelled_pipeline, lambda: True)
+
+
+def test_multi_piece_analysis_offsets_words_and_joins_transcripts() -> None:
+    key = SegmentKey("content", "ast:pieces")
+    samples = np.ones(32000, dtype=np.float32)
+    recognizer = Recognizer(Recognition("hello", ("hello",)))
+    pipeline = SpeechPipeline.create(recognizer, Aligner(), Gate())
+
+    assessment, result = analyze_clip(key, samples, 2.0, pipeline, lambda: False)
+
+    assert assessment.kind == SpeechAssessmentKind.SPEECH_RECOGNIZED
+    assert result is not None and result.transcript == "hello hello hello"
+    assert [word.start for word in result.words] == [0.1, 0.7, 1.3]
+    assert recognizer.calls == 3
+
+
+def test_single_piece_uses_one_call_and_preserves_decoded_duration_bound() -> None:
+    key = SegmentKey("content", "ast:single")
+    recognizer = Recognizer(Recognition("hello", ("hello",)))
+    pipeline = SpeechPipeline.create(recognizer, Aligner(), Gate())
+
+    assessment, result = analyze_clip(
+        key, np.ones(16000, dtype=np.float32), 1.1, pipeline, lambda: False
+    )
+
+    assert assessment.kind == SpeechAssessmentKind.SPEECH_RECOGNIZED
+    assert result is not None and result.transcript == "hello"
+    assert recognizer.calls == 1
+
+    assessment, result = analyze_clip(
+        key,
+        np.ones(1, dtype=np.float32),
+        MAXIMUM_CLIP_SECONDS + 1,
+        pipeline,
+        lambda: False,
+    )
+    assert assessment.kind == SpeechAssessmentKind.NOT_ASSESSED
+    assert result is None
+
+
+def test_a_failed_piece_fails_the_whole_clip() -> None:
+    class FailsOnSecondCall(Recognizer):
+        def recognize(self, samples: Samples, cancelled: Cancelled) -> Recognition:
+            self.calls += 1
+            if self.calls == 2:
+                raise ClipAnalysisError("piece failed")
+            return self.result
+
+    recognizer = FailsOnSecondCall(Recognition("hello", ("hello",)))
+    pipeline = SpeechPipeline.create(recognizer, Aligner(), Gate())
+
+    assessment, result = analyze_clip(
+        SegmentKey("content", "ast:failure"),
+        np.ones(32000, dtype=np.float32),
+        2.0,
+        pipeline,
+        lambda: False,
+    )
+
+    assert assessment.kind == SpeechAssessmentKind.FAILED
+    assert result is None
+
+
+def test_silent_piece_is_skipped_without_skipping_later_analysis() -> None:
+    samples = np.zeros(24000, dtype=np.float32)
+    samples[:1600] = 1
+    recognizer = Recognizer(Recognition("hello", ("hello",)))
+    pipeline = SpeechPipeline.create(recognizer, Aligner(), Gate())
+
+    assessment, result = analyze_clip(
+        SegmentKey("content", "ast:silent-piece"),
+        samples,
+        1.5,
+        pipeline,
+        lambda: False,
+    )
+
+    assert assessment.kind == SpeechAssessmentKind.SPEECH_RECOGNIZED
+    assert result is not None and result.transcript == "hello"
+    assert recognizer.calls == 1
+
+
+def test_repetition_bound_in_one_piece_preserves_later_piece() -> None:
+    class RepeatsThenSpeaks:
+        identity: Identity = {"recognizer": "sequence"}
+        max_clip_seconds = 1.0
+
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def recognize(self, samples: Samples, cancelled: Cancelled) -> Recognition:
+            self.calls += 1
+            words = ("echo",) * 8 if self.calls == 1 else ("later",)
+            return Recognition(" ".join(words), words)
+
+    recognizer = RepeatsThenSpeaks()
+    pipeline = SpeechPipeline.create(recognizer, Aligner(), Gate())
+
+    assessment, result = analyze_clip(
+        SegmentKey("content", "ast:repetition"),
+        np.ones(32000, dtype=np.float32),
+        2.0,
+        pipeline,
+        lambda: False,
+    )
+
+    assert assessment.kind == SpeechAssessmentKind.SPEECH_RECOGNIZED
+    assert result is not None and result.transcript == "echo later later"
+    assert recognizer.calls == 3

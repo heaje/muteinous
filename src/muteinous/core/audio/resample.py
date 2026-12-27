@@ -78,8 +78,8 @@ def prepare_analysis_audio(
     info: PCMFormat, blocks: Iterable[bytes]
 ) -> NDArray[np.float32]:
     decoded = [
-        _decode(block, info.representation) for block in checked_blocks(info, blocks)
+        _decode(block, info.representation).reshape(-1, info.channels).mean(axis=1)
+        for block in checked_blocks(info, blocks)
     ]
-    interleaved = np.concatenate(decoded) if decoded else np.empty(0, dtype=np.float64)
-    mono = interleaved.reshape(-1, info.channels).mean(axis=1)
+    mono = np.concatenate(decoded) if decoded else np.empty(0, dtype=np.float64)
     return _resample(mono, info.rate)

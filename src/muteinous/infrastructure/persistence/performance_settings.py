@@ -14,7 +14,7 @@ SETTINGS_FILENAME = "performance-settings.json"
 SCHEMA_VERSION = 1
 GIB = 1024**3
 WORKER_MEMORY_BYTES = 2 * GIB
-# 120 seconds equals the pipeline clip maximum; the two constants are independent.
+# Retain a 120-second minimum even though clips may now be analyzed in pieces.
 MIN_AUDIO_IN_FLIGHT_SECONDS = 120
 AUDIO_SECONDS_PER_GIB = 15
 

@@ -133,3 +133,17 @@ def test_resampling_preserves_frequency_and_length(rate: int) -> None:
         )
         < 3
     )
+
+
+@pytest.mark.portable
+def test_multichannel_blocks_mix_identically_to_whole_array() -> None:
+    data = np.array(
+        [[0.1, -0.8, 0.3], [-0.5, 0.2, 0.9], [0.4, 0.6, -0.1]],
+        dtype="<f4",
+    )
+    blocks = [data[:1].tobytes(), data[1:].tobytes()]
+    expected = data.astype(np.float64).mean(axis=1).astype(np.float32)
+
+    actual = prepare_analysis_audio(PCMFormat(16000, 3, "f32", 3), blocks)
+
+    np.testing.assert_array_equal(actual, expected)
