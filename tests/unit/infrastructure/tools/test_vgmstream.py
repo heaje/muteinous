@@ -4,7 +4,12 @@ from pathlib import Path
 
 import pytest
 
-from muteinous.infrastructure.tools import ToolCancelled, ToolFailure, ToolUnavailable
+from muteinous.infrastructure.tools import (
+    ToolCancelled,
+    ToolFailure,
+    ToolLimitExceeded,
+    ToolUnavailable,
+)
 from muteinous.infrastructure.tools.vgmstream import DecodeLimits, VgmstreamDecoder
 
 pytestmark = pytest.mark.portable
@@ -144,12 +149,12 @@ def test_rejects_oversized_output(tmp_path: Path) -> None:
     decoder = VgmstreamDecoder(
         (sys.executable, "-I", str(script)), limits=DecodeLimits(max_output_bytes=50)
     )
-    with pytest.raises(ToolFailure):
+    with pytest.raises(ToolLimitExceeded, match="50 bytes output limit"):
         decoder.decode(tmp_path / "source", tmp_path)
 
 
 def test_timeout_and_cancellation_stop_child(tmp_path: Path) -> None:
-    with pytest.raises(ToolFailure):
+    with pytest.raises(ToolLimitExceeded, match="0.05-second time limit"):
         _decoder(tmp_path, "hang", DecodeLimits(timeout_seconds=0.05)).decode(
             tmp_path / "source", tmp_path
         )
@@ -160,6 +165,12 @@ def test_timeout_and_cancellation_stop_child(tmp_path: Path) -> None:
             tmp_path,
             cancelled=lambda: time.monotonic() - started > 0.05,
         )
+
+
+def test_nonzero_exit_is_not_a_limit_failure(tmp_path: Path) -> None:
+    with pytest.raises(ToolFailure) as caught:
+        _decoder(tmp_path, "nonzero").decode(tmp_path / "source", tmp_path)
+    assert not isinstance(caught.value, ToolLimitExceeded)
 
 
 def test_missing_executable_is_unavailable(tmp_path: Path) -> None:

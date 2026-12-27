@@ -7,7 +7,12 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import BinaryIO
 
-from muteinous.infrastructure.tools import ToolCancelled, ToolError, ToolUnavailable
+from muteinous.infrastructure.tools import (
+    ToolCancelled,
+    ToolError,
+    ToolLimitExceeded,
+    ToolUnavailable,
+)
 from muteinous.infrastructure.tools.vgmstream import VgmstreamDecoder
 from muteinous.plugins.video_games.formats.audio.base import (
     AudioReader,
@@ -108,6 +113,8 @@ class StagedVgmstreamBank(StagedBank):
                 raise ReadCancelled(str(error)) from error
             except ToolUnavailable as error:
                 raise DecoderUnavailable(str(error)) from error
+            except ToolLimitExceeded as error:
+                raise UnsupportedFormat(str(error)) from error
             except ToolError as error:
                 raise MalformedFormat(str(error)) from error
         if count > MAX_BANK_SOUNDS:
@@ -137,6 +144,8 @@ class StagedVgmstreamBank(StagedBank):
                 raise ReadCancelled(str(error)) from error
             except ToolUnavailable as error:
                 raise DecoderUnavailable(str(error)) from error
+            except ToolLimitExceeded as error:
+                raise UnsupportedFormat(str(error)) from error
             except ToolError as error:
                 raise MalformedFormat(str(error)) from error
 

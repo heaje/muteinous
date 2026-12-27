@@ -9,7 +9,12 @@ from pathlib import Path
 from typing import BinaryIO
 
 from muteinous.core.audio.pcm import PCMFormat
-from muteinous.infrastructure.tools import ToolCancelled, ToolError, ToolUnavailable
+from muteinous.infrastructure.tools import (
+    ToolCancelled,
+    ToolError,
+    ToolLimitExceeded,
+    ToolUnavailable,
+)
 from muteinous.infrastructure.tools.vgmstream import VgmstreamDecoder
 from muteinous.plugins.video_games.formats.audio.base import (
     MAX_SOUND_BYTES,
@@ -188,6 +193,8 @@ class WEMReader:
                 raise ReadCancelled(str(error)) from error
             except ToolUnavailable as error:
                 raise DecoderUnavailable(str(error)) from error
+            except ToolLimitExceeded as error:
+                raise UnsupportedFormat(str(error)) from error
             except ToolError as error:
                 raise MalformedFormat(str(error)) from error
             if "Wwise" not in decoded.source_format:
