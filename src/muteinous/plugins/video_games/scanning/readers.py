@@ -3,13 +3,14 @@
 Each job verifies its sources, builds the views over them, and decides how long
 staged banks and archive entry copies live and who shares them. Every reader the
 jobs read is opened here, and every staged bank and entry copy they read from is
-made here. ``on_read`` is called each time a reader is about to be opened.
+made here. ``on_read`` is called each time a reader is about to be opened. Each
+context manager closes the reader on exit.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from typing import BinaryIO
 
 from muteinous.plugins.video_games.formats.audio.base import (
@@ -43,7 +44,10 @@ def read_file(
 ) -> Iterator[AudioReader]:
     """Read a sound that is a whole file."""
     on_read()
-    yield fmt.open(stream, size, observe=observe, cancelled=cancelled)
+    with closing(
+        fmt.open(stream, size, observe=observe, cancelled=cancelled)
+    ) as reader:
+        yield reader
 
 
 @contextmanager
@@ -87,7 +91,8 @@ def read_bank_sound(
 ) -> Iterator[AudioReader]:
     """Read one numbered sound of a staged bank."""
     on_read()
-    yield bank.open(index, cancelled=cancelled)
+    with closing(bank.open(index, cancelled=cancelled)) as reader:
+        yield reader
 
 
 def stage_bank(

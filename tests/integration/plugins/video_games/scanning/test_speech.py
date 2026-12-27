@@ -324,6 +324,9 @@ def test_changed_header_is_stale_before_blocks_are_decoded(
             blocks_iterated = True
             yield from self.inner.blocks()
 
+        def close(self) -> None:
+            self.inner.close()
+
     def open_with_changed_header(*args: Any, **kwargs: Any) -> AudioReader:
         reader = FAKE_FORMAT.open(*args, **kwargs)
         return ChangedHeaderReader(reader) if return_changed_header else reader

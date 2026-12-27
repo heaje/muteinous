@@ -398,3 +398,6 @@ class WAVCompressedReader:
 
     def blocks(self) -> Iterator[bytes]:
         return checked_blocks(self.info, self._decoded())
+
+    def close(self) -> None:
+        """The caller owns the source stream."""

@@ -107,6 +107,9 @@ class WAVCReader:
     def blocks(self) -> Iterator[bytes]:
         return checked_blocks(self._info, self._native_blocks())
 
+    def close(self) -> None:
+        """The caller owns the source stream."""
+
     def _native_blocks(self) -> Iterator[bytes]:
         decoder = create_decoder(
             "interplayacm",

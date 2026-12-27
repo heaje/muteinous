@@ -222,6 +222,9 @@ class WEMReader:
     def blocks(self) -> Iterator[bytes]:
         return self._reader.blocks()
 
+    def close(self) -> None:
+        self._reader.close()
+
 
 def wem_format(
     decoder: Callable[[], VgmstreamDecoder] | None = None,

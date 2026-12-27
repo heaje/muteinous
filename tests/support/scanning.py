@@ -94,6 +94,9 @@ class FakeReader:
         if read != self._size:
             raise OSError("Fake source size changed")
 
+    def close(self) -> None:
+        """The source stream remains caller-owned."""
+
 
 def open_fake(
     stream: BinaryIO,
