@@ -18,13 +18,13 @@ from tests.integration.plugins.video_games.scanning.test_persistence import (
     _installation,
     _speech,
 )
-from tests.integration.plugins.video_games.scanning.test_scan import (
+from tests.support.scanning import (
     write_ast,
     write_wav,
 )
-from tests.integration.plugins.video_games.scanning.test_speech import (
+from tests.support.speech import (
     FakeRecognizer,
-    _queue,
+    speech_queue,
 )
 
 pytestmark = pytest.mark.portable
@@ -68,7 +68,7 @@ def test_only_known_unsupported_clips_are_skipped_and_reported(
     # Two seconds, over the fake pipeline's one-second clip limit.
     write_wav(root / "japanese/long.wav", data=bytes(16000))
     recognizer = FakeRecognizer()
-    with _queue() as queue:
+    with speech_queue() as queue:
         installation = _installation(queue, root, storage)
         scan = _scan(
             installation,
@@ -120,7 +120,7 @@ def test_only_known_unsupported_clips_are_skipped_and_reported(
 
 def test_rescan_keeps_evidence_only_for_unchanged_sources(tmp_path: Path) -> None:
     root, storage = _roots(tmp_path, "segment.ast", "asset.ast", "same.ast")
-    with _queue() as queue:
+    with speech_queue() as queue:
         installation = _installation(queue, root, storage)
         scan = _scan(
             installation,
@@ -130,14 +130,14 @@ def test_rescan_keeps_evidence_only_for_unchanged_sources(tmp_path: Path) -> Non
         speech = _speech(installation, scan, FakeRecognizer())
         assert set(_kinds(speech).values()) == {SKIPPED}
 
-    with _queue() as queue:
+    with speech_queue() as queue:
         installation = _installation(queue, root, storage)
         assert _scan(installation) == scan
 
     write_ast(root / "segment.ast", left=44)
     write_ast(root / "asset.ast", left=45)
     recognizer = FakeRecognizer()
-    with _queue() as queue:
+    with speech_queue() as queue:
         installation = _installation(queue, root, storage)
         refreshed = _scan(installation)
         updated = _speech(installation, refreshed, recognizer)
@@ -156,7 +156,7 @@ def test_new_evidence_changes_eligibility_and_reuses_only_analyzed_clips(
     tmp_path: Path,
 ) -> None:
     root, storage = _roots(tmp_path, "first.ast", "second.ast")
-    with _queue() as queue:
+    with speech_queue() as queue:
         installation = _installation(queue, root, storage)
         # Evidence naming nothing the scan verified is not recorded.
         unhinted = _scan(
@@ -191,7 +191,7 @@ def test_skip_failure_and_stale_source_stay_distinct(tmp_path: Path) -> None:
     root, storage = _roots(
         tmp_path, "plain.ast", "japanese/kept.ast", "japanese/changed.ast"
     )
-    with _queue() as queue:
+    with speech_queue() as queue:
         installation = _installation(queue, root, storage)
         scan = _scan(installation)
         write_ast(root / "japanese/changed.ast", left=44)

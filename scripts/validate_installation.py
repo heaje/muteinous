@@ -17,7 +17,6 @@ phases.
 from __future__ import annotations
 
 import argparse
-import ctypes
 import json
 import os
 import platform
@@ -44,6 +43,7 @@ from muteinous.infrastructure.persistence.performance_settings import (
     resolve_workers,
 )
 from muteinous.infrastructure.platform.hardware import detect_hardware
+from muteinous.infrastructure.platform.process_memory import peak_working_set_bytes
 from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespace
 from muteinous.infrastructure.tools import ToolUnavailable
 from muteinous.infrastructure.tools.vgmstream import managed_decoder
@@ -102,43 +102,6 @@ def _validate_paths(root_path: Path, output_path: Path) -> tuple[Path, Path]:
             continue
         raise ValueError(message)
     return root, output
-
-
-def _memory_peak_bytes() -> int | None:
-    if os.name != "nt":
-        return None
-    from ctypes import wintypes
-
-    class Counters(ctypes.Structure):
-        _fields_ = [
-            ("cb", wintypes.DWORD),
-            ("PageFaultCount", wintypes.DWORD),
-            ("PeakWorkingSetSize", ctypes.c_size_t),
-            ("WorkingSetSize", ctypes.c_size_t),
-            ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
-            ("QuotaPagedPoolUsage", ctypes.c_size_t),
-            ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
-            ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
-            ("PagefileUsage", ctypes.c_size_t),
-            ("PeakPagefileUsage", ctypes.c_size_t),
-        ]
-
-    psapi, kernel = ctypes.WinDLL("Psapi.dll"), ctypes.WinDLL("Kernel32.dll")
-    kernel.GetCurrentProcess.restype = wintypes.HANDLE
-    kernel.GetCurrentProcess.argtypes = []
-    psapi.GetProcessMemoryInfo.argtypes = [
-        wintypes.HANDLE,
-        ctypes.POINTER(Counters),
-        wintypes.DWORD,
-    ]
-    psapi.GetProcessMemoryInfo.restype = wintypes.BOOL
-    counters = Counters()
-    counters.cb = ctypes.sizeof(counters)
-    if not psapi.GetProcessMemoryInfo(
-        kernel.GetCurrentProcess(), ctypes.byref(counters), counters.cb
-    ):
-        return None
-    return int(counters.PeakWorkingSetSize)
 
 
 def _short_reason(error: Exception) -> str:
@@ -334,7 +297,7 @@ def _run(args: argparse.Namespace) -> int:
         )
         summary["scan"] = {
             "wall_seconds": scan_wall,
-            "process_peak_working_set_bytes": _memory_peak_bytes(),
+            "process_peak_working_set_bytes": peak_working_set_bytes(),
             "memory_note": "Process-lifetime peak working set at the end of this phase (includes earlier phases); run with --scan-only in a separate process for a scan-only peak.",
             "segment_count_by_format": dict(sorted(format_counts.items())),
             "complete": scan.complete,
@@ -436,7 +399,7 @@ def _run(args: argparse.Namespace) -> int:
                 "wall_seconds": speech_wall,
                 "workers": resolved.workers,
                 "threads": resolved.threads_per_worker,
-                "process_peak_working_set_bytes": _memory_peak_bytes(),
+                "process_peak_working_set_bytes": peak_working_set_bytes(),
                 "memory_note": "Process-lifetime peak working set at the end of this phase (includes earlier phases); run with --scan-only in a separate process for a scan-only peak.",
                 "coverage": coverage,
                 "assessment_counts_by_kind": dict(

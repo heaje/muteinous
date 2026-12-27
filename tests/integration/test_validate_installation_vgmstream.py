@@ -8,12 +8,12 @@ import pytest
 from muteinous.infrastructure.inference.pipeline import SpeechPlan
 from muteinous.infrastructure.tools import ToolUnavailable
 from scripts import validate_installation
-from tests.integration.plugins.video_games.scanning.test_speech import (
+from tests.support.audio_banks import fmod_container, fsb5, marker
+from tests.support.speech import (
     FakeAligner,
     FakeRecognizer,
-    _pipeline,
+    speech_pipeline,
 )
-from tests.support.audio_banks import fmod_container, fsb5, marker
 from tests.support.wwise import stand_in_provider
 
 
@@ -60,7 +60,7 @@ def test_run_scans_and_speech_analyzes_vgmstream_backed_bank(
     _managed_layout(tools_root)
     output = tmp_path / "output"
 
-    pipeline = _pipeline(FakeRecognizer(), FakeAligner())
+    pipeline = speech_pipeline(FakeRecognizer(), FakeAligner())
     plan = SpeechPlan(engine="parakeet", models=(), signature=pipeline.signature)
     monkeypatch.setattr(
         validate_installation,

@@ -13,14 +13,14 @@ from muteinous.models.source import SourceAssetId
 from muteinous.plugins.video_games.formats.audio.supported import audio_formats
 from muteinous.plugins.video_games.scanning.job import submit_scan
 from muteinous.plugins.video_games.scanning.speech import submit_speech_analysis
-from tests.integration.plugins.video_games.scanning.test_scan import (
+from tests.support.scanning import (
     make_queue,
     originals,
 )
-from tests.integration.plugins.video_games.scanning.test_speech import (
+from tests.support.speech import (
     FakeAligner,
     FakeRecognizer,
-    _pipeline,
+    speech_pipeline,
 )
 from tests.support.wwise import build_wem, stand_in_provider
 
@@ -77,7 +77,7 @@ def test_speech_analysis_reads_decoded_wem_and_missing_decoder_is_unsupported(
         assert queue.drain(5)
         scan = queue.snapshot(scan_job).result
         assert isinstance(scan, ScanResult)
-        pipeline = _pipeline(FakeRecognizer(), FakeAligner())
+        pipeline = speech_pipeline(FakeRecognizer(), FakeAligner())
         plan = SpeechPlan(engine="parakeet", models=(), signature=pipeline.signature)
         speech_job = submit_speech_analysis(
             queue,

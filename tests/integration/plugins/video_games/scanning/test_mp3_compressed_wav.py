@@ -21,8 +21,8 @@ from muteinous.plugins.video_games.formats.audio.supported import audio_formats
 from muteinous.plugins.video_games.formats.audio.wav import WAV_FORMAT
 from muteinous.plugins.video_games.formats.audio.wem import _matches_wem
 from muteinous.plugins.video_games.scanning.inventory import enumerate_candidates
-from tests.integration.plugins.video_games.scanning.test_speech import (
-    _setup,
+from tests.support.speech import (
+    speech_setup,
 )
 
 pytestmark = pytest.mark.portable
@@ -129,7 +129,7 @@ def test_mp3_and_compressed_wav_scan_and_speech_flow(tmp_path: Path) -> None:
     (tmp_path / "broken.mp3").write_bytes(b"not an audio stream")
     formats = (WAV_FORMAT, MP3_FORMAT)
 
-    with _setup(tmp_path, formats=formats) as (queue, scan, job, *_):
+    with speech_setup(tmp_path, formats=formats) as (queue, scan, job, *_):
         assert queue.drain(10)
         assert queue.snapshot(job).state == JobState.COMPLETED
         assert isinstance(scan, ScanResult)

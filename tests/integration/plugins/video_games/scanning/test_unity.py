@@ -28,16 +28,16 @@ from muteinous.plugins.video_games.formats.errors import UnsupportedFormat
 from muteinous.plugins.video_games.scanning import job as job_module
 from muteinous.plugins.video_games.scanning.job import submit_scan
 from muteinous.plugins.video_games.scanning.speech import submit_speech_analysis
-from tests.integration.plugins.video_games.scanning.test_scan import (
+from tests.support.audio_banks import fsb5, marker
+from tests.support.scanning import (
     make_queue,
     originals,
 )
-from tests.integration.plugins.video_games.scanning.test_speech import (
+from tests.support.speech import (
     FakeAligner,
     FakeRecognizer,
-    _pipeline,
+    speech_pipeline,
 )
-from tests.support.audio_banks import fsb5, marker
 from tests.support.unity import audio_clip, serialized_file, unity_bundle
 from tests.support.vpk import build_vpk
 from tests.support.wwise import stand_in_provider
@@ -139,7 +139,7 @@ def test_extensionless_unity_scan_reuse_and_speech(
         assert reused.result.segments == scan.segments
         assert len(stages) == before
 
-        pipeline = _pipeline(FakeRecognizer(), FakeAligner())
+        pipeline = speech_pipeline(FakeRecognizer(), FakeAligner())
         speech_job = submit_speech_analysis(
             queue,
             namespace=namespace,
@@ -222,7 +222,7 @@ def test_unity_bundle_inside_zip_scan_and_speech(
     assert [segment.id for segment in result.segments] == [
         "zip:voices.zip::extensionless::assets/main.assets/71/1"
     ]
-    pipeline = _pipeline(FakeRecognizer(), FakeAligner())
+    pipeline = speech_pipeline(FakeRecognizer(), FakeAligner())
     with make_queue() as queue:
         speech_job = submit_speech_analysis(
             queue,
@@ -271,7 +271,7 @@ def test_archive_speech_prefers_shortened_staged_sound_key(tmp_path: Path) -> No
         assert (
             scan.audio[x_node_id].pcm.frames < scan.audio[x_slash_5_node_id].pcm.frames
         )
-        pipeline = _pipeline(FakeRecognizer(), FakeAligner())
+        pipeline = speech_pipeline(FakeRecognizer(), FakeAligner())
         speech_job = submit_speech_analysis(
             queue,
             namespace=namespace,
@@ -340,7 +340,7 @@ def test_lzma_spools_release_during_scan_and_single_worker_speech(
     (root / "bundle-b").write_bytes(_source(compression=1))
     namespace = ProvisionalNamespace("video-games", "known-originals")
     fmt = _format()
-    pipeline = _pipeline(FakeRecognizer(), FakeAligner())
+    pipeline = speech_pipeline(FakeRecognizer(), FakeAligner())
     with make_queue() as queue:
         job = submit_scan(
             queue,
@@ -397,7 +397,7 @@ def test_archive_lzma_spools_release_after_scan_and_speech(
         archive.writestr("bundle-b", _source(compression=1))
     namespace = ProvisionalNamespace("video-games", "known-originals")
     formats = audio_formats(stand_in_provider())
-    pipeline = _pipeline(FakeRecognizer(), FakeAligner())
+    pipeline = speech_pipeline(FakeRecognizer(), FakeAligner())
     with make_queue() as queue:
         scan_job = submit_scan(
             queue,

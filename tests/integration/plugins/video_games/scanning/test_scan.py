@@ -5,7 +5,6 @@ import os
 import struct
 import subprocess
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
 from threading import Event
@@ -16,7 +15,7 @@ import numpy as np
 import pytest
 
 from muteinous.core.audio.pcm import PCMFormat
-from muteinous.core.scan import ScanFailureKind, ScanResult
+from muteinous.core.scan import ScanFailureKind
 from muteinous.infrastructure.jobs.queue import (
     JobPlan,
     JobQueue,
@@ -27,23 +26,15 @@ from muteinous.infrastructure.sources import paths as source_paths
 from muteinous.infrastructure.sources.fingerprints import fingerprint_file
 from muteinous.infrastructure.sources.paths import ordinary_path as shared_ordinary_path
 from muteinous.infrastructure.sources.paths import source_path as shared_source_path
-from muteinous.infrastructure.sources.scheduled import (
-    OriginalCheck,
-    validate_source_plan,
-)
+from muteinous.infrastructure.sources.scheduled import OriginalCheck
 from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespace
 from muteinous.models.segment import SegmentKey
 from muteinous.models.source import SourceAssetId
 from muteinous.plugins.video_games.discovery import probe_installation, select_folder
 from muteinous.plugins.video_games.formats.audio.ast import AST_FORMAT, ASTReader
-from muteinous.plugins.video_games.formats.audio.base import (
-    AudioFormat,
-    AudioReader,
-    SoundListing,
-)
+from muteinous.plugins.video_games.formats.audio.base import AudioFormat, SoundListing
 from muteinous.plugins.video_games.formats.audio.containers import ContainerEvidence
 from muteinous.plugins.video_games.formats.audio.supported import audio_formats
-from muteinous.plugins.video_games.formats.errors import MalformedFormat, ReadCancelled
 from muteinous.plugins.video_games.scanning import inventory
 from muteinous.plugins.video_games.scanning import job as scan_job_module
 from muteinous.plugins.video_games.scanning.job import (
@@ -52,85 +43,20 @@ from muteinous.plugins.video_games.scanning.job import (
     validate_scan_plan,
 )
 from tests.support.job_queue import ControlledWorker, eventually, plan
+from tests.support.scanning import (
+    FAKE_FORMAT,
+    make_queue,
+    originals,
+    result,
+    write_ast,
+    write_wav,
+)
+from tests.support.wavc import build_wavc
 from tests.support.wwise import build_wem, stand_in_provider
 from tests.support.wwise_banks import build_bank
 from tests.support.wwise_packages import build_package
 
 pytestmark = pytest.mark.portable
-
-
-def write_ast(path: Path, left: int = -123, *, codec: int = 1) -> bytes:
-    body = (
-        b"BLCK"
-        + struct.pack(">I", 4)
-        + bytes(24)
-        + struct.pack(">hhhh", left, 32767, -32768, 42)
-    )
-    native = (
-        struct.pack(">4sI4H5I", b"STRM", len(body), codec, 16, 2, 0, 8000, 2, 0, 2, 4)
-        + bytes(4)
-        + b"\x7f"
-        + bytes(23)
-        + body
-    )
-    path.write_bytes(native)
-    return native
-
-
-def write_wav(path: Path, *, tag: int = 1, data: bytes = b"\x01\x02") -> bytes:
-    fmt = struct.pack("<HHIIHH", tag, 1, 8000, 8000, 1, 8)
-    payload = b"WAVE" + b"fmt " + struct.pack("<I", len(fmt)) + fmt
-    payload += b"data" + struct.pack("<I", len(data)) + data
-    if len(data) & 1:
-        payload += b"\0"
-    native = b"RIFF" + struct.pack("<I", len(payload)) + payload
-    path.write_bytes(native)
-    return native
-
-
-def write_wavc(path: Path) -> bytes:
-    class BitWriter:
-        def __init__(self) -> None:
-            self.bits: list[int] = []
-
-        def put(self, value: int, width: int) -> None:
-            self.bits.extend((value >> index) & 1 for index in range(width))
-
-        def bytes(self) -> bytes:
-            output = bytearray((len(self.bits) + 7) // 8)
-            for index, bit in enumerate(self.bits):
-                output[index // 8] |= bit << (index % 8)
-            return bytes(output)
-
-    level, rows, channels = 7, 16, 1
-    values = rows * (1 << level)
-    bits = BitWriter()
-    bits.put(0, 4)
-    bits.put(1, 16)
-    for _ in range(1 << level):
-        bits.put(0, 5)
-    acm = (
-        b"\x97\x28\x03\x01"
-        + struct.pack("<IHHH", values, channels, 8000, (rows << 4) | level)
-        + bits.bytes()
-    )
-    native = (
-        struct.pack(
-            "<4s4sIIIHHHH",
-            b"WAVC",
-            b"V1.0",
-            values * 2,
-            len(acm),
-            28,
-            channels,
-            16,
-            8000,
-            0,
-        )
-        + acm
-    )
-    path.write_bytes(native)
-    return native
 
 
 def write_opus(path: Path) -> bytes:
@@ -149,101 +75,6 @@ def write_opus(path: Path) -> bytes:
     return path.read_bytes()
 
 
-class FakeReader:
-    def __init__(
-        self,
-        stream: BinaryIO,
-        size: int,
-        *,
-        observe: Callable[[bytes], None] | None = None,
-        cancelled: Callable[[], bool] | None = None,
-    ) -> None:
-        self._stream = stream
-        self._size = size
-        self._observe = observe
-        self._cancelled = cancelled
-        if size % 4:
-            raise MalformedFormat("Fake source is not stereo s16")
-        self._info = PCMFormat(8000, 2, "s16", size // 4, 3)
-
-    @property
-    def info(self) -> PCMFormat:
-        return self._info
-
-    @property
-    def loop(self) -> tuple[int, int] | None:
-        return None
-
-    @property
-    def native_encoding(self) -> str:
-        return "fake-pcm-s16"
-
-    def blocks(self) -> Iterator[bytes]:
-        read = 0
-        while read < self._size:
-            if self._cancelled is not None and self._cancelled():
-                raise ReadCancelled("Fake reading cancelled")
-            data = self._stream.read(min(4096, self._size - read))
-            if not data:
-                raise OSError("Fake source truncated")
-            read += len(data)
-            if self._observe is not None:
-                self._observe(data)
-            yield data
-        if read != self._size:
-            raise OSError("Fake source size changed")
-
-
-def open_fake(
-    stream: BinaryIO,
-    size: int,
-    *,
-    observe: Callable[[bytes], None] | None = None,
-    cancelled: Callable[[], bool] | None = None,
-) -> AudioReader:
-    return FakeReader(stream, size, observe=observe, cancelled=cancelled)
-
-
-def matches_fake_head(head: bytes) -> bool:
-    return head.startswith(b"FAKEHEAD")
-
-
-FAKE_FORMAT = AudioFormat(
-    id="fake",
-    suffixes=frozenset({".fake"}),
-    head_size=8,
-    matches_head=matches_fake_head,
-    open=open_fake,
-)
-
-
-def originals(provider: str, source_id: str, root: Path) -> str | None:
-    if (
-        provider == "video-games"
-        and source_id in {"known-originals", "other-originals"}
-        and root.is_dir()
-    ):
-        return None
-    return "Unverified original context"
-
-
-@contextmanager
-def make_queue(check: OriginalCheck = originals) -> Iterator[JobQueue]:
-    queue = JobQueue(
-        lambda submitted: (
-            validate_scan_plan(submitted, check)
-            if submitted.backend == SCAN_BACKEND
-            else validate_source_plan(submitted, check)
-            if submitted.backend == "blake3"
-            else None
-        ),
-    )
-    try:
-        yield queue
-    finally:
-        queue.close()
-
-
 def submit(
     queue: JobQueue,
     root: Path,
@@ -257,14 +88,6 @@ def submit(
         root=root,
         check_original=check,
     )
-
-
-def result(queue: JobQueue, job: str) -> ScanResult:
-    assert queue.drain(5)
-    snapshot = queue.snapshot(job)
-    assert snapshot.state == JobState.COMPLETED, snapshot.detail
-    assert isinstance(snapshot.result, ScanResult)
-    return snapshot.result
 
 
 def test_wwise_bank_and_package_scan_complete_sounds(tmp_path: Path) -> None:
@@ -603,7 +426,8 @@ def test_content_detection_scans_wavc_and_ogg_named_wav(
 ) -> None:
     root = tmp_path / "selected"
     root.mkdir()
-    wavc = write_wavc(root / "compressed.wav")
+    wavc = build_wavc()
+    (root / "compressed.wav").write_bytes(wavc)
     ogg_wav = write_opus(root / "wrong-extension.wav")
     with make_queue() as queue:
         scanned = result(queue, submit(queue, root))

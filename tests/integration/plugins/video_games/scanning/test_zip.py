@@ -43,16 +43,6 @@ from tests.integration.plugins.video_games.scanning.test_mp3_compressed_wav impo
     _adpcm_wav,
     _mp3,
 )
-from tests.integration.plugins.video_games.scanning.test_scan import (
-    make_queue,
-    originals,
-    write_wav,
-)
-from tests.integration.plugins.video_games.scanning.test_speech import (
-    FakeAligner,
-    FakeRecognizer,
-    _pipeline,
-)
 from tests.support.audio_banks import (
     fmod_bank,
     fmod_container,
@@ -60,6 +50,16 @@ from tests.support.audio_banks import (
     isb_bank,
     marker,
     sead_bank,
+)
+from tests.support.scanning import (
+    make_queue,
+    originals,
+    write_wav,
+)
+from tests.support.speech import (
+    FakeAligner,
+    FakeRecognizer,
+    speech_pipeline,
 )
 from tests.support.wwise import build_wem, stand_in_provider
 from tests.support.wwise_banks import build_bank
@@ -145,7 +145,7 @@ def test_zip_bank_entries_are_scanned_and_analyzed(tmp_path: Path, method: int) 
         ],
     )
     formats = audio_formats(stand_in_provider())
-    pipeline = _pipeline(FakeRecognizer(), FakeAligner())
+    pipeline = speech_pipeline(FakeRecognizer(), FakeAligner())
     namespace = ProvisionalNamespace("video-games", "known-originals")
     with make_queue() as queue:
         job = submit_scan(
@@ -292,7 +292,7 @@ def test_zip_decoder_unavailable_during_speech_fails_only_bank_sounds(
         raise DecoderUnavailable("decoder unavailable in test")
 
     formats = audio_formats(current_provider)
-    pipeline = _pipeline(FakeRecognizer(), FakeAligner())
+    pipeline = speech_pipeline(FakeRecognizer(), FakeAligner())
     namespace = ProvisionalNamespace("video-games", "known-originals")
     with make_queue() as queue:
         scan_job = submit_scan(
@@ -455,7 +455,7 @@ def test_zip_separate_staged_banks_keep_distinct_speech_cache_entries(
     )
     formats = audio_formats(stand_in_provider())
     namespace = ProvisionalNamespace("video-games", "known-originals")
-    pipeline = _pipeline(FakeRecognizer(), FakeAligner())
+    pipeline = speech_pipeline(FakeRecognizer(), FakeAligner())
     with make_queue() as queue:
         job = submit_scan(
             queue,
@@ -702,7 +702,7 @@ def test_zip_changed_bank_entries_before_speech_are_stale(tmp_path: Path) -> Non
     )
     namespace = ProvisionalNamespace("video-games", "known-originals")
     formats = audio_formats(stand_in_provider())
-    pipeline = _pipeline(FakeRecognizer(), FakeAligner())
+    pipeline = speech_pipeline(FakeRecognizer(), FakeAligner())
     with make_queue() as queue:
         scan_job = submit_scan(
             queue,
@@ -827,7 +827,7 @@ def test_zip_cancel_during_speech_embedded_bank_copy_cleans_temporary_directorie
     _archive(root / "banks.zip", [(bank_name, bank, zipfile.ZIP_STORED)])
     namespace = ProvisionalNamespace("video-games", "known-originals")
     formats = audio_formats(stand_in_provider())
-    pipeline = _pipeline(FakeRecognizer(), FakeAligner())
+    pipeline = speech_pipeline(FakeRecognizer(), FakeAligner())
     with make_queue() as queue:
         scan_job = submit_scan(
             queue,
@@ -943,7 +943,7 @@ def test_zip_bank_temporary_directories_are_cleaned_for_all_outcomes(
     entered_copy = Event()
     allow_copy = Event()
     original_copy = cast(Callable[..., None], getattr(archives_module, "copy_blocks"))
-    pipeline = _pipeline(FakeRecognizer(), FakeAligner())
+    pipeline = speech_pipeline(FakeRecognizer(), FakeAligner())
     namespace = ProvisionalNamespace("video-games", "known-originals")
     formats = audio_formats(stand_in_provider())
 
@@ -1021,7 +1021,7 @@ def test_one_zipfile_per_scan_and_speech_archive_run(
     monkeypatch.setattr(zipfile_module, "ZipFile", count_zipfile)
     namespace = ProvisionalNamespace("video-games", "known-originals")
     formats = audio_formats()
-    pipeline = _pipeline(FakeRecognizer(), FakeAligner())
+    pipeline = speech_pipeline(FakeRecognizer(), FakeAligner())
     with make_queue() as queue:
         scan_job = submit_scan(
             queue,
@@ -1082,7 +1082,7 @@ def test_zip_mp3_and_compressed_wav_match_loose_readers_and_speech(
     )
     formats = audio_formats()
     namespace = ProvisionalNamespace("video-games", "known-originals")
-    pipeline = _pipeline(FakeRecognizer(), FakeAligner())
+    pipeline = speech_pipeline(FakeRecognizer(), FakeAligner())
     with make_queue() as queue:
         scan_job = submit_scan(
             queue,
@@ -1149,7 +1149,7 @@ def test_zip_speech_reads_sound_and_detects_changed_archive(tmp_path: Path) -> N
     _archive(archive, [("part::voice.wav", wav, zipfile.ZIP_DEFLATED)])
     formats = audio_formats()
     namespace = ProvisionalNamespace("video-games", "known-originals")
-    pipeline = _pipeline(FakeRecognizer(), FakeAligner())
+    pipeline = speech_pipeline(FakeRecognizer(), FakeAligner())
     with make_queue() as queue:
         scan_job = submit_scan(
             queue,
@@ -1321,7 +1321,7 @@ def test_zip_change_after_speech_proof_is_stale(
     _archive(archive, [("voice.wav", wav, zipfile.ZIP_STORED)])
     formats = audio_formats()
     namespace = ProvisionalNamespace("video-games", "known-originals")
-    pipeline = _pipeline(FakeRecognizer(), FakeAligner())
+    pipeline = speech_pipeline(FakeRecognizer(), FakeAligner())
     with make_queue() as queue:
         job = submit_scan(
             queue,

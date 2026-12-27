@@ -23,17 +23,17 @@ from muteinous.plugins.video_games.scanning import job as job_module
 from muteinous.plugins.video_games.scanning import speech as speech_module
 from muteinous.plugins.video_games.scanning.job import submit_scan
 from muteinous.plugins.video_games.scanning.speech import submit_speech_analysis
-from tests.integration.plugins.video_games.scanning.test_scan import (
+from tests.support.audio_banks import fmod_container, fsb5, marker
+from tests.support.job_queue import eventually
+from tests.support.scanning import (
     make_queue,
     originals,
 )
-from tests.integration.plugins.video_games.scanning.test_speech import (
+from tests.support.speech import (
     FakeAligner,
     FakeRecognizer,
-    _pipeline,
+    speech_pipeline,
 )
-from tests.support.audio_banks import fmod_container, fsb5, marker
-from tests.support.job_queue import eventually
 from tests.support.wwise import stand_in_provider
 
 
@@ -127,7 +127,7 @@ def test_staged_scan_speech_reuse_failures_and_cleanup(tmp_path: Path) -> None:
 
         speech_stages: list[Path] = []
         speech_formats = _formats(speech_stages)
-        pipeline = _pipeline(FakeRecognizer(), FakeAligner())
+        pipeline = speech_pipeline(FakeRecognizer(), FakeAligner())
         speech_job = submit_speech_analysis(
             queue,
             namespace=namespace,
@@ -188,7 +188,7 @@ def test_staged_bank_sound_range_change_after_proof_is_stale(
         assert queue.drain(10)
         scan = queue.snapshot(scan_job).result
         assert isinstance(scan, ScanResult)
-        pipeline = _pipeline(FakeRecognizer(), FakeAligner())
+        pipeline = speech_pipeline(FakeRecognizer(), FakeAligner())
         speech_job = submit_speech_analysis(
             queue,
             namespace=namespace,
@@ -272,7 +272,7 @@ def test_staged_speech_detects_change_after_container_fingerprint(
         monkeypatch.setattr(
             speech_module, "fingerprint_container", fingerprint_then_edit
         )
-        pipeline = _pipeline(FakeRecognizer(), FakeAligner())
+        pipeline = speech_pipeline(FakeRecognizer(), FakeAligner())
         speech_job = submit_speech_analysis(
             queue,
             namespace=namespace,
