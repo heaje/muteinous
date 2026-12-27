@@ -12,7 +12,6 @@ from typing import BinaryIO, cast
 
 from muteinous.plugins.video_games.formats.audio.base import (
     AudioFormat,
-    AudioReader,
     CopyEntry,
     Sound,
     SoundProblem,
@@ -176,18 +175,3 @@ def copy_blocks(
         if not block:
             break
         write(block)
-
-
-@contextmanager
-def open_copied_inner_sound(
-    copied: EmbeddedEntryCopy,
-    sound: EmbeddedSound,
-    *,
-    cancelled: Callable[[], bool] | None = None,
-) -> Iterator[AudioReader]:
-    with copied.open() as source:
-        bounded = inner_sound_data(sound.format, source, sound.inner, copied.size)
-        with sound.format.read_sound(
-            bounded, sound.inner, cancelled=cancelled
-        ) as reader:
-            yield reader

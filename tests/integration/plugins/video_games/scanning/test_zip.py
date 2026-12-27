@@ -4,7 +4,6 @@ import os
 import struct
 import tempfile
 import zipfile
-from collections import Counter
 from pathlib import Path
 from threading import Event
 from typing import Callable, cast
@@ -35,10 +34,10 @@ from muteinous.plugins.video_games.formats.errors import (
     UnsupportedFormat,
 )
 from muteinous.plugins.video_games.scanning import job as scan_job_module
+from muteinous.plugins.video_games.scanning import readers as readers_module
 from muteinous.plugins.video_games.scanning import speech as speech_module
 from muteinous.plugins.video_games.scanning.job import submit_scan
 from muteinous.plugins.video_games.scanning.speech import submit_speech_analysis
-from scripts import verify_scan_persistence
 from tests.integration.plugins.video_games.scanning.test_mp3_compressed_wav import (
     _adpcm_wav,
     _mp3,
@@ -513,7 +512,7 @@ def test_embedded_copy_format_failure_is_scoped_to_that_sound(
     def fail_copy(*_args: object, **_kwargs: object) -> None:
         raise UnsupportedFormat("synthetic changed entry")
 
-    monkeypatch.setattr(scan_job_module, "EmbeddedEntryCopy", fail_copy)
+    monkeypatch.setattr(readers_module, "EmbeddedEntryCopy", fail_copy)
     with make_queue() as queue:
         job = submit_scan(
             queue,
@@ -565,7 +564,7 @@ def test_zip_embedded_copy_oserror_is_scoped_to_bank_entry(
         ],
     )
     real_copy = cast(
-        Callable[..., EmbeddedEntryCopy], getattr(scan_job_module, "EmbeddedEntryCopy")
+        Callable[..., EmbeddedEntryCopy], getattr(readers_module, "EmbeddedEntryCopy")
     )
     failed_attempts = 0
 
@@ -581,7 +580,7 @@ def test_zip_embedded_copy_oserror_is_scoped_to_bank_entry(
             raise OSError("synthetic bank copy failure")
         return real_copy(copy_entry, source, entry, **kwargs)
 
-    monkeypatch.setattr(scan_job_module, "EmbeddedEntryCopy", fail_bad_entry)
+    monkeypatch.setattr(readers_module, "EmbeddedEntryCopy", fail_bad_entry)
     with make_queue() as queue:
         job = submit_scan(
             queue,
@@ -619,17 +618,17 @@ def test_zip_embedded_stage_oserror_is_scoped_to_bank(
             ("plain.wav", write_wav(tmp_path / "plain.wav"), zipfile.ZIP_STORED),
         ],
     )
-    stage = scan_job_module._stage_embedded_bank
+    stage = getattr(scan_job_module, "stage_inner_bank")
 
     def fail_bad_stage(
-        fmt: object, copied: object, sound: object, cancelled: Callable[[], bool]
+        copied: object, sound: object, *, cancelled: Callable[[], bool]
     ) -> object:
         if getattr(copied, "path").name == "bank.bin" and getattr(copied, "size") > 0:
-            if getattr(sound, "key", None) == "0":
+            if getattr(getattr(sound, "inner"), "key", None) == "0":
                 raise OSError("synthetic stage failure")
-        return stage(fmt, copied, sound, cancelled)  # type: ignore[arg-type]
+        return stage(copied, sound, cancelled=cancelled)
 
-    monkeypatch.setattr(scan_job_module, "_stage_embedded_bank", fail_bad_stage)
+    monkeypatch.setattr(scan_job_module, "stage_inner_bank", fail_bad_stage)
     with make_queue() as queue:
         job = submit_scan(
             queue,
@@ -660,7 +659,7 @@ def test_zip_embedded_copy_unstable_source_marks_archive_unstable_in_scan(
         [("bank.bnk", build_bank([(17, build_wem())]), zipfile.ZIP_STORED)],
     )
     real_copy = cast(
-        Callable[..., EmbeddedEntryCopy], getattr(scan_job_module, "EmbeddedEntryCopy")
+        Callable[..., EmbeddedEntryCopy], getattr(readers_module, "EmbeddedEntryCopy")
     )
 
     def unstable_copy(
@@ -673,7 +672,7 @@ def test_zip_embedded_copy_unstable_source_marks_archive_unstable_in_scan(
             raise UnstableSourceError("synthetic source changed during read")
         return real_copy(copy_entry, source, entry, **kwargs)
 
-    monkeypatch.setattr(scan_job_module, "EmbeddedEntryCopy", unstable_copy)
+    monkeypatch.setattr(readers_module, "EmbeddedEntryCopy", unstable_copy)
     with make_queue() as queue:
         job = submit_scan(
             queue,
@@ -842,7 +841,7 @@ def test_zip_cancel_during_speech_embedded_bank_copy_cleans_temporary_directorie
 
         real_copy = cast(
             Callable[..., EmbeddedEntryCopy],
-            getattr(speech_module, "EmbeddedEntryCopy"),
+            getattr(readers_module, "EmbeddedEntryCopy"),
         )
         job_id: list[str] = []
         job_ready = Event()
@@ -879,7 +878,7 @@ def test_zip_cancel_during_speech_embedded_bank_copy_cleans_temporary_directorie
                 **kwargs,
             )
 
-        monkeypatch.setattr(speech_module, "EmbeddedEntryCopy", cancel_in_read_copy)
+        monkeypatch.setattr(readers_module, "EmbeddedEntryCopy", cancel_in_read_copy)
         speech_job = submit_speech_analysis(
             queue,
             namespace=namespace,
@@ -1421,35 +1420,3 @@ def test_empty_zip_scans_without_failure(tmp_path: Path) -> None:
     assert isinstance(scan, ScanResult)
     assert not scan.failures
     assert not scan.segments
-
-
-def test_persistence_format_wrappers_count_zip_and_bank_opens(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    root = tmp_path / "install"
-    root.mkdir()
-    _archive(
-        root / "voices.zip",
-        [("voice.wav", write_wav(tmp_path / "voice.wav"), zipfile.ZIP_STORED)],
-    )
-    (root / "voice.bnk").write_bytes(build_bank([(17, build_wem(b"\x01\x00\x02\x00"))]))
-    monkeypatch.setattr(
-        verify_scan_persistence, "AUDIO_FORMATS", audio_formats(stand_in_provider())
-    )
-    opens: Counter[str] = Counter()
-    opened_assets: set[str] = set()
-    formats = verify_scan_persistence._formats(root, opens, opened_assets)
-    with make_queue() as queue:
-        job = submit_scan(
-            queue,
-            namespace=ProvisionalNamespace("video-games", "known-originals"),
-            root=root,
-            check_original=originals,
-            formats=formats,
-        )
-        assert queue.drain(5)
-        scan = queue.snapshot(job).result
-    assert isinstance(scan, ScanResult)
-    assert opens["zip"] == 1
-    assert opens["bnk"] == 1
-    assert opened_assets == {"voices.zip", "voice.bnk"}

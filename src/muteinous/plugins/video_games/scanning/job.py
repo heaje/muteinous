@@ -39,13 +39,11 @@ from muteinous.plugins.video_games.formats.audio.containers import (
     VerifiedBlockMismatch,
     VerifiedSlice,
     fingerprint_container,
-    staged_sound_data,
     verified_sound_view,
 )
 from muteinous.plugins.video_games.formats.audio.embedded import (
     EmbeddedEntryCopy,
     EmbeddedSound,
-    inner_sound_data,
 )
 from muteinous.plugins.video_games.formats.audio.supported import AUDIO_FORMATS
 from muteinous.plugins.video_games.formats.errors import (
@@ -56,6 +54,15 @@ from muteinous.plugins.video_games.formats.errors import (
     UnsupportedFormat,
 )
 from muteinous.plugins.video_games.scanning.inventory import enumerate_candidates
+from muteinous.plugins.video_games.scanning.readers import (
+    copy_bank_entry,
+    read_bank_sound,
+    read_file,
+    read_inner_sound,
+    read_listed_sound,
+    stage_bank,
+    stage_inner_bank,
+)
 from muteinous.plugins.video_games.scanning.volumes import (
     open_volume_asset,
     volume_provider,
@@ -73,61 +80,31 @@ def _format_failure(error: UnsupportedFormat | MalformedFormat) -> ScanFailure:
     return ScanFailure(kind, str(error))
 
 
-def _stage_embedded_bank(
-    fmt: AudioFormat,
-    copied: EmbeddedEntryCopy,
-    sound: Sound,
-    cancelled: Callable[[], bool],
-) -> StagedBank:
-    assert fmt.stage is not None
-    with copied.open() as bank_source:
-        return fmt.stage(
-            inner_sound_data(fmt, bank_source, sound, copied.size),
-            sound.size,
-            cancelled=cancelled,
-        )
-
-
 def _scan_staged_bank(
     fmt: AudioFormat,
-    stream: BinaryIO,
-    sound: Sound,
-    asset: SourceAssetId,
+    stage: Callable[[], StagedBank],
+    bank_asset: SourceAssetId,
     cancelled: Callable[[], bool],
     report_sound: Callable[[], None],
-    block_digests: tuple[bytes, ...],
-    source_size: int,
+    note_read: Callable[[], None],
     *,
-    stage_factory: Callable[[], StagedBank] | None = None,
-    bank_asset: SourceAssetId | None = None,
+    dependencies: frozenset[SourceAssetId],
     segment_prefix: str | None = None,
     fatal_decoder: bool = True,
-    dependencies: frozenset[SourceAssetId] | None = None,
 ) -> tuple[
     list[Segment],
     dict[str, AudioMetadata],
     dict[SourceAssetId, ScanFailure],
     dict[str, frozenset[SourceAssetId]],
 ]:
-    assert fmt.stage is not None
     segments: list[Segment] = []
     audio: dict[str, AudioMetadata] = {}
     failures: dict[SourceAssetId, ScanFailure] = {}
     segment_dependencies: dict[str, frozenset[SourceAssetId]] = {}
-    sound_dependencies = dependencies or frozenset({asset})
-    bank_asset = bank_asset or SourceAssetId(f"{asset}::{sound.key}")
-    staged = None
+    staged: StagedBank | None = None
     try:
         try:
-            staged = (
-                stage_factory()
-                if stage_factory is not None
-                else fmt.stage(
-                    staged_sound_data(fmt, stream, source_size, sound, block_digests),
-                    sound.size,
-                    cancelled=cancelled,
-                )
-            )
+            staged = stage()
             count = staged.count(cancelled=cancelled)
         except ReadCancelled as error:
             if cancelled():
@@ -154,9 +131,11 @@ def _scan_staged_bank(
             report_sound()
             sound_asset = SourceAssetId(f"{bank_asset}/{index}")
             try:
-                reader = staged.open(index, cancelled=cancelled)
-                for _ in reader.blocks():
-                    pass
+                with read_bank_sound(
+                    staged, index, cancelled=cancelled, on_read=note_read
+                ) as reader:
+                    for _ in reader.blocks():
+                        pass
             except DecoderUnavailable as error:
                 if fatal_decoder:
                     raise
@@ -183,7 +162,7 @@ def _scan_staged_bank(
             audio[segment.id] = AudioMetadata(
                 reader.native_encoding, reader.info, reader.loop
             )
-            segment_dependencies[segment.id] = sound_dependencies
+            segment_dependencies[segment.id] = dependencies
         return segments, audio, failures, segment_dependencies
     finally:
         if staged is not None:
@@ -228,6 +207,7 @@ def submit_scan(
     asset_hints: Mapping[SourceAssetId, str] | None = None,
     segment_hints: Mapping[str, str] | None = None,
     portions: Mapping[str, tuple[LanguagePortion, ...]] | None = None,
+    on_read: Callable[[str, SourceAssetId], None] | None = None,
 ) -> str:
     """Inventory and scan supported standalone audio originals in one job.
 
@@ -239,6 +219,9 @@ def submit_scan(
 
     Language evidence is optional. Keys are asset IDs or occurrence IDs; see
     with_language_evidence for how it replaces or retains previous evidence.
+    on_read is called on the job thread with the format and asset IDs each time
+    a reader is opened: once per sound, and for a bank inside an archive with
+    the archive's format and asset.
     """
     root = root.absolute()
     formats = tuple(formats)
@@ -302,6 +285,11 @@ def submit_scan(
                 raise ScanCancelled("Scan cancelled")
             asset = SourceAssetId(relative.as_posix())
             segment = Segment(f"{fmt.id}:{asset}")
+
+            def note_read() -> None:
+                if on_read is not None:
+                    on_read(fmt.id, asset)
+
             hasher = SourceHasher()
             last_report = time.monotonic()
 
@@ -556,14 +544,13 @@ def submit_scan(
                                                         evidence.block_digests,
                                                         volume=volume_data,
                                                     )
-                                                    active_copy = EmbeddedEntryCopy(
+                                                    active_copy = copy_bank_entry(
                                                         fmt.copy_entry,
                                                         entry_view,
-                                                        sound.entry,
+                                                        sound,
                                                         cancelled=lambda: (
                                                             context.cancelled
                                                         ),
-                                                        release=sound.release,
                                                     )
                                                     stack.callback(active_copy.close)
                                                 except UnstableSourceError:
@@ -595,7 +582,7 @@ def submit_scan(
                                             copied = active_copy
                                             assert copied is not None
                                             inner_fmt = sound.format
-                                            inner_sound = sound.inner
+                                            embedded_sound = sound
                                             inner_asset = SourceAssetId(sound_key)
                                             segment_prefix = (
                                                 f"{fmt.id}:{asset}::{sound.key}"
@@ -608,22 +595,17 @@ def submit_scan(
                                                     bank_dependencies,
                                                 ) = _scan_staged_bank(
                                                     inner_fmt,
-                                                    stream,
-                                                    inner_sound,
-                                                    asset,
+                                                    lambda: stage_inner_bank(
+                                                        copied,
+                                                        embedded_sound,
+                                                        cancelled=lambda: (
+                                                            context.cancelled
+                                                        ),
+                                                    ),
+                                                    inner_asset,
                                                     lambda: context.cancelled,
                                                     lambda: report(size),
-                                                    (),
-                                                    copied.size,
-                                                    stage_factory=lambda: (
-                                                        _stage_embedded_bank(
-                                                            inner_fmt,
-                                                            copied,
-                                                            inner_sound,
-                                                            lambda: context.cancelled,
-                                                        )
-                                                    ),
-                                                    bank_asset=inner_asset,
+                                                    note_read,
                                                     segment_prefix=segment_prefix,
                                                     fatal_decoder=False,
                                                     dependencies=frozenset(
@@ -648,22 +630,14 @@ def submit_scan(
                                                     ] = chunk_evidence.fingerprint
                                                 continue
                                             try:
-                                                with copied.open() as bank_source:
-                                                    inner_view = inner_sound_data(
-                                                        inner_fmt,
-                                                        bank_source,
-                                                        inner_sound,
-                                                        copied.size,
-                                                    )
-                                                    with inner_fmt.read_sound(
-                                                        inner_view,
-                                                        inner_sound,
-                                                        cancelled=lambda: (
-                                                            context.cancelled
-                                                        ),
-                                                    ) as reader:
-                                                        for _ in reader.blocks():
-                                                            pass
+                                                with read_inner_sound(
+                                                    copied,
+                                                    sound,
+                                                    cancelled=lambda: context.cancelled,
+                                                    on_read=note_read,
+                                                ) as reader:
+                                                    for _ in reader.blocks():
+                                                        pass
                                                 embedded_segment = Segment(
                                                     segment_prefix
                                                 )
@@ -734,13 +708,19 @@ def submit_scan(
                                                 bank_dependencies,
                                             ) = _scan_staged_bank(
                                                 fmt,
-                                                stream,
-                                                sound,
-                                                asset,
+                                                lambda: stage_bank(
+                                                    fmt,
+                                                    stream,
+                                                    size,
+                                                    sound,
+                                                    evidence.block_digests,
+                                                    cancelled=lambda: context.cancelled,
+                                                ),
+                                                SourceAssetId(sound_key),
                                                 lambda: context.cancelled,
                                                 lambda: report(size),
-                                                evidence.block_digests,
-                                                size,
+                                                note_read,
+                                                dependencies=frozenset({asset}),
                                             )
                                             container_segments.extend(bank_segments)
                                             container_audio.update(bank_audio)
@@ -757,10 +737,12 @@ def submit_scan(
                                                 evidence.block_digests,
                                                 volume=volume_data,
                                             )
-                                            with fmt.read_sound(
+                                            with read_listed_sound(
+                                                fmt,
                                                 sound_view,
                                                 sound,
                                                 cancelled=lambda: context.cancelled,
+                                                on_read=note_read,
                                             ) as reader:
                                                 for _ in reader.blocks():
                                                     pass
@@ -858,14 +840,16 @@ def submit_scan(
                         report(hashed_bytes, done=True)
                         continue
                 with open_stable_source(path) as (stream, size):
-                    reader = fmt.open(
+                    with read_file(
+                        fmt,
                         stream,
                         size,
                         observe=observe,
                         cancelled=lambda: context.cancelled,
-                    )
-                    for _ in reader.blocks():
-                        pass
+                        on_read=note_read,
+                    ) as reader:
+                        for _ in reader.blocks():
+                            pass
                     if hasher.bytes_read != size:
                         raise UnstableSourceError("Incomplete source fingerprint")
                 # Recheck the path boundary before accepting the result.
