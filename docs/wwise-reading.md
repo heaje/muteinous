@@ -115,9 +115,12 @@ range again when opening it.
 
 Archive bank entries are limited to 2 GiB (rather than the 512 MiB plain-audio
 limit) and count toward the 32 GiB archive total. A bank entry is copied to a
-private fixed-name temporary file once to list and once per scan/speech reading
-pass. A Wwise bank's additional staging can temporarily require about twice its
-size in disk space. Copies are cleaned on success, error, and cancellation.
+private fixed-name temporary file twice in each scan run and each speech run:
+once to list and once for that run's reading pass (speech lists the archive
+again). Rescanning an unchanged archive from a previous scan reuses its results
+without copying bank entries. A Wwise bank's additional staging can temporarily
+require about twice its size in disk space. Copies are cleaned on success,
+error, and cancellation.
 
 Synthetic tests use a stand-in decoder; they do not show that real Wwise audio
 decodes correctly. CI never downloads vgmstream. This reader does not write or

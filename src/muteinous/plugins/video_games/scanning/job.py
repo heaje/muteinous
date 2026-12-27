@@ -137,6 +137,13 @@ def _scan_staged_bank(
             if cancelled():
                 raise ScanCancelled("Scan cancelled") from error
             raise
+        except UnstableSourceError:
+            raise
+        except OSError as error:
+            if fatal_decoder:
+                raise
+            failures[bank_asset] = ScanFailure(ScanFailureKind.INACCESSIBLE, str(error))
+            return segments, audio, failures, segment_dependencies
         except DecoderUnavailable as error:
             if fatal_decoder:
                 raise
@@ -158,6 +165,15 @@ def _scan_staged_bank(
                 if fatal_decoder:
                     raise
                 failures[sound_asset] = _format_failure(error)
+                continue
+            except UnstableSourceError:
+                raise
+            except OSError as error:
+                if fatal_decoder:
+                    raise
+                failures[sound_asset] = ScanFailure(
+                    ScanFailureKind.INACCESSIBLE, str(error)
+                )
                 continue
             except (UnsupportedFormat, MalformedFormat) as error:
                 failures[sound_asset] = _format_failure(error)
@@ -503,7 +519,10 @@ def submit_scan(
                                     active_copy_key: str | None = None
                                     active_copy: EmbeddedEntryCopy | None = None
                                     active_copy_error: (
-                                        MalformedFormat | UnsupportedFormat | None
+                                        MalformedFormat
+                                        | OSError
+                                        | UnsupportedFormat
+                                        | None
                                     ) = None
                                     for sound in grouped_sounds:
                                         report(size)
@@ -548,15 +567,31 @@ def submit_scan(
                                                         ),
                                                     )
                                                     stack.callback(active_copy.close)
+                                                except UnstableSourceError:
+                                                    raise
+                                                except OSError as error:
+                                                    active_copy_error = error
                                                 except (
                                                     MalformedFormat,
                                                     UnsupportedFormat,
                                                 ) as error:
                                                     active_copy_error = error
                                             if active_copy_error is not None:
-                                                container_failures[
-                                                    SourceAssetId(sound_key)
-                                                ] = _format_failure(active_copy_error)
+                                                if isinstance(
+                                                    active_copy_error, OSError
+                                                ):
+                                                    container_failures[
+                                                        SourceAssetId(sound_key)
+                                                    ] = ScanFailure(
+                                                        ScanFailureKind.INACCESSIBLE,
+                                                        str(active_copy_error),
+                                                    )
+                                                else:
+                                                    container_failures[
+                                                        SourceAssetId(sound_key)
+                                                    ] = _format_failure(
+                                                        active_copy_error
+                                                    )
                                                 continue
                                             copied = active_copy
                                             assert copied is not None
@@ -661,6 +696,15 @@ def submit_scan(
                                                             "Incomplete Wwise media",
                                                         )
                                                     )
+                                            except UnstableSourceError:
+                                                raise
+                                            except OSError as error:
+                                                container_failures[inner_asset] = (
+                                                    ScanFailure(
+                                                        ScanFailureKind.INACCESSIBLE,
+                                                        str(error),
+                                                    )
+                                                )
                                             except DecoderUnavailable as error:
                                                 container_failures[inner_asset] = (
                                                     ScanFailure(

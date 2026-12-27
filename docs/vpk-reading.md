@@ -38,8 +38,11 @@ across one archive to 32 GiB. Version 2 MD5 and signature sections are bounded
 but are not verified. Reads are read-only and cancellable.
 
 Bank entries are copied to a private temporary directory using a fixed filename;
-bank reader staging can temporarily require about twice an FSB, FMOD, ISACT or
-SEAD bank's size. Copies are bounded, cancellable, and cleaned after use.
+each scan or speech run copies an entry once to list it and once for its reading
+pass (speech lists the archive again). Rescanning an unchanged archive from a
+previous scan reuses its results without copying bank entries. Bank reader
+staging can temporarily require about twice an FSB, FMOD, ISACT or SEAD bank's
+size. Copies are bounded, cancellable, and cleaned after use.
 The directory and each referenced chunk are fingerprinted. Segment
 dependencies include the directory plus any used chunk. An inaccessible chunk
 fails only sounds that need it; a changing directory or chunk makes the archive

@@ -34,10 +34,10 @@ directory names inside the archive do not provide language evidence.
 
 Encrypted entries, unsupported compression methods, unsafe names (absolute,
 drive-qualified, containing `..` or control characters, or longer than 1024
-characters), duplicate names, corrupt entries, nested ZIP or VPK archives,
-nested audio containers inside banks, and oversized audio entries are reported,
-not bypassed. Bank entries are listed with their existing readers; an unavailable
-decoder is an unsupported failure for that bank or sound, not the whole archive.
+characters), duplicate names, corrupt entries, nested ZIP or VPK archives, and
+oversized audio entries are reported, not bypassed. Bank entries are listed
+with their existing readers; an unavailable decoder is an unsupported failure
+for that bank or sound, not the whole archive.
 Problems for entries whose names look like audio are reported
 individually; other entry problems are summed into one failure keyed
 `<archive>::`. Python's `zipfile` checks each local header's signature, name
@@ -57,9 +57,11 @@ against that fingerprint. A change during a scan makes the archive unstable;
 speech reports a changed archive as stale. An entry running past the end of
 the archive fails only that entry. One `zipfile.ZipFile` reads an archive's
 directory and serves all its entry reads during that pass. Listing reads the
-prefix needed for detection; a bank is copied once to a private temporary
-directory with a fixed filename for listing and once per scan/speech reading
-pass. Bank readers stage their own sound data as needed; FSB, FMOD, ISACT and
+prefix needed for detection. Each scan run and each speech run copies a bank
+entry twice to a private temporary directory with a fixed filename: once to
+list it and once for that run's reading pass (speech lists the archive again).
+Rescanning an unchanged archive from a previous scan reuses its results without
+copying bank entries. Bank readers stage their own sound data as needed; FSB, FMOD, ISACT and
 SEAD banks can therefore temporarily require about twice their size in disk
 space. Plain audio retains its prior staging behavior. Copies are cleaned on
 success, error, or cancellation, and cancellation is checked between blocks.

@@ -26,6 +26,7 @@ from muteinous.infrastructure.tools.vgmstream import VgmstreamDecoder
 from muteinous.models.source import SourceAssetId
 from muteinous.plugins.video_games.formats.audio import archives as archives_module
 from muteinous.plugins.video_games.formats.audio.containers import ContainerEvidence
+from muteinous.plugins.video_games.formats.audio.embedded import EmbeddedEntryCopy
 from muteinous.plugins.video_games.formats.audio.supported import audio_formats
 from muteinous.plugins.video_games.formats.containers import zip_archive
 from muteinous.plugins.video_games.formats.errors import (
@@ -543,6 +544,147 @@ def test_zip_bank_listing_propagates_unstable_copy(
     with archive_path.open("rb") as stream:
         with pytest.raises(UnstableSourceError):
             zip_fmt.sounds(stream, archive_path.stat().st_size)
+
+
+def test_zip_embedded_copy_oserror_is_scoped_to_bank_entry(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    _archive(
+        root / "partial.zip",
+        [
+            (
+                "bad.bnk",
+                build_bank([(17, build_wem()), (18, build_wem())]),
+                zipfile.ZIP_STORED,
+            ),
+            ("good.bnk", build_bank([(19, build_wem())]), zipfile.ZIP_STORED),
+            ("plain.wav", write_wav(tmp_path / "plain.wav"), zipfile.ZIP_STORED),
+        ],
+    )
+    real_copy = cast(
+        Callable[..., EmbeddedEntryCopy], getattr(scan_job_module, "EmbeddedEntryCopy")
+    )
+    failed_attempts = 0
+
+    def fail_bad_entry(
+        copy_entry: object,
+        source: object,
+        entry: object,
+        **kwargs: object,
+    ) -> EmbeddedEntryCopy:
+        nonlocal failed_attempts
+        if getattr(entry, "key", None) == "bad.bnk":
+            failed_attempts += 1
+            raise OSError("synthetic bank copy failure")
+        return real_copy(copy_entry, source, entry, **kwargs)
+
+    monkeypatch.setattr(scan_job_module, "EmbeddedEntryCopy", fail_bad_entry)
+    with make_queue() as queue:
+        job = submit_scan(
+            queue,
+            namespace=ProvisionalNamespace("video-games", "known-originals"),
+            root=root,
+            check_original=originals,
+            formats=audio_formats(stand_in_provider()),
+        )
+        assert queue.drain(10)
+        scan = queue.snapshot(job).result
+    assert isinstance(scan, ScanResult)
+    assert failed_attempts == 1
+    assert {segment.id for segment in scan.segments} == {
+        "zip:partial.zip::good.bnk::19",
+        "zip:partial.zip::plain.wav",
+    }
+    assert scan.failures[SourceAssetId("partial.zip::bad.bnk::17")].kind == (
+        ScanFailureKind.INACCESSIBLE
+    )
+    assert scan.failures[SourceAssetId("partial.zip::bad.bnk::18")].kind == (
+        ScanFailureKind.INACCESSIBLE
+    )
+
+
+def test_zip_embedded_stage_oserror_is_scoped_to_bank(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    _archive(
+        root / "partial.zip",
+        [
+            ("bad.fsb", fsb5(), zipfile.ZIP_STORED),
+            ("good.bnk", build_bank([(19, build_wem())]), zipfile.ZIP_STORED),
+            ("plain.wav", write_wav(tmp_path / "plain.wav"), zipfile.ZIP_STORED),
+        ],
+    )
+    stage = scan_job_module._stage_embedded_bank
+
+    def fail_bad_stage(
+        fmt: object, copied: object, sound: object, cancelled: Callable[[], bool]
+    ) -> object:
+        if getattr(copied, "path").name == "bank.bin" and getattr(copied, "size") > 0:
+            if getattr(sound, "key", None) == "0":
+                raise OSError("synthetic stage failure")
+        return stage(fmt, copied, sound, cancelled)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(scan_job_module, "_stage_embedded_bank", fail_bad_stage)
+    with make_queue() as queue:
+        job = submit_scan(
+            queue,
+            namespace=ProvisionalNamespace("video-games", "known-originals"),
+            root=root,
+            check_original=originals,
+            formats=audio_formats(stand_in_provider()),
+        )
+        assert queue.drain(10)
+        scan = queue.snapshot(job).result
+    assert isinstance(scan, ScanResult)
+    assert {segment.id for segment in scan.segments} == {
+        "zip:partial.zip::good.bnk::19",
+        "zip:partial.zip::plain.wav",
+    }
+    assert scan.failures[SourceAssetId("partial.zip::bad.fsb::0")].kind == (
+        ScanFailureKind.INACCESSIBLE
+    )
+
+
+def test_zip_embedded_copy_unstable_source_marks_archive_unstable_in_scan(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    _archive(
+        root / "changing.zip",
+        [("bank.bnk", build_bank([(17, build_wem())]), zipfile.ZIP_STORED)],
+    )
+    real_copy = cast(
+        Callable[..., EmbeddedEntryCopy], getattr(scan_job_module, "EmbeddedEntryCopy")
+    )
+
+    def unstable_copy(
+        copy_entry: object,
+        source: object,
+        entry: object,
+        **kwargs: object,
+    ) -> EmbeddedEntryCopy:
+        if getattr(entry, "key", None) == "bank.bnk":
+            raise UnstableSourceError("synthetic source changed during read")
+        return real_copy(copy_entry, source, entry, **kwargs)
+
+    monkeypatch.setattr(scan_job_module, "EmbeddedEntryCopy", unstable_copy)
+    with make_queue() as queue:
+        job = submit_scan(
+            queue,
+            namespace=ProvisionalNamespace("video-games", "known-originals"),
+            root=root,
+            check_original=originals,
+            formats=audio_formats(stand_in_provider()),
+        )
+        assert queue.drain(10)
+        scan = queue.snapshot(job).result
+    assert isinstance(scan, ScanResult)
+    assert scan.failures[SourceAssetId("changing.zip")].kind == ScanFailureKind.UNSTABLE
 
 
 def test_zip_changed_bank_entries_before_speech_are_stale(tmp_path: Path) -> None:
