@@ -263,9 +263,117 @@ def build(
     print(json.dumps(metadata, indent=2), flush=True)
 
 
+def artifact_files(output: Path) -> list[Path]:
+    return sorted(
+        path
+        for path in output.iterdir()
+        if path.is_file()
+        and path.name not in {"build-metadata.json", "SHA256SUMS", "release-notes.md"}
+    )
+
+
+def update_artifact_metadata(output: Path) -> None:
+    metadata_path = output / "build-metadata.json"
+    metadata: dict[str, Any] = json.loads(metadata_path.read_text(encoding="utf-8"))
+    metadata["artifacts"] = {path.name: digest(path) for path in artifact_files(output)}
+    metadata_path.write_text(
+        json.dumps(metadata, indent=2) + "\n", encoding="utf-8", newline="\n"
+    )
+    write_checksums(output)
+
+
+def prepare_binding_assets(output: Path) -> None:
+    root = Path.cwd()
+    for target in ("build-oozextract", "test-oozextract", "notices-check"):
+        subprocess.run(["task", target], cwd=root, check=True)
+    binding_output = root / "dist" / "oozextract"
+    (wheel,) = binding_output.glob("muteinous_oozextract-*-win_amd64.whl")
+    shutil.copy2(wheel, output / wheel.name)
+
+    metadata = json.loads((output / "build-metadata.json").read_text("utf-8"))
+    source = output / f"muteinous_oozextract-{metadata['version']}-source.tar.gz"
+    subprocess.run(
+        [
+            sys.executable,
+            "scripts/release_source.py",
+            "--sha",
+            git("rev-parse", "HEAD"),
+            "--output",
+            str(source),
+        ],
+        cwd=root,
+        check=True,
+    )
+    native = root / "native" / "oozextract"
+    for name in ("THIRD-PARTY-NOTICES.txt", "LICENSE-GPL-3.0.txt"):
+        shutil.copy2(native / name, output / name)
+    metadata_path = output / "build-metadata.json"
+    metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+    metadata["environment"]["rust_toolchain"] = rust_toolchain(native)
+    metadata["environment"]["rustc_version"] = run(
+        "rustup", "run", metadata["environment"]["rust_toolchain"], "rustc", "--version"
+    )
+    metadata["environment"]["manylinux_image"] = manylinux_image(native)
+    metadata_path.write_text(
+        json.dumps(metadata, indent=2) + "\n", encoding="utf-8", newline="\n"
+    )
+    update_artifact_metadata(output)
+
+
+def assemble_linux_binding(output: Path, wheel: Path) -> None:
+    metadata: dict[str, Any] = json.loads(
+        (output / "build-metadata.json").read_text(encoding="utf-8")
+    )
+    version = str(metadata["version"])
+    if (
+        not wheel.is_file()
+        or not wheel.name.startswith(f"muteinous_oozextract-{version}-")
+        or "manylinux_2_28_x86_64.whl" not in wheel.name
+    ):
+        raise RuntimeError("Linux binding wheel does not match release version/target")
+    shutil.copy2(wheel, output / wheel.name)
+    (output / "build-metadata.json").write_text(
+        json.dumps(metadata, indent=2) + "\n", encoding="utf-8", newline="\n"
+    )
+    update_artifact_metadata(output)
+
+
+def rust_toolchain(native: Path) -> str:
+    import tomllib
+
+    data = tomllib.loads((native / "rust-toolchain.toml").read_text(encoding="utf-8"))
+    return str(data["toolchain"]["channel"])
+
+
+def manylinux_image(native: Path) -> str:
+    dockerfile = (native / "Dockerfile").read_text(encoding="utf-8")
+    match = re.search(
+        r"^FROM (quay\.io/pypa/manylinux_[^\s]+@sha256:[0-9a-f]{64})",
+        dockerfile,
+        re.M,
+    )
+    if match is None:
+        raise RuntimeError("Pinned manylinux image digest is missing")
+    return match.group(1)
+
+
+def checkout_release_tag(sha: str, tag: str) -> None:
+    if git("rev-parse", "HEAD") != sha:
+        raise RuntimeError("Checkout does not match requested release SHA")
+    for old in git("tag", "--points-at", sha).splitlines():
+        git("tag", "-d", old)
+    git("tag", tag, sha)
+    git("checkout", "--detach", tag)
+
+
 def write_checksums(output: Path) -> None:
     files = sorted(
-        p for p in output.iterdir() if p.name not in {"SHA256SUMS", "release-notes.md"}
+        (
+            p
+            for p in output.iterdir()
+            if p.name not in {"SHA256SUMS", "release-notes.md"}
+        ),
+        key=lambda path: path.name,
     )
     (output / "SHA256SUMS").write_text(
         "".join(f"{digest(p)}  {p.name}\n" for p in files),
@@ -285,10 +393,7 @@ def prepare(sha: str, channel: str, output: Path, *, remote: bool = True) -> Non
     # A new tag can share a commit with previous prereleases. Git describe
     # otherwise chooses an arbitrary exact-match tag. Only in this disposable
     # local checkout, remove other exact-match tags; remote tags are untouched.
-    for old in git("tag", "--points-at", sha).splitlines():
-        git("tag", "-d", old)
-    git("tag", tag, sha)
-    git("checkout", "--detach", tag)
+    checkout_release_tag(sha, tag)
     build(
         sha,
         output,
@@ -297,6 +402,7 @@ def prepare(sha: str, channel: str, output: Path, *, remote: bool = True) -> Non
         release_notes=release_notes,
         channel=channel,
     )
+    prepare_binding_assets(output)
     print(
         f"Prepared {tag} from {sha}; no remote tag or release created yet", flush=True
     )
@@ -319,19 +425,47 @@ def validate_artifacts(
     source_tags: dict[str, str] = metadata["source_tags"]
     if tag in source_tags:
         raise RuntimeError("Release tag already exists in its source tag inventory")
-    (wheel,) = output.glob("*.whl")
-    (sdist,) = output.glob("*.tar.gz")
+    distributions = [path for path in output.glob("muteinous-*.whl")]
+    sdists = list(output.glob("muteinous-*.tar.gz"))
+    windows = list(output.glob("muteinous_oozextract-*-win_amd64.whl"))
+    linux = list(output.glob("muteinous_oozextract-*-manylinux_2_28_x86_64.whl"))
+    if (
+        len(distributions) != 1
+        or len(sdists) != 1
+        or len(windows) != 1
+        or len(linux) != 1
+    ):
+        raise RuntimeError("Expected one package wheel, sdist and each binding wheel")
+    wheel = distributions[0]
+    sdist = sdists[0]
     if (
         not wheel.name.startswith(f"muteinous-{tag[1:]}-")
         or sdist.name != f"muteinous-{tag[1:]}.tar.gz"
     ):
         raise RuntimeError("Distribution filenames do not match requested release")
-    assets = {wheel.name, sdist.name, "build-metadata.json"}
+    binding_prefix = f"muteinous_oozextract-{tag[1:]}-"
+    if not windows[0].name.startswith(binding_prefix) or not linux[0].name.startswith(
+        binding_prefix
+    ):
+        raise RuntimeError("Binding wheel filenames do not match release version")
+    source_name = f"muteinous_oozextract-{tag[1:]}-source.tar.gz"
+    asset_names = {
+        wheel.name,
+        sdist.name,
+        windows[0].name,
+        linux[0].name,
+        source_name,
+        "THIRD-PARTY-NOTICES.txt",
+        "LICENSE-GPL-3.0.txt",
+    }
+    assets = asset_names | {"build-metadata.json"}
     expected = assets | {"release-notes.md", "SHA256SUMS"}
     if {p.name for p in output.iterdir()} != expected:
         raise RuntimeError("Unexpected or missing release artifact")
-    if metadata["artifacts"] != {p.name: digest(p) for p in (wheel, sdist)}:
-        raise RuntimeError("Distribution checksum mismatch")
+    if metadata["artifacts"] != {
+        name: digest(output / name) for name in sorted(asset_names)
+    }:
+        raise RuntimeError("Release artifact checksum mismatch")
     if metadata["notes_sha256"] != digest(output / "release-notes.md"):
         raise RuntimeError("Generated release notes checksum mismatch")
     sums = "".join(f"{digest(output / name)}  {name}\n" for name in sorted(assets))
@@ -422,12 +556,19 @@ def publish_draft(sha: str, channel: str, output: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
-    for command in ("dev", "prepare", "draft"):
+    for command in ("dev", "prepare", "assemble", "draft", "local-tag"):
         p = sub.add_parser(command)
-        p.add_argument("--sha", required=True)
-        p.add_argument("--output", required=True, type=Path)
-        if command != "dev":
+        if command != "local-tag":
+            p.add_argument("--output", required=True, type=Path)
+        if command in {"dev", "prepare", "draft"}:
+            p.add_argument("--sha", required=True)
+        if command in {"prepare", "draft"}:
             p.add_argument("--channel", choices=CHANNELS, required=True)
+        if command == "assemble":
+            p.add_argument("--linux-wheel", required=True, type=Path)
+        if command == "local-tag":
+            p.add_argument("--sha", required=True)
+            p.add_argument("--tag", required=True)
     args = parser.parse_args()
     if args.command == "draft" and os.getenv("GITHUB_ACTIONS") != "true":
         # Writes must come from the audited, concurrency-controlled workflows.
@@ -436,6 +577,10 @@ def main() -> None:
         build(args.sha, args.output)
     elif args.command == "prepare":
         prepare(args.sha, args.channel, args.output)
+    elif args.command == "assemble":
+        assemble_linux_binding(args.output, args.linux_wheel)
+    elif args.command == "local-tag":
+        checkout_release_tag(args.sha, args.tag)
     elif args.command == "draft":
         publish_draft(args.sha, args.channel, args.output)
 

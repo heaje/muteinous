@@ -112,6 +112,8 @@ def test_prepare_passes_tag_and_provenance_to_build(
 
     def git(*args: str) -> str:
         calls.append(args)
+        if args == ("rev-parse", "HEAD"):
+            return SHA
         return "v0.1.0" if args == ("tag", "--points-at", SHA) else ""
 
     def propose(requested: str) -> str:
@@ -149,8 +151,10 @@ def test_prepare_passes_tag_and_provenance_to_build(
     monkeypatch.setattr(release, "notes", notes)
     monkeypatch.setattr(release, "git", git)
     monkeypatch.setattr(release, "build", build)
+    monkeypatch.setattr(release, "prepare_binding_assets", lambda _: None)
     release.prepare(SHA, channel, output)
     assert calls == [
+        ("rev-parse", "HEAD"),
         ("tag", "--points-at", SHA),
         ("tag", "-d", "v0.1.0"),
         ("tag", tag, SHA),
@@ -169,8 +173,18 @@ def artifacts(
     output.mkdir()
     wheel = output / f"muteinous-{tag[1:]}-py3-none-any.whl"
     sdist = output / f"muteinous-{tag[1:]}.tar.gz"
+    windows = output / f"muteinous_oozextract-{tag[1:]}-cp314-cp314-win_amd64.whl"
+    linux = (
+        output / f"muteinous_oozextract-{tag[1:]}-cp314-cp314-manylinux_2_28_x86_64.whl"
+    )
+    source = output / f"muteinous_oozextract-{tag[1:]}-source.tar.gz"
     wheel.write_bytes(b"wheel contents")
     sdist.write_bytes(b"source contents")
+    windows.write_bytes(b"windows wheel")
+    linux.write_bytes(b"linux wheel")
+    source.write_bytes(b"vendored source")
+    (output / "THIRD-PARTY-NOTICES.txt").write_bytes(b"notices")
+    (output / "LICENSE-GPL-3.0.txt").write_bytes(b"license")
     notes = output / "release-notes.md"
     notes.write_text("# Release notes", encoding="utf-8")
     metadata = {
@@ -181,7 +195,9 @@ def artifacts(
         "channel": channel,
         "source_tags": source_tags or {},
         "notes_sha256": release.digest(notes),
-        "artifacts": {p.name: release.digest(p) for p in (wheel, sdist)},
+        "artifacts": {
+            p.name: release.digest(p) for p in release.artifact_files(output)
+        },
     }
     (output / "build-metadata.json").write_text(
         json.dumps(metadata) + "\n", encoding="utf-8", newline="\n"
@@ -268,7 +284,7 @@ def test_only_draft_is_created(
 @pytest.mark.parametrize(
     ("filename", "message"),
     [
-        ("muteinous-0.2.0a1-py3-none-any.whl", "Distribution checksum"),
+        ("muteinous-0.2.0a1-py3-none-any.whl", "Release artifact checksum"),
         ("release-notes.md", "notes checksum"),
         ("SHA256SUMS", "manifest mismatch"),
     ],
@@ -280,6 +296,45 @@ def test_transferred_artifact_tampering_is_rejected(
     artifacts(output, TAG, "alpha")
     (output / filename).write_bytes(b"tampered")
     with pytest.raises(RuntimeError, match=message):
+        release.validate_artifacts(output, SHA, "alpha")
+
+
+@pytest.mark.parametrize(
+    ("filename", "message"),
+    [
+        ("muteinous_oozextract-0.2.0a1-cp314-cp314-win_amd64.whl", "Expected one"),
+        (
+            "muteinous_oozextract-0.2.0a1-cp314-cp314-manylinux_2_28_x86_64.whl",
+            "Expected one",
+        ),
+    ],
+)
+def test_missing_binding_wheel_is_rejected(
+    tmp_path: Path, filename: str, message: str
+) -> None:
+    output = tmp_path / "artifacts"
+    artifacts(output, TAG, "alpha")
+    (output / filename).unlink()
+    with pytest.raises(RuntimeError, match=message):
+        release.validate_artifacts(output, SHA, "alpha")
+
+
+def test_extra_binding_asset_is_rejected(tmp_path: Path) -> None:
+    output = tmp_path / "artifacts"
+    artifacts(output, TAG, "alpha")
+    (output / "muteinous_oozextract-0.2.0a1-cp314-cp314-win_arm64.whl").write_bytes(
+        b"unexpected"
+    )
+    with pytest.raises(RuntimeError, match="Unexpected or missing"):
+        release.validate_artifacts(output, SHA, "alpha")
+
+
+def test_mismatched_binding_version_is_rejected(tmp_path: Path) -> None:
+    output = tmp_path / "artifacts"
+    artifacts(output, TAG, "alpha")
+    old = output / "muteinous_oozextract-0.2.0a1-cp314-cp314-win_amd64.whl"
+    old.rename(output / "muteinous_oozextract-0.2.0b1-cp314-cp314-win_amd64.whl")
+    with pytest.raises(RuntimeError, match="Unexpected or missing|filenames"):
         release.validate_artifacts(output, SHA, "alpha")
 
 
@@ -478,6 +533,21 @@ def test_write_commands_refuse_to_run_outside_actions(
     )
     with pytest.raises(SystemExit, match="only run inside"):
         release.main()
+
+
+def test_local_tag_command_uses_shared_tag_helper(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[tuple[str, str]] = []
+    monkeypatch.setattr(
+        release, "checkout_release_tag", lambda sha, tag: calls.append((sha, tag))
+    )
+    monkeypatch.setattr(
+        "sys.argv",
+        ["release.py", "local-tag", "--sha", SHA, "--tag", TAG],
+    )
+    release.main()
+    assert calls == [(SHA, TAG)]
 
 
 def test_settled_releases_tolerates_github_read_after_write_lag(

@@ -8,6 +8,7 @@ dynamic = ["version"]
 description = "Optional Oodle decompression binding for Muteinous"
 requires-python = ">=3.14,<3.15"
 license = "Apache-2.0 AND GPL-3.0-or-later"
+license-files = ["LICENSE", "NOTICE", "LICENSE-GPL-3.0.txt", "THIRD-PARTY-NOTICES.txt"]
 classifiers = ["Private :: Do Not Upload"]
 
 [tool.maturin]

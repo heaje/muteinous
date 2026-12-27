@@ -62,8 +62,13 @@ crates) has no additions and lacks `anstyle-wincon` (MIT OR Apache-2.0),
 Apache-2.0), and `windows-sys` (MIT OR Apache-2.0). The 13 build-time-only
 crates and their declared licenses are the same for both targets.
 The two `unsafe` blocks in `oozextract` 0.5.8 must be rechecked on updates.
-GPL text, corresponding source for the binding and linked crates at exact
-versions, and release notices remain release work.
+The official draft release carries the GPL text, generated third-party notices,
+and a corresponding-source archive made from the released SHA with all locked
+Cargo crates vendored. The generated notice is in both binding wheels and is
+checked for staleness in Windows PR CI. This implements packaging controls; it
+does not establish legal clearance. Before publication, the maintainer still
+reviews the dependency inventory and exact release artifacts and records the
+per-artifact licensing decision under the applicable licensing guidance.
 
 | Crate | Version | Declared license | Group |
 | --- | ---: | --- | --- |

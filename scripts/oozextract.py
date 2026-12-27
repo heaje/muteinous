@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import tomllib
+from email.parser import BytesParser
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -147,6 +148,8 @@ def stage_package(root: Path) -> tuple[Path, str]:
         stage,
         ignore=shutil.ignore_patterns("target", "*.pyd", "*.so", "__pycache__"),
     )
+    for name in ("LICENSE", "NOTICE"):
+        shutil.copy2(root / name, stage / name)
     config_path = stage / "pyproject.toml"
     text = config_path.read_text(encoding="utf-8")
     config = tomllib.loads(text)
@@ -161,12 +164,36 @@ def stage_package(root: Path) -> tuple[Path, str]:
 
 
 def verify_wheel_version(wheel: Path, version: str) -> None:
+    root = Path(__file__).resolve().parents[1]
     with ZipFile(wheel) as archive:
         (metadata_name,) = (
             name for name in archive.namelist() if name.endswith(".dist-info/METADATA")
         )
-        metadata = archive.read(metadata_name).decode("utf-8")
-    if f"Version: {version}\n" not in metadata:
+        metadata_bytes = archive.read(metadata_name)
+        metadata = BytesParser().parsebytes(metadata_bytes)
+        names = set(archive.namelist())
+        prefix = metadata_name.removesuffix("METADATA")
+        expected = {
+            "LICENSE": root / "LICENSE",
+            "NOTICE": root / "NOTICE",
+            "LICENSE-GPL-3.0.txt": root
+            / "native"
+            / "oozextract"
+            / "LICENSE-GPL-3.0.txt",
+            "THIRD-PARTY-NOTICES.txt": root
+            / "native"
+            / "oozextract"
+            / "THIRD-PARTY-NOTICES.txt",
+        }
+        if metadata["License-Expression"] != "Apache-2.0 AND GPL-3.0-or-later":
+            raise RuntimeError("Binding wheel has incorrect license expression")
+        if set(metadata.get_all("License-File", [])) != set(expected):
+            raise RuntimeError("Binding wheel has incorrect license-file metadata")
+        for filename, source in expected.items():
+            packaged = f"{prefix}licenses/{filename}"
+            if packaged not in names or archive.read(packaged) != source.read_bytes():
+                raise RuntimeError(f"Binding wheel has missing or incorrect {filename}")
+    if metadata["Version"] != version:
         raise RuntimeError(
             f"Binding wheel version does not match setuptools-scm: {version}"
         )

@@ -140,7 +140,11 @@ These are later, separate implementation PRs:
 6. Add the installer when the desktop app exists.
 7. Add Linux distro packages later.
 
-Steps 1–4 now have implementations in this work.
+Steps 1–5 now have implementations in this work. The release implementation
+builds the Windows wheel and source/notices during preparation, builds and
+tests the Linux wheel on an Ubuntu runner from the same SHA and local version
+tag, then validates the complete asset inventory before draft creation. This
+status is implementation scope, not evidence that the release workflow has run.
 
 ## Windows build trial
 
