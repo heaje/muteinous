@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import zlib
 from collections.abc import Callable, Iterator, Sequence
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from dataclasses import dataclass, field
 from pathlib import PurePosixPath
 from typing import BinaryIO, cast
@@ -450,7 +450,8 @@ def vpk_format(inner: Sequence[AudioFormat]) -> AudioFormat:
             reader = fmt.open(source, sound.size, cancelled=cancelled)
         except DecoderUnavailable as exc:
             raise UnsupportedFormat(str(exc)) from exc
-        yield reader
+        with closing(reader):
+            yield reader
 
     def unsupported_open(*_args: object, **_kwargs: object) -> AudioReader:
         raise UnsupportedFormat("VPK sounds must be opened individually")

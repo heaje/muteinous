@@ -67,3 +67,6 @@ class DecodedPCMReader:
                 yield block
 
         return checked_blocks(self._info, read_blocks())
+
+    def close(self) -> None:
+        self._pcm.close()

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import tempfile
 from collections.abc import Callable, Iterator, Sequence
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from dataclasses import dataclass, field
 from typing import BinaryIO, cast
 
@@ -248,7 +248,8 @@ def zip_format(inner: Sequence[AudioFormat]) -> AudioFormat:
                 )
             except DecoderUnavailable as error:
                 raise UnsupportedFormat(str(error)) from error
-            yield reader
+            with closing(reader):
+                yield reader
 
     def unsupported_open(*_args: object, **_kwargs: object) -> AudioReader:
         raise UnsupportedFormat("ZIP sounds must be opened individually")

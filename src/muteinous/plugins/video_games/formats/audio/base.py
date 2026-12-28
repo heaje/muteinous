@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator
-from contextlib import AbstractContextManager, contextmanager
+from contextlib import AbstractContextManager, closing, contextmanager
 from dataclasses import dataclass
 from dataclasses import field as dataclass_field
 from typing import BinaryIO, Protocol
@@ -15,7 +15,9 @@ MAX_ARCHIVE_AUDIO_BYTES = 32 * 1024 * 1024 * 1024
 
 
 class AudioReader(Protocol):
-    """A bounded reader whose blocks validate its complete native stream."""
+    """A bounded reader whose blocks validate its complete native stream.
+
+    Whoever opens a reader closes it."""
 
     @property
     def info(self) -> PCMFormat: ...
@@ -27,6 +29,8 @@ class AudioReader(Protocol):
     def native_encoding(self) -> str: ...
 
     def blocks(self) -> Iterator[bytes]: ...
+
+    def close(self) -> None: ...
 
 
 class OpenAudio(Protocol):
@@ -151,4 +155,5 @@ class AudioFormat:
             with self.open_sound(source, sound, cancelled=cancelled) as reader:
                 yield reader
             return
-        yield self.open(source, sound.size, cancelled=cancelled)
+        with closing(self.open(source, sound.size, cancelled=cancelled)) as reader:
+            yield reader

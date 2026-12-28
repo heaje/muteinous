@@ -153,6 +153,9 @@ class ASTReader:
         """Exhaust the stream before accepting the metadata or fingerprint."""
         return checked_blocks(self.info, self._native_blocks())
 
+    def close(self) -> None:
+        """The caller owns the source stream."""
+
 
 def _matches_ast_head(head: bytes) -> bool:
     return head.startswith(AST_SIGNATURE)

@@ -534,6 +534,9 @@ class MP3Reader:
     def _read_unobserved(self, n: int) -> bytes:
         return read_exact(self._stream, n, "Truncated MP3 source", check=self._check)
 
+    def close(self) -> None:
+        """The caller owns the source stream."""
+
 
 MP3_FORMAT = AudioFormat(
     "mp3", frozenset({".mp3"}), MP3_HEAD_SIZE, _matches_mp3_head, MP3Reader

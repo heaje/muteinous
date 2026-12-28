@@ -148,6 +148,9 @@ class WAVReader:
         if self._cancelled is not None and self._cancelled():
             raise ReadCancelled("WAV decoding cancelled")
 
+    def close(self) -> None:
+        self._copy.close()
+
     def _fmt_metadata(self) -> tuple[int, bool, bool]:
         self._copy.seek(12)
         mask = 0

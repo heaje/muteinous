@@ -47,6 +47,9 @@ def test_reader_malformed_during_blocks_has_no_verified_fingerprint(
                 if fail_during_speech and index == 0:
                     raise MalformedFormat("synthetic truncated stream")
 
+        def close(self) -> None:
+            self.inner.close()
+
     def open_reader(*args: Any, **kwargs: Any) -> AudioReader:
         return MalformedReader(FAKE_FORMAT.open(*args, **kwargs))
 
@@ -102,6 +105,9 @@ def test_midstream_nonfinite_conversion_drains_same_reader_stream(
                 if inject_nonfinite and index == 0:
                     values[0] = np.nan
                 yield values.astype("<f4").tobytes()
+
+        def close(self) -> None:
+            self.inner.close()
 
     def open_reader(*args: Any, **kwargs: Any) -> AudioReader:
         return FloatReader(WAV_FORMAT.open(*args, **kwargs))

@@ -303,6 +303,9 @@ class OGGReader:
     def blocks(self) -> Iterator[bytes]:
         return checked_blocks(self.info, self._decoded_blocks())
 
+    def close(self) -> None:
+        """The caller owns the source stream."""
+
 
 def _open_ogg(
     stream: BinaryIO,
