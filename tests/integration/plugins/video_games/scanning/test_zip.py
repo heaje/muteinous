@@ -5,8 +5,8 @@ import struct
 import tempfile
 import zipfile
 from pathlib import Path
-from threading import Event
-from typing import Callable, cast
+from threading import Event, Lock
+from typing import Any, Callable, cast
 
 import pytest
 
@@ -492,6 +492,192 @@ def test_zip_separate_staged_banks_keep_distinct_speech_cache_entries(
     assert all(
         assessment.kind
         not in {SpeechAssessmentKind.FAILED, SpeechAssessmentKind.STALE_SOURCE}
+        for assessment in speech.assessments.values()
+    )
+
+
+def test_zip_releases_each_embedded_stage_after_its_sounds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    archive = root / "multi.zip"
+    _archive(
+        archive,
+        [
+            (
+                "multi.bank",
+                fmod_container([fsb5(marker(["0100", "01000200"])) for _ in range(3)]),
+                zipfile.ZIP_STORED,
+            )
+        ],
+    )
+    namespace = ProvisionalNamespace("video-games", "known-originals")
+    formats = audio_formats(stand_in_provider())
+    pipeline = speech_pipeline(FakeRecognizer(), FakeAligner())
+    paths: list[Path] = []
+    entry_paths: list[Path] = []
+    prior_stage_path: Path | None = None
+    original_stage = cast(
+        Callable[..., Any], getattr(speech_module, "stage_inner_bank")
+    )
+    first_stage_failed = False
+    observations: list[tuple[bool, bool]] = []
+
+    def stage(copied: EmbeddedEntryCopy, sound: Any, **kwargs: Any) -> Any:
+        nonlocal first_stage_failed, prior_stage_path
+        inner = getattr(sound, "inner")
+        if inner.key == "0" and not first_stage_failed:
+            first_stage_failed = True
+            raise OSError("synthetic staging failure")
+        staged = original_stage(copied, sound, **kwargs)
+        entry_paths.append(copied.path)
+        if prior_stage_path is not None:
+            observations.append((not prior_stage_path.exists(), copied.path.exists()))
+        prior_stage_path = staged.path
+        paths.append(staged.path)
+        return staged
+
+    monkeypatch.setattr(speech_module, "stage_inner_bank", stage)
+    with make_queue() as queue:
+        scan_job = submit_scan(
+            queue,
+            namespace=namespace,
+            root=root,
+            check_original=originals,
+            formats=formats,
+        )
+        assert queue.drain(10)
+        scan = queue.snapshot(scan_job).result
+        assert isinstance(scan, ScanResult)
+        speech_job = submit_speech_analysis(
+            queue,
+            namespace=namespace,
+            scan=scan,
+            root=root,
+            check_original=originals,
+            plan=SpeechPlan(engine="parakeet", models=(), signature=pipeline.signature),
+            performance=PerformanceSettings(RecommendedSettings(1, 2, 1)),
+            pipeline_factory=lambda _plan: pipeline,
+            formats=formats,
+            logical_cpu_count=4,
+            max_in_flight_seconds=120,
+        )
+        assert queue.drain(10)
+        speech = queue.snapshot(speech_job).result
+    assert isinstance(speech, SpeechScanResult)
+    assert paths
+    assert all(not stage_path.exists() for stage_path in paths)
+    assert all(not entry_path.exists() for entry_path in entry_paths)
+    assert observations and all(
+        stage_gone and entry_live for stage_gone, entry_live in observations
+    )
+    assert all(
+        speech.assessments[f"zip:multi.zip::multi.bank::{bank}/{index}"].kind
+        == (
+            SpeechAssessmentKind.FAILED
+            if bank == 0
+            else SpeechAssessmentKind.SPEECH_RECOGNIZED
+        )
+        for bank in range(3)
+        for index in range(1, 3)
+    )
+
+
+def test_zip_keeps_shared_embedded_stage_until_all_workers_finish(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    _archive(
+        root / "multi.zip",
+        [
+            (
+                "multi.bank",
+                fmod_container([fsb5(marker(["0100", "01000200"])) for _ in range(2)]),
+                zipfile.ZIP_STORED,
+            )
+        ],
+    )
+    namespace = ProvisionalNamespace("video-games", "known-originals")
+    formats = audio_formats(stand_in_provider())
+    pipeline = speech_pipeline(FakeRecognizer(), FakeAligner())
+    first_open = Event()
+    second_staged = Event()
+    open_guard = Lock()
+    observations: list[bool] = []
+    staged_banks: list[bool] = []
+    original_stage = cast(
+        Callable[..., Any], getattr(speech_module, "stage_inner_bank")
+    )
+
+    class HeldStage:
+        def __init__(self, bank: Any, first: bool) -> None:
+            self.bank = bank
+            self.path = cast(Any, bank).path
+            self.first = first
+
+        def count(self, *, cancelled: Callable[[], bool] | None = None) -> int:
+            return cast(int, self.bank.count(cancelled=cancelled))
+
+        def open(
+            self, index: int, *, cancelled: Callable[[], bool] | None = None
+        ) -> Any:
+            with open_guard:
+                hold_open = self.first and not first_open.is_set()
+                if hold_open:
+                    first_open.set()
+            if hold_open:
+                # Let the other worker finish this bank and stage the next one.
+                if not second_staged.wait(5):
+                    observations.append(False)
+                else:
+                    observations.append(self.path.exists())
+            return self.bank.open(index, cancelled=cancelled)
+
+        def close(self) -> None:
+            self.bank.close()
+
+    def stage(copied: EmbeddedEntryCopy, sound: Any, **kwargs: Any) -> Any:
+        bank = original_stage(copied, sound, **kwargs)
+        first = not staged_banks
+        staged_banks.append(first)
+        if not first:
+            second_staged.set()
+        return HeldStage(bank, first)
+
+    monkeypatch.setattr(speech_module, "stage_inner_bank", stage)
+    with make_queue() as queue:
+        scan_job = submit_scan(
+            queue,
+            namespace=namespace,
+            root=root,
+            check_original=originals,
+            formats=formats,
+        )
+        assert queue.drain(10)
+        scan = queue.snapshot(scan_job).result
+        assert isinstance(scan, ScanResult)
+        speech_job = submit_speech_analysis(
+            queue,
+            namespace=namespace,
+            scan=scan,
+            root=root,
+            check_original=originals,
+            plan=SpeechPlan(engine="parakeet", models=(), signature=pipeline.signature),
+            performance=PerformanceSettings(RecommendedSettings(2, 2, 1)),
+            pipeline_factory=lambda _plan: pipeline,
+            formats=formats,
+            logical_cpu_count=4,
+            max_in_flight_seconds=120,
+        )
+        assert queue.drain(10)
+        speech = queue.snapshot(speech_job).result
+    assert first_open.is_set()
+    assert observations == [True]
+    assert isinstance(speech, SpeechScanResult)
+    assert all(
+        assessment.kind == SpeechAssessmentKind.SPEECH_RECOGNIZED
         for assessment in speech.assessments.values()
     )
 
