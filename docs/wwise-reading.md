@@ -93,6 +93,9 @@ temporary directory, with no stdin, bounded stdout/stderr reports and decoded
 WAV size, a 300-second timeout, cooperative cancellation, and child termination
 on cancellation or timeout. The WAV header and exact PCM data size are checked
 before use; PCM is copied into a temporary file and exposed in bounded blocks.
+If a temporary directory cannot be removed, the read keeps its result or failure
+kind; one warning naming the directory and error is logged to stderr only, not
+included in job results, and the `muteinous-decoder-` directory is left in place.
 
 The WEM reader refuses media over 512 MiB, malformed or incomplete chunk
 structures, including declared audio data extending beyond the available bytes

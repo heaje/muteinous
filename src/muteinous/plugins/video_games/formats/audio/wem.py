@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import struct
-import tempfile
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import BinaryIO
@@ -23,6 +22,7 @@ from muteinous.plugins.video_games.formats.audio.base import (
 )
 from muteinous.plugins.video_games.formats.audio.decoded import DecodedPCMReader
 from muteinous.plugins.video_games.formats.audio.reading import copy_exact
+from muteinous.plugins.video_games.formats.audio.temporary import temporary_directory
 from muteinous.plugins.video_games.formats.errors import (
     DecoderUnavailable,
     IncompleteMedia,
@@ -164,7 +164,7 @@ class WEMReader:
     ) -> None:
         if size > MAX_SOUND_BYTES:
             raise UnsupportedFormat("Wwise media exceeds the 512 MiB limit")
-        with tempfile.TemporaryDirectory() as directory:
+        with temporary_directory() as directory:
             source = Path(directory) / "media.wem"
             copy_exact(
                 stream,
