@@ -49,9 +49,11 @@ library tolerates trailing bytes after a deflate stream and a stored entry
 whose declared compressed and uncompressed sizes differ; those cases are not
 rejected here. We do not add stricter checks.
 
-The reader limits the central directory to 32 MiB and 200,000 entries, each
-plain audio entry to 512 MiB, Unity bundle entries to 8 GiB, other bank entries
-to 2 GiB, and declared audio across one archive (including banks) to 32 GiB.
+The reader limits the central directory to 32 MiB and 200,000 entries. By
+default, each plain audio entry is limited to 512 MiB, Unity bundle entries to
+8 GiB, other bank entries to 2 GiB, and declared audio across one archive
+(including banks) to 32 GiB; see [size and time limits](scanning.md#size-and-time-limits)
+for configurable limits.
 
 Scan and speech fingerprint the archive and verify every block they read
 against that fingerprint. A change during a scan makes the archive unstable;

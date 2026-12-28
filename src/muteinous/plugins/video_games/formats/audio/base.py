@@ -10,8 +10,6 @@ from typing import BinaryIO, Protocol
 
 from muteinous.core.audio.pcm import PCMFormat
 
-MAX_SOUND_BYTES = 512 * 1024 * 1024
-MAX_ARCHIVE_AUDIO_BYTES = 32 * 1024 * 1024 * 1024
 ARCHIVE_MINIMUM_ENTRY_BYTES = 8 * 1024 * 1024
 
 

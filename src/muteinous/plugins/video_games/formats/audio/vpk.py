@@ -10,6 +10,7 @@ from io import BytesIO
 from pathlib import PurePosixPath
 from typing import BinaryIO, cast
 
+from muteinous.core.audio.limits import DEFAULT_LIMITS, AudioLimits, describe_limit
 from muteinous.core.temporary_space import require_temporary_space, temporary_writes
 from muteinous.infrastructure.sources.fingerprints import UnstableSourceError
 from muteinous.plugins.video_games.formats.audio.archive_claims import (
@@ -19,8 +20,6 @@ from muteinous.plugins.video_games.formats.audio.archive_claims import (
 )
 from muteinous.plugins.video_games.formats.audio.base import (
     ARCHIVE_MINIMUM_ENTRY_BYTES,
-    MAX_ARCHIVE_AUDIO_BYTES,
-    MAX_SOUND_BYTES,
     AudioFormat,
     AudioReader,
     CopyEntry,
@@ -38,7 +37,6 @@ from muteinous.plugins.video_games.formats.audio.embedded import (
     copied_entry,
     reject_identity_conflicts,
 )
-from muteinous.plugins.video_games.formats.audio.staged import MAX_BANK_BYTES
 from muteinous.plugins.video_games.formats.containers.vpk import (
     CHUNK_SIZE,
     EMBEDDED_ARCHIVE_INDEX,
@@ -180,7 +178,9 @@ def _entry_extents(
     return tuple(result)
 
 
-def vpk_format(inner: Sequence[AudioFormat]) -> AudioFormat:
+def vpk_format(
+    inner: Sequence[AudioFormat], limits: AudioLimits = DEFAULT_LIMITS
+) -> AudioFormat:
     formats = tuple(inner)
     max_head = max((fmt.head_size for fmt in formats), default=0)
     inner_suffixes = frozenset(s for fmt in formats for s in fmt.suffixes)
@@ -282,29 +282,33 @@ def vpk_format(inner: Sequence[AudioFormat]) -> AudioFormat:
             sound_size = sum(extent.size for extent in extents)
             is_bank = fmt.sounds is not None
             bank_limit = (
-                MAX_BANK_BYTES if fmt.max_entry_bytes is None else fmt.max_entry_bytes
+                limits.max_bank_bytes
+                if fmt.max_entry_bytes is None
+                else fmt.max_entry_bytes
             )
             if is_bank:
                 claimed_bank_names.add(entry.name)
                 if read_error is not None:
                     error(entry.name, read_error, identified=True)
                     return
-            if sound_size > (bank_limit if is_bank else MAX_SOUND_BYTES):
+            if sound_size > (bank_limit if is_bank else limits.max_sound_bytes):
                 error(
                     entry.name,
                     UnsupportedFormat(
-                        f"VPK {'Unity bundle' if fmt.id == 'unity' else 'bank'} entry exceeds the {bank_limit // (1024**3)} GiB limit"
+                        f"VPK {'Unity bundle' if fmt.id == 'unity' else 'bank'} entry exceeds the {describe_limit(bank_limit)} limit"
                         if is_bank
-                        else "VPK audio entry exceeds the 512 MiB limit"
+                        else f"VPK audio entry exceeds the {describe_limit(limits.max_sound_bytes)} limit"
                     ),
                     identified=True,
                 )
                 return
             total += sound_size
-            if total > MAX_ARCHIVE_AUDIO_BYTES:
+            if total > limits.max_archive_audio_bytes:
                 error(
                     entry.name,
-                    UnsupportedFormat("VPK audio exceeds the 32 GiB limit"),
+                    UnsupportedFormat(
+                        f"VPK audio exceeds the {describe_limit(limits.max_archive_audio_bytes)} limit"
+                    ),
                     identified=True,
                 )
                 return
@@ -433,7 +437,7 @@ def vpk_format(inner: Sequence[AudioFormat]) -> AudioFormat:
         directory = read_directory(stream, size, cancelled=cancelled)
         if (
             sum(len(entry.preload) + entry.data_size for entry in directory.entries)
-            > MAX_ARCHIVE_AUDIO_BYTES
+            > limits.max_archive_audio_bytes
         ):
             return 0
         grouped: dict[int | None, list[VPKEntry]] = {}
@@ -480,7 +484,7 @@ def vpk_format(inner: Sequence[AudioFormat]) -> AudioFormat:
                             continue
                         if fmt.sounds is not None:
                             limit = (
-                                MAX_BANK_BYTES
+                                limits.max_bank_bytes
                                 if fmt.max_entry_bytes is None
                                 else fmt.max_entry_bytes
                             )

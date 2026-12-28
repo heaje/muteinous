@@ -5,9 +5,10 @@ import struct
 import subprocess
 import time
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
+from muteinous.core.audio.limits import DEFAULT_LIMITS, describe_limit
 from muteinous.core.audio.pcm import PCMFormat
 from muteinous.infrastructure.tools import (
     ToolCancelled,
@@ -20,7 +21,7 @@ from muteinous.infrastructure.tools import (
 
 @dataclass(frozen=True, slots=True)
 class DecodeLimits:
-    timeout_seconds: float = 300.0
+    timeout_seconds: float = float(DEFAULT_LIMITS.decoder_timeout_seconds)
     max_output_bytes: int = 1 << 31
     max_report_bytes: int = 64 * 1024
 
@@ -52,7 +53,7 @@ def _sizes(wave: Path | None, stdout: Path, stderr: Path, limits: DecodeLimits) 
         if output_size > limits.max_output_bytes:
             raise ToolLimitExceeded(
                 "vgmstream decoded audio exceeded "
-                f"the {_format_bytes(limits.max_output_bytes)} output limit"
+                f"the {describe_limit(limits.max_output_bytes)} output limit"
             )
         if (
             stdout.stat().st_size > limits.max_report_bytes
@@ -61,13 +62,6 @@ def _sizes(wave: Path | None, stdout: Path, stderr: Path, limits: DecodeLimits) 
             raise ToolFailure("vgmstream output exceeded its size limit")
     except OSError as exc:
         raise ToolFailure("vgmstream output is unavailable") from exc
-
-
-def _format_bytes(value: int) -> str:
-    for unit, label in ((1 << 30, "GiB"), (1 << 20, "MiB"), (1 << 10, "KiB")):
-        if value >= unit and value % unit == 0:
-            return f"{value // unit} {label}"
-    return f"{value} bytes"
 
 
 def _validated_result(wave: Path, stdout: Path) -> DecodedWave:
@@ -285,3 +279,16 @@ def managed_decoder(resolve: Callable[[], Path]) -> Callable[[], VgmstreamDecode
         return VgmstreamDecoder((str(resolve()),))
 
     return create
+
+
+def with_time_limit(
+    create: Callable[[], VgmstreamDecoder], seconds: float
+) -> Callable[[], VgmstreamDecoder]:
+    def limited() -> VgmstreamDecoder:
+        tool = create()
+        return VgmstreamDecoder(
+            tool.command,
+            limits=replace(tool.limits, timeout_seconds=seconds),
+        )
+
+    return limited

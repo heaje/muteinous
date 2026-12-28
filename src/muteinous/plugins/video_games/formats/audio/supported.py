@@ -2,7 +2,11 @@
 
 from collections.abc import Callable
 
-from muteinous.infrastructure.tools.vgmstream import VgmstreamDecoder
+from muteinous.core.audio.limits import DEFAULT_LIMITS, AudioLimits
+from muteinous.infrastructure.tools.vgmstream import (
+    VgmstreamDecoder,
+    with_time_limit,
+)
 from muteinous.plugins.video_games.formats.audio.archives import zip_format
 from muteinous.plugins.video_games.formats.audio.ast import AST_FORMAT
 from muteinous.plugins.video_games.formats.audio.base import AudioFormat
@@ -27,26 +31,29 @@ from muteinous.plugins.video_games.formats.audio.wem import wem_format
 
 def audio_formats(
     decoder: Callable[[], VgmstreamDecoder] | None = None,
+    limits: AudioLimits = DEFAULT_LIMITS,
 ) -> tuple[AudioFormat, ...]:
     """Build the supported format list with an optional Wwise decoder."""
+    if decoder is not None:
+        decoder = with_time_limit(decoder, float(limits.decoder_timeout_seconds))
     # Earlier formats win when more than one format recognizes a candidate.
     inner = (
         AST_FORMAT,
-        wem_format(decoder),
-        bank_format(decoder),
-        package_format(decoder),
-        fsb_format(decoder),
-        unity_format(decoder),
-        fmod_format(decoder),
-        isb_format(decoder),
-        sead_format(decoder),
+        wem_format(decoder, limits),
+        bank_format(decoder, limits),
+        package_format(decoder, limits),
+        fsb_format(decoder, limits),
+        unity_format(decoder, limits),
+        fmod_format(decoder, limits),
+        isb_format(decoder, limits),
+        sead_format(decoder, limits),
         WAV_FORMAT,
         WAVC_FORMAT,
         OGG_FORMAT,
         MP3_FORMAT,
     )
-    zipped = zip_format(inner)
-    return (*inner, zipped, vpk_format((*inner, zipped)))
+    zipped = zip_format(inner, limits)
+    return (*inner, zipped, vpk_format((*inner, zipped), limits))
 
 
 AUDIO_FORMATS: tuple[AudioFormat, ...] = audio_formats()

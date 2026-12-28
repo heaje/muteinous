@@ -7,6 +7,7 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import BinaryIO
 
+from muteinous.core.audio.limits import DEFAULT_LIMITS, AudioLimits, describe_limit
 from muteinous.core.audio.pcm import PCMFormat
 from muteinous.core.temporary_space import (
     raise_if_temporary_space_exhausted,
@@ -21,7 +22,6 @@ from muteinous.infrastructure.tools import (
 )
 from muteinous.infrastructure.tools.vgmstream import VgmstreamDecoder
 from muteinous.plugins.video_games.formats.audio.base import (
-    MAX_SOUND_BYTES,
     AudioFormat,
     AudioReader,
 )
@@ -63,11 +63,17 @@ def _check(cancelled: Callable[[], bool] | None) -> None:
 
 
 def inspect_wem(
-    stream: BinaryIO, size: int, *, cancelled: Callable[[], bool] | None = None
+    stream: BinaryIO,
+    size: int,
+    *,
+    max_bytes: int = DEFAULT_LIMITS.max_sound_bytes,
+    cancelled: Callable[[], bool] | None = None,
 ) -> tuple[str, int, int]:
     """Validate Wwise chunk extents without reading the audio payload."""
-    if size > MAX_SOUND_BYTES:
-        raise UnsupportedFormat("Wwise media exceeds the 512 MiB limit")
+    if size > max_bytes:
+        raise UnsupportedFormat(
+            f"Wwise media exceeds the {describe_limit(max_bytes)} limit"
+        )
     if size < 12:
         raise MalformedFormat("Truncated Wwise RIFF header")
     stream.seek(0)
@@ -166,9 +172,12 @@ class WEMReader:
         observe: Callable[[bytes], None] | None = None,
         cancelled: Callable[[], bool] | None = None,
         decoder: Callable[[], VgmstreamDecoder] | None = None,
+        max_bytes: int = DEFAULT_LIMITS.max_sound_bytes,
     ) -> None:
-        if size > MAX_SOUND_BYTES:
-            raise UnsupportedFormat("Wwise media exceeds the 512 MiB limit")
+        if size > max_bytes:
+            raise UnsupportedFormat(
+                f"Wwise media exceeds the {describe_limit(max_bytes)} limit"
+            )
         with temporary_directory() as directory:
             source = Path(directory) / "media.wem"
             require_temporary_space(size)
@@ -184,7 +193,7 @@ class WEMReader:
                 )
             with source.open("rb") as staged_input:
                 codec, channels, _rate = inspect_wem(
-                    staged_input, size, cancelled=cancelled
+                    staged_input, size, max_bytes=max_bytes, cancelled=cancelled
                 )
             if decoder is None:
                 raise DecoderUnavailable(
@@ -236,6 +245,7 @@ class WEMReader:
 
 def wem_format(
     decoder: Callable[[], VgmstreamDecoder] | None = None,
+    limits: AudioLimits = DEFAULT_LIMITS,
 ) -> AudioFormat:
     """Build the Wwise descriptor and bind its optional approved decoder."""
     return AudioFormat(
@@ -244,10 +254,10 @@ def wem_format(
         head_size=40,
         matches_head=_matches_wem,
         open=lambda stream, size, **kwargs: WEMReader(
-            stream, size, decoder=decoder, **kwargs
+            stream, size, decoder=decoder, max_bytes=limits.max_sound_bytes, **kwargs
         ),
         decoder="vgmstream-r2168",
         minimum_temporary=lambda _stream, size, *, cancelled=None, volumes=None: (
-            size if size <= MAX_SOUND_BYTES else 0
+            size if size <= limits.max_sound_bytes else 0
         ),
     )

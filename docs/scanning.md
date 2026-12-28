@@ -36,6 +36,40 @@ The [installation persistence composition](../src/muteinous/plugins/video_games/
 
 The shared [scan persistence](../src/muteinous/infrastructure/storage/scan_persistence.py) and [payload validation](../src/muteinous/infrastructure/storage/scan_payloads.py) code is independent of native formats. Speech bundles include the scan evidence needed to validate the word bounds and source associations even if the current scan selection has since changed. The format list and payload schema identify the scan configuration; changes to decoder semantics affecting provenance must advance that configuration. The owner must synchronize changes in the verified original context with publication as required by ResultStore. The single-owner composition does not serialize separate processes beyond the existing manifest selection guard. No historical-bundle reclamation or cache policy is added.
 
+## Size and time limits
+
+The following size and decoder-time limits can be changed in
+`limit-settings.json` in the application's settings folder. Values are whole
+numbers (bytes for sizes, seconds for time); only values that differ from the
+default are stored. The file format is
+`{"schema_version": 1, "limits": {"max_bank_bytes": 3221225472}}`.
+An invalid file, unknown key, out-of-range value, or unknown version is refused
+and never overwritten. There is no settings screen yet, and developer scripts
+do not read this file.
+
+| Limit | Key in settings file | Default (= minimum) | Maximum | Applies to |
+| --- | --- | --- | --- | --- |
+| Largest single sound | `max_sound_bytes` | 512 MiB | 2 GiB | Wwise WEM media (loose and inside `.bnk`/`.pck`) and plain (non-bank) audio entries inside ZIP/VPK archives. Other loose audio files have no such limit. |
+| Largest sound bank | `max_bank_bytes` | 2 GiB | 4 GiB | Each FSB bank (loose `.fsb`, inside FMOD `.bank` files, and Unity clip data), each ISACT `.isb` and SEAD `.sab`/`.mab` bank, and non-Unity bank entries inside ZIP/VPK archives. |
+| Largest Unity bundle inside an archive | `max_bundle_bytes` | 8 GiB | 32 GiB | Unity bundle entries inside ZIP/VPK archives. A VPK entry cannot exceed about 4 GiB by its format. Loose bundles have no such limit. |
+| Total audio per archive | `max_archive_audio_bytes` | 32 GiB | 256 GiB | Claimed audio entries, banks included, of one ZIP or VPK. |
+| Decoder time limit per vgmstream run | `decoder_timeout_seconds` | 300 s | 3600 s | Each vgmstream run. |
+
+The decoder's 2 GiB decoded-output limit is fixed. The settings file is loaded
+by [`load_limits`](../src/muteinous/infrastructure/persistence/limit_settings.py);
+the resulting limits are passed to `audio_formats(decoder, limits)` and its
+result is given to both the scan and speech jobs.
+
+Raising a limit retries skipped files on the next scan. Lowering a limit again
+keeps sounds already accepted from unchanged files and archives until a full
+rescan, because those sounds were read correctly. A file or archive that had
+any skipped or failed item is read again using the current limits. Speech
+analysis reads each sound again with the current limits, including to confirm
+an earlier result, so a kept sound above the current limits is reported as a
+failed analysis.
+
+Higher limits need more temporary disk space; memory sizing does not change.
+
 ## Adding an audio format
 
 Implement a reader satisfying `AudioReader` that raises the shared format errors, define its `AudioFormat`, and add it to `AUDIO_FORMATS`. Add synthetic tests for its format behavior and for relevant shared scanning behavior. Support should be evidence-based per [D132–D133](architecture/decisions-discovery.md#d132--prohibit-maintained-game-specific-knowledge-in-the-codebase), with no title-specific code.

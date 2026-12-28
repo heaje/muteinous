@@ -33,11 +33,12 @@ copying for scan or speech. Missing decoders are unsupported failures for only
 the affected bank or sound.
 
 The tree is limited to 64 MiB and 200,000 entries; entry names are limited to
-1024 characters. Each plain audio entry is limited to 512 MiB, Unity bundle
-entries to 8 GiB (the VPK format itself limits entries to near 4 GiB), other
-bank entries to 2 GiB, and declared audio
-across one archive to 32 GiB. Version 2 MD5 and signature sections are bounded
-but are not verified. Reads are read-only and cancellable.
+1024 characters. By default, each plain audio entry is limited to 512 MiB,
+Unity bundle entries to 8 GiB (the VPK format itself limits entries to near
+4 GiB), other bank entries to 2 GiB, and declared audio across one archive to
+32 GiB; see [size and time limits](scanning.md#size-and-time-limits) for
+configurable limits. Version 2 MD5 and signature sections are bounded but are
+not verified. Reads are read-only and cancellable.
 
 Each claimed bank or bundle entry is copied to a private temporary directory
 using a fixed filename, even when it contains no audio;

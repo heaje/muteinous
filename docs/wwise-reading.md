@@ -90,19 +90,19 @@ supported on Windows x64 only.
 `managed_decoder(resolve)` supplies the lazy decoder factory used by a format
 descriptor. The wrapper runs vgmstream as a separate process in a private
 temporary directory, with no stdin, bounded stdout/stderr reports and decoded
-WAV size, a 300-second timeout, cooperative cancellation, and child termination
+WAV size, a 300-second default timeout, cooperative cancellation, and child termination
 on cancellation or timeout. The WAV header and exact PCM data size are checked
 before use; PCM is copied into a temporary file and exposed in bounded blocks.
 If a temporary directory cannot be removed, the read keeps its result or failure
 kind; one warning naming the directory and error is logged to stderr only, not
 included in job results, and the `muteinous-decoder-` directory is left in place.
 
-The WEM reader refuses media over 512 MiB, malformed or incomplete chunk
+The WEM reader refuses media over 512 MiB by default, malformed or incomplete chunk
 structures, including declared audio data extending beyond the available bytes
 (as can occur in an incomplete prefetch copy), big-endian RIFX, unsupported
 codec tags, and invalid decoder results.
 The wrapper also refuses oversized output and reports, unsuccessful process
-exit, or invalid WAV/metadata. Reaching the 300-second time limit or the 2 GiB
+exit, or invalid WAV/metadata. Reaching the 300-second default time limit or the fixed 2 GiB
 decoded-output limit is reported as unsupported, naming the limit, for Wwise
 media and banks read through vgmstream. A slow machine can hit the time limit
 on valid media. Other decoder failures, including oversized reports, remain
@@ -110,7 +110,8 @@ malformed. The structure check does not validate codec payloads. vgmstream can
 report success for damaged payload data, so damage inside a structurally
 complete file may decode to silence or noise without an error. The wrapper
 itself does not assume Wwise: the WEM reader rejects media that vgmstream does
-not identify as Wwise.
+not identify as Wwise. See [size and time limits](scanning.md#size-and-time-limits)
+for configurable limits.
 
 Entries saved as malformed by an earlier version keep that record until the
 next scan, which decodes failed entries again; there is no migration.
@@ -121,8 +122,8 @@ indexes are read without copying the whole container into memory. Speech
 analysis fingerprints the container once per job and verifies each exact sound
 range again when opening it.
 
-Archive bank entries are limited to 2 GiB (rather than the 512 MiB plain-audio
-limit) and count toward the 32 GiB archive total. A bank entry is copied to a
+Archive bank entries are limited to 2 GiB by default (rather than the 512 MiB
+default plain-audio limit) and count toward the 32 GiB default archive total. A bank entry is copied to a
 private fixed-name temporary file twice in each scan run and each speech run:
 once to list and once for that run's reading pass (speech lists the archive
 again). Rescanning an unchanged archive from a previous scan reuses its results

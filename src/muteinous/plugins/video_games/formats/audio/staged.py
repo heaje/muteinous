@@ -7,6 +7,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import BinaryIO
 
+from muteinous.core.audio.limits import DEFAULT_LIMITS, describe_limit
 from muteinous.core.temporary_space import (
     raise_if_temporary_space_exhausted,
     require_temporary_space,
@@ -41,7 +42,6 @@ from muteinous.plugins.video_games.formats.errors import (
     UnsupportedFormat,
 )
 
-MAX_BANK_BYTES = 2 * 1024**3
 MAX_BANK_SOUNDS = 200_000
 
 
@@ -81,12 +81,16 @@ class StagedVgmstreamBank(StagedBank):
         decoder: Callable[[], VgmstreamDecoder] | None,
         observe: Callable[[bytes], None] | None,
         cancelled: Callable[[], bool] | None,
+        *,
+        max_bytes: int,
         before_open: (
             Callable[[Path, int, Callable[[], bool] | None], None] | None
         ) = None,
     ) -> None:
-        if size > MAX_BANK_BYTES:
-            raise UnsupportedFormat("bank exceeds the 2 GiB limit")
+        if size > max_bytes:
+            raise UnsupportedFormat(
+                f"bank exceeds the {describe_limit(max_bytes)} limit"
+            )
         self._tool = decoder_instance(decoder)
         self._directory: tempfile.TemporaryDirectory[str] | None = create_directory()
         self.path = Path(self._directory.name) / f"media{extension}"
@@ -171,6 +175,7 @@ def bank_stage(
     extension: str,
     format_id: str,
     decoder: Callable[[], VgmstreamDecoder] | None,
+    max_bytes: int = DEFAULT_LIMITS.max_bank_bytes,
 ) -> StageBank:
     """Build staging for banks that need no check before staging."""
 
@@ -181,7 +186,14 @@ def bank_stage(
         cancelled: Callable[[], bool] | None = None,
     ) -> StagedVgmstreamBank:
         return StagedVgmstreamBank(
-            stream, size, extension, format_id, decoder, None, cancelled
+            stream,
+            size,
+            extension,
+            format_id,
+            decoder,
+            None,
+            cancelled,
+            max_bytes=max_bytes,
         )
 
     return stage
