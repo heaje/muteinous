@@ -15,6 +15,7 @@ Reference-based navigation, not a determination of amendment scope. Read the [fu
 - [Amendment 2026-12-07: Replacement aligner maintainer interview (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120)
 - [Amendment 2026-12-22: neighbor-bounded tail rule for the censoring step (#99)](decisions-amendments-december.md#amendment-2026-12-22-neighbor-bounded-tail-rule-for-the-censoring-step-99)
 - [Amendment 2026-12-22: end of censorship boundary research (#124)](decisions-amendments-december.md#amendment-2026-12-22-end-of-censorship-boundary-research-124)
+- [Amendment 2026-12-28: margins, sequence and multiword targets for the censoring step (#243)](decisions-amendments-december.md#amendment-2026-12-28-margins-sequence-and-multiword-targets-for-the-censoring-step-243)
 
 ## Numbered decisions
 
@@ -32,6 +33,8 @@ Reference-based navigation, not a determination of amendment scope. Read the [fu
 
 ## D34 — User-configurable before/after censorship safety margins
 
+> **Later amendment:** [2026-12-28 #243](decisions-amendments-december.md#amendment-2026-12-28-margins-sequence-and-multiword-targets-for-the-censoring-step-243) applies the configurable after margin to the neighbor-bounded tail rule and records the start-margin interpretation; settings remain unchanged.
+
 **Status: Agreed (Option B).** Support independently user-configurable before-word and after-word safety margins for audio censorship. The core applies these margins to the recognized word intervals when producing censorship time ranges; plugins do not independently implement or choose padding policy (D08–D09). Margins may extend across reported neighboring word boundaries, prioritizing complete censorship even if a small portion of adjacent acceptable speech is also affected. Limit optional padding at segment boundaries as specified by D35; reject intrinsically invalid or out-of-bounds word/edit intervals under D22. Convert valid intervals to sample frames using D32–D33. This policy compensates for possible alignment imprecision but does not establish that padding fixes alignment, time-offset, or fade bugs. **Still open:** default margin values, permissible user adjustment ranges, configuration persistence and UI, overlap/merging details and fade behavior.
 
 ## D35 — Limit audio censorship safety margins to segment boundaries
@@ -39,6 +42,8 @@ Reference-based navigation, not a determination of amendment scope. Read the [fu
 **Status: Agreed (Option A).** When applying user-configured before/after safety margins (D34), limit the expanded censorship interval to the segment's valid decoded-audio time bounds, retaining as much requested padding as fits. Padding truncated by a segment boundary is expected behavior, not an invalid edit. This exception applies only to the optional padding expansion: invalid or out-of-bounds original word/edit intervals still fail validation under D22, rather than being silently repaired. After limiting padding, merge overlapping or touching censorship intervals within the segment as established by D36, then convert valid merged intervals to sample-frame boundaries using D32–D33. This does not authorize editing adjacent segments or native assets beyond the segment. **Still open:** defaults and permitted ranges for margins and fade behavior.
 
 ## D36 — Merge overlapping or touching audio censorship intervals before PCM editing
+
+> **Later amendment:** [2026-12-28 #243](decisions-amendments-december.md#amendment-2026-12-28-margins-sequence-and-multiword-targets-for-the-censoring-step-243) specifies joining overlapping targets before one margin application and retaining D36 merging for touching cuts.
 
 **Status: Agreed (Option A).** Within each decoded audio segment, after applying user-configured before/after safety margins (D34) and limiting padding to the segment's valid bounds (D35), merge overlapping or exactly touching censorship time intervals into continuous, nonoverlapping intervals before shared PCM editing. Sort intervals by start time and coalesce whenever the next interval starts at or before the current interval's end; use the furthest end boundary. Convert the resulting merged intervals to sample-frame boundaries using D32–D33. Do not merge intervals across distinct segments or unrelated source assets. This avoids redundant editing and unnecessary internal edit boundaries. **Fade transitions are governed by D37 (one user-configurable duration, kept within merged intervals and subordinate to word coverage). Still open:** default padding values, fade curve and placement details, and any handling of near-but-not-touching gaps; this decision does not establish a gap-merging threshold.
 

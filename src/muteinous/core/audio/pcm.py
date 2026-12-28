@@ -48,6 +48,16 @@ class _Region:
     word_end: int
 
 
+@dataclass(frozen=True, slots=True)
+class CensorSpan:
+    """A padded edit interval and its fully silenced target interval."""
+
+    start: float
+    word_start: float
+    word_end: float
+    end: float
+
+
 def _regions(
     info: PCMFormat, ranges: Iterable[tuple[float, float]], before: float, after: float
 ) -> list[_Region]:
@@ -61,6 +71,33 @@ def _regions(
         padded.append(
             (max(0.0, start - before), min(duration, end + after), start, end)
         )
+    return _rounded_regions(info, padded)
+
+
+def _span_regions(info: PCMFormat, spans: Iterable[CensorSpan]) -> list[_Region]:
+    duration = info.frames / info.rate
+    raw = []
+    for span in spans:
+        if not (
+            all(
+                math.isfinite(value)
+                for value in (span.start, span.word_start, span.word_end, span.end)
+            )
+            and 0
+            <= span.start
+            <= span.word_start
+            < span.word_end
+            <= span.end
+            <= duration
+        ):
+            raise ValueError("invalid censor span")
+        raw.append((span.start, span.end, span.word_start, span.word_end))
+    return _rounded_regions(info, raw)
+
+
+def _rounded_regions(
+    info: PCMFormat, padded: list[tuple[float, float, float, float]]
+) -> list[_Region]:
     merged: list[tuple[float, float, float, float]] = []
     for start, end, first, last in sorted(padded):
         if merged and start <= merged[-1][1]:
@@ -70,6 +107,7 @@ def _regions(
             merged.append((start, end, first, last))
 
     def upper(seconds: float) -> int:
+        duration = info.frames / info.rate
         return info.frames if seconds == duration else math.ceil(seconds * info.rate)
 
     result: list[_Region] = []
@@ -164,6 +202,32 @@ def censor_blocks(
     if curve not in ("linear", "cosine", "equal_power"):
         raise ValueError("unknown fade curve")
     regions = _regions(info, ranges, before, after)
+    yield from _censor_regions(info, blocks, regions, fade, curve)
+
+
+def censor_spans(
+    info: PCMFormat,
+    blocks: Iterable[bytes],
+    spans: Iterable[CensorSpan],
+    *,
+    fade: float = 0,
+    curve: Curve = "cosine",
+) -> Iterator[bytes]:
+    """Apply pre-padded spans without expanding their boundaries."""
+    if not math.isfinite(fade) or fade < 0:
+        raise ValueError("invalid fade duration")
+    if curve not in ("linear", "cosine", "equal_power"):
+        raise ValueError("unknown fade curve")
+    yield from _censor_regions(info, blocks, _span_regions(info, spans), fade, curve)
+
+
+def _censor_regions(
+    info: PCMFormat,
+    blocks: Iterable[bytes],
+    regions: list[_Region],
+    fade: float,
+    curve: Curve,
+) -> Iterator[bytes]:
     fade_frames = math.floor(min(fade, info.frames / info.rate) * info.rate)
     silence = (
         b"\x80" if info.representation == "u8" else bytes(info.width)
