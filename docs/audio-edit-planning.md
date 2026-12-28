@@ -8,7 +8,7 @@ This guide describes the core planning contract in [`core/filtering/audio_edits.
 
 `AudioPlan(segment_key, status, instruction, blocked)` is an immutable plan value. Status is `disabled`, `no-edit`, `ready`, `blocked`, or `skipped-incomplete-isolation`. A `BlockReason` is `unaligned` or `judgment-unresolved`; each `BlockedTarget(occurrence, reason)` identifies a blocked occurrence. `instruction` is present only when the status is `ready`; `blocked` also lists blocked targets when the status is `skipped-incomplete-isolation`.
 
-`AudioInstruction(segment_key, style, fade, curve, cuts)` contains only plain immutable values. Its current style is silence. `cuts` are segment-relative `CensorSpan(start, word_start, word_end, end)` values, already padded, sorted and non-touching. Instructions contain no dialogue, words or entry IDs, leaving later outcome fingerprinting to #248.
+`AudioInstruction(segment_key, style, fade, curve, cuts)` contains only plain immutable values. Its current style is silence. `cuts` are segment-relative `CensorSpan(start, word_start, word_end, end)` values, already padded, sorted and non-touching. Instructions contain no dialogue, words or entry IDs; #248 fingerprints the required edit outcome separately.
 
 Apply an instruction with `core/audio/pcm.py`'s `censor_spans(info, blocks, instruction.cuts, fade=instruction.fade, curve=instruction.curve)`. That function adds no padding; `censor_blocks` is unchanged.
 

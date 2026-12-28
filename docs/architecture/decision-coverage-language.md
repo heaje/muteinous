@@ -74,7 +74,7 @@
 
 | Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
 | --- | --- | --- | --- | --- |
-| D59 | Initial / as applicable | No implementation evidence | — | — |
+| D59 | Initial / as applicable | In progress | [#248](https://github.com/heaje/muteinous/issues/248) | 2026-12-28 #248: effective language outcomes, including D55 target-level skip coverage, participate in the edit basis ([outcome.py](../../src/muteinous/core/filtering/language/outcome.py), [reevaluation.py](../../src/muteinous/core/filtering/reevaluation.py), [test_reevaluation.py](../../tests/unit/core/filtering/test_reevaluation.py)). Synthetic tests only; no application caller or installed-filtering outdated marking is implemented or verified. |
 
 ## D60
 
@@ -82,7 +82,7 @@
 
 | Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
 | --- | --- | --- | --- | --- |
-| D60 | Initial / as applicable | No implementation evidence | — | — |
+| D60 | Initial / as applicable | In progress | [#248](https://github.com/heaje/muteinous/issues/248) | 2026-12-28 #248: `stale_reasons` exposes effective-language and edit-outcome rejection reasons ([reevaluation.py](../../src/muteinous/core/filtering/reevaluation.py), [test_reevaluation.py](../../tests/unit/core/filtering/test_reevaluation.py)). Synthetic contract tests only; no prepared installation output or rejection service exists. |
 
 ## D61
 
@@ -90,7 +90,7 @@
 
 | Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
 | --- | --- | --- | --- | --- |
-| D61 | Initial / as applicable | In progress | [#96](https://github.com/heaje/muteinous/issues/96) / [PR #148](https://github.com/heaje/muteinous/pull/148) | An outcome fingerprint is computed per assessment; it is not yet persisted or compared with prepared or installed outputs. |
+| D61 | Initial / as applicable | In progress | [#96](https://github.com/heaje/muteinous/issues/96) / [PR #148](https://github.com/heaje/muteinous/pull/148); [#248](https://github.com/heaje/muteinous/issues/248) | An outcome fingerprint is computed per assessment; it is not yet persisted or compared with prepared or installed outputs. 2026-12-28 #248 adds an effective fingerprint for skipped segments and persists it in the separate edit-basis record ([outcome.py](../../src/muteinous/core/filtering/language/outcome.py), [edit_basis_payloads.py](../../src/muteinous/infrastructure/storage/edit_basis_payloads.py), [test_edit_basis_persistence.py](../../tests/integration/test_edit_basis_persistence.py)); this supersedes the persistence gap only, not prepared/installed-output comparison. Synthetic tests only; no M4 installation-manifest record, prepared-output integration or installed-output comparison is implemented or verified. |
 
 ## D62
 
@@ -106,7 +106,7 @@
 
 | Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
 | --- | --- | --- | --- | --- |
-| D63 | Initial / as applicable | In progress | [#96](https://github.com/heaje/muteinous/issues/96) / [PR #148](https://github.com/heaje/muteinous/pull/148) | A rules signature is computed and kept separate from the outcome fingerprint; it is not yet persisted or used to trigger reassessment. |
+| D63 | Initial / as applicable | In progress | [#96](https://github.com/heaje/muteinous/issues/96) / [PR #148](https://github.com/heaje/muteinous/pull/148); [#248](https://github.com/heaje/muteinous/issues/248) | A rules signature is computed and kept separate from the outcome fingerprint; it is not yet persisted or used to trigger reassessment. 2026-12-28 #248 persists it in the edit basis and exposes `language_reassessment_needed`; signature change alone is not stale ([reevaluation.py](../../src/muteinous/core/filtering/reevaluation.py), [test_reevaluation.py](../../tests/unit/core/filtering/test_reevaluation.py)); this supersedes the persistence/reassessment gap in the core contract only. Synthetic only; no application caller or speech-result verdict refresh is implemented or verified. |
 
 ## D64
 
@@ -122,5 +122,5 @@
 
 | Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
 | --- | --- | --- | --- | --- |
-| D65 | Initial / as applicable | In progress | [#96](https://github.com/heaje/muteinous/issues/96) / [PR #148](https://github.com/heaje/muteinous/pull/148) | Canonical JSON with integer coordinates and string status fields, sorted by segment identifier and hashed with SHA-256: audio ranges as frames plus sample rate, text ranges as code points. Encoding choices await maintainer review ([guide](../language-assessment.md)). |
+| D65 | Initial / as applicable | In progress | [#96](https://github.com/heaje/muteinous/issues/96) / [PR #148](https://github.com/heaje/muteinous/pull/148); [#248](https://github.com/heaje/muteinous/issues/248) | Canonical JSON with integer coordinates and string status fields, sorted by segment identifier and hashed with SHA-256: audio ranges as frames plus sample rate, text ranges as code points. Encoding choices await maintainer review ([guide](../language-assessment.md)). 2026-12-28 #248 adds effective skipped-coverage fingerprinting in [outcome.py](../../src/muteinous/core/filtering/language/outcome.py), tested synthetically in [test_reevaluation.py](../../tests/unit/core/filtering/test_reevaluation.py); no application caller or manifest/prepared-output integration is implemented or verified. |
 

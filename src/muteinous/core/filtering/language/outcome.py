@@ -6,7 +6,7 @@ import hashlib
 import json
 import math
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
@@ -432,6 +432,33 @@ def _fingerprint(
     return LanguageOutcomeFingerprint(
         canonical, hashlib.sha256(canonical.encode("utf-8")).hexdigest()
     )
+
+
+def effective_language_fingerprint(
+    assessment: LanguageAssessment, skipped_segment_ids: Iterable[str]
+) -> LanguageOutcomeFingerprint:
+    """Fingerprint reported language coverage after target-level isolation skips."""
+    skipped = frozenset(skipped_segment_ids)
+    outcomes = tuple(
+        SegmentLanguageOutcome(
+            item.segment_id,
+            item.verdict,
+            item.basis,
+            Eligibility.SKIPPED,
+            Eligibility.SKIPPED,
+            CoverageStatus.SKIPPED_INCOMPLETE_ISOLATION,
+            item.audio_rate,
+            item.audio_total_frames,
+            item.english_audio_frames,
+            item.protected_audio_seconds,
+            item.english_text,
+            item.protected_text,
+        )
+        if item.segment_id in skipped
+        else item
+        for item in assessment.outcomes
+    )
+    return _fingerprint(outcomes)
 
 
 def assess_language(

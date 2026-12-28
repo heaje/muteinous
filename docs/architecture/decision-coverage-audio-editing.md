@@ -90,7 +90,7 @@
 
 | Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
 | --- | --- | --- | --- | --- |
-| D42 | Initial / as applicable; contextual overrides included (D176); other occurrence choices deferred (D159) | No implementation evidence | — | See D180 for distinct filtering-input signature and actual-edit-outcome fingerprint; D181 governs reevaluation. PR #146 supplies effective configuration and policy fingerprints as prerequisites only; #100 still owns filtering-input/outcome comparison and selective reevaluation, not demonstrated by settings tests. |
+| D42 | Initial / as applicable; contextual overrides included (D176); other occurrence choices deferred (D159) | In progress | [#248](https://github.com/heaje/muteinous/issues/248) | See D180 for distinct filtering-input signature and actual-edit-outcome fingerprint; D181 governs reevaluation. PR #146 supplies effective configuration and policy fingerprints as prerequisites only; #100 still owns filtering-input/outcome comparison and selective reevaluation, not demonstrated by settings tests. Synthetic tests only; no application outdated-marking or installation integration is implemented or verified. 2026-12-28 #248: audio-settings fingerprint comparison is independent of edit equivalence in the core contract ([reevaluation.py](../../src/muteinous/core/filtering/reevaluation.py), [test_reevaluation.py](../../tests/unit/core/filtering/test_reevaluation.py)); this supersedes the prior comparison gap only for the core contract. |
 
 ## D43
 
@@ -106,7 +106,7 @@
 
 | Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
 | --- | --- | --- | --- | --- |
-| D44 | Initial / as applicable | No implementation evidence | — | D180/D181 clarify effective-edit equivalence and selective reevaluation; no prepared-plan integration evidence yet. PR #146 supplies effective configuration and policy fingerprints as prerequisites only; #100 still owns filtering-input/outcome comparison and selective reevaluation, not demonstrated by settings tests. |
+| D44 | Initial / as applicable | In progress | [#248](https://github.com/heaje/muteinous/issues/248) | D180/D181 clarify effective-edit equivalence and selective reevaluation; no prepared-plan integration evidence yet. PR #146 supplies effective configuration and policy fingerprints as prerequisites only; #100 still owns filtering-input/outcome comparison and selective reevaluation, not demonstrated by settings tests. 2026-12-28 #248 adds the core stale-reason contract ([reevaluation.py](../../src/muteinous/core/filtering/reevaluation.py), [test_reevaluation.py](../../tests/unit/core/filtering/test_reevaluation.py)); this supersedes the prior core comparison gap only. Rejecting prepared output is not implemented or verified. |
 
 ## D45
 
@@ -114,5 +114,5 @@
 
 | Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
 | --- | --- | --- | --- | --- |
-| D45 | Initial / as applicable | No implementation evidence | — | D180/D181 add filtering-result reuse and selective reevaluation requirements. PR #146 supplies effective configuration and policy fingerprints as prerequisites only; #100 still owns filtering-input/outcome comparison and selective reevaluation, not demonstrated by settings tests. |
+| D45 | Initial / as applicable | In progress | [#248](https://github.com/heaje/muteinous/issues/248) | D180/D181 add filtering-result reuse and selective reevaluation requirements. PR #146 supplies effective configuration and policy fingerprints as prerequisites only; #100 still owns filtering-input/outcome comparison and selective reevaluation, not demonstrated by settings tests. 2026-12-28 #248 adds inference-free recalculation over existing reusable filtering results ([reevaluation.py](../../src/muteinous/core/filtering/reevaluation.py), [test_reevaluation.py](../../tests/unit/core/filtering/test_reevaluation.py)); this supersedes the prior selective-reevaluation gap for the core contract only. Synthetic only; application wiring and installed/prepared-output handling are not implemented or verified. |
 
