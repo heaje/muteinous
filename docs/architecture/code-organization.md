@@ -71,6 +71,7 @@ In general, models must not import infrastructure, UI or game adapters; core mus
 
 Shared language assessment lives in `core/filtering/language/` ([guide](../language-assessment.md)).
 The context-judge boundary and its input/outcome contract live in [`core/filtering/judgment.py`](../../src/muteinous/core/filtering/judgment.py) ([guide](../context-judge.md)).
+Native text edit planning lives in [`core/filtering/text_edits.py`](../../src/muteinous/core/filtering/text_edits.py) ([guide](../text-edit-planning.md)); no application entry point or native text reader calls it yet.
 
 Under D172–D183, shared core owns effective settings, catalog/matching, language and context policy, concrete edit planning, selective reevaluation and preview/coverage coordination. Keep occurrence evidence separate from executable audio/native text instructions and reuse the PCM editor. Infrastructure owns approved context-model acquisition/activation/inference and immutable filtering-result publication through the existing ResultStore, plus separate durable user settings and source-bound contextual choices. Do not introduce a second result store, global classification cache, model-free judge or speculative replacement-speech abstractions. A small runnable diagnostic composition entry point exercises the application preview service; the production desktop interface remains later work. Native adapters retain format ownership; no plugin-specific policy or installer authority changes.
 

@@ -74,7 +74,7 @@
 
 | Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
 | --- | --- | --- | --- | --- |
-| D09 | Initial / as applicable | No implementation evidence | — | D176 narrows D159's review deferral; D177 specifies separate concrete audio/native-text instructions. |
+| D09 | Initial / as applicable | In progress | [#244](https://github.com/heaje/muteinous/issues/244) | D176 narrows D159's review deferral; D177 specifies separate concrete audio/native-text instructions.  2026-12-28 #244: segment-keyed native-text planning and language/style handling are implemented in [text_edits.py](../../src/muteinous/core/filtering/text_edits.py), tested in [test_text_edits.py](../../tests/unit/core/filtering/test_text_edits.py). Tests are synthetic. No caller, native reader, or native reconstruction is verified.|
 
 ## D10
 
@@ -186,7 +186,7 @@
 
 | Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
 | --- | --- | --- | --- | --- |
-| D23 | Initial / as applicable | No implementation evidence | — | — |
+| D23 | Initial / as applicable | In progress | [#244](https://github.com/heaje/muteinous/issues/244) | —  2026-12-28 #244: code-point text ranges, cluster widening and edit rendering are implemented in [text_edits.py](../../src/muteinous/core/filtering/text_edits.py), tested in [test_text_edits.py](../../tests/unit/core/filtering/test_text_edits.py). Tests are synthetic. Unicode GraphemeBreakTest conformance, native-format constraints and reader integration are not verified.|
 
 ## D24
 
