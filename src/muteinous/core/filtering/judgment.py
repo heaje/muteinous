@@ -279,6 +279,10 @@ def classify_occurrences(
     provider: JudgeProvider,
     segments: Iterable[JudgeSegment],
     cancelled: Cancelled = lambda: False,
+    *,
+    reuse: Callable[[JudgeIdentity, JudgeRequest], ModelDecision | None] = (
+        lambda _identity, _request: None
+    ),
 ) -> ClassificationResult:
     """Require judge first, propagate blockers, then classify in order.
 
@@ -297,20 +301,24 @@ def classify_occurrences(
             if cancelled():
                 raise JudgmentCancelled()
             request = _request(segment, occurrence)
-            try:
-                probability = judge.judge(request, cancelled)
-            except JudgeInferenceError as error:
-                outcome: Outcome = Unresolved(str(error))
+            reused = reuse(judge.identity, request)
+            if reused is not None:
+                outcome: Outcome = reused
             else:
-                if not 0 <= probability <= 1:
-                    outcome = Unresolved("judge returned an invalid probability")
+                try:
+                    probability = judge.judge(request, cancelled)
+                except JudgeInferenceError as error:
+                    outcome = Unresolved(str(error))
                 else:
-                    censor = probability >= judge.identity.decision_threshold
-                    confidence = probability if censor else 1 - probability
-                    outcome = ModelDecision(
-                        censor,
-                        confidence,
-                        confidence < judge.identity.low_confidence_below,
-                    )
+                    if not 0 <= probability <= 1:
+                        outcome = Unresolved("judge returned an invalid probability")
+                    else:
+                        censor = probability >= judge.identity.decision_threshold
+                        confidence = probability if censor else 1 - probability
+                        outcome = ModelDecision(
+                            censor,
+                            confidence,
+                            confidence < judge.identity.low_confidence_below,
+                        )
             classified.append(ClassifiedOccurrence(occurrence, outcome, request))
     return ClassificationResult(judge.identity, tuple(classified))

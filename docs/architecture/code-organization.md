@@ -69,6 +69,8 @@ In general, models must not import infrastructure, UI or game adapters; core mus
 
 ## M3 filtering responsibilities
 
+Filtering reuse and saved outcomes are defined in [`core/filtering/results.py`](../../src/muteinous/core/filtering/results.py) and the [filtering result bundle guide](../filtering-results.md).
+
 Shared language assessment lives in `core/filtering/language/` ([guide](../language-assessment.md)).
 The context-judge boundary and its input/outcome contract live in [`core/filtering/judgment.py`](../../src/muteinous/core/filtering/judgment.py) ([guide](../context-judge.md)).
 Native text edit planning lives in [`core/filtering/text_edits.py`](../../src/muteinous/core/filtering/text_edits.py) ([guide](../text-edit-planning.md)); no application entry point or native text reader calls it yet.
