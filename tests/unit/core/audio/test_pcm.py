@@ -5,7 +5,14 @@ from typing import cast
 
 import pytest
 
-from muteinous.core.audio.pcm import Curve, PCMFormat, Representation, censor_blocks
+from muteinous.core.audio.pcm import (
+    CensorSpan,
+    Curve,
+    PCMFormat,
+    Representation,
+    censor_blocks,
+    censor_spans,
+)
 from muteinous.core.audio.wav import WaveStorage
 
 pytestmark = pytest.mark.portable
@@ -219,6 +226,48 @@ def test_fades_only_in_margins(curve: Curve, gain: float) -> None:
     assert values[5] == pytest.approx((gain, -0.5 * gain))
     assert values[10] == pytest.approx((gain, -0.5 * gain))
     assert values[6:10] == [(0.0, 0.0)] * 4
+
+
+def test_censor_spans_matches_uniformly_padded_blocks() -> None:
+    info = PCMFormat(20, 1, "s16", 20)
+    original = struct.pack("<h", 9000) * info.frames
+    ranges = ((0.2, 0.4), (0.6, 0.8))
+    spans = tuple(
+        CensorSpan(start - 0.1, start, end, end + 0.1) for start, end in ranges
+    )
+    legacy = b"".join(
+        censor_blocks(info, [original], ranges, before=0.1, after=0.1, fade=0.05)
+    )
+    planned = b"".join(censor_spans(info, [original], spans, fade=0.05))
+    assert planned == legacy
+
+
+def test_censor_spans_accepts_different_per_span_tails() -> None:
+    info = PCMFormat(10, 1, "s16", 10)
+    frame = struct.pack("<h", 1000)
+    original = frame * 10
+    spans = (
+        CensorSpan(0.1, 0.2, 0.3, 0.4),
+        CensorSpan(0.5, 0.6, 0.7, 0.9),
+    )
+    edited = b"".join(censor_spans(info, [original], spans))
+    assert edited == original[:2] + bytes(6) + original[8:10] + bytes(8) + original[18:]
+
+
+@pytest.mark.parametrize(
+    "span",
+    [
+        CensorSpan(-0.1, 0.1, 0.2, 0.3),
+        CensorSpan(0.2, 0.1, 0.2, 0.3),
+        CensorSpan(0.1, 0.2, 0.2, 0.3),
+        CensorSpan(0.1, 0.2, 0.3, 0.2),
+        CensorSpan(0.1, 0.2, 0.3, 1.1),
+        CensorSpan(0.1, math.nan, 0.3, 0.4),
+    ],
+)
+def test_censor_spans_rejects_invalid_values(span: CensorSpan) -> None:
+    with pytest.raises(ValueError):
+        list(censor_spans(PCMFormat(10, 1, "s16", 10), [bytes(20)], [span]))
 
 
 @pytest.mark.parametrize("curve", ["linear", "cosine", "equal_power"])

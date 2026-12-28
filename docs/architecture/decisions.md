@@ -259,7 +259,7 @@ Related records: [12-02 D179](decisions-filtering.md#d179--censorship-styles-def
 
 Coverage: [D36](decision-coverage-audio-editing.md#d36).
 
-Related records: [12-02 D179](decisions-filtering.md#d179--censorship-styles-defaults-and-independent-modalities) · [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120) · [12-22 end of censorship boundary research (#124)](decisions-amendments-december.md#amendment-2026-12-22-end-of-censorship-boundary-research-124).
+Related records: [12-02 D179](decisions-filtering.md#d179--censorship-styles-defaults-and-independent-modalities) · [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120) · [12-22 end of censorship boundary research (#124)](decisions-amendments-december.md#amendment-2026-12-22-end-of-censorship-boundary-research-124) · [12-28 #243 margins and targets](decisions-amendments-december.md#amendment-2026-12-28-margins-sequence-and-multiword-targets-for-the-censoring-step-243).
 
 ## [D37 — One user-configurable fade duration for audio censorship transitions](decisions-audio-editing.md#d37--one-user-configurable-fade-duration-for-audio-censorship-transitions)
 
@@ -1180,7 +1180,7 @@ Coverage: [D177](decision-coverage-filtering.md#d177).
 
 Historical bounded-status record: [2026-12-15](decisions-amendments-december.md#amendment-2026-12-15-bounded-status-for-the-regional-word-catalog-92), superseded as specified by WC-D20.
 
-Related records: [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120) · [12-22 end of censorship boundary research (#124)](decisions-amendments-december.md#amendment-2026-12-22-end-of-censorship-boundary-research-124) · [2026-12-23 phrase-level censoring unit (#108)](decisions-amendments-december.md#amendment-2026-12-23-phrase-level-censoring-unit-108).
+Related records: [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120) · [12-22 end of censorship boundary research (#124)](decisions-amendments-december.md#amendment-2026-12-22-end-of-censorship-boundary-research-124) · [2026-12-23 phrase-level censoring unit (#108)](decisions-amendments-december.md#amendment-2026-12-23-phrase-level-censoring-unit-108) · [12-28 #243 margins and targets](decisions-amendments-december.md#amendment-2026-12-28-margins-sequence-and-multiword-targets-for-the-censoring-step-243).
 
 Related amendments: [2026-12-11 word-catalog amendment](decisions-amendments-december.md#amendment-2026-12-11-project-owned-regional-word-catalog-and-qualification-92) · [2026-12-12 catalog policy amendment](decisions-amendments-december.md#amendment-2026-12-12-catalog-policy-and-staged-qualification-92).
 
@@ -1188,17 +1188,15 @@ Related amendments: [2026-12-11 word-catalog amendment](decisions-amendments-dec
 
 Coverage: [D178](decision-coverage-filtering.md#d178).
 
-Related records: [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120) · [12-22 end of censorship boundary research (#124)](decisions-amendments-december.md#amendment-2026-12-22-end-of-censorship-boundary-research-124).
+Related records: [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120) · [12-22 end of censorship boundary research (#124)](decisions-amendments-december.md#amendment-2026-12-22-end-of-censorship-boundary-research-124) · [12-28 #243 untimed phrase words](decisions-amendments-december.md#amendment-2026-12-28-margins-sequence-and-multiword-targets-for-the-censoring-step-243).
 
 ### [D179 — Censorship styles, defaults and independent modalities](decisions-filtering.md#d179--censorship-styles-defaults-and-independent-modalities)
 
 Coverage: [D179](decision-coverage-filtering.md#d179).
 
-Related records: [12-28 asterisk masking (#244)](decisions-amendments-december.md#amendment-2026-12-28-asterisk-masking-is-one-asterisk-per-letter-244) · [12-22 neighbor-bounded tail rule (#99)](decisions-amendments-december.md#amendment-2026-12-22-neighbor-bounded-tail-rule-for-the-censoring-step-99) · [12-22 end of censorship boundary research (#124)](decisions-amendments-december.md#amendment-2026-12-22-end-of-censorship-boundary-research-124).
+Related records: [12-28 asterisk masking (#244)](decisions-amendments-december.md#amendment-2026-12-28-asterisk-masking-is-one-asterisk-per-letter-244) · [12-22 neighbor-bounded tail rule (#99)](decisions-amendments-december.md#amendment-2026-12-22-neighbor-bounded-tail-rule-for-the-censoring-step-99) · [12-22 end of censorship boundary research (#124)](decisions-amendments-december.md#amendment-2026-12-22-end-of-censorship-boundary-research-124) · [12-28 #243 margins and targets](decisions-amendments-december.md#amendment-2026-12-28-margins-sequence-and-multiword-targets-for-the-censoring-step-243).
 
 Related records: [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120).
-
-#### [Amendment 2026-12-28: asterisk masking is one asterisk per letter (#244)](decisions-amendments-december.md#amendment-2026-12-28-asterisk-masking-is-one-asterisk-per-letter-244)
 
 ### [D180 — Immutable filtering results and distinct validity/outcome fingerprints](decisions-filtering.md#d180--immutable-filtering-results-and-distinct-validityoutcome-fingerprints)
 
@@ -1290,3 +1288,7 @@ Later amendment: [2026-12-27 long clips are analyzed in pieces (#286)](decisions
 #### [Amendment 2026-12-24: accept residual licensing risk of the bundled PyAV wheel (#140)](decisions-amendments-december.md#amendment-2026-12-24-accept-residual-licensing-risk-of-the-bundled-pyav-wheel-140)
 
 #### [Amendment 2026-12-24: extend vgmstream r2168 decoder approval (#236)](decisions-amendments-december.md#amendment-2026-12-24-extend-vgmstream-r2168-decoder-approval-236)
+
+#### [Amendment 2026-12-28: margins, sequence and multiword targets for the censoring step (#243)](decisions-amendments-december.md#amendment-2026-12-28-margins-sequence-and-multiword-targets-for-the-censoring-step-243)
+
+#### [Amendment 2026-12-28: asterisk masking is one asterisk per letter (#244)](decisions-amendments-december.md#amendment-2026-12-28-asterisk-masking-is-one-asterisk-per-letter-244)

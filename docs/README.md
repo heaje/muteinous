@@ -23,7 +23,7 @@ The [decision coverage index](architecture/decision-coverage.md) records impleme
 | Discovery and native scanning | [Scanning](scanning.md), [AST](ast-scanning.md), [WAV](wav-scanning.md), [Ogg and WAVC](ogg-wavc-scanning.md), [Wwise WEM](wwise-reading.md), [MP3 and compressed WAV](mp3-adpcm-reading.md), [ZIP archives](zip-reading.md), [VPK archives](vpk-reading.md), [FMOD, FSB, ISACT and SEAD](fmod-isact-sead-reading.md), [Unity audio](unity-reading.md), [video-game plugin](../src/muteinous/plugins/video_games/README.md) |
 | Source identity, validity and persistence | [Source validity](source-validity.md), [storage foundation](storage-foundation.md), [audio storage](audio-storage.md) |
 | Speech and job execution | [Speech recognition](speech-recognition.md), [job infrastructure](../src/muteinous/infrastructure/jobs/README.md) |
-| Language and filtering configuration | [Language assessment](language-assessment.md), [context-judge contract](context-judge.md), [text edit planning](text-edit-planning.md), [censorship configuration](censorship-configuration.md), [word catalog requirements](word-catalog-requirements.md), [filtering result bundles](filtering-results.md) |
+| Language and filtering configuration | [Language assessment](language-assessment.md), [context-judge contract](context-judge.md), [text edit planning](text-edit-planning.md), [censorship configuration](censorship-configuration.md), [word catalog requirements](word-catalog-requirements.md), [filtering result bundles](filtering-results.md), [audio edit planning](audio-edit-planning.md) |
 | Environment and compatibility | [Python compatibility](python-compatibility.md), [development](development.md) |
 | Build architecture | [Build architecture plan](build-architecture.md) |
 
