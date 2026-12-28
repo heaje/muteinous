@@ -37,6 +37,12 @@ from muteinous.core.speech.pieces import (
 from muteinous.core.speech.results import SpeechScanResult
 from muteinous.core.speech.signature import AnalysisSignature
 from muteinous.core.speech.stages import AnalysisCancelled
+from muteinous.core.temporary_space import (
+    TemporarySpaceShortfall,
+    format_bytes,
+    require_temporary_space,
+    temporary_space_shortfall,
+)
 from muteinous.infrastructure.inference.pipeline import SpeechPlan
 from muteinous.infrastructure.jobs.queue import (
     JobContext,
@@ -143,12 +149,14 @@ class _ContainerProof:
         block_digests: tuple[bytes, ...],
         stat_identity: tuple[int, int],
         release: Callable[[], None] | None,
+        space_problems: dict[str, TemporarySpaceShortfall],
     ) -> None:
         self.fingerprint = fingerprint
         self.sounds = sounds
         self.block_digests = block_digests
         self.stat_identity = stat_identity
         self.release = release
+        self.space_problems = space_problems
 
 
 @dataclass(frozen=True, slots=True)
@@ -207,6 +215,11 @@ def _prove_container(
         evidence.block_digests,
         identity,
         listing.release,
+        {
+            problem.key: problem.error
+            for problem in listing.problems
+            if isinstance(problem.error, TemporarySpaceShortfall)
+        },
     )
 
 
@@ -486,6 +499,25 @@ def submit_speech_analysis(
         stage = "Analyzing speech"
         if plan.resolution_notes:
             stage += ": " + " ".join(plan.resolution_notes)
+        estimate_sizes = []
+        for occurrence in occurrences:
+            fmt = formats_by_id[str(occurrence["format_id"])]
+            pcm = PCMFormat(**cast(dict[str, Any], occurrence["pcm"]))
+            unsupported = language[str(occurrence["segment_id"])].verdict == (
+                LanguageVerdict.UNSUPPORTED
+            )
+            if (pcm.frames / pcm.rate <= MAXIMUM_CLIP_SECONDS or unsupported) and (
+                fmt.decoder is not None or fmt.sounds is not None
+            ):
+                estimate_sizes.append(pcm.frames * pcm.frame_bytes)
+        estimate = sum(sorted(estimate_sizes, reverse=True)[: plan.workers]) * 2
+        available = temporary_space_shortfall(estimate)
+        if available is not None:
+            stage = stage.rstrip(".") + (
+                ". Temporary disk space may run short: about "
+                f"{format_bytes(estimate)} may be needed, "
+                f"{format_bytes(available)} free."
+            )
         context.report(
             Progress(
                 stage=stage,
@@ -631,6 +663,16 @@ def submit_speech_analysis(
                             ):
                                 sound = shortened
                     if sound is None:
+                        listing_shortfall = next(
+                            (
+                                error
+                                for key, error in proof.space_problems.items()
+                                if sound_key == key or sound_key.startswith(f"{key}::")
+                            ),
+                            None,
+                        )
+                        if listing_shortfall is not None:
+                            raise listing_shortfall
                         raise MalformedFormat("Sound is missing from container index")
                     media_size = sound.size
                     proof_identity = proof.stat_identity
@@ -846,6 +888,13 @@ def submit_speech_analysis(
                             observe=hasher.update,
                             cancelled=cancelled,
                         )
+                    decoder_backed = (
+                        sound.format.decoder
+                        if isinstance(sound, EmbeddedSound)
+                        else fmt.decoder
+                    )
+                    if decoder_backed is not None:
+                        require_temporary_space(pcm.frames * pcm.frame_bytes)
                     with reader_context as reader:
                         if reader.info != pcm:
                             return (

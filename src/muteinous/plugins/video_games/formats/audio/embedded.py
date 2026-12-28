@@ -9,6 +9,7 @@ from dataclasses import field as dataclass_field
 from pathlib import Path
 from typing import BinaryIO, cast
 
+from muteinous.core.temporary_space import temporary_writes
 from muteinous.plugins.video_games.formats.audio.base import (
     AudioFormat,
     CopyEntry,
@@ -119,10 +120,11 @@ class EmbeddedEntryCopy:
         self.release = release
         self.path = Path(self.directory.name) / "bank.bin"
         try:
-            with self.path.open("w+b") as target:
-                copy_entry(source, entry, target.write, cancelled=cancelled)
-                target.flush()
-                self.size = target.tell()
+            with temporary_writes():
+                with self.path.open("w+b") as target:
+                    copy_entry(source, entry, target.write, cancelled=cancelled)
+                    target.flush()
+                    self.size = target.tell()
         except BaseException:
             self.close()
             raise

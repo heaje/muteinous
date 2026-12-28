@@ -2,6 +2,12 @@
 
 This guide describes the explicit scheduled installation scan approved in the [Issue #53 decisions](architecture/decisions-amendments-m1-m2.md#approved-issue-53-implementation-decisions-2026-11-29). Supported audio formats include standalone AST, PCM and compressed WAV, standalone MP3, WAVC-wrapped Interplay ACM, Ogg Vorbis/Opus, Wwise WEM in loose files, banks, and packages, supported audio entries inside ZIP and VPK archives, plus FSB, FMOD, ISACT and SEAD banks and streamed clips from supported UnityFS bundles. For native format structure and reader evidence, see [native AST format](ast-scanning.md), [standalone PCM WAV format](wav-scanning.md), [Ogg and WAVC](ogg-wavc-scanning.md), [MP3 and compressed WAV](mp3-adpcm-reading.md), [Wwise reading](wwise-reading.md), [ZIP reading](zip-reading.md), [VPK reading](vpk-reading.md), [FMOD, FSB, ISACT and SEAD reading](fmod-isact-sead-reading.md), and [Unity audio reading](unity-reading.md).
 
+Before heavy work, scanning reports the largest known minimum temporary copy
+from candidate listings. This is a floor, not a total-use estimate, and never
+blocks the scan; unknown requirements proceed. A known per-item shortfall is
+recorded while other candidates continue. See
+[temporary-space policy](storage-foundation.md#temporary-space-for-scan-and-speech-282).
+
 VPK directory and referenced chunk behavior is documented in the [VPK reading
 guide](vpk-reading.md). Numbered VPK volumes with their directory sibling are
 not candidates of their own.

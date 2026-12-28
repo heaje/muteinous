@@ -15,6 +15,7 @@ from muteinous.core.audio.pcm import (
     Representation,
     checked_blocks,
 )
+from muteinous.core.temporary_space import require_temporary_space, temporary_writes
 from muteinous.plugins.video_games.formats.audio.base import AudioFormat, AudioReader
 from muteinous.plugins.video_games.formats.audio.wav_compressed import (
     ATRAC9_FMT_SIZE,
@@ -61,22 +62,25 @@ class WAVReader:
     ) -> None:
         self._cancelled = cancelled
         self._size = size
+        if size > 4 * 1024 * 1024:
+            require_temporary_space(size)
         self._copy = tempfile.SpooledTemporaryFile(max_size=4 * 1024 * 1024)
         try:
-            remaining = size
-            while remaining:
-                self._check()
-                data = stream.read(min(remaining, _COPY_WINDOW))
-                self._check()
-                if not data:
-                    raise MalformedFormat("Truncated WAV source")
-                if len(data) > remaining:
-                    data = data[:remaining]
-                if observe is not None:
-                    observe(data)
-                self._copy.write(data)
-                remaining -= len(data)
-            self._copy.seek(0)
+            with temporary_writes():
+                remaining = size
+                while remaining:
+                    self._check()
+                    data = stream.read(min(remaining, _COPY_WINDOW))
+                    self._check()
+                    if not data:
+                        raise MalformedFormat("Truncated WAV source")
+                    if len(data) > remaining:
+                        data = data[:remaining]
+                    if observe is not None:
+                        observe(data)
+                    self._copy.write(data)
+                    remaining -= len(data)
+                self._copy.seek(0)
             header = self._copy.read(12)
             if len(header) != 12:
                 raise MalformedFormat("Truncated RIFF/WAVE header")
@@ -141,7 +145,8 @@ class WAVReader:
             except (av.error.FFmpegError, IndexError, ValueError) as error:
                 raise MalformedFormat("Invalid WAV data") from error
         except BaseException:
-            self._copy.close()
+            with temporary_writes():
+                self._copy.close()
             raise
 
     def _check(self) -> None:
@@ -149,7 +154,8 @@ class WAVReader:
             raise ReadCancelled("WAV decoding cancelled")
 
     def close(self) -> None:
-        self._copy.close()
+        with temporary_writes():
+            self._copy.close()
 
     def _fmt_metadata(self) -> tuple[int, bool, bool]:
         self._copy.seek(12)
@@ -334,4 +340,7 @@ WAV_FORMAT = AudioFormat(
     head_size=12,
     matches_head=_matches_wav_head,
     open=_open_wav,
+    minimum_temporary=lambda _stream, size, *, cancelled=None, volumes=None: (
+        size if size > 4 * 1024 * 1024 else 0
+    ),
 )

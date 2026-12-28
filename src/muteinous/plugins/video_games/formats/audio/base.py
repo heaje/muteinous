@@ -12,6 +12,7 @@ from muteinous.core.audio.pcm import PCMFormat
 
 MAX_SOUND_BYTES = 512 * 1024 * 1024
 MAX_ARCHIVE_AUDIO_BYTES = 32 * 1024 * 1024 * 1024
+ARCHIVE_MINIMUM_ENTRY_BYTES = 8 * 1024 * 1024
 
 
 class AudioReader(Protocol):
@@ -57,6 +58,17 @@ class OpenSound(Protocol):
 
 
 OpenVolume = Callable[[int], AbstractContextManager[tuple[BinaryIO, int]]]
+
+
+class MinimumTemporary(Protocol):
+    def __call__(
+        self,
+        stream: BinaryIO,
+        size: int,
+        *,
+        cancelled: Callable[[], bool] | None = None,
+        volumes: OpenVolume | None = None,
+    ) -> int: ...
 
 
 class CopyEntry(Protocol):
@@ -141,6 +153,7 @@ class AudioFormat:
     sound_data: Callable[[BinaryIO, Sound], BinaryIO] | None = None
     copy_entry: CopyEntry | None = None
     max_entry_bytes: int | None = None
+    minimum_temporary: MinimumTemporary | None = None
 
     @contextmanager
     def read_sound(

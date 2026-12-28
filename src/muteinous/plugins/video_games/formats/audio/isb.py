@@ -9,11 +9,14 @@ from typing import BinaryIO
 from muteinous.infrastructure.tools.vgmstream import VgmstreamDecoder
 from muteinous.plugins.video_games.formats.audio.base import (
     AudioFormat,
+    OpenVolume,
     Sound,
     SoundListing,
 )
 from muteinous.plugins.video_games.formats.audio.staged import (
+    MAX_BANK_BYTES,
     bank_stage,
+    decoder_instance,
     refuse_whole_bank_reader,
 )
 from muteinous.plugins.video_games.formats.errors import (
@@ -38,6 +41,20 @@ def isb_format(
     decoder: Callable[[], VgmstreamDecoder] | None = None,
 ) -> AudioFormat:
     stage_bank = bank_stage(".isb", "isb", decoder)
+
+    def minimum_temporary(
+        stream: BinaryIO,
+        size: int,
+        *,
+        cancelled: Callable[[], bool] | None = None,
+        volumes: OpenVolume | None = None,
+    ) -> int:
+        if size > MAX_BANK_BYTES:
+            return 0
+        _listing(stream, size)
+        decoder_instance(decoder)
+        return size
+
     return AudioFormat(
         "isb",
         frozenset({".isb"}),
@@ -47,4 +64,5 @@ def isb_format(
         "vgmstream-r2168",
         _listing,
         stage=stage_bank,
+        minimum_temporary=minimum_temporary,
     )

@@ -11,6 +11,11 @@ from typing import BinaryIO, cast
 
 from muteinous.core.filtering.language import LanguagePortion, with_language_evidence
 from muteinous.core.scan import AudioMetadata, ScanFailure, ScanFailureKind, ScanResult
+from muteinous.core.temporary_space import (
+    TemporarySpaceShortfall,
+    format_bytes,
+    temporary_space_shortfall,
+)
 from muteinous.infrastructure.jobs.queue import (
     JobContext,
     JobPlan,
@@ -112,6 +117,9 @@ def _scan_staged_bank(
             raise
         except UnstableSourceError:
             raise
+        except TemporarySpaceShortfall as error:
+            failures[bank_asset] = ScanFailure(ScanFailureKind.INACCESSIBLE, str(error))
+            return segments, audio, failures, segment_dependencies
         except OSError as error:
             if fatal_decoder:
                 raise
@@ -143,6 +151,11 @@ def _scan_staged_bank(
                 continue
             except UnstableSourceError:
                 raise
+            except TemporarySpaceShortfall as error:
+                failures[sound_asset] = ScanFailure(
+                    ScanFailureKind.INACCESSIBLE, str(error)
+                )
+                continue
             except OSError as error:
                 if fatal_decoder:
                     raise
@@ -264,6 +277,56 @@ def submit_scan(
             kinds=formats,
         )
         total = len(selected)
+        minimum_temporary = 0
+        minimum_checked = 0
+        for relative, fmt in selected:
+            if context.cancelled:
+                raise ScanCancelled("Scan cancelled")
+            asset = SourceAssetId(relative.as_posix())
+            if previous is not None and asset in previous.fingerprints:
+                continue
+            if fmt.minimum_temporary is not None:
+                try:
+                    with open_stable_source(source_path(root, relative)) as (
+                        minimum_stream,
+                        minimum_size,
+                    ):
+                        volumes = (
+                            volume_provider(root, relative, fmt)
+                            if fmt.volume_name is not None
+                            else None
+                        )
+                        requirement = fmt.minimum_temporary(
+                            minimum_stream,
+                            minimum_size,
+                            cancelled=lambda: context.cancelled,
+                            volumes=volumes,
+                        )
+                    minimum_temporary = max(minimum_temporary, requirement)
+                except ReadCancelled as error:
+                    raise ScanCancelled("Scan cancelled") from error
+                except (
+                    OSError,
+                    MalformedFormat,
+                    UnsupportedFormat,
+                    DecoderUnavailable,
+                ):
+                    pass
+                minimum_checked += 1
+                context.report(
+                    Progress(
+                        stage="Checking temporary disk space",
+                        activity=str(asset),
+                        stage_count=WorkCount(minimum_checked),
+                    ),
+                    meaningful=True,
+                )
+        scan_stage = "Scanning candidates"
+        if minimum_temporary:
+            scan_stage += f" (needs at least {format_bytes(minimum_temporary)} temporary disk space)"
+            available = temporary_space_shortfall(minimum_temporary)
+            if available is not None:
+                scan_stage += f". {format_bytes(available)} free."
         buffer = new_fingerprint_buffer() if previous is not None else None
         previous_container_segments: dict[SourceAssetId, list[Segment]] = {}
         previous_container_failures: set[SourceAssetId] = set()
@@ -296,7 +359,7 @@ def submit_scan(
             def report(count: int, *, done: bool = False) -> None:
                 context.report(
                     Progress(
-                        stage="Scanning candidates",
+                        stage=scan_stage,
                         activity=str(asset),
                         stage_count=WorkCount(count),
                         overall_count=WorkCount(
@@ -784,6 +847,13 @@ def submit_scan(
                                                 SourceAssetId(sound_key)
                                             ] = ScanFailure(
                                                 ScanFailureKind.MALFORMED,
+                                                str(error),
+                                            )
+                                        except TemporarySpaceShortfall as error:
+                                            container_failures[
+                                                SourceAssetId(sound_key)
+                                            ] = ScanFailure(
+                                                ScanFailureKind.INACCESSIBLE,
                                                 str(error),
                                             )
                     try:

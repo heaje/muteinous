@@ -48,8 +48,8 @@ read, temporary disk use can include the copy of the archive entry,
 for an LZMA bundle, its unpacked data (up to 4 GiB), the decoder's own copy of
 the bank or media, and decoded audio, which is briefly held twice and is often
 much larger than the bank. Each speech worker can need this at the same time.
-Free space is not checked beforehand
-([issue #282](https://github.com/heaje/muteinous/issues/282)). Copies are
+Advisory temporary-space checks and their limits are described in
+[temporary-space policy](storage-foundation.md#temporary-space-for-scan-and-speech-282). Copies are
 bounded, cancellable, and cleaned after use.
 The directory and each referenced chunk are fingerprinted. Segment
 dependencies include the directory plus any used chunk. An inaccessible chunk

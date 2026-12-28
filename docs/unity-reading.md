@@ -25,3 +25,6 @@ per bundle (up to 16 MiB held in memory), removed after its sounds are processed
 LZMA data is limited to 4 GiB per bundle and dictionaries to 64 MiB. The 16 MiB
 block limit applies to LZ4 blocks. Unpacking large bundles is slow. Tests use
 synthetic data only; no real LZMA bundle was available.
+
+A spool write that cannot fit skips the item; a full disk during writing stops
+the job. See the [temporary-space policy](storage-foundation.md#temporary-space-for-scan-and-speech-282).

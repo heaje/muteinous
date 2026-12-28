@@ -8,6 +8,11 @@ from pathlib import Path
 from typing import BinaryIO
 
 from muteinous.core.audio.pcm import PCMFormat
+from muteinous.core.temporary_space import (
+    raise_if_temporary_space_exhausted,
+    require_temporary_space,
+    temporary_writes,
+)
 from muteinous.infrastructure.tools import (
     ToolCancelled,
     ToolError,
@@ -166,15 +171,17 @@ class WEMReader:
             raise UnsupportedFormat("Wwise media exceeds the 512 MiB limit")
         with temporary_directory() as directory:
             source = Path(directory) / "media.wem"
-            copy_exact(
-                stream,
-                size,
-                source,
-                observe=observe,
-                check=lambda: _check(cancelled),
-                short="Short Wwise source",
-                long="Long Wwise source",
-            )
+            require_temporary_space(size)
+            with temporary_writes():
+                copy_exact(
+                    stream,
+                    size,
+                    source,
+                    observe=observe,
+                    check=lambda: _check(cancelled),
+                    short="Short Wwise source",
+                    long="Long Wwise source",
+                )
             with source.open("rb") as staged_input:
                 codec, channels, _rate = inspect_wem(
                     staged_input, size, cancelled=cancelled
@@ -196,6 +203,7 @@ class WEMReader:
             except ToolLimitExceeded as error:
                 raise UnsupportedFormat(str(error)) from error
             except ToolError as error:
+                raise_if_temporary_space_exhausted()
                 raise MalformedFormat(str(error)) from error
             if "Wwise" not in decoded.source_format:
                 raise UnsupportedFormat("vgmstream did not identify Wwise media")
@@ -239,4 +247,7 @@ def wem_format(
             stream, size, decoder=decoder, **kwargs
         ),
         decoder="vgmstream-r2168",
+        minimum_temporary=lambda _stream, size, *, cancelled=None, volumes=None: (
+            size if size <= MAX_SOUND_BYTES else 0
+        ),
     )

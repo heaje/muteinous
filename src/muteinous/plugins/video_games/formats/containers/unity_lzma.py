@@ -9,6 +9,7 @@ from collections.abc import Callable
 from threading import Lock
 from typing import BinaryIO, cast
 
+from muteinous.core.temporary_space import require_temporary_space, temporary_writes
 from muteinous.plugins.video_games.formats.errors import (
     MalformedFormat,
     ReadCancelled,
@@ -159,26 +160,36 @@ class UnityLzmaStore:
                     BinaryIO,
                     tempfile.SpooledTemporaryFile(max_size=SPOOL_THRESHOLD),
                 )
-            while self.decoded_total + self.produced < target:
-                if self.failure is not None:
+            written = self.decoded_total + self.produced
+            if target > SPOOL_THRESHOLD and target > written:
+                require_temporary_space(
+                    target - (written if written > SPOOL_THRESHOLD else 0)
+                )
+            with temporary_writes():
+                while self.decoded_total + self.produced < target:
+                    if self.failure is not None:
+                        raise self.failure.with_traceback(None)
+                    if self.current >= len(self.blocks):
+                        raise MalformedFormat("truncated Unity LZMA data")
+                    self._step(source)
+                if (
+                    self.failure is not None
+                    and target > self.decoded_total + self.produced
+                ):
                     raise self.failure.with_traceback(None)
-                if self.current >= len(self.blocks):
-                    raise MalformedFormat("truncated Unity LZMA data")
-                self._step(source)
-            if self.failure is not None and target > self.decoded_total + self.produced:
-                raise self.failure.with_traceback(None)
-            start = self.block_offsets[index] + offset
-            assert self.spool is not None
-            self.spool.seek(start)
-            data = self.spool.read(count)
-            if len(data) != count:
-                raise MalformedFormat("truncated Unity LZMA spool")
-            return data
+                start = self.block_offsets[index] + offset
+                assert self.spool is not None
+                self.spool.seek(start)
+                data = self.spool.read(count)
+                if len(data) != count:
+                    raise MalformedFormat("truncated Unity LZMA spool")
+                return data
 
     def close(self) -> None:
         with self.lock:
             if self.spool is not None:
-                self.spool.close()
+                with temporary_writes():
+                    self.spool.close()
                 self.spool = None
             self.decoded_total = self.current = self.consumed = self.produced = 0
             self.decoder = None

@@ -2,6 +2,12 @@
 
 This guide records the implemented boundary for Issue #54. The approved architecture and its qualifications remain in the [decision log](architecture/decisions-amendments-m1-m2.md#approved-issue-54-implementation-decisions-2026-11-29); this guide describes current code, not production admission or broad platform qualification.
 
+Speech analysis estimates temporary-space needs up front and warns when
+reported free space is lower. Checks are advisory, not reservations: concurrent
+workers can both pass and one can still run out of space. A known shortfall
+fails only its item; write-time exhaustion fails the job without a result. See
+[temporary-space policy](storage-foundation.md#temporary-space-for-scan-and-speech-282).
+
 ## Engines and gate
 
 The recognizer is Parakeet TDT 0.6B v2 int8 through `sherpa-onnx`, configured for CPU execution and English. It is followed by a separate wav2vec2-base-960h ONNX word aligner through CPU ONNX Runtime. Recognition does not select or replace the aligner. There is no GPU recognizer or device selection ([decision](architecture/decisions-amendments-december.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu), [evidence](gpu-speech-evaluation.md)).

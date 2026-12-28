@@ -7,6 +7,11 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import BinaryIO
 
+from muteinous.core.temporary_space import (
+    raise_if_temporary_space_exhausted,
+    require_temporary_space,
+    temporary_writes,
+)
 from muteinous.infrastructure.tools import (
     ToolCancelled,
     ToolError,
@@ -93,15 +98,17 @@ class StagedVgmstreamBank(StagedBank):
                 if cancelled is not None and cancelled():
                     raise ReadCancelled("bank staging cancelled")
 
-            copy_exact(
-                stream,
-                size,
-                self.path,
-                observe=observe,
-                check=check,
-                short="short bank source",
-                long="long bank source",
-            )
+            require_temporary_space(size)
+            with temporary_writes():
+                copy_exact(
+                    stream,
+                    size,
+                    self.path,
+                    observe=observe,
+                    check=check,
+                    short="short bank source",
+                    long="long bank source",
+                )
         except BaseException:
             self.close()
             raise
@@ -119,6 +126,7 @@ class StagedVgmstreamBank(StagedBank):
             except ToolLimitExceeded as error:
                 raise UnsupportedFormat(str(error)) from error
             except ToolError as error:
+                raise_if_temporary_space_exhausted()
                 raise MalformedFormat(str(error)) from error
         if count > MAX_BANK_SOUNDS:
             raise UnsupportedFormat("subsong count exceeds supported limit")
@@ -150,6 +158,7 @@ class StagedVgmstreamBank(StagedBank):
             except ToolLimitExceeded as error:
                 raise UnsupportedFormat(str(error)) from error
             except ToolError as error:
+                raise_if_temporary_space_exhausted()
                 raise MalformedFormat(str(error)) from error
 
     def close(self) -> None:
