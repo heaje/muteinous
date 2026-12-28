@@ -2,14 +2,20 @@ from dataclasses import replace
 from typing import Any
 
 from muteinous.core.audio.pcm import PCMFormat
-from muteinous.core.filtering.audio_edits import plan_audio_edits
+from muteinous.core.filtering.audio_edits import AudioPlanStatus, plan_audio_edits
 from muteinous.core.filtering.effective import resolve
 from muteinous.core.filtering.judgment import (
     JudgeIdentity,
     native_text_segment,
     speech_segment,
 )
-from muteinous.core.filtering.language import LanguagePortion, assess_language
+from muteinous.core.filtering.language import (
+    CoverageStatus,
+    Eligibility,
+    LanguagePortion,
+    assess_language,
+    effective_language_fingerprint,
+)
 from muteinous.core.filtering.matching import Matcher
 from muteinous.core.filtering.overrides import (
     apply_overrides,
@@ -29,7 +35,7 @@ from muteinous.core.filtering.settings import (
     GlobalSettings,
     TextStyle,
 )
-from muteinous.core.filtering.text_edits import plan_text_edits
+from muteinous.core.filtering.text_edits import TextPlanStatus, plan_text_edits
 from muteinous.core.scan import AudioMetadata, ScanResult
 from muteinous.models.segment import Segment, SegmentKey
 from muteinous.models.source import SourceAssetId, SourceFingerprint
@@ -390,7 +396,26 @@ def test_audio_settings_and_text_style_edit_outcomes() -> None:
     assert stale_reasons(a, b) == (StaleReason.EDITS_CHANGED,)
 
 
-def test_language_skip_drops_both_modalities_and_source_changes_are_stale() -> None:
+def test_audio_settings_are_stale_only_while_audio_is_enabled() -> None:
+    matcher = setup_matcher()
+    _, assessment = _scan()
+    enabled = matcher.config
+    disabled = replace(enabled, audio_enabled=False)
+    disabled_changed = replace(
+        disabled, audio=AudioSettings(before_ms=120, after_ms=90, fade_ms=12)
+    )
+    enabled_basis = edit_basis(enabled, assessment, SOURCE["line"])
+    disabled_basis = edit_basis(disabled, assessment, SOURCE["line"])
+    changed_disabled_basis = edit_basis(disabled_changed, assessment, SOURCE["line"])
+
+    assert disabled_basis.audio_settings is None
+    assert changed_disabled_basis.audio_settings is None
+    assert stale_reasons(disabled_basis, changed_disabled_basis) == ()
+    assert stale_reasons(enabled_basis, disabled_basis) == (StaleReason.AUDIO_SETTINGS,)
+    assert stale_reasons(disabled_basis, enabled_basis) == (StaleReason.AUDIO_SETTINGS,)
+
+
+def test_language_outcome_and_source_changes_are_stale() -> None:
     matcher = setup_matcher()
     segment = native_text_segment(matcher, SegmentKey("content", "line"), "blorf")
     evaluation = evaluate_filtering(
@@ -438,59 +463,248 @@ def test_language_skip_drops_both_modalities_and_source_changes_are_stale() -> N
     assert stale_reasons(ordinary, changed_source) == (StaleReason.SOURCE,)
     assert language_reassessment_needed(replace(ordinary, language_rules="0" * 64))
 
+
+def _mixed_assessment(
+    *,
+    text: str,
+    english_audio: tuple[float, float],
+    english_text: tuple[int, int],
+) -> Any:
+    scan, _ = _scan(mixed=True, text=text)
+    assessment = assess_language(
+        scan,
+        segment_hints={},
+        portions={
+            "line": (
+                LanguagePortion("en", audio=english_audio, text=english_text),
+                LanguagePortion(
+                    "ja",
+                    audio=(english_audio[1], 1.0),
+                    text=(english_text[1], len(text)),
+                ),
+            )
+        },
+        source_texts={"line": text},
+    )
+    return assessment
+
+
+def test_audio_skip_preserves_text_edits_and_keep_changes_digest() -> None:
+    matcher = setup_matcher()
+    assessment = _mixed_assessment(
+        text="blorf!",
+        english_audio=(0.0, 0.3),
+        english_text=(0, 5),
+    )
     speech = SpeechAnalysisResult(
         SegmentKey("content", "line"),
         "blorf",
         (WordTiming("blorf", 0.2, 0.4),),
         1.0,
     )
-    audio_segment = speech_segment(matcher, speech)
     audio_eval = evaluate_filtering(
         FakeJudgeProvider(FakeJudge(0.9)),
         matcher.config,
         "content",
-        (audio_segment,),
+        (speech_segment(matcher, speech),),
         SOURCE,
     )
-    portions = {
-        "line": (
-            LanguagePortion("en", audio=(0.0, 0.15), text=(0, 5)),
-            LanguagePortion("ja", audio=(0.7, 1.0), text=(5, 6)),
-        )
-    }
-    scan, _ = _scan(mixed=True, text="blorf!")
-    mixed_assessment = assess_language(
-        scan,
-        segment_hints={},
-        portions=portions,
-        source_texts={"line": "blorf!"},
+    text_eval = evaluate_filtering(
+        FakeJudgeProvider(FakeJudge(0.9)),
+        matcher.config,
+        "content",
+        (native_text_segment(matcher, SegmentKey("content", "line"), "blorf!"),),
+        SOURCE,
     )
-    audio_skip = plan_audio_edits(
+    audio_plan = plan_audio_edits(
         speech,
         audio_eval.classification.occurrences,
         config=matcher.config,
         pcm=PCMFormat(100, 1, "s16", 100),
-        language=mixed_assessment.outcome("line"),
+        language=assessment.outcome("line"),
     )
-    text_edit = plan_text_edits(
+    text_plan = plan_text_edits(
         SegmentKey("content", "line"),
         "blorf!",
-        evaluation.classification.occurrences,
-        mixed_assessment.outcome("line"),
+        text_eval.classification.occurrences,
+        assessment.outcome("line"),
         enabled=True,
         style=TextStyle.ASTERISKS,
     )
-    assert audio_skip.status.value == "skipped-incomplete-isolation"
-    assert text_edit.edits
-    combined = edit_basis(
+    assert audio_plan.status is AudioPlanStatus.SKIPPED_INCOMPLETE_ISOLATION
+    assert text_plan.status is TextPlanStatus.COMPLETE
+    assert text_plan.edits
+    current = edit_basis(
         matcher.config,
-        mixed_assessment,
+        assessment,
         SOURCE["line"],
-        audio=(audio_skip,),
-        text=(text_edit,),
+        audio=(audio_plan,),
+        text=(text_plan,),
     )
-    no_plan_basis = edit_basis(matcher.config, mixed_assessment, SOURCE["line"])
-    assert combined.edits == no_plan_basis.edits
+
+    keep = contextual_override(
+        text_eval.result, text_eval.result.occurrences[0], censor=False
+    )
+    kept = apply_overrides(text_eval, (keep,))
+    kept_text_plan = plan_text_edits(
+        SegmentKey("content", "line"),
+        "blorf!",
+        kept.classified,
+        assessment.outcome("line"),
+        enabled=True,
+        style=TextStyle.ASTERISKS,
+    )
+    assert kept_text_plan.status is TextPlanStatus.COMPLETE
+    assert kept_text_plan.edits == ()
+    after_keep = edit_basis(
+        matcher.config,
+        assessment,
+        SOURCE["line"],
+        audio=(audio_plan,),
+        text=(kept_text_plan,),
+    )
+    assert current.edits != after_keep.edits
+    assert stale_reasons(current, after_keep) == (StaleReason.EDITS_CHANGED,)
+
+    audio_only_skip = effective_language_fingerprint(assessment, {"line"}, ())
+    both_skipped = effective_language_fingerprint(assessment, {"line"}, {"line"})
+    assert audio_only_skip.sha256 != both_skipped.sha256
+    assert audio_only_skip.canonical_json != assessment.fingerprint.canonical_json
+    audio_only_outcome = assessment.outcome("line")
+    assert audio_only_outcome.coverage is CoverageStatus.PARTIAL
+    assert audio_only_outcome.text is Eligibility.PARTIAL
+
+
+def test_text_skip_preserves_audio_edits_and_keep_changes_digest() -> None:
+    matcher = setup_matcher()
+    assessment = _mixed_assessment(
+        text="blorf!",
+        english_audio=(0.0, 0.7),
+        english_text=(0, 4),
+    )
+    speech = SpeechAnalysisResult(
+        SegmentKey("content", "line"),
+        "blorf",
+        (WordTiming("blorf", 0.2, 0.4),),
+        1.0,
+    )
+    audio_eval = evaluate_filtering(
+        FakeJudgeProvider(FakeJudge(0.9)),
+        matcher.config,
+        "content",
+        (speech_segment(matcher, speech),),
+        SOURCE,
+    )
+    text_eval = evaluate_filtering(
+        FakeJudgeProvider(FakeJudge(0.9)),
+        matcher.config,
+        "content",
+        (native_text_segment(matcher, SegmentKey("content", "line"), "blorf!"),),
+        SOURCE,
+    )
+    audio_plan = plan_audio_edits(
+        speech,
+        audio_eval.classification.occurrences,
+        config=matcher.config,
+        pcm=PCMFormat(100, 1, "s16", 100),
+        language=assessment.outcome("line"),
+    )
+    text_plan = plan_text_edits(
+        SegmentKey("content", "line"),
+        "blorf!",
+        text_eval.classification.occurrences,
+        assessment.outcome("line"),
+        enabled=True,
+        style=TextStyle.ASTERISKS,
+    )
+    assert audio_plan.status is AudioPlanStatus.READY
+    assert text_plan.status is TextPlanStatus.NOT_ISOLATED
+    assert audio_plan.instruction is not None and audio_plan.instruction.cuts
+    current = edit_basis(
+        matcher.config,
+        assessment,
+        SOURCE["line"],
+        audio=(audio_plan,),
+        text=(text_plan,),
+    )
+
+    keep = contextual_override(
+        audio_eval.result, audio_eval.result.occurrences[0], censor=False
+    )
+    kept = apply_overrides(audio_eval, (keep,))
+    kept_audio_plan = plan_audio_edits(
+        speech,
+        kept.classified,
+        config=matcher.config,
+        pcm=PCMFormat(100, 1, "s16", 100),
+        language=assessment.outcome("line"),
+    )
+    assert kept_audio_plan.status is AudioPlanStatus.NO_EDIT
+    after_keep = edit_basis(
+        matcher.config,
+        assessment,
+        SOURCE["line"],
+        audio=(kept_audio_plan,),
+        text=(text_plan,),
+    )
+    assert current.edits != after_keep.edits
+    assert stale_reasons(current, after_keep) == (StaleReason.EDITS_CHANGED,)
+
+
+def test_text_skip_does_not_clear_blocked_audio_edits() -> None:
+    matcher = setup_matcher()
+    assessment = _mixed_assessment(
+        text="blorf!",
+        english_audio=(0.0, 0.7),
+        english_text=(0, 4),
+    )
+    speech = SpeechAnalysisResult(
+        SegmentKey("content", "line"),
+        "blorf",
+        (WordTiming("blorf", None, None),),
+        1.0,
+    )
+    audio_eval = evaluate_filtering(
+        FakeJudgeProvider(FakeJudge(0.9)),
+        matcher.config,
+        "content",
+        (speech_segment(matcher, speech),),
+        SOURCE,
+    )
+    text_eval = evaluate_filtering(
+        FakeJudgeProvider(FakeJudge(0.9)),
+        matcher.config,
+        "content",
+        (native_text_segment(matcher, SegmentKey("content", "line"), "blorf!"),),
+        SOURCE,
+    )
+    audio_plan = plan_audio_edits(
+        speech,
+        audio_eval.classification.occurrences,
+        config=matcher.config,
+        pcm=PCMFormat(100, 1, "s16", 100),
+        language=assessment.outcome("line"),
+    )
+    text_plan = plan_text_edits(
+        SegmentKey("content", "line"),
+        "blorf!",
+        text_eval.classification.occurrences,
+        assessment.outcome("line"),
+        enabled=True,
+        style=TextStyle.ASTERISKS,
+    )
+    assert audio_plan.status is AudioPlanStatus.BLOCKED
+    assert text_plan.status is TextPlanStatus.NOT_ISOLATED
+    assert (
+        edit_basis(
+            matcher.config,
+            assessment,
+            SOURCE["line"],
+            audio=(audio_plan,),
+            text=(text_plan,),
+        ).edits
+        is None
+    )
 
 
 def test_edit_basis_source_change_missing_and_extra_assets() -> None:

@@ -18,8 +18,11 @@ verified source fingerprints. It records no dialogue, transcript, words, or
 occurrence IDs. Stale reasons are source, audio-settings, language,
 edits-changed, and edits-unknown. A changed evaluated source asset is stale;
 extra current assets are not. Audio-setting changes are stale even when cuts
-are identical (D42). D55 skips a segment across both modalities if either
-planner reports an isolation skip; no edits from that segment contribute.
+are identical while audio censorship is enabled; enabling or disabling audio
+censorship is also detected (D42). Each planner's isolation skip affects only
+its own modality: the other modality's returned edits remain in the digest.
+Coverage is marked skipped when either modality skips, while audio and text
+eligibility are fingerprinted independently.
 Different language-rules signatures request reassessment but are not themselves
 a stale reason.
 

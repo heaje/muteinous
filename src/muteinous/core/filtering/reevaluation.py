@@ -39,7 +39,7 @@ from muteinous.models.source import SourceAssetId, SourceFingerprint
 @dataclass(frozen=True, slots=True)
 class EditBasis:
     content_id: str
-    audio_settings: str
+    audio_settings: str | None
     language_rules: str
     language_outcome: str
     edits: str | None
@@ -59,11 +59,12 @@ def edit_basis(
     unevaluated: Iterable[str] = (),
 ) -> EditBasis:
     audio_plans, text_plans = tuple(audio), tuple(text)
-    skipped = {
+    audio_skipped = {
         plan.segment_key.segment_id
         for plan in audio_plans
         if plan.status == AudioPlanStatus.SKIPPED_INCOMPLETE_ISOLATION
-    } | {
+    }
+    text_skipped = {
         plan.segment_key.segment_id
         for plan in text_plans
         if plan.status == TextPlanStatus.NOT_ISOLATED
@@ -79,11 +80,10 @@ def edit_basis(
         for plan in text_plans
         if plan.status in {TextPlanStatus.UNRESOLVED, TextPlanStatus.UNMASKABLE}
     )
-    incomplete.difference_update(skipped)
     records: dict[str, dict[str, object]] = {}
     for plan in audio_plans:
         sid = plan.segment_key.segment_id
-        if sid in skipped or plan.instruction is None:
+        if plan.instruction is None:
             continue
         instruction = plan.instruction
         record = records.setdefault(sid, {})
@@ -103,7 +103,7 @@ def edit_basis(
         }
     for text_plan in text_plans:
         sid = text_plan.segment_key.segment_id
-        if sid in skipped or not text_plan.edits:
+        if not text_plan.edits:
             continue
         records.setdefault(sid, {})["text"] = [
             [edit.start, edit.end, edit.replacement] for edit in text_plan.edits
@@ -119,9 +119,9 @@ def edit_basis(
         edits = hashlib.sha256(raw.encode("utf-8")).hexdigest()
     return EditBasis(
         assessment.content_id,
-        config.audio_fingerprint,
+        config.audio_fingerprint if config.audio_enabled else None,
         assessment.rules_signature.sha256,
-        effective_language_fingerprint(assessment, skipped).sha256,
+        effective_language_fingerprint(assessment, audio_skipped, text_skipped).sha256,
         edits,
         sources,
     )

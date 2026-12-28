@@ -1,3 +1,4 @@
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -76,6 +77,25 @@ def test_edit_basis_publishes_and_reloads_without_changing_filtering(
     )
     assert b"blorf" not in raw_payload
     assert make().load_edit_basis() == basis
+
+    disabled_basis = edit_basis(
+        replace(config, audio_enabled=False),
+        assessment,
+        {SourceAssetId("asset"): SourceFingerprint("synthetic:v1")},
+        text=(plan,),
+    )
+    disabled_selection = persistence.edit_basis_selection()
+    persistence.publish_edit_basis(
+        disabled_basis, expected=disabled_selection, is_current=lambda: True
+    )
+    assert make().load_edit_basis() == disabled_basis
+    payloads = list((tmp_path / "store").rglob("result.json"))
+    disabled_payload = next(
+        path.read_bytes()
+        for path in payloads
+        if b'"audio_settings":null' in path.read_bytes()
+    )
+    assert b'"audio_settings":null' in disabled_payload
 
     selection = persistence.edit_basis_selection()
     with pytest.raises(StorageError):

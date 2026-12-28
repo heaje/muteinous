@@ -435,18 +435,25 @@ def _fingerprint(
 
 
 def effective_language_fingerprint(
-    assessment: LanguageAssessment, skipped_segment_ids: Iterable[str]
+    assessment: LanguageAssessment,
+    audio_skipped_segment_ids: Iterable[str],
+    text_skipped_segment_ids: Iterable[str],
 ) -> LanguageOutcomeFingerprint:
-    """Fingerprint reported language coverage after target-level isolation skips."""
-    skipped = frozenset(skipped_segment_ids)
+    """Fingerprint reported language coverage after per-modality isolation skips."""
+    audio_skipped = frozenset(audio_skipped_segment_ids)
+    text_skipped = frozenset(text_skipped_segment_ids)
+    if not audio_skipped and not text_skipped:
+        return assessment.fingerprint
     outcomes = tuple(
         SegmentLanguageOutcome(
             item.segment_id,
             item.verdict,
             item.basis,
-            Eligibility.SKIPPED,
-            Eligibility.SKIPPED,
-            CoverageStatus.SKIPPED_INCOMPLETE_ISOLATION,
+            Eligibility.SKIPPED if item.segment_id in audio_skipped else item.audio,
+            Eligibility.SKIPPED if item.segment_id in text_skipped else item.text,
+            CoverageStatus.SKIPPED_INCOMPLETE_ISOLATION
+            if item.segment_id in audio_skipped or item.segment_id in text_skipped
+            else item.coverage,
             item.audio_rate,
             item.audio_total_frames,
             item.english_audio_frames,
@@ -454,7 +461,7 @@ def effective_language_fingerprint(
             item.english_text,
             item.protected_text,
         )
-        if item.segment_id in skipped
+        if item.segment_id in audio_skipped or item.segment_id in text_skipped
         else item
         for item in assessment.outcomes
     )

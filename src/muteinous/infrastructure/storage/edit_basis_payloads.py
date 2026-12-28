@@ -30,7 +30,10 @@ def decode_edit_basis(raw: bytes) -> EditBasis:
         value = read_json(raw)
         if type(value["schema"]) is not int or value["schema"] != 1:
             raise ValueError("Invalid edit basis schema")
-        if not is_digest(value["audio_settings"]) or any(
+        if (
+            value["audio_settings"] is not None
+            and not is_digest(value["audio_settings"])
+        ) or any(
             not is_digest(value[key])
             for key in ("language_rules", "language_outcome", "edits")
         ):

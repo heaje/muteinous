@@ -74,7 +74,7 @@
 
 | Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
 | --- | --- | --- | --- | --- |
-| D59 | Initial / as applicable | In progress | [#248](https://github.com/heaje/muteinous/issues/248) | 2026-12-28 #248: effective language outcomes, including D55 target-level skip coverage, participate in the edit basis ([outcome.py](../../src/muteinous/core/filtering/language/outcome.py), [reevaluation.py](../../src/muteinous/core/filtering/reevaluation.py), [test_reevaluation.py](../../tests/unit/core/filtering/test_reevaluation.py)). Synthetic tests only; no application caller or installed-filtering outdated marking is implemented or verified. |
+| D59 | Initial / as applicable | In progress | [#248](https://github.com/heaje/muteinous/issues/248) | 2026-12-28 #248: effective language outcomes, including D55 target-level skip coverage, participate in the edit basis with audio/text eligibility fingerprinted per modality ([outcome.py](../../src/muteinous/core/filtering/language/outcome.py), [reevaluation.py](../../src/muteinous/core/filtering/reevaluation.py), [test_reevaluation.py](../../tests/unit/core/filtering/test_reevaluation.py)). Synthetic tests only; no application caller or installed-filtering outdated marking is implemented or verified. |
 
 ## D60
 
