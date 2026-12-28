@@ -13,6 +13,7 @@ from typing import Any, BinaryIO, Callable, cast
 
 import pytest
 
+from muteinous.core.audio.limits import LIMIT_RANGES, AudioLimits
 from muteinous.core.scan import ScanFailureKind, ScanResult
 from muteinous.core.speech.analysis import SpeechAssessmentKind
 from muteinous.core.speech.results import SpeechScanResult
@@ -407,10 +408,7 @@ def test_speech_without_temporary_space_need_shows_no_space_text(
 def test_overlong_loose_wav_has_no_space_text_and_is_not_assessed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(
-        "muteinous.plugins.video_games.scanning.speech.MAXIMUM_CLIP_SECONDS",
-        0.01,
-    )
+    monkeypatch.setitem(LIMIT_RANGES, "max_speech_clip_seconds", (1, 7200))
     root = tmp_path / "install"
     root.mkdir()
     write_wav(root / "voice.wav", data=bytes(4 * 1024 * 1024 + 4))
@@ -436,6 +434,7 @@ def test_overlong_loose_wav_has_no_space_text_and_is_not_assessed(
             plan=SpeechPlan(engine="parakeet", models=(), signature=pipeline.signature),
             performance=PerformanceSettings(RecommendedSettings(2, 2, 1)),
             pipeline_factory=lambda _plan: pipeline,
+            limits=AudioLimits(max_speech_clip_seconds=1),
         )
         assert queue.drain(10)
         snapshot = queue.snapshot(speech_job)

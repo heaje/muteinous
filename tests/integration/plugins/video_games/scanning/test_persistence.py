@@ -7,6 +7,8 @@ from typing import BinaryIO
 
 import pytest
 
+from muteinous.core.audio import limits as limits_module
+from muteinous.core.audio.limits import DEFAULT_LIMITS, AudioLimits
 from muteinous.core.scan import ScanFailureKind, ScanResult
 from muteinous.core.speech.analysis import SpeechAssessmentKind
 from muteinous.core.speech.results import SpeechScanResult
@@ -66,7 +68,10 @@ def _scan(installation: InstallationPersistence) -> ScanResult:
 
 
 def _speech(
-    installation: InstallationPersistence, scan: ScanResult, recognizer: FakeRecognizer
+    installation: InstallationPersistence,
+    scan: ScanResult,
+    recognizer: FakeRecognizer,
+    limits: AudioLimits = DEFAULT_LIMITS,
 ) -> SpeechScanResult:
     pipeline = speech_pipeline(recognizer)
     plan = SpeechPlan(engine="parakeet", models=(), signature=pipeline.signature)
@@ -75,6 +80,7 @@ def _speech(
         plan,
         lambda _plan: pipeline,
         performance=PerformanceSettings(RecommendedSettings(1, 2, 1)),
+        limits=limits,
     )
     assert installation.queue.drain(5)
     installation.publish_speech(job)
@@ -151,6 +157,63 @@ def test_restart_revalidates_native_inventory_and_reuses_only_unchanged_speech(
         assert replacement.signature != updated.signature
         assert changed.calls == 3
         assert restarted.persistence.load_scan(restarted.configuration) == refreshed
+
+
+def test_persisted_speech_limit_raise_lower_and_reanalysis(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setitem(
+        limits_module.LIMIT_RANGES, "max_speech_clip_seconds", (1, 7200)
+    )
+    root = tmp_path / "original"
+    root.mkdir()
+    storage = tmp_path / "storage"
+    storage.mkdir()
+    write_wav(root / "short.wav", data=b"\x81" * 8000)
+    write_wav(root / "long.wav", data=b"\x81" * 16000)
+    low = AudioLimits(max_speech_clip_seconds=1)
+    raised = AudioLimits(max_speech_clip_seconds=2)
+
+    with speech_queue() as queue:
+        installation = _installation(queue, root, storage)
+        scan = _scan(installation)
+        first_recognizer = FakeRecognizer()
+        first = _speech(installation, scan, first_recognizer, low)
+        assert first_recognizer.calls == 1
+        assert (
+            first.assessments["wav:short.wav"].kind
+            is SpeechAssessmentKind.SPEECH_RECOGNIZED
+        )
+        assert (
+            first.assessments["wav:long.wav"].kind is SpeechAssessmentKind.NOT_ASSESSED
+        )
+        assert "wav:long.wav" not in first.analyses
+
+        raised_recognizer = FakeRecognizer()
+        second = _speech(installation, scan, raised_recognizer, raised)
+        # The 2 s clip is quiet-boundary split into three pieces of at most 1 s.
+        assert raised_recognizer.calls == 3
+        assert second.signature == first.signature
+        assert second.analyses["wav:short.wav"] == first.analyses["wav:short.wav"]
+        assert (
+            second.assessments["wav:long.wav"].kind
+            is SpeechAssessmentKind.SPEECH_RECOGNIZED
+        )
+        assert "wav:long.wav" in second.analyses
+
+        lowered_recognizer = FakeRecognizer()
+        third = _speech(installation, scan, lowered_recognizer, low)
+        assert lowered_recognizer.calls == 0
+        assert third.analyses["wav:short.wav"] == first.analyses["wav:short.wav"]
+        assert (
+            third.assessments["wav:long.wav"].kind is SpeechAssessmentKind.NOT_ASSESSED
+        )
+        assert "wav:long.wav" not in third.analyses
+
+        raised_again_recognizer = FakeRecognizer()
+        fourth = _speech(installation, scan, raised_again_recognizer, raised)
+        assert raised_again_recognizer.calls == 3
+        assert fourth.analyses["wav:long.wav"] is not None
 
 
 @pytest.mark.parametrize(

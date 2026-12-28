@@ -1,4 +1,4 @@
-"""User-configurable limits for audio inspection and decoding."""
+"""User-configurable limits for audio inspection, decoding, and speech analysis."""
 
 from dataclasses import dataclass
 
@@ -8,6 +8,7 @@ LIMIT_RANGES: dict[str, tuple[int, int]] = {
     "max_bundle_bytes": (8 * 1024**3, 32 * 1024**3),
     "max_archive_audio_bytes": (32 * 1024**3, 256 * 1024**3),
     "decoder_timeout_seconds": (300, 3600),
+    "max_speech_clip_seconds": (1800, 7200),
 }
 
 
@@ -18,6 +19,7 @@ class AudioLimits:
     max_bundle_bytes: int = 8 * 1024**3
     max_archive_audio_bytes: int = 32 * 1024**3
     decoder_timeout_seconds: int = 300
+    max_speech_clip_seconds: int = 30 * 60
 
     def __post_init__(self) -> None:
         for name, (minimum, maximum) in LIMIT_RANGES.items():

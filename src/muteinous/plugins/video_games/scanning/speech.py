@@ -20,6 +20,7 @@ from typing import Any, BinaryIO, cast
 import numpy as np
 from numpy.typing import NDArray
 
+from muteinous.core.audio.limits import DEFAULT_LIMITS, AudioLimits
 from muteinous.core.audio.pcm import PCMFormat
 from muteinous.core.audio.resample import prepare_analysis_audio
 from muteinous.core.filtering.language import LanguageVerdict, assess_language
@@ -30,10 +31,7 @@ from muteinous.core.speech.analysis import (
     SpeechPipeline,
     analyze_clip,
 )
-from muteinous.core.speech.pieces import (
-    MAXIMUM_CLIP_SECONDS,
-    piece_seconds,
-)
+from muteinous.core.speech.pieces import piece_seconds
 from muteinous.core.speech.results import SpeechScanResult
 from muteinous.core.speech.signature import AnalysisSignature
 from muteinous.core.speech.stages import AnalysisCancelled
@@ -116,9 +114,11 @@ IN_FLIGHT_LONG_CLIP_SHARE = (
 )  # Held decoded audio is about 1 MB/s vs 30 MB/s analyzed.
 
 
-def _speech_clip_is_read(pcm: PCMFormat, *, unsupported: bool) -> bool:
+def _speech_clip_is_read(
+    pcm: PCMFormat, *, unsupported: bool, max_speech_clip_seconds: int
+) -> bool:
     """Unsupported clips are still drained; long supported clips are not read."""
-    return pcm.frames / pcm.rate <= MAXIMUM_CLIP_SECONDS or unsupported
+    return pcm.frames / pcm.rate <= max_speech_clip_seconds or unsupported
 
 
 def _prepare_reader_audio(
@@ -145,8 +145,10 @@ def _prepare_reader_audio(
         return None, error.with_traceback(None)
 
 
-def in_flight_duration_seconds(duration: float, piece: float) -> float:
-    if duration > MAXIMUM_CLIP_SECONDS:
+def in_flight_duration_seconds(
+    duration: float, piece: float, max_speech_clip_seconds: int
+) -> float:
+    if duration > max_speech_clip_seconds:
         return 0.0
     return min(duration, piece) + max(0.0, duration - piece) * IN_FLIGHT_LONG_CLIP_SHARE
 
@@ -327,6 +329,7 @@ def submit_speech_analysis(
     check_original: OriginalCheck,
     plan: SpeechPlan,
     performance: PerformanceSettings,
+    limits: AudioLimits = DEFAULT_LIMITS,
     logical_cpu_count: int | None = None,
     max_in_flight_seconds: float | None = None,
     pipeline_factory: Callable[[SpeechPlan], SpeechPipeline],
@@ -334,6 +337,7 @@ def submit_speech_analysis(
     models_available: Callable[[SpeechPlan], str | None] = lambda _plan: None,
     previous: tuple[ScanResult, SpeechScanResult] | None = None,
 ) -> str:
+    max_speech_clip_seconds = limits.max_speech_clip_seconds
     if (scan.content_id, scan.source_id) != (
         namespace.content_id,
         namespace.source_id,
@@ -518,7 +522,11 @@ def submit_speech_analysis(
             unsupported = language[str(occurrence["segment_id"])].verdict == (
                 LanguageVerdict.UNSUPPORTED
             )
-            if not _speech_clip_is_read(pcm, unsupported=unsupported):
+            if not _speech_clip_is_read(
+                pcm,
+                unsupported=unsupported,
+                max_speech_clip_seconds=max_speech_clip_seconds,
+            ):
                 continue
             pcm_size = pcm.frames * pcm.frame_bytes
             if is_vgmstream_native_encoding(
@@ -586,7 +594,11 @@ def submit_speech_analysis(
             verdict = language[segment_id].verdict
             unsupported = verdict == LanguageVerdict.UNSUPPORTED
             # A language skip applies at any length, so it is reported as such.
-            if not _speech_clip_is_read(pcm, unsupported=unsupported):
+            if not _speech_clip_is_read(
+                pcm,
+                unsupported=unsupported,
+                max_speech_clip_seconds=max_speech_clip_seconds,
+            ):
                 return (
                     segment_id,
                     SpeechAssessment(
@@ -1057,6 +1069,7 @@ def submit_speech_analysis(
                 reader.info.frames / reader.info.rate,
                 pipeline,
                 cancelled,
+                max_speech_clip_seconds=max_speech_clip_seconds,
             )
             assessment = replace(assessment, language=verdict)
             return segment_id, assessment, result, fingerprint
@@ -1150,7 +1163,9 @@ def submit_speech_analysis(
             pcm = PCMFormat(**cast(dict[str, Any], occurrence["pcm"]))
             duration = pcm.frames / pcm.rate
             in_flight_seconds[index] = in_flight_duration_seconds(
-                duration, piece_seconds(pipeline.max_clip_seconds)
+                duration,
+                piece_seconds(pipeline.max_clip_seconds),
+                max_speech_clip_seconds,
             )
         outcomes: list[
             tuple[

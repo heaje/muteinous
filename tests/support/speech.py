@@ -6,6 +6,7 @@ from pathlib import Path
 from threading import Event
 from typing import Any
 
+from muteinous.core.audio.limits import DEFAULT_LIMITS, AudioLimits
 from muteinous.core.scan import ScanResult
 from muteinous.core.speech.analysis import SpeechPipeline
 from muteinous.core.speech.stages import (
@@ -129,6 +130,7 @@ def speech_setup(
     performance: PerformanceSettings = PERFORMANCE,
     on_factory: Callable[[SpeechPlan], None] | None = None,
     max_in_flight_seconds: float | None = 120,
+    limits: AudioLimits = DEFAULT_LIMITS,
 ) -> Iterator[
     tuple[JobQueue, ScanResult, str, SpeechPipeline, ProvisionalNamespace, SpeechPlan]
 ]:
@@ -165,6 +167,7 @@ def speech_setup(
             check_original=originals,
             plan=plan,
             performance=performance,
+            limits=limits,
             logical_cpu_count=8,
             pipeline_factory=factory,
             formats=formats,

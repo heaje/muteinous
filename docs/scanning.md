@@ -38,9 +38,12 @@ The shared [scan persistence](../src/muteinous/infrastructure/storage/scan_persi
 
 ## Size and time limits
 
-The following size and decoder-time limits are configurable in code: a settings
+The following size, decoder-time and speech-clip limits are configurable in code: a settings
 store reads and writes them as `limit-settings.json`, and
-`audio_formats(decoder, limits)` carries them into both the scan and speech jobs.
+`audio_formats(decoder, limits)` carries the size and decoder-time limits into both
+the scan and speech jobs. The caller also passes the same loaded limits to the
+speech job with `limits=`; the speech clip maximum is not carried by
+`audio_formats`.
 **Nothing loads the file yet**, because the application does not load settings at
 startup ([#122](https://github.com/heaje/muteinous/issues/122)), so editing the
 file has no effect today. There is no settings screen, and developer scripts do
@@ -57,22 +60,28 @@ and never overwritten.
 | Largest Unity bundle inside an archive | `max_bundle_bytes` | 8 GiB | 32 GiB | Unity bundle entries inside ZIP/VPK archives. A VPK entry cannot exceed about 4 GiB by its format. Loose bundles have no such limit. |
 | Total audio per archive | `max_archive_audio_bytes` | 32 GiB | 256 GiB | Claimed audio entries, banks included, of one ZIP or VPK. |
 | Decoder time limit per vgmstream run | `decoder_timeout_seconds` | 300 s | 3600 s | Each vgmstream run. |
+| Maximum speech clip duration | `max_speech_clip_seconds` | 30 min = 1800 s | 120 min = 7200 s | Speech analysis only, not the scan. |
 
 The decoder's 2 GiB decoded-output limit is fixed.
 [`load_limits` and `save_limits`](../src/muteinous/infrastructure/persistence/limit_settings.py)
-read and write the file. A caller passes the loaded limits to
-`audio_formats(decoder, limits)` and gives its result to both the scan and speech
-jobs.
+read and write the file. The result of `audio_formats(decoder, limits)` goes to both the scan and speech
+jobs; the same loaded limits are also passed to the speech job as `limits=`.
 
 Raising a limit retries skipped files on the next scan. Lowering a limit again
 keeps sounds already accepted from unchanged files and archives until a full
 rescan, because those sounds were read correctly. A file or archive that had
-any skipped or failed item is read again using the current limits. Speech
-analysis reads each sound again with the current limits, including to confirm
-an earlier result, so a kept sound above the current limits is reported as a
-failed analysis.
+any skipped or failed item is read again using the current limits. Speech analysis
+reads each sound again with the current limits, including to confirm an earlier
+result, so a kept sound above the current limits is reported as a failed analysis.
 
-Higher limits need more temporary disk space; memory sizing does not change.
+For the speech maximum, raising it analyzes newly allowed clips and can reuse
+other saved results; lowering it reports longer clips as `not-assessed`, and
+raising it again analyzes them again.
+
+Higher size limits need more temporary disk space; memory sizing does not change.
+For the speech maximum, worker and in-flight rules are unchanged, but a longer
+clip holds more 16 kHz audio in memory and a decoder-backed long clip needs more
+temporary space.
 
 ## Adding an audio format
 
