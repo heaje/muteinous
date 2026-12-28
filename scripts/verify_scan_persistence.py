@@ -13,7 +13,7 @@ checks that child's specific stage token in the cleanup report, demonstrating
 abandoned-stage reclamation and lease release on process death.
 ``decoded_count`` counts assets with reader opens that ended up in the successful
 scan mappings and had no asset or contained-sound failures. Failed files and
-containers with failed sounds are re-attempted on every scan. Real mode accepts
+failed sounds are re-attempted on every scan. Real mode accepts
 an optional ``--tools-root`` for an already-installed vgmstream decoder.
 Scratch cleanup ignores Windows removal errors so a blocked cleanup cannot mask
 the original verification failure.
@@ -199,7 +199,6 @@ def _perform(data: dict[str, Any]) -> dict[str, Any]:
             "failure_counts": _counts(result),
             "complete": result.complete,
             "reader_open_attempts_by_format": dict(sorted(opens.items())),
-            # A failed sound makes its whole container ineligible for reuse.
             "decoded_count": sum(
                 asset in result.fingerprints
                 and asset not in result.failures

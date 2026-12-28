@@ -69,10 +69,13 @@ jobs; the same loaded limits are also passed to the speech job as `limits=`.
 
 Raising a limit retries skipped files on the next scan. Lowering a limit again
 keeps sounds already accepted from unchanged files and archives until a full
-rescan, because those sounds were read correctly. A file or archive that had
-any skipped or failed item is read again using the current limits. Speech analysis
-reads each sound again with the current limits, including to confirm an earlier
-result, so a kept sound above the current limits is reported as a failed analysis.
+rescan, because those sounds were read correctly. A loose file that was skipped
+or failed is read again with the current limits. In an unchanged archive or bank
+that had a skipped or failed item, the container is listed again, so listing
+limits apply, and only items without an earlier successful result are read;
+earlier successful sounds keep their results. Speech analysis reads each sound
+again with the current limits, including to confirm an earlier result, so a kept
+sound above the current limits is reported as a failed analysis.
 
 For the speech maximum, raising it analyzes newly allowed clips and can reuse
 other saved results; lowering it reports longer clips as `not-assessed`, and
