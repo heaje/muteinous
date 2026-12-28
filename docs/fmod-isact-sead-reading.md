@@ -58,9 +58,11 @@ decoder inside an archive is an unsupported failure for that bank/sound only;
 loose bank behavior is unchanged. Each scan run and each speech run copies an
 archive bank entry twice in private temporary directories with fixed filenames:
 once to list and once for the reading pass (speech lists the archive again).
-Rescanning an unchanged archive from a previous scan reuses its results without
-copying bank entries. While a sound is read, temporary disk use can include the
-copy of the archive entry, the decoder's own copy of the bank or media, and the
+Rescanning an unchanged archive with no prior failures reuses its results
+without copying bank entries. After a failure, the archive is listed again
+(copying bank entries as needed for listing), and only sounds without reusable
+results are read. While a sound is read, temporary disk use can include the copy
+of the archive entry, the decoder's own copy of the bank or media, and the
 decoded audio, which is briefly held twice and is often much larger than the
 bank. Each speech worker can need this at the same time. Advisory
 temporary-space checks and their limits are described in

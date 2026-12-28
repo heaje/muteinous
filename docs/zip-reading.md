@@ -63,8 +63,10 @@ directory and serves all its entry reads during that pass. Listing reads the
 prefix needed for detection. Each scan run and each speech run copies a bank
 entry twice to a private temporary directory with a fixed filename: once to
 list it and once for that run's reading pass (speech lists the archive again).
-Rescanning an unchanged archive from a previous scan reuses its results without
-copying bank entries. Bank readers stage their own sound data as needed. While a
+Rescanning an unchanged archive with no prior failures reuses its results
+without copying bank entries. After a failure, the archive is listed again
+(copying bank entries as needed for listing), and only sounds without reusable
+results are read. Bank readers stage their own sound data as needed. While a
 sound is read, temporary disk use can include the copy of the archive entry,
 for an LZMA bundle, its unpacked data (up to 4 GiB), the decoder's own copy of
 the bank or media, and decoded audio, which is briefly held twice and is often

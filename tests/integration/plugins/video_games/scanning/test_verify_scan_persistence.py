@@ -232,7 +232,7 @@ def test_real_mode_counts_container_with_failed_sound_as_reread(
     )
     assert summary["checks"]["restart_reuse_decoded_zero"]
     assert summary["checks"]["nonempty_scan"]
-    assert summary["phases"]["B"]["reader_open_attempts_by_format"] == {"fmod": 2}
+    assert summary["phases"]["B"]["reader_open_attempts_by_format"] == {"fmod": 1}
     assert summary["phases"]["B"]["decoded_count"] == 0
     serialized = json.dumps(summary)
     assert "voice.bank" not in serialized

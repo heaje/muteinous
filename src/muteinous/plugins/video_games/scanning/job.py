@@ -68,6 +68,7 @@ from muteinous.plugins.video_games.scanning.readers import (
     stage_bank,
     stage_inner_bank,
 )
+from muteinous.plugins.video_games.scanning.reuse import ReusableSounds
 from muteinous.plugins.video_games.scanning.volumes import (
     open_volume_asset,
     volume_provider,
@@ -96,6 +97,7 @@ def _scan_staged_bank(
     dependencies: frozenset[SourceAssetId],
     segment_prefix: str | None = None,
     fatal_decoder: bool = True,
+    reuse: ReusableSounds,
 ) -> tuple[
     list[Segment],
     dict[str, AudioMetadata],
@@ -107,6 +109,7 @@ def _scan_staged_bank(
     failures: dict[SourceAssetId, ScanFailure] = {}
     segment_dependencies: dict[str, frozenset[SourceAssetId]] = {}
     staged: StagedBank | None = None
+    prefix = segment_prefix if segment_prefix is not None else f"{fmt.id}:{bank_asset}"
     try:
         try:
             staged = stage()
@@ -138,6 +141,14 @@ def _scan_staged_bank(
                 raise ScanCancelled("Scan cancelled")
             report_sound()
             sound_asset = SourceAssetId(f"{bank_asset}/{index}")
+            segment = Segment(f"{prefix}/{index}")
+            reused = reuse.find(segment.id, sound_asset, dependencies, staged=False)
+            if reused is not None:
+                old_segment, metadata = reused[0]
+                segments.append(old_segment)
+                audio[segment.id] = metadata
+                segment_dependencies[segment.id] = dependencies
+                continue
             try:
                 with read_bank_sound(
                     staged, index, cancelled=cancelled, on_read=note_read
@@ -166,11 +177,6 @@ def _scan_staged_bank(
             except (UnsupportedFormat, MalformedFormat) as error:
                 failures[sound_asset] = _format_failure(error)
                 continue
-            segment = Segment(
-                f"{segment_prefix}/{index}"
-                if segment_prefix is not None
-                else f"{fmt.id}:{bank_asset}/{index}"
-            )
             segments.append(segment)
             audio[segment.id] = AudioMetadata(
                 reader.native_encoding, reader.info, reader.loop
@@ -276,6 +282,19 @@ def submit_scan(
             enumeration_failures,
             kinds=formats,
         )
+        previous_container_failures: set[SourceAssetId] = set()
+        failed_banks: set[str] = set()
+        if previous is not None:
+            for failure_key in previous.failures:
+                text = str(failure_key)
+                failed_banks.add(text)
+                if "/" in text:
+                    failed_banks.add(text.rsplit("/", 1)[0])
+                parts = text.split("::")
+                for index in range(1, len(parts)):
+                    previous_container_failures.add(
+                        SourceAssetId("::".join(parts[:index]))
+                    )
         total = len(selected)
         minimum_temporary = 0
         minimum_checked = 0
@@ -283,7 +302,11 @@ def submit_scan(
             if context.cancelled:
                 raise ScanCancelled("Scan cancelled")
             asset = SourceAssetId(relative.as_posix())
-            if previous is not None and asset in previous.fingerprints:
+            if (
+                previous is not None
+                and asset in previous.fingerprints
+                and asset not in previous_container_failures
+            ):
                 continue
             if fmt.minimum_temporary is not None:
                 try:
@@ -329,19 +352,11 @@ def submit_scan(
                 scan_stage += f". {format_bytes(available)} free."
         buffer = new_fingerprint_buffer() if previous is not None else None
         previous_container_segments: dict[SourceAssetId, list[Segment]] = {}
-        previous_container_failures: set[SourceAssetId] = set()
         if previous is not None:
             for old_segment in previous.segments:
                 for dependency in previous.dependencies.get(old_segment.id, ()):
                     previous_container_segments.setdefault(dependency, []).append(
                         old_segment
-                    )
-            for failure_key in previous.failures:
-                text = str(failure_key)
-                parts = text.split("::")
-                for index in range(1, len(parts)):
-                    previous_container_failures.add(
-                        SourceAssetId("::".join(parts[:index]))
                     )
         for index, (relative, fmt) in enumerate(selected):
             if context.cancelled:
@@ -416,7 +431,17 @@ def submit_scan(
                         old_segments = (
                             previous_container_segments.get(asset, ())
                             if previous is not None
+                            and fingerprint == previous.fingerprints.get(asset)
                             else ()
+                        )
+                        current_fingerprints: dict[SourceAssetId, SourceFingerprint] = {
+                            asset: fingerprint
+                        }
+                        reuse = ReusableSounds(
+                            previous,
+                            old_segments,
+                            failed_banks,
+                            current_fingerprints,
                         )
                         if (
                             reuse_container
@@ -560,6 +585,9 @@ def submit_scan(
                                             cancelled=lambda: context.cancelled,
                                             progress=report_hash,
                                         )
+                                        current_fingerprints[chunk_asset] = (
+                                            chunk_evidence.fingerprint
+                                        )
                                         volume_data = (
                                             chunk_stream,
                                             chunk_size,
@@ -576,6 +604,40 @@ def submit_scan(
                                     for sound in grouped_sounds:
                                         report(size)
                                         sound_key = f"{asset}::{sound.key}"
+                                        deps = frozenset(
+                                            {asset}
+                                            | (
+                                                {chunk_asset}
+                                                if chunk_asset is not None
+                                                else set()
+                                            )
+                                        )
+                                        inner = (
+                                            sound.format
+                                            if isinstance(sound, EmbeddedSound)
+                                            else fmt
+                                        )
+                                        reused = reuse.find(
+                                            f"{fmt.id}:{asset}::{sound.key}",
+                                            SourceAssetId(sound_key),
+                                            deps,
+                                            staged=inner.stage is not None,
+                                        )
+                                        if reused is not None:
+                                            for old_segment, metadata in reused:
+                                                container_segments.append(old_segment)
+                                                container_audio[old_segment.id] = (
+                                                    metadata
+                                                )
+                                                container_dependencies[
+                                                    old_segment.id
+                                                ] = deps
+                                            if chunk_asset is not None:
+                                                assert chunk_evidence is not None
+                                                container_chunk_fingerprints[
+                                                    chunk_asset
+                                                ] = chunk_evidence.fingerprint
+                                            continue
                                         if (
                                             not isinstance(sound, EmbeddedSound)
                                             and active_copy is not None
@@ -585,6 +647,7 @@ def submit_scan(
                                             active_copy_key = None
                                             active_copy_error = None
                                         if isinstance(sound, EmbeddedSound):
+                                            inner_asset = SourceAssetId(sound_key)
                                             if fmt.copy_entry is None:
                                                 container_failures[
                                                     SourceAssetId(sound_key)
@@ -644,23 +707,17 @@ def submit_scan(
                                                 continue
                                             copied = active_copy
                                             assert copied is not None
-                                            inner_fmt = sound.format
-                                            embedded_sound = sound
-                                            inner_asset = SourceAssetId(sound_key)
-                                            segment_prefix = (
-                                                f"{fmt.id}:{asset}::{sound.key}"
-                                            )
-                                            if inner_fmt.stage is not None:
+                                            if inner.stage is not None:
                                                 (
                                                     bank_segments,
                                                     bank_audio,
                                                     bank_failures,
                                                     bank_dependencies,
                                                 ) = _scan_staged_bank(
-                                                    inner_fmt,
+                                                    inner,
                                                     lambda: stage_inner_bank(
                                                         copied,
-                                                        embedded_sound,
+                                                        sound,
                                                         cancelled=lambda: (
                                                             context.cancelled
                                                         ),
@@ -669,16 +726,12 @@ def submit_scan(
                                                     lambda: context.cancelled,
                                                     lambda: report(size),
                                                     note_read,
-                                                    segment_prefix=segment_prefix,
-                                                    fatal_decoder=False,
-                                                    dependencies=frozenset(
-                                                        {asset}
-                                                        | (
-                                                            {chunk_asset}
-                                                            if chunk_asset is not None
-                                                            else set()
-                                                        )
+                                                    segment_prefix=(
+                                                        f"{fmt.id}:{asset}::{sound.key}"
                                                     ),
+                                                    fatal_decoder=False,
+                                                    dependencies=deps,
+                                                    reuse=reuse,
                                                 )
                                                 container_segments.extend(bank_segments)
                                                 container_audio.update(bank_audio)
@@ -702,7 +755,7 @@ def submit_scan(
                                                     for _ in reader.blocks():
                                                         pass
                                                 embedded_segment = Segment(
-                                                    segment_prefix
+                                                    f"{fmt.id}:{asset}::{sound.key}"
                                                 )
                                                 container_segments.append(
                                                     embedded_segment
@@ -714,16 +767,14 @@ def submit_scan(
                                                         reader.loop,
                                                     )
                                                 )
-                                                deps = {asset}
                                                 if chunk_asset is not None:
-                                                    deps.add(chunk_asset)
                                                     assert chunk_evidence is not None
                                                     container_chunk_fingerprints[
                                                         chunk_asset
                                                     ] = chunk_evidence.fingerprint
                                                 container_dependencies[
                                                     embedded_segment.id
-                                                ] = frozenset(deps)
+                                                ] = deps
                                             except IncompleteMedia:
                                                 if not sound.prefetch:
                                                     container_failures[inner_asset] = (
@@ -784,6 +835,7 @@ def submit_scan(
                                                 lambda: report(size),
                                                 note_read,
                                                 dependencies=frozenset({asset}),
+                                                reuse=reuse,
                                             )
                                             container_segments.extend(bank_segments)
                                             container_audio.update(bank_audio)

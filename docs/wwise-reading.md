@@ -129,8 +129,10 @@ Archive bank entries are limited to 2 GiB by default (rather than the 512 MiB
 default plain-audio limit) and count toward the 32 GiB default archive total. A bank entry is copied to a
 private fixed-name temporary file twice in each scan run and each speech run:
 once to list and once for that run's reading pass (speech lists the archive
-again). Rescanning an unchanged archive from a previous scan reuses its results
-without copying bank entries. While a sound is read, temporary disk use can
+again). Rescanning an unchanged archive with no prior failures reuses its
+results without copying bank entries. After a failure, the archive is listed
+again (copying bank entries as needed for listing), and only sounds without
+reusable results are read. While a sound is read, temporary disk use can
 include the copy of the archive entry, the decoder's own copy of the bank or
 media, and the decoded audio, which is briefly held twice and is often much
 larger than the bank. Each speech worker can need this at the same time.

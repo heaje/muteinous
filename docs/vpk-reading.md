@@ -44,11 +44,15 @@ Each claimed bank or bundle entry is copied to a private temporary directory
 using a fixed filename, even when it contains no audio;
 each scan or speech run copies an entry once to list it and once for its reading
 pass (speech lists the archive again). Rescanning an unchanged archive from a
-previous scan reuses its results without copying bank entries. While a sound is
-read, temporary disk use can include the copy of the archive entry,
-for an LZMA bundle, its unpacked data (up to 4 GiB), the decoder's own copy of
-the bank or media, and decoded audio, which is briefly held twice and is often
-much larger than the bank. Each speech worker can need this at the same time.
+previous scan with no failures reuses its results without copying bank entries.
+After a failure, the archive is listed again (copying bank entries as needed for
+listing), and only sounds without reusable results are read. A changed chunk
+rereads sounds that depend on it, while sounds depending only on unchanged files
+are reused. While a sound is read, temporary disk use can include the copy of
+the archive entry, for an LZMA bundle, its unpacked data (up to 4 GiB), the
+decoder's own copy of the bank or media, and decoded audio, which is briefly held
+twice and is often much larger than the bank. Each speech worker can need this
+at the same time.
 Advisory temporary-space checks and their limits are described in
 [temporary-space policy](storage-foundation.md#temporary-space-for-scan-and-speech-282). Copies are
 bounded, cancellable, and cleaned after use.

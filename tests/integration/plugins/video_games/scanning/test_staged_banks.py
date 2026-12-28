@@ -128,7 +128,7 @@ def test_staged_scan_speech_reuse_failures_and_cleanup(tmp_path: Path) -> None:
         assert reused.state == JobState.COMPLETED
         assert isinstance(reused.result, ScanResult)
         assert reused.result.segments == scan.segments
-        assert len(scan_stages) == stages_before_reuse + 4
+        assert len(scan_stages) == stages_before_reuse + 2
 
         speech_stages: list[Path] = []
         speech_formats = _formats(speech_stages)
