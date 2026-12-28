@@ -38,14 +38,17 @@ The shared [scan persistence](../src/muteinous/infrastructure/storage/scan_persi
 
 ## Size and time limits
 
-The following size and decoder-time limits can be changed in
-`limit-settings.json` in the application's settings folder. Values are whole
-numbers (bytes for sizes, seconds for time); only values that differ from the
-default are stored. The file format is
+The following size and decoder-time limits are configurable in code: a settings
+store reads and writes them as `limit-settings.json`, and
+`audio_formats(decoder, limits)` carries them into both the scan and speech jobs.
+**Nothing loads the file yet**, because the application does not load settings at
+startup ([#122](https://github.com/heaje/muteinous/issues/122)), so editing the
+file has no effect today. There is no settings screen, and developer scripts do
+not read the file. Values are whole numbers (bytes for sizes, seconds for time);
+only values that differ from the default are stored. The file format is
 `{"schema_version": 1, "limits": {"max_bank_bytes": 3221225472}}`.
 An invalid file, unknown key, out-of-range value, or unknown version is refused
-and never overwritten. There is no settings screen yet, and developer scripts
-do not read this file.
+and never overwritten.
 
 | Limit | Key in settings file | Default (= minimum) | Maximum | Applies to |
 | --- | --- | --- | --- | --- |
@@ -55,10 +58,11 @@ do not read this file.
 | Total audio per archive | `max_archive_audio_bytes` | 32 GiB | 256 GiB | Claimed audio entries, banks included, of one ZIP or VPK. |
 | Decoder time limit per vgmstream run | `decoder_timeout_seconds` | 300 s | 3600 s | Each vgmstream run. |
 
-The decoder's 2 GiB decoded-output limit is fixed. The settings file is loaded
-by [`load_limits`](../src/muteinous/infrastructure/persistence/limit_settings.py);
-the resulting limits are passed to `audio_formats(decoder, limits)` and its
-result is given to both the scan and speech jobs.
+The decoder's 2 GiB decoded-output limit is fixed.
+[`load_limits` and `save_limits`](../src/muteinous/infrastructure/persistence/limit_settings.py)
+read and write the file. A caller passes the loaded limits to
+`audio_formats(decoder, limits)` and gives its result to both the scan and speech
+jobs.
 
 Raising a limit retries skipped files on the next scan. Lowering a limit again
 keeps sounds already accepted from unchanged files and archives until a full
