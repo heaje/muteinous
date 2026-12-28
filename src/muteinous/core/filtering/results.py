@@ -22,6 +22,7 @@ from muteinous.core.filtering.judgment import (
     Unresolved,
     classify_occurrences,
 )
+from muteinous.core.filtering.matching import MATCH_RULES_IDENTITY
 from muteinous.models.source import SourceAssetId, SourceFingerprint
 
 _SIGNATURE_SCHEMA = 1
@@ -43,6 +44,7 @@ def filtering_signature(
         "schema": _SIGNATURE_SCHEMA,
         "judge": asdict(judge),
         "judge_input_identity": JUDGE_INPUT_IDENTITY,
+        "match_rules_identity": MATCH_RULES_IDENTITY,
         "catalog_id": config.catalog_id,
         "catalog_version": config.catalog_version,
         "catalog_content_hash": config.catalog_content_hash,

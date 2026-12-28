@@ -13,11 +13,13 @@ from muteinous.core.filtering.judgment import (
     JudgeUnavailability,
     Unconditional,
     native_text_segment,
+    speech_segment,
 )
 from muteinous.core.filtering.matching import Matcher
 from muteinous.core.filtering.results import evaluate_filtering, filtering_signature
 from muteinous.models.segment import SegmentKey
 from muteinous.models.source import SourceAssetId, SourceFingerprint
+from muteinous.models.speech import SpeechAnalysisResult, WordTiming
 from tests.support.context_judge import FakeJudge, FakeJudgeProvider
 from tests.unit.core.filtering.test_judgment import setup_matcher
 
@@ -58,6 +60,9 @@ def test_signature_tracks_input_identity_catalog_and_policy(
     monkeypatch.setattr(results, "JUDGE_INPUT_IDENTITY", JUDGE_INPUT_IDENTITY + "-new")
     assert filtering_signature(judge, matcher.config) != base
     monkeypatch.setattr(results, "JUDGE_INPUT_IDENTITY", JUDGE_INPUT_IDENTITY)
+    monkeypatch.setattr(results, "MATCH_RULES_IDENTITY", "match-rules-next")
+    assert filtering_signature(judge, matcher.config) != base
+    monkeypatch.setattr(results, "MATCH_RULES_IDENTITY", "match-rules-1")
     for changed in (
         replace(matcher.config, catalog_id="different"),
         replace(matcher.config, catalog_version="different"),
@@ -158,6 +163,57 @@ def test_segment_text_source_and_repeated_occurrences_reuse_independently() -> N
     assert len(judge.requests) == calls
     assert again.result.occurrences == two.result.occurrences
     assert changed_source.result.sources["line"] != saved.result.sources["line"]
+
+
+def test_audio_timing_does_not_change_input_but_context_text_does() -> None:
+    matcher = setup_matcher()
+    judge = FakeJudge()
+    provider = FakeJudgeProvider(judge)
+    sources = _source()
+    first_speech = SpeechAnalysisResult(
+        SegmentKey("synthetic", "line"),
+        "calm blorf",
+        (WordTiming("calm", 1.0, 1.2), WordTiming("blorf", 1.3, 1.6)),
+        3.0,
+    )
+    first = evaluate_filtering(
+        provider,
+        matcher.config,
+        "synthetic",
+        (speech_segment(matcher, first_speech),),
+        sources,
+    )
+    retimed_speech = SpeechAnalysisResult(
+        SegmentKey("synthetic", "line"),
+        "calm blorf",
+        (WordTiming("calm", None, None), WordTiming("blorf", 2.1, 2.5)),
+        3.0,
+    )
+    retimed = evaluate_filtering(
+        provider,
+        matcher.config,
+        "synthetic",
+        (speech_segment(matcher, retimed_speech),),
+        sources,
+        previous=first.result,
+    )
+    assert len(judge.requests) == 1
+    assert retimed.result.occurrences == first.result.occurrences
+    changed_speech = SpeechAnalysisResult(
+        SegmentKey("synthetic", "line"),
+        "quiet blorf",
+        (WordTiming("quiet", None, None), WordTiming("blorf", 2.1, 2.5)),
+        3.0,
+    )
+    evaluate_filtering(
+        provider,
+        matcher.config,
+        "synthetic",
+        (speech_segment(matcher, changed_speech),),
+        sources,
+        previous=first.result,
+    )
+    assert len(judge.requests) == 2
 
 
 def test_unresolved_retries_and_unconditional_is_not_judged() -> None:

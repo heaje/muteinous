@@ -51,7 +51,9 @@ none for a keep decision, and block preparation for `Unresolved`. Only
 The filtering-input signature is implemented in
 [`results.py`](../src/muteinous/core/filtering/results.py). It includes every
 `JudgeIdentity` field (including `low_confidence_below`), `JUDGE_INPUT_IDENTITY`,
-catalog ID/version/content hash, and the effective policy fingerprint. The
+`MATCH_RULES_IDENTITY`, catalog ID/version/content hash, and the effective
+policy fingerprint. The matching-rule identity is bumped when matching code can
+change occurrences, targets, or classifications for the same inputs. The
 [filtering result bundle guide](filtering-results.md) describes the full
 signature, exclusions, and reuse contract.
 

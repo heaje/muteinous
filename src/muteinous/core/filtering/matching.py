@@ -19,6 +19,10 @@ from muteinous.core.filtering.word_catalog import (
 from muteinous.models.segment import SegmentKey
 from muteinous.models.speech import SpeechAnalysisResult
 
+MATCH_RULES_IDENTITY = "match-rules-1"
+# Bump when code changes can alter matching occurrences, targets, or
+# classifications for the same catalog, configuration, and text.
+
 
 @dataclass(frozen=True, slots=True)
 class Match:

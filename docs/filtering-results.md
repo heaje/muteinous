@@ -2,7 +2,7 @@
 
 Entry points are [`filtering_signature`](../src/muteinous/core/filtering/results.py), `evaluate_filtering`, and [`ScanPersistence.filtering_selection`](../src/muteinous/infrastructure/storage/scan_persistence.py), `load_filtering`, and `publish_filtering`. Nothing in the application calls this yet (#102, #122).
 
-The signature includes its schema number; every `JudgeIdentity` field (including `low_confidence_below`); `JUDGE_INPUT_IDENTITY`; catalog ID, version, and content hash; and `policy_fingerprint`. It excludes audio margins/styles and text enablement/style. Any included signature change—including a word preference, preset, or region change—re-judges all contextual occurrences.
+The signature includes its schema number; every `JudgeIdentity` field (including `low_confidence_below`); `JUDGE_INPUT_IDENTITY`; `MATCH_RULES_IDENTITY` (bumped when code can change matched occurrences, targets, or classifications); catalog ID, version, and content hash; and `policy_fingerprint`. It excludes audio margins/styles and text enablement/style. Any included signature change—including a word preference, preset, or region change—re-judges all contextual occurrences.
 
 Reuse requires all four: same content ID, same signature, identical source fingerprints for that segment, and identical judge-input hash. The required judge is still required on every evaluation, even when every decision could be reused. Unresolved outcomes are retried and unconditional outcomes are recomputed.
 
