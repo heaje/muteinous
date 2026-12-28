@@ -1194,9 +1194,11 @@ Related records: [12-07 Replacement aligner (#120)](decisions-amendments-decembe
 
 Coverage: [D179](decision-coverage-filtering.md#d179).
 
-Related records: [12-22 neighbor-bounded tail rule (#99)](decisions-amendments-december.md#amendment-2026-12-22-neighbor-bounded-tail-rule-for-the-censoring-step-99) · [12-22 end of censorship boundary research (#124)](decisions-amendments-december.md#amendment-2026-12-22-end-of-censorship-boundary-research-124).
+Related records: [12-28 asterisk masking (#244)](decisions-amendments-december.md#amendment-2026-12-28-asterisk-masking-is-one-asterisk-per-letter-244) · [12-22 neighbor-bounded tail rule (#99)](decisions-amendments-december.md#amendment-2026-12-22-neighbor-bounded-tail-rule-for-the-censoring-step-99) · [12-22 end of censorship boundary research (#124)](decisions-amendments-december.md#amendment-2026-12-22-end-of-censorship-boundary-research-124).
 
 Related records: [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120).
+
+#### [Amendment 2026-12-28: asterisk masking is one asterisk per letter (#244)](decisions-amendments-december.md#amendment-2026-12-28-asterisk-masking-is-one-asterisk-per-letter-244)
 
 ### [D180 — Immutable filtering results and distinct validity/outcome fingerprints](decisions-filtering.md#d180--immutable-filtering-results-and-distinct-validityoutcome-fingerprints)
 
