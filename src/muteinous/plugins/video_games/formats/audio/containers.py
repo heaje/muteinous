@@ -15,6 +15,7 @@ from muteinous.infrastructure.sources.fingerprints import (
 from muteinous.infrastructure.tools.vgmstream import VgmstreamDecoder
 from muteinous.models.source import SourceFingerprint
 from muteinous.plugins.video_games.formats.audio.base import (
+    MAX_SOUND_BYTES,
     AudioFormat,
     Sound,
     SoundListing,
@@ -183,6 +184,30 @@ def list_package(
     return SoundListing(tuple(sounds), tuple(problems))
 
 
+def _minimum_listed_sound(
+    listing: Callable[..., SoundListing],
+    stream: BinaryIO,
+    size: int,
+    *,
+    cancelled: Callable[[], bool] | None = None,
+) -> int:
+    result = listing(stream, size, cancelled=cancelled)
+    try:
+        return max(
+            (
+                sound.size
+                for sound in result.sounds
+                if 0 <= sound.offset <= size
+                and 0 <= sound.size <= MAX_SOUND_BYTES
+                and sound.size <= size - sound.offset
+            ),
+            default=0,
+        )
+    finally:
+        if result.release is not None:
+            result.release()
+
+
 def bank_format(
     decoder: Callable[[], VgmstreamDecoder] | None,
 ) -> AudioFormat:
@@ -199,6 +224,12 @@ def bank_format(
         ),
         "vgmstream-r2168",
         lambda stream, size, **kwargs: list_bank(stream, 0, size, **kwargs),
+        minimum_temporary=lambda stream, size, **kwargs: _minimum_listed_sound(
+            lambda source, length, **options: list_bank(source, 0, length, **options),
+            stream,
+            size,
+            cancelled=kwargs.get("cancelled"),
+        ),
     )
 
 
@@ -215,6 +246,12 @@ def package_format(
         ),
         "vgmstream-r2168",
         list_package,
+        minimum_temporary=lambda stream, size, **kwargs: _minimum_listed_sound(
+            list_package,
+            stream,
+            size,
+            cancelled=kwargs.get("cancelled"),
+        ),
     )
 
 

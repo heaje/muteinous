@@ -7,11 +7,14 @@ import tempfile
 from collections.abc import Iterator
 from contextlib import contextmanager
 
+from muteinous.core.temporary_space import temporary_writes
+
 _LOG = logging.getLogger(__name__)
 
 
 def create_directory() -> tempfile.TemporaryDirectory[str]:
-    return tempfile.TemporaryDirectory(prefix="muteinous-decoder-")
+    with temporary_writes():
+        return tempfile.TemporaryDirectory(prefix="muteinous-decoder-")
 
 
 def remove_directory(directory: tempfile.TemporaryDirectory[str]) -> None:

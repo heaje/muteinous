@@ -9,6 +9,7 @@ src/muteinous/
   core/
     filtering/               # policy, matching, language, effective censorship settings (settings.py, effective.py), catalog interface (catalog.py), concrete edit planning
     speech/                  # ASR/alignment coordination and result validation
+    temporary_space.py      # shared scan and speech temporary-space policy
     audio/                   # time interval/PCM editing, fades, lossless scratch audio
     ...                      # scan/results/preview/apply/settings coordination
   plugins/

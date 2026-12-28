@@ -781,11 +781,15 @@ Related records: [11-26 Persist scan results as the last M2 slice](decisions-ame
 
 Coverage: [D123](decision-coverage-storage.md#d123).
 
+Related amendment: [temporary disk space checks for scan and speech analysis (#282)](decisions-amendments-december.md#amendment-2026-12-27-temporary-disk-space-checks-for-scan-and-speech-analysis-282).
+
 Related records: [11-24 replaceable lossless intermediate encoding](decisions-native-boundaries.md#amendment-2026-11-24-replaceable-lossless-intermediate-encoding).
 
 ## [D124 — Proceed cautiously when storage requirements cannot be bounded reliably](decisions-storage.md#d124--proceed-cautiously-when-storage-requirements-cannot-be-bounded-reliably)
 
 Coverage: [D124](decision-coverage-storage.md#d124).
+
+#### [Amendment 2026-12-27: temporary disk space checks for scan and speech analysis (#282)](decisions-amendments-december.md#amendment-2026-12-27-temporary-disk-space-checks-for-scan-and-speech-analysis-282)
 
 Related records: [11-24 replaceable lossless intermediate encoding](decisions-native-boundaries.md#amendment-2026-11-24-replaceable-lossless-intermediate-encoding).
 

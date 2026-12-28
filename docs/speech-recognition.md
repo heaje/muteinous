@@ -2,6 +2,24 @@
 
 This guide records the implemented boundary for Issue #54. The approved architecture and its qualifications remain in the [decision log](architecture/decisions-amendments-m1-m2.md#approved-issue-54-implementation-decisions-2026-11-29); this guide describes current code, not production admission or broad platform qualification.
 
+When either figure is nonzero, speech progress reports the largest known
+per-item temporary minimum when nonzero and the worker-based estimate, with the
+estimate floored at that minimum. The minimum covers decoder PCM copies and
+loose-file copies known from format metadata; copies inside containers are not known up front, though
+decoder-backed PCM sizes from those sounds are included. Over-long
+supported-language clips are excluded because they are not read; unsupported
+and reused clips remain included. When reported free space is below the
+estimate, progress adds a warning with the free-space figure. This is advisory:
+it never refuses the job, reserves no space, and concurrent workers can both
+pass before one still runs out of space. A known per-item shortfall fails only
+its item; write-time exhaustion fails the job without a result. See
+[temporary-space policy](storage-foundation.md#temporary-space-for-scan-and-speech-282).
+Both speech figures come from the saved scan and assume the originals are
+unchanged and readable and the decoder is available. An item found otherwise
+when the job reaches it is not decoded, so the run can then need less than the
+reported minimum. Proving each container current up front would mean reading it
+in full.
+
 ## Engines and gate
 
 The recognizer is Parakeet TDT 0.6B v2 int8 through `sherpa-onnx`, configured for CPU execution and English. It is followed by a separate wav2vec2-base-960h ONNX word aligner through CPU ONNX Runtime. Recognition does not select or replace the aligner. There is no GPU recognizer or device selection ([decision](architecture/decisions-amendments-december.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu), [evidence](gpu-speech-evaluation.md)).

@@ -3,9 +3,10 @@ import sys
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
-from muteinous.core.scan import ScanResult
+from muteinous.core.scan import ScanFailureKind, ScanResult
 from muteinous.core.speech.analysis import SpeechAssessmentKind
 from muteinous.core.speech.results import SpeechScanResult
 from muteinous.infrastructure.inference.pipeline import SpeechPlan
@@ -15,10 +16,13 @@ from muteinous.infrastructure.persistence.performance_settings import (
     RecommendedSettings,
 )
 from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespace
+from muteinous.infrastructure.tools import ToolFailure
 from muteinous.infrastructure.tools.vgmstream import VgmstreamDecoder
 from muteinous.models.source import SourceAssetId
+from muteinous.plugins.video_games.formats.audio import staged as staged_module
 from muteinous.plugins.video_games.formats.audio.base import AudioFormat
 from muteinous.plugins.video_games.formats.audio.fsb import fmod_format
+from muteinous.plugins.video_games.formats.audio.wav import WAV_FORMAT
 from muteinous.plugins.video_games.scanning import job as job_module
 from muteinous.plugins.video_games.scanning import speech as speech_module
 from muteinous.plugins.video_games.scanning.job import submit_scan
@@ -28,6 +32,7 @@ from tests.support.job_queue import eventually
 from tests.support.scanning import (
     make_queue,
     originals,
+    write_wav,
 )
 from tests.support.speech import (
     FakeAligner,
@@ -161,6 +166,77 @@ def test_staged_scan_speech_reuse_failures_and_cleanup(tmp_path: Path) -> None:
             item.kind == SpeechAssessmentKind.SPEECH_RECOGNIZED
             for item in many_assessments.values()
         )
+
+
+def test_loose_bank_space_shortfall_is_item_local(
+    tmp_path: Path, monkeypatch: Any
+) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    (root / "voice.bank").write_bytes(
+        fmod_container([fsb5(marker(["01000200"]), count=1)])
+    )
+    write_wav(root / "voice.wav")
+    usage = SimpleNamespace(total=10**9, used=10**9 - 1, free=1)
+    monkeypatch.setattr(
+        "muteinous.infrastructure.storage.space.shutil.disk_usage",
+        lambda _path: usage,
+    )
+    formats = (*_formats(), WAV_FORMAT)
+    with make_queue() as queue:
+        job = _submit(
+            queue,
+            root,
+            ProvisionalNamespace("video-games", "known-originals"),
+            formats,
+        )
+        assert queue.drain(10)
+        snapshot = queue.snapshot(job)
+    scan = snapshot.result
+    assert isinstance(scan, ScanResult)
+    assert "wav:voice.wav" in {segment.id for segment in scan.segments}
+    failure = next(
+        failure
+        for asset, failure in scan.failures.items()
+        if str(asset).startswith("voice.bank")
+    )
+    assert failure.kind is ScanFailureKind.INACCESSIBLE
+    assert "Not enough temporary disk space" in failure.detail
+
+
+def test_decoder_failure_with_exhausted_space_fails_scan(
+    tmp_path: Path, monkeypatch: Any
+) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    (root / "voice.bank").write_bytes(
+        fmod_container([fsb5(marker(["01000200"]), count=1)])
+    )
+    usage = SimpleNamespace(total=10**9, used=0, free=10**9)
+    monkeypatch.setattr(
+        "muteinous.infrastructure.storage.space.shutil.disk_usage",
+        lambda _path: usage,
+    )
+
+    class Decoder:
+        def subsong_count(self, *_args: object, **_kwargs: object) -> int:
+            usage.free = 0
+            raise ToolFailure("synthetic decoder failure")
+
+    monkeypatch.setattr(staged_module, "decoder_instance", lambda _factory: Decoder())
+    with make_queue() as queue:
+        job = _submit(
+            queue,
+            root,
+            ProvisionalNamespace("video-games", "known-originals"),
+            _formats(),
+        )
+        assert queue.drain(10)
+        snapshot = queue.snapshot(job)
+    assert snapshot.state is JobState.FAILED
+    assert snapshot.result is None
+    assert snapshot.detail is not None
+    assert "Storage ran out of space" in snapshot.detail
 
 
 def test_staged_bank_sound_range_change_after_proof_is_stale(

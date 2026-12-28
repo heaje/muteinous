@@ -14,6 +14,31 @@ This describes the internal implementation of [Issue #22](https://github.com/hea
 
 For restart integration, `current_identity(result)` reads the manifest-bound metadata identity as a hint, not a validity verdict. The caller checks the expected original context and configuration and then uses the unchanged `open_current` full integrity and domain validation. Never expose the hint as validated result data.
 
+## Temporary space for scan and speech (#282)
+
+Scan and speech use the shared temporary-space policy for known large writes. A
+known per-item shortfall is reported and skipped while other items continue;
+write-time exhaustion fails the job without publishing a result. Whenever
+something needs temporary space, speech reports the known minimum (if nonzero)
+and a worker-based estimate (floored at that minimum),
+and warns with free space when the estimate exceeds reported capacity; this
+up-front check is advisory and never refuses the job. The minimum is the largest
+single decoder-PCM or loose-file copy size known for clips that will be read;
+container copy sizes remain unknown, though decoder-backed PCM sizes from those
+clips are included. Scan reports a known minimum copy size as a floor, not a
+total-use estimate, and proceeds when the minimum is unknown. ZIP/VPK scan
+minima inspect only entries larger than 8 MiB. No space is reserved, and
+concurrent speech workers can both pass a check before one still runs out of
+space. Decoder output size is unknown before decoding during a scan. After
+decoder failure, less than 1 MiB free is treated as a full disk; this heuristic
+has not been verified with a real vgmstream binary. If free space cannot be
+measured, up-front reports continue without a warning and a check before a write
+fails the job. Both speech figures come from the saved scan and assume the
+originals are unchanged and readable and the decoder is available. An item
+found otherwise when the job reaches it is not decoded, so the run can then need
+less than the reported minimum. Proving each container current up front would
+mean reading it in full. Messages contain no paths.
+
 ## Publication and recovery
 
 The directory layout separates `staging/<unique-id>/payload`, `bundles/<unique-id>`, `current/<logical-result>.json`, and `stage-leases`. An ownership marker binds the stage, job, process and session to a matching unique lease file. The stage lease remains held for the entire context and is automatically released by the OS if its process exits. A successfully published or failed stage leaves its staging directory (owner marker and any unpublished payload) and lease until a later `cleanup_abandoned()`. After safely deleting a stage tree, cleanup best-effort unlinks its matching lease, after closing the held lease handle; failures to unlink are ignored. Cleanup never sweeps leases without a matching staging directory, avoiding a race with stage creation. Cleanup acquires the exact lease before deleting a tree; PID age/reuse is not evidence. A missing, mismatched or locked lease, malformed marker, unrelated name, unexpected staging-root entry, link, nonregular entry, inaccessible directory, or alternate data stream prevents cleanup. Cleanup reports such a stage as retained rather than deleting a tree whose ownership or inventory is ambiguous.

@@ -1,18 +1,22 @@
 from __future__ import annotations
 
+import errno
 import os
 import struct
 import tempfile
 import zipfile
+from dataclasses import replace
 from pathlib import Path
 from threading import Event, Lock
-from typing import Any, Callable, cast
+from types import SimpleNamespace
+from typing import Any, BinaryIO, Callable, cast
 
 import pytest
 
 from muteinous.core.scan import ScanFailureKind, ScanResult
 from muteinous.core.speech.analysis import SpeechAssessmentKind
 from muteinous.core.speech.results import SpeechScanResult
+from muteinous.core.temporary_space import format_bytes
 from muteinous.infrastructure.inference.pipeline import SpeechPlan
 from muteinous.infrastructure.jobs.queue import JobState
 from muteinous.infrastructure.persistence.performance_settings import (
@@ -118,6 +122,531 @@ def test_zip_scan_lists_entries_and_reuses_ids(tmp_path: Path) -> None:
         "zip:voices.zip::folder/extensionless.bin",
     }
     assert repeated.segments == first.segments
+
+
+def test_zip_entry_space_shortfall_preserves_other_sound(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    usage = type("Usage", (), {"total": 10**9, "used": 10**9 - 1, "free": 1})
+    monkeypatch.setattr(
+        "muteinous.infrastructure.storage.space.shutil.disk_usage",
+        lambda _path: usage(),
+    )
+    root = tmp_path / "install"
+    root.mkdir()
+    normal = write_wav(tmp_path / "normal.wav")
+    bank = build_bank([(17, build_wem(b"\x01\x00\x02\x00"))])
+    archive = root / "voices.zip"
+    _archive(
+        archive,
+        [
+            ("normal.wav", normal, zipfile.ZIP_STORED),
+            ("nested.bnk", bank, zipfile.ZIP_STORED),
+        ],
+    )
+    namespace = ProvisionalNamespace("video-games", "known-originals")
+    with make_queue() as queue:
+        job = submit_scan(
+            queue,
+            namespace=namespace,
+            root=root,
+            check_original=originals,
+            formats=audio_formats(stand_in_provider()),
+        )
+        assert queue.drain(5)
+        result = queue.snapshot(job).result
+    assert isinstance(result, ScanResult)
+    assert "zip:voices.zip::normal.wav" in {segment.id for segment in result.segments}
+    failure = result.failures[SourceAssetId("voices.zip::nested.bnk")]
+    assert failure.kind is ScanFailureKind.INACCESSIBLE
+    assert "Not enough temporary disk space" in failure.detail
+
+
+def test_speech_reports_container_listing_shortfall_and_estimate_warning(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    usage = SimpleNamespace(total=10**12, used=0, free=10**12)
+    monkeypatch.setattr(
+        "muteinous.infrastructure.storage.space.shutil.disk_usage",
+        lambda _path: usage,
+    )
+    root = tmp_path / "install"
+    root.mkdir()
+    normal = write_wav(tmp_path / "normal.wav")
+    bank = build_bank([(17, build_wem(b"\x01\x00\x02\x00"))])
+    _archive(
+        root / "voices.zip",
+        [
+            ("normal.wav", normal, zipfile.ZIP_STORED),
+            ("nested.bnk", bank, zipfile.ZIP_STORED),
+        ],
+    )
+    namespace = ProvisionalNamespace("video-games", "known-originals")
+    formats = audio_formats(stand_in_provider())
+    pipeline = speech_pipeline(FakeRecognizer(), FakeAligner())
+    with make_queue() as queue:
+        scan_job = submit_scan(
+            queue,
+            namespace=namespace,
+            root=root,
+            check_original=originals,
+            formats=formats,
+        )
+        assert queue.drain(5)
+        scan = queue.snapshot(scan_job).result
+        assert isinstance(scan, ScanResult)
+        usage.free = 1
+        speech_job = submit_speech_analysis(
+            queue,
+            namespace=namespace,
+            scan=scan,
+            root=root,
+            check_original=originals,
+            plan=SpeechPlan(engine="parakeet", models=(), signature=pipeline.signature),
+            performance=PerformanceSettings(RecommendedSettings(2, 2, 1)),
+            pipeline_factory=lambda _plan: pipeline,
+            formats=formats,
+        )
+        assert queue.drain(10)
+        snapshot = queue.snapshot(speech_job)
+        speech = snapshot.result
+    assert isinstance(speech, SpeechScanResult)
+    segment_id = "zip:voices.zip::nested.bnk::17"
+    assessment = speech.assessments[segment_id]
+    assert assessment.kind is SpeechAssessmentKind.FAILED
+    assert assessment.detail is not None
+    assert "Not enough temporary disk space" in assessment.detail
+    assert snapshot.progress.stage is not None
+    assert "space may run short" in snapshot.progress.stage
+
+
+def test_speech_reports_minimum_and_worker_estimate_with_space_available(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    usage = SimpleNamespace(total=10**12, used=0, free=10**12)
+    monkeypatch.setattr(
+        "muteinous.infrastructure.storage.space.shutil.disk_usage",
+        lambda _path: usage,
+    )
+    root = tmp_path / "install"
+    root.mkdir()
+    bank = build_bank([(17, build_wem(bytes(256 * 1024)))])
+    _archive(root / "voices.zip", [("nested.bnk", bank, zipfile.ZIP_STORED)])
+    namespace = ProvisionalNamespace("video-games", "known-originals")
+    formats = audio_formats(stand_in_provider())
+    pipeline = speech_pipeline(FakeRecognizer(), FakeAligner())
+    with make_queue() as queue:
+        scan_job = submit_scan(
+            queue,
+            namespace=namespace,
+            root=root,
+            check_original=originals,
+            formats=formats,
+        )
+        assert queue.drain(5)
+        scan = queue.snapshot(scan_job).result
+        assert isinstance(scan, ScanResult)
+        speech_job = submit_speech_analysis(
+            queue,
+            namespace=namespace,
+            scan=scan,
+            root=root,
+            check_original=originals,
+            plan=SpeechPlan(engine="parakeet", models=(), signature=pipeline.signature),
+            performance=PerformanceSettings(RecommendedSettings(2, 2, 1)),
+            pipeline_factory=lambda _plan: pipeline,
+            formats=formats,
+        )
+        assert queue.drain(10)
+        snapshot = queue.snapshot(speech_job)
+        speech = snapshot.result
+    assert isinstance(speech, SpeechScanResult)
+    segment_id = "zip:voices.zip::nested.bnk::17"
+    pcm = scan.audio[segment_id].pcm
+    pcm_size = pcm.frames * pcm.frame_bytes
+    assert snapshot.progress.stage is not None
+    assert f"at least {format_bytes(pcm_size)}" in snapshot.progress.stage
+    assert f"about {format_bytes(pcm_size * 2)} estimated" in snapshot.progress.stage
+
+
+def test_speech_warns_about_estimate_but_completes_when_short(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    usage = SimpleNamespace(total=10**12, used=0, free=10**12)
+    monkeypatch.setattr(
+        "muteinous.infrastructure.storage.space.shutil.disk_usage",
+        lambda _path: usage,
+    )
+    root = tmp_path / "install"
+    root.mkdir()
+    bank = build_bank([(17, build_wem(bytes(256 * 1024)))])
+    _archive(root / "voices.zip", [("nested.bnk", bank, zipfile.ZIP_STORED)])
+    namespace = ProvisionalNamespace("video-games", "known-originals")
+    formats = audio_formats(stand_in_provider())
+    pipeline = speech_pipeline(FakeRecognizer(), FakeAligner())
+    with make_queue() as queue:
+        scan_job = submit_scan(
+            queue,
+            namespace=namespace,
+            root=root,
+            check_original=originals,
+            formats=formats,
+        )
+        assert queue.drain(5)
+        scan = queue.snapshot(scan_job).result
+        assert isinstance(scan, ScanResult)
+        pcm = scan.audio["zip:voices.zip::nested.bnk::17"].pcm
+        pcm_size = pcm.frames * pcm.frame_bytes
+        usage.free = max(pcm_size + 1, pcm_size * 3 // 2)
+        speech_job = submit_speech_analysis(
+            queue,
+            namespace=namespace,
+            scan=scan,
+            root=root,
+            check_original=originals,
+            plan=SpeechPlan(engine="parakeet", models=(), signature=pipeline.signature),
+            performance=PerformanceSettings(RecommendedSettings(2, 2, 1)),
+            pipeline_factory=lambda _plan: pipeline,
+            formats=formats,
+        )
+        assert queue.drain(10)
+        snapshot = queue.snapshot(speech_job)
+    assert snapshot.state is JobState.COMPLETED
+    assert snapshot.progress.stage is not None
+    assert f"{format_bytes(usage.free)} free" in snapshot.progress.stage
+    assert "space may run short" in snapshot.progress.stage
+
+
+def test_speech_loose_wav_copy_is_in_minimum_and_floor(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    usage = SimpleNamespace(total=10**12, used=0, free=10**12)
+    monkeypatch.setattr(
+        "muteinous.infrastructure.storage.space.shutil.disk_usage",
+        lambda _path: usage,
+    )
+    root = tmp_path / "install"
+    root.mkdir()
+    data = bytes(4 * 1024 * 1024 + 4)
+    fmt = struct.pack("<HHIIHH", 1, 2, 192000, 768000, 4, 16)
+    payload = b"WAVE" + b"fmt " + struct.pack("<I", len(fmt)) + fmt
+    payload += b"data" + struct.pack("<I", len(data)) + data
+    (root / "voice.wav").write_bytes(
+        b"RIFF" + struct.pack("<I", len(payload)) + payload
+    )
+    namespace = ProvisionalNamespace("video-games", "known-originals")
+    pipeline = speech_pipeline(FakeRecognizer(), FakeAligner())
+    with make_queue() as queue:
+        scan_job = submit_scan(
+            queue,
+            namespace=namespace,
+            root=root,
+            check_original=originals,
+            formats=audio_formats(stand_in_provider()),
+        )
+        assert queue.drain(5)
+        scan = queue.snapshot(scan_job).result
+        assert isinstance(scan, ScanResult)
+        speech_job = submit_speech_analysis(
+            queue,
+            namespace=namespace,
+            scan=scan,
+            root=root,
+            check_original=originals,
+            plan=SpeechPlan(engine="parakeet", models=(), signature=pipeline.signature),
+            performance=PerformanceSettings(RecommendedSettings(2, 2, 1)),
+            pipeline_factory=lambda _plan: pipeline,
+        )
+        assert queue.drain(10)
+        snapshot = queue.snapshot(speech_job)
+    assert snapshot.progress.stage is not None
+    assert "at least 4.0 MiB" in snapshot.progress.stage
+    assert "about 4.0 MiB estimated" in snapshot.progress.stage
+
+
+def test_speech_without_temporary_space_need_shows_no_space_text(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    usage = SimpleNamespace(total=10**12, used=0, free=10**12)
+    monkeypatch.setattr(
+        "muteinous.infrastructure.storage.space.shutil.disk_usage",
+        lambda _path: usage,
+    )
+    root = tmp_path / "install"
+    root.mkdir()
+    write_wav(root / "voice.wav")
+    namespace = ProvisionalNamespace("video-games", "known-originals")
+    pipeline = speech_pipeline(FakeRecognizer(), FakeAligner())
+    with make_queue() as queue:
+        scan_job = submit_scan(
+            queue,
+            namespace=namespace,
+            root=root,
+            check_original=originals,
+            formats=audio_formats(stand_in_provider()),
+        )
+        assert queue.drain(5)
+        scan = queue.snapshot(scan_job).result
+        assert isinstance(scan, ScanResult)
+        speech_job = submit_speech_analysis(
+            queue,
+            namespace=namespace,
+            scan=scan,
+            root=root,
+            check_original=originals,
+            plan=SpeechPlan(engine="parakeet", models=(), signature=pipeline.signature),
+            performance=PerformanceSettings(RecommendedSettings(2, 2, 1)),
+            pipeline_factory=lambda _plan: pipeline,
+        )
+        assert queue.drain(10)
+        snapshot = queue.snapshot(speech_job)
+    assert snapshot.progress.stage is not None
+    assert "Temporary disk space" not in snapshot.progress.stage
+
+
+def test_overlong_loose_wav_has_no_space_text_and_is_not_assessed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        "muteinous.plugins.video_games.scanning.speech.MAXIMUM_CLIP_SECONDS",
+        0.01,
+    )
+    root = tmp_path / "install"
+    root.mkdir()
+    write_wav(root / "voice.wav", data=bytes(4 * 1024 * 1024 + 4))
+    namespace = ProvisionalNamespace("video-games", "known-originals")
+    pipeline = speech_pipeline(FakeRecognizer(), FakeAligner())
+    with make_queue() as queue:
+        scan_job = submit_scan(
+            queue,
+            namespace=namespace,
+            root=root,
+            check_original=originals,
+            formats=audio_formats(stand_in_provider()),
+        )
+        assert queue.drain(5)
+        scan = queue.snapshot(scan_job).result
+        assert isinstance(scan, ScanResult)
+        speech_job = submit_speech_analysis(
+            queue,
+            namespace=namespace,
+            scan=scan,
+            root=root,
+            check_original=originals,
+            plan=SpeechPlan(engine="parakeet", models=(), signature=pipeline.signature),
+            performance=PerformanceSettings(RecommendedSettings(2, 2, 1)),
+            pipeline_factory=lambda _plan: pipeline,
+        )
+        assert queue.drain(10)
+        snapshot = queue.snapshot(speech_job)
+        speech = snapshot.result
+    assert isinstance(speech, SpeechScanResult)
+    assessment = speech.assessments["wav:voice.wav"]
+    assert assessment.kind is SpeechAssessmentKind.NOT_ASSESSED
+    assert snapshot.progress.stage is not None
+    assert "Temporary disk space" not in snapshot.progress.stage
+
+
+def test_scan_disk_full_during_archive_copy_fails_without_result(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    bank = build_bank([(17, build_wem(b"\x01\x00\x02\x00"))])
+    _archive(root / "voices.zip", [("nested.bnk", bank, zipfile.ZIP_STORED)])
+
+    def disk_full(*_args: object, **_kwargs: object) -> None:
+        raise OSError(errno.ENOSPC, "simulated full disk")
+
+    monkeypatch.setattr(archives_module, "copy_blocks", disk_full)
+    with make_queue() as queue:
+        job = submit_scan(
+            queue,
+            namespace=ProvisionalNamespace("video-games", "known-originals"),
+            root=root,
+            check_original=originals,
+            formats=audio_formats(stand_in_provider()),
+        )
+        assert queue.drain(5)
+        snapshot = queue.snapshot(job)
+    assert snapshot.state is JobState.FAILED
+    assert snapshot.result is None
+    assert snapshot.detail is not None
+    assert "Storage ran out of space" in snapshot.detail
+
+
+def test_speech_disk_full_during_archive_copy_fails_without_result(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    bank = build_bank([(17, build_wem(b"\x01\x00\x02\x00"))])
+    _archive(root / "voices.zip", [("nested.bnk", bank, zipfile.ZIP_STORED)])
+    namespace = ProvisionalNamespace("video-games", "known-originals")
+    formats = audio_formats(stand_in_provider())
+    pipeline = speech_pipeline(FakeRecognizer(), FakeAligner())
+    with make_queue() as queue:
+        scan_job = submit_scan(
+            queue,
+            namespace=namespace,
+            root=root,
+            check_original=originals,
+            formats=formats,
+        )
+        assert queue.drain(5)
+        scan = queue.snapshot(scan_job).result
+        assert isinstance(scan, ScanResult)
+
+        def disk_full(*_args: object, **_kwargs: object) -> None:
+            raise OSError(errno.ENOSPC, "simulated full disk")
+
+        monkeypatch.setattr(archives_module, "copy_blocks", disk_full)
+        speech_job = submit_speech_analysis(
+            queue,
+            namespace=namespace,
+            scan=scan,
+            root=root,
+            check_original=originals,
+            plan=SpeechPlan(engine="parakeet", models=(), signature=pipeline.signature),
+            performance=PerformanceSettings(RecommendedSettings(2, 2, 1)),
+            pipeline_factory=lambda _plan: pipeline,
+            formats=formats,
+        )
+        assert queue.drain(10)
+        snapshot = queue.snapshot(speech_job)
+    assert snapshot.state is JobState.FAILED
+    assert snapshot.result is None
+    assert snapshot.detail is not None
+    assert "Storage ran out of space" in snapshot.detail
+
+
+def test_scan_minimum_is_visible_before_zip_reader_opens(tmp_path: Path) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    wem = build_wem(bytes(8 * 1024 * 1024 + 1))
+    _archive(root / "voices.zip", [("nested.wem", wem, zipfile.ZIP_STORED)])
+    namespace = ProvisionalNamespace("video-games", "known-originals")
+    observed: list[str | None] = []
+    with make_queue() as queue:
+        job_id = ""
+
+        def on_read(_format: str, _asset: SourceAssetId) -> None:
+            observed.append(queue.snapshot(job_id).progress.stage)
+
+        job_id = submit_scan(
+            queue,
+            namespace=namespace,
+            root=root,
+            check_original=originals,
+            formats=audio_formats(stand_in_provider()),
+            on_read=on_read,
+        )
+        assert queue.drain(5)
+        snapshot = queue.snapshot(job_id)
+    assert snapshot.state is JobState.COMPLETED
+    assert observed
+    assert all(stage is not None and "needs at least" in stage for stage in observed)
+
+
+def test_scan_without_known_minimum_keeps_plain_progress_stage(tmp_path: Path) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    _archive(
+        root / "small.zip",
+        [("voice.wem", build_wem(), zipfile.ZIP_STORED)],
+    )
+    observed: list[str | None] = []
+    with make_queue() as queue:
+        job_id = ""
+
+        def on_read(_format: str, _asset: SourceAssetId) -> None:
+            observed.append(queue.snapshot(job_id).progress.stage)
+
+        job_id = submit_scan(
+            queue,
+            namespace=ProvisionalNamespace("video-games", "known-originals"),
+            root=root,
+            check_original=originals,
+            formats=audio_formats(stand_in_provider()),
+            on_read=on_read,
+        )
+        assert queue.drain(5)
+        snapshot = queue.snapshot(job_id)
+    assert snapshot.state is JobState.COMPLETED
+    assert observed == ["Scanning candidates"]
+
+
+def test_scan_minimum_progress_uses_stage_count_only(tmp_path: Path) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    (root / "a.wem").write_bytes(build_wem())
+    (root / "b.wem").write_bytes(build_wem())
+    formats = list(audio_formats(stand_in_provider()))
+    wem_index = next(index for index, fmt in enumerate(formats) if fmt.id == "wem")
+    original_minimum = formats[wem_index].minimum_temporary
+    assert original_minimum is not None
+    call_original_minimum = cast(Callable[..., int], original_minimum)
+    second_candidate = Event()
+    continue_pass = Event()
+    calls = 0
+
+    def minimum_temporary(stream: BinaryIO, size: int, **kwargs: object) -> int:
+        nonlocal calls
+        calls += 1
+        requirement = call_original_minimum(stream, size, **kwargs)
+        if calls == 2:
+            second_candidate.set()
+            assert continue_pass.wait(5)
+        return requirement
+
+    formats[wem_index] = replace(
+        formats[wem_index], minimum_temporary=minimum_temporary
+    )
+    with make_queue() as queue:
+        job = submit_scan(
+            queue,
+            namespace=ProvisionalNamespace("video-games", "known-originals"),
+            root=root,
+            check_original=originals,
+            formats=formats,
+        )
+        assert second_candidate.wait(5)
+        progress = queue.snapshot(job).progress
+        continue_pass.set()
+        assert queue.drain(10)
+    assert progress.stage == "Checking temporary disk space"
+    assert progress.stage_count is not None
+    assert progress.stage_count.completed == 1
+    assert progress.overall_count is None
+
+
+def test_scan_above_free_minimum_is_advisory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    write_wav(root / "voice.wav", data=bytes(4 * 1024 * 1024 + 1))
+    usage = SimpleNamespace(total=10**9, used=10**9 - 1, free=1)
+    monkeypatch.setattr(
+        "muteinous.infrastructure.storage.space.shutil.disk_usage",
+        lambda _path: usage,
+    )
+    with make_queue() as queue:
+        job = submit_scan(
+            queue,
+            namespace=ProvisionalNamespace("video-games", "known-originals"),
+            root=root,
+            check_original=originals,
+            formats=audio_formats(stand_in_provider()),
+        )
+        assert queue.drain(10)
+        snapshot = queue.snapshot(job)
+    assert snapshot.state is JobState.COMPLETED
+    assert isinstance(snapshot.result, ScanResult)
+    assert any(
+        "Not enough temporary disk space" in failure.detail
+        for failure in snapshot.result.failures.values()
+    )
 
 
 @pytest.mark.parametrize("method", [zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED])
@@ -1218,7 +1747,7 @@ def test_one_zipfile_per_scan_and_speech_archive_run(
         assert queue.drain(10)
         scan = queue.snapshot(scan_job).result
         assert isinstance(scan, ScanResult)
-        assert calls == 1
+        assert calls == 2
         calls = 0
         speech_job = submit_speech_analysis(
             queue,

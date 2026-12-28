@@ -9,6 +9,7 @@ from typing import BinaryIO
 from muteinous.infrastructure.tools.vgmstream import VgmstreamDecoder
 from muteinous.plugins.video_games.formats.audio.base import (
     AudioFormat,
+    OpenVolume,
     Sound,
     SoundListing,
     SoundProblem,
@@ -18,6 +19,7 @@ from muteinous.plugins.video_games.formats.audio.staged import (
     MAX_BANK_BYTES,
     MAX_BANK_SOUNDS,
     bank_stage,
+    decoder_instance,
     refuse_whole_bank_reader,
 )
 from muteinous.plugins.video_games.formats.errors import (
@@ -28,6 +30,33 @@ from muteinous.plugins.video_games.formats.errors import (
 
 _MAX_BANKS = 100_000
 _MAX_CHUNKS = 100_000
+
+
+def _minimum_bank(
+    listing_function: Callable[..., SoundListing],
+    decoder: Callable[[], VgmstreamDecoder] | None,
+    stream: BinaryIO,
+    size: int,
+    *,
+    cancelled: Callable[[], bool] | None = None,
+    volumes: OpenVolume | None = None,
+) -> int:
+    decoder_instance(decoder)
+    listing = listing_function(stream, size, cancelled=cancelled)
+    try:
+        return max(
+            (
+                sound.size
+                for sound in listing.sounds
+                if sound.size <= MAX_BANK_BYTES
+                and 0 <= sound.offset <= size
+                and sound.size <= size - sound.offset
+            ),
+            default=0,
+        )
+    finally:
+        if listing.release is not None:
+            listing.release()
 
 
 def _check(cancelled: Callable[[], bool] | None) -> None:
@@ -254,6 +283,13 @@ def fsb_format(
         "vgmstream-r2168",
         _fsb_listing,
         stage=stage_bank,
+        minimum_temporary=lambda stream, size, **kwargs: _minimum_bank(
+            _fsb_listing,
+            decoder,
+            stream,
+            size,
+            cancelled=kwargs.get("cancelled"),
+        ),
     )
 
 
@@ -270,4 +306,11 @@ def fmod_format(
         "vgmstream-r2168",
         _fmod_listing,
         stage=stage_bank,
+        minimum_temporary=lambda stream, size, **kwargs: _minimum_bank(
+            _fmod_listing,
+            decoder,
+            stream,
+            size,
+            cancelled=kwargs.get("cancelled"),
+        ),
     )

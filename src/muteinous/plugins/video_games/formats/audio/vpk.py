@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import zlib
 from collections.abc import Callable, Iterator, Sequence
-from contextlib import closing, contextmanager
+from contextlib import closing, contextmanager, nullcontext
 from dataclasses import dataclass, field
+from io import BytesIO
 from pathlib import PurePosixPath
 from typing import BinaryIO, cast
 
+from muteinous.core.temporary_space import require_temporary_space, temporary_writes
 from muteinous.infrastructure.sources.fingerprints import UnstableSourceError
 from muteinous.plugins.video_games.formats.audio.archive_claims import (
     claim,
@@ -16,6 +18,7 @@ from muteinous.plugins.video_games.formats.audio.archive_claims import (
     suffix,
 )
 from muteinous.plugins.video_games.formats.audio.base import (
+    ARCHIVE_MINIMUM_ENTRY_BYTES,
     MAX_ARCHIVE_AUDIO_BYTES,
     MAX_SOUND_BYTES,
     AudioFormat,
@@ -114,14 +117,16 @@ class _ListedVPKEntryCopy:
         *,
         cancelled: Callable[[], bool] | None = None,
     ) -> None:
-        _copy_crc_checked(
-            self.entry,
-            _extent_blocks(
-                self.extents, source, self.source_size, self.volume, cancelled
-            ),
-            write,
-            cancelled,
-        )
+        require_temporary_space(sum(extent.size for extent in self.extents))
+        with temporary_writes():
+            _copy_crc_checked(
+                self.entry,
+                _extent_blocks(
+                    self.extents, source, self.source_size, self.volume, cancelled
+                ),
+                write,
+                cancelled,
+            )
 
 
 @dataclass(frozen=True, slots=True)
@@ -418,6 +423,79 @@ def vpk_format(inner: Sequence[AudioFormat]) -> AudioFormat:
         problems.extend(conflicts)
         return SoundListing(tuple(sounds), tuple(problems))
 
+    def minimum_temporary(
+        stream: BinaryIO,
+        size: int,
+        *,
+        cancelled: Callable[[], bool] | None = None,
+        volumes: OpenVolume | None = None,
+    ) -> int:
+        directory = read_directory(stream, size, cancelled=cancelled)
+        if (
+            sum(len(entry.preload) + entry.data_size for entry in directory.entries)
+            > MAX_ARCHIVE_AUDIO_BYTES
+        ):
+            return 0
+        grouped: dict[int | None, list[VPKEntry]] = {}
+        for entry in directory.entries:
+            volume_id = (
+                entry.archive_index
+                if entry.archive_index != EMBEDDED_ARCHIVE_INDEX
+                else None
+            )
+            grouped.setdefault(volume_id, []).append(entry)
+        best = 0
+        for volume_id, entries in grouped.items():
+            entries.sort(
+                key=lambda entry: len(entry.preload) + entry.data_size,
+                reverse=True,
+            )
+            threshold = max(best, ARCHIVE_MINIMUM_ENTRY_BYTES)
+            if len(entries[0].preload) + entries[0].data_size <= threshold:
+                continue
+            try:
+                volume_context = (
+                    volumes(volume_id)
+                    if volume_id is not None and volumes is not None
+                    else nullcontext(None)
+                )
+                with volume_context as opened:
+                    for entry in entries:
+                        entry_size = len(entry.preload) + entry.data_size
+                        if entry_size <= max(best, ARCHIVE_MINIMUM_ENTRY_BYTES):
+                            break
+                        if cancelled is not None and cancelled():
+                            raise ReadCancelled("VPK read cancelled")
+                        try:
+                            extents = _entry_extents(directory, entry, size)
+                        except MalformedFormat:
+                            continue
+                        head, error_value = read_head(
+                            stream, size, extents, cancelled, opened
+                        )
+                        if error_value is not None or nested_archive(entry.name, head):
+                            continue
+                        fmt = claim(formats, entry.name, head)
+                        if fmt is None:
+                            continue
+                        if fmt.sounds is not None:
+                            limit = (
+                                MAX_BANK_BYTES
+                                if fmt.max_entry_bytes is None
+                                else fmt.max_entry_bytes
+                            )
+                            required = entry_size if entry_size <= limit else 0
+                        elif fmt.minimum_temporary is not None:
+                            required = fmt.minimum_temporary(
+                                BytesIO(), entry_size, cancelled=cancelled
+                            )
+                        else:
+                            required = 0
+                        best = max(best, required)
+            except OSError, MalformedFormat:
+                continue
+        return best
+
     @contextmanager
     def open_sound(
         source: BinaryIO,
@@ -478,7 +556,9 @@ def vpk_format(inner: Sequence[AudioFormat]) -> AudioFormat:
                 remaining -= len(block)
                 yield block
 
-        _copy_crc_checked(entry_sound.entry, blocks(), write, cancelled)
+        require_temporary_space(entry_sound.size)
+        with temporary_writes():
+            _copy_crc_checked(entry_sound.entry, blocks(), write, cancelled)
 
     return AudioFormat(
         "vpk",
@@ -489,6 +569,7 @@ def vpk_format(inner: Sequence[AudioFormat]) -> AudioFormat:
         sounds=listing,
         open_sound=open_sound,
         copy_entry=copy_entry,
+        minimum_temporary=minimum_temporary,
         volume_name=_volume_name,
         volume_owner=_volume_owner,
     )

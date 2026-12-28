@@ -10,6 +10,7 @@ from typing import BinaryIO
 from muteinous.infrastructure.tools.vgmstream import VgmstreamDecoder
 from muteinous.plugins.video_games.formats.audio.base import (
     AudioFormat,
+    OpenVolume,
     Sound,
     SoundListing,
     StageBank,
@@ -18,6 +19,7 @@ from muteinous.plugins.video_games.formats.audio.reading import read_within
 from muteinous.plugins.video_games.formats.audio.staged import (
     MAX_BANK_BYTES,
     StagedVgmstreamBank,
+    decoder_instance,
     refuse_whole_bank_reader,
 )
 from muteinous.plugins.video_games.formats.errors import (
@@ -169,6 +171,19 @@ def _check_unencrypted(
 def sead_format(
     decoder: Callable[[], VgmstreamDecoder] | None = None,
 ) -> AudioFormat:
+    def minimum_temporary(
+        stream: BinaryIO,
+        size: int,
+        *,
+        cancelled: Callable[[], bool] | None = None,
+        volumes: OpenVolume | None = None,
+    ) -> int:
+        if size > MAX_BANK_BYTES:
+            return 0
+        _listing(stream, size, cancelled=cancelled)
+        decoder_instance(decoder)
+        return size
+
     def stage(
         stream: BinaryIO,
         size: int,
@@ -197,4 +212,5 @@ def sead_format(
         "vgmstream-r2168",
         _listing,
         stage=stage_bank,
+        minimum_temporary=minimum_temporary,
     )

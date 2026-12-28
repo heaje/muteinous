@@ -6,8 +6,23 @@ import tempfile
 from collections.abc import Callable, Iterator
 
 from muteinous.core.audio.pcm import BLOCK_FRAMES, PCMFormat, checked_blocks
+from muteinous.core.temporary_space import require_temporary_space, temporary_writes
 from muteinous.infrastructure.tools.vgmstream import DecodedWave
 from muteinous.plugins.video_games.formats.errors import MalformedFormat, ReadCancelled
+
+_VGMSTREAM_NATIVE_PREFIXES = (
+    "wwise-",
+    "fsb-",
+    "fmod-",
+    "unity-",
+    "isb-",
+    "sead-",
+)
+
+
+def is_vgmstream_native_encoding(encoding: str) -> bool:
+    """Recognize encodings assigned by the vgmstream-backed audio readers."""
+    return encoding.startswith(_VGMSTREAM_NATIVE_PREFIXES)
 
 
 class DecodedPCMReader:
@@ -23,22 +38,27 @@ class DecodedPCMReader:
         self._loop = decoded.loop
         self._encoding = native_encoding
         self._cancelled = cancelled
-        self._pcm = tempfile.TemporaryFile()
+        size = self._info.frames * self._info.frame_bytes
+        require_temporary_space(size)
+        with temporary_writes():
+            self._pcm = tempfile.TemporaryFile()
         try:
-            with decoded.path.open("rb") as source:
-                source.seek(decoded.data_offset)
-                remaining = self._info.frames * self._info.frame_bytes
-                while remaining:
-                    if cancelled is not None and cancelled():
-                        raise ReadCancelled("decoded PCM read cancelled")
-                    block = source.read(min(64 * 1024, remaining))
-                    if not block:
-                        raise MalformedFormat("truncated decoded PCM")
-                    self._pcm.write(block)
-                    remaining -= len(block)
-            self._pcm.seek(0)
+            with temporary_writes():
+                with decoded.path.open("rb") as source:
+                    source.seek(decoded.data_offset)
+                    remaining = size
+                    while remaining:
+                        if cancelled is not None and cancelled():
+                            raise ReadCancelled("decoded PCM read cancelled")
+                        block = source.read(min(64 * 1024, remaining))
+                        if not block:
+                            raise MalformedFormat("truncated decoded PCM")
+                        self._pcm.write(block)
+                        remaining -= len(block)
+                self._pcm.seek(0)
         except BaseException:
-            self._pcm.close()
+            with temporary_writes():
+                self._pcm.close()
             raise
 
     @property
@@ -69,4 +89,5 @@ class DecodedPCMReader:
         return checked_blocks(self._info, read_blocks())
 
     def close(self) -> None:
-        self._pcm.close()
+        with temporary_writes():
+            self._pcm.close()
