@@ -31,6 +31,8 @@ from muteinous.core.filtering.language import (
     assess_language,
 )
 from muteinous.core.filtering.matching import Matcher
+from muteinous.core.filtering.overrides import apply_overrides, contextual_override
+from muteinous.core.filtering.results import evaluate_filtering
 from muteinous.core.filtering.settings import ContentSettings, GlobalSettings
 from muteinous.core.filtering.text_edits import (
     TextEditPlan,
@@ -268,6 +270,56 @@ def test_model_and_effective_views_count_model_censor_or_unresolved_kept() -> No
     assert report.classification.text.unresolved == 2
     assert report.user_exclusion.audio_kept == 2
     assert report.user_exclusion.text_kept == 3
+
+
+def test_saved_keep_over_unresolved_model_counts_as_audio_kept() -> None:
+    scan, config, language, speech, results, _, _ = _audio_fixture()
+    matcher = Matcher(load_word_catalog(), config)
+    segment = speech_segment(matcher, results["ready"])
+    sources = {
+        "ready": {
+            asset: scan.fingerprints[asset] for asset in scan.dependencies["ready"]
+        }
+    }
+    initial = evaluate_filtering(
+        FakeJudgeProvider(FakeJudge(0.9)),
+        config,
+        scan.content_id,
+        (segment,),
+        sources,
+    )
+    keep = contextual_override(
+        initial.result, initial.result.occurrences[0], censor=False
+    )
+    evaluation = evaluate_filtering(
+        FakeJudgeProvider(_FailingJudge()),
+        config,
+        scan.content_id,
+        (segment,),
+        sources,
+    )
+    application = apply_overrides(evaluation, (keep,))
+    plan = plan_audio_edits(
+        results["ready"],
+        application.classified,
+        config=config,
+        pcm=scan.audio["ready"].pcm,
+        language=language.outcome("ready"),
+    )
+    report = filtering_coverage(
+        scan,
+        config=config,
+        language=language,
+        speech=speech,
+        model=evaluation.classification.occurrences,
+        effective=application.classified,
+        audio_plans=(plan,),
+    )
+    assert report.classification is not None
+    assert report.classification.audio.unresolved == 1
+    assert report.user_exclusion.audio_kept == 1
+    assert report.user_exclusion.text_kept == 0
+    assert report.required_edits.audio.plans[AudioPlanStatus.NO_EDIT] == 1
 
 
 def test_language_coverage_preserves_all_verdict_classes() -> None:
