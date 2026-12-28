@@ -9,7 +9,7 @@ The report contains six independent dimensions:
 - **Language:** returns the supplied `LanguageCoverage`, whose denominator is the segments in the scan.
 - **Classification:** absent until classification ran; otherwise counts matched, unconditional, decided, low-confidence decisions, and unresolved occurrences separately for audio and text. These counts cover only searched text: for audio, segments currently assessed as speech-recognized or no-speech-recognized. Zero matches says nothing about other segments.
 - **Required edits:** audio plans use scanned audio segments as denominator, with status, unplanned-segment and blocked-target counts. Text uses supplied source-text segments as denominator; these counts are unknown without `source_texts`. Language-excluded text targets are counted.
-- **User exclusion:** reports each modality's effective enabled setting and kept occurrences separately. A kept occurrence is one the model decided to censor, but the effective view keeps.
+- **User exclusion:** reports each modality's effective enabled setting and kept occurrences separately. A kept occurrence is one the effective view keeps although the model decided to censor it or left it unresolved.
 
 There is deliberately no aggregate total, percentage, readiness, clean, or completion claim. The number of uninspected occurrences is unknown; native-text population is unknown without `source_texts`; the audio planner does not report language-excluded targets; and unmatched words leave no occurrence evidence, so word-selection exclusions are not counted. Nothing in the application calls this service (#101/#102/#250). Tests use synthetic data only.
 

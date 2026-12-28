@@ -281,8 +281,13 @@ def filtering_coverage(
             and effective_item.occurrence.modality == name
             and isinstance(effective_item.outcome, ModelDecision)
             and not effective_item.outcome.censor
-            and isinstance(model_item.outcome, ModelDecision)
-            and model_item.outcome.censor
+            and (
+                isinstance(model_item.outcome, Unresolved)
+                or (
+                    isinstance(model_item.outcome, ModelDecision)
+                    and model_item.outcome.censor
+                )
+            )
             for model_item, effective_item in zip(
                 model_items or (), effective_items or (), strict=True
             )

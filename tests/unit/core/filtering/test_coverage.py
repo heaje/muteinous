@@ -158,7 +158,7 @@ def test_independent_modality_settings_are_reported(
     )
 
 
-def test_model_and_effective_views_count_only_model_censor_kept() -> None:
+def test_model_and_effective_views_count_model_censor_or_unresolved_kept() -> None:
     scan = _scan(("one",), audio_ids=("one",), segment_hints={"one": "en"})
     catalog = load_word_catalog()
     config = resolve(catalog.as_catalog(), GlobalSettings())
@@ -166,10 +166,10 @@ def test_model_and_effective_views_count_only_model_censor_kept() -> None:
     key = SegmentKey("content", "one")
     speech_result = SpeechAnalysisResult(
         key,
-        "damn damn damn damn damn",
+        "damn damn damn damn damn damn",
         tuple(
             WordTiming("damn", start, start + 0.1)
-            for start in (0.2, 0.7, 1.2, 1.7, 2.2)
+            for start in (0.2, 0.7, 1.2, 1.7, 2.2, 2.7)
         ),
         3.0,
     )
@@ -180,7 +180,7 @@ def test_model_and_effective_views_count_only_model_censor_kept() -> None:
     ).occurrences
     text_occurrences = classify_occurrences(
         provider,
-        (native_text_segment(matcher, key, "damn damn damn damn damn"),),
+        (native_text_segment(matcher, key, "damn damn damn damn damn damn"),),
     ).occurrences
     audio_model_outcomes: list[ModelDecision | Unresolved] = [
         ModelDecision(True, 0.6, True),
@@ -188,12 +188,14 @@ def test_model_and_effective_views_count_only_model_censor_kept() -> None:
         ModelDecision(True, 0.9, False),
         ModelDecision(False, 0.9, False),
         Unresolved("inference failed"),
+        Unresolved("inference failed"),
     ]
     text_model_outcomes: list[ModelDecision | Unresolved] = [
         ModelDecision(True, 0.6, True),
         ModelDecision(True, 0.9, False),
         ModelDecision(True, 0.9, False),
         ModelDecision(False, 0.9, False),
+        Unresolved("inference failed"),
         Unresolved("inference failed"),
     ]
     audio_model = [
@@ -211,6 +213,7 @@ def test_model_and_effective_views_count_only_model_censor_kept() -> None:
         ModelDecision(True, 1.0, False),
         ModelDecision(True, 1.0, False),
         Unresolved("inference failed"),
+        ModelDecision(False, 1.0, False),
     ]
     text_effective_outcomes: list[ModelDecision | Unresolved] = [
         ModelDecision(False, 1.0, False),
@@ -218,6 +221,7 @@ def test_model_and_effective_views_count_only_model_censor_kept() -> None:
         ModelDecision(True, 1.0, False),
         ModelDecision(True, 1.0, False),
         Unresolved("inference failed"),
+        ModelDecision(False, 1.0, False),
     ]
     effective = tuple(
         [
@@ -255,15 +259,15 @@ def test_model_and_effective_views_count_only_model_censor_kept() -> None:
         effective=effective,
     )
     assert report.classification is not None
-    assert report.classification.audio.matched == 5
+    assert report.classification.audio.matched == 6
     assert report.classification.audio.decided == 4
     assert report.classification.audio.low_confidence == 1
-    assert report.classification.audio.unresolved == 1
-    assert report.classification.text.matched == 5
+    assert report.classification.audio.unresolved == 2
+    assert report.classification.text.matched == 6
     assert report.classification.text.decided == 4
-    assert report.classification.text.unresolved == 1
-    assert report.user_exclusion.audio_kept == 1
-    assert report.user_exclusion.text_kept == 2
+    assert report.classification.text.unresolved == 2
+    assert report.user_exclusion.audio_kept == 2
+    assert report.user_exclusion.text_kept == 3
 
 
 def test_language_coverage_preserves_all_verdict_classes() -> None:
