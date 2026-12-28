@@ -10,7 +10,7 @@
 
 | Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
 | --- | --- | --- | --- | --- |
-| D159 | Cross-cutting; contextual overrides included (D176) | No implementation evidence | [#91](https://github.com/heaje/muteinous/issues/91), [#98](https://github.com/heaje/muteinous/issues/98) | Narrow phasing amendment; no integrated workflow verification yet. |
+| D159 | Cross-cutting; contextual overrides included (D176) | In progress | [#91](https://github.com/heaje/muteinous/issues/91), [#98](https://github.com/heaje/muteinous/issues/98) | Narrow phasing amendment; no integrated workflow verification yet. 2026-12-28 #98 implements contextual override core application and persistence ([core](../../src/muteinous/core/filtering/overrides.py), [store](../../src/muteinous/infrastructure/persistence/contextual_overrides.py), [unit tests](../../tests/unit/core/filtering/test_overrides.py), [store tests](../../tests/unit/infrastructure/test_contextual_overrides.py), [integration](../../tests/integration/test_contextual_overrides.py)). Synthetic tests only; no application caller/UI, real model or game data. The core audio planner consumes effective overrides in a synthetic contract test; broader workflow remains unverified. |
 
 ## D160
 
