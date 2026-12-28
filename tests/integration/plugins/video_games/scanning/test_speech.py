@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 
+from muteinous.core.audio.limits import LIMIT_RANGES, AudioLimits
 from muteinous.core.audio.pcm import PCMFormat
 from muteinous.core.scan import ScanResult
 from muteinous.core.speech.analysis import (
@@ -470,7 +471,7 @@ def test_unexpected_analysis_cancelled_is_a_provider_failure(
 ) -> None:
     write_ast(tmp_path / "voice.ast")
 
-    def unexpectedly_cancelled(*_args: object) -> object:
+    def unexpectedly_cancelled(*_args: object, **_kwargs: object) -> object:
         raise AnalysisCancelled("provider stopped unexpectedly")
 
     monkeypatch.setattr(
@@ -513,6 +514,7 @@ def test_workers_are_bounded_and_apply_outcomes_in_occurrence_order(
         _duration: float,
         _pipeline: SpeechPipeline,
         _cancelled: Cancelled,
+        **_kwargs: object,
     ) -> tuple[SpeechAssessment, SpeechAnalysisResult | None]:
         nonlocal active, maximum_active, invocation_count, finished_others
         with active_lock:
@@ -600,6 +602,7 @@ def test_audio_duration_limit_bounds_concurrency_and_completes_all_clips(
         duration: float,
         _pipeline: SpeechPipeline,
         _cancelled: Cancelled,
+        **_kwargs: object,
     ) -> tuple[SpeechAssessment, SpeechAnalysisResult | None]:
         nonlocal active_seconds, maximum_active_seconds, started
         with lock:
@@ -647,6 +650,7 @@ def test_audio_duration_limit_bounds_concurrency_and_completes_all_clips(
 def test_clip_longer_than_in_flight_limit_runs_alone_and_completes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setitem(LIMIT_RANGES, "max_speech_clip_seconds", (1, 7200))
     (tmp_path / "0-long.fake").write_bytes(
         b"FAKEHEAD" + bytes(16000 - len(b"FAKEHEAD"))
     )
@@ -671,6 +675,7 @@ def test_clip_longer_than_in_flight_limit_runs_alone_and_completes(
         _duration: float,
         _pipeline: SpeechPipeline,
         _cancelled: Cancelled,
+        **_kwargs: object,
     ) -> tuple[SpeechAssessment, SpeechAnalysisResult | None]:
         if key.segment_id.endswith("0-long.fake"):
             active_long.set()
@@ -688,7 +693,10 @@ def test_clip_longer_than_in_flight_limit_runs_alone_and_completes(
         controlled_analysis,
     )
     with speech_setup(
-        tmp_path, performance=performance, max_in_flight_seconds=0.25
+        tmp_path,
+        performance=performance,
+        max_in_flight_seconds=0.25,
+        limits=AudioLimits(max_speech_clip_seconds=1),
     ) as (
         queue,
         scan,
@@ -711,7 +719,7 @@ def test_clip_longer_than_in_flight_limit_runs_alone_and_completes(
 def test_over_pipeline_limit_clip_counts_as_zero_toward_duration_budget(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(speech_module, "MAXIMUM_CLIP_SECONDS", 0.5)
+    monkeypatch.setitem(LIMIT_RANGES, "max_speech_clip_seconds", (1, 7200))
     (tmp_path / "0-over-maximum.fake").write_bytes(
         b"FAKEHEAD" + bytes(48000 - len(b"FAKEHEAD"))
     )
@@ -756,6 +764,7 @@ def test_over_pipeline_limit_clip_counts_as_zero_toward_duration_budget(
         _duration: float,
         _pipeline: SpeechPipeline,
         _cancelled: Cancelled,
+        **_kwargs: object,
     ) -> tuple[SpeechAssessment, SpeechAnalysisResult | None]:
         with lock:
             short_started.append(key.segment_id)
@@ -772,6 +781,7 @@ def test_over_pipeline_limit_clip_counts_as_zero_toward_duration_budget(
         tmp_path,
         performance=performance,
         max_in_flight_seconds=1.0,
+        limits=AudioLimits(max_speech_clip_seconds=1),
     ) as (queue, scan, job, *_):
         try:
             assert short_pair_entered.wait(5)
@@ -787,7 +797,9 @@ def test_over_pipeline_limit_clip_counts_as_zero_toward_duration_budget(
 
 
 def test_eligible_long_clip_counts_as_about_one_piece_in_flight() -> None:
-    accounted = in_flight_duration_seconds(180, 60)
+    accounted = in_flight_duration_seconds(180, 60, 1800)
+    assert in_flight_duration_seconds(3600, 60, 1800) == 0
+    assert in_flight_duration_seconds(3600, 60, 7200) > 0
 
     assert accounted == pytest.approx(64)
     assert accounted < 180
@@ -892,6 +904,7 @@ def test_initial_progress_publishes_worker_resolution_before_completion(
         _duration: float,
         _pipeline: SpeechPipeline,
         _cancelled: Cancelled,
+        **_kwargs: object,
     ) -> tuple[SpeechAssessment, SpeechAnalysisResult | None]:
         entered.set()
         assert release.wait(5)
@@ -938,6 +951,7 @@ def test_cancellation_joins_all_in_flight_workers(
         _duration: float,
         _pipeline: SpeechPipeline,
         cancelled: Cancelled,
+        **_kwargs: object,
     ) -> tuple[SpeechAssessment, SpeechAnalysisResult | None]:
         nonlocal active
         with active_lock:
@@ -1000,6 +1014,7 @@ def test_worker_failure_stops_and_joins_others_and_surfaces_original(
         _duration: float,
         _pipeline: SpeechPipeline,
         cancelled: Cancelled,
+        **_kwargs: object,
     ) -> tuple[SpeechAssessment, SpeechAnalysisResult | None]:
         nonlocal active
         with active_lock:

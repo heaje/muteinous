@@ -6,7 +6,6 @@ import math
 import string
 
 from .pieces import (
-    MAXIMUM_CLIP_SECONDS,
     PIECE_SECONDS,
     QUIET_SEARCH_STEP_SECONDS,
     QUIET_WINDOW_SECONDS,
@@ -23,11 +22,10 @@ LIMITS_IDENTITY = {
     "repeat_minimum": REPEATED_PATTERN_MINIMUM,
     "repeat_pattern_max_words": REPEATED_PATTERN_MAXIMUM_WORDS,
     "piece_seconds": PIECE_SECONDS,
-    "maximum_clip_seconds": MAXIMUM_CLIP_SECONDS,
     "piece_cut": "lowest-energy-window-center",
     "quiet_window_seconds": QUIET_WINDOW_SECONDS,
     "quiet_search_step_seconds": QUIET_SEARCH_STEP_SECONDS,
-    "version": 2,
+    "version": 3,
 }
 
 

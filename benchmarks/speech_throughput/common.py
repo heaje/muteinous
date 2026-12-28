@@ -16,6 +16,7 @@ from typing import Any
 import numpy as np
 import psutil
 
+from muteinous.core.audio.limits import DEFAULT_LIMITS
 from muteinous.core.audio.resample import ANALYSIS_RATE, prepare_analysis_audio
 from muteinous.core.speech.analysis import (
     SpeechAssessment,
@@ -23,10 +24,7 @@ from muteinous.core.speech.analysis import (
     analyze_clip,
 )
 from muteinous.core.speech.limits import bound_recognition
-from muteinous.core.speech.pieces import (
-    MAXIMUM_CLIP_SECONDS,
-    piece_seconds,
-)
+from muteinous.core.speech.pieces import piece_seconds
 from muteinous.core.speech.stages import ClipAnalysisError
 from muteinous.infrastructure.inference.models import ModelStore
 from muteinous.infrastructure.inference.pipeline import (
@@ -161,7 +159,7 @@ def analyze_prepared_occurrence(
     }
     key = SegmentKey("local-corpus", item.segment_id)
     started = time.perf_counter()
-    if item.duration > MAXIMUM_CLIP_SECONDS:
+    if item.duration > DEFAULT_LIMITS.max_speech_clip_seconds:
         times["other"] = time.perf_counter() - started
         return (
             SpeechAssessment(
@@ -339,7 +337,7 @@ def analyze_occurrence(
         key: 0.0 for key in ("read_verify", "prepare", "recognize", "align", "other")
     }
     key = SegmentKey("local-corpus", item.segment_id)
-    if item.duration > MAXIMUM_CLIP_SECONDS:
+    if item.duration > DEFAULT_LIMITS.max_speech_clip_seconds:
         assessment = SpeechAssessment(
             SpeechAssessmentKind.NOT_ASSESSED,
             "Decoded duration exceeds the qualified clip limit",

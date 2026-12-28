@@ -6,6 +6,7 @@ import json
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
+from muteinous.core.audio.limits import DEFAULT_LIMITS, AudioLimits
 from muteinous.core.filtering.language import LanguagePortion
 from muteinous.core.scan import ScanResult
 from muteinous.core.speech.analysis import SpeechPipeline
@@ -138,6 +139,7 @@ class InstallationPersistence:
         performance: PerformanceSettings,
         models_available: Callable[[SpeechPlan], str | None] = lambda _plan: None,
         reuse: bool = True,
+        limits: AudioLimits = DEFAULT_LIMITS,
     ) -> str:
         expected = self.persistence.speech_selection()
         previous = (
@@ -153,6 +155,7 @@ class InstallationPersistence:
             check_original=self.check_original,
             plan=plan,
             performance=performance,
+            limits=limits,
             pipeline_factory=pipeline_factory,
             formats=self.formats,
             models_available=models_available,

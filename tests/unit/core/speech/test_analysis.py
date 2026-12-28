@@ -6,7 +6,6 @@ from muteinous.core.speech.analysis import (
     SpeechPipeline,
     analyze_clip,
 )
-from muteinous.core.speech.pieces import MAXIMUM_CLIP_SECONDS
 from muteinous.core.speech.stages import (
     AnalysisCancelled,
     Cancelled,
@@ -156,12 +155,22 @@ def test_single_piece_uses_one_call_and_preserves_decoded_duration_bound() -> No
     assessment, result = analyze_clip(
         key,
         np.ones(1, dtype=np.float32),
-        MAXIMUM_CLIP_SECONDS + 1,
+        1801,
         pipeline,
         lambda: False,
     )
     assert assessment.kind == SpeechAssessmentKind.NOT_ASSESSED
     assert result is None
+    assessment, result = analyze_clip(
+        key,
+        np.ones(1, dtype=np.float32),
+        1801,
+        pipeline,
+        lambda: False,
+        max_speech_clip_seconds=3600,
+    )
+    assert assessment.kind == SpeechAssessmentKind.SPEECH_RECOGNIZED
+    assert result is not None
 
 
 def test_a_failed_piece_fails_the_whole_clip() -> None:

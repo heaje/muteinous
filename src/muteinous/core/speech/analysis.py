@@ -3,13 +3,14 @@
 from dataclasses import dataclass
 from enum import StrEnum
 
+from muteinous.core.audio.limits import DEFAULT_LIMITS
 from muteinous.core.audio.resample import ANALYSIS_RATE, PREPARATION_IDENTITY
 from muteinous.core.filtering.language import LanguageVerdict
 from muteinous.models.segment import SegmentKey
 from muteinous.models.speech import SpeechAnalysisResult, WordTiming
 
 from .limits import LIMITS_IDENTITY, bound_recognition
-from .pieces import MAXIMUM_CLIP_SECONDS, piece_seconds, split_pieces
+from .pieces import piece_seconds, split_pieces
 from .signature import AnalysisSignature, analysis_signature
 from .stages import (
     Aligner,
@@ -96,8 +97,10 @@ def analyze_clip(
     decoded_duration: float,
     pipeline: SpeechPipeline,
     cancelled: Cancelled,
+    *,
+    max_speech_clip_seconds: int = DEFAULT_LIMITS.max_speech_clip_seconds,
 ) -> tuple[SpeechAssessment, SpeechAnalysisResult | None]:
-    if decoded_duration > MAXIMUM_CLIP_SECONDS:
+    if decoded_duration > max_speech_clip_seconds:
         return SpeechAssessment(
             SpeechAssessmentKind.NOT_ASSESSED,
             "Decoded duration exceeds the qualified clip limit",
