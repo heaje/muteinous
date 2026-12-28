@@ -14,6 +14,11 @@ it never refuses the job, reserves no space, and concurrent workers can both
 pass before one still runs out of space. A known per-item shortfall fails only
 its item; write-time exhaustion fails the job without a result. See
 [temporary-space policy](storage-foundation.md#temporary-space-for-scan-and-speech-282).
+Both speech figures come from the saved scan and assume the originals are
+unchanged and readable and the decoder is available. An item found otherwise
+when the job reaches it is not decoded, so the run can then need less than the
+reported minimum. Proving each container current up front would mean reading it
+in full.
 
 ## Engines and gate
 

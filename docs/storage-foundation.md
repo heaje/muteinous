@@ -33,7 +33,11 @@ space. Decoder output size is unknown before decoding during a scan. After
 decoder failure, less than 1 MiB free is treated as a full disk; this heuristic
 has not been verified with a real vgmstream binary. If free space cannot be
 measured, up-front reports continue without a warning and a check before a write
-fails the job. Messages contain no paths.
+fails the job. Both speech figures come from the saved scan and assume the
+originals are unchanged and readable and the decoder is available. An item
+found otherwise when the job reaches it is not decoded, so the run can then need
+less than the reported minimum. Proving each container current up front would
+mean reading it in full. Messages contain no paths.
 
 ## Publication and recovery
 
