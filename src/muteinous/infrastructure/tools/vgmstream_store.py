@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import http.client
+import logging
 import os
 import platform
 import shutil
@@ -25,6 +26,8 @@ from muteinous.infrastructure.storage._filesystem import (
 from muteinous.infrastructure.storage.space import SpaceRequirement, preflight
 
 from . import ToolCancelled, ToolUnavailable
+
+_LOG = logging.getLogger(__name__)
 
 Cancelled = Callable[[], bool]
 Progress = Callable[[int, int], None]
@@ -237,7 +240,12 @@ class VgmstreamStore:
                     return destination / self.artifact.executable
                 finally:
                     if stage.exists():
-                        shutil.rmtree(stage)
+                        try:
+                            shutil.rmtree(stage)
+                        except OSError as exc:
+                            _LOG.warning(
+                                "Could not remove staging folder %s: %s", stage, exc
+                            )
             except ToolCancelled:
                 raise
             except (

@@ -79,6 +79,9 @@ extraction, and safely extracts only the expected flat archive members:
 - `USAGE.md`
 - `vgmstream-cli.exe`
 
+If the install's staging folder cannot be removed, the install result or failure
+is kept, one warning is logged and the folder is left in place.
+
 The binary is not shipped or re-hosted. `resolve()` returns the executable path
 when it exists in the managed install; it does not re-verify the installed
 files. Muteinous does not verify the identity or version of a copy the user

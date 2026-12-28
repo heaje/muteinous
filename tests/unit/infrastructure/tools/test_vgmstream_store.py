@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import http.client
 import io
+import logging
 import zipfile
 from pathlib import Path
 from typing import BinaryIO
@@ -53,6 +54,10 @@ def _fixture(
         output.write(zipped)
 
     return VgmstreamStore(tmp_path, artifact=artifact, fetch=fetch), calls
+
+
+def _fail_rmtree(_path: Path) -> None:
+    raise OSError("removal failed")
 
 
 def test_requires_matching_approval_without_network(
@@ -183,6 +188,58 @@ def test_successful_install_resolves_executable_without_rechecking_contents(
     executable.write_bytes(b"evil")
     (executable.parent / "extra").write_bytes(b"extra")
     assert store.resolve() == executable
+
+
+def test_successful_install_keeps_result_when_stage_removal_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    store, _ = _fixture(tmp_path, monkeypatch, {"tool.exe": b"tool"})
+    monkeypatch.setattr(
+        "muteinous.infrastructure.tools.vgmstream_store.shutil.rmtree",
+        _fail_rmtree,
+    )
+
+    with caplog.at_level(logging.WARNING):
+        executable = store.download(DownloadApproval(store.request().artifact_key))
+
+    assert executable.is_file()
+    assert executable.read_bytes() == b"tool"
+    assert len(caplog.records) == 1
+    assert caplog.records[0].levelno == logging.WARNING
+    assert list(store._install_path().parent.glob(".vgmstream-stage-*"))
+
+
+@pytest.mark.parametrize("failure", ["cancelled", "unavailable"])
+def test_failed_install_keeps_original_error_when_stage_removal_fails(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    failure: str,
+) -> None:
+    store, _ = _fixture(tmp_path, monkeypatch, {"tool.exe": b"tool"})
+    error = (
+        ToolCancelled("cancelled")
+        if failure == "cancelled"
+        else ToolUnavailable("fetch failed")
+    )
+
+    def fail_fetch(*_args: object) -> None:
+        raise error
+
+    store._fetch = fail_fetch
+    monkeypatch.setattr(
+        "muteinous.infrastructure.tools.vgmstream_store.shutil.rmtree",
+        _fail_rmtree,
+    )
+
+    with caplog.at_level(logging.WARNING), pytest.raises(type(error)) as raised:
+        store.download(DownloadApproval(store.request().artifact_key))
+
+    assert raised.value is error
+    assert len(caplog.records) == 1
+    assert caplog.records[0].levelno == logging.WARNING
+    assert not store._install_path().exists()
+    assert list(store._install_path().parent.glob(".vgmstream-stage-*"))
 
 
 def test_download_and_resolve_require_installed_executable(
