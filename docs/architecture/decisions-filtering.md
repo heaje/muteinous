@@ -77,7 +77,7 @@ Reference-based navigation, not a determination of amendment scope. Read the [fu
 
 ### D178 — Detect required unaligned edits and qualify bounded recovery
 
-> **Later amendment:** [2026-12-28 #243](decisions-amendments-december.md#amendment-2026-12-28-margins-sequence-and-multiword-targets-for-the-censoring-step-243) implements core blocked reporting for unresolved or unaligned required targets; recovery and application reporting are not implemented.
+> **Later amendment:** The [2026-12-28 #243](decisions-amendments-december.md#amendment-2026-12-28-margins-sequence-and-multiword-targets-for-the-censoring-step-243) amendment decides that a phrase with a word that has no timing is reported unresolved instead of guessed.
 
 **Agreed (M3-D18).** Detect and report required unaligned edits. Investigate alternative alignment methods/configurations; integrate bounded D77–D86 recovery only if justified and qualified. Preserve valid initial timings, fill only reliable gaps, and do not require a second provider. Unresolved required edits remain blocked; no whole-segment fallback approval controls or invented times in initial release.
 
@@ -85,7 +85,7 @@ Reference-based navigation, not a determination of amendment scope. Read the [fu
 
 > **Later amendment:** [2026-12-22 neighbor-bounded tail rule (#99)](decisions-amendments-december.md#amendment-2026-12-22-neighbor-bounded-tail-rule-for-the-censoring-step-99) records a maintainer design decision for the future censoring step. It changes no default, style or qualification status; the original text below is retained. The [2026-12-22 end of censorship boundary research amendment](decisions-amendments-december.md#amendment-2026-12-22-end-of-censorship-boundary-research-124) ends the remaining #124 research and likewise changes no default, style or qualification status.
 >
-> **Later amendment:** [2026-12-28 #243](decisions-amendments-december.md#amendment-2026-12-28-margins-sequence-and-multiword-targets-for-the-censoring-step-243) approves and implements the tail-rule contract in core planning; defaults, ranges, styles and qualification status remain unchanged, and no application caller exists.
+> **Later amendment:** The [2026-12-28 #243](decisions-amendments-december.md#amendment-2026-12-28-margins-sequence-and-multiword-targets-for-the-censoring-step-243) amendment settles how the tail rule uses the user's margins and applies to multiword targets; defaults, ranges and styles are unchanged.
 
 **Agreed (M3-D19, M3-D20, M3-D21, M3-D22).** Audio styles: silence (default), beep and reversed audio. Qualify fidelity, transitions, effectiveness and supported representations independently. Do not silently substitute another style or claim reversal guarantees unintelligibility. Native text styles: asterisks (default), first-letter-visible masking and grawlix. Preserve exact unaffected text, punctuation, applicable structural markup, Unicode grapheme integrity and native-format constraints; inferred transcripts are not native text. Provisional predecessor audio defaults: 80 ms before, 80 ms after, 8 ms fade and existing raised-cosine curve (D34–D41). Qualify representative audio and establish final defaults and permissible adjustment ranges; padding does not correct fundamentally invalid alignment. Independent audio and native-text filtering settings both enabled by default, with global defaults and per-content inheritance; distinguish deliberate user exclusions from unsupported or unverified coverage.
 

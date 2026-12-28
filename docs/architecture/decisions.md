@@ -177,7 +177,7 @@ Related records: [11-25 Speech analysis results](decisions-amendments-m1-m2.md#a
 
 Coverage: [D22](decision-coverage-native-boundaries.md#d22).
 
-Related records: [11-24 replaceable lossless intermediate encoding](decisions-native-boundaries.md#amendment-2026-11-24-replaceable-lossless-intermediate-encoding) · [12-02 D177](decisions-filtering.md#d177--separate-matching-evidence-and-concrete-censorship-targets) · [12-28 #243 censoring-step margins and targets](decisions-amendments-december.md#amendment-2026-12-28-margins-sequence-and-multiword-targets-for-the-censoring-step-243).
+Related records: [11-24 replaceable lossless intermediate encoding](decisions-native-boundaries.md#amendment-2026-11-24-replaceable-lossless-intermediate-encoding) · [12-02 D177](decisions-filtering.md#d177--separate-matching-evidence-and-concrete-censorship-targets).
 
 ## [D23 — Text edit ranges use Python Unicode string indices into exact source text](decisions-native-boundaries.md#d23--text-edit-ranges-use-python-unicode-string-indices-into-exact-source-text)
 
@@ -247,13 +247,13 @@ Related records: [11-24 replaceable lossless intermediate encoding](decisions-na
 
 Coverage: [D34](decision-coverage-audio-editing.md#d34).
 
-Related records: [12-02 D179](decisions-filtering.md#d179--censorship-styles-defaults-and-independent-modalities) · [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120) · [12-22 neighbor-bounded tail rule (#99)](decisions-amendments-december.md#amendment-2026-12-22-neighbor-bounded-tail-rule-for-the-censoring-step-99) · [12-22 end of censorship boundary research (#124)](decisions-amendments-december.md#amendment-2026-12-22-end-of-censorship-boundary-research-124) · [12-28 #243 margins and targets](decisions-amendments-december.md#amendment-2026-12-28-margins-sequence-and-multiword-targets-for-the-censoring-step-243).
+Related records: [12-02 D179](decisions-filtering.md#d179--censorship-styles-defaults-and-independent-modalities) · [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120) · [12-22 neighbor-bounded tail rule (#99)](decisions-amendments-december.md#amendment-2026-12-22-neighbor-bounded-tail-rule-for-the-censoring-step-99) · [12-22 end of censorship boundary research (#124)](decisions-amendments-december.md#amendment-2026-12-22-end-of-censorship-boundary-research-124).
 
 ## [D35 — Limit audio censorship safety margins to segment boundaries](decisions-audio-editing.md#d35--limit-audio-censorship-safety-margins-to-segment-boundaries)
 
 Coverage: [D35](decision-coverage-audio-editing.md#d35).
 
-Related records: [12-02 D179](decisions-filtering.md#d179--censorship-styles-defaults-and-independent-modalities) · [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120) · [12-22 neighbor-bounded tail rule (#99)](decisions-amendments-december.md#amendment-2026-12-22-neighbor-bounded-tail-rule-for-the-censoring-step-99) · [12-22 end of censorship boundary research (#124)](decisions-amendments-december.md#amendment-2026-12-22-end-of-censorship-boundary-research-124) · [12-28 #243 margins and targets](decisions-amendments-december.md#amendment-2026-12-28-margins-sequence-and-multiword-targets-for-the-censoring-step-243).
+Related records: [12-02 D179](decisions-filtering.md#d179--censorship-styles-defaults-and-independent-modalities) · [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120) · [12-22 neighbor-bounded tail rule (#99)](decisions-amendments-december.md#amendment-2026-12-22-neighbor-bounded-tail-rule-for-the-censoring-step-99) · [12-22 end of censorship boundary research (#124)](decisions-amendments-december.md#amendment-2026-12-22-end-of-censorship-boundary-research-124).
 
 ## [D36 — Merge overlapping or touching audio censorship intervals before PCM editing](decisions-audio-editing.md#d36--merge-overlapping-or-touching-audio-censorship-intervals-before-pcm-editing)
 
@@ -271,7 +271,7 @@ Related records: [12-02 D179](decisions-filtering.md#d179--censorship-styles-def
 
 Coverage: [D38](decision-coverage-audio-editing.md#d38).
 
-Related records: [12-02 D179](decisions-filtering.md#d179--censorship-styles-defaults-and-independent-modalities) · [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120) · [12-22 neighbor-bounded tail rule (#99)](decisions-amendments-december.md#amendment-2026-12-22-neighbor-bounded-tail-rule-for-the-censoring-step-99) · [12-22 end of censorship boundary research (#124)](decisions-amendments-december.md#amendment-2026-12-22-end-of-censorship-boundary-research-124) · [12-28 #243 margins and targets](decisions-amendments-december.md#amendment-2026-12-28-margins-sequence-and-multiword-targets-for-the-censoring-step-243).
+Related records: [12-02 D179](decisions-filtering.md#d179--censorship-styles-defaults-and-independent-modalities) · [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120) · [12-22 neighbor-bounded tail rule (#99)](decisions-amendments-december.md#amendment-2026-12-22-neighbor-bounded-tail-rule-for-the-censoring-step-99) · [12-22 end of censorship boundary research (#124)](decisions-amendments-december.md#amendment-2026-12-22-end-of-censorship-boundary-research-124).
 
 ## [D39 — Three selectable fade curves, cosine by default](decisions-audio-editing.md#d39--three-selectable-fade-curves-cosine-by-default)
 
@@ -1188,7 +1188,7 @@ Related amendments: [2026-12-11 word-catalog amendment](decisions-amendments-dec
 
 Coverage: [D178](decision-coverage-filtering.md#d178).
 
-Related records: [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120) · [12-22 end of censorship boundary research (#124)](decisions-amendments-december.md#amendment-2026-12-22-end-of-censorship-boundary-research-124) · [12-28 #243 unaligned reporting and target planning](decisions-amendments-december.md#amendment-2026-12-28-margins-sequence-and-multiword-targets-for-the-censoring-step-243).
+Related records: [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120) · [12-22 end of censorship boundary research (#124)](decisions-amendments-december.md#amendment-2026-12-22-end-of-censorship-boundary-research-124) · [12-28 #243 untimed phrase words](decisions-amendments-december.md#amendment-2026-12-28-margins-sequence-and-multiword-targets-for-the-censoring-step-243).
 
 ### [D179 — Censorship styles, defaults and independent modalities](decisions-filtering.md#d179--censorship-styles-defaults-and-independent-modalities)
 
@@ -1271,8 +1271,6 @@ Later amendment: [2026-12-27 long clips are analyzed in pieces (#286)](decisions
 
 #### [Amendment 2026-12-22: end of censorship boundary research (#124)](decisions-amendments-december.md#amendment-2026-12-22-end-of-censorship-boundary-research-124)
 
-#### [Amendment 2026-12-28: margins, sequence and multiword targets for the censoring step (#243)](decisions-amendments-december.md#amendment-2026-12-28-margins-sequence-and-multiword-targets-for-the-censoring-step-243)
-
 #### [Amendment 2026-12-23: split of #160 ownership (#140, #209, #210)](decisions-amendments-december.md#amendment-2026-12-23-split-of-160-ownership-140-209-210)
 
 #### [Amendment 2026-12-23: wav2vec2 aligner artifact decision and FP32 label (#209)](decisions-amendments-december.md#amendment-2026-12-23-wav2vec2-aligner-artifact-decision-and-fp32-label-209)
@@ -1290,3 +1288,5 @@ Later amendment: [2026-12-27 long clips are analyzed in pieces (#286)](decisions
 #### [Amendment 2026-12-24: accept residual licensing risk of the bundled PyAV wheel (#140)](decisions-amendments-december.md#amendment-2026-12-24-accept-residual-licensing-risk-of-the-bundled-pyav-wheel-140)
 
 #### [Amendment 2026-12-24: extend vgmstream r2168 decoder approval (#236)](decisions-amendments-december.md#amendment-2026-12-24-extend-vgmstream-r2168-decoder-approval-236)
+
+#### [Amendment 2026-12-28: margins, sequence and multiword targets for the censoring step (#243)](decisions-amendments-december.md#amendment-2026-12-28-margins-sequence-and-multiword-targets-for-the-censoring-step-243)

@@ -296,7 +296,6 @@ The start-of-word rule (research arm C) is **not adopted**.
 - The aligner identity and runtime-version record (exact hash and versions, and the "FP32 bytes labeled int8" description) assigned to #124 in the [speech runtime provenance reconciliation](../speech-runtime-provenance-evidence-160-reconciliation.md). The [2026-12-23 ownership amendment](#amendment-2026-12-23-split-of-160-ownership-140-209-210) moves the U4 label item to [#209](https://github.com/heaje/muteinous/issues/209) but names no owner for this record. The maintainer must assign one. **Dated note (2026-12-22):** the maintainer moved this record, formerly assigned to #124 (research ended 2026-12-22), to [#209](https://github.com/heaje/muteinous/issues/209). This moves ownership only: nothing is done, cleared or waived, and the record remains open. The statements above that no owner is named for it and that the maintainer must assign one are superseded by this note. The heading's "no owner named here" now applies only to the margin bullet below. **Dated note (2026-12-23):** #209 recorded the identity and runtime versions; see the [2026-12-23 #209 amendment](#amendment-2026-12-23-wav2vec2-aligner-artifact-decision-and-fp32-label-209).
 - Margin, cap and edit-policy ownership. Earlier records name #124 as owner of these values. No other owner is named here, and any change to a default or edit policy needs a new maintainer decision.
 
-
 **Dated note (2026-12-28):** The #99 design questions listed above are answered by the [2026-12-28 margins, sequence and multiword-target amendment (#243)](#amendment-2026-12-28-margins-sequence-and-multiword-targets-for-the-censoring-step-243). This does not change the ended #124 research or its other retained boundaries.
 
 ## Amendment 2026-12-23: split of #160 ownership (#140, #209, #210)
@@ -544,8 +543,6 @@ above must be satisfied before distribution.
 **Start margin (not a separate maintainer choice):** The start margin is the user's “before” setting (default 80 ms). The supervising session explained this as following from [D34](decisions-audio-editing.md#d34--user-configurable-beforeafter-censorship-safety-margins) (configurable margins) and the accepted 80 ms start margin; the maintainer did not object.
 
 **Unchanged:** The settings model, defaults and ranges; no new setting for 60 ms or 40 ms; stored timings; and the start-of-word rule remains not adopted. No qualification is claimed. Listening evidence covered single targets rendered alone with 80 ms margins only; other margins, phrases, overlaps and consecutive censored words were not listened to.
-
-**Status:** Decided by the maintainer on 2026-12-28; implemented with #243 as a core contract that nothing in the application calls yet.
 
 ## Amendment 2026-12-28: the maximum clip length for speech analysis is a limit setting (#307)
 
