@@ -538,7 +538,7 @@ def native_text_occurrences(
 def speech_occurrences(
     matcher: Matcher, result: SpeechAnalysisResult
 ) -> tuple[Occurrence, ...]:
-    text = " ".join(word.text for word in result.words)
+    text = speech_text(result)
     output = []
     offsets = []
     cursor = 0
@@ -567,3 +567,7 @@ def speech_occurrences(
             )
         )
     return tuple(output)
+
+
+def speech_text(result: SpeechAnalysisResult) -> str:
+    return " ".join(word.text for word in result.words)
