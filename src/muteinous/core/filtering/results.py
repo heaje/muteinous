@@ -105,6 +105,7 @@ class FilteringEvaluation:
 
 
 def _input_hash(request: JudgeRequest) -> str:
+    # Persisted override records depend on this serialization; changing it invalidates them.
     occurrence = request.occurrence
     value = {
         "segment_id": occurrence.segment_key.segment_id,

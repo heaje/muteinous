@@ -38,13 +38,13 @@ the threshold differs from 0.5. Alignment quality does not affect confidence.
 does not turn the decision into an unresolved result.
 
 - `Unconditional`: deterministic censor; never sent to the judge.
-- `ModelDecision`: valid censor/keep decision with confidence and flag.
+- `ModelDecision`: valid censor/keep decision with confidence and flag; see the [contextual override guide](contextual-overrides.md) for the separate user-choice contract.
 - `Unresolved`: failed/unavailable inference or invalid probability; contains
   no censor value and blocks preparation of that occurrence.
 
 Consumers require an edit for `Unconditional` or `ModelDecision(censor=True)`,
 none for a keep decision, and block preparation for `Unresolved`. Only
-`ModelDecision` is overridable under #98.
+`ModelDecision` is overridable under #98; see the [contextual override guide](contextual-overrides.md).
 
 ## Filtering-input signature
 

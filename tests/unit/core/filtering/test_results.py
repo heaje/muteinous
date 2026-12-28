@@ -8,6 +8,7 @@ from muteinous.core.filtering.judgment import (
     JUDGE_INPUT_IDENTITY,
     JudgeIdentity,
     JudgeInferenceError,
+    JudgeRequest,
     JudgeSegment,
     JudgeSetupBlocker,
     JudgeUnavailability,
@@ -15,8 +16,12 @@ from muteinous.core.filtering.judgment import (
     native_text_segment,
     speech_segment,
 )
-from muteinous.core.filtering.matching import Matcher
-from muteinous.core.filtering.results import evaluate_filtering, filtering_signature
+from muteinous.core.filtering.matching import Match, Matcher, Occurrence
+from muteinous.core.filtering.results import (
+    _input_hash,
+    evaluate_filtering,
+    filtering_signature,
+)
 from muteinous.models.segment import SegmentKey
 from muteinous.models.source import SourceAssetId, SourceFingerprint
 from muteinous.models.speech import SpeechAnalysisResult, WordTiming
@@ -35,6 +40,43 @@ def _source(
 
 def _segment(matcher: Matcher, segment_id: str, text: str) -> JudgeSegment:
     return native_text_segment(matcher, SegmentKey("synthetic", segment_id), text)
+
+
+def test_input_hash_pins_persisted_judge_request_identity() -> None:
+    occurrence = Occurrence(
+        SegmentKey("content-1", "line-2"),
+        "text",
+        4,
+        8,
+        "entry-1",
+        "variant-1",
+        Match(
+            "entry-1",
+            "variant-1",
+            4,
+            8,
+            4,
+            8,
+            (("profanity", "moderate"),),
+            True,
+            False,
+            (("catalog-1", "version-1"),),
+        ),
+    )
+    request = JudgeRequest(
+        occurrence,
+        "calm blorf now",
+        5,
+        10,
+        ("profanity-mild",),
+        "speaker-a",
+        "previous line",
+        "next line",
+    )
+    assert (
+        _input_hash(request)
+        == "9165752cd44e3f9dde37246aa7442689cb133d219184c3bd1a3b3b3304abc0e8"
+    )
 
 
 @pytest.mark.parametrize("field", fields(JudgeIdentity), ids=lambda item: item.name)

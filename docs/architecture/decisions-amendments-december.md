@@ -555,3 +555,7 @@ above must be satisfied before distribution.
 ## Amendment 2026-12-28: asterisk masking is one asterisk per letter (#244)
 
 **Status: Decided by the maintainer on 2026-12-28.** Asterisk masking is one asterisk per letter, keeping spaces and punctuation: "damn it" becomes "**** **". This refines D179 only for asterisk masking length; it does not qualify the style, change defaults or selectability, or decide other styles or what counts as a letter.
+
+## Amendment 2026-12-28: inactive contextual overrides apply again when their inputs return (#98)
+
+**Status: Decided by the maintainer on 2026-12-28.** When exactly the same source and judge input return, an inactive contextual override applies again by itself. This clarifies D176.
