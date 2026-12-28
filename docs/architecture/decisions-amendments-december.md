@@ -551,3 +551,7 @@ above must be satisfied before distribution.
 286-D01's splitting within this speech job now covers clips up to the configured maximum; it still authorizes no long-form or audiobook segmentation.
 
 **Implementation choice.** Store `max_speech_clip_seconds` in the existing `limit-settings.json` limits object (schema version 1); capture it at job submission; use speech identity version 3. Raising the limit again analyzes clips previously excluded by a lower limit. Nothing loads the settings file yet (#122), so editing it has no effect, and there is no settings screen. The 60-second pieces and the 130-D01 in-flight rule are unchanged.
+
+## Amendment 2026-12-28: asterisk masking is one asterisk per letter (#244)
+
+**Status: Decided by the maintainer on 2026-12-28.** Asterisk masking is one asterisk per letter, keeping spaces and punctuation: "damn it" becomes "**** **". This refines D179 only for asterisk masking length; it does not qualify the style, change defaults or selectability, or decide other styles or what counts as a letter.

@@ -15,6 +15,7 @@ Reference-based navigation, not a determination of amendment scope. Read the [fu
 - [Amendment 2026-12-10: language evidence precedence and tag classification (#96)](decisions-amendments-december.md#amendment-2026-12-10-language-evidence-precedence-and-tag-classification-96)
 - [Amendment 2026-12-23: phrase-level censoring unit (#108)](decisions-amendments-december.md#amendment-2026-12-23-phrase-level-censoring-unit-108)
 - [Amendment 2026-12-28: margins, sequence and multiword targets for the censoring step (#243)](decisions-amendments-december.md#amendment-2026-12-28-margins-sequence-and-multiword-targets-for-the-censoring-step-243)
+- [Amendment 2026-12-28: asterisk masking is one asterisk per letter (#244)](decisions-amendments-december.md#amendment-2026-12-28-asterisk-masking-is-one-asterisk-per-letter-244)
 
 - [2026-12-11 word-catalog amendment](decisions-amendments-december.md#amendment-2026-12-11-project-owned-regional-word-catalog-and-qualification-92)
 
@@ -84,6 +85,8 @@ Reference-based navigation, not a determination of amendment scope. Read the [fu
 ### D179 — Censorship styles, defaults and independent modalities
 
 > **Later amendment:** [2026-12-22 neighbor-bounded tail rule (#99)](decisions-amendments-december.md#amendment-2026-12-22-neighbor-bounded-tail-rule-for-the-censoring-step-99) records a maintainer design decision for the future censoring step. It changes no default, style or qualification status; the original text below is retained. The [2026-12-22 end of censorship boundary research amendment](decisions-amendments-december.md#amendment-2026-12-22-end-of-censorship-boundary-research-124) ends the remaining #124 research and likewise changes no default, style or qualification status.
+>
+> **Later amendment:** The [2026-12-28 asterisk masking amendment (#244)](decisions-amendments-december.md#amendment-2026-12-28-asterisk-masking-is-one-asterisk-per-letter-244) decides one asterisk per letter, keeping spaces and punctuation; it refines masking length only and does not qualify the style.
 >
 > **Later amendment:** The [2026-12-28 #243](decisions-amendments-december.md#amendment-2026-12-28-margins-sequence-and-multiword-targets-for-the-censoring-step-243) amendment settles how the tail rule uses the user's margins and applies to multiword targets; defaults, ranges and styles are unchanged.
 
