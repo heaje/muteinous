@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import shutil
 import tempfile
@@ -23,6 +24,8 @@ from muteinous.infrastructure.storage._filesystem import (
 from muteinous.infrastructure.storage.space import SpaceRequirement, preflight
 
 from .manifest import ModelFile, ModelManifest
+
+_LOG = logging.getLogger(__name__)
 
 Cancelled = Callable[[], bool]
 Progress = Callable[[int, int], None]
@@ -208,7 +211,12 @@ class ModelStore:
                 raise ModelStoreError("Could not publish verified model") from exc
             finally:
                 if staging != Path() and staging.exists():
-                    shutil.rmtree(staging)
+                    try:
+                        shutil.rmtree(staging)
+                    except OSError as exc:
+                        _LOG.warning(
+                            "Could not remove staging folder %s: %s", staging, exc
+                        )
 
     def activate(self, manifest: ModelManifest, approval: ActivationApproval) -> None:
         if (

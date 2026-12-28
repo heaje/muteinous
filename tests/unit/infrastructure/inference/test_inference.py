@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 import sys
 import time
 import urllib.request
@@ -265,6 +266,49 @@ def test_download_cancellation_publishes_nothing_and_cleans_stage(
     assert not list(
         (tmp_path / "root" / "models" / manifest.model_id).glob(".model-stage-*")
     )
+
+
+@pytest.mark.portable
+@pytest.mark.parametrize("failure", ["cancelled", "store-error"])
+def test_failed_download_keeps_original_error_when_stage_removal_fails(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    failure: str,
+) -> None:
+    manifest, _ = _manifest()
+    error = (
+        DownloadCancelled("stopped")
+        if failure == "cancelled"
+        else ModelStoreError("fetch failed")
+    )
+
+    def fetch(
+        _url: str,
+        _output: BinaryIO,
+        _cancelled: Callable[[], bool],
+        _progress: Callable[[int, int], None] | None,
+    ) -> None:
+        raise error
+
+    def fail_rmtree(_path: Path) -> None:
+        raise OSError("removal failed")
+
+    store = ModelStore(tmp_path / "root", fetch)
+    monkeypatch.setattr(
+        "muteinous.infrastructure.inference.models.shutil.rmtree",
+        fail_rmtree,
+    )
+
+    with caplog.at_level(logging.WARNING), pytest.raises(type(error)) as raised:
+        store.download(manifest, DownloadApproval(store.request(manifest).artifact_key))
+
+    model_dir = tmp_path / "root" / "models" / manifest.model_id
+    assert raised.value is error
+    assert len(caplog.records) == 1
+    assert caplog.records[0].levelno == logging.WARNING
+    assert not (model_dir / manifest.revision).exists()
+    assert list(model_dir.glob(".model-stage-*"))
 
 
 @pytest.mark.portable
