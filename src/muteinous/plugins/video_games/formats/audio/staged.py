@@ -24,6 +24,11 @@ from muteinous.plugins.video_games.formats.audio.reading import (
     SeekableSource,
     copy_exact,
 )
+from muteinous.plugins.video_games.formats.audio.temporary import (
+    create_directory,
+    remove_directory,
+    temporary_directory,
+)
 from muteinous.plugins.video_games.formats.errors import (
     DecoderUnavailable,
     MalformedFormat,
@@ -78,9 +83,7 @@ class StagedVgmstreamBank(StagedBank):
         if size > MAX_BANK_BYTES:
             raise UnsupportedFormat("bank exceeds the 2 GiB limit")
         self._tool = decoder_instance(decoder)
-        self._directory: tempfile.TemporaryDirectory[str] | None = (
-            tempfile.TemporaryDirectory()
-        )
+        self._directory: tempfile.TemporaryDirectory[str] | None = create_directory()
         self.path = Path(self._directory.name) / f"media{extension}"
         self.format_id = format_id
         self._before_open = before_open
@@ -104,7 +107,7 @@ class StagedVgmstreamBank(StagedBank):
             raise
 
     def count(self, *, cancelled: Callable[[], bool] | None = None) -> int:
-        with tempfile.TemporaryDirectory() as directory:
+        with temporary_directory() as directory:
             try:
                 count = self._tool.subsong_count(
                     self.path, Path(directory), cancelled=cancelled
@@ -130,7 +133,7 @@ class StagedVgmstreamBank(StagedBank):
             raise ReadCancelled("bank decoding cancelled")
         if self._before_open is not None:
             self._before_open(self.path, index, cancelled)
-        with tempfile.TemporaryDirectory() as directory:
+        with temporary_directory() as directory:
             try:
                 decoded = self._tool.decode(
                     self.path, Path(directory), subsong=index, cancelled=cancelled
@@ -151,7 +154,7 @@ class StagedVgmstreamBank(StagedBank):
 
     def close(self) -> None:
         if self._directory is not None:
-            self._directory.cleanup()
+            remove_directory(self._directory)
             self._directory = None
 
 

@@ -35,6 +35,14 @@ class DecodedWave:
     encoding: str
 
 
+def _stop_child(child: subprocess.Popen[bytes]) -> None:
+    child.kill()
+    # Windows refuses to kill a child that is already exiting; kill() then records
+    # its exit code, so wait() would return while the child still holds its output files.
+    child.returncode = None
+    child.wait()
+
+
 def _sizes(wave: Path | None, stdout: Path, stderr: Path, limits: DecodeLimits) -> None:
     try:
         try:
@@ -220,13 +228,11 @@ class VgmstreamDecoder:
                 started = time.monotonic()
                 while child.poll() is None:
                     if cancelled is not None and cancelled():
-                        child.kill()
-                        child.wait()
+                        _stop_child(child)
                         raise ToolCancelled("vgmstream operation cancelled")
                     _sizes(wave, stdout, stderr, self.limits)
                     if time.monotonic() - started >= self.limits.timeout_seconds:
-                        child.kill()
-                        child.wait()
+                        _stop_child(child)
                         raise ToolLimitExceeded(
                             "vgmstream exceeded the "
                             f"{self.limits.timeout_seconds:g}-second time limit"
@@ -241,8 +247,7 @@ class VgmstreamDecoder:
             raise ToolFailure("vgmstream output could not be accessed") from exc
         finally:
             if child is not None and child.poll() is None:
-                child.kill()
-                child.wait()
+                _stop_child(child)
 
     def subsong_count(
         self,

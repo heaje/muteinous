@@ -1,3 +1,4 @@
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -165,6 +166,42 @@ def test_timeout_and_cancellation_stop_child(tmp_path: Path) -> None:
             tmp_path,
             cancelled=lambda: time.monotonic() - started > 0.05,
         )
+
+
+@pytest.mark.parametrize("stop", ["cancel", "timeout", "output"])
+def test_stop_waits_for_child_after_premature_returncode(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, stop: str
+) -> None:
+    marker = tmp_path / "finished"
+    script = tmp_path / "slow.py"
+    script.write_text(
+        "import sys, time\n"
+        "out = sys.argv[sys.argv.index('-o') + 1]\n"
+        + ("open(out, 'wb').write(b'x' * 100)\n" if stop == "output" else "")
+        + "time.sleep(1)\n"
+        + f"open({str(marker)!r}, 'w').write('done')\n",
+        encoding="utf-8",
+    )
+
+    class PrematureReturnCodePopen(subprocess.Popen[bytes]):
+        def kill(self) -> None:
+            # Simulate TerminateProcess refusing a kill while the child is exiting.
+            self.returncode = 0
+
+    monkeypatch.setattr(subprocess, "Popen", PrematureReturnCodePopen)
+    limits = DecodeLimits(
+        timeout_seconds=0.05 if stop == "timeout" else 5,
+        max_output_bytes=50 if stop == "output" else 1_000,
+    )
+    decoder = VgmstreamDecoder((sys.executable, "-I", str(script)), limits=limits)
+    started = time.monotonic()
+    cancelled = (
+        (lambda: time.monotonic() - started >= 0.05) if stop == "cancel" else None
+    )
+    expected = ToolCancelled if stop == "cancel" else ToolLimitExceeded
+    with pytest.raises(expected):
+        decoder.decode(tmp_path / "source", tmp_path, cancelled=cancelled)
+    assert marker.exists()
 
 
 def test_nonzero_exit_is_not_a_limit_failure(tmp_path: Path) -> None:

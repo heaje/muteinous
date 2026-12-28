@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import tempfile
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -15,6 +14,10 @@ from muteinous.plugins.video_games.formats.audio.base import (
     CopyEntry,
     Sound,
     SoundProblem,
+)
+from muteinous.plugins.video_games.formats.audio.temporary import (
+    create_directory,
+    remove_directory,
 )
 from muteinous.plugins.video_games.formats.errors import (
     MalformedFormat,
@@ -112,7 +115,7 @@ class EmbeddedEntryCopy:
         cancelled: Callable[[], bool] | None = None,
         release: Callable[[], None] | None = None,
     ) -> None:
-        self.directory = tempfile.TemporaryDirectory(prefix="muteinous-bank-")
+        self.directory = create_directory()
         self.release = release
         self.path = Path(self.directory.name) / "bank.bin"
         try:
@@ -129,7 +132,7 @@ class EmbeddedEntryCopy:
 
     def close(self) -> None:
         try:
-            self.directory.cleanup()
+            remove_directory(self.directory)
         finally:
             if self.release is not None:
                 release, self.release = self.release, None
