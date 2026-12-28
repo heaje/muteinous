@@ -27,9 +27,11 @@ ASTERISKS emits one `*` for each masked grapheme cluster, preserving spaces
 and punctuation. FIRST_LETTER_VISIBLE leaves the first maskable cluster of
 each word visible; whitespace or uncovered text separates words, while
 punctuation does not. GRAWLIX cycles through `@#$%&!` and restarts on each
-edit run. Markup is never edited. Grapheme boundaries use a conservative
-stdlib approximation; selected clusters with whitespace, punctuation, or
-Unicode C/Z category bases are kept.
+edit run. Markup is never edited. Grapheme handling is a standard-library
+approximation of UAX #29 intended to err toward joining; it is not verified to
+cover every rule or script and was not tested against Unicode's
+`GraphemeBreakTest`. Selected clusters with whitespace, punctuation, or Unicode
+C/Z category bases are kept.
 
 ## Implementation choices awaiting review
 
@@ -44,8 +46,7 @@ Unicode C/Z category bases are kept.
 ## Not integrated or verified
 
 Nothing in the application calls this yet (#102, #122); no reader supplies
-native text or markup. Grapheme handling approximates UAX #29 and has not been
-tested against Unicode's `GraphemeBreakTest`. Style fidelity is unqualified;
+native text or markup. Style fidelity is unqualified;
 first-letter-visible and grawlix remain rejected by settings. Native-format
 constraints (including whether mask characters are safe in a format) are
 unverified. Language isolation here covers text targets only; a caller

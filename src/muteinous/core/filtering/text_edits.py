@@ -67,6 +67,7 @@ def _prepend(char: str) -> bool:
             0x1193F,
             0x11941,
             0x11A3A,
+            0x113D1,
         }
         or 0x11A84 <= cp <= 0x11A89
     )
@@ -102,8 +103,14 @@ def _joins(text: str, current: int) -> bool:
         return True
     if prev == "\u200d" or _prepend(prev):
         return True
-    if unicodedata.combining(prev) == 9 and b.startswith("L"):
-        return True
+    if b.startswith("L"):
+        i = current - 1
+        while i >= 0 and (
+            unicodedata.category(text[i]).startswith("M") or text[i] == "\u200d"
+        ):
+            if unicodedata.combining(text[i]) == 9:
+                return True
+            i -= 1
     left, right = _hangul(prev), _hangul(char)
     if left == "L" and right in {"L", "V", "LV", "LVT"}:
         return True

@@ -150,6 +150,7 @@ def test_real_matching_and_judgment_seam_to_effective_text_plan() -> None:
         ("\U0001f469\u200d\U0001f4bbx", (1, 2), "*x"),
         ("\U0001f1fa\U0001f1f8x", (1, 2), "*x"),
         ("\u1100\u1161\u11a8x", (1, 2), "*x"),
+        ("\u0915\u094d\u093c\u0937x", (3, 4), "*x"),
     ],
 )
 def test_targets_widen_to_whole_grapheme_clusters(
