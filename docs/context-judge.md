@@ -48,9 +48,14 @@ none for a keep decision, and block preparation for `Unresolved`. Only
 
 ## Filtering-input signature
 
-For #247 include all `JudgeIdentity` fields, `JUDGE_INPUT_IDENTITY`, and
-catalog/policy identity. Include `low_confidence_below` because stored results
-carry the low-confidence flag. The signature itself is not computed here.
+The filtering-input signature is implemented in
+[`results.py`](../src/muteinous/core/filtering/results.py). It includes every
+`JudgeIdentity` field (including `low_confidence_below`), `JUDGE_INPUT_IDENTITY`,
+catalog ID/version/content hash, and the effective policy fingerprint. The
+[filtering result bundle guide](filtering-results.md) describes the full
+signature, exclusions, and reuse contract.
+
+`classify_occurrences` accepts an optional `reuse` callback for matching saved model decisions; the required-judge gate and cancellation checks still apply.
 
 ## Not integrated or verified
 

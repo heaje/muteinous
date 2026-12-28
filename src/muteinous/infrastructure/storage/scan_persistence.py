@@ -13,6 +13,11 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
+from muteinous.core.filtering.results import (
+    FilteringEvaluation,
+    FilteringResult,
+    FilteringSignature,
+)
 from muteinous.core.scan import ScanResult
 from muteinous.core.speech.results import SpeechScanResult
 from muteinous.core.speech.signature import AnalysisSignature
@@ -20,6 +25,7 @@ from muteinous.infrastructure.jobs.queue import JobSnapshot, JobState
 
 from ._filesystem import StorageError, canonical_json, digest, read_json
 from .bundles import ResultIdentity, ResultStore, Selection, SelectionState
+from .filtering_payloads import decode_filtering, filtering_value
 from .scan_payloads import decode_scan, decode_speech, scan_value, speech_value
 
 if TYPE_CHECKING:
@@ -156,7 +162,7 @@ class ProvisionalNamespace:
 
 
 class ScanPersistence:
-    """Separate current scan/speech bundles for one verified original context."""
+    """Separate current scan, speech, and filtering bundles for a verified context."""
 
     def __init__(
         self, store: ResultStore, provider: str, source_id: str, content_id: str
@@ -169,12 +175,69 @@ class ScanPersistence:
         self._source = canonical_json([provider, source_id, content_id]).decode()
         self._scan = _key("scan", context)
         self._speech = _key("speech", context)
+        self._filtering = _key("filtering", context)
 
     def scan_selection(self) -> SelectionState:
         return self.store.selection(self._scan)
 
     def speech_selection(self) -> SelectionState:
         return self.store.selection(self._speech)
+
+    def filtering_selection(self) -> SelectionState:
+        return self.store.selection(self._filtering)
+
+    def load_filtering(self, signature: FilteringSignature) -> FilteringResult | None:
+        """Load historical evidence for a signature, not proof of source freshness."""
+        identity = self._identity(self._filtering, signature.sha256)
+        if identity is None:
+            return None
+
+        def decode(directory: Path) -> FilteringResult:
+            result = decode_filtering((directory / _PAYLOAD).read_bytes())
+            if result.content_id != self.content_id or result.signature != signature:
+                raise StorageError("Stored filtering context or signature differs")
+            return result
+
+        def validate(directory: Path) -> None:
+            decode(directory)
+
+        with self.store.open_current(
+            self._filtering,
+            identity,
+            validate_domain=validate,
+        ) as path:
+            return decode(path)
+
+    def publish_filtering(
+        self, job: JobSnapshot, *, expected: SelectionState, is_current: Freshness
+    ) -> Selection:
+        """Publish only a completed filtering job under caller freshness checks."""
+        self._check_job(job)
+        if (
+            not isinstance(job.result, FilteringEvaluation)
+            or job.result.result.content_id != self.content_id
+        ):
+            raise StorageError("Completed job has no matching filtering result")
+        result = job.result.result
+        raw = canonical_json(filtering_value(result))
+
+        def validate(directory: Path) -> None:
+            decoded = decode_filtering((directory / _PAYLOAD).read_bytes())
+            if (
+                decoded.content_id != self.content_id
+                or decoded.signature != result.signature
+            ):
+                raise StorageError("Stored filtering context or signature differs")
+
+        return self._publish(
+            self._filtering,
+            job.job_id,
+            result.signature.sha256,
+            raw,
+            expected,
+            is_current,
+            validate,
+        )
 
     def _check_context(self, scan: ScanResult) -> None:
         if (scan.source_id, scan.content_id) != (self.source_id, self.content_id):
