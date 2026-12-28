@@ -218,6 +218,11 @@ def _embedded_entry_key(sound_key: str) -> str | None:
     return sound_key.rsplit("::", 1)[0] if "::" in sound_key else None
 
 
+def _inner_bank_key(sound_key: str, entry_key: str) -> str:
+    """Return the inner bank that a sound of an archive-embedded bank belongs to."""
+    return sound_key.removeprefix(f"{entry_key}::").rsplit("/", 1)[0]
+
+
 def _plan_value(plan: SpeechPlan) -> dict[str, object]:
     return plan.to_json_value()
 
@@ -447,6 +452,7 @@ def submit_speech_analysis(
         embedded_stage_locks: dict[tuple[SourceAssetId, str, str], Lock] = {}
         embedded_stage_guard = Lock()
         embedded_references: dict[tuple[SourceAssetId, str], int] = {}
+        embedded_stage_references: dict[tuple[SourceAssetId, str, str], int] = {}
         for occurrence in occurrences:
             fmt = formats_by_id[str(occurrence["format_id"])]
             if fmt.sounds is not None:
@@ -458,6 +464,14 @@ def submit_speech_analysis(
                 if entry_key is not None:
                     key = (asset, entry_key)
                     embedded_references[key] = embedded_references.get(key, 0) + 1
+                    stage_key = (
+                        asset,
+                        entry_key,
+                        _inner_bank_key(sound_key, entry_key),
+                    )
+                    embedded_stage_references[stage_key] = (
+                        embedded_stage_references.get(stage_key, 0) + 1
+                    )
             if fmt.stage is not None:
                 asset = SourceAssetId(str(occurrence["asset_id"]))
                 bank = (
@@ -963,6 +977,7 @@ def submit_speech_analysis(
         ]:
             key: tuple[SourceAssetId, str] | None = None
             embedded_key: tuple[SourceAssetId, str] | None = None
+            embedded_stage_key: tuple[SourceAssetId, str, str] | None = None
             fmt = formats_by_id[str(occurrence["format_id"])]
             if fmt.stage is not None:
                 asset = SourceAssetId(str(occurrence["asset_id"]))
@@ -977,6 +992,11 @@ def submit_speech_analysis(
                 entry_key = _embedded_entry_key(sound_key)
                 if entry_key is not None:
                     embedded_key = (asset, entry_key)
+                    embedded_stage_key = (
+                        asset,
+                        entry_key,
+                        _inner_bank_key(sound_key, entry_key),
+                    )
             try:
                 return process_occurrence(occurrence)
             finally:
@@ -998,17 +1018,22 @@ def submit_speech_analysis(
                                 value, BaseException
                             ):
                                 value.close()
+                if embedded_stage_key is not None:
+                    with embedded_stage_guard:
+                        remaining = embedded_stage_references[embedded_stage_key] - 1
+                        embedded_stage_references[embedded_stage_key] = remaining
+                        if remaining == 0:
+                            stage_value = embedded_stages.pop(embedded_stage_key, None)
+                            if stage_value is not None and not isinstance(
+                                stage_value, BaseException
+                            ):
+                                stage_value.close()
                 if embedded_key is not None:
                     with embedded_copy_guard:
                         remaining = embedded_references[embedded_key] - 1
                         embedded_references[embedded_key] = remaining
                         if remaining == 0:
                             copied = embedded_copies.pop(embedded_key, None)
-                            for stage_key in tuple(embedded_stages):
-                                if stage_key[:2] == embedded_key:
-                                    stage_value = embedded_stages.pop(stage_key)
-                                    if not isinstance(stage_value, BaseException):
-                                        stage_value.close()
                             if copied is not None and not isinstance(
                                 copied, BaseException
                             ):
