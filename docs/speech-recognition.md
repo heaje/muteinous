@@ -2,10 +2,17 @@
 
 This guide records the implemented boundary for Issue #54. The approved architecture and its qualifications remain in the [decision log](architecture/decisions-amendments-m1-m2.md#approved-issue-54-implementation-decisions-2026-11-29); this guide describes current code, not production admission or broad platform qualification.
 
-Speech analysis estimates temporary-space needs up front and warns when
-reported free space is lower. Checks are advisory, not reservations: concurrent
-workers can both pass and one can still run out of space. A known shortfall
-fails only its item; write-time exhaustion fails the job without a result. See
+When either figure is nonzero, speech progress reports the largest known
+per-item temporary minimum when nonzero and the worker-based estimate, with the
+estimate floored at that minimum. The minimum covers decoder PCM copies and
+loose-file copies known from format metadata; copies inside containers are not known up front, though
+decoder-backed PCM sizes from those sounds are included. Over-long
+supported-language clips are excluded because they are not read; unsupported
+and reused clips remain included. When reported free space is below the
+estimate, progress adds a warning with the free-space figure. This is advisory:
+it never refuses the job, reserves no space, and concurrent workers can both
+pass before one still runs out of space. A known per-item shortfall fails only
+its item; write-time exhaustion fails the job without a result. See
 [temporary-space policy](storage-foundation.md#temporary-space-for-scan-and-speech-282).
 
 ## Engines and gate

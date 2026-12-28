@@ -7,8 +7,9 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-from muteinous.infrastructure.storage._filesystem import InsufficientSpace
+from muteinous.infrastructure.storage._filesystem import InsufficientSpace, StorageError
 from muteinous.infrastructure.storage.space import (
+    SpaceAssessment,
     SpaceRequirement,
     preflight,
     translate_write_error,
@@ -33,17 +34,27 @@ def format_bytes(size: int) -> str:
     return f"{size} bytes"
 
 
+def _temporary_space_assessment(size: int | None) -> SpaceAssessment:
+    directory = Path(tempfile.gettempdir()).resolve()
+    try:
+        (assessment,) = preflight([SpaceRequirement(directory, 0, size)])
+    except StorageError as error:
+        raise StorageError("Cannot establish available temporary disk space") from error
+    return assessment
+
+
 def temporary_space_shortfall(size: int) -> int | None:
     """Return available bytes when a nonbinding estimate exceeds free space."""
-    directory = Path(tempfile.gettempdir()).resolve()
-    (assessment,) = preflight([SpaceRequirement(directory, 0, size)])
+    try:
+        assessment = _temporary_space_assessment(size)
+    except StorageError:
+        return None
     return assessment.available if size > assessment.available else None
 
 
 def require_temporary_space(size: int) -> None:
     """Decline a known temporary write that cannot fit right now."""
-    directory = Path(tempfile.gettempdir()).resolve()
-    (assessment,) = preflight([SpaceRequirement(directory, 0, size)])
+    assessment = _temporary_space_assessment(size)
     if assessment.available < size:
         raise TemporarySpaceShortfall(
             "Not enough temporary disk space: "
@@ -63,7 +74,6 @@ def temporary_writes() -> Iterator[None]:
 
 def raise_if_temporary_space_exhausted() -> None:
     """Recognize a decoder failure likely caused by exhausted temp storage."""
-    directory = Path(tempfile.gettempdir()).resolve()
-    (assessment,) = preflight([SpaceRequirement(directory, 0, None)])
+    assessment = _temporary_space_assessment(None)
     if assessment.available < _MIB:
         raise InsufficientSpace("Storage ran out of space; affected work stopped")

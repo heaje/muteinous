@@ -72,6 +72,7 @@ from muteinous.models.speech import SpeechAnalysisResult
 from muteinous.plugins.video_games.formats.audio.base import (
     AudioFormat,
     AudioReader,
+    MinimumTemporary,
     Sound,
     StagedBank,
 )
@@ -81,12 +82,16 @@ from muteinous.plugins.video_games.formats.audio.containers import (
     fingerprint_container,
     verified_sound_view,
 )
+from muteinous.plugins.video_games.formats.audio.decoded import (
+    is_vgmstream_native_encoding,
+)
 from muteinous.plugins.video_games.formats.audio.embedded import (
     EmbeddedEntryCopy,
     EmbeddedSound,
 )
 from muteinous.plugins.video_games.formats.audio.supported import AUDIO_FORMATS
 from muteinous.plugins.video_games.formats.errors import (
+    DecoderUnavailable,
     MalformedFormat,
     ReadCancelled,
     UnsupportedFormat,
@@ -109,6 +114,11 @@ SPEECH_BACKEND = "speech-analysis"
 IN_FLIGHT_LONG_CLIP_SHARE = (
     1 / 30
 )  # Held decoded audio is about 1 MB/s vs 30 MB/s analyzed.
+
+
+def _speech_clip_is_read(pcm: PCMFormat, *, unsupported: bool) -> bool:
+    """Unsupported clips are still drained; long supported clips are not read."""
+    return pcm.frames / pcm.rate <= MAXIMUM_CLIP_SECONDS or unsupported
 
 
 def _prepare_reader_audio(
@@ -500,24 +510,60 @@ def submit_speech_analysis(
         if plan.resolution_notes:
             stage += ": " + " ".join(plan.resolution_notes)
         estimate_sizes = []
+        minimum_temporary = 0
+        loose_assets: dict[SourceAssetId, MinimumTemporary] = {}
         for occurrence in occurrences:
             fmt = formats_by_id[str(occurrence["format_id"])]
             pcm = PCMFormat(**cast(dict[str, Any], occurrence["pcm"]))
             unsupported = language[str(occurrence["segment_id"])].verdict == (
                 LanguageVerdict.UNSUPPORTED
             )
-            if (pcm.frames / pcm.rate <= MAXIMUM_CLIP_SECONDS or unsupported) and (
-                fmt.decoder is not None or fmt.sounds is not None
+            if not _speech_clip_is_read(pcm, unsupported=unsupported):
+                continue
+            pcm_size = pcm.frames * pcm.frame_bytes
+            if is_vgmstream_native_encoding(
+                scan.audio[str(occurrence["segment_id"])].native_encoding
             ):
-                estimate_sizes.append(pcm.frames * pcm.frame_bytes)
-        estimate = sum(sorted(estimate_sizes, reverse=True)[: plan.workers]) * 2
-        available = temporary_space_shortfall(estimate)
-        if available is not None:
-            stage = stage.rstrip(".") + (
-                ". Temporary disk space may run short: about "
-                f"{format_bytes(estimate)} may be needed, "
-                f"{format_bytes(available)} free."
-            )
+                minimum_temporary = max(minimum_temporary, pcm_size)
+            if fmt.sounds is None and fmt.minimum_temporary is not None:
+                minimum_temporary_fn = fmt.minimum_temporary
+                loose_assets[SourceAssetId(str(occurrence["asset_id"]))] = (
+                    minimum_temporary_fn
+                )
+            if fmt.decoder is not None or fmt.sounds is not None:
+                estimate_sizes.append(pcm_size)
+        worker_estimate = sum(sorted(estimate_sizes, reverse=True)[: plan.workers]) * 2
+        for asset, minimum_temporary_fn in loose_assets.items():
+            if context.cancelled:
+                raise ScanCancelled("Speech analysis cancelled")
+            try:
+                relative = Path(str(asset))
+                with open_stable_source(source_path(root, relative)) as (
+                    minimum_stream,
+                    minimum_size,
+                ):
+                    requirement = minimum_temporary_fn(
+                        minimum_stream,
+                        minimum_size,
+                        cancelled=lambda: context.cancelled,
+                    )
+                minimum_temporary = max(minimum_temporary, requirement)
+            except ReadCancelled as error:
+                raise ScanCancelled("Speech analysis cancelled") from error
+            except OSError, MalformedFormat, UnsupportedFormat, DecoderUnavailable:
+                pass
+        estimate = max(worker_estimate, minimum_temporary)
+        if minimum_temporary or estimate:
+            space_text = "Temporary disk space: "
+            if minimum_temporary:
+                space_text += f"at least {format_bytes(minimum_temporary)}, "
+            space_text += f"about {format_bytes(estimate)} estimated."
+            available = temporary_space_shortfall(estimate)
+            if available is not None:
+                space_text += (
+                    f" Only {format_bytes(available)} free; space may run short."
+                )
+            stage = stage.rstrip(".") + ". " + space_text
         context.report(
             Progress(
                 stage=stage,
@@ -537,11 +583,10 @@ def submit_speech_analysis(
             segment_id = str(occurrence["segment_id"])
             pcm_data = occurrence["pcm"]
             pcm = PCMFormat(**cast(dict[str, Any], pcm_data))
-            duration = pcm.frames / pcm.rate
             verdict = language[segment_id].verdict
             unsupported = verdict == LanguageVerdict.UNSUPPORTED
             # A language skip applies at any length, so it is reported as such.
-            if duration > MAXIMUM_CLIP_SECONDS and not unsupported:
+            if not _speech_clip_is_read(pcm, unsupported=unsupported):
                 return (
                     segment_id,
                     SpeechAssessment(

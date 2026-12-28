@@ -10,6 +10,20 @@ from muteinous.core.temporary_space import require_temporary_space, temporary_wr
 from muteinous.infrastructure.tools.vgmstream import DecodedWave
 from muteinous.plugins.video_games.formats.errors import MalformedFormat, ReadCancelled
 
+_VGMSTREAM_NATIVE_PREFIXES = (
+    "wwise-",
+    "fsb-",
+    "fmod-",
+    "unity-",
+    "isb-",
+    "sead-",
+)
+
+
+def is_vgmstream_native_encoding(encoding: str) -> bool:
+    """Recognize encodings assigned by the vgmstream-backed audio readers."""
+    return encoding.startswith(_VGMSTREAM_NATIVE_PREFIXES)
+
 
 class DecodedPCMReader:
     """Copy decoded PCM to a private file, then expose bounded blocks."""

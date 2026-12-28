@@ -10,9 +10,10 @@ from muteinous.core.temporary_space import (
     TemporarySpaceShortfall,
     format_bytes,
     require_temporary_space,
+    temporary_space_shortfall,
     temporary_writes,
 )
-from muteinous.infrastructure.storage._filesystem import InsufficientSpace
+from muteinous.infrastructure.storage._filesystem import InsufficientSpace, StorageError
 
 
 def test_known_shortfall_has_human_message_without_directory(
@@ -57,3 +58,21 @@ def test_sufficient_space_allows_known_write(monkeypatch: pytest.MonkeyPatch) ->
     )
 
     require_temporary_space(50)
+
+
+def test_failed_temporary_space_measurement_is_sanitized_and_advisory(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def unavailable(_path: object) -> object:
+        raise OSError("measurement failed")
+
+    monkeypatch.setattr(
+        "muteinous.infrastructure.storage.space.shutil.disk_usage",
+        unavailable,
+    )
+    assert temporary_space_shortfall(1024) is None
+    with pytest.raises(
+        StorageError, match="Cannot establish available temporary disk space"
+    ) as error:
+        require_temporary_space(1024)
+    assert tempfile.gettempdir() not in str(error.value)

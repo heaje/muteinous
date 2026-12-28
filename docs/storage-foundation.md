@@ -18,15 +18,22 @@ For restart integration, `current_identity(result)` reads the manifest-bound met
 
 Scan and speech use the shared temporary-space policy for known large writes. A
 known per-item shortfall is reported and skipped while other items continue;
-write-time exhaustion fails the job without publishing a result. Speech's
-worker-based up-front estimate only warns. Scan reports a known minimum copy
-size as a floor, not a total-use estimate, and proceeds when the minimum is
-unknown. ZIP/VPK scan minima inspect only entries larger than 8 MiB. All checks
-are advisory: no space is reserved, and concurrent speech
-workers can both pass a check before one still runs out of space. Decoder output
-size is unknown before decoding during a scan. After decoder failure, less than
-1 MiB free is treated as a full disk; this heuristic has not been verified with
-a real vgmstream binary. Messages contain no paths.
+write-time exhaustion fails the job without publishing a result. Whenever
+something needs temporary space, speech reports the known minimum (if nonzero)
+and a worker-based estimate (floored at that minimum),
+and warns with free space when the estimate exceeds reported capacity; this
+up-front check is advisory and never refuses the job. The minimum is the largest
+single decoder-PCM or loose-file copy size known for clips that will be read;
+container copy sizes remain unknown, though decoder-backed PCM sizes from those
+clips are included. Scan reports a known minimum copy size as a floor, not a
+total-use estimate, and proceeds when the minimum is unknown. ZIP/VPK scan
+minima inspect only entries larger than 8 MiB. No space is reserved, and
+concurrent speech workers can both pass a check before one still runs out of
+space. Decoder output size is unknown before decoding during a scan. After
+decoder failure, less than 1 MiB free is treated as a full disk; this heuristic
+has not been verified with a real vgmstream binary. If free space cannot be
+measured, up-front reports continue without a warning and a check before a write
+fails the job. Messages contain no paths.
 
 ## Publication and recovery
 
