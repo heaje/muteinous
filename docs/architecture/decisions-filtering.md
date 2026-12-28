@@ -61,6 +61,8 @@ Reference-based navigation, not a determination of amendment scope. Read the [fu
 ### D176 — Required context model and narrow initial contextual review
 
 > **Current interpretation:** [Amendment 2026-12-08](decisions-amendments-december.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu) supersedes the GPU parts: speech recognition and context judgment run on the CPU only.
+>
+> **Later amendment:** [Amendment 2026-12-28: inactive contextual overrides apply again when their inputs return (#98)](decisions-amendments-december.md#amendment-2026-12-28-inactive-contextual-overrides-apply-again-when-their-inputs-return-98) clarifies reactivation when the same source and judge input return.
 
 **Agreed (M3-D08-SCOPE, M3-D14, M3-D15).** Completing the supported filtering workflow requires a verified available application-managed context model even if no contextual candidate requires inference; do not perform unnecessary inference. Deterministic classification remains supported within this workflow. No model-free filtering mode, automatic fallback or manual substitution for missing/failed inference. Missing, declined, corrupted or incompatible required models are setup blockers; runtime failures remain unresolved until properly resolved. D144–D145 explicit acquisition/activation approval, integrity and offline reuse apply; retain default CPU judge execution from the November 27 amendment unless measured evidence warrants a reviewed change. Preserve independently valid scan, speech and classification results. Unavailability does not prevent unrelated discovery, scanning, speech analysis, settings editing, inspection of existing valid results or restoration.
 

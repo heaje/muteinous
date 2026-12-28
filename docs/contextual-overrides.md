@@ -8,4 +8,4 @@ A record is inactive if its source fingerprints or judge input differ: this incl
 
 The store is a schema-versioned JSON file with atomic replacement and a single-writer assumption. Callers must supply verified original fingerprints and a whole-content evaluation. Reset removes active or inactive records.
 
-Verification is synthetic only: no real model or game data, no application caller or UI, and the audio edit planner is not integrated. Edit-outcome fingerprints and stale-preview invalidation are not implemented (#248); effective overrides change required edits, so #248 must account for them. D14/D15 original resolution is not implemented here.
+Verification is synthetic only: no real model or game data and no application caller or UI. The core audio edit planner consumes effective overrides, but is not wired into the application. Edit-outcome fingerprints and stale-preview invalidation are not implemented (#248); effective overrides change required edits, so #248 must account for them. D14/D15 original resolution is not implemented here.

@@ -2,6 +2,8 @@ from pathlib import Path
 
 import pytest
 
+from muteinous.core.audio.pcm import PCMFormat
+from muteinous.core.filtering.audio_edits import AudioPlanStatus, plan_audio_edits
 from muteinous.core.filtering.effective import resolve
 from muteinous.core.filtering.judgment import (
     JudgeIdentity,
@@ -380,3 +382,41 @@ def test_overrides_do_not_propagate_between_occurrences_or_modalities() -> None:
             == item.original.outcome
             == ModelDecision(True, 0.9, False)
         )
+
+
+@pytest.mark.parametrize(
+    ("probability", "choice", "has_instruction"),
+    [(0.9, False, False), (0.1, True, True)],
+)
+def test_audio_plan_uses_effective_contextual_override(
+    probability: float, choice: bool, has_instruction: bool
+) -> None:
+    matcher = setup_matcher()
+    speech = SpeechAnalysisResult(
+        SegmentKey("content", "line"),
+        "blorf",
+        (WordTiming("blorf", 1.0, 1.3),),
+        3.0,
+    )
+    segment = speech_segment(matcher, speech)
+    source = {"line": {SourceAssetId("asset"): SourceFingerprint("source")}}
+    evaluation = evaluate_filtering(
+        FakeJudgeProvider(FakeJudge(probability)),
+        matcher.config,
+        "content",
+        (segment,),
+        source,
+    )
+    record = contextual_override(
+        evaluation.result, evaluation.result.occurrences[0], censor=choice
+    )
+    application = apply_overrides(evaluation, (record,))
+    plan = plan_audio_edits(
+        speech,
+        application.classified,
+        config=matcher.config,
+        pcm=PCMFormat(100, 1, "s16", 300),
+        language=_language(),
+    )
+    assert (plan.instruction is not None) is has_instruction
+    assert (plan.status is AudioPlanStatus.READY) is has_instruction
