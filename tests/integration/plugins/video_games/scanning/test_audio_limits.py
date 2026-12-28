@@ -21,9 +21,11 @@ from muteinous.infrastructure.tools.vgmstream import VgmstreamDecoder
 from muteinous.plugins.video_games.formats.audio.supported import audio_formats
 from muteinous.plugins.video_games.scanning.job import submit_scan
 from muteinous.plugins.video_games.scanning.speech import submit_speech_analysis
-from tests.support.audio_banks import fsb5
+from tests.support.audio_banks import fsb5, marker
 from tests.support.scanning import make_queue, originals
 from tests.support.speech import FakeAligner, FakeRecognizer, speech_pipeline
+from tests.support.unity import audio_clip, serialized_file, unity_bundle
+from tests.support.vpk import build_vpk
 from tests.support.wwise import build_wem, stand_in_provider
 
 
@@ -32,6 +34,104 @@ def _limits(monkeypatch: pytest.MonkeyPatch, **values: int) -> AudioLimits:
         value_range = (1, 10) if name == "decoder_timeout_seconds" else (1, 4096)
         monkeypatch.setitem(limits_module.LIMIT_RANGES, name, value_range)
     return AudioLimits(**values)
+
+
+@pytest.mark.parametrize("archive_kind", ["zip", "vpk"])
+@pytest.mark.parametrize(
+    ("limit_name", "low_value", "raised_value"),
+    [("max_bundle_bytes", 64, 4096), ("max_archive_audio_bytes", 100, 4096)],
+)
+def test_archive_scan_can_raise_bundle_and_total_audio_limits(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    archive_kind: str,
+    limit_name: str,
+    low_value: int,
+    raised_value: int,
+) -> None:
+    low = _limits(monkeypatch, **{limit_name: low_value})
+    monkeypatch.setitem(limits_module.LIMIT_RANGES, limit_name, (1, raised_value))
+    raised = AudioLimits(**{limit_name: raised_value})
+    if limit_name == "max_bundle_bytes":
+        bank = fsb5(marker(["01000200"]))
+        content = unity_bundle(
+            [
+                (
+                    "assets/main.assets",
+                    serialized_file([(71, audio_clip("voice.resource", len(bank)))]),
+                    4,
+                ),
+                ("voice.resource", bank, 0),
+            ]
+        )
+        entries = [("extensionless", content)]
+        expected_ids = [
+            f"{archive_kind}:voices.{archive_kind}::extensionless::assets/main.assets/71/1"
+        ]
+        detail = (
+            f"{archive_kind.upper()} Unity bundle entry exceeds the "
+            f"{low_value} bytes limit"
+        )
+    else:
+        entries = [
+            ("small.wem", build_wem(bytes(40))),
+            ("large.wem", build_wem(bytes(40))),
+        ]
+        expected_ids = [
+            f"{archive_kind}:voices.{archive_kind}::small.wem",
+            f"{archive_kind}:voices.{archive_kind}::large.wem",
+        ]
+        detail = f"{archive_kind.upper()} audio exceeds the {low_value} bytes limit"
+
+    root = tmp_path / "install"
+    root.mkdir()
+    archive_path = root / f"voices.{archive_kind}"
+    if archive_kind == "zip":
+        with zipfile.ZipFile(archive_path, "w") as archive:
+            for name, content in entries:
+                archive.writestr(name, content)
+    else:
+        archive_path.write_bytes(
+            build_vpk(
+                entries[0][0],
+                entries[0][1],
+                entries=tuple((name, content, 0, False) for name, content in entries),
+            )[0]
+        )
+
+    namespace = ProvisionalNamespace("video-games", "known-originals")
+    with make_queue() as queue:
+        first_job = submit_scan(
+            queue,
+            namespace=namespace,
+            root=root,
+            check_original=originals,
+            formats=audio_formats(stand_in_provider(), low),
+        )
+        assert queue.drain(10)
+        first = queue.snapshot(first_job).result
+        assert isinstance(first, ScanResult)
+        assert any(detail in failure.detail for failure in first.failures.values())
+        limited_ids = (
+            set()
+            if limit_name == "max_bundle_bytes"
+            else {f"{archive_kind}:voices.{archive_kind}::small.wem"}
+        )
+        assert {segment.id for segment in first.segments} == limited_ids
+
+        second_job = submit_scan(
+            queue,
+            namespace=namespace,
+            root=root,
+            check_original=originals,
+            formats=audio_formats(stand_in_provider(), raised),
+            previous=first,
+        )
+        assert queue.drain(10)
+        second = queue.snapshot(second_job).result
+    assert isinstance(second, ScanResult)
+    assert {segment.id for segment in second.segments} == set(expected_ids)
+    assert not second.failures
 
 
 def test_zip_scan_can_raise_and_restore_sound_limit(
