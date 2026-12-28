@@ -50,7 +50,7 @@
 
 | Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
 | --- | --- | --- | --- | --- |
-| D56 | Initial / as applicable | In progress | [#96](https://github.com/heaje/muteinous/issues/96) / [PR #148](https://github.com/heaje/muteinous/pull/148) | Per-status coverage counts with optional per-segment identifiers and no source text ([code](../../src/muteinous/core/filtering/language/outcome.py)); no persistence or presentation. |
+| D56 | Initial / as applicable | In progress | [#96](https://github.com/heaje/muteinous/issues/96) / [PR #148](https://github.com/heaje/muteinous/pull/148) | Per-status coverage counts with optional per-segment identifiers and no source text ([code](../../src/muteinous/core/filtering/language/outcome.py)); the #249 coverage report consumes `LanguageCoverage` but adds no persistence or presentation. |
 
 ## D57
 
