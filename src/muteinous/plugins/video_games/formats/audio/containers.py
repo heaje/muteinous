@@ -8,6 +8,7 @@ from typing import BinaryIO, cast
 
 from blake3 import blake3
 
+from muteinous.core.audio.limits import DEFAULT_LIMITS, AudioLimits
 from muteinous.infrastructure.sources.fingerprints import (
     SourceHasher,
     UnstableSourceError,
@@ -15,7 +16,6 @@ from muteinous.infrastructure.sources.fingerprints import (
 from muteinous.infrastructure.tools.vgmstream import VgmstreamDecoder
 from muteinous.models.source import SourceFingerprint
 from muteinous.plugins.video_games.formats.audio.base import (
-    MAX_SOUND_BYTES,
     AudioFormat,
     Sound,
     SoundListing,
@@ -189,6 +189,7 @@ def _minimum_listed_sound(
     stream: BinaryIO,
     size: int,
     *,
+    max_bytes: int,
     cancelled: Callable[[], bool] | None = None,
 ) -> int:
     result = listing(stream, size, cancelled=cancelled)
@@ -198,7 +199,7 @@ def _minimum_listed_sound(
                 sound.size
                 for sound in result.sounds
                 if 0 <= sound.offset <= size
-                and 0 <= sound.size <= MAX_SOUND_BYTES
+                and 0 <= sound.size <= max_bytes
                 and sound.size <= size - sound.offset
             ),
             default=0,
@@ -210,6 +211,7 @@ def _minimum_listed_sound(
 
 def bank_format(
     decoder: Callable[[], VgmstreamDecoder] | None,
+    limits: AudioLimits = DEFAULT_LIMITS,
 ) -> AudioFormat:
     def matches(head: bytes) -> bool:
         return head.startswith(b"BKHD")
@@ -220,7 +222,7 @@ def bank_format(
         4,
         matches,
         lambda stream, size, **kwargs: WEMReader(
-            stream, size, decoder=decoder, **kwargs
+            stream, size, decoder=decoder, max_bytes=limits.max_sound_bytes, **kwargs
         ),
         "vgmstream-r2168",
         lambda stream, size, **kwargs: list_bank(stream, 0, size, **kwargs),
@@ -228,6 +230,7 @@ def bank_format(
             lambda source, length, **options: list_bank(source, 0, length, **options),
             stream,
             size,
+            max_bytes=limits.max_sound_bytes,
             cancelled=kwargs.get("cancelled"),
         ),
     )
@@ -235,6 +238,7 @@ def bank_format(
 
 def package_format(
     decoder: Callable[[], VgmstreamDecoder] | None,
+    limits: AudioLimits = DEFAULT_LIMITS,
 ) -> AudioFormat:
     return AudioFormat(
         "pck",
@@ -242,7 +246,7 @@ def package_format(
         4,
         lambda head: head.startswith(b"AKPK"),
         lambda stream, size, **kwargs: WEMReader(
-            stream, size, decoder=decoder, **kwargs
+            stream, size, decoder=decoder, max_bytes=limits.max_sound_bytes, **kwargs
         ),
         "vgmstream-r2168",
         list_package,
@@ -250,6 +254,7 @@ def package_format(
             list_package,
             stream,
             size,
+            max_bytes=limits.max_sound_bytes,
             cancelled=kwargs.get("cancelled"),
         ),
     )

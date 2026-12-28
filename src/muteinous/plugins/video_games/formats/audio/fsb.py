@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import struct
 from collections.abc import Callable
+from functools import partial
 from typing import BinaryIO
 
+from muteinous.core.audio.limits import DEFAULT_LIMITS, AudioLimits, describe_limit
 from muteinous.infrastructure.tools.vgmstream import VgmstreamDecoder
 from muteinous.plugins.video_games.formats.audio.base import (
     AudioFormat,
@@ -16,7 +18,6 @@ from muteinous.plugins.video_games.formats.audio.base import (
 )
 from muteinous.plugins.video_games.formats.audio.reading import read_within
 from muteinous.plugins.video_games.formats.audio.staged import (
-    MAX_BANK_BYTES,
     MAX_BANK_SOUNDS,
     bank_stage,
     decoder_instance,
@@ -38,6 +39,7 @@ def _minimum_bank(
     stream: BinaryIO,
     size: int,
     *,
+    max_bytes: int,
     cancelled: Callable[[], bool] | None = None,
     volumes: OpenVolume | None = None,
 ) -> int:
@@ -48,7 +50,7 @@ def _minimum_bank(
             (
                 sound.size
                 for sound in listing.sounds
-                if sound.size <= MAX_BANK_BYTES
+                if sound.size <= max_bytes
                 and 0 <= sound.offset <= size
                 and sound.size <= size - sound.offset
             ),
@@ -94,6 +96,8 @@ def fsb_size(
     offset: int,
     end: int,
     cancelled: Callable[[], bool] | None,
+    *,
+    max_bytes: int,
 ) -> tuple[int, int]:
     _check(cancelled)
     magic = _read(stream, offset, 4, end)
@@ -131,8 +135,8 @@ def fsb_size(
         raise UnsupportedFormat("FSB sample count exceeds supported limit")
     if total > end - offset:
         raise MalformedFormat("truncated FSB bank")
-    if total > MAX_BANK_BYTES:
-        raise UnsupportedFormat("bank exceeds the 2 GiB limit")
+    if total > max_bytes:
+        raise UnsupportedFormat(f"bank exceeds the {describe_limit(max_bytes)} limit")
     return total, count
 
 
@@ -143,6 +147,7 @@ def _fsb_chain(
     cancelled: Callable[[], bool] | None,
     *,
     strict_first: bool,
+    max_bytes: int,
 ) -> tuple[list[tuple[int, int]], list[Exception]]:
     banks: list[tuple[int, int]] = []
     problems: list[Exception] = []
@@ -165,7 +170,9 @@ def _fsb_chain(
                 break
             position = trimmed
         try:
-            length, count = fsb_size(stream, position, end, cancelled)
+            length, count = fsb_size(
+                stream, position, end, cancelled, max_bytes=max_bytes
+            )
         except (MalformedFormat, UnsupportedFormat) as error:
             if strict_first and first:
                 raise
@@ -189,12 +196,15 @@ def _fsb_listing(
     size: int,
     *,
     cancelled: Callable[[], bool] | None = None,
+    max_bytes: int,
 ) -> SoundListing:
     magic = _read(stream, 0, 4, size)
     if magic == b"FSB5":
-        banks, errors = _fsb_chain(stream, 0, size, cancelled, strict_first=True)
+        banks, errors = _fsb_chain(
+            stream, 0, size, cancelled, strict_first=True, max_bytes=max_bytes
+        )
     else:
-        length, count = fsb_size(stream, 0, size, cancelled)
+        length, count = fsb_size(stream, 0, size, cancelled, max_bytes=max_bytes)
         banks = [(0, length)] if count else []
         errors = []
         trailing, _ = _skip_zeros(stream, length, size, cancelled)
@@ -215,6 +225,7 @@ def _fmod_listing(
     size: int,
     *,
     cancelled: Callable[[], bool] | None = None,
+    max_bytes: int,
 ) -> SoundListing:
     if (
         size < 12
@@ -258,7 +269,12 @@ def _fmod_listing(
                 )
             else:
                 banks, errors = _fsb_chain(
-                    stream, payload, chunk_end, cancelled, strict_first=False
+                    stream,
+                    payload,
+                    chunk_end,
+                    cancelled,
+                    strict_first=False,
+                    max_bytes=max_bytes,
                 )
                 for offset, bank_size in banks:
                     sounds.append(Sound(str(len(sounds)), offset, bank_size))
@@ -272,8 +288,10 @@ def _fmod_listing(
 
 def fsb_format(
     decoder: Callable[[], VgmstreamDecoder] | None = None,
+    limits: AudioLimits = DEFAULT_LIMITS,
 ) -> AudioFormat:
-    stage_bank = bank_stage(".fsb", "fsb", decoder)
+    listing = partial(_fsb_listing, max_bytes=limits.max_bank_bytes)
+    stage_bank = bank_stage(".fsb", "fsb", decoder, limits.max_bank_bytes)
     return AudioFormat(
         "fsb",
         frozenset({".fsb"}),
@@ -281,13 +299,14 @@ def fsb_format(
         lambda head: head.startswith((b"FSB1", b"FSB2", b"FSB3", b"FSB4", b"FSB5")),
         refuse_whole_bank_reader,
         "vgmstream-r2168",
-        _fsb_listing,
+        listing,
         stage=stage_bank,
         minimum_temporary=lambda stream, size, **kwargs: _minimum_bank(
-            _fsb_listing,
+            listing,
             decoder,
             stream,
             size,
+            max_bytes=limits.max_bank_bytes,
             cancelled=kwargs.get("cancelled"),
         ),
     )
@@ -295,8 +314,10 @@ def fsb_format(
 
 def fmod_format(
     decoder: Callable[[], VgmstreamDecoder] | None = None,
+    limits: AudioLimits = DEFAULT_LIMITS,
 ) -> AudioFormat:
-    stage_bank = bank_stage(".fsb", "fmod", decoder)
+    listing = partial(_fmod_listing, max_bytes=limits.max_bank_bytes)
+    stage_bank = bank_stage(".fsb", "fmod", decoder, limits.max_bank_bytes)
     return AudioFormat(
         "fmod",
         frozenset({".bank"}),
@@ -304,13 +325,14 @@ def fmod_format(
         lambda head: len(head) >= 12 and head[:4] == b"RIFF" and head[8:12] == b"FEV ",
         refuse_whole_bank_reader,
         "vgmstream-r2168",
-        _fmod_listing,
+        listing,
         stage=stage_bank,
         minimum_temporary=lambda stream, size, **kwargs: _minimum_bank(
-            _fmod_listing,
+            listing,
             decoder,
             stream,
             size,
+            max_bytes=limits.max_bank_bytes,
             cancelled=kwargs.get("cancelled"),
         ),
     )

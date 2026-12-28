@@ -34,7 +34,9 @@ stored in banks are not used.
 The reader refuses encrypted or non-FSB5 FMOD bank payloads, and the encrypted
 data flag in FSB3/FSB4. SEAD HCA material with its encryption flag or any
 nonzero cipher value is refused; vgmstream may otherwise decrypt or strip it. Big-endian
-SEAD is unsupported. A bank is limited to 2 GiB and a bank to 200,000 sounds.
+SEAD is unsupported. A bank is limited to 2 GiB by default and a bank to 200,000 sounds;
+see [size and time limits](scanning.md#size-and-time-limits) for configurable
+limits.
 FSB5 data embedded inside other engine data, rather than starting a file, is
 not located by these readers; the separate [Unity reader](unity-reading.md)
 supports its documented in-bundle streamed FSB5 layout. Other `.sab` header variants are not read by PyAV or vgmstream and

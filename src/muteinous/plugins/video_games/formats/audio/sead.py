@@ -7,6 +7,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import BinaryIO
 
+from muteinous.core.audio.limits import DEFAULT_LIMITS, AudioLimits, describe_limit
 from muteinous.infrastructure.tools.vgmstream import VgmstreamDecoder
 from muteinous.plugins.video_games.formats.audio.base import (
     AudioFormat,
@@ -17,7 +18,6 @@ from muteinous.plugins.video_games.formats.audio.base import (
 )
 from muteinous.plugins.video_games.formats.audio.reading import read_within
 from muteinous.plugins.video_games.formats.audio.staged import (
-    MAX_BANK_BYTES,
     StagedVgmstreamBank,
     decoder_instance,
     refuse_whole_bank_reader,
@@ -51,9 +51,9 @@ def _read(stream: BinaryIO, offset: int, count: int, size: int) -> bytes:
     )
 
 
-def _check_header(stream: BinaryIO, size: int) -> bytes:
-    if size > MAX_BANK_BYTES:
-        raise UnsupportedFormat("bank exceeds the 2 GiB limit")
+def _check_header(stream: BinaryIO, size: int, max_bytes: int) -> bytes:
+    if size > max_bytes:
+        raise UnsupportedFormat(f"bank exceeds the {describe_limit(max_bytes)} limit")
     magic = _read(stream, 0, 4, size)
     if magic not in (b"sabf", b"mabf"):
         raise UnsupportedFormat("not a SEAD bank")
@@ -121,20 +121,21 @@ def _listing(
     stream: BinaryIO,
     size: int,
     *,
+    max_bytes: int,
     cancelled: Callable[[], bool] | None = None,
 ) -> SoundListing:
-    magic = _check_header(stream, size)
+    magic = _check_header(stream, size, max_bytes)
     section = _section_layout(stream, size, magic)
     _material_offsets(stream, size, section, cancelled)
     return SoundListing((Sound("0", 0, size),))
 
 
 def _check_unencrypted(
-    path: Path, index: int, cancelled: Callable[[], bool] | None
+    path: Path, index: int, cancelled: Callable[[], bool] | None, max_bytes: int
 ) -> None:
     size = path.stat().st_size
     with path.open("rb") as stream:
-        magic = _check_header(stream, size)
+        magic = _check_header(stream, size, max_bytes)
         section = _section_layout(stream, size, magic)
         offsets = _material_offsets(stream, size, section, cancelled)
         if not 1 <= index <= len(offsets):
@@ -170,6 +171,7 @@ def _check_unencrypted(
 
 def sead_format(
     decoder: Callable[[], VgmstreamDecoder] | None = None,
+    limits: AudioLimits = DEFAULT_LIMITS,
 ) -> AudioFormat:
     def minimum_temporary(
         stream: BinaryIO,
@@ -178,9 +180,9 @@ def sead_format(
         cancelled: Callable[[], bool] | None = None,
         volumes: OpenVolume | None = None,
     ) -> int:
-        if size > MAX_BANK_BYTES:
+        if size > limits.max_bank_bytes:
             return 0
-        _listing(stream, size, cancelled=cancelled)
+        _listing(stream, size, max_bytes=limits.max_bank_bytes, cancelled=cancelled)
         decoder_instance(decoder)
         return size
 
@@ -190,7 +192,7 @@ def sead_format(
         *,
         cancelled: Callable[[], bool] | None = None,
     ) -> StagedVgmstreamBank:
-        magic = _check_header(stream, size)
+        magic = _check_header(stream, size, limits.max_bank_bytes)
         return StagedVgmstreamBank(
             stream,
             size,
@@ -199,7 +201,10 @@ def sead_format(
             decoder,
             None,
             cancelled,
-            _check_unencrypted,
+            max_bytes=limits.max_bank_bytes,
+            before_open=lambda path, index, check_cancelled: _check_unencrypted(
+                path, index, check_cancelled, limits.max_bank_bytes
+            ),
         )
 
     stage_bank: StageBank = stage
@@ -210,7 +215,9 @@ def sead_format(
         lambda head: head.startswith((b"sabf", b"mabf")),
         refuse_whole_bank_reader,
         "vgmstream-r2168",
-        _listing,
+        lambda stream, size, **kwargs: _listing(
+            stream, size, max_bytes=limits.max_bank_bytes, **kwargs
+        ),
         stage=stage_bank,
         minimum_temporary=minimum_temporary,
     )

@@ -8,7 +8,8 @@ serialized node name and object path ID.
 
 Unity bundles inside ZIP or VPK archives are read. Each claimed bundle entry is
 copied to temporary disk for listing, even when it contains no audio. The bundle
-entry limit is 8 GiB; archive limits and temporary storage are described in the
+entry limit is 8 GiB by default; see [size and time limits](scanning.md#size-and-time-limits)
+for its configurable limit. Other archive limits and temporary storage are described in the
 ZIP and VPK guides. `UnityWeb` and `UnityRaw`,
 encrypted/vendor flags, unsupported compression and malformed tables are
 refused. LZMA bundles are read; serialized versions 17–22

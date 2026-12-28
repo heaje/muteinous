@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from dataclasses import field as dataclass_field
 from typing import BinaryIO, cast
 
+from muteinous.core.audio.limits import DEFAULT_LIMITS, AudioLimits
 from muteinous.infrastructure.tools.vgmstream import VgmstreamDecoder
 from muteinous.plugins.video_games.formats.audio.base import (
     AudioFormat,
@@ -35,7 +36,6 @@ from muteinous.plugins.video_games.formats.errors import (
 _MAX_CLIPS_PER_BUNDLE = 200_000
 MAX_AUDIOCLIP_OBJECT_BYTES = 64 * 1024
 MAX_CLIP_STRING_BYTES = 64 * 1024
-MAX_BUNDLE_ENTRY_BYTES = 8 * 1024 * 1024 * 1024
 SERIALIZED_FILE_NODE_FLAG = 4
 
 
@@ -92,7 +92,10 @@ def _clip(data: bytes, endian: str) -> tuple[str, str, int, int]:
     return name, source, offset, size
 
 
-def unity_format(decoder: Callable[[], VgmstreamDecoder] | None = None) -> AudioFormat:
+def unity_format(
+    decoder: Callable[[], VgmstreamDecoder] | None = None,
+    limits: AudioLimits = DEFAULT_LIMITS,
+) -> AudioFormat:
     def collect(
         bundle: UnityBundle, cancelled: Callable[[], bool] | None
     ) -> SoundListing:
@@ -161,7 +164,13 @@ def unity_format(decoder: Callable[[], VgmstreamDecoder] | None = None) -> Audio
                     )
                     if data_view.read(4) != b"FSB5":
                         raise UnsupportedFormat("Unity AudioClip data is not FSB5")
-                    fsb_size(data_view, 0, data_size, cancelled)
+                    fsb_size(
+                        data_view,
+                        0,
+                        data_size,
+                        cancelled,
+                        max_bytes=limits.max_bank_bytes,
+                    )
                     sounds.append(
                         UnitySound(
                             key,
@@ -202,7 +211,7 @@ def unity_format(decoder: Callable[[], VgmstreamDecoder] | None = None) -> Audio
     def unsupported_open(*_args: object, **_kwargs: object) -> object:
         raise UnsupportedFormat("Unity bundles do not have a whole-file reader")
 
-    stage = bank_stage(".fsb", "unity", decoder)
+    stage = bank_stage(".fsb", "unity", decoder, limits.max_bank_bytes)
 
     return AudioFormat(
         "unity",
@@ -214,5 +223,5 @@ def unity_format(decoder: Callable[[], VgmstreamDecoder] | None = None) -> Audio
         listing,
         stage=stage,
         sound_data=sound_data,
-        max_entry_bytes=MAX_BUNDLE_ENTRY_BYTES,
+        max_entry_bytes=limits.max_bundle_bytes,
     )

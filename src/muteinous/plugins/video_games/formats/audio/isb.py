@@ -6,6 +6,7 @@ import struct
 from collections.abc import Callable
 from typing import BinaryIO
 
+from muteinous.core.audio.limits import DEFAULT_LIMITS, AudioLimits
 from muteinous.infrastructure.tools.vgmstream import VgmstreamDecoder
 from muteinous.plugins.video_games.formats.audio.base import (
     AudioFormat,
@@ -14,7 +15,6 @@ from muteinous.plugins.video_games.formats.audio.base import (
     SoundListing,
 )
 from muteinous.plugins.video_games.formats.audio.staged import (
-    MAX_BANK_BYTES,
     bank_stage,
     decoder_instance,
     refuse_whole_bank_reader,
@@ -39,8 +39,9 @@ def _listing(stream: BinaryIO, size: int, **kwargs: object) -> SoundListing:
 
 def isb_format(
     decoder: Callable[[], VgmstreamDecoder] | None = None,
+    limits: AudioLimits = DEFAULT_LIMITS,
 ) -> AudioFormat:
-    stage_bank = bank_stage(".isb", "isb", decoder)
+    stage_bank = bank_stage(".isb", "isb", decoder, limits.max_bank_bytes)
 
     def minimum_temporary(
         stream: BinaryIO,
@@ -49,7 +50,7 @@ def isb_format(
         cancelled: Callable[[], bool] | None = None,
         volumes: OpenVolume | None = None,
     ) -> int:
-        if size > MAX_BANK_BYTES:
+        if size > limits.max_bank_bytes:
             return 0
         _listing(stream, size)
         decoder_instance(decoder)

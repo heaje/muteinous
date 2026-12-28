@@ -8,6 +8,7 @@ from contextlib import closing, contextmanager
 from dataclasses import dataclass, field
 from typing import BinaryIO, cast
 
+from muteinous.core.audio.limits import DEFAULT_LIMITS, AudioLimits, describe_limit
 from muteinous.core.temporary_space import require_temporary_space, temporary_writes
 from muteinous.infrastructure.sources.fingerprints import UnstableSourceError
 from muteinous.plugins.video_games.formats.audio.archive_claims import claim as _claim
@@ -15,8 +16,6 @@ from muteinous.plugins.video_games.formats.audio.archive_claims import nested_ar
 from muteinous.plugins.video_games.formats.audio.archive_claims import suffix as _suffix
 from muteinous.plugins.video_games.formats.audio.base import (
     ARCHIVE_MINIMUM_ENTRY_BYTES,
-    MAX_ARCHIVE_AUDIO_BYTES,
-    MAX_SOUND_BYTES,
     AudioFormat,
     AudioReader,
     OpenVolume,
@@ -33,7 +32,6 @@ from muteinous.plugins.video_games.formats.audio.embedded import (
     copy_blocks,
     reject_identity_conflicts,
 )
-from muteinous.plugins.video_games.formats.audio.staged import MAX_BANK_BYTES
 from muteinous.plugins.video_games.formats.containers.vpk import SIGNATURE_BYTES
 from muteinous.plugins.video_games.formats.containers.zip_archive import (
     CHUNK_SIZE,
@@ -60,7 +58,9 @@ def _suffix_claims_audio_or_zip(name: str, suffixes: frozenset[str]) -> bool:
     return suffix in {".zip", ".vpk"} or suffix in suffixes
 
 
-def zip_format(inner: Sequence[AudioFormat]) -> AudioFormat:
+def zip_format(
+    inner: Sequence[AudioFormat], limits: AudioLimits = DEFAULT_LIMITS
+) -> AudioFormat:
     formats = tuple(inner)
     max_head = max((item.head_size for item in formats), default=0)
     inner_suffixes = frozenset(suffix for fmt in formats for suffix in fmt.suffixes)
@@ -121,32 +121,38 @@ def zip_format(inner: Sequence[AudioFormat]) -> AudioFormat:
             if fmt.sounds is not None:
                 bank_names.add(entry.name)
             bank_limit = (
-                MAX_BANK_BYTES if fmt.max_entry_bytes is None else fmt.max_entry_bytes
+                limits.max_bank_bytes
+                if fmt.max_entry_bytes is None
+                else fmt.max_entry_bytes
             )
             if fmt.sounds is not None and entry.info.file_size > bank_limit:
                 problems.append(
                     SoundProblem(
                         entry.name,
                         UnsupportedFormat(
-                            f"ZIP {'Unity bundle' if fmt.id == 'unity' else 'bank'} entry exceeds the {bank_limit // (1024**3)} GiB limit"
+                            f"ZIP {'Unity bundle' if fmt.id == 'unity' else 'bank'} entry exceeds the {describe_limit(bank_limit)} limit"
                         ),
                     )
                 )
                 continue
-            if fmt.sounds is None and entry.info.file_size > MAX_SOUND_BYTES:
+            if fmt.sounds is None and entry.info.file_size > limits.max_sound_bytes:
                 problems.append(
                     SoundProblem(
                         entry.name,
-                        UnsupportedFormat("ZIP audio entry exceeds the 512 MiB limit"),
+                        UnsupportedFormat(
+                            f"ZIP audio entry exceeds the {describe_limit(limits.max_sound_bytes)} limit"
+                        ),
                     )
                 )
                 continue
             total += entry.info.file_size
-            if total > MAX_ARCHIVE_AUDIO_BYTES:
+            if total > limits.max_archive_audio_bytes:
                 problems.append(
                     SoundProblem(
                         entry.name,
-                        UnsupportedFormat("ZIP audio exceeds the 32 GiB limit"),
+                        UnsupportedFormat(
+                            f"ZIP audio exceeds the {describe_limit(limits.max_archive_audio_bytes)} limit"
+                        ),
                     )
                 )
                 continue
@@ -161,7 +167,7 @@ def zip_format(inner: Sequence[AudioFormat]) -> AudioFormat:
                         staged.seek(0)
                         if bank_size > bank_limit:
                             raise UnsupportedFormat(
-                                f"ZIP {'Unity bundle' if fmt.id == 'unity' else 'bank'} entry exceeds the {bank_limit // (1024**3)} GiB limit"
+                                f"ZIP {'Unity bundle' if fmt.id == 'unity' else 'bank'} entry exceeds the {describe_limit(bank_limit)} limit"
                             )
                         bank_listing = fmt.sounds(
                             staged, bank_size, cancelled=cancelled
@@ -220,7 +226,7 @@ def zip_format(inner: Sequence[AudioFormat]) -> AudioFormat:
         directory = read_directory(stream, size, cancelled=cancelled)
         if (
             sum(entry.info.file_size for entry in directory.entries)
-            > MAX_ARCHIVE_AUDIO_BYTES
+            > limits.max_archive_audio_bytes
         ):
             return 0
         for entry in sorted(
@@ -243,13 +249,13 @@ def zip_format(inner: Sequence[AudioFormat]) -> AudioFormat:
             entry_size = entry.info.file_size
             if fmt.sounds is not None:
                 limit = (
-                    MAX_BANK_BYTES
+                    limits.max_bank_bytes
                     if fmt.max_entry_bytes is None
                     else fmt.max_entry_bytes
                 )
                 if entry_size <= limit:
                     return entry_size
-            elif entry_size <= MAX_SOUND_BYTES:
+            elif entry_size <= limits.max_sound_bytes:
                 return entry_size
         return 0
 
