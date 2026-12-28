@@ -69,6 +69,8 @@ In general, models must not import infrastructure, UI or game adapters; core mus
 
 ## M3 filtering responsibilities
 
+Core audio edit planning is documented in the [audio edit planning guide](../audio-edit-planning.md); it has no application caller yet.
+
 Shared language assessment lives in `core/filtering/language/` ([guide](../language-assessment.md)).
 The context-judge boundary and its input/outcome contract live in [`core/filtering/judgment.py`](../../src/muteinous/core/filtering/judgment.py) ([guide](../context-judge.md)).
 

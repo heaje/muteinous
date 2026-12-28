@@ -271,6 +271,8 @@ The start-of-word rule (research arm C) is **not adopted**.
 
 **Dated note (2026-12-22):** Open points 5 and 6 above, and the #124 research they name, are superseded by the [end of censorship boundary research amendment](#amendment-2026-12-22-end-of-censorship-boundary-research-124). Points 1 to 4 are unchanged.
 
+**Dated note (2026-12-28):** Open points 1–3 are answered by the [2026-12-28 margins, sequence and multiword-target amendment (#243)](#amendment-2026-12-28-margins-sequence-and-multiword-targets-for-the-censoring-step-243). Point 1 and the rule's 80 ms tail values are refined there to use the user's after margin `A`; points 2 and 3 are decided there. Point 4's merge behavior is retained and addressed there.
+
 ## Amendment 2026-12-22: end of censorship boundary research (#124)
 
 **Status: Maintainer decision, recorded 2026-12-22; not implemented.** The maintainer said there will be no pass mark because the current evidence is good enough, and that no more listening rounds will run, and agreed to record this and end the remaining #124 research. The remaining #124 research is ended by this amendment. It adds no code, changes no settings default and is not a formal qualification of any rule, default or policy.
@@ -293,6 +295,9 @@ The start-of-word rule (research arm C) is **not adopted**.
 **Open, not waived, no owner named here.**
 - The aligner identity and runtime-version record (exact hash and versions, and the "FP32 bytes labeled int8" description) assigned to #124 in the [speech runtime provenance reconciliation](../speech-runtime-provenance-evidence-160-reconciliation.md). The [2026-12-23 ownership amendment](#amendment-2026-12-23-split-of-160-ownership-140-209-210) moves the U4 label item to [#209](https://github.com/heaje/muteinous/issues/209) but names no owner for this record. The maintainer must assign one. **Dated note (2026-12-22):** the maintainer moved this record, formerly assigned to #124 (research ended 2026-12-22), to [#209](https://github.com/heaje/muteinous/issues/209). This moves ownership only: nothing is done, cleared or waived, and the record remains open. The statements above that no owner is named for it and that the maintainer must assign one are superseded by this note. The heading's "no owner named here" now applies only to the margin bullet below. **Dated note (2026-12-23):** #209 recorded the identity and runtime versions; see the [2026-12-23 #209 amendment](#amendment-2026-12-23-wav2vec2-aligner-artifact-decision-and-fp32-label-209).
 - Margin, cap and edit-policy ownership. Earlier records name #124 as owner of these values. No other owner is named here, and any change to a default or edit policy needs a new maintainer decision.
+
+
+**Dated note (2026-12-28):** The #99 design questions listed above are answered by the [2026-12-28 margins, sequence and multiword-target amendment (#243)](#amendment-2026-12-28-margins-sequence-and-multiword-targets-for-the-censoring-step-243). This does not change the ended #124 research or its other retained boundaries.
 
 ## Amendment 2026-12-23: split of #160 ownership (#140, #209, #210)
 
@@ -528,6 +533,19 @@ above must be satisfied before distribution.
 - **Format contract and persistence.** The internal format descriptor may provide an optional minimum-temporary calculation; no mandatory plugin method or new saved `ScanResult` field is introduced. No space is reserved. Existing result and failure-publication safeguards remain.
 - **Limits — Implementation choice.** After a decoder failure, less than 1 MiB free is treated as an exhausted disk. This is a heuristic, not verified with a real vgmstream binary. If free space cannot be measured, the up-front scan and speech reports continue without a warning, while a check before a write fails the job.
 
+## Amendment 2026-12-28: margins, sequence and multiword targets for the censoring step (#243)
+
+**Status: Decided by the maintainer on 2026-12-28; implementation approved under 120-D04.** This resolves open points 1–3 of the [2026-12-22 tail-rule amendment](#amendment-2026-12-22-neighbor-bounded-tail-rule-for-the-censoring-step-99) and the corresponding questions in the [2026-12-22 end-of-research amendment](#amendment-2026-12-22-end-of-censorship-boundary-research-124).
+
+- **Margins and tail:** Keep the neighbor-bounded tail rule, using the user's “after” margin `A` instead of the 80 ms base (default 80 ms). The extra 60 ms and 40 ms guard remain fixed and are not settings. For the last word of its sequence, tail = `A + 60 ms`. If the immediate next word is timed, valid and starts after the target ends, tail = `max(0, min(A + 60, next_start - 40 - target_end))`. If the next word is untimed, invalid, touching or overlapping, tail = `A`. Never skip past an untimed word; never shorten the target; stored timings are unchanged.
+- **Sequence:** The next recognized word in the same sound clip, including long clips analyzed in pieces. The clip's last word gets the longer tail.
+- **Phrase, repeated and overlapping targets:** Cut a phrase as one block including its gaps; join overlapping targets first, then apply margins once; handle repeated words one by one; cuts that touch merge under [D36](decisions-audio-editing.md#d36--merge-overlapping-or-touching-audio-censorship-intervals-before-pcm-editing). If any word in a phrase has no timing, report it unresolved instead of guessing.
+
+**Start margin (not a separate maintainer choice):** The start margin is the user's “before” setting (default 80 ms). The supervising session explained this as following from [D34](decisions-audio-editing.md#d34--user-configurable-beforeafter-censorship-safety-margins) (configurable margins) and the accepted 80 ms start margin; the maintainer did not object.
+
+**Unchanged:** The settings model, defaults and ranges; no new setting for 60 ms or 40 ms; stored timings; and the start-of-word rule remains not adopted. No qualification is claimed. Listening evidence covered single targets rendered alone with 80 ms margins only; other margins, phrases, overlaps and consecutive censored words were not listened to.
+
+**Status:** Decided by the maintainer on 2026-12-28; implemented with #243 as a core contract that nothing in the application calls yet.
 
 ## Amendment 2026-12-28: the maximum clip length for speech analysis is a limit setting (#307)
 

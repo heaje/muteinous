@@ -546,11 +546,7 @@ def speech_occurrences(
         offsets.append((cursor, cursor + len(word.text)))
         cursor += len(word.text) + 1
     for match in matcher.find(text):
-        covering = [
-            i
-            for i, (a, b) in enumerate(offsets)
-            if match.target_start < b and a < match.target_end
-        ]
+        covering = speech_word_indices(result, match, offsets=offsets)
         if not covering:
             continue
         words = [result.words[i] for i in covering]
@@ -567,6 +563,26 @@ def speech_occurrences(
             )
         )
     return tuple(output)
+
+
+def speech_word_indices(
+    result: SpeechAnalysisResult,
+    match: Match,
+    *,
+    offsets: list[tuple[int, int]] | None = None,
+) -> tuple[int, ...]:
+    """Return recognized-word indices intersecting a match's target text."""
+    if offsets is None:
+        offsets = []
+        cursor = 0
+        for word in result.words:
+            offsets.append((cursor, cursor + len(word.text)))
+            cursor += len(word.text) + 1
+    return tuple(
+        i
+        for i, (start, end) in enumerate(offsets)
+        if match.target_start < end and start < match.target_end
+    )
 
 
 def speech_text(result: SpeechAnalysisResult) -> str:
