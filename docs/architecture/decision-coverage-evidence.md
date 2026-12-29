@@ -358,9 +358,12 @@ KEY files are not read, so resource names are not shown. Whether #258 needs KEY
 reading is an open maintainer decision; #258 stays open.
 
 Implementation choices in this change, not decided by the maintainer: raw ACM
-output follows the header channel count, so mono files that declare two
-channels cannot be detected; streams that end before their declared sample
-count are refused, although some shipped files do.
+output follows the header channel count, and streams that end before their
+declared sample count are refused, although some shipped files do. Following
+the header count can halve the decoded length of mono tagged stereo or double
+the length of stereo tagged mono. The header's channel field is unreliable in
+both directions in format references, and no other header field identifies
+mono; the [reading guide](../infinity-engine-reading.md) links the references.
 
 The coordinator ran this change's code read-only on one installation
 (aggregates only), on Windows, using a local copy of vgmstream r2168 whose
@@ -375,6 +378,50 @@ their declared sample count. All 467 raw ACM files declare two channels.
 Not verified: compressed BIF variants (refused), BIF files from other games,
 speech analysis of these real sounds, listening to the decoded audio, and
 vgmstream on Linux or macOS. No game assets are committed.
+
+**[Issue #373](https://github.com/heaje/muteinous/issues/373) check.** In one
+installation of one Infinity Engine game, for decoded values read as
+interleaved two-channel audio, the survey compared the mean absolute
+difference between adjacent values (average of within-frame and between-frame
+differences) with the mean absolute difference between values two apart (same
+channel). The ratio of those measures is well above 1 for different channels
+and about 1 or lower for mono read as two channels. The within-frame /
+between-frame difference ratio was used as a second indication (near 1 for
+mono). This is a survey measure only; the application does not use it, and it
+cannot prove a file is mono (similar or identical stereo channels, and
+noise-like mono, are ambiguous). The survey scripts are not committed.
+
+Loose files: 546 loose `.acm` files, 79 Ogg, 467 raw ACM, all declaring two
+channels. 465 had enough non-silent audio at the start to measure; 2 did not.
+463 scored above 2, one between 1.3 and 2, and one 1.04; that last file's
+within/between-frame ratio was 0.65, which points to two similar channels, not
+mono. Only the start of each file was read: the first 64 KiB for the level-8
+group, and the first 32,768 sample values (from at most 128 KiB) for the 98
+level-7 files. The level-7 files were decoded with a throwaway decoder
+following libacm's block layout because PyAV could not decode most of them
+from the start; on three level-8 files its output was identical to PyAV's over
+the overlapping length. The two unmeasured files are in the level-8 group.
+
+Comparison (to show the measure separates known mono): 149 WAVC entries
+declaring one channel, sampled from the archives below, scored 0.51 to 1.04,
+median 0.61; 148 were below 1.0. This comparison relies on the WAVC channel
+field being right and is not a mislabelled-file test.
+
+Archives: 27 of 216 BIF archives (every eighth in path order) were classified
+by the first bytes of each entry: 1,696 Ogg, 2,602 WAVC declaring one channel,
+18 WAVC declaring two, and no raw ACM.
+
+Conclusion: in what was sampled, no raw ACM file declaring two channels looked
+mono; the statement in #373 that some files are mono was not reproduced, and
+no record of which files were meant was found in the #258 pull request (#363)
+or these notes. Decoding is unchanged, so decoded lengths, segment identity
+and stored results are unaffected.
+
+Not ruled out / not verified: other Infinity Engine games, including other
+releases of the same game; the other 189 BIF archives and therefore any raw ACM
+inside them; mod or user-added files; anything past the measured start of each
+file; listening to the audio; Fallout or other non-Infinity Engine games whose
+loose `.acm` files the scanner would also read.
 
 ## P3A archive reading (#259)
 

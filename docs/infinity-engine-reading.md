@@ -17,9 +17,26 @@ that the declared ACM blocks are structurally complete before trying
 The fallback exists because FFmpeg's ACM decoder cannot handle a block whose
 compressed byte size exceeds its sample-value count. Without installed
 vgmstream, those files are unsupported; its download is approved only after
-consent and is Windows x64 only. The header channel count determines output
-framing. Some mono files declare two channels, which cannot be detected from
-this header rule.
+consent and is Windows x64 only. The raw ACM header's channel field is known
+from format references to be unreliable in both directions, and no other header
+field identifies mono audio: [libacm's README](https://github.com/markokr/libacm)
+notes mono audio tagged stereo, [libacm's header](https://github.com/markokr/libacm/blob/master/src/libacm.h)
+notes stereo files tagged mono, and [vgmstream](https://github.com/vgmstream/vgmstream/blob/master/src/meta/acm.c)
+says there appears to be no way to detect mono or stereo from the header. It
+mentions mono voices tagged stereo in Fallout and music tagged mono in another
+game. [GemRB](https://github.com/gemrb/gemrb/blob/master/gemrb/plugins/ACMReader/ACMReader.cpp),
+an open-source Infinity Engine reimplementation, always plays plain ACM as two
+channels and trusts the count only for WAVC, noting plain ACM music headers
+often claim mono for stereo data.
+
+Following the header count means a mono file tagged stereo would decode at half
+its real length, while a stereo file tagged mono would decode at double length.
+Neither was observed in the bounded check: all 467 loose raw files checked
+declare two channels, so the second case could not be tested. The application
+does not guess channels from the audio; that was chosen while working on #373,
+not decided by the maintainer. [Issue #373](https://github.com/heaje/muteinous/issues/373)
+stays open. See the [coverage evidence](architecture/decision-coverage-evidence.md#infinity-engine-bif-and-raw-acm-reading-258)
+for the method and numbers.
 
 Following the header channel count and refusing streams that end before their
 declared sample count (even though some shipped files do) are implementation
