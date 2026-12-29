@@ -12,7 +12,7 @@ Research snapshot: sources read 2026-12-29. Supports [#150](https://github.com/h
 
 Why:
 
-- The benefit is real: a free account, a Microsoft signature at no cost, and no SmartScreen download warning for the Store install. It is the only route found here that gives that at no cost without a third party accepting the project first.
+- The benefit is real: a free account, a Microsoft signature at no cost, and no SmartScreen download warning for the Store install. It is the only no-cost route found here that avoids the download warning from the start; it still depends on passing Microsoft's certification.
 - Nothing can be tested yet. No frozen build, UI or shared installer exists, so MSIX behavior cannot be confirmed for this app.
 - MSIX redirects newly created AppData files to private storage that uninstall removes. The app's data root is under `%LOCALAPPDATA%`, so backups and manifests placed there would be lost on uninstall (inference), and the documented exemption is not meant for apps like this.
 - The App Developer Agreement makes the publisher defend and indemnify Microsoft, including against claims that the app damaged property. This is a larger personal commitment than publishing on GitHub, for an app that modifies game files.
@@ -45,7 +45,7 @@ The Store's other package route, a link to an `.msi` or `.exe` installer, does n
 Documented ([open a developer account](https://learn.microsoft.com/en-us/windows/apps/publish/partner-center/open-a-developer-account), page updated 2026-10-29; [free individual registration](https://learn.microsoft.com/en-us/windows/apps/publish/whats-new-individual-developer), updated 2026-04-18):
 
 - Individual and Company accounts. Individual accounts are for publishing under your own name; converting Individual to Company is not supported.
-- No registration fee through `https://storedeveloper.microsoft.com`, the only entry point for the free individual flow; other entry points show the older flow.
+- No registration fee through `https://storedeveloper.microsoft.com`, the only supported entry point for the free individual flow; other paths show the older flow.
 - Identity verification uses a government-issued ID and a selfie, with a personal Microsoft account.
 - The free individual flow is available in "nearly 200 markets".
 - A Company account is required if distribution relates to a business, trade or profession ([App Developer Agreement](https://learn.microsoft.com/en-us/legal/windows/agreements/app-developer-agreement) 8.11, §2; effective 2026-04-17), or if a reasonable consumer would read the publisher name as a business ([policy 10.14](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies)).
@@ -64,9 +64,9 @@ Documented:
 - Apps that require elevation for any part of their functionality are not accepted ([preparing to package](https://learn.microsoft.com/en-us/windows/msix/desktop/desktop-to-uwp-prepare), updated 2025-06-10). The capability page says `allowElevation` is approved for Store submissions only under strict criteria.
 - A packaged app must not write into its own install directory and does not get a shortcut's working directory (same page).
 
-Inference: a frozen one-folder CPython application with `.pyd` files and DLLs is a plausible input, because MSIX packages ordinary files. Python's own tooling and the freezer (Nuitka or PyInstaller, see [packaging research](windows-packaging-research.md)) would produce the directory; a separate step would package it (Microsoft documents `MakeAppx.exe` and the WinApp CLI).
+Inference: a frozen one-folder CPython application with `.pyd` files and DLLs is a plausible input, because MSIX packages ordinary files. The freezer (Nuitka or PyInstaller, see [packaging research](windows-packaging-research.md)) would produce the directory; a separate step would package it (Microsoft documents `MakeAppx.exe` and the WinApp CLI).
 
-Unverified: no Microsoft page found names a Python freezer as supported; no MSIX of this app has been built; whether speech runtimes load and child processes (the isolated inference process and vgmstream) behave the same inside a package; whether the app working from its own directory needs changes.
+Unverified: no Microsoft page found names a Python freezer as supported; no MSIX of this app has been built; whether speech runtimes load and child processes (the isolated inference process and vgmstream) behave the same inside a package; whether anything in the app relies on the working directory a shortcut would set.
 
 ## 3. Core behavior under MSIX
 
@@ -103,7 +103,7 @@ Unverified: how that rule applies to the VC++ DLLs that CPython and wheels alrea
 | Policy | Requirement (summarized) | Muteinous point |
 | --- | --- | --- |
 | 10.2 | Do not compromise security or functionality of the device or related systems | Modifying game installations is the product's function; backups and restore are the answer to give testers |
-| 10.2.2 | No dynamic code that changes described functionality or breaks policy | vgmstream is downloaded and run after consent, from a pinned release and hash. This appears compatible if described; unverified |
+| 10.2.2 | No dynamic code that changes described functionality or breaks policy | vgmstream is not shipped: [D169](architecture/decisions-governance.md#d169--approved-external-tool-acquisition-selection-and-lifecycle) allows downloading a release pinned by hash after consent (reading support exists; consent has no user interface or command yet). This appears compatible if described; unverified |
 | 10.2.3 | No offering secondary software that is not yours and does not enhance the product | vgmstream enhances audio reading |
 | 10.2.4 | Disclose dependencies on non-integrated software at the start of the description | Disclose the vgmstream download and the model downloads |
 | 10.2.7 | Uninstall must be clear and clean | Restoring games before uninstall must be explained |
@@ -146,7 +146,7 @@ The listing's "Additional license terms" field accepts a URL or up to 10,000 cha
 - §6 Installation Information applies when conveying is part of a transaction transferring a consumer device. A Store download does not appear to be one.
 - Public precedent exists: GIMP's [download page](https://www.gimp.org/downloads/) links to its Microsoft Store listing, and Krita [sells a GPL v3 Store version](https://krita.org/en/about/license/). Precedent is not clearance, and their listing terms were not read.
 
-For the provenance items formerly in #105 ([register](speech-runtime-provenance-evidence.md#unresolved-items-and-restrictions); current owners #160, #140 and #161): a Store package distributes the same bundle, so none is resolved or removed by this route.
+For the provenance items formerly in #105 ([register](speech-runtime-provenance-evidence.md#unresolved-items-and-restrictions)): under the [2026-12-23 ownership amendment](architecture/decisions-amendments-december.md#amendment-2026-12-23-split-of-160-ownership-140-209-210), U5–U10 and U12–U15 are with #140 (the non-frozen recognizer part of U8 is with #210, and U6 has no separate work left) and U11 is with #161. A Store package distributes the same bundle, so none is resolved or removed by this route.
 
 | Items | Effect of Store distribution (inference) |
 | --- | --- |
