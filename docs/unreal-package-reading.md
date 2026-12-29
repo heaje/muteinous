@@ -63,9 +63,9 @@ checked against installed files. No app screen uses this reader yet.
 ## Tests and observed data
 
 Synthetic tests cover package-table parsing, uncompressed/zlib/LZO reading,
-sound listing and reading, duplicate paths, invalid packages, and scan,
-rescan, and speech-analysis integration. These tests do not establish broad
-real-package compatibility.
+sound listing and reading, duplicate paths, invalid packages, the post-scan
+reference check, and scan, rescan, and speech-analysis integration. These tests
+do not establish broad real-package compatibility.
 
 In read-only aggregate observations on one Windows machine, five installations
 contained 26,638 files with `.upk`, `.pcc`, `.u`, or `.umap` suffixes, listed
@@ -83,7 +83,11 @@ owner or started with `owner_`. 42,436 matched the exact owner name and
 and size does not count: 9 of 85 such copies had different bytes. Although
 every pointer had a same-path inline copy in the package named by its
 outermost outer, 101,311 of 145,276 differed in size there. This is evidence
-from one installation only; pointers are not followed. A modified-engine
+from one installation only; pointers are not followed. On one Windows machine,
+a read-only scan job over this installation took 338 seconds, listed 159,437
+UE3 package sounds plus 5 MP3 files, and completed with no failures. Its
+read-only rescan took 86 seconds, decoded no sounds again, completed with no
+failures, and had the same segment IDs. A modified-engine
 installation with versions 684 and 685 had
 all 19,478 packages refused: 16,259 as unsupported and 3,219 as malformed.
 Modified-engine layouts are unsupported and may be reported as either
@@ -92,7 +96,6 @@ layouts remain Issue #255 work.
 
 Not verified: real zlib-compressed packages; real packages with sounds other
 than version 594; standard ByteProperty layout for version 633 and later on
-real data; full scan jobs or speech analysis over a real installation; Linux
-real-data behavior; whether decoded audio sounds right; peak memory; or
-full-scan duration. Real-data observations are aggregate only and are not a
-compatibility qualification.
+real data; speech analysis over a real installation; Linux real-data behavior;
+whether decoded audio sounds right; or peak memory. Real-data observations are
+not a broad compatibility qualification.

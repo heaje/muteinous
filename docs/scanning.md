@@ -121,6 +121,8 @@ limits apply, and only items without an earlier successful result are read;
 earlier successful sounds keep their results. Speech analysis reads each sound
 again with the current limits, including to confirm an earlier result, so a kept
 sound above the current limits is reported as a failed analysis.
+UE3 packages are listed again on every rescan, so their current `max_sound_bytes`
+and `max_archive_audio_bytes` limits apply.
 
 For the speech maximum, raising it analyzes newly allowed clips and can reuse
 other saved results; lowering it reports longer clips as `not-assessed`, and
