@@ -759,7 +759,7 @@ def submit_speech_analysis(
                         )
                         chunk_record = occurrence_chunks.get(selected_chunk_asset)
                         if chunk_record is None:
-                            raise MalformedFormat("VPK chunk evidence is missing")
+                            raise MalformedFormat("Container chunk evidence is missing")
                         chunk_proof = chunk_record[1]
                         chunk_context = open_volume_asset(
                             root, Path(str(selected_chunk_asset))
@@ -785,7 +785,9 @@ def submit_speech_analysis(
                             )
                         if sound.extents and chunk_opened is not None:
                             if selected_chunk_asset is None:
-                                raise MalformedFormat("VPK chunk identity is missing")
+                                raise MalformedFormat(
+                                    "Container chunk identity is missing"
+                                )
                             chunk_stream, _ = chunk_opened
                             chunk_stat = os.fstat(chunk_stream.fileno())
                             if (

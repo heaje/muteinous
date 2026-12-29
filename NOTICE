@@ -12,3 +12,8 @@ that release-time licence, source or other obligations have been completed.
 Unreal pak reading behaviour was referenced to repak
 (https://github.com/trumank/repak), Copyright 2024 Truman Kilen, spuds,
 licensed MIT OR Apache-2.0.
+
+IoStore container layout and geometry were referenced to CUE4Parse
+(https://github.com/FabianFG/CUE4Parse), licensed Apache-2.0, and cross-checked
+with retoc (https://github.com/trumank/retoc), Copyright (c) 2025 Truman Kilen
+and Archengius, licensed MIT.

@@ -1,6 +1,6 @@
 # Installation scanning — Issue #53
 
-This guide describes the explicit scheduled installation scan approved in the [Issue #53 decisions](architecture/decisions-amendments-m1-m2.md#approved-issue-53-implementation-decisions-2026-11-29). Supported audio formats include standalone AST, PCM and compressed WAV, standalone MP3, WAVC-wrapped Interplay ACM, Ogg Vorbis/Opus, Wwise WEM in loose files, banks, and packages, supported audio entries inside ZIP, VPK and Unreal `.pak` archives, plus FSB, FMOD, ISACT and SEAD banks and streamed clips from supported UnityFS bundles. For native format structure and reader evidence, see [native AST format](ast-scanning.md), [standalone PCM WAV format](wav-scanning.md), [Ogg and WAVC](ogg-wavc-scanning.md), [MP3 and compressed WAV](mp3-adpcm-reading.md), [Wwise reading](wwise-reading.md), [ZIP reading](zip-reading.md), [VPK reading](vpk-reading.md), [Unreal pak reading](unreal-pak-reading.md), [FMOD, FSB, ISACT and SEAD reading](fmod-isact-sead-reading.md), and [Unity audio reading](unity-reading.md).
+This guide describes the explicit scheduled installation scan approved in the [Issue #53 decisions](architecture/decisions-amendments-m1-m2.md#approved-issue-53-implementation-decisions-2026-11-29). Supported audio formats include standalone AST, PCM and compressed WAV, standalone MP3, WAVC-wrapped Interplay ACM, Ogg Vorbis/Opus, Wwise WEM in loose files, banks, and packages, supported audio entries inside ZIP, VPK, Unreal `.pak` and IoStore containers, plus FSB, FMOD, ISACT and SEAD banks and streamed clips from supported UnityFS bundles. For native format structure and reader evidence, see [native AST format](ast-scanning.md), [standalone PCM WAV format](wav-scanning.md), [Ogg and WAVC](ogg-wavc-scanning.md), [MP3 and compressed WAV](mp3-adpcm-reading.md), [Wwise reading](wwise-reading.md), [ZIP reading](zip-reading.md), [VPK reading](vpk-reading.md), [Unreal pak reading](unreal-pak-reading.md), [Unreal IoStore reading](unreal-iostore-reading.md), [FMOD, FSB, ISACT and SEAD reading](fmod-isact-sead-reading.md), and [Unity audio reading](unity-reading.md).
 
 Before heavy work, scanning reports the largest known minimum temporary copy
 from candidate listings. This is a floor, not a total-use estimate, and never
@@ -16,6 +16,10 @@ Unreal pak files are independent candidates and each is listed on its own;
 cross-archive patch-pak overrides and deletion records are not applied. Pak
 index and entry SHA-1 values are integrity checks, not authenticity. See the
 [Unreal pak reading guide](unreal-pak-reading.md).
+
+IoStore `.utoc` indexes use matching `.ucas` data partitions. Their chunk hashes
+cover decompressed data; signature blocks are skipped, not verified. See the
+[Unreal IoStore reading guide](unreal-iostore-reading.md).
 
 ## Explicit scheduled scan boundary
 
@@ -57,10 +61,10 @@ and never overwritten.
 
 | Limit | Key in settings file | Default (= minimum) | Maximum | Applies to |
 | --- | --- | --- | --- | --- |
-| Largest single sound | `max_sound_bytes` | 512 MiB | 2 GiB | Wwise WEM media (loose and inside `.bnk`/`.pck`) and plain (non-bank) audio entries inside ZIP/VPK/Unreal pak archives. Other loose audio files have no such limit. |
-| Largest sound bank | `max_bank_bytes` | 2 GiB | 4 GiB | Each FSB bank (loose `.fsb`, inside FMOD `.bank` files, and Unity clip data), each ISACT `.isb` and SEAD `.sab`/`.mab` bank, and non-Unity bank entries inside ZIP/VPK/Unreal pak archives. |
-| Largest Unity bundle inside an archive | `max_bundle_bytes` | 8 GiB | 32 GiB | Unity bundle entries inside ZIP/VPK/Unreal pak archives. A VPK entry cannot exceed about 4 GiB by its format. Loose bundles have no such limit. |
-| Total audio per archive | `max_archive_audio_bytes` | 32 GiB | 256 GiB | Claimed audio entries, banks included, of one ZIP, VPK, or Unreal pak. |
+| Largest single sound | `max_sound_bytes` | 512 MiB | 2 GiB | Wwise WEM media (loose and inside `.bnk`/`.pck`) and plain (non-bank) audio entries inside ZIP/VPK/Unreal pak/IoStore archives. Other loose audio files have no such limit. |
+| Largest sound bank | `max_bank_bytes` | 2 GiB | 4 GiB | Each FSB bank (loose `.fsb`, inside FMOD `.bank` files, and Unity clip data), each ISACT `.isb` and SEAD `.sab`/`.mab` bank, and non-Unity bank entries inside ZIP/VPK/Unreal pak/IoStore archives. |
+| Largest Unity bundle inside an archive | `max_bundle_bytes` | 8 GiB | 32 GiB | Unity bundle entries inside ZIP/VPK/Unreal pak/IoStore archives. A VPK entry cannot exceed about 4 GiB by its format. Loose bundles have no such limit. |
+| Total audio per archive | `max_archive_audio_bytes` | 32 GiB | 256 GiB | Claimed audio entries, banks included, of one ZIP, VPK, Unreal pak, or IoStore container. |
 | Decoder time limit per vgmstream run | `decoder_timeout_seconds` | 300 s | 3600 s | Each vgmstream run. |
 | Maximum speech clip duration | `max_speech_clip_seconds` | 30 min = 1800 s | 120 min = 7200 s | Speech analysis only, not the scan. |
 

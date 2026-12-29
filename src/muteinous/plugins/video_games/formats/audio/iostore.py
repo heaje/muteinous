@@ -1,0 +1,580 @@
+"""Audio discovery and verified block reading for Unreal IoStore containers."""
+
+from __future__ import annotations
+
+import hashlib
+import re
+import tempfile
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import closing, contextmanager
+from dataclasses import dataclass, field
+from io import BytesIO
+from typing import BinaryIO, cast
+
+from blake3 import blake3
+
+from muteinous.core.audio.limits import DEFAULT_LIMITS, AudioLimits, describe_limit
+from muteinous.core.temporary_space import require_temporary_space, temporary_writes
+from muteinous.infrastructure.sources.fingerprints import UnstableSourceError
+from muteinous.plugins.video_games.formats.audio.archive_claims import (
+    claim,
+    nested_archive,
+    suffix,
+)
+from muteinous.plugins.video_games.formats.audio.base import (
+    ARCHIVE_MINIMUM_ENTRY_BYTES,
+    AudioFormat,
+    AudioReader,
+    Extent,
+    OpenVolume,
+    Sound,
+    SoundListing,
+    SoundProblem,
+)
+from muteinous.plugins.video_games.formats.audio.containers import VerifiedBlockMismatch
+from muteinous.plugins.video_games.formats.audio.embedded import (
+    EmbeddedSound,
+    bounded_slice,
+    copied_entry,
+    reject_identity_conflicts,
+)
+from muteinous.plugins.video_games.formats.containers.compression import decode_block
+from muteinous.plugins.video_games.formats.containers.iostore import (
+    MAGIC,
+    IoStoreBlock,
+    IoStoreChunk,
+    IoStoreDirectory,
+    read_directory,
+)
+from muteinous.plugins.video_games.formats.errors import (
+    DecoderUnavailable,
+    MalformedFormat,
+    ReadCancelled,
+    UnsupportedFormat,
+)
+
+
+@dataclass(frozen=True, slots=True)
+class IoStoreSound(Sound):
+    chunk: IoStoreChunk = field(kw_only=True)
+    blocks: tuple[tuple[int, int, int, str], ...] = field(kw_only=True)
+    skip: int = field(kw_only=True)
+
+
+def _chunk_layout(
+    directory: IoStoreDirectory, chunk: IoStoreChunk
+) -> tuple[int, tuple[tuple[int, IoStoreBlock], ...], int]:
+    if chunk.size <= 0:
+        return 0, (), 0
+    first = chunk.offset // directory.block_size
+    last = (chunk.offset + chunk.size - 1) // directory.block_size
+    if last >= directory.block_count:
+        raise MalformedFormat("IoStore chunk references a missing block")
+    blocks: list[tuple[int, IoStoreBlock]] = []
+    partition: int | None = None
+    previous_end = -1
+    stored_sum = 0
+    for index in range(first, last + 1):
+        block = directory.block(index)
+        if partition is None:
+            partition = block.partition
+        elif block.partition != partition:
+            raise UnsupportedFormat("IoStore chunk spans data partitions")
+        if block.disk_offset < previous_end:
+            raise MalformedFormat("IoStore blocks overlap or are unordered")
+        previous_end = block.disk_offset + block.compressed_size
+        stored_sum += block.compressed_size
+        blocks.append((index, block))
+    first_offset = blocks[0][1].disk_offset
+    span = previous_end - first_offset
+    if span > stored_sum + len(blocks) * 16:
+        raise MalformedFormat("IoStore block span contains excessive padding")
+    return partition or 0, tuple(blocks), first_offset
+
+
+def _decoded(
+    source: BinaryIO,
+    sound: IoStoreSound,
+    *,
+    cancelled: Callable[[], bool] | None,
+) -> Iterator[bytes]:
+    for relative, compressed, uncompressed, method in sound.blocks:
+        if cancelled is not None and cancelled():
+            raise ReadCancelled("IoStore read cancelled")
+        source.seek(relative)
+        data = source.read(compressed)
+        if len(data) != compressed:
+            raise MalformedFormat("truncated IoStore block")
+        if not method:
+            output = data
+        else:
+            output = decode_block(method, data, uncompressed)
+        if len(output) != uncompressed:
+            raise MalformedFormat("decoded IoStore block length mismatch")
+        yield output
+
+
+def _read_head(
+    source: BinaryIO,
+    blocks: tuple[tuple[int, int, int, str], ...],
+    start: int,
+    source_size: int,
+    skip: int,
+    maximum: int,
+    logical_size: int,
+    *,
+    cancelled: Callable[[], bool] | None,
+) -> bytes:
+    head = bytearray()
+    maximum = min(maximum, logical_size)
+    logical_at = 0
+    for relative, compressed, uncompressed, method in blocks:
+        if len(head) >= maximum:
+            break
+        if cancelled is not None and cancelled():
+            raise ReadCancelled("IoStore read cancelled")
+        if start + relative + compressed > source_size:
+            raise MalformedFormat("IoStore extent exceeds data volume")
+        source.seek(start + relative)
+        stored = source.read(compressed)
+        if len(stored) != compressed:
+            raise MalformedFormat("truncated IoStore block")
+        needed = maximum + skip - logical_at
+        if needed <= 0:
+            break
+        decoded = (
+            stored
+            if not method
+            else decode_block(method, stored, uncompressed, min(needed, uncompressed))
+        )
+        begin = max(0, skip - logical_at)
+        head.extend(decoded[begin : begin + maximum - len(head)])
+        logical_at += uncompressed
+    return bytes(head[:maximum])
+
+
+def _copy_verified(
+    source: BinaryIO,
+    sound: IoStoreSound,
+    write: Callable[[bytes], object],
+    *,
+    cancelled: Callable[[], bool] | None,
+) -> None:
+    require_temporary_space(sound.size)
+    sha = hashlib.sha1()
+    blake = blake3()
+    total = 0
+    copied = 0
+    for block in _decoded(source, sound, cancelled=cancelled):
+        left = max(0, sound.skip - total)
+        right = min(len(block), sound.skip + sound.size - total)
+        if right > left:
+            chunk = block[left:right]
+            write(chunk)
+            copied += len(chunk)
+            sha.update(chunk)
+            blake.update(chunk)
+        total += len(block)
+    if copied != sound.size:
+        raise MalformedFormat("decoded IoStore chunk length mismatch")
+    if (
+        sha.digest()[:20] != sound.chunk.digest
+        and blake.digest()[:20] != sound.chunk.digest
+    ):
+        raise MalformedFormat("IoStore chunk hash mismatch")
+
+
+def iostore_format(
+    inner: Sequence[AudioFormat], limits: AudioLimits = DEFAULT_LIMITS
+) -> AudioFormat:
+    formats = tuple(inner)
+    max_head = max((fmt.head_size for fmt in formats), default=0)
+    inner_suffixes = frozenset(ext for fmt in formats for ext in fmt.suffixes)
+
+    def report(
+        name: str,
+        error: Exception,
+        problems: list[SoundProblem],
+        summary: list[Exception],
+    ) -> None:
+        if suffix(name) in inner_suffixes or suffix(name) in {".pak", ".vpk", ".zip"}:
+            problems.append(SoundProblem(name, error))
+        else:
+            summary.append(error)
+
+    def listing(
+        stream: BinaryIO,
+        size: int,
+        *,
+        cancelled: Callable[[], bool] | None = None,
+        volumes: OpenVolume | None = None,
+    ) -> SoundListing:
+        directory = read_directory(stream, size, cancelled=cancelled)
+        sounds: list[Sound] = []
+        soundless: list[Sound] = []
+        problems: list[SoundProblem] = []
+        summary: list[Exception] = []
+        bank_names: set[str] = set()
+        total = 0
+
+        def add_entry(
+            entry: IoStoreChunk,
+            selected: tuple[tuple[int, IoStoreBlock], ...],
+            start: int,
+            partition: int,
+            opened: tuple[BinaryIO, int] | None,
+            open_error: Exception | None,
+        ) -> None:
+            nonlocal total
+            try:
+                if entry.error is not None:
+                    report(entry.path, entry.error, problems, summary)
+                    return
+                if entry.size == 0:
+                    if suffix(entry.path) in inner_suffixes:
+                        report(
+                            entry.path,
+                            MalformedFormat("claimed IoStore chunk is empty"),
+                            problems,
+                            summary,
+                        )
+                    return
+                span_end = selected[-1][1].disk_offset + selected[-1][1].compressed_size
+                span = span_end - start
+                sound_blocks = tuple(
+                    (
+                        block.disk_offset - start,
+                        block.compressed_size,
+                        block.uncompressed_size,
+                        block.method,
+                    )
+                    for _index, block in selected
+                )
+                sound = IoStoreSound(
+                    entry.path,
+                    0,
+                    entry.size,
+                    extents=(Extent(partition, start, span),),
+                    chunk=entry,
+                    blocks=sound_blocks,
+                    skip=entry.offset % directory.block_size,
+                )
+                head = b""
+                if opened is None:
+                    read_error = open_error or MalformedFormat(
+                        "IoStore volume is unavailable"
+                    )
+                else:
+                    source, source_size = opened
+                    read_error = None
+                    try:
+                        head = _read_head(
+                            source,
+                            sound_blocks,
+                            start,
+                            source_size,
+                            sound.skip,
+                            max_head,
+                            sound.size,
+                            cancelled=cancelled,
+                        )
+                    except MalformedFormat as error:
+                        read_error = error
+                if nested_archive(entry.path, head):
+                    report(
+                        entry.path,
+                        UnsupportedFormat("Nested archives are unsupported in IoStore"),
+                        problems,
+                        summary,
+                    )
+                    return
+                fmt = claim(formats, entry.path, head)
+                if fmt is None:
+                    if read_error is not None:
+                        report(entry.path, read_error, problems, summary)
+                    return
+                bank = fmt.sounds is not None
+                if bank:
+                    bank_names.add(entry.path)
+                if read_error is not None:
+                    report(entry.path, read_error, problems, summary)
+                    return
+                limit = (
+                    limits.max_bank_bytes
+                    if fmt.max_entry_bytes is None
+                    else fmt.max_entry_bytes
+                )
+                maximum = limit if bank else limits.max_sound_bytes
+                if entry.size > maximum:
+                    report(
+                        entry.path,
+                        UnsupportedFormat(
+                            f"IoStore entry exceeds the {describe_limit(maximum)} limit"
+                        ),
+                        problems,
+                        summary,
+                    )
+                    return
+                total += entry.size
+                if total > limits.max_archive_audio_bytes:
+                    report(
+                        entry.path,
+                        UnsupportedFormat(
+                            f"IoStore audio exceeds the {describe_limit(limits.max_archive_audio_bytes)} limit"
+                        ),
+                        problems,
+                        summary,
+                    )
+                    return
+                if not bank:
+                    sounds.append(sound)
+                    return
+                assert opened is not None
+                try:
+                    span_source = bounded_slice(opened[0], start, span, opened[1])
+                    with copied_entry(
+                        copy_entry, span_source, sound, cancelled=cancelled
+                    ) as staged:
+                        staged.seek(0, 2)
+                        bank_size = staged.tell()
+                        staged.seek(0)
+                        bank_listing = fmt.sounds(
+                            staged, bank_size, cancelled=cancelled
+                        )  # type: ignore[misc]
+                        inner_sounds = bank_listing.sounds
+                        inner_problems = bank_listing.problems
+                        release = bank_listing.release
+                        if release is not None:
+                            release()
+                except UnstableSourceError, VerifiedBlockMismatch, ReadCancelled:
+                    raise
+                except (MalformedFormat, UnsupportedFormat, OSError) as error:
+                    problems.append(SoundProblem(entry.path, error))
+                    return
+                problems.extend(
+                    SoundProblem(f"{entry.path}::{item.key}", item.error)
+                    for item in inner_problems
+                )
+                sounds.extend(
+                    EmbeddedSound(
+                        f"{entry.path}::{item.key}",
+                        0,
+                        entry.size,
+                        item.prefetch,
+                        sound.extents,
+                        format=fmt,
+                        inner=item,
+                        entry=sound,
+                        release=release,
+                    )
+                    for item in inner_sounds
+                )
+                if not inner_sounds:
+                    soundless.append(sound)
+            except (MalformedFormat, UnsupportedFormat) as error:
+                report(entry.path, error, problems, summary)
+            except UnstableSourceError:
+                raise
+            except OSError as error:
+                report(entry.path, error, problems, summary)
+
+        groups: dict[
+            int, list[tuple[IoStoreChunk, tuple[tuple[int, IoStoreBlock], ...], int]]
+        ] = {}
+        for entry in directory.chunks:
+            if entry.error is not None:
+                report(entry.path, entry.error, problems, summary)
+                continue
+            try:
+                partition, selected, start = _chunk_layout(directory, entry)
+            except (MalformedFormat, UnsupportedFormat) as error:
+                report(entry.path, error, problems, summary)
+                continue
+            groups.setdefault(partition, []).append((entry, selected, start))
+        for partition, entries in groups.items():
+            if cancelled is not None and cancelled():
+                raise ReadCancelled("IoStore read cancelled")
+            if volumes is None:
+                for entry, selected, start in entries:
+                    add_entry(
+                        entry,
+                        selected,
+                        start,
+                        partition,
+                        None,
+                        MalformedFormat("IoStore volume reader is unavailable"),
+                    )
+                continue
+            try:
+                with volumes(partition) as opened:
+                    for entry, selected, start in entries:
+                        add_entry(entry, selected, start, partition, opened, None)
+            except UnstableSourceError:
+                raise
+            except (OSError, MalformedFormat) as error:
+                for entry, selected, start in entries:
+                    add_entry(entry, selected, start, partition, None, error)
+
+        if summary:
+            kind = (
+                UnsupportedFormat
+                if any(isinstance(x, UnsupportedFormat) for x in summary)
+                else MalformedFormat
+            )
+            problems.append(
+                SoundProblem(
+                    "",
+                    kind(f"{len(summary)} unclaimed IoStore entries had read errors"),
+                )
+            )
+        sounds, conflicts = reject_identity_conflicts(sounds, bank_names)
+        problems.extend(conflicts)
+        return SoundListing(tuple(sounds), tuple(problems), soundless=tuple(soundless))
+
+    def unsupported_open(*_args: object, **_kwargs: object) -> AudioReader:
+        raise UnsupportedFormat("IoStore sounds must be opened individually")
+
+    def copy_entry(
+        source: BinaryIO,
+        entry_sound: Sound,
+        write: Callable[[bytes], object],
+        *,
+        cancelled: Callable[[], bool] | None = None,
+    ) -> None:
+        if not isinstance(entry_sound, IoStoreSound):
+            raise MalformedFormat("IoStore sound has no chunk")
+        with temporary_writes():
+            _copy_verified(source, entry_sound, write, cancelled=cancelled)
+
+    @contextmanager
+    def open_sound(
+        source: BinaryIO,
+        sound: Sound,
+        *,
+        cancelled: Callable[[], bool] | None = None,
+    ) -> Iterator[AudioReader]:
+        if isinstance(sound, EmbeddedSound):
+            raise UnsupportedFormat(
+                "Embedded IoStore bank sounds require staged bank reading"
+            )
+        if not isinstance(sound, IoStoreSound):
+            raise MalformedFormat("IoStore sound has no chunk")
+        with tempfile.SpooledTemporaryFile(max_size=8 * 1024 * 1024) as staged:
+            with temporary_writes():
+                _copy_verified(source, sound, staged.write, cancelled=cancelled)
+            staged.seek(0)
+            head = staged.read(max_head)
+            fmt = claim(formats, sound.key, head)
+            if fmt is None or fmt.sounds is not None:
+                raise UnsupportedFormat(
+                    "IoStore entry no longer identifies supported audio"
+                )
+            staged.seek(0)
+            try:
+                reader = fmt.open(
+                    cast(BinaryIO, staged), sound.size, cancelled=cancelled
+                )
+            except DecoderUnavailable as error:
+                raise UnsupportedFormat(str(error)) from error
+            with closing(reader):
+                yield reader
+
+    def minimum_temporary(
+        stream: BinaryIO,
+        size: int,
+        *,
+        cancelled: Callable[[], bool] | None = None,
+        volumes: OpenVolume | None = None,
+    ) -> int:
+        directory = read_directory(stream, size, cancelled=cancelled)
+        entries = sorted(
+            (entry for entry in directory.chunks if entry.error is None),
+            key=lambda entry: entry.size,
+            reverse=True,
+        )
+        for entry in entries:
+            if entry.size <= ARCHIVE_MINIMUM_ENTRY_BYTES:
+                return 0
+            if cancelled is not None and cancelled():
+                raise ReadCancelled("IoStore read cancelled")
+            try:
+                partition, selected, start = _chunk_layout(directory, entry)
+                opened_context = volumes(partition) if volumes is not None else None
+                if opened_context is None:
+                    continue
+                with opened_context as opened:
+                    source, source_size = opened
+                    skip = entry.offset % directory.block_size
+                    sound_blocks = tuple(
+                        (
+                            block.disk_offset - start,
+                            block.compressed_size,
+                            block.uncompressed_size,
+                            block.method,
+                        )
+                        for _index, block in selected
+                    )
+                    head = _read_head(
+                        source,
+                        sound_blocks,
+                        start,
+                        source_size,
+                        skip,
+                        max_head,
+                        entry.size,
+                        cancelled=cancelled,
+                    )
+                    fmt = claim(formats, entry.path, head)
+                    if fmt is None or nested_archive(entry.path, head):
+                        continue
+                    limit = (
+                        limits.max_bank_bytes
+                        if fmt.max_entry_bytes is None
+                        else fmt.max_entry_bytes
+                    )
+                    maximum = (
+                        limit if fmt.sounds is not None else limits.max_sound_bytes
+                    )
+                    if entry.size > maximum:
+                        continue
+                    if fmt.sounds is not None:
+                        return entry.size
+                    if fmt.minimum_temporary is not None:
+                        return fmt.minimum_temporary(
+                            BytesIO(), entry.size, cancelled=cancelled
+                        )
+                    return 0
+            except MalformedFormat, UnsupportedFormat, OSError:
+                continue
+        return 0
+
+    def volume_name(filename: str, index: int) -> str:
+        stem = filename[:-5] if filename.casefold().endswith(".utoc") else filename
+        return f"{stem}.ucas" if index == 0 else f"{stem}_s{index}.ucas"
+
+    def volume_owner(filename: str) -> tuple[str, ...]:
+        lower = filename.casefold()
+        if not lower.endswith(".ucas"):
+            return ()
+        stem = filename[:-5]
+        match = re.fullmatch(r"(.+)_s(\d+)", stem, re.IGNORECASE)
+        if match:
+            return (f"{match.group(1)}.utoc", f"{stem}.utoc")
+        return (f"{stem}.utoc",)
+
+    def matches(head: bytes) -> bool:
+        return head.startswith(MAGIC)
+
+    return AudioFormat(
+        "iostore",
+        frozenset({".utoc"}),
+        16,
+        matches,
+        unsupported_open,
+        sounds=listing,
+        open_sound=open_sound,
+        copy_entry=copy_entry,
+        minimum_temporary=minimum_temporary,
+        volume_name=volume_name,
+        volume_owner=volume_owner,
+    )

@@ -317,7 +317,7 @@ def linux_test(root: Path) -> None:
             "bash",
             "-c",
             'python -m pip install --no-deps "/wheels/${WHEEL_NAME}" && '
-            "python -m pytest -q -p no:cacheprovider /tests",
+            "python -m pytest -q -p no:cacheprovider --ignore=/tests/test_archive_reading.py /tests",
         ],
         cwd=root,
     )

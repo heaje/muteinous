@@ -9,8 +9,11 @@ Unreal pak archives are recognized from footer magic near the end of the file;
 the `.pak` suffix is a fallback claim. Versions 1 through 11 are supported,
 except frozen V9. V10 and V11 require the full-directory index; a path-hash
 index is not used. Stored entries and Zlib, Gzip, Zstandard and LZ4 compression
-are supported. Oodle and other compression methods are unsupported. Encrypted
-indexes and entries are unsupported because no keys are available.
+are supported. Oodle entries are supported through the optional
+`muteinous-oozextract` package, which is built from source and is not a project
+dependency; without it they are unsupported. Other compression methods are
+unsupported. Encrypted indexes and entries are unsupported because no keys are
+available.
 
 Each contained file is claimed like a loose file: content first, then suffix.
 Unclaimed entries are ignored. An entry's identity is
@@ -31,6 +34,9 @@ are refused. A `.pak` file that is not an Unreal pak or is truncated is reported
 as unsupported. Entry SHA-1 is checked when an entry is copied or opened, not
 when it is only listed.
 Index and entry SHA-1 values are integrity checks, not authenticity guarantees.
+An entry hash covers its stored (compressed) bytes, so intact stored data with
+incorrect decoder output is not detected by that hash. IoStore's hash covers
+decompressed data; see the [IoStore reading guide](unreal-iostore-reading.md).
 
 The index is limited to 256 MiB and 1,000,000 entries; names are limited to
 1024 characters. A decoded block is limited to 16 MiB, a stored block to
@@ -38,6 +44,6 @@ The index is limited to 256 MiB and 1,000,000 entries; names are limited to
 Shared audio size limits also apply; see [size and time limits](scanning.md#size-and-time-limits).
 Reads are read-only and cancellable.
 
-IoStore, audio in cooked assets, and writing or rebuilding archives are outside
-this reader's scope. No user interface uses this scan yet. Tests use synthetic
+Audio in cooked assets, and writing or rebuilding archives are outside this
+reader's scope. No user interface uses this scan yet. Tests use synthetic
 archives and do not establish behavior on every real archive.

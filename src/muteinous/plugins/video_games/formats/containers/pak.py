@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import hashlib
 import struct
-import zlib
 from collections import Counter
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
 from typing import BinaryIO
 
+from muteinous.plugins.video_games.formats.containers.compression import decode_block
 from muteinous.plugins.video_games.formats.containers.zip_archive import unsafe_name
 from muteinous.plugins.video_games.formats.errors import (
     MalformedFormat,
@@ -513,39 +513,7 @@ def _method(footer: PakFooter, entry: PakEntry) -> str:
 
 
 def _decode(method: str, data: bytes, expected: int) -> bytes:
-    try:
-        if method in ("Zlib", "Gzip"):
-            zlib_decoder = zlib.decompressobj(
-                zlib.MAX_WBITS if method == "Zlib" else zlib.MAX_WBITS | 16
-            )
-            output = zlib_decoder.decompress(data, expected + 1)
-            if (
-                len(output) > expected
-                or not zlib_decoder.eof
-                or zlib_decoder.unused_data
-                or zlib_decoder.unconsumed_tail
-            ):
-                raise MalformedFormat("invalid compressed pak block")
-            return output
-        if method == "LZ4":
-            import lz4.block  # type: ignore[import-untyped]
-
-            return bytes(lz4.block.decompress(data, uncompressed_size=expected))
-        if method == "Zstd":
-            import compression.zstd
-
-            zstd_decoder = compression.zstd.ZstdDecompressor(
-                options={compression.zstd.DecompressionParameter.window_log_max: 24}
-            )
-            result = zstd_decoder.decompress(data, expected + 1)
-            if not zstd_decoder.eof or zstd_decoder.unused_data:
-                raise MalformedFormat("invalid Zstandard pak block")
-            return result
-    except MalformedFormat:
-        raise
-    except Exception as error:
-        raise MalformedFormat("invalid compressed pak block") from error
-    raise UnsupportedFormat("unsupported pak compression method")
+    return decode_block(method, data, expected)
 
 
 def _local_header(
@@ -665,14 +633,14 @@ def _decode_entry_blocks(
             yield block, block
         return
     method = _method(footer, entry)
-    if method in ("Unsupported", "Oodle"):
+    if method == "Unsupported":
         raise UnsupportedFormat("unsupported pak compression method")
     for offset, stored_size, decoded_size in _block_ranges(
         entry, header_size, footer.version
     ):
         _check(cancelled)
         data = _exact(stream, offset, stored_size, footer.index_offset, cancelled)
-        decoded = _decode(method, data, decoded_size)
+        decoded = decode_block(method, data, decoded_size)
         if len(decoded) != decoded_size:
             raise MalformedFormat("decoded pak block length mismatch")
         yield decoded, data
@@ -730,7 +698,7 @@ def read_head(
         )
     result = bytearray()
     method = _method(directory.footer, entry)
-    if method in ("Unsupported", "Oodle"):
+    if method == "Unsupported":
         raise UnsupportedFormat("unsupported pak compression method")
     for offset, stored_size, decoded_size in _block_ranges(
         entry, header_size, directory.footer.version
@@ -742,23 +710,7 @@ def read_head(
         data = _exact(
             stream, offset, stored_size, directory.footer.index_offset, cancelled
         )
-        try:
-            if method in ("Zlib", "Gzip"):
-                decoder = zlib.decompressobj(
-                    zlib.MAX_WBITS if method == "Zlib" else zlib.MAX_WBITS | 16
-                )
-                decoded = decoder.decompress(data, want)
-            elif method == "Zstd":
-                import compression.zstd
-
-                zstd_decoder = compression.zstd.ZstdDecompressor(
-                    options={compression.zstd.DecompressionParameter.window_log_max: 24}
-                )
-                decoded = zstd_decoder.decompress(data, max_length=want)
-            else:
-                decoded = _decode(method, data, decoded_size)
-        except Exception as error:
-            raise MalformedFormat("invalid compressed pak block") from error
+        decoded = decode_block(method, data, decoded_size, want)
         if len(decoded) < want:
             raise MalformedFormat("decoded pak block shorter than requested")
         result.extend(decoded[:want])

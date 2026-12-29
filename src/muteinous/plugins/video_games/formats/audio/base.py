@@ -148,7 +148,7 @@ class AudioFormat:
     open_sound: OpenSound | None = None
     stage: StageBank | None = None
     volume_name: Callable[[str, int], str] | None = None
-    volume_owner: Callable[[str], str | None] | None = None
+    volume_owner: Callable[[str], tuple[str, ...]] | None = None
     sound_data: Callable[[BinaryIO, Sound], BinaryIO] | None = None
     copy_entry: CopyEntry | None = None
     max_entry_bytes: int | None = None

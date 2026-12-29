@@ -37,7 +37,7 @@ class CandidateKind(Protocol):
     def matches_tail(self) -> Callable[[bytes], bool] | None: ...
 
     @property
-    def volume_owner(self) -> Callable[[str], str | None] | None: ...
+    def volume_owner(self) -> Callable[[str], tuple[str, ...]] | None: ...
 
 
 def _first_claim[K: CandidateKind](
@@ -122,8 +122,10 @@ def enumerate_candidates[K: CandidateKind](
                         elif stat.S_ISREG(info.st_mode):
                             if any(
                                 kind.volume_owner is not None
-                                and (owner := kind.volume_owner(entry.name)) is not None
-                                and owner.casefold() in sibling_names
+                                and any(
+                                    owner.casefold() in sibling_names
+                                    for owner in kind.volume_owner(entry.name)
+                                )
                                 for kind in kinds
                             ):
                                 continue
