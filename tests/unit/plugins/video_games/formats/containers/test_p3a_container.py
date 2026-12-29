@@ -129,6 +129,23 @@ def test_compressed_wrong_declared_size_is_refused() -> None:
                 )
 
 
+def test_read_head_applies_limit_to_zstd_and_dictionary_zstd() -> None:
+    for method, dictionary in ((2, None), (3, b"raw dictionary")):
+        archive = build_p3a(
+            [("voice", b"compressed content", method)], dictionary=dictionary
+        )
+        stream = io.BytesIO(archive)
+        directory = read_p3a(stream, len(archive))
+        with pytest.raises(UnsupportedFormat):
+            read_head(
+                stream,
+                directory,
+                directory.entries[0],
+                4,
+                max_compressed_bytes=1,
+            )
+
+
 def test_p3a_prefix_large_multiblock_and_cancellation() -> None:
     content = bytes(range(251)) * 1000
     for method in range(4):

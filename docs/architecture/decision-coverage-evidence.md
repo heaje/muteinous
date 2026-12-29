@@ -248,15 +248,19 @@ other record or extended-header sizes that the format author's tool tolerates;
 and do not reject overlapping entries (each read is independently
 checksum-verified). No architecture decision or amendment is added or changed.
 
-The coordinator ran the final reader read-only on Windows against 23 archives in
-two installations, reporting aggregates only. All were version 1200, with
-222,266 entries: 26,861 stored, 42,797 LZ4, and 152,608 dictionary-backed zstd;
-no plain zstd entries. Every entry was fully read, decompressed, and
-checksum-verified with no refusals. Five archives contained 68,551 sounds, all
-Ogg Opus at 48 kHz (41,710 LZ4 and 26,841 stored). A scan restricted to P3A
-listed and decoded all 68,551, about 62 hours of audio, with no failures. An
-earlier run showed that real archives can store empty entries without a zstd
-frame; the reader was fixed and the check rerun.
+The coordinator ran the reader read-only on Windows against 23 archives in two
+installations, reporting aggregates only, before the two fixes from independent
+review: a compressed-entry limit on zstd prefix reads and the temporary-space
+estimate's use of a format's own bank limit. No real entry exceeds 100 MB, so
+neither limit is reached by that data. All were version 1200, with 222,266
+entries: 26,861 stored, 42,797 LZ4, and 152,608 dictionary-backed zstd; no plain
+zstd entries. Every entry was fully read, decompressed, and checksum-verified
+with no refusals. Five archives contained 68,551 sounds, all Ogg Opus at 48 kHz
+(41,710 LZ4 and 26,841 stored). A scan restricted to P3A listed and decoded all
+68,551, about 62 hours of audio, with no failures. An earlier run showed that
+real archives can store empty entries without a zstd frame; the reader was fixed
+and the check rerun. A listing rerun on the fixed code found the same 68,551
+sounds.
 
 Not verified: version 1100, plain zstd entries, and banks inside P3A beyond
 synthetic tests; speech analysis or listening with real sounds; a full

@@ -204,6 +204,11 @@ def read_head(
 ) -> bytes:
     """Read a prefix; checksums are verified only by a full ``copy_entry`` read."""
     wanted = min(count, entry.uncompressed_size)
+    if (
+        entry.compression != 0
+        and max(entry.compressed_size, entry.uncompressed_size) > max_compressed_bytes
+    ):
+        raise UnsupportedFormat("P3A compressed entry exceeds supported limit")
     if entry.compressed_size == 0:
         if entry.uncompressed_size != 0:
             raise MalformedFormat("P3A empty stored data declares non-empty content")
@@ -212,8 +217,6 @@ def read_head(
         stream.seek(entry.offset)
         return _read(stream, wanted)
     if entry.compression == 1:
-        if max(entry.compressed_size, entry.uncompressed_size) > max_compressed_bytes:
-            raise UnsupportedFormat("P3A LZ4 prefix exceeds supported limit")
         stream.seek(entry.offset)
         raw = _read(stream, entry.compressed_size)
         try:

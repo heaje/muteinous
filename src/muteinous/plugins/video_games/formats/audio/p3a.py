@@ -59,6 +59,15 @@ def p3a_format(
     max_head = max((fmt.head_size for fmt in formats), default=0)
     inner_suffixes = frozenset(ext for fmt in formats for ext in fmt.suffixes)
 
+    def entry_limit(fmt: AudioFormat) -> int:
+        if fmt.sounds is None:
+            return limits.max_sound_bytes
+        return (
+            limits.max_bank_bytes
+            if fmt.max_entry_bytes is None
+            else fmt.max_entry_bytes
+        )
+
     def listing(
         stream: BinaryIO, size: int, *, cancelled: Callable[[], bool] | None = None
     ) -> SoundListing:
@@ -110,15 +119,7 @@ def p3a_format(
             if fmt is None:
                 continue
             bank = fmt.sounds is not None
-            limit = (
-                (
-                    limits.max_bank_bytes
-                    if fmt.max_entry_bytes is None
-                    else fmt.max_entry_bytes
-                )
-                if bank
-                else limits.max_sound_bytes
-            )
+            limit = entry_limit(fmt)
             if entry.uncompressed_size > limit:
                 report(
                     entry.name,
@@ -285,8 +286,7 @@ def p3a_format(
                 fmt is not None
                 and suffix(entry.name) != ".p3a"
                 and not nested_archive(entry.name, head)
-                and entry.uncompressed_size
-                <= (limits.max_bank_bytes if fmt.sounds else limits.max_sound_bytes)
+                and entry.uncompressed_size <= entry_limit(fmt)
             ):
                 return entry.uncompressed_size
         return 0

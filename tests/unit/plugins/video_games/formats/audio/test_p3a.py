@@ -9,6 +9,8 @@ from muteinous.plugins.video_games.formats.audio.p3a import p3a_format
 from muteinous.plugins.video_games.formats.audio.supported import audio_formats
 from muteinous.plugins.video_games.formats.errors import MalformedFormat
 from tests.support.p3a import build_p3a
+from tests.support.wwise import build_wem
+from tests.support.wwise_banks import build_bank
 
 
 def test_p3a_content_recognition_and_non_audio_filtering() -> None:
@@ -83,3 +85,17 @@ def test_corrupt_unclaimed_entry_is_summarized() -> None:
     listing = fmt.sounds(io.BytesIO(archive), len(archive))
     assert len(listing.problems) == 1
     assert listing.problems[0].key == ""
+
+
+def test_minimum_temporary_uses_inner_bank_limit() -> None:
+    archive_bytes = build_bank([(17, build_wem())]) + bytes(8 * 1024 * 1024)
+    archive = build_p3a([("voice.bnk", archive_bytes, 0)])
+    inner = list(audio_formats())
+    index = next(i for i, item in enumerate(inner) if item.id == "bnk")
+    inner[index] = replace(inner[index], max_entry_bytes=8 * 1024 * 1024)
+    fmt = p3a_format(inner)
+    assert fmt.sounds is not None and fmt.minimum_temporary is not None
+    listing = fmt.sounds(io.BytesIO(archive), len(archive))
+    assert not listing.sounds
+    assert listing.problems
+    assert fmt.minimum_temporary(io.BytesIO(archive), len(archive)) == 0
