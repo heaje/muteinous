@@ -414,3 +414,49 @@ CRAF versions; refusal of real encrypted or big-endian banks (none were seen);
 real damaged archives; peak memory; temporary-space behavior on a full disk;
 `muteinous diagnose` on real archives; and Linux/macOS behavior beyond CI.
 The #266 survey's remark that CRAF was not checked refers to that survey.
+
+## FBQ archive reading (#260)
+
+Issue #260 adds bounded, read-only FBQ archive reading for versions 2 and 3.
+The content-first audio adapter passes supported entries, including Wwise
+banks, to existing readers. The format has no magic number; `.fbq` is a suffix
+fallback. Unsupported nested archives are refused. See the [reading
+guide](../fbq-reading.md), [container reader](../../src/muteinous/plugins/video_games/formats/containers/fbq.py),
+[audio adapter](../../src/muteinous/plugins/video_games/formats/audio/fbq.py),
+[container tests](../../tests/unit/plugins/video_games/formats/containers/test_fbq_container.py),
+[audio tests](../../tests/unit/plugins/video_games/formats/audio/test_fbq.py),
+and [scan integration test](../../tests/integration/plugins/video_games/scanning/test_fbq.py).
+Synthetic tests cover compression round trips, malformed data, nested refusal,
+bank listing, stable scan/rescan identities, and speech-job integration with
+stand-in models.
+
+The implementing session reports read-only inspection of installed files, with
+maintainer approval on 2026-12-29, on one Windows PC; results are aggregate
+only. Across three installations, 70 archives (47 version 2, 23 version 3)
+and 384,822 entries were observed. All archives were recognized by content and
+satisfied the contiguity rule; the app listed 40,966 sounds without listing
+problems. All 354,460 compressed entries decoded to their declared sizes
+(215,090 version 2 LZF and 139,370 version 3 LZ4). The audio included Wwise
+media under `.wem` and `.ogg` names and Wwise banks versions 56, 88, and 112.
+
+A 362-sound sample decoded all 182 non-bank entries, including both compressed
+entries. Of 180 bank sounds, 105 decoded and 75 were refused as truncated
+audio; all 75 were marked prefetch media, which the app skips when incomplete.
+One installation's scan produced 5,809 FBQ segments, 4,182 from banks, without
+FBQ-file failures; rescan identities were identical. The reader listed 6,869
+sounds there; the difference is inferred to be incomplete prefetch media
+skipped by the scan. A content-recognition check read 78,906 installed files
+before its time budget ran out and found no non-FBQ match.
+
+Implementation choices made by the agent session, not maintainer decisions,
+include the supported versions and compression flags, strict contiguity and
+end-boundary rules, index and entry caps, expansion-ratio bounds, and size-limit
+application. No architecture decision or amendment was added or changed. The
+only maintainer approval was the read-only inspection on 2026-12-29.
+
+Not verified: speech recognition on real FBQ audio; listening to decoded
+audio; scanning the other two installations; remaining installed files for
+false recognition; other games or producers; versions other than 2 and 3;
+real damaged or encrypted archives; the unidentified, unverified checksum;
+peak memory; full-disk behavior; `muteinous diagnose` on real archives; and
+Linux/macOS beyond CI.
