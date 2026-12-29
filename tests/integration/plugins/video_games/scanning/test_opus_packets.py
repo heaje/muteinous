@@ -2,6 +2,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import cast
 
+import pytest
+
 from muteinous.core.scan import ScanResult
 from muteinous.core.speech.analysis import SpeechAssessmentKind
 from muteinous.core.speech.results import SpeechScanResult
@@ -12,6 +14,9 @@ from muteinous.infrastructure.persistence.performance_settings import (
     RecommendedSettings,
 )
 from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespace
+from muteinous.plugins.video_games.formats.audio.opus_packets import (
+    OPUS_PACKETS_FORMAT,
+)
 from muteinous.plugins.video_games.formats.audio.supported import audio_formats
 from muteinous.plugins.video_games.scanning.inventory import enumerate_candidates
 from muteinous.plugins.video_games.scanning.job import submit_scan
@@ -22,10 +27,23 @@ from tests.support.speech import FakeAligner, FakeRecognizer, speech_pipeline
 from tests.support.wwise import stand_in_provider
 
 
-def test_content_only_opus_does_not_override_suffix_claim(tmp_path: Path) -> None:
-    data = clip(opus_packets())
-    (tmp_path / "a.dat").write_bytes(data)
-    (tmp_path / "b.fbq").write_bytes(data)
+def test_opus_selection_requires_complete_first_clip(tmp_path: Path) -> None:
+    long_packets = [bytes((0xF8,)) + bytes((index,)) * 1275 for index in range(9)]
+    valid = clip(long_packets)
+    assert len(valid) > OPUS_PACKETS_FORMAT.head_size
+    (tmp_path / "valid.dat").write_bytes(valid)
+
+    unterminated = b"".join(
+        len(packet).to_bytes(2, "little", signed=True) + packet
+        for packet in long_packets
+    )
+    (tmp_path / "unterminated.dat").write_bytes(unterminated)
+
+    short_packets = [b"\xf8\x00"] * 8
+    terminated = clip(short_packets)
+    bad_padding = terminated + b"\x01" + bytes((-len(terminated) - 1) % 128)
+    (tmp_path / "bad-padding.dat").write_bytes(bad_padding)
+
     context = cast(
         JobContext,
         SimpleNamespace(cancelled=False, report=lambda *_args, **_kwargs: None),
@@ -33,10 +51,9 @@ def test_content_only_opus_does_not_override_suffix_claim(tmp_path: Path) -> Non
 
     selected = enumerate_candidates(tmp_path, context, {}, kinds=audio_formats())
 
-    assert {path.name: kind.id for path, kind in selected} == {
-        "a.dat": "opus-packets",
-        "b.fbq": "fbq",
-    }
+    assert [(path.name, kind.id) for path, kind in selected] == [
+        ("valid.dat", "opus-packets")
+    ]
 
 
 def test_headerless_opus_loose_file_scan_rescan_and_speech(tmp_path: Path) -> None:
@@ -94,3 +111,48 @@ def test_headerless_opus_loose_file_scan_rescan_and_speech(tmp_path: Path) -> No
         item.kind == SpeechAssessmentKind.SPEECH_RECOGNIZED
         for item in speech.assessments.values()
     )
+
+
+def test_opus_decode_failure_is_reported_by_speech_job(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    (root / "voice.dat").write_bytes(clip(opus_packets()))
+    namespace = ProvisionalNamespace("video-games", "known-originals")
+    formats = audio_formats(stand_in_provider())
+    pipeline = speech_pipeline(FakeRecognizer(), FakeAligner())
+
+    with make_queue() as queue:
+        scan_job = submit_scan(
+            queue,
+            namespace=namespace,
+            root=root,
+            check_original=originals,
+            formats=formats,
+        )
+        assert queue.drain(10)
+        scan = queue.snapshot(scan_job).result
+        assert isinstance(scan, ScanResult)
+        assert len(scan.segments) == 1
+
+        import muteinous.plugins.video_games.formats.audio.opus_packets as module
+
+        monkeypatch.setattr(module, "decode_packet", lambda *_args: [])
+        speech_job = submit_speech_analysis(
+            queue,
+            namespace=namespace,
+            scan=scan,
+            root=root,
+            check_original=originals,
+            plan=SpeechPlan(engine="parakeet", models=(), signature=pipeline.signature),
+            performance=PerformanceSettings(RecommendedSettings(1, 2, 1)),
+            pipeline_factory=lambda _plan: pipeline,
+            formats=formats,
+        )
+        assert queue.drain(10)
+        speech = queue.snapshot(speech_job).result
+
+    assert isinstance(speech, SpeechScanResult)
+    segment_id = scan.segments[0].id
+    assert speech.assessments[segment_id].kind == SpeechAssessmentKind.FAILED

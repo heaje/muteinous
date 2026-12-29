@@ -88,31 +88,27 @@ def _attempt(
 
 
 def _matches_head(head: bytes) -> bool:
-    pos, count, toc, first_packet = 0, 0, None, None
-    varied = False
-    while pos < len(head):
-        if len(head) - pos < 2:
-            break
-        length = struct.unpack_from("<h", head, pos)[0]
-        if not MIN_PACKET_BYTES <= abs(length) <= MAX_PACKET_BYTES:
+    pos, toc = 0, None
+    for _ in range(MIN_PACKETS):
+        if pos + 2 > len(head):
             return False
+        length = struct.unpack_from("<h", head, pos)[0]
         end = pos + 2 + abs(length)
         if end > len(head):
-            break
+            return False
         packet = head[pos + 2 : end]
         if not _packet_rule(length, packet, toc):
             return False
-        if first_packet is None:
-            first_packet = packet
-        elif packet != first_packet:
-            varied = True
         toc = packet[0] if toc is None else toc
-        count += 1
         pos = end
-        if length < 0:
-            padding_end = min((pos + ALIGNMENT - 1) // ALIGNMENT * ALIGNMENT, len(head))
-            return count >= MIN_PACKETS and not any(head[pos:padding_end])
-    return len(head) >= HEAD_SIZE and count >= MIN_PACKETS and varied
+    return True
+
+
+def _confirms_head(stream: BinaryIO) -> bool:
+    stream.seek(0, 2)
+    size = stream.tell()
+    found, _, _, _, _ = _attempt(_Window(stream, size), 0, None)
+    return found
 
 
 def _listing(
@@ -257,5 +253,11 @@ def _open(
 
 
 OPUS_PACKETS_FORMAT = AudioFormat(
-    "opus-packets", frozenset(), HEAD_SIZE, _matches_head, _open, sounds=_listing
+    "opus-packets",
+    frozenset(),
+    HEAD_SIZE,
+    _matches_head,
+    _open,
+    sounds=_listing,
+    confirms_head=_confirms_head,
 )

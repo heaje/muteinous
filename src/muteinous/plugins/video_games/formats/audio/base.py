@@ -155,6 +155,7 @@ class AudioFormat:
     minimum_temporary: MinimumTemporary | None = None
     tail_size: int = 0
     matches_tail: Callable[[bytes], bool] | None = None
+    confirms_head: Callable[[BinaryIO], bool] | None = None
 
     @contextmanager
     def read_sound(

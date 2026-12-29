@@ -1,5 +1,4 @@
 import io
-import struct
 
 import pytest
 
@@ -91,25 +90,10 @@ def test_listing_finds_clip_after_long_nonclip_region() -> None:
     ]
 
 
-def test_head_match_requires_visible_clip_evidence() -> None:
+def test_head_match_is_a_packet_prefilter() -> None:
     head_check = OPUS_PACKETS_FORMAT.matches_head
-    unterminated = clip(opus_packets(), terminated=False)
-    assert not head_check(unterminated)
-
-    terminated = clip([b"\xf8\x00"] * 8)
-    assert head_check(terminated)
-    nonzero_padding = terminated + b"\x01" + bytes((-len(terminated) - 1) % 128)
-    assert not head_check(nonzero_padding)
-
-    constant = b"\x10\x00" * (OPUS_PACKETS_FORMAT.head_size // 2 + 10)
-    assert not head_check(constant)
-
-    varying = b"".join(
-        struct.pack("<h", 2) + bytes((0xF8, index & 0xFF))
-        for index in range(OPUS_PACKETS_FORMAT.head_size // 4 + 1)
-    )
-    assert len(varying) > OPUS_PACKETS_FORMAT.head_size
-    assert head_check(varying)
+    assert head_check(clip(opus_packets(), terminated=False))
+    assert not head_check(clip(opus_packets()[:7], terminated=False))
 
 
 def test_reader_requires_exact_clip_bytes() -> None:

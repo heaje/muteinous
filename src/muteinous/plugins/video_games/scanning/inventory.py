@@ -5,7 +5,7 @@ import stat
 import time
 from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Protocol
+from typing import BinaryIO, Protocol
 
 from muteinous.core.scan import ScanFailure, ScanFailureKind
 from muteinous.infrastructure.jobs.queue import JobContext, Progress, WorkCount
@@ -37,6 +37,9 @@ class CandidateKind(Protocol):
     def matches_tail(self) -> Callable[[bytes], bool] | None: ...
 
     @property
+    def confirms_head(self) -> Callable[[BinaryIO], bool] | None: ...
+
+    @property
     def volume_owner(self) -> Callable[[str], tuple[str, ...]] | None: ...
 
 
@@ -58,7 +61,7 @@ def enumerate_candidates[K: CandidateKind](
     Each ordinary regular file's head is read once, and the first matching
     kind wins. If no content signature matches, the first suffix claimant wins.
     A head-read failure preserves a suffix claim so the reader can report the
-    asset failure. A content-only match does not override a suffix claim.
+    asset failure. A format can confirm a head match by reading the source.
     Suffixes are casefolded by the caller.
     """
     pending = [Path()]
@@ -140,6 +143,16 @@ def enumerate_candidates[K: CandidateKind](
                                 try:
                                     with open_stable_source(candidate) as (stream, _):
                                         head = stream.read(head_size)
+                                        matched = _first_claim(
+                                            kinds,
+                                            lambda kind: (
+                                                kind.matches_head(head)
+                                                and (
+                                                    kind.confirms_head is None
+                                                    or kind.confirms_head(stream)
+                                                )
+                                            ),
+                                        )
                                         tail = b""
                                         if tail_size:
                                             stream.seek(0, os.SEEK_END)
@@ -152,9 +165,6 @@ def enumerate_candidates[K: CandidateKind](
                                         continue
                                     raise
                                 source_path(root, relative)
-                                matched = _first_claim(
-                                    kinds, lambda kind: kind.matches_head(head)
-                                )
                                 if matched is None and tail_size:
                                     matched = _first_claim(
                                         kinds,
@@ -163,13 +173,7 @@ def enumerate_candidates[K: CandidateKind](
                                             and kind.matches_tail(tail)
                                         ),
                                     )
-                            # A content-only match cannot outrank a suffix claim.
-                            winner = (
-                                matched
-                                if matched is not None
-                                and (matched.suffixes or claimed is None)
-                                else claimed
-                            )
+                            winner = matched if matched is not None else claimed
                             if winner is not None:
                                 selected.append((relative, winner))
                         else:
