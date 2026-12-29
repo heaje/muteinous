@@ -33,6 +33,6 @@ and returns unresolved contextual occurrences as pending. A word, preset, or
 region change leaves contextual occurrences pending because of the #247
 signature. Callers must provide `unevaluated` segment IDs, filter disabled
 modalities through the planners, and serialize writers. D43's value snapshot
-is not implemented. No installed filtering, prepared plan, or preview exists.
+is not implemented. No installed filtering or prepared-plan service exists. A pure preview service is implemented in core, but nothing in the application calls it (#102); it has no UI or verified-original provider.
 Tests are synthetic only. The persisted edit-basis record is not the D19
 installation manifest; M4's manifest record is not implemented.

@@ -22,18 +22,13 @@ from muteinous.core.filtering.language.outcome import (
 from muteinous.core.filtering.text_edits import TextEditPlan, TextPlanStatus
 from muteinous.core.scan import ScanFailureKind, ScanResult
 from muteinous.core.speech.analysis import SpeechAssessment, SpeechAssessmentKind
-from muteinous.core.speech.results import SpeechScanResult, speech_coverage
+from muteinous.core.speech.results import (
+    SpeechScanResult,
+    current_assessment,
+    speech_coverage,
+)
 
 E = TypeVar("E", bound=Enum)
-_STALE_SENSITIVE_KINDS = frozenset(
-    {
-        SpeechAssessmentKind.SPEECH_RECOGNIZED,
-        SpeechAssessmentKind.NO_SPEECH_RECOGNIZED,
-        SpeechAssessmentKind.SILENT,
-        SpeechAssessmentKind.GATE_SKIPPED,
-        SpeechAssessmentKind.SKIPPED_UNSUPPORTED,
-    }
-)
 
 
 @dataclass(frozen=True, slots=True)
@@ -140,19 +135,9 @@ def filtering_coverage(
             raise ValueError("speech result does not match scan")
         audio_ids = set(scan.audio)
         for sid in audio_ids:
-            assessment = speech.assessments.get(sid)
+            assessment = current_assessment(scan, speech, sid)
             if assessment is None:
                 continue
-            deps = scan.dependencies.get(sid, frozenset())
-            if assessment.kind in _STALE_SENSITIVE_KINDS and (
-                not deps
-                or any(
-                    asset not in scan.fingerprints
-                    or speech.source_fingerprints.get(asset) != scan.fingerprints[asset]
-                    for asset in deps
-                )
-            ):
-                assessment = SpeechAssessment(SpeechAssessmentKind.STALE_SOURCE)
             current_assessments[sid] = assessment
         # Use the established speech summary logic over this scan's adjusted assessments.
         adjusted = replace(speech, assessments=current_assessments)
