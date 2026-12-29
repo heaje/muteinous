@@ -23,6 +23,7 @@ censorship is also detected (D42). Each planner's isolation skip affects only
 its own modality: the other modality's returned edits remain in the digest.
 Coverage is marked skipped when either modality skips, while audio and text
 eligibility are fingerprinted independently.
+This is the [2026-12-28 D55 clarification](architecture/decisions-amendments-december.md#amendment-2026-12-28-mixed-language-isolation-is-independent-per-modality-d55).
 Different language-rules signatures request reassessment but are not themselves
 a stale reason.
 
