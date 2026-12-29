@@ -138,7 +138,7 @@ class UE4OpusReader:
             data = interleaved(frame)
             frames = len(data) // self.info.frame_bytes
             begin = max(0, skip - total)
-            end = min(frames, self.info.frames - emitted)
+            end = min(frames, begin + self.info.frames - emitted)
             total += frames
             if end > begin:
                 payload = data[

@@ -15,7 +15,9 @@ class LegacyFixture:
     ubulk: bytes | None
 
 
-def encode_opus_packets(frame_count: int = 5) -> tuple[bytes, ...]:
+def encode_opus_packets(
+    frame_count: int = 5, *, chirp: bool = False
+) -> tuple[bytes, ...]:
     """Encode deterministic mono packets with the installed libopus encoder."""
     import av
     import numpy as np
@@ -24,8 +26,13 @@ def encode_opus_packets(frame_count: int = 5) -> tuple[bytes, ...]:
     encoder.sample_rate = 48000
     encoder.layout = "mono"
     encoder.format = "fltp"
+    if chirp:
+        time = np.arange(960 * frame_count, dtype=np.float32) / 48000
+        signal = np.sin(2 * np.pi * (180 * time + 900 * time**2))
+    else:
+        signal = np.zeros(960 * frame_count, dtype=np.float32)
     frame = av.AudioFrame.from_ndarray(
-        np.zeros((1, 960 * frame_count), dtype=np.float32),
+        signal.reshape(1, -1),
         format="fltp",
         layout="mono",
     )
