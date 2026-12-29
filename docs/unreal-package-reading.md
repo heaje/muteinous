@@ -22,8 +22,12 @@ Fully compressed packages, LZX and unknown package compression, big-endian
 data, unsupported or external PC bulk data, and structurally unsupported
 layouts are not read. Audio stored in another file is not followed. The current
 reader reports one per-package unsupported problem with the number of such
-sounds; how these sounds should be reported remains an open question for the
-maintainer.
+sounds. For this change, a package whose sounds keep audio elsewhere continues
+to report that unsupported failure. The maintainer's decision, given in chat
+on 2026-12-29 and relayed by the supervising session as “Merge now, add the
+check next,” is to retain this behavior here. A post-scan check is follow-up
+work on issue #255: it will report only referenced sounds not actually listed
+from another package. That check is not implemented here.
 
 ## Limits and implementation choices
 
@@ -74,9 +78,11 @@ and still reports them per package, so such audio may be unread in another
 installation. A modified-engine installation with versions 684 and 685 had
 all 19,478 packages refused: 16,259 as unsupported and 3,219 as malformed.
 Modified-engine layouts are not supported and may be reported as either
-unsupported or malformed. Following references to audio stored in another file
-is the remaining Issue #255 work for packages, alongside support for
-modified-engine layouts.
+unsupported or malformed. Following references to audio stored in another
+package, the post-scan check to report only referenced sounds not actually
+listed from another package, and support for modified-engine layouts remain
+Issue #255 work. The post-scan check is follow-up work and is not implemented
+here.
 
 Not verified: real zlib-compressed packages; real packages with sounds other
 than version 594; standard ByteProperty layout for version 633 and later on

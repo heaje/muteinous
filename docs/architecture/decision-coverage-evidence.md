@@ -573,8 +573,12 @@ unknown compression, big-endian data, unsupported PC bulk data, and structural
 layouts it cannot parse. Package `.upk` and `.pcc` suffixes are claims; other
 suffixes can match by package content. Audio stored in another file is not
 followed; the current reader reports one per-package unsupported problem with a
-count. How such sounds should be reported remains an open question for the
-maintainer.
+count. For this change, a package whose sounds keep audio elsewhere continues
+to report that unsupported failure. The maintainer's decision, given in chat
+on 2026-12-29 and relayed by the supervising session as “Merge now, add the
+check next,” is to retain this behavior here. A post-scan check is follow-up
+work on issue #255: it will report only referenced sounds not actually listed
+from another package. That check is not implemented here.
 Names, imports, and exports are each limited to 500,000 entries; decoded name
 text to 16 Mi characters; compressed block entries to 65,536; sound identities
 to 1,024 characters; and sound or unclassifiable exports to 65,536. Exceeding
@@ -612,9 +616,11 @@ references and still reports them per package, so such audio may be unread in
 another installation. In a modified-engine installation, all 19,478 version
 684/685 packages were refused: 16,259 as unsupported and 3,219 as malformed.
 Modified-engine layouts are not supported and may be reported as either
-unsupported or malformed. Following references to audio stored in another file
-is the remaining Issue #255 work for packages, alongside support for
-modified-engine layouts.
+unsupported or malformed. Following references to audio stored in another
+package, the post-scan check to report only referenced sounds not actually
+listed from another package, and support for modified-engine layouts remain
+Issue #255 work. The post-scan check is follow-up work and is not implemented
+here.
 
 On one installation, 10,620 `.afc` files listed as 450,782 sounds: 9,953
 chains and 667 single-stream files. Two hundred randomly sampled chain sounds
