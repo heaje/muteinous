@@ -104,8 +104,10 @@ class Package:
                 raise MalformedFormat("Unreal package block index is invalid")
             cache_key = (chunk.stored, block_index)
             compressed, decoded_size = chunk.blocks[block_index]
-            if self._cache is not None and self._cache[0] == cache_key:
-                decoded = self._cache[1]
+            # Package is shared between analysis threads; read the cache once.
+            cached = self._cache
+            if cached is not None and cached[0] == cache_key:
+                decoded = cached[1]
             else:
                 disk_at = chunk.stored + 16 + len(chunk.blocks) * 8
                 disk_at += sum(item[0] for item in chunk.blocks[:block_index])
