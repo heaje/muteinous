@@ -188,6 +188,8 @@ class Wav2Vec2Aligner:
         model_path = next(path for path in resolved.files if path.name == "model.onnx")
         vocab_path = next(path for path in resolved.files if path.name == "vocab.json")
         options = ort.SessionOptions()
+        # Memory: #289; results unchanged.
+        options.enable_cpu_mem_arena = False
         options.intra_op_num_threads = threads
         options.inter_op_num_threads = 1
         factory = session_factory or ort.InferenceSession

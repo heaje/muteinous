@@ -1,6 +1,6 @@
 # Speech-analysis memory at 8 GB sizing
 
-**This is measurement evidence and a recommendation, not a maintainer decision. It changes no application behaviour or recorded sizing.**
+**This is measurement evidence and a recommendation. The maintainer approved the arena-off option on 2026-12-29 ("if speed holds"), and it is now applied ([amendment](architecture/decisions-amendments-december.md#amendment-2026-12-29-turn-off-the-word-aligners-cpu-memory-arena-289)); sizing is unchanged. All measurements predate the change, so "current" here means the code before it; the "arena off" rows used a replacement aligner session with the same options the application now uses.**
 
 ## Method and scope
 
@@ -74,10 +74,10 @@ For clips within `max_speech_clip_seconds` (30 minutes by default; longer clips 
 
 ## Recommendation
 
-Recommend disabling the aligner's CPU memory arena (`enable_cpu_mem_arena = False` in its ONNX Runtime `SessionOptions`) while keeping the recorded sizing, in-flight limit and 60-second pieces. The compared runs had identical outputs and showed savings of 0.10–0.36 GiB working set and 0.23–0.62 GiB private, with no clear time cost here. This would affect every PC unless made conditional; evidence is only at this simulated sizing. The saving is modest, and changing nothing is defensible because current main working set was below half of 8 GB in these runs.
+The recommendation to disable the aligner's CPU memory arena (`enable_cpu_mem_arena = False` in its ONNX Runtime `SessionOptions`) is approved and applied; the recorded sizing, in-flight limit and 60-second pieces are kept. The compared runs had identical outputs and showed savings of 0.10–0.36 GiB working set and 0.23–0.62 GiB private, with no clear time cost here. This affects every PC; evidence is only at this simulated sizing. The saving is modest, and current main working set was below half of 8 GB in these runs.
 
 Do not recommend 30-second pieces for memory alone: they changed results and `piece_seconds` is part of analysis identity. On game B, they lowered working set further than arena off alone (3.04 versus 3.31 GiB), but saved no more private memory (4.48 versus 4.46 GiB). Their speed gain merits separate study.
 
 Not measured: larger sizings (for example 11 workers), more than one thread per worker, GPU, other games, or a physical 8 GB PC. Memory is one-process job evidence, not a system-wide guarantee.
 
-Maintainer choice: (a) arena off (recommended), (b) change nothing, or (c) also use 30-second pieces, which requires re-analysis and yields changed results.
+Maintainer choice (2026-12-29): arena off, approved and applied. 30-second pieces are not part of this approval; their speed is tracked in [#381](https://github.com/heaje/muteinous/issues/381).

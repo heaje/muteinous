@@ -91,6 +91,24 @@ class FakeSession:
 
 
 @pytest.mark.portable
+def test_wav2vec2_session_disables_cpu_memory_arena(tmp_path: Path) -> None:
+    captured: dict[str, object] = {}
+    session = FakeSession(np.zeros((1, 2)))
+
+    def session_factory(*_args: object, **kwargs: object) -> FakeSession:
+        captured.update(kwargs)
+        return session
+
+    Wav2Vec2Aligner(
+        _resolved(tmp_path, {"<pad>": 0, "h": 1}),
+        threads=1,
+        session_factory=session_factory,
+    )
+
+    assert captured["sess_options"].enable_cpu_mem_arena is False  # type: ignore[attr-defined]
+
+
+@pytest.mark.portable
 def test_wav2vec2_inference_error_is_clip_scoped(tmp_path: Path) -> None:
     class FailedSession(FakeSession):
         def run(
