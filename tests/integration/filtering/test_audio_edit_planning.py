@@ -7,8 +7,6 @@ import pytest
 
 from muteinous.core.audio.pcm import PCMFormat, censor_spans
 from muteinous.core.filtering.audio_edits import (
-    PROVISIONAL_BEEP_HZ,
-    PROVISIONAL_BEEP_LEVEL,
     AudioPlanStatus,
     plan_audio_edits,
     render_audio_instruction,
@@ -25,7 +23,13 @@ from muteinous.core.filtering.language import (
     assess_language,
 )
 from muteinous.core.filtering.matching import Matcher
-from muteinous.core.filtering.settings import AudioSettings, AudioStyle, GlobalSettings
+from muteinous.core.filtering.settings import (
+    PROVISIONAL_BEEP_HZ,
+    PROVISIONAL_BEEP_LEVEL,
+    AudioSettings,
+    AudioStyle,
+    GlobalSettings,
+)
 from muteinous.core.scan import AudioMetadata, ScanResult
 from muteinous.models.segment import Segment, SegmentKey
 from muteinous.models.speech import SpeechAnalysisResult, WordTiming

@@ -15,6 +15,9 @@ from muteinous.core.filtering.regions import DEFAULT_REGION_ID
 MAX_MARGIN_MS = 1000  # Provisional pending M3.8 qualification.
 MAX_FADE_MS = 500  # Provisional pending M3.8 qualification.
 CURVES = ("linear", "cosine", "equal_power")
+# Unqualified placeholders; #246 decides qualified values.
+PROVISIONAL_BEEP_HZ = 1000.0
+PROVISIONAL_BEEP_LEVEL = 0.25
 
 
 class ConfigurationError(ValueError):

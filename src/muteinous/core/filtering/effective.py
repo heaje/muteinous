@@ -15,7 +15,10 @@ from typing import Mapping
 from muteinous.core.filtering.catalog import NO_PRESET_ID, Catalog, CatalogEntry
 from muteinous.core.filtering.regions import REGION_IDS
 from muteinous.core.filtering.settings import (
+    PROVISIONAL_BEEP_HZ,
+    PROVISIONAL_BEEP_LEVEL,
     AudioSettings,
+    AudioStyle,
     ConfigurationError,
     ContentSettings,
     CustomEntry,
@@ -52,18 +55,20 @@ class EffectiveConfiguration:
 
     @property
     def audio_fingerprint(self) -> str:
-        return _fingerprint(
-            {
-                "kind": "audio",
-                "schema": 1,
-                "audio_enabled": self.audio_enabled,
-                "before_ms": self.audio.before_ms,
-                "after_ms": self.audio.after_ms,
-                "fade_ms": self.audio.fade_ms,
-                "curve": self.audio.curve,
-                "style": self.audio.style.value,
-            }
-        )
+        payload: dict[str, object] = {
+            "kind": "audio",
+            "schema": 1,
+            "audio_enabled": self.audio_enabled,
+            "before_ms": self.audio.before_ms,
+            "after_ms": self.audio.after_ms,
+            "fade_ms": self.audio.fade_ms,
+            "curve": self.audio.curve,
+            "style": self.audio.style.value,
+        }
+        if self.audio_enabled and self.audio.style is AudioStyle.BEEP:
+            payload["beep_hz"] = PROVISIONAL_BEEP_HZ
+            payload["beep_level"] = PROVISIONAL_BEEP_LEVEL
+        return _fingerprint(payload)
 
     @property
     def text_fingerprint(self) -> str:

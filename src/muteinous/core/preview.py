@@ -398,10 +398,10 @@ class PreviewService:
         candidates = []
         for segment in sorted(self.scan.segments, key=lambda item: item.id):
             preview, audio_items, text_items = self._build(segment.id)
-            if (
-                preview.audio is not None
-                and preview.audio.status is AudioPlanStatus.BLOCKED
-            ):
+            if preview.audio is not None and preview.audio.status in {
+                AudioPlanStatus.BLOCKED,
+                AudioPlanStatus.RATE_TOO_LOW_FOR_BEEP,
+            }:
                 continue
             if preview.text is not None and preview.text.plan.status in {
                 TextPlanStatus.UNRESOLVED,

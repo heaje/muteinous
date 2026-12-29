@@ -1,8 +1,10 @@
+from dataclasses import replace
 from typing import Any
 
 import pytest
 
 from muteinous.core.audio.pcm import PCMFormat
+from muteinous.core.filtering import settings
 from muteinous.core.filtering.audio_edits import (
     AudioPlan,
     AudioPlanStatus,
@@ -21,7 +23,7 @@ from muteinous.core.filtering.language import (
     assess_language,
 )
 from muteinous.core.filtering.matching import Matcher
-from muteinous.core.filtering.settings import AudioSettings, GlobalSettings
+from muteinous.core.filtering.settings import AudioSettings, AudioStyle, GlobalSettings
 from muteinous.core.scan import AudioMetadata, ScanResult
 from muteinous.models.segment import Segment, SegmentKey
 from muteinous.models.speech import SpeechAnalysisResult, WordTiming
@@ -168,6 +170,35 @@ def test_keep_unresolved_unaligned_and_disabled_statuses() -> None:
     assert unaligned.blocked[0].reason == BlockReason.UNALIGNED
     disabled = _plan((WordTiming("blorf"),), audio_enabled=False)
     assert disabled.status == AudioPlanStatus.DISABLED and not disabled.blocked
+
+
+@pytest.mark.parametrize(
+    ("rate", "style", "expected"),
+    (
+        (2000, AudioStyle.BEEP, AudioPlanStatus.RATE_TOO_LOW_FOR_BEEP),
+        (2001, AudioStyle.BEEP, AudioPlanStatus.READY),
+        (2000, AudioStyle.SILENCE, AudioPlanStatus.READY),
+        (2000, AudioStyle.REVERSED, AudioPlanStatus.READY),
+    ),
+)
+def test_plan_enforces_renderable_beep_rate(
+    monkeypatch: pytest.MonkeyPatch,
+    rate: int,
+    style: AudioStyle,
+    expected: AudioPlanStatus,
+) -> None:
+    monkeypatch.setattr(settings, "SELECTABLE_AUDIO_STYLES", frozenset(AudioStyle))
+    result, classified, config, _, language = _case((WordTiming("blorf", 0.5, 0.6),))
+    config = replace(config, audio=AudioSettings(style=style))
+    pcm = PCMFormat(rate, 1, "s16", rate * 3)
+    plan = plan_audio_edits(
+        result, classified, config=config, pcm=pcm, language=language
+    )
+    assert plan.status is expected
+    if expected is AudioPlanStatus.RATE_TOO_LOW_FOR_BEEP:
+        assert plan.instruction is None
+    else:
+        assert plan.instruction is not None
 
 
 def test_unconditional_occurrence_produces_ready_target_cut() -> None:
