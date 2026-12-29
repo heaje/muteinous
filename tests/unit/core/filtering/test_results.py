@@ -116,6 +116,30 @@ def test_signature_tracks_input_identity_catalog_and_policy(
         )
 
 
+def test_previous_match_rules_identity_is_not_reused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    matcher = setup_matcher()
+    segment = _segment(matcher, "line", "blorf")
+    judge = FakeJudge()
+    provider = FakeJudgeProvider(judge)
+    monkeypatch.setattr(results, "MATCH_RULES_IDENTITY", "match-rules-1")
+    old = evaluate_filtering(
+        provider, matcher.config, "synthetic", (segment,), _source()
+    )
+    monkeypatch.undo()
+    current = evaluate_filtering(
+        provider,
+        matcher.config,
+        "synthetic",
+        (segment,),
+        _source(),
+        previous=old.result,
+    )
+    assert current.result.signature != old.result.signature
+    assert len(judge.requests) == 2
+
+
 def test_signature_ignores_audio_margin_and_text_enablement() -> None:
     matcher = setup_matcher()
     judge = FakeJudge().identity

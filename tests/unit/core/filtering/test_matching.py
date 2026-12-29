@@ -343,6 +343,123 @@ def test_custom_apostrophes_match_ascii_and_curly_on_either_side() -> None:
             ]
 
 
+def test_possessives_extend_listed_forms_and_keep_phrase_targets() -> None:
+    cat = make_catalog(
+        {
+            "e1": [("v1", "aa bb", "phrase", None, None)],
+            "e2": [("v1", "cc dd", "phrase", 0, None)],
+            "e3": [("v1", "ee ff", "phrase", 1, None)],
+        }
+    )
+    m = matcher(cat)
+    for apostrophe in ("'", "’"):
+        text = f"aa bb{apostrophe}s"
+        hit = m.find(text)[0]
+        assert text[hit.evidence_start : hit.evidence_end] == text
+        assert text[hit.target_start : hit.target_end] == text
+        text = f"cc dd{apostrophe}s"
+        hit = m.find(text)[0]
+        assert text[hit.evidence_start : hit.evidence_end] == text
+        assert text[hit.target_start : hit.target_end] == "cc"
+        text = f"ee ff{apostrophe}s"
+        hit = m.find(text)[0]
+        assert text[hit.target_start : hit.target_end] == f"ff{apostrophe}s"
+    assert not m.find("aa's bb")
+
+
+def test_possessive_exclusions_and_custom_entries_remain_distinct() -> None:
+    cat = make_catalog(
+        {
+            "e1": [
+                (
+                    "v1",
+                    "blorf",
+                    "whole",
+                    None,
+                    {"exclusions": ["blue blorf", "blorf in the armor"]},
+                )
+            ]
+        }
+    )
+    m = matcher(cat)
+    assert not m.find("blue blorf's")
+    assert not m.find("blue blorf’s")
+    assert not m.find("blorf's in the armor")
+    assert not m.find("blorf’s in the armor")
+    assert [hit.entry_id for hit in m.find("blue's blorf")] == ["e1"]
+
+    custom_cat = make_catalog({"e1": [("v1", "ordinary", "whole", None, None)]})
+    custom = matcher(
+        custom_cat,
+        GlobalSettings(
+            custom_entries=(
+                CustomEntry("custom.single", "blorf"),
+                CustomEntry("custom.phrase", "aa bb"),
+            )
+        ),
+    )
+    assert not custom.find("blorf's")
+    assert not custom.find("aa bb’s")
+    assert [hit.entry_id for hit in custom.find("blorf")] == ["custom.single"]
+    assert [hit.entry_id for hit in custom.find("aa bb")] == ["custom.phrase"]
+
+
+def test_listed_possessive_variant_keeps_identity_without_duplicate() -> None:
+    cat = make_catalog(
+        {
+            "e1": [
+                (
+                    "base",
+                    "blorf",
+                    "whole",
+                    None,
+                    {"contextual": True, "exclusions": ["blue blorf"]},
+                ),
+                ("possessive", "blorf’s", "whole", None, None),
+            ]
+        }
+    )
+    m = matcher(cat)
+    hits = m.find("blorf’s")
+    assert len(hits) == 1
+    assert hits[0].variant_id == "possessive"
+    assert hits[0].contextual
+    assert not m.find("blue blorf’s")
+
+
+def test_listed_multipart_possessive_spellings_keep_their_variant() -> None:
+    cat = make_catalog(
+        {
+            "e1": [
+                ("hyphenated", "aa-bb", "whole", None, None),
+                ("possessive", "aa-bb's", "whole", None, None),
+            ]
+        }
+    )
+    m = matcher(cat)
+    for text in ("aa bb's", "aabb's"):
+        hits = m.find(text)
+        assert len(hits) == 1
+        assert hits[0].variant_id == "possessive"
+        assert text[hits[0].target_start : hits[0].target_end] == text
+
+
+def test_joined_possessive_prefers_declared_whole_word_variant() -> None:
+    cat = make_catalog(
+        {
+            "e1": [
+                ("phrase", "smart ass", "phrase", 1, None),
+                ("joined", "smartass", "whole", None, None),
+            ]
+        }
+    )
+    text = "smartass's"
+    hits = matcher(cat).find(text)
+    assert len(hits) == 1
+    assert hits[0].variant_id == "joined"
+    assert text[hits[0].target_start : hits[0].target_end] == text
+
+
 def test_alias_resolution_inactive_ids_and_fingerprint_exclusion() -> None:
     catalog = make_catalog({"e2": [("v1", "blorf", "whole", None, None)]})
     interface = replace(catalog.as_catalog(), entry_aliases=(("e1", "e2"),))

@@ -19,7 +19,7 @@ from muteinous.core.filtering.word_catalog import (
 from muteinous.models.segment import SegmentKey
 from muteinous.models.speech import SpeechAnalysisResult
 
-MATCH_RULES_IDENTITY = "match-rules-1"
+MATCH_RULES_IDENTITY = "match-rules-2"
 # Bump when code changes can alter matching occurrences, targets, or
 # classifications for the same catalog, configuration, and text.
 
@@ -183,9 +183,36 @@ def _spelling_hits(
     ]
 
 
-def _exclusion_intersects(norm: str, start: int, end: int, phrase: str) -> bool:
+def _possessive_view(norm: str) -> tuple[str, tuple[int, ...]]:
+    """Replace possessive suffixes with spaces while preserving offsets."""
+    chars = list(norm)
+    positions = []
+    for pos in range(len(norm) - 1):
+        if (
+            norm[pos] in {"'", "’"}
+            and norm[pos + 1] == "s"
+            and pos > 0
+            and _base_word(norm[pos - 1])
+            and (pos + 2 == len(norm) or not _word(norm, pos + 2))
+        ):
+            positions.append(pos)
+            chars[pos : pos + 2] = [" ", " "]
+    return "".join(chars), tuple(positions)
+
+
+def _exclusion_intersects(
+    norm: str, start: int, end: int, phrase: str, own_suffix: int | None
+) -> bool:
     """Return whether an exact or equivalent exclusion phrase intersects evidence."""
-    return any(a < end and start < b for a, b, _ in _equivalent_hits(norm, phrase))
+    view, possessive_positions = _possessive_view(norm)
+    if any(a < end and start < b for a, b, _ in _equivalent_hits(norm, phrase)):
+        return True
+    return any(
+        a < end
+        and start < b
+        and not any(a <= pos < b and pos != own_suffix for pos in possessive_positions)
+        for a, b, _ in _equivalent_hits(view, phrase)
+    )
 
 
 def _custom_hits(norm: str, literal: str) -> list[tuple[int, int]]:
@@ -233,14 +260,16 @@ class Matcher:
         for entry in catalog.entries:
             if entry.id not in enabled:
                 continue
+            by_text = {_normal(item.text): item for item in entry.variants}
             for variant in entry.variants:
+                text = _normal(variant.text)
+                base = by_text.get(text[:-2]) if text.endswith(("'s", "’s")) else None
+                profiles = base.profiles if base is not None else variant.profiles
                 applicable = tuple(
-                    p
-                    for p in variant.profiles
-                    if p.scope == "core" or p.scope in selected
+                    p for p in profiles if p.scope == "core" or p.scope in selected
                 )
                 if entry.id in explicit:
-                    chosen = applicable or variant.profiles
+                    chosen = applicable or profiles
                 else:
                     chosen = tuple(
                         p for p in applicable if config.preset_id in p.presets
@@ -251,11 +280,15 @@ class Matcher:
 
     def find(self, text: str) -> tuple[Match, ...]:
         norm, starts, ends = _mapped(text)
-        toks = _tokens(norm)
-        first: dict[str, list[int]] = {}
-        for i, (word, _, _) in enumerate(toks):
-            first.setdefault(word, []).append(i)
+        possessive_view, possessive_positions = _possessive_view(norm)
+        first_words = {
+            word for text in (norm, possessive_view) for word, _, _ in _tokens(text)
+        }
         candidates: dict[
+            tuple[str, str, int, int],
+            tuple[Variant, list[Profile], int | None, bool],
+        ] = {}
+        rule_candidates: dict[
             tuple[str, str, int, int],
             tuple[Variant, list[Profile], int | None, bool],
         ] = {}
@@ -265,35 +298,65 @@ class Matcher:
             if (
                 wanted
                 and variant.strategy != "stem"
-                and wanted[0] not in first
+                and wanted[0] not in first_words
                 and not (len(wanted) > 1 and "".join(wanted) in norm)
             ):
                 continue
-            for a, b, target_token, is_declared in _spelling_hits(norm, variant):
-                surviving = []
-                for profile in profiles:
-                    blocked = any(
-                        _exclusion_intersects(norm, a, b, exclusion)
+            hits = [
+                (a, b, target_token, is_declared, False)
+                for a, b, target_token, is_declared in _spelling_hits(norm, variant)
+            ]
+            if possessive_positions:
+                hits.extend(
+                    (a, bare_end + 2, target_token, is_declared, True)
+                    for a, bare_end, target_token, is_declared in _spelling_hits(
+                        possessive_view, variant
+                    )
+                    if bare_end in possessive_positions
+                    and not any(a <= pos < bare_end for pos in possessive_positions)
+                )
+            for a, b, target_token, is_declared, is_rule in hits:
+                surviving = [
+                    profile
+                    for profile in profiles
+                    if not any(
+                        _exclusion_intersects(
+                            norm,
+                            a,
+                            b,
+                            exclusion,
+                            b - 2
+                            if norm[b - 2 : b].casefold() in {"'s", "’s"}
+                            else None,
+                        )
                         for exclusion in profile.exclusions
                     )
-                    if not blocked:
-                        surviving.append(profile)
+                ]
                 if not surviving:
                     continue
                 key = (entry.id, variant.id, starts[a], ends[b - 1])
-                if key not in candidates:
-                    candidates[key] = (variant, [], target_token, is_declared)
+                destination = rule_candidates if is_rule else candidates
+                if key not in destination:
+                    destination[key] = (variant, [], target_token, is_declared)
                 elif is_declared:
                     previous_variant, previous_profiles, previous_target, _ = (
-                        candidates[key]
+                        destination[key]
                     )
-                    candidates[key] = (
+                    destination[key] = (
                         previous_variant,
                         previous_profiles,
                         previous_target,
                         True,
                     )
-                candidates[key][1].extend(surviving)
+                destination[key][1].extend(surviving)
+        direct_surfaces = {
+            (entry_id, evidence_start, evidence_end)
+            for entry_id, _variant_id, evidence_start, evidence_end in candidates
+        }
+        for key, rule_candidate in rule_candidates.items():
+            entry_id, _, evidence_start, evidence_end = key
+            if (entry_id, evidence_start, evidence_end) not in direct_surfaces:
+                candidates[key] = rule_candidate
         for custom in self.config.custom_entries:
             for a, b in _custom_hits(norm, custom.text):
                 key = (custom.entry_id, custom.entry_id, starts[a], ends[b - 1])
