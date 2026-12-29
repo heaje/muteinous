@@ -32,8 +32,9 @@ are passed to existing readers; nested archives are refused. See the
 reader yet.
 
 Headerless Opus packet clips are read from loose files by byte offset. Long
-unread strict packet runs and complete variant clips in recognized files are
-reported as scan failures. See the
+unread strict packet runs, complete variant clips, and recognized files with
+less than half of their bytes covered by clips and padding are reported as scan
+failures. See the
 [Opus packet reading guide](../../../../docs/opus-packet-reading.md). No app
 screen uses this reader.
 

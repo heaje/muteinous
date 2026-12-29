@@ -17,6 +17,7 @@ Reference-based navigation, not a determination of amendment scope. Read the [fu
 - [Amendment 2026-11-30: standalone PCM WAV as the next native audio format](decisions-amendments-m1-m2.md#amendment-2026-11-30-standalone-pcm-wav-as-the-next-native-audio-format)
 - [Amendment 2026-12-10: automatic discovery does not use network locations](decisions-amendments-december.md#amendment-2026-12-10-automatic-discovery-does-not-use-network-locations)
 - [Amendment 2026-12-29: quiet skipped notes for two expected Unreal cases (#352)](decisions-amendments-december.md#amendment-2026-12-29-quiet-skipped-notes-for-two-expected-unreal-cases-352)
+- [Amendment 2026-12-29: report a voice file mostly not turned into clips (#385)](decisions-amendments-december.md#amendment-2026-12-29-report-a-voice-file-mostly-not-turned-into-clips-385)
 
 ## Numbered decisions
 

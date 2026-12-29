@@ -46,6 +46,9 @@ class CandidateKind(Protocol):
     ) -> Callable[[BinaryIO, Callable[[], bool]], bool] | None: ...
 
     @property
+    def unclaimed_confirm_size(self) -> int | None: ...
+
+    @property
     def volume_owner(self) -> Callable[[str], tuple[str, ...]] | None: ...
 
 
@@ -148,7 +151,10 @@ def enumerate_candidates[K: CandidateKind](
                             if kinds:
                                 candidate = source_path(root, relative)
                                 try:
-                                    with open_stable_source(candidate) as (stream, _):
+                                    with open_stable_source(candidate) as (
+                                        stream,
+                                        size,
+                                    ):
                                         head = stream.read(head_size)
                                         tail = b""
 
@@ -183,6 +189,29 @@ def enumerate_candidates[K: CandidateKind](
                                             size = stream.tell()
                                             stream.seek(max(0, size - tail_size))
                                             tail = stream.read(tail_size)
+                                        if matched is None and tail_size:
+                                            matched = _first_claim(
+                                                kinds,
+                                                lambda kind: (
+                                                    kind.matches_tail is not None
+                                                    and kind.matches_tail(tail)
+                                                ),
+                                            )
+                                        if matched is None and claimed is None:
+                                            matched = _first_claim(
+                                                kinds,
+                                                lambda kind: (
+                                                    kind.unclaimed_confirm_size
+                                                    is not None
+                                                    and size
+                                                    >= kind.unclaimed_confirm_size
+                                                    and kind.confirms_head is not None
+                                                    and kind.confirms_head(
+                                                        stream,
+                                                        lambda: context.cancelled,
+                                                    )
+                                                ),
+                                            )
                                 except ReadCancelled as error:
                                     raise ScanCancelled(
                                         "Scan enumeration cancelled"
@@ -193,14 +222,6 @@ def enumerate_candidates[K: CandidateKind](
                                         continue
                                     raise
                                 source_path(root, relative)
-                                if matched is None and tail_size:
-                                    matched = _first_claim(
-                                        kinds,
-                                        lambda kind: (
-                                            kind.matches_tail is not None
-                                            and kind.matches_tail(tail)
-                                        ),
-                                    )
                             winner = matched if matched is not None else claimed
                             if winner is not None:
                                 selected.append((relative, winner))

@@ -30,6 +30,7 @@ MIN_PACKET_BYTES = 2
 MAX_PACKET_BYTES = 1276
 MIN_PACKETS = 8
 MIN_RUN_PACKETS = 32
+UNCLAIMED_CONFIRM_SIZE = 256 * 1024 * 1024
 CONFIRM_WINDOW = 1024 * 1024
 CONFIRM_CLIPS = 2
 MAX_PACKETS = 400_000
@@ -340,11 +341,10 @@ def _listing(
             ):
                 if offset < next_available:
                     continue
-                run_count += 1
-                if run_count == 1:
-                    run_first = offset
                 packet_pos = offset
                 toc = None
+                first_packet: bytes | None = None
+                varied = False
                 while packet_pos < b:
                     _check(cancelled)
                     raw = window.get(packet_pos, 2)
@@ -355,10 +355,18 @@ def _listing(
                     packet = window.get(packet_pos + 2, amount)
                     if not _packet_rule(length, packet, toc):
                         break
+                    if first_packet is None:
+                        first_packet = packet
+                    elif packet != first_packet:
+                        varied = True
                     toc = packet[0] if toc is None else toc
                     packet_pos += 2 + amount
                     if length < 0:
                         break
+                if varied:
+                    run_count += 1
+                    if run_count == 1:
+                        run_first = offset
                 next_available = packet_pos
     if run_count:
         problems.append(
@@ -366,6 +374,17 @@ def _listing(
                 "unread-packets",
                 MalformedFormat(
                     f"Opus packet data that is damaged or misaligned was not read (places: {run_count}); the first starts at byte {run_first}."
+                ),
+            )
+        )
+    covered_bytes = sum(right - left for left, right in covered)
+    if size and covered_bytes * 2 < size:
+        unread_percent = (size - covered_bytes) * 100 // size
+        problems.append(
+            SoundProblem(
+                "mostly-unread",
+                UnsupportedFormat(
+                    f"{unread_percent}% of this file was not turned into clips; what that part holds is not known."
                 ),
             )
         )
@@ -495,4 +514,5 @@ OPUS_PACKETS_FORMAT = AudioFormat(
     _open,
     sounds=_listing,
     confirms_head=_confirms_head,
+    unclaimed_confirm_size=UNCLAIMED_CONFIRM_SIZE,
 )

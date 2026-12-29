@@ -170,6 +170,7 @@ class AudioFormat:
     matches_stream: Callable[[BinaryIO, bytes], bool] | None = None
     confirms_head: Callable[[BinaryIO, Callable[[], bool]], bool] | None = None
     cross_references: bool = False
+    unclaimed_confirm_size: int | None = None
 
     @contextmanager
     def read_sound(

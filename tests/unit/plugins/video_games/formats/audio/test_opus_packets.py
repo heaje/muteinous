@@ -90,6 +90,30 @@ def test_listing_finds_clip_after_long_nonclip_region() -> None:
         ("0", 0, len(first)),
         (str(offset), offset, len(second)),
     ]
+    result = listing(io.BytesIO(raw), len(raw))
+    assert [problem.key for problem in result.problems] == ["mostly-unread"]
+
+
+@pytest.mark.parametrize("extra", [0, 1], ids=["exactly-half", "below-half"])
+def test_listing_reports_only_when_less_than_half_is_covered(extra: int) -> None:
+    listing = OPUS_PACKETS_FORMAT.sounds
+    assert listing is not None
+    clips = aligned_file(clip(opus_packets()), clip(opus_packets()))
+    complete = listing(io.BytesIO(clips), len(clips))
+    covered = sum(
+        (sound.offset + sound.size + 127) // 128 * 128 - sound.offset
+        for sound in complete.sounds
+    )
+    raw = clips + bytes(2 * covered + extra - len(clips))
+
+    result = listing(io.BytesIO(raw), len(raw))
+
+    assert len(result.sounds) == 2
+    if extra:
+        assert [problem.key for problem in result.problems] == ["mostly-unread"]
+        assert "not known" in str(result.problems[0].error)
+    else:
+        assert result.problems == ()
 
 
 def test_listing_reports_unread_damage_and_keeps_later_clips() -> None:
@@ -102,7 +126,10 @@ def test_listing_reports_unread_damage_and_keeps_later_clips() -> None:
     raw = aligned_file(bytes(damaged), clip(opus_packets()))
     result = listing(io.BytesIO(raw), len(raw))
     assert len(result.sounds) == 1
-    assert [problem.key for problem in result.problems] == ["unread-packets"]
+    assert [problem.key for problem in result.problems] == [
+        "unread-packets",
+        "mostly-unread",
+    ]
 
 
 def test_long_unread_run_is_counted_once() -> None:
@@ -110,7 +137,10 @@ def test_long_unread_run_is_counted_once() -> None:
     assert listing is not None
     raw = clip(opus_packets(count=300), terminated=False)
     result = listing(io.BytesIO(raw), len(raw))
-    assert len(result.problems) == 1
+    assert [problem.key for problem in result.problems] == [
+        "unread-packets",
+        "mostly-unread",
+    ]
     assert "(places: 1)" in str(result.problems[0].error)
 
 
@@ -136,7 +166,10 @@ def test_variant_clip_at_eof_is_reported() -> None:
     first = clip(opus_packets())
     raw = first + bytes((-len(first)) % 128) + clip(packets)
     result = listing(io.BytesIO(raw), len(raw))
-    assert [problem.key for problem in result.problems] == ["unread-variants"]
+    assert [problem.key for problem in result.problems] == [
+        "unread-variants",
+        "mostly-unread",
+    ]
     assert "(clips: 1)" in str(result.problems[0].error)
 
 
@@ -151,7 +184,23 @@ def test_unaligned_strict_run_is_reported() -> None:
     raw = prefix + middle + clip(opus_packets())
     result = listing(io.BytesIO(raw), len(raw))
     assert len(result.sounds) == 2
-    assert [problem.key for problem in result.problems] == ["unread-packets"]
+    assert [problem.key for problem in result.problems] == [
+        "unread-packets",
+        "mostly-unread",
+    ]
+
+
+def test_identical_two_byte_packets_between_clips_are_not_reported() -> None:
+    listing = OPUS_PACKETS_FORMAT.sounds
+    assert listing is not None
+    first = clip(opus_packets())
+    repeated = b"\x02\x00\x00\x00" * 40
+    raw = aligned_file(first, repeated, clip(opus_packets()))
+
+    result = listing(io.BytesIO(raw), len(raw))
+
+    assert len(result.sounds) == 2
+    assert result.problems == ()
 
 
 @pytest.mark.parametrize("variant", ["multi-frame", "changing-toc"])

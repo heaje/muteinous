@@ -597,12 +597,15 @@ Linux/macOS beyond CI.
 Issue #271, updated by #385, provides bounded reading of headerless Opus clips
 in loose files. Recognition uses eight loose packets at offset zero or a
 32-packet strict run at any head offset; confirmation requires a complete strict
-clip at zero or two aligned complete clips in the first MiB. Only strict,
-complete aligned clips are listed. Recognized files report complete aligned
-variant clips and unread strict runs of at least 32 packets; shorter pieces and
-damaged/unaligned variants remain unreported. Only a scan saved before this
-change reuses an unchanged file without listing it again; a file with a report
-is listed again on every rescan. See the [reading guide](../opus-packet-reading.md),
+clip at zero or two aligned complete clips in the first MiB. Otherwise-unclaimed
+loose files at least 256 MiB also receive that confirmation when the head check
+fails. Only strict, complete aligned clips are listed. Recognized files report
+complete aligned variant clips and unread strict runs of at least 32 packets;
+identical-packet runs are ignored. A recognized file with less than half of its
+bytes covered by clips and padding is also reported as a scan failure. Shorter
+pieces and damaged/unaligned variants remain unreported. A scan saved before
+this change reuses an unchanged file without listing it again. See the
+[reading guide](../opus-packet-reading.md),
 [reader](../../src/muteinous/plugins/video_games/formats/audio/opus_packets.py),
 [synthetic packet builder](../../tests/support/opus_packets.py), [unit
 tests](../../tests/unit/plugins/video_games/formats/audio/test_opus_packets.py),
@@ -617,21 +620,45 @@ original source rate, pre-skip, and end padding are not stored. The scan job,
 speech-analysis job, and `muteinous diagnose` use the reader; no app screen does.
 
 Implementation choices made by the agent session, not maintainer decisions,
-include the recognition rules and limits, byte-offset identity, and channel
-rule. The only maintainer approval was on 2026-12-29 to inspect installed games
-on one PC read-only. No architecture decision or amendment was added or
-changed. D13 and D28 are touched for segment identity; no decision rows changed.
+include the recognition rules and limits, byte-offset identity, channel rule,
+coverage calculation and message wording. The displayed percentage is rounded
+down to a whole number and remains at least 50% when reported. The 256 MiB floor and ignoring
+identical-packet runs are also implementation choices. The below-half failure
+is decided in the [#385 amendment](decisions-amendments-december.md#amendment-2026-12-29-report-a-voice-file-mostly-not-turned-into-clips-385);
+only that scan-failure requirement is a maintainer decision. The only maintainer
+approval for real-file inspection was on 2026-12-29 to inspect installed games
+on one PC read-only. No D-number changed. D13 and D28 are touched for segment
+identity; no decision rows changed.
 
-Aggregate read-only evidence from one installation on one Windows PC, measured
-by the coordinating agent with a prototype on 2026-12-29: in the other data of
-five language files and two larger related files (about 2.3 GB, every byte
-offset), the longest strict run was under 32 (19 in the language files and at
-most 31 elsewhere), and no complete multi-frame or changing-TOC clip lay wholly
-in unread data. The larger file read for about 4% had no strict run of 32 or
-more in its unread part at any offset, so that content remains not understood.
-The other larger file remains unread: its first clip is about 756 KB in, after
-other data, and its head passes neither check, although 9,130 clips have that
-layout (13.7% of bytes), with no scan report.
+Aggregate read-only evidence was measured by the coordinating agent on one
+Windows PC on 2026-12-29. A prototype checked every byte offset in the other
+data of five language files and two larger related files (about 2.3 GB). It
+reported no strict run of 32 or more: 19 was the longest in language files and
+31 the maximum elsewhere. That result was wrong for one larger file, where the
+main reader reported 35 identical two-byte packets in a small-integer table;
+the finished code ignores that identical-packet run. No complete multi-frame
+or changing-TOC clip lay wholly in unread data.
+
+The finished reader listed all seven related files. The five language files
+had 14,279 to 14,615 clips each and no problem. The two larger files had 9,130
+clips (86% not turned into clips) and 5,537 clips (95% not turned into clips);
+each had only the mostly-unread failure. Listing took about 3 seconds per
+language file, 19 seconds for one larger file, and 38 seconds for the other.
+Clips and their padding covered 95.0% to 95.6% of the five language files and 4.1% and 13.7% of the two larger files; no measured file lay between 14% and 95%.
+Because they have a report, the two larger files are listed again on every
+rescan.
+
+On 2,855 installed files of at least 32 MiB, the coordinating agent's
+read-only confirmation-function measurement on main (not the finished code)
+found 1,534 unclaimed by any format. Confirmation claimed exactly one: the
+related file with 9,130 clips. Median time was 8.5 ms per file and maximum 11
+ms. Unclaimed-file counts and total time were 378 at least 256 MiB (3.2 s), 669
+at least 128 MiB (5.6 s), and 176 at least 512 MiB (1.5 s). The finished
+reader's enumeration of the one game folder holding the seven files (4,823
+files, 135 at least 256 MiB, warm cache, two runs each) took 2.5–2.6 seconds
+without deeper confirmation and 3.2 seconds with it; it added exactly one
+selection and removed none. Both measurements were read-only on one Windows
+PC; cache state for the earlier confirmation measurement was uncontrolled.
 
 A sample of 600 clips from three files decoded without error to the exact
 frame count implied by their packets. A scan job over one language file

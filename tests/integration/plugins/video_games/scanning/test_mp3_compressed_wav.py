@@ -126,6 +126,12 @@ def test_combined_audio_routing_is_content_first(tmp_path: Path) -> None:
 def test_candidate_tail_signature_wins_over_suffix(tmp_path: Path) -> None:
     content = b"opaque payload" + b"TAIL!"
     (tmp_path / "archive.bin").write_bytes(content)
+    confirms: list[bool] = []
+
+    def confirm(_stream: Any, _cancelled: Any) -> bool:
+        confirms.append(True)
+        return True
+
     kind = SimpleNamespace(
         id="tail",
         suffixes=frozenset({".bin"}),
@@ -134,7 +140,8 @@ def test_candidate_tail_signature_wins_over_suffix(tmp_path: Path) -> None:
         matches_stream=None,
         tail_size=5,
         matches_tail=lambda tail: tail == b"TAIL!",
-        confirms_head=None,
+        confirms_head=confirm,
+        unclaimed_confirm_size=1,
         volume_owner=None,
     )
     context = cast(
@@ -147,6 +154,7 @@ def test_candidate_tail_signature_wins_over_suffix(tmp_path: Path) -> None:
     assert [(path.name, candidate.id) for path, candidate in selected] == [
         ("archive.bin", "tail")
     ]
+    assert confirms == []
 
 
 def test_candidate_tail_read_failure_preserves_suffix_claim(
@@ -167,6 +175,7 @@ def test_candidate_tail_read_failure_preserves_suffix_claim(
         tail_size=5,
         matches_tail=lambda tail: tail == b"TAIL!",
         confirms_head=None,
+        unclaimed_confirm_size=None,
         volume_owner=None,
     )
     real_open = fingerprints.open_stable_source
@@ -222,6 +231,7 @@ def test_candidate_stream_head_confirmation_and_suffix_order(tmp_path: Path) -> 
         confirms: bool | None = None,
         head_match: bool = False,
         suffix: bool = False,
+        unclaimed_size: int | None = None,
     ) -> SimpleNamespace:
         def confirm_head(_stream: Any, _cancelled: Any) -> bool:
             confirmed_calls.append(name)
@@ -234,6 +244,7 @@ def test_candidate_stream_head_confirmation_and_suffix_order(tmp_path: Path) -> 
             matches_head=lambda _head: head_match,
             matches_stream=lambda _stream, _head: stream_match,
             confirms_head=None if confirms is None else confirm_head,
+            unclaimed_confirm_size=unclaimed_size,
             tail_size=0,
             matches_tail=None,
             volume_owner=None,
@@ -265,6 +276,7 @@ def test_candidate_stream_head_confirmation_and_suffix_order(tmp_path: Path) -> 
         kinds=(
             candidate("declining-stream"),
             candidate("declining-head", confirms=False, head_match=True),
+            candidate("unclaimed-confirm", confirms=True, unclaimed_size=1),
             suffix_kind,
         ),
     )
