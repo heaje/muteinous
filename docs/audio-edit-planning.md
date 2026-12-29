@@ -10,7 +10,7 @@ This guide describes the core planning contract in [`core/filtering/audio_edits.
 
 `AudioInstruction(segment_key, style, fade, curve, cuts)` contains only plain immutable values. `cuts` are segment-relative `CensorSpan(start, word_start, word_end, end)` values, already padded, sorted and non-touching. Instructions contain no dialogue, words or entry IDs; #248 fingerprints the required edit outcome separately.
 
-Apply an instruction with `render_audio_instruction(info, blocks, instruction)`, which dispatches on the instruction's style. `censor_spans` adds no padding; `censor_blocks` is unchanged.
+Apply an instruction with `render_audio_instruction(info, blocks, instruction, *, read_frames)`, which dispatches on the instruction's style. `read_frames(start, count) -> bytes` returns `count` frames of the same original audio as `blocks`, beginning at frame `start`; it is required for every style, and only reversed audio calls it. `censor_spans` adds no padding; `censor_blocks` is unchanged.
 
 ## Beep and reverse rendering (#245)
 
