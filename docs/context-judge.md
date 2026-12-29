@@ -16,6 +16,30 @@ there is no substitute, fallback, or model-free filtering. Loading may be
 deferred to inference. The caller handles D174 language eligibility and removes
 excluded occurrences before classification.
 
+## Model adapters and setup
+
+`ManagedJudgeProvider` ([`context_judge.py`](../src/muteinous/infrastructure/inference/context_judge.py)) implements `JudgeProvider` for any model: it takes a `ModelStore` and a `JudgeAdapter`, which is a pinned `ModelManifest` plus a loader returning a `ContextJudge`. Everything specific to one model (files, prompt, threshold, answer rule and runtime code) is in that model's adapter; [`phi4_mini.py`](../src/muteinous/infrastructure/inference/phi4_mini.py) is the only one. Adding or swapping a model means adding an adapter and giving it to the provider; filtering code does not change. There is no registry or user choice of model, and one model is active per role.
+
+Acquisition uses the existing `ModelStore`: exact-set download approval, pinned size and SHA-256 verification, separate activation approval and offline reuse. `require_judge` never downloads or activates. For Phi-4-mini the files are `model.onnx`, `model.onnx.data` and `tokenizer.json` (4,924,216,277 bytes).
+
+`require_judge` raises a setup blocker:
+
+| State | When |
+| --- | --- |
+| `MISSING` | No model is selected for the role, or the selected model's folder is absent. |
+| `CORRUPT` | The selection record is unreadable, or the installed files fail verification. |
+| `INCOMPATIBLE` | Another model or revision is selected, or the model cannot be loaded. |
+
+`DECLINED` cannot be seen on disk: a declined download shows as `MISSING`, and a setup flow (#102, #122) would report `DECLINED` itself. `MemoryError` is not converted. Each call re-checks the selection, file list and sizes; content hashes are checked once per `ModelStore` instance. The model is loaded in `require_judge`, so one that cannot load blocks even with nothing to judge; the cost is that such a job, or one whose decisions are all reused, still loads about 4 GB.
+
+## Phi-4-mini adapter
+
+- Runtime: plain ONNX Runtime with the CPU execution provider, without ONNX Runtime GenAI. The fixed prompt prefix is run once and reused.
+- Identity: prompt `censor-yes-no` version `issue-93-v3-app-1`, answer rule `yes-no-first-token-softmax`, decision threshold 0.15.
+- Without neighbouring dialogue or a speaker, the prompt text is the research prompt `issue-93-v3`. Preceding and following dialogue lines are added only when present; that form has not been evaluated.
+- `<|` in game text is replaced with `< |` so that it cannot add chat control tokens.
+- No low-confidence limit has been chosen. `phi4_mini_adapter` requires one and has no default, so it has to be decided before the application can use the judge.
+
 ## Judge input
 
 Each contextual occurrence is sent once. The judge receives its exact
@@ -61,14 +85,7 @@ signature, exclusions, and reuse contract.
 
 ## Not integrated or verified
 
-Nothing in the application calls this yet (#102, #122). Phi-4-mini is
-provisionally adopted ([decision record](context-model-decision.md)) but not
-integrated or qualified. Not verified: any real model or prompt; real detection of the four
-unavailability states, integrity verification, or offline reuse (#242; only a
-fake here); the 400/200 bounds or sentence splitting (unqualified; abbreviations
-can over-split); judge behavior with multiword marks (#108 untested); threshold
-and low-confidence boundary values (not chosen); or judge role versus
-always-censor (#109).
+Nothing in the application calls this yet (#102, #122). Phi-4-mini is provisionally adopted ([decision record](context-model-decision.md)); its adapter has been run on one Windows PC ([runtime qualification](context-model-decision.md#runtime-qualification-242)), which does not qualify its decisions. State mapping, integrity failure and offline reuse are tested with controlled inference; the four states were not provoked with the real model. Not verified: the 400/200 bounds or sentence splitting (unqualified; abbreviations can over-split); the prompt with speaker or neighbouring dialogue against real data; judge behaviour with multiword marks (#108 untested); a low-confidence limit (not chosen) or whether 0.15 suits real game text; or judge role versus always-censor (#109).
 
 See the [filtering decisions](architecture/decisions-filtering.md) and
 [code organization](architecture/code-organization.md).

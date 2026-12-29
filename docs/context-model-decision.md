@@ -6,13 +6,7 @@ decision is the [amendment](architecture/decisions-amendments-december.md#amendm
 this page records the exact artifacts, their provenance and what the evidence
 does and does not show.
 
-**Nothing in the application runs a context model.** The
-[judge contract](context-judge.md) is tested with a synthetic fake only; the
-model adapter and acquisition are [#242](https://github.com/heaje/muteinous/issues/242).
-This record authorizes no download, execution or dependency change. The user
-approval and hash verification of
-[D144](architecture/decisions-speech.md#d144--require-approved-verified-on-demand-speech-model-downloads-with-offline-reuse)
-still apply.
+**Nothing in the application calls a context model.** [#242](https://github.com/heaje/muteinous/issues/242) implemented the model adapter and acquisition behind the [judge contract](context-judge.md) and ran the model on the CPU ([runtime qualification](#runtime-qualification-242)). This record itself authorizes no download, execution or dependency change. The user approval and hash verification of [D144](architecture/decisions-speech.md#d144--require-approved-verified-on-demand-speech-model-downloads-with-offline-reuse) still apply.
 
 ## Model
 
@@ -53,12 +47,7 @@ publishes one. For `configuration_phi3.py` and `merges.txt` the hub publishes
 only a Git blob SHA-1, which matches the manifest's; their SHA-256 comes from
 the manifest alone.
 
-The research's plain ONNX Runtime code reads `model.onnx` (with
-`model.onnx.data`) and `tokenizer.json`
-([code](../benchmarks/context_model/evalcore.py)). `genai_config.json`
-configures the ONNX Runtime GenAI route. `configuration_phi3.py` is Python
-source, and this decision does not permit running it. #242 chooses which of
-these files the application acquires.
+The research's plain ONNX Runtime code reads `model.onnx` (with `model.onnx.data`) and `tokenizer.json` ([code](../benchmarks/context_model/evalcore.py)). `genai_config.json` configures the ONNX Runtime GenAI route. `configuration_phi3.py` is Python source, and this decision does not permit running it. The application acquires only `model.onnx`, `model.onnx.data` and `tokenizer.json`, 4,924,216,277 bytes (#242).
 
 ## Licence and provenance
 
@@ -74,7 +63,8 @@ Recorded for [D168–D171](architecture/decisions-governance.md#approved-externa
 - **Purpose and platform:** contextual censor/keep judgment on the CPU. Only
   Windows was measured.
 - **Acquisition:** application-managed, on demand, from the pinned revision,
-  with explicit approval and hash verification (D144, D169). Not implemented.
+  with explicit approval and hash verification (D144, D169). Implemented for
+  those three files (#242); there is no user interface for approving it.
 - **Distribution:** not decided. The project does not bundle or host these
   files. Required notices and accepted residual risk must be recorded under the
   [per-artifact licensing amendment](architecture/decisions-amendments-december.md#amendment-2026-12-17-per-artifact-maintainer-licensing-decision);
@@ -102,9 +92,9 @@ the fixed prompt prefix**. It was also the
   `a3c19ef4c526f9d5f9275a6598ecac810189863c8503964ffaf2692c3be207c1`.
   No binary hashes were recorded for the Phi-4-mini runs themselves.
 - The research environment also used Python 3.14.10, NumPy 2.5.5 and
-  `tokenizers` 0.23.3. `tokenizers` is not a project dependency: using it needs
-  separate dependency approval and its own artifact record. No hash for it is
-  recorded here.
+  `tokenizers` 0.23.3. #242 added `tokenizers` 0.23.3 as a dependency; it brings
+  in packages with MPL-2.0 code that the maintainer approved on 2026-12-29, for those packages only
+  ([licensing inventory](licensing-inventory.md#context-judge-runtime-dependencies-242)).
 - **ONNX Runtime GenAI 0.20.0 is not adopted.** The research used it for some of
   the figures below.
 
@@ -159,6 +149,37 @@ Adoption is provisional and is **not qualification**.
 No new measurement was run for this decision
 ([D175](architecture/decisions-filtering.md#d175--qualify-contextual-inference-and-retain-valid-uncertainty)).
 
+## Runtime qualification (#242)
+
+Run on 2026-12-29 with [`scripts/qualify_context_judge.py`](../scripts/qualify_context_judge.py) on one Windows 11 PC: AMD Ryzen 9 9900X (12 cores, 24 logical processors), about 32 GiB RAM, CPython 3.14.11, ONNX Runtime 1.32.0 with the CPU execution provider, `tokenizers` 0.23.3 and NumPy 2.5.5.
+
+The three files were downloaded through `ModelStore` with approval and verified against the pinned SHA-256 digests. The measured runs then verified and loaded the installed files with Python socket connections blocked. That does not block native code, and no network capture was made.
+
+Inputs were the 590 DEV and TEST items of the [research corpus](../tests/fixtures/context_eval/corpus.jsonl) other than the four few-shot examples, each with its full text, no speaker and no neighbouring dialogue.
+
+| Check | Result |
+| --- | --- |
+| Prompt text identical to the research harness's | 590 of 590 |
+| Prefix plus suffix token IDs equal to encoding the whole prompt | 590 of 590 |
+| Prefix reuse against the full prompt | All 590: largest probability difference 0.0, no changed decision |
+| Two more runs of the first 20 items | No difference |
+| Accuracy at 0.15, TEST (434 items) | 67.7% micro, 69.7% macro by category |
+| Accuracy at 0.15, DEV (156 items; the threshold was selected on DEV) | 68.6% micro, 69.7% macro by category |
+
+Timing and memory were taken while other processes were using the machine, so they are not clean benchmarks. The model files were probably already in the operating system's file cache.
+
+| Measure | Prefix reuse only | With the full-prompt comparison |
+| --- | --- | --- |
+| Total processor load | 42% before, 18% after | 73–100% during, sampled every 20 s (includes this run) |
+| Judgment with prefix reuse, p50 / p95 / max | 0.197 / 0.229 / 0.331 s | 0.196 / 0.312 / 0.965 s |
+| Judgment with the full prompt, p50 / p95 / max | not run | 1.33 / 2.08 / 3.37 s |
+| Integrity verification of the installed files | 2.8 s | 3.0 s |
+| Load and prefix run, after verification | 4.8 s | 4.8 s |
+| Peak working set after load | 3.74 GiB | 3.74 GiB |
+| Peak working set of the whole run | 3.87 GiB | 4.18 GiB |
+
+Limits: one PC and Windows only; the real model was not run on Linux or macOS (CI uses controlled inference); loading from a cold disk and on a machine with less memory was not measured; memory together with speech recognition and alignment is unmeasured (#110); the corpus is synthetic and author-drafted, so matching the research figures shows the adapter reproduces the research configuration, not that its decisions are good enough; speaker and neighbouring dialogue were not exercised.
+
 ## Changing or adding a model
 
 The maintainer requires that models be easy to swap, or for more than one to be
@@ -181,5 +202,5 @@ Limits of the current code:
   change to those that can change decisions is not detected unless one of the
   identity fields also changes.
 - A [contextual override](contextual-overrides.md) keeps the original decision
-  and confidence but does not record which model or prompt produced it.
+  and confidence, and records the judge identity of the decision it overrides.
 - The context length bounds and sentence splitting are shared by all models.
