@@ -7,7 +7,12 @@ from typing import TYPE_CHECKING
 
 from muteinous.core.audio.pcm import PCMFormat
 from muteinous.models.segment import Segment
-from muteinous.models.source import AssetFingerprints, SegmentAssets, SourceAssetId
+from muteinous.models.source import (
+    AssetFingerprints,
+    SegmentAssets,
+    SourceAssetId,
+    SourceFingerprint,
+)
 
 if TYPE_CHECKING:
     # The language package assesses ScanResult, so a runtime import would cycle.
@@ -63,6 +68,11 @@ class ScanResult:
     language_portions: Mapping[str, tuple[LanguagePortion, ...]] = field(
         default_factory=dict
     )
+    # Chunks holding audio entries or banks read but unused by successful sounds;
+    # None means this record was not saved.
+    unused_chunks: (
+        Mapping[SourceAssetId, Mapping[SourceAssetId, SourceFingerprint]] | None
+    ) = None
 
     @property
     def complete(self) -> bool:

@@ -2,6 +2,7 @@
 
 import os
 from collections.abc import Iterator
+from dataclasses import replace
 from pathlib import Path
 from typing import BinaryIO
 
@@ -28,6 +29,7 @@ from muteinous.infrastructure.storage.bundles import ResultStore, Selection
 from muteinous.models.source import SourceAssetId
 from muteinous.plugins.video_games.discovery import probe_installation, select_folder
 from muteinous.plugins.video_games.scanning import job as scan_job
+from muteinous.plugins.video_games.scanning.job import submit_scan
 from muteinous.plugins.video_games.scanning.persistence import InstallationPersistence
 from tests.support.job_queue import ControlledWorker, plan
 from tests.support.scanning import (
@@ -157,6 +159,38 @@ def test_restart_revalidates_native_inventory_and_reuses_only_unchanged_speech(
         assert replacement.signature != updated.signature
         assert changed.calls == 3
         assert restarted.persistence.load_scan(restarted.configuration) == refreshed
+
+
+def test_legacy_scan_rescan_reuses_saved_speech_without_inference(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "original"
+    root.mkdir()
+    storage = tmp_path / "storage"
+    storage.mkdir()
+    write_wav(root / "voice.wav", data=b"\x81" * 8000)
+    with speech_queue() as queue:
+        installation = _installation(queue, root, storage)
+        initial = _scan(installation)
+        legacy = replace(initial, unused_chunks=None)
+        old_recognizer = FakeRecognizer()
+        old_speech = _speech(installation, legacy, old_recognizer)
+        assert old_recognizer.calls == 1
+        rescan_job = submit_scan(
+            queue,
+            namespace=installation.namespace,
+            root=root,
+            check_original=originals,
+            formats=installation.formats,
+            previous=legacy,
+        )
+        assert queue.drain(5)
+        refreshed = queue.snapshot(rescan_job).result
+        assert isinstance(refreshed, ScanResult)
+        recognizer = FakeRecognizer("must-not-run")
+        reused = _speech(installation, refreshed, recognizer)
+    assert reused == old_speech
+    assert recognizer.calls == 0
 
 
 def test_persisted_speech_limit_raise_lower_and_reanalysis(
