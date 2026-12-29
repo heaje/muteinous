@@ -559,3 +559,7 @@ above must be satisfied before distribution.
 ## Amendment 2026-12-28: inactive contextual overrides apply again when their inputs return (#98)
 
 **Status: Decided by the maintainer on 2026-12-28.** When exactly the same source and judge input return, an inactive contextual override applies again by itself. This clarifies D176.
+
+## Amendment 2026-12-28: mixed-language isolation is independent per modality (D55)
+
+**Status: Decided by the maintainer on 2026-12-28.** This was the maintainer's answer to a D55 question raised in PR #338. In a mixed-language line, censor the side that can be safely isolated. When audio or native text cannot be safely isolated, only that side is skipped; the other side's edits still apply, unsupported-language portions are never touched, and the line is still reported as incomplete coverage. This refines D55.

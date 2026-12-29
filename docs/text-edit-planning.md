@@ -10,8 +10,9 @@ use start-inclusive/end-exclusive Python code-point coordinates in that exact
 text. The caller supplies structural markup spans.
 
 Disabled filtering returns `DISABLED`. An unresolved occurrence blocks the
-whole segment as `UNRESOLVED`; failed language isolation returns
-`NOT_ISOLATED`. Required targets are unconditional matches or contextual
+whole segment as `UNRESOLVED`; failed native-text language isolation returns
+`NOT_ISOLATED` for the text modality. It does not by itself suppress safely
+isolated audio edits for the same mixed-language segment (D55). Required targets are unconditional matches or contextual
 censor decisions. Keep decisions do not require edits. Unsupported-language
 targets are reported in `language_excluded`; permitted targets are edited.
 `UNMASKABLE` blocks the entire segment rather than emitting partial edits.
@@ -50,5 +51,6 @@ native text or markup. Style fidelity is unqualified;
 first-letter-visible and grawlix remain rejected by settings. Native-format
 constraints (including whether mask characters are safe in a format) are
 unverified. Language isolation here covers text targets only; a caller
-combining audio and text plans must preserve D55's all-or-nothing behavior
-across both modalities.
+combining audio and text plans must preserve D55's independent per-modality
+behavior, allowing safe edits on one side when isolation fails on the other
+while reporting incomplete line coverage.

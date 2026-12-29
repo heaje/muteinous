@@ -1,0 +1,38 @@
+# Filtering edit-outcome reevaluation
+
+Nothing in the application calls this yet (#101, #102, M4); this is not
+user-facing behaviour.
+
+The core entry points are [`edit_basis`](../src/muteinous/core/filtering/reevaluation.py),
+[`stale_reasons`](../src/muteinous/core/filtering/reevaluation.py),
+[`language_reassessment_needed`](../src/muteinous/core/filtering/reevaluation.py),
+and [`recalculate_filtering`](../src/muteinous/core/filtering/reevaluation.py).
+The effective language fingerprint is in
+[`language/outcome.py`](../src/muteinous/core/filtering/language/outcome.py).
+Persistence uses [`edit_basis_payloads.py`](../src/muteinous/infrastructure/storage/edit_basis_payloads.py)
+and [`ScanPersistence.publish_edit_basis` / `load_edit_basis`](../src/muteinous/infrastructure/storage/scan_persistence.py).
+
+An edit basis records the content ID, audio-settings fingerprint, language
+rules and effective language-outcome fingerprints, required-edit digest, and
+verified source fingerprints. It records no dialogue, transcript, words, or
+occurrence IDs. Stale reasons are source, audio-settings, language,
+edits-changed, and edits-unknown. A changed evaluated source asset is stale;
+extra current assets are not. Audio-setting changes are stale even when cuts
+are identical while audio censorship is enabled; enabling or disabling audio
+censorship is also detected (D42). Each planner's isolation skip affects only
+its own modality: the other modality's returned edits remain in the digest.
+Coverage is marked skipped when either modality skips, while audio and text
+eligibility are fingerprinted independently.
+This is the [2026-12-28 D55 clarification](architecture/decisions-amendments-december.md#amendment-2026-12-28-mixed-language-isolation-is-independent-per-modality-d55).
+Different language-rules signatures request reassessment but are not themselves
+a stale reason.
+
+Inference-free recalculation reevaluates unconditional matches, reuses saved
+decisions where their full identity still matches, applies bound user choices,
+and returns unresolved contextual occurrences as pending. A word, preset, or
+region change leaves contextual occurrences pending because of the #247
+signature. Callers must provide `unevaluated` segment IDs, filter disabled
+modalities through the planners, and serialize writers. D43's value snapshot
+is not implemented. No installed filtering, prepared plan, or preview exists.
+Tests are synthetic only. The persisted edit-basis record is not the D19
+installation manifest; M4's manifest record is not implemented.

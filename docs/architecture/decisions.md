@@ -353,7 +353,7 @@ Related records: [11-27 Speech-recognition engine selection by device](decisions
 
 Coverage: [D52](decision-coverage-language.md#d52).
 
-Related records: [12-02 D174](decisions-filtering.md#d174--language-evidence-and-complete-edit-isolation) · [12-10 language evidence precedence and tag classification (#96)](decisions-amendments-december.md#amendment-2026-12-10-language-evidence-precedence-and-tag-classification-96).
+Related records: [12-02 D174](decisions-filtering.md#d174--language-evidence-and-complete-edit-isolation) · [12-10 language evidence precedence and tag classification (#96)](decisions-amendments-december.md#amendment-2026-12-10-language-evidence-precedence-and-tag-classification-96) · [12-28 independent per-modality isolation](decisions-amendments-december.md#amendment-2026-12-28-mixed-language-isolation-is-independent-per-modality-d55).
 
 ## [D53 — Mixed-language content: language handling per independently filterable occurrence](decisions-language.md#d53--mixed-language-content-language-handling-per-independently-filterable-occurrence)
 
@@ -1294,3 +1294,5 @@ Later amendment: [2026-12-27 long clips are analyzed in pieces (#286)](decisions
 #### [Amendment 2026-12-28: asterisk masking is one asterisk per letter (#244)](decisions-amendments-december.md#amendment-2026-12-28-asterisk-masking-is-one-asterisk-per-letter-244)
 
 #### [Amendment 2026-12-28: inactive contextual overrides apply again when their inputs return (#98)](decisions-amendments-december.md#amendment-2026-12-28-inactive-contextual-overrides-apply-again-when-their-inputs-return-98)
+
+#### [Amendment 2026-12-28: mixed-language isolation is independent per modality (D55)](decisions-amendments-december.md#amendment-2026-12-28-mixed-language-isolation-is-independent-per-modality-d55)

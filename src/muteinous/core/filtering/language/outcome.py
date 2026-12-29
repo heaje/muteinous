@@ -6,7 +6,7 @@ import hashlib
 import json
 import math
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
@@ -432,6 +432,40 @@ def _fingerprint(
     return LanguageOutcomeFingerprint(
         canonical, hashlib.sha256(canonical.encode("utf-8")).hexdigest()
     )
+
+
+def effective_language_fingerprint(
+    assessment: LanguageAssessment,
+    audio_skipped_segment_ids: Iterable[str],
+    text_skipped_segment_ids: Iterable[str],
+) -> LanguageOutcomeFingerprint:
+    """Fingerprint reported language coverage after per-modality isolation skips."""
+    audio_skipped = frozenset(audio_skipped_segment_ids)
+    text_skipped = frozenset(text_skipped_segment_ids)
+    if not audio_skipped and not text_skipped:
+        return assessment.fingerprint
+    outcomes = tuple(
+        SegmentLanguageOutcome(
+            item.segment_id,
+            item.verdict,
+            item.basis,
+            Eligibility.SKIPPED if item.segment_id in audio_skipped else item.audio,
+            Eligibility.SKIPPED if item.segment_id in text_skipped else item.text,
+            CoverageStatus.SKIPPED_INCOMPLETE_ISOLATION
+            if item.segment_id in audio_skipped or item.segment_id in text_skipped
+            else item.coverage,
+            item.audio_rate,
+            item.audio_total_frames,
+            item.english_audio_frames,
+            item.protected_audio_seconds,
+            item.english_text,
+            item.protected_text,
+        )
+        if item.segment_id in audio_skipped or item.segment_id in text_skipped
+        else item
+        for item in assessment.outcomes
+    )
+    return _fingerprint(outcomes)
 
 
 def assess_language(

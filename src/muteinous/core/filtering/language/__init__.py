@@ -14,6 +14,7 @@ from .outcome import (
     TargetDisposition,
     TargetResolution,
     assess_language,
+    effective_language_fingerprint,
     resolve_targets,
 )
 from .rules import LanguageClass, RulesSignature, classify_tag, language_rules_signature
@@ -34,6 +35,7 @@ __all__ = [
     "TargetDisposition",
     "TargetResolution",
     "assess_language",
+    "effective_language_fingerprint",
     "classify_tag",
     "edit_extent_frames",
     "language_rules_signature",

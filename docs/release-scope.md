@@ -13,7 +13,7 @@ This summary explains what to implement first. The [architecture decision log](a
 
 ## Initial language support — D51–D57
 
-The initial release officially supports **English-language filtering only** (D51). Skip known unsupported-language occurrences and report the exclusion; for unknown-language occurrences, attempt English filtering with **unverified language coverage**, not a claim that the content is English (D52–D54). Assess independently filterable occurrences separately when an asset contains multiple languages (D53). Within a single known mixed-language occurrence, filter only reliably isolated English portions; otherwise skip it and report incomplete coverage (D55). Language-coverage limitations produce **nonblocking warnings** for an otherwise safe Apply (D56–D57), not exemptions from required edits or other safety gates.
+The initial release officially supports **English-language filtering only** (D51). Skip known unsupported-language occurrences and report the exclusion; for unknown-language occurrences, attempt English filtering with **unverified language coverage**, not a claim that the content is English (D52-D54). Assess independently filterable occurrences separately when an asset contains multiple languages (D53). Within a single known mixed-language occurrence, filter only reliably isolated English portions; if one modality cannot be isolated, skip only that side, apply safely isolated edits on the other, and report incomplete coverage for the line (D55). Language-coverage limitations produce **nonblocking warnings** for an otherwise safe Apply (D56-D57), not exemptions from required edits or other safety gates.
 
 ## Refuse rather than fabricate
 
