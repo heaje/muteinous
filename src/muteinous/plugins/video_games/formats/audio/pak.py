@@ -35,6 +35,7 @@ from muteinous.plugins.video_games.formats.audio.ogg import OGG_FORMAT
 from muteinous.plugins.video_games.formats.audio.ue4_opus import UE4OpusReader
 from muteinous.plugins.video_games.formats.containers.legacy_package import (
     MAX_PACKAGE_BYTES,
+    exports_soundwave,
     validate_audio_records,
 )
 from muteinous.plugins.video_games.formats.containers.legacy_package import (
@@ -127,37 +128,60 @@ def pak_format(
                 continue
             fmt = claim(formats, entry.path, head)
             if fmt is None:
-                if (
-                    suffix(entry.path) == ".uasset"
-                    and head.startswith(bytes.fromhex("c1832a9e"))
-                    and entry.size <= MAX_PACKAGE_BYTES
+                if suffix(entry.path) == ".uasset" and head.startswith(
+                    bytes.fromhex("c1832a9e")
                 ):
                     export_entry = by_path.get(entry.path[:-7] + ".uexp")
-                    if export_entry is None:
-                        continue
                     package_data = bytearray()
                     try:
-                        copy_pak_entry(
-                            stream,
-                            directory,
-                            entry,
-                            package_data.extend,
-                            cancelled=cancelled,
-                        )
+                        if entry.size <= MAX_PACKAGE_BYTES:
+                            copy_pak_entry(
+                                stream,
+                                directory,
+                                entry,
+                                package_data.extend,
+                                cancelled=cancelled,
+                            )
+                        else:
+                            package_data.extend(
+                                read_head(
+                                    stream,
+                                    directory,
+                                    entry,
+                                    MAX_PACKAGE_BYTES,
+                                    cancelled=cancelled,
+                                )
+                            )
                     except (MalformedFormat, UnsupportedFormat) as error:
                         report(entry.path, error, problems, summary)
                         continue
                     if b"SoundWave\0" not in package_data:
                         continue
-                    try:
-                        package = parse_legacy_package(
-                            bytes(package_data), cancelled=cancelled
-                        )
-                    except (MalformedFormat, UnsupportedFormat) as error:
-                        problems.append(SoundProblem(entry.path, error))
+                    package = None
+                    if export_entry is not None and entry.size <= MAX_PACKAGE_BYTES:
+                        try:
+                            package = parse_legacy_package(
+                                bytes(package_data), cancelled=cancelled
+                            )
+                        except (MalformedFormat, UnsupportedFormat) as error:
+                            problems.append(SoundProblem(entry.path, error))
+                            continue
+                    if package is None:
+                        if exports_soundwave(bytes(package_data), cancelled=cancelled):
+                            reason = (
+                                "cooked SoundWave .uexp entry is missing"
+                                if export_entry is None
+                                else "cooked SoundWave .uasset exceeds the 1 MiB inspection limit"
+                                if entry.size > MAX_PACKAGE_BYTES
+                                else "cooked SoundWave package layout is unsupported"
+                            )
+                            problems.append(
+                                SoundProblem(entry.path, UnsupportedFormat(reason))
+                            )
                         continue
-                    if package is None or not package.soundwave_exports:
+                    if not package.soundwave_exports:
                         continue
+                    assert export_entry is not None
                     if len(package.soundwave_exports) != 1:
                         problems.append(
                             SoundProblem(

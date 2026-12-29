@@ -262,6 +262,29 @@ def test_legacy_cooked_pak_sound_scans_and_runs_speech(tmp_path: Path) -> None:
     )
 
 
+def test_unread_cooked_sound_makes_pak_scan_incomplete(tmp_path: Path) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    cooked = build_package("OGG", encoded_ogg("vorbis", 4800))
+    archive = root / "unread.pak"
+    archive.write_bytes(
+        build_pak((PakFixtureEntry("Cooked/voice.uasset", cooked.uasset),), version=5)
+    )
+    with make_queue() as queue:
+        job = submit_scan(
+            queue,
+            namespace=ProvisionalNamespace("video-games", "known-originals"),
+            root=root,
+            check_original=originals,
+            formats=audio_formats(),
+        )
+        assert queue.drain(10)
+        scan = queue.snapshot(job).result
+    assert isinstance(scan, ScanResult)
+    assert not scan.complete
+    assert SourceAssetId("unread.pak::Cooked/voice.uasset") in scan.failures
+
+
 def test_v11_pak_lists_and_reads_compressed_audio(tmp_path: Path) -> None:
     root = tmp_path / "install"
     root.mkdir()
