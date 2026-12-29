@@ -107,6 +107,17 @@ class Sound:
     size: int
     prefetch: bool = False
     extents: tuple[Extent, ...] = ()
+    data_location: tuple[int, int] | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class SoundReference:
+    """A sound location referenced in another candidate container."""
+
+    owner: str
+    path: str
+    size: int
+    offset: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -132,6 +143,7 @@ class SoundListing:
     problems: tuple[SoundProblem, ...] = ()
     release: Callable[[], None] | None = dataclass_field(default=None, compare=False)
     soundless: tuple[Sound, ...] = ()
+    references: tuple[SoundReference, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -157,6 +169,7 @@ class AudioFormat:
     matches_tail: Callable[[bytes], bool] | None = None
     matches_stream: Callable[[BinaryIO, bytes], bool] | None = None
     confirms_head: Callable[[BinaryIO, Callable[[], bool]], bool] | None = None
+    cross_references: bool = False
 
     @contextmanager
     def read_sound(

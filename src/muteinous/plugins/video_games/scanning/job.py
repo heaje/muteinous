@@ -38,6 +38,7 @@ from muteinous.models.source import SourceAssetId, SourceFingerprint
 from muteinous.plugins.video_games.formats.audio.base import (
     AudioFormat,
     Sound,
+    SoundReference,
     StagedBank,
 )
 from muteinous.plugins.video_games.formats.audio.containers import (
@@ -69,6 +70,7 @@ from muteinous.plugins.video_games.scanning.readers import (
     stage_bank,
     stage_inner_bank,
 )
+from muteinous.plugins.video_games.scanning.references import resolve_references
 from muteinous.plugins.video_games.scanning.reuse import ReusableSounds
 from muteinous.plugins.video_games.scanning.volumes import (
     open_volume_asset,
@@ -317,6 +319,8 @@ def submit_scan(
         skipped: dict[SourceAssetId, str] = {}
         unused_chunks: dict[SourceAssetId, dict[SourceAssetId, SourceFingerprint]] = {}
         enumeration_failures: dict[str, ScanFailure] = {}
+        reference_map: dict[SourceAssetId, tuple[SoundReference, ...]] = {}
+        listed_locations: dict[SourceAssetId, list[tuple[str, tuple[int, int]]]] = {}
         history = (
             previous if previous is None or previous.unused_chunks is not None else None
         )
@@ -326,6 +330,11 @@ def submit_scan(
             enumeration_failures,
             kinds=formats,
         )
+        reference_candidates: list[SourceAssetId] = [
+            SourceAssetId(relative.as_posix())
+            for relative, fmt in selected
+            if fmt.cross_references
+        ]
         previous_container_failures: set[SourceAssetId] = set()
         failed_banks: set[str] = set()
         if history is not None:
@@ -458,6 +467,8 @@ def submit_scan(
                     container_chunk_fingerprints: dict[
                         SourceAssetId, SourceFingerprint
                     ] = {}
+                    container_locations: list[tuple[str, tuple[int, int]]] = []
+                    container_references: tuple[SoundReference, ...] = ()
                     with open_stable_source(path) as (stream, size):
                         evidence = fingerprint_container(
                             stream,
@@ -471,6 +482,7 @@ def submit_scan(
                             history is not None
                             and fingerprint == history.fingerprints.get(asset)
                             and not previous_sound_failures
+                            and not fmt.cross_references
                         )
                         old_segments = (
                             previous_container_segments.get(asset, ())
@@ -567,6 +579,7 @@ def submit_scan(
                                     *listing_args, cancelled=lambda: context.cancelled
                                 )
                             release = listing.release
+                            container_references = listing.references
                             for problem in listing.problems:
                                 failure_key = SourceAssetId(f"{asset}::{problem.key}")
                                 if isinstance(problem.error, OSError):
@@ -717,6 +730,10 @@ def submit_scan(
                                                 container_dependencies[
                                                     old_segment.id
                                                 ] = deps
+                                            if sound.data_location is not None:
+                                                container_locations.append(
+                                                    (sound.key, sound.data_location)
+                                                )
                                             if chunk_asset is not None:
                                                 assert chunk_evidence is not None
                                                 container_chunk_fingerprints[
@@ -955,6 +972,10 @@ def submit_scan(
                                                 reader.info,
                                                 reader.loop,
                                             )
+                                            if sound.data_location is not None:
+                                                container_locations.append(
+                                                    (sound.key, sound.data_location)
+                                                )
                                             if chunk_asset is not None:
                                                 container_dependencies[segment.id] = (
                                                     frozenset({asset, chunk_asset})
@@ -1009,6 +1030,9 @@ def submit_scan(
                             frozenset({asset}),
                         )
                     failures.update(container_failures)
+                    if fmt.cross_references:
+                        reference_map[asset] = container_references
+                        listed_locations[asset] = container_locations
                     if container_segments:
                         fingerprints[asset] = fingerprint
                         used_chunks = {
@@ -1100,6 +1124,14 @@ def submit_scan(
             report(hasher.bytes_read if fmt.sounds is None else hashed_bytes, done=True)
         if context.cancelled:
             raise ScanCancelled("Scan cancelled")
+        failures.update(
+            resolve_references(
+                reference_candidates,
+                listed_locations,
+                reference_map,
+                cancelled=lambda: context.cancelled,
+            )
+        )
         reason = validate_scan_plan(submitted, check_original)
         if reason is not None:
             raise ValueError(reason)
