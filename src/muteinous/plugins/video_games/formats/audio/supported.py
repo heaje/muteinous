@@ -16,6 +16,7 @@ from muteinous.plugins.video_games.formats.audio.containers import (
     bank_format,
     package_format,
 )
+from muteinous.plugins.video_games.formats.audio.craf import craf_format
 from muteinous.plugins.video_games.formats.audio.fsb import (
     fmod_format,
     fsb_format,
@@ -41,6 +42,7 @@ def audio_formats(
     """Build the supported format list with an optional Wwise decoder."""
     if decoder is not None:
         decoder = with_time_limit(decoder, float(limits.decoder_timeout_seconds))
+    sead = sead_format(decoder, limits)
     # Earlier formats win when more than one format recognizes a candidate.
     inner = (
         AST_FORMAT,
@@ -51,7 +53,7 @@ def audio_formats(
         unity_format(decoder, limits),
         fmod_format(decoder, limits),
         isb_format(decoder, limits),
-        sead_format(decoder, limits),
+        sead,
         WAV_FORMAT,
         WAVC_FORMAT,
         acm_format(decoder, limits),
@@ -67,6 +69,7 @@ def audio_formats(
         p3a_format(inner, limits),
         pak_format((*inner, zipped), limits),
         iostore_format((*inner, zipped), limits),
+        craf_format(sead, limits),
     )
 
 
