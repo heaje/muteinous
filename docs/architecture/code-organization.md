@@ -74,7 +74,7 @@ Core audio edit planning is documented in the [audio edit planning guide](../aud
 The pure [filtering coverage service](../filtering-coverage.md) summarizes supplied evidence; it has no application caller.
 
 Shared language assessment lives in `core/filtering/language/` ([guide](../language-assessment.md)).
-The context-judge boundary and its input/outcome contract live in [`core/filtering/judgment.py`](../../src/muteinous/core/filtering/judgment.py) ([guide](../context-judge.md)).
+The context-judge boundary and its input/outcome contract live in [`core/filtering/judgment.py`](../../src/muteinous/core/filtering/judgment.py) ([guide](../context-judge.md)). Under the [2026-12-28 amendment (#241)](decisions-amendments-december.md#amendment-2026-12-28-provisionally-adopt-phi-4-mini-as-the-context-judge-model-241), everything specific to one model belongs in that model's adapter, so that adding or swapping a model does not change filtering code.
 Native text edit planning lives in [`core/filtering/text_edits.py`](../../src/muteinous/core/filtering/text_edits.py) ([guide](../text-edit-planning.md)); no application entry point or native text reader calls it yet.
 Contextual override application lives in [`core/filtering/overrides.py`](../../src/muteinous/core/filtering/overrides.py) ([guide](../contextual-overrides.md)); its effective classifications are the seam consumed by edit planners.
 Edit-outcome bases and inference-free selective reevaluation live in [`core/filtering/reevaluation.py`](../../src/muteinous/core/filtering/reevaluation.py) ([guide](../filtering-reevaluation.md)); no application caller exists.

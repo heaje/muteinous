@@ -571,3 +571,16 @@ above must be satisfied before distribution.
 - Amends D165 as amended on 2026-12-26: PR binding checks run when `native/**`, `scripts/oozextract*.py`, `Taskfile.yml` or `.github/workflows/pr.yml` changes. Runs without a PR base run everything. Step-level conditions preserve the three required check names; the `muteinous` build/import remains on every PR. Release contents are unchanged.
 - Install cargo-about from the upstream 0.8.4 release binary, verified against a pinned SHA-256.
 - Trade-off: failures caused by changes outside those paths do not show until a later PR that touches them or a release build.
+
+## Amendment 2026-12-28: provisionally adopt Phi-4-mini as the context judge model (#241)
+
+**Status: Decided by the maintainer on 2026-12-28 ([#241](https://github.com/heaje/muteinous/issues/241)); provisional, not implemented and not qualified.** Refines [D175](decisions-filtering.md#d175--qualify-contextual-inference-and-retain-valid-uncertainty) and [D176](decisions-filtering.md#d176--required-context-model-and-narrow-initial-contextual-review), and records adoption approval for one model under [D171](decisions-governance.md#d171--incremental-adoption-and-early-feasibility-investigations).
+
+The maintainer's words: "Phi-4-mini, provisional, but the code design needs to make it simple to swap models in the future (or to support more than one)".
+
+- **Model.** `microsoft/Phi-4-mini-instruct-onnx` at revision `fc04c8f93df696602fd9f300a30d1bf2e3081347`, CPU int4 export. The [context model decision record](../context-model-decision.md) gives the exact files and hashes, the runtime, the licence facts and the evidence limits.
+- **Runtime.** Confirmed by the maintainer on 2026-12-28: plain ONNX Runtime 1.32.0 with the CPU execution provider, reusing the fixed prompt prefix. ONNX Runtime GenAI is not adopted.
+- **More than one model.** The recording session's reading, which the maintainer was told and did not correct: several models may be available, with one active at a time. It does not mean several models judging the same word together. This changes nothing in the [2026-11-27 rule](decisions-amendments-m1-m2.md#amendment-2026-11-27-supporting-models-and-replaceability) that there is no user model selection or model-management UI. The maintainer was told this and raised no objection.
+- **Requirement for #242.** Everything specific to one model (its files, prompt, threshold and runtime code) stays in that model's adapter. Adding or swapping a model means adding an adapter or configuration, not changing filtering code. Saved results must keep recording which model and prompt produced them.
+- **Adoption is not qualification.** No model met all of the research protocol's gates, and memory use alongside speech analysis is unmeasured ([#110](https://github.com/heaje/muteinous/issues/110)). D175 qualification, the D176 required-model gate, and D144–D145 approval, integrity and offline rules are unchanged.
+- **Not covered.** No download, execution or dependency change; no bundling or re-hosting. No new comparative measurement was made. The judge's role ([#109](https://github.com/heaje/muteinous/issues/109)) is still open.

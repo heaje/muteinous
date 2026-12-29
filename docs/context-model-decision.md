@@ -1,0 +1,185 @@
+# Context model decision record (#241)
+
+The maintainer decided on 2026-12-28 to adopt Phi-4-mini, provisionally, and
+confirmed its runtime. The
+decision is the [amendment](architecture/decisions-amendments-december.md#amendment-2026-12-28-provisionally-adopt-phi-4-mini-as-the-context-judge-model-241);
+this page records the exact artifacts, their provenance and what the evidence
+does and does not show.
+
+**Nothing in the application runs a context model.** The
+[judge contract](context-judge.md) is tested with a synthetic fake only; the
+model adapter and acquisition are [#242](https://github.com/heaje/muteinous/issues/242).
+This record authorizes no download, execution or dependency change. The user
+approval and hash verification of
+[D144](architecture/decisions-speech.md#d144--require-approved-verified-on-demand-speech-model-downloads-with-offline-reuse)
+still apply.
+
+## Model
+
+| Field | Value |
+| --- | --- |
+| Model repository (Hugging Face) | `microsoft/Phi-4-mini-instruct-onnx`, published by Microsoft |
+| Revision | `fc04c8f93df696602fd9f300a30d1bf2e3081347` |
+| Export folder | `cpu_and_mobile/cpu-int4-rtn-block-32-acc-level-4/` |
+| Base model | `microsoft/Phi-4-mini-instruct`; the research protocol recorded revision `cfbefacb99257ffa30c83adab238a50856ac3083` |
+
+Which base revision the export was converted from, and with which tool version,
+has not been established.
+
+### Files
+
+| File in the export folder | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `added_tokens.json` | 249 | `d4f2aceb0f20b71dd1f4bcc7e052e4412946bf281840b8f83d39f259571af486` |
+| `config.json` | 2,504 | `ac65d86061d3d0d704ee2511fd0eb8713ef19eb6eedba17c3080a4165d5b933b` |
+| `configuration_phi3.py` | 10,875 | `ec2044b77d0b8111640ac134daa3af1f40dc552a739f8959626e7e58ea3352df` |
+| `genai_config.json` | 1,520 | `0fcfa1e663f2bc867f8dc62fae65dd0924f0a4d68b43d1234df742dd19171470` |
+| `merges.txt` | 2,418,348 | `856ce61180bb689282eed6b3a6838bb1f438399be23aefe9d20eb379791fb4ad` |
+| `model.onnx` | 52,118,230 | `701aa5d185b6a782bc27104a990dd5b634fa507840b7c42f7ee6f1fb812d0b83` |
+| `model.onnx.data` | 4,856,573,952 | `cb0267fa60befa1a4ade8c98b6d32a3d67f51abbd307c7f793f132e8d9092131` |
+| `special_tokens_map.json` | 587 | `aff38493227d813e29fcf8406e8e90062f1f031aa47d589325e9c31d89ac7cc3` |
+| `tokenizer.json` | 15,524,095 | `382cc235b56c725945e149cc25f191da667c836655efd0857b004320e90e91ea` |
+| `tokenizer_config.json` | 2,960 | `c565326a315fbe62cda093a59d298828c8f3f823122661325f41f3ba577a7dec` |
+| `vocab.json` | 3,910,310 | `6cb65a857824fa6615bb1782d95d882617a8bbce1da0317118586b36f39e98bd` |
+
+Total: 4,930,563,630 bytes (4.59 GiB).
+
+The hashes come from the research
+[manifest](../benchmarks/context_model/manifest.json) of the files used in
+[#93](https://github.com/heaje/muteinous/issues/93). On 2026-12-28 the public
+file metadata at this revision was compared with it, without downloading model
+files. All 11 sizes match. SHA-256 matches for the nine files for which the hub
+publishes one. For `configuration_phi3.py` and `merges.txt` the hub publishes
+only a Git blob SHA-1, which matches the manifest's; their SHA-256 comes from
+the manifest alone.
+
+The research's plain ONNX Runtime code reads `model.onnx` (with
+`model.onnx.data`) and `tokenizer.json`
+([code](../benchmarks/context_model/evalcore.py)). `genai_config.json`
+configures the ONNX Runtime GenAI route. `configuration_phi3.py` is Python
+source, and this decision does not permit running it. #242 chooses which of
+these files the application acquires.
+
+## Licence and provenance
+
+Recorded for [D168–D171](architecture/decisions-governance.md#approved-external-tool-architecture-2026-11-28):
+
+- **Export:** the repository's model card metadata declares MIT, and a `LICENSE`
+  file is present at its root (1,084 bytes, Git blob SHA-1
+  `8ab7b4964d147858b89544e8ca33203237161edc`).
+- **Base model:** its metadata declares MIT; `LICENSE` and `NOTICE.md` files are
+  present.
+- The licence and notice texts were not read or copied for this record. This is
+  not a legal review or clearance.
+- **Purpose and platform:** contextual censor/keep judgment on the CPU. Only
+  Windows was measured.
+- **Acquisition:** application-managed, on demand, from the pinned revision,
+  with explicit approval and hash verification (D144, D169). Not implemented.
+- **Distribution:** not decided. The project does not bundle or host these
+  files. Required notices and accepted residual risk must be recorded under the
+  [per-artifact licensing amendment](architecture/decisions-amendments-december.md#amendment-2026-12-17-per-artifact-maintainer-licensing-decision);
+  no residual risk has been accepted by this record.
+
+## Runtime
+
+The maintainer confirmed on 2026-12-28 that the runtime for this provisional
+adoption is **plain ONNX Runtime 1.32.0 with the CPU execution provider, reusing
+the fixed prompt prefix**. It was also the
+[research's](context-model-evaluation-results.md) conditional starting point.
+
+- `onnxruntime` 1.32.0 is the version already locked in
+  [`uv.lock`](../uv.lock) (the project allows `>=1.23,<2`). The locked Windows
+  x64 CPython 3.14 wheel is `onnxruntime-1.32.0-cp314-cp314-win_amd64.whl`,
+  SHA-256 `2b08ee990d00ab2ee129c5e039f7339963335a4d76f5bd22bfb4f896ae1cec0a`.
+- The [licensing inventory](licensing-inventory.md) lists it as MIT. Its open
+  runtime provenance and notice items remain open.
+- The research did not keep wheel hashes. The binary hashes it recorded from a
+  plain ONNX Runtime probe (run with Aion, not Phi-4-mini) match those
+  [inventoried](speech-runtime-provenance-evidence-inventory.md) from the locked
+  Windows wheel: `onnxruntime_pybind11_state.pyd`
+  `5a645357c5d8ea5a853b01a7dd7158d3b6b86bd9833f786868e63fe559f9f4ba` and
+  `onnxruntime_providers_shared.dll`
+  `a3c19ef4c526f9d5f9275a6598ecac810189863c8503964ffaf2692c3be207c1`.
+  No binary hashes were recorded for the Phi-4-mini runs themselves.
+- The research environment also used Python 3.14.10, NumPy 2.5.5 and
+  `tokenizers` 0.23.3. `tokenizers` is not a project dependency: using it needs
+  separate dependency approval and its own artifact record. No hash for it is
+  recorded here.
+- **ONNX Runtime GenAI 0.20.0 is not adopted.** The research used it for some of
+  the figures below.
+
+## Which runtime each figure belongs to
+
+All figures are from one Windows PC. GiB is what the research harness computes;
+some research text labels the same values GB.
+
+| Figure | Runtime and configuration |
+| --- | --- |
+| Synthetic accuracy, 67.7% micro / 69.7% macro on 434 TEST items | First scored on GenAI 0.20.0. A later plain ONNX Runtime 1.32.0 CPU arm gave identical logits and decisions on all 590 DEV and TEST items, and prefix reuse matched full-prompt results on plain ONNX Runtime CPU. |
+| p95 1.24 s, peak working set 3.93 GiB, cold load 3.75 s | GenAI, CPU, full prompt (main performance table). |
+| p95 1.680 s (route comparison) and 1.665 s (prefix experiment) | Plain ONNX Runtime, CPU, full prompt. |
+| p95 0.258 s, peak working set 3.85 GiB | Plain ONNX Runtime, CPU, prefix reuse; p95 is the mean of three repeats. |
+| Real-dialogue spot check, 81.7% | Plain ONNX Runtime with the WebGPU plugin **on a GPU**, full prompt (the research's `phi4mini-gpu` arm). The research records `onnxruntime` 1.32.0 and `onnxruntime-ep-webgpu` 0.6.0 for the GPU experiment that defines that arm. The plugin is not adopted, and the figure was not measured on the adopted CPU configuration. |
+
+The accuracy figures used prompt `issue-93-v3` from the
+[protocol](context-model-evaluation.md), a comparison of the Yes and No logits
+for the first answer token, and decision threshold 0.15, selected on 156 DEV
+items. The prompt format was written by hand and was not mechanically compared
+with the model's chat template. No low-confidence limit has been chosen. The
+application's judge input and [marked phrases](architecture/decisions-amendments-december.md#amendment-2026-12-23-phrase-level-censoring-unit-108)
+have not been run through this model.
+
+## What the evidence does not show
+
+Adoption is provisional and is **not qualification**.
+
+- No model in the research met all protocol gates. Phi-4-mini's full-prompt CPU
+  p95 exceeds 1 s on both routes, and offline model load is unverified. Prefix
+  reuse, which brings latency under 1 s, was tried after the protocol was
+  frozen.
+- On synthetic TEST it was not significantly different from several
+  alternatives. Its accuracy on exclamation uses was 39.3%, and it got both
+  occurrences right in 2 of 30 paired examples.
+- **Censoring every match did better on the only real data.** On one novel's
+  transcript with one labeller, reweighted accuracy was 87.1% (95% interval
+  76.6–93.4%) for censoring every match and 81.7% (70.3–89.4%) for Phi-4-mini.
+  The intervals overlap. Phi-4-mini kept 13.9% (7.0–25.7%) of the words the
+  labeller would censor, which censoring every match cannot do, and censored
+  48.7% (22.5–75.5%) of the words the labeller would keep, estimated from only
+  27 such labels. This evidence does not show that the model improves on
+  censoring every match; the judge's role is open in
+  [#109](https://github.com/heaje/muteinous/issues/109).
+- Memory use with speech recognition and alignment loaded is **unmeasured**
+  ([#110](https://github.com/heaje/muteinous/issues/110)). The research named
+  Aion 2.3B as a lighter alternative (peak working set 2.43 GiB); it is not
+  adopted.
+- No Linux or macOS measurement exists. The synthetic corpus is author-drafted
+  and its label review agreement was below 80%.
+
+No new measurement was run for this decision
+([D175](architecture/decisions-filtering.md#d175--qualify-contextual-inference-and-retain-valid-uncertainty)).
+
+## Changing or adding a model
+
+The maintainer requires that models be easy to swap, or for more than one to be
+supported. The [amendment](architecture/decisions-amendments-december.md#amendment-2026-12-28-provisionally-adopt-phi-4-mini-as-the-context-judge-model-241)
+states the requirement for #242. The core filtering code today:
+
+- works through the `JudgeProvider` and `ContextJudge` interfaces in
+  [`judgment.py`](../src/muteinous/core/filtering/judgment.py) and names no
+  model;
+- identifies a judge with `JudgeIdentity`: model ID, model revision, prompt ID,
+  prompt version, answer rule, decision threshold and low-confidence limit;
+- stores all of those fields in each saved filtering result's signature
+  ([`results.py`](../src/muteinous/core/filtering/results.py)), and reuses a
+  saved decision only when the signature, content, source fingerprints and
+  judge input all match, so a changed identity judges contextual words again.
+
+Limits of the current code:
+
+- The signature holds no file hashes, runtime version or adapter code version. A
+  change to those that can change decisions is not detected unless one of the
+  identity fields also changes.
+- A [contextual override](contextual-overrides.md) keeps the original decision
+  and confidence but does not record which model or prompt produced it.
+- The context length bounds and sentence splitting are shared by all models.

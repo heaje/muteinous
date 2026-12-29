@@ -196,3 +196,11 @@ Model digests were independently verified on 2026-11-30 against the Hugging Face
 ## Word-catalog research data (#92)
 
 The v1 catalog and required notices/license copies live under `src/muteinous/core/filtering/data/word_catalog/` and are included in both wheel and sdist; #95 loads the shipped catalog for production matching. Source inventory and two benign regression sets remain under `benchmarks/word_catalog/project_data/` as development-only files. Historical predecessor/upstream overlap review snapshots were retired with their audit tools. [`scripts/check_package.py`](../scripts/check_package.py) validates artifact contents against repository source bytes and verifies the catalog digest and credit. Qualification and legal clearance remain separate. The retained [notice](../src/muteinous/core/filtering/data/word_catalog/NOTICES.md) and [provenance inventory](../benchmarks/word_catalog/project_data/provenance.json) support source attribution.
+
+## Context judge model (#241)
+
+**2026-12-28:** Phi-4-mini (`microsoft/Phi-4-mini-instruct-onnx` @
+`fc04c8f93df696602fd9f300a30d1bf2e3081347`) is provisionally adopted for
+on-demand use. Export and base model declare MIT. It is not integrated,
+downloaded by the application or distributed. Exact files, hashes and open
+items: [context model decision record](context-model-decision.md).
