@@ -596,3 +596,15 @@ This makes shipped `tit’s`, `chink's`/`chink’s` and `abo's`/`abo’s` inheri
 **Unchanged:** no other inflection rules, and custom user entries remain unchanged.
 
 **Qualification (D173/D177): NOT qualified.** Possessive counts use default `GlobalSettings()` (strict preset, US region); benign sets use the strict preset and all five regions. “Before” means base `b2d0bac`; “after” means with this change. Benign sets report zero unconditional matches both before and after, with 13 synthetic and 2 public-domain contextual matches in each. ASCII possessives unmatched were 128/0 of 207 plural-probe forms and 539/0 of 766 eligible listed forms; curly-apostrophe unmatched were 127/0 and 538/0. A plural-probe form F is one where "the F here" matches and that same entry also lists Fs. An eligible listed form F is a shipped variant text containing no apostrophe for which "the F here" matches under the default settings, counted per listed variant (including entry duplicates). No real game dialogue or transcripts, false-positive rate, is/has frequency, listening, or judge behavior is established; the rule is not qualified.
+
+## Amendment 2026-12-28: custom words and phrases match their possessives (#356)
+
+**Status: Decided by the maintainer on 2026-12-28 ([#356](https://github.com/heaje/muteinous/issues/356)).** Custom words and phrases also match their `'s` possessive (ASCII apostrophe or U+2019), with the same suffix rule and evidence and target spans as listed words. This supersedes only the statement in the [#335 amendment](#amendment-2026-12-28-possessives-of-listed-words-are-matched-like-the-word-335) that custom user entries remain unchanged.
+
+**Implementation choices, not decided by the maintainer:** a custom entry targets its whole match, so the target includes `'s`. Only the end of a custom phrase takes the suffix: with the entry `aa bb`, `aa bb's` matches and `aa's bb` does not. An entry that itself contains `'s` can still take the final suffix (`zork's den` matches `zork's den's`); listed forms with an internal `'s` do not.
+
+**Consequences:** `'s` can mean "is" or "has", and custom entries have no exclusions and are always censored, so a custom word also catches those contractions. Custom entries already take precedence over the catalog on the same target; that now covers the possessive, so a contextual listed word also added as a custom word is censored without the judge there too.
+
+Match rules identity becomes `match-rules-3`, so stored filtering results are not reused. Listed-word matching and catalog data are unchanged, and no other inflection rule is added.
+
+**Qualification (D173/D177): NOT qualified.** Synthetic tests only. No real game dialogue or transcripts, false-positive rate, is/has frequency, listening or judge behavior is established.
