@@ -26,6 +26,8 @@ Follow the D-number heading to the full canonical definition and its coverage li
 
 The [2026-12-23 ONNX Runtime telemetry amendment](decisions-amendments-december.md#amendment-2026-12-23-turn-off-onnx-runtime-telemetry) adds a requirement without changing a D-number.
 
+The [2026-12-29 aligner memory-arena amendment](decisions-amendments-december.md#amendment-2026-12-29-turn-off-the-word-aligners-cpu-memory-arena-289) adds a requirement without changing a D-number.
+
 The [2026-12-23 format-code reuse amendment](decisions-amendments-december.md#amendment-2026-12-23-reuse-general-format-code-from-hushpatch-under-apache-20-64) grants permission only and does not adopt a dependency or change a D-number.
 
 The [2026-12-23 vgmstream r2168 amendment](decisions-amendments-december.md#amendment-2026-12-23-use-the-official-vgmstream-r2168-release-for-wwise-reading-64), as widened by the [2026-12-24 amendment](decisions-amendments-december.md#amendment-2026-12-24-extend-vgmstream-r2168-decoder-approval-236), provisionally approves the pinned binary on demand for Wwise reading and, more widely, formats PyAV cannot read; accepted rights questions remain unresolved.
@@ -1316,3 +1318,5 @@ Later amendment: [2026-12-27 long clips are analyzed in pieces (#286)](decisions
 #### [Amendment 2026-12-29: binding checks cover every build and test input (#353)](decisions-amendments-december.md#amendment-2026-12-29-binding-checks-cover-every-build-and-test-input-353)
 
 #### [Amendment 2026-12-29: contextual overrides record the model and prompt they overrode (#355)](decisions-amendments-december.md#amendment-2026-12-29-contextual-overrides-record-the-model-and-prompt-they-overrode-355)
+
+#### [Amendment 2026-12-29: turn off the word aligner's CPU memory arena (#289)](decisions-amendments-december.md#amendment-2026-12-29-turn-off-the-word-aligners-cpu-memory-arena-289)
