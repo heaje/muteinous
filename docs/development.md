@@ -86,7 +86,7 @@ Run `task build-oozextract` to create the Windows release wheel in `dist/oozextr
 The committed Rust dependency notices use pinned `cargo-about` 0.8.4.
 `task notices` regenerates `native/oozextract/THIRD-PARTY-NOTICES.txt` after
 reviewed Cargo dependency changes; `task notices-check` verifies it is current.
-The Windows PR job runs this check. Both binding wheels carry the GPL-3.0 text
+The Windows PR job runs this check when the binding changes ([CI conditions](testing.md#required-pull-request-validation)). Both binding wheels carry the GPL-3.0 text
 and third-party notices in their `.dist-info/licenses` directory.
 
 ### Git versions and commits

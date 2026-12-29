@@ -563,3 +563,11 @@ above must be satisfied before distribution.
 ## Amendment 2026-12-28: mixed-language isolation is independent per modality (D55)
 
 **Status: Decided by the maintainer on 2026-12-28.** This was the maintainer's answer to a D55 question raised in PR #338. In a mixed-language line, censor the side that can be safely isolated. When audio or native text cannot be safely isolated, only that side is skipped; the other side's edits still apply, unsupported-language portions are never touched, and the line is still reported as incomplete coverage. This refines D55.
+
+## Amendment 2026-12-28: binding checks run only when the binding changes (#340)
+
+**Status: Approved by the maintainer ([#340](https://github.com/heaje/muteinous/issues/340)), including its trade-off.**
+
+- Amends D165 as amended on 2026-12-26: PR binding checks run when `native/**`, `scripts/oozextract*.py`, `Taskfile.yml` or `.github/workflows/pr.yml` changes. Runs without a PR base run everything. Step-level conditions preserve the three required check names; the `muteinous` build/import remains on every PR. Release contents are unchanged.
+- Install cargo-about from the upstream 0.8.4 release binary, verified against a pinned SHA-256.
+- Trade-off: failures caused by changes outside those paths do not show until a later PR that touches them or a release build.

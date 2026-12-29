@@ -1028,6 +1028,7 @@ Coverage: [D165](decision-coverage-governance.md#d165).
 Related records: [11-26 four-vCPU Windows CI baseline](decisions-governance.md#amendment-2026-11-26-four-vcpu-windows-ci-baseline) · [11-28 external-tool architecture](decisions-governance.md#approved-external-tool-architecture-2026-11-28).
 
 Later amendment: [2026-12-26 native Windows and containerised Linux builds, and optional oozextract (#277, #276)](decisions-amendments-december.md#amendment-2026-12-26-native-windows-and-containerised-linux-builds-and-the-optional-oozextract-package-277-276).
+Later amendment: [2026-12-28 binding checks run only when the binding changes (#340)](decisions-amendments-december.md#amendment-2026-12-28-binding-checks-run-only-when-the-binding-changes-340).
 
 ## [D166 — Version and publish intentionally through Git tags and draft GitHub Releases](decisions-governance.md#d166--version-and-publish-intentionally-through-git-tags-and-draft-github-releases)
 
@@ -1296,3 +1297,5 @@ Later amendment: [2026-12-27 long clips are analyzed in pieces (#286)](decisions
 #### [Amendment 2026-12-28: inactive contextual overrides apply again when their inputs return (#98)](decisions-amendments-december.md#amendment-2026-12-28-inactive-contextual-overrides-apply-again-when-their-inputs-return-98)
 
 #### [Amendment 2026-12-28: mixed-language isolation is independent per modality (D55)](decisions-amendments-december.md#amendment-2026-12-28-mixed-language-isolation-is-independent-per-modality-d55)
+
+#### [Amendment 2026-12-28: binding checks run only when the binding changes (#340)](decisions-amendments-december.md#amendment-2026-12-28-binding-checks-run-only-when-the-binding-changes-340)

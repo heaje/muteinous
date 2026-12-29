@@ -59,6 +59,7 @@ The existing PR workflow has three required jobs: Windows package and tests,
 Linux portability, and macOS portability. Keep those jobs and additionally build
 the Windows binding wheel in the Windows job, build the Linux wheel in its
 container, and run the binding's tests. macOS does not build the binding.
+Amendment #340 later made the PR binding checks conditional ([decision amendment](architecture/decisions-amendments-december.md#amendment-2026-12-28-binding-checks-run-only-when-the-binding-changes-340)).
 
 The existing release workflow validates first, then `release.py` chooses a
 version and builds `muteinous` wheel and sdist from the validated source in its

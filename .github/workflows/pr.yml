@@ -35,16 +35,53 @@ jobs:
 
       - name: Set up locked environment
         run: task setup
+      - &detect-binding
+        name: Detect oozextract binding changes
+        id: binding
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # Without a PR base (workflow_dispatch, including release preflight) run everything.
+          changed=true
+          if [ -n "$BASE_SHA" ]; then
+            status=0
+            git diff --quiet --no-renames "$BASE_SHA...$HEAD_SHA" -- \
+              native 'scripts/oozextract*.py' Taskfile.yml .github/workflows/pr.yml || status=$?
+            case "$status" in
+              0) changed=false ;;
+              1) ;;
+              *) exit "$status" ;;
+            esac
+          fi
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
       - name: Install pinned Rust toolchain
+        if: steps.binding.outputs.changed == 'true'
         working-directory: native/oozextract
         run: rustup toolchain install
       - name: Install pinned cargo-about
-        run: cargo install cargo-about --locked --version 0.8.4
+        if: steps.binding.outputs.changed == 'true'
+        shell: pwsh
+        run: |
+          $name = 'cargo-about-0.8.4-x86_64-pc-windows-msvc'
+          $archive = Join-Path $env:RUNNER_TEMP "$name.tar.gz"
+          Invoke-WebRequest -Uri "https://github.com/EmbarkStudios/cargo-about/releases/download/0.8.4/$name.tar.gz" -OutFile $archive
+          $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $archive).Hash
+          if ($hash -ne 'd5c38fb914bbad57c6a7d58c4847315bc3fe11efbe4fb51b3c515f997a56ceb7') {
+            throw "cargo-about archive SHA-256 mismatch: $hash"
+          }
+          & "$env:SystemRoot\System32\tar.exe" -xzf $archive -C $env:RUNNER_TEMP
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Add-Content -Path $env:GITHUB_PATH -Value (Join-Path $env:RUNNER_TEMP $name)
       - name: Check generated binding notices
+        if: steps.binding.outputs.changed == 'true'
         run: task notices-check
       - name: Build Windows oozextract wheel
+        if: steps.binding.outputs.changed == 'true'
         run: task build-oozextract
       - name: Test Windows oozextract wheel
+        if: steps.binding.outputs.changed == 'true'
         run: task test-oozextract
       - name: Validate editable import and built distributions
         run: |
@@ -127,8 +164,9 @@ jobs:
           .venv/bin/python -c "import muteinous; print(muteinous.__file__)"
           task build
 
+      - *detect-binding
       - name: Build and test Linux oozextract wheel
-        if: matrix.oozextract
+        if: matrix.oozextract && steps.binding.outputs.changed == 'true'
         shell: bash
         run: |
           set -e
