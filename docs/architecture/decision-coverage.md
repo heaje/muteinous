@@ -240,6 +240,8 @@ Navigate to the detailed coverage row; canonical decision text and amendments re
 
 ## [Infinity Engine BIF and raw ACM reading (#258)](decision-coverage-evidence.md#infinity-engine-bif-and-raw-acm-reading-258)
 
+## [P3A archive reading (#259)](decision-coverage-evidence.md#p3a-archive-reading-259)
+
 ## Updating this tracker
 
 The [deferred verification register](../../.agents/current-state.md#deferred-verification) is the cross-task home for outstanding checks transferred from closed implementation issues; issue closure does not change verification status. Experimental branch-only evidence is not main-branch implementation.

@@ -215,3 +215,55 @@ their declared sample count. All 467 raw ACM files declare two channels.
 Not verified: compressed BIF variants (refused), BIF files from other games,
 speech analysis of these real sounds, listening to the decoded audio, and
 vgmstream on Linux or macOS. No game assets are committed.
+
+## P3A archive reading (#259)
+
+Issue #259 adds a bounded, read-only P3A reader for versions 1100 and 1200,
+supporting stored, LZ4 block, zstd, and dictionary-backed zstd entries. Generic
+content-first audio classification feeds existing readers, including bank
+sounds. Nested P3A, ZIP, and VPK archives are refused. See the [container
+reader](../../src/muteinous/plugins/video_games/formats/containers/p3a.py),
+[audio adapter](../../src/muteinous/plugins/video_games/formats/audio/p3a.py),
+[reading guide](../p3a-reading.md), and [container
+tests](../../tests/unit/plugins/video_games/formats/containers/test_p3a_container.py).
+Synthetic tests cover both versions and all four compression methods, raw and
+trained dictionaries, empty entries, corruption, truncation and unsupported
+refusals, identities, rescan, speech analysis with fake models, a compressed
+Wwise bank with a stand-in decoder, and container-level cancellation.
+
+Format layout, compression identifiers, hashes, and the dictionary block were
+based on the format author's MIT-licensed
+[AdmiralCurtiss/SenPatcher at commit
+`60de31b0f3593ff4068e9286a5e8e2e7de178bb5`](https://github.com/AdmiralCurtiss/SenPatcher/tree/60de31b0f3593ff4068e9286a5e8e2e7de178bb5/native/p3a)
+and cross-checked against MIT-licensed
+[amadare42/atmt](https://github.com/amadare42/atmt). No code was copied and no
+GPL source was used for the implementation. The low-32-bit checksum comparison
+uses zstd frame content-checksum behavior from RFC 8878, not an XXH64 library.
+
+Implementation choices, not maintainer decisions: compare only the low 32 bits
+of each stored XXH64; verify checksums only on full reads and never for
+unclaimed entries; cap archives at 200,000 entries and dictionaries at 16 MiB;
+apply the single-sound limit to every compressed entry, including banks; refuse
+other record or extended-header sizes that the format author's tool tolerates;
+and do not reject overlapping entries (each read is independently
+checksum-verified). No architecture decision or amendment is added or changed.
+
+The coordinator ran the reader read-only on Windows against 23 archives in two
+installations, reporting aggregates only, before the two fixes from independent
+review: a compressed-entry limit on zstd prefix reads and the temporary-space
+estimate's use of a format's own bank limit. No real entry exceeds 100 MB, so
+neither limit is reached by that data. All were version 1200, with 222,266
+entries: 26,861 stored, 42,797 LZ4, and 152,608 dictionary-backed zstd; no plain
+zstd entries. Every entry was fully read, decompressed, and checksum-verified
+with no refusals. Five archives contained 68,551 sounds, all Ogg Opus at 48 kHz
+(41,710 LZ4 and 26,841 stored). A scan restricted to P3A listed and decoded all
+68,551, about 62 hours of audio, with no failures. An earlier run showed that
+real archives can store empty entries without a zstd frame; the reader was fixed
+and the check rerun. A listing rerun on the fixed code found the same 68,551
+sounds.
+
+Not verified: version 1100, plain zstd entries, and banks inside P3A beyond
+synthetic tests; speech analysis or listening with real sounds; a full
+installation scan with all formats; `muteinous diagnose` on real archives;
+other games or producers; real damaged archives; peak memory; or behavior on
+Linux/macOS beyond CI.
