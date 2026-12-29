@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from muteinous.core.filtering.effective import EffectiveConfiguration
 from muteinous.core.filtering.word_catalog import (
@@ -19,7 +19,7 @@ from muteinous.core.filtering.word_catalog import (
 from muteinous.models.segment import SegmentKey
 from muteinous.models.speech import SpeechAnalysisResult
 
-MATCH_RULES_IDENTITY = "match-rules-3"
+MATCH_RULES_IDENTITY = "match-rules-4"
 # Bump when code changes can alter matching occurrences, targets, or
 # classifications for the same catalog, configuration, and text.
 
@@ -207,6 +207,14 @@ def _exclusion_intersects(
     view, possessive_positions = _possessive_view(norm)
     if any(a < end and start < b for a, b, _ in _equivalent_hits(norm, phrase)):
         return True
+    if _possessive_view(_normal(phrase))[1]:
+        if any(
+            a < end and start < b
+            for suffix in ("'s", "’s")
+            for a, b, _ in _equivalent_hits(norm, phrase + suffix)
+            if b - 2 in possessive_positions
+        ):
+            return True
     return any(
         a < end
         and start < b
@@ -328,6 +336,15 @@ class Matcher:
                     if bare_end in possessive_positions
                     and not any(a <= pos < bare_end for pos in possessive_positions)
                 )
+                if _possessive_view(_normal(variant.text))[1]:
+                    hits.extend(
+                        (a, b, target_token, is_declared, True)
+                        for suffix in ("'s", "’s")
+                        for a, b, target_token, is_declared in _spelling_hits(
+                            norm, replace(variant, text=variant.text + suffix)
+                        )
+                        if b - 2 in possessive_positions
+                    )
             for a, b, target_token, is_declared, is_rule in hits:
                 surviving = [
                     profile

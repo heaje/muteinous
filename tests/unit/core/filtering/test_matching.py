@@ -367,6 +367,68 @@ def test_possessives_extend_listed_forms_and_keep_phrase_targets() -> None:
     assert not m.find("aa's bb")
 
 
+def test_listed_internal_possessive_phrase_takes_a_final_possessive() -> None:
+    for declared in ("zorp's blen", "zorp’s blen"):
+        for suffix in ("'s", "’s"):
+            text = f"{declared}{suffix}"
+            for entry, target_token, expected_target in (
+                ("whole", None, text),
+                ("first", 0, declared.split()[0]),
+                ("last", 1, f"blen{suffix}"),
+            ):
+                cat = make_catalog(
+                    {entry: [("v1", declared, "phrase", target_token, None)]}
+                )
+                m = matcher(cat)
+                hit = next(hit for hit in m.find(text) if hit.entry_id == entry)
+                assert text[hit.evidence_start : hit.evidence_end] == text
+                assert text[hit.target_start : hit.target_end] == expected_target
+    assert not m.find("zorp blen's")
+
+
+def test_listed_internal_possessive_phrase_keeps_bare_spellings() -> None:
+    cat = make_catalog({"e1": [("v1", "zorp's blen", "phrase", None, None)]})
+    m = matcher(cat)
+    for surface in ("zorp's blen", "zorp's-blen", "zorp'sblen"):
+        for suffix in ("'s", "’s"):
+            text = f"{surface}{suffix}"
+            hit = m.find(text)[0]
+            assert text[hit.evidence_start : hit.evidence_end] == text
+
+
+def test_internal_possessive_exclusion_intersects_final_possessive_phrase() -> None:
+    cat = make_catalog(
+        {
+            "e1": [
+                (
+                    "v1",
+                    "zorp's blen",
+                    "phrase",
+                    None,
+                    {"exclusions": ["blue zorp's blen"]},
+                )
+            ]
+        }
+    )
+    assert not matcher(cat).find("blue zorp's blen's")
+
+
+def test_declared_suffixed_phrase_variant_keeps_its_identity() -> None:
+    cat = make_catalog(
+        {
+            "e1": [
+                ("base", "zorp's blen", "phrase", None, None),
+                ("declared", "zorp's blen's", "phrase", None, None),
+            ]
+        }
+    )
+    text = "zorp's blen's"
+    hits = matcher(cat).find(text)
+    assert len(hits) == 1
+    assert hits[0].variant_id == "declared"
+    assert text[hits[0].evidence_start : hits[0].evidence_end] == text
+
+
 def test_narrow_possessive_exclusions_remain_distinct() -> None:
     cat = make_catalog(
         {
