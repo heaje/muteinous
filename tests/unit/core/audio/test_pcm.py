@@ -177,6 +177,50 @@ def test_region_buffering_is_split_independent_and_keeps_block_sizes(
     assert [len(block) for block in split] == [len(block) for block in blocks]
 
 
+def test_beep_yields_each_block_before_requesting_the_next_inside_region() -> None:
+    info = PCMFormat(8, 1, "s16", 6)
+    blocks = [struct.pack("<h", frame) * 2 for frame in range(0, 6, 2)]
+    events: list[str] = []
+
+    def source() -> Iterator[bytes]:
+        for index, block in enumerate(blocks):
+            events.append(f"read:{index}")
+            yield block
+
+    output = beep_spans(
+        info, source(), [CensorSpan(0, 0, 0.75, 0.75)], frequency=1, level=0.5
+    )
+    for index in range(3):
+        assert next(output)
+        events.append(f"yield:{index}")
+        assert events == [
+            event
+            for item in range(index + 1)
+            for event in (f"read:{item}", f"yield:{item}")
+        ]
+
+
+def test_reverse_yields_prefix_and_holds_only_through_region_end_block() -> None:
+    info = PCMFormat(10, 1, "s16", 10)
+    blocks = [struct.pack("<h", frame) * 2 for frame in range(0, 10, 2)]
+    events: list[str] = []
+
+    def source() -> Iterator[bytes]:
+        for index, block in enumerate(blocks):
+            events.append(f"read:{index}")
+            yield block
+
+    output = reverse_spans(info, source(), [CensorSpan(0.2, 0.2, 0.6, 0.6)])
+    assert next(output) == blocks[0]
+    assert events == ["read:0"]
+    assert next(output) == struct.pack("<h", 4) * 2
+    assert events == ["read:0", "read:1", "read:2"]
+    assert next(output) == struct.pack("<h", 2) * 2
+    assert events == ["read:0", "read:1", "read:2"]
+    assert next(output) == blocks[3]
+    assert events == ["read:0", "read:1", "read:2", "read:3"]
+
+
 def test_equal_power_beep_clamps_and_reverse_merges_touching_spans() -> None:
     info = PCMFormat(8, 1, "s16", 8)
     raw = struct.pack("<h", 32767) * 8

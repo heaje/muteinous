@@ -3,7 +3,7 @@
 import math
 import struct
 from collections import deque
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from itertools import chain
 from typing import Literal
@@ -237,16 +237,7 @@ def beep_spans(
         raise ValueError("invalid beep level")
     regions = _span_regions(info, spans)
 
-    def tone(region: _Region, original: bytes) -> bytes:
-        scale = _full_scale(info.representation)
-        output = bytearray()
-        for frame in range(region.end - region.start):
-            value = level * math.sin(2 * math.pi * frequency * frame / info.rate)
-            sample = _encode_sample(info.representation, value * scale)
-            output.extend(sample * info.channels)
-        return bytes(output)
-
-    yield from _replace_regions(info, blocks, regions, fade, curve, tone)
+    yield from _beep_regions(info, blocks, regions, fade, curve, frequency, level)
 
 
 def reverse_spans(
@@ -260,17 +251,7 @@ def reverse_spans(
     """Reverse each merged padded span, preserving complete channel frames."""
     _check_fade(fade, curve)
     regions = _span_regions(info, spans)
-    yield from _replace_regions(
-        info,
-        blocks,
-        regions,
-        fade,
-        curve,
-        lambda region, original: b"".join(
-            original[i : i + info.frame_bytes]
-            for i in range(len(original) - info.frame_bytes, -1, -info.frame_bytes)
-        ),
-    )
+    yield from _reverse_regions(info, blocks, regions, fade, curve)
 
 
 def _check_fade(fade: float, curve: Curve) -> None:
@@ -313,68 +294,129 @@ def _encode_sample(representation: Representation, value: int | float) -> bytes:
     )
 
 
-def _replace_regions(
+def _mix(
+    info: PCMFormat,
+    original: bytes,
+    replacement: bytes,
+    first: int,
+    region: _Region,
+    fade_frames: int,
+    curve: Curve,
+) -> bytearray:
+    down = min(fade_frames, region.word_start - region.start)
+    up = min(fade_frames, region.end - region.word_end)
+    length = region.end - region.start
+    count = len(original) // info.frame_bytes
+    output = bytearray(replacement)
+    for frame in chain(
+        range(first, min(first + count, down)),
+        range(max(first, length - up), first + count),
+    ):
+        fraction = (
+            (down - frame) / down if frame < down else (frame - (length - up) + 1) / up
+        )
+        g, h = _gain(fraction, curve), _gain(1 - fraction, curve)
+        local = (frame - first) * info.frame_bytes
+        for channel in range(info.channels):
+            sample = local + channel * info.width
+            if h == 0:
+                output[sample : sample + info.width] = original[
+                    sample : sample + info.width
+                ]
+            else:
+                old = _decode_sample(
+                    info.representation, original[sample : sample + info.width]
+                )
+                new = _decode_sample(
+                    info.representation, bytes(output[sample : sample + info.width])
+                )
+                if info.representation.startswith("f") and not (
+                    math.isfinite(old) and math.isfinite(new)
+                ):
+                    raise ValueError("non-finite sample in fade")
+                output[sample : sample + info.width] = _encode_sample(
+                    info.representation, old * g + new * h
+                )
+    return output
+
+
+def _beep_regions(
     info: PCMFormat,
     blocks: Iterable[bytes],
     regions: list[_Region],
     fade: float,
     curve: Curve,
-    replacement: Callable[[_Region, bytes], bytes],
+    frequency: float,
+    level: float,
+) -> Iterator[bytes]:
+    fade_frames = math.floor(min(fade, info.frames / info.rate) * info.rate)
+    offset = index = 0
+    for block in checked_blocks(info, blocks):
+        end = offset + len(block) // info.frame_bytes
+        edited = bytearray(block)
+        while index < len(regions) and regions[index].start < end:
+            region = regions[index]
+            a, b = max(offset, region.start), min(end, region.end)
+            first = a - region.start
+            tone = bytearray()
+            scale = _full_scale(info.representation)
+            for frame in range(first, b - region.start):
+                sample = _encode_sample(
+                    info.representation,
+                    level
+                    * math.sin(2 * math.pi * frequency * frame / info.rate)
+                    * scale,
+                )
+                tone.extend(sample * info.channels)
+            lo, hi = (a - offset) * info.frame_bytes, (b - offset) * info.frame_bytes
+            edited[lo:hi] = _mix(
+                info, block[lo:hi], bytes(tone), first, region, fade_frames, curve
+            )
+            if region.end <= end:
+                index += 1
+            else:
+                break
+        yield bytes(edited)
+        offset = end
+
+
+def _reverse_regions(
+    info: PCMFormat,
+    blocks: Iterable[bytes],
+    regions: list[_Region],
+    fade: float,
+    curve: Curve,
 ) -> Iterator[bytes]:
     fade_frames = math.floor(min(fade, info.frames / info.rate) * info.rate)
     pending: deque[tuple[int, bytearray]] = deque()
-    end = index = 0
+    offset = index = 0
     for block in checked_blocks(info, blocks):
-        pending.append((end, bytearray(block)))
-        end += len(block) // info.frame_bytes
-        while index < len(regions) and regions[index].end <= end:
+        pending.append((offset, bytearray(block)))
+        offset += len(block) // info.frame_bytes
+        while index < len(regions) and regions[index].end <= offset:
             region = regions[index]
-            first = region.start * info.frame_bytes
-            last = region.end * info.frame_bytes
+            first_byte = region.start * info.frame_bytes
+            last_byte = region.end * info.frame_bytes
             original = b"".join(
                 bytes(
                     data[
-                        max(0, first - start * info.frame_bytes) : min(
-                            len(data), last - start * info.frame_bytes
+                        max(0, first_byte - start * info.frame_bytes) : min(
+                            len(data), last_byte - start * info.frame_bytes
                         )
                     ]
                 )
                 for start, data in pending
-                if start * info.frame_bytes < last
-                and (start * info.frame_bytes + len(data)) > first
+                if start * info.frame_bytes < last_byte
+                and start * info.frame_bytes + len(data) > first_byte
             )
-            output = bytearray(replacement(region, original))
-            down = min(fade_frames, region.word_start - region.start)
-            up = min(fade_frames, region.end - region.word_end)
-            length = region.end - region.start
-            for i in chain(
-                range(min(down, length)), range(max(0, length - up), length)
-            ):
-                fraction = (
-                    (down - i) / down if i < down else (i - (length - up) + 1) / up
-                )
-                g, h = _gain(fraction, curve), _gain(1 - fraction, curve)
-                for channel in range(info.channels):
-                    sample = i * info.frame_bytes + channel * info.width
-                    if h == 0:
-                        output[sample : sample + info.width] = original[
-                            sample : sample + info.width
-                        ]
-                    else:
-                        old = _decode_sample(
-                            info.representation, original[sample : sample + info.width]
-                        )
-                        new = _decode_sample(
-                            info.representation,
-                            bytes(output[sample : sample + info.width]),
-                        )
-                        if info.representation.startswith("f") and not (
-                            math.isfinite(old) and math.isfinite(new)
-                        ):
-                            raise ValueError("non-finite sample in fade")
-                        output[sample : sample + info.width] = _encode_sample(
-                            info.representation, old * g + new * h
-                        )
+            reversed_region = bytearray(len(original))
+            for channel_byte in range(info.frame_bytes):
+                reversed_region[channel_byte :: info.frame_bytes] = original[
+                    channel_byte :: info.frame_bytes
+                ][::-1]
+            output = _mix(
+                info, original, bytes(reversed_region), 0, region, fade_frames, curve
+            )
             cursor = 0
             for start, data in pending:
                 a = max(0, (region.start - start) * info.frame_bytes)
@@ -383,7 +425,7 @@ def _replace_regions(
                     data[a:b] = output[cursor : cursor + b - a]
                     cursor += b - a
             index += 1
-        hold = regions[index].start if index < len(regions) else end
+        hold = regions[index].start if index < len(regions) else offset
         while (
             pending and pending[0][0] + len(pending[0][1]) // info.frame_bytes <= hold
         ):
