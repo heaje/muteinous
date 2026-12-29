@@ -114,6 +114,18 @@ def _aligned_attempts(
             pos += ALIGNMENT
 
 
+def _gaps(start: int, end: int, ranges: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    gaps: list[tuple[int, int]] = []
+    cursor = start
+    for left, right in ranges:
+        if cursor < left:
+            gaps.append((cursor, left))
+        cursor = max(cursor, right)
+    if cursor < end:
+        gaps.append((cursor, end))
+    return gaps
+
+
 def _loose_clip(window: _Window, start: int) -> tuple[bool, int, bool, bool, int]:
     pos, count, toc = start, 0, None
     multi, changed = False, False
@@ -282,19 +294,14 @@ def _listing(
             )
             if len(sounds) > MAX_CLIPS:
                 raise UnsupportedFormat("Too many Opus packet clips")
-    regions: list[tuple[int, int]] = []
-    cursor = 0
-    for left, right in covered:
-        if cursor < left:
-            regions.append((cursor, left))
-        cursor = max(cursor, right)
-    if cursor < size:
-        regions.append((cursor, size))
+    regions = _gaps(0, size, covered)
 
-    variant_ranges: list[tuple[int, int]] = []
+    variants_by_region: list[list[tuple[int, int]]] = []
     variant_count = 0
     variant_first = 0
     for left, right in regions:
+        region_variants: list[tuple[int, int]] = []
+        variants_by_region.append(region_variants)
         next_available = left
         for aligned in _chain_offsets(
             stream, left, right, MIN_PACKETS, strict=False, cancelled=cancelled
@@ -307,7 +314,7 @@ def _listing(
                 if not variant_count:
                     variant_first = aligned
                 variant_count += 1
-                variant_ranges.append((aligned, finish))
+                region_variants.append((aligned, finish))
                 next_available = finish
             elif count >= MIN_PACKETS:
                 next_available = finish
@@ -324,17 +331,8 @@ def _listing(
         )
     run_count = 0
     run_first = 0
-    for left, right in regions:
-        exclusions = [(a, b) for a, b in variant_ranges if a < right and b > left]
-        remaining = [(left, right)]
-        for a, b in exclusions:
-            remaining = [
-                piece
-                for x, y in remaining
-                for piece in ((x, min(a, y)), (max(b, x), y))
-                if piece[0] < piece[1]
-            ]
-        for a, b in remaining:
+    for (left, right), exclusions in zip(regions, variants_by_region, strict=True):
+        for a, b in _gaps(left, right, exclusions):
             _check(cancelled)
             next_available = a
             for offset in _chain_offsets(
