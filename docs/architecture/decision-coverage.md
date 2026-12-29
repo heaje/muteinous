@@ -248,6 +248,8 @@ Navigate to the detailed coverage row; canonical decision text and amendments re
 
 ## [CRAF SEAD reading (#270)](decision-coverage-evidence.md#craf-sead-reading-270)
 
+## [FBQ archive reading (#260)](decision-coverage-evidence.md#fbq-archive-reading-260)
+
 ## [Unreal Engine 3 packages and chained Wwise streams (#255)](decision-coverage-evidence.md#unreal-engine-3-packages-and-chained-wwise-streams-255)
 
 ## Updating this tracker

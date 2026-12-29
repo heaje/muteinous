@@ -5,8 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
-ModelRole = Literal["recognizer-cpu", "aligner"]
-Precision = Literal["fp32", "int8"]
+ModelRole = Literal["recognizer-cpu", "aligner", "context-judge"]
+Precision = Literal["fp32", "int8", "int4"]
 
 
 @dataclass(frozen=True, slots=True)

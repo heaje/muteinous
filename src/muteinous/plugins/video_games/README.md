@@ -26,6 +26,11 @@ CRAF archives are searched in place for SEAD banks; see the
 [CRAF reading guide](../../../../docs/craf-reading.md). No app screen uses this
 reader yet.
 
+FBQ archives are read in place and supported audio entries, including banks,
+are passed to existing readers; nested archives are refused. See the
+[FBQ reading guide](../../../../docs/fbq-reading.md). No app screen uses this
+reader yet.
+
 Unreal IoStore `.utoc` indexes and `.ucas` partitions are also read for
 supported audio entries. Chunks without directory paths are ignored, and
 containers without a file-name index produce quiet skipped notes; encrypted

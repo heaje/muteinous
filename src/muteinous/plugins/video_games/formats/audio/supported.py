@@ -17,6 +17,7 @@ from muteinous.plugins.video_games.formats.audio.containers import (
     package_format,
 )
 from muteinous.plugins.video_games.formats.audio.craf import craf_format
+from muteinous.plugins.video_games.formats.audio.fbq import fbq_format
 from muteinous.plugins.video_games.formats.audio.fsb import (
     fmod_format,
     fsb_format,
@@ -70,6 +71,7 @@ def audio_formats(
         vpk_format((*inner, zipped), limits),
         bif_format(inner, limits),
         p3a_format(inner, limits),
+        fbq_format(inner, limits),
         pak_format((*inner, zipped), limits),
         iostore_format((*inner, zipped), limits),
         craf_format(sead, limits),

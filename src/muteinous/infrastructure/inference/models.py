@@ -40,6 +40,18 @@ class SetupBlocker(ModelStoreError):
     """A required model is unavailable or its local integrity cannot be proven."""
 
 
+class ModelMissing(SetupBlocker):
+    """No selected installation exists for a model role."""
+
+
+class ModelCorrupt(SetupBlocker):
+    """The selected installation or its selection record cannot be verified."""
+
+
+class ModelNotSupported(SetupBlocker):
+    """A different model revision is selected for the requested role."""
+
+
 class DownloadCancelled(ModelStoreError):
     """A cooperative model download was cancelled before publication."""
 
@@ -235,18 +247,26 @@ class ModelStore:
 
     def resolve_active(self, manifest: ModelManifest) -> ResolvedModel:
         with self._lock:
-            active = self._read_active()
-            if active.get(manifest.role) != [manifest.model_id, manifest.revision]:
-                raise SetupBlocker(
+            try:
+                active = self._read_active()
+            except SetupBlocker as exc:
+                raise ModelCorrupt(str(exc)) from exc
+            selection = active.get(manifest.role)
+            if selection is None:
+                raise ModelMissing(
+                    f"No active installed model for role {manifest.role}"
+                )
+            if selection != [manifest.model_id, manifest.revision]:
+                raise ModelNotSupported(
                     f"No active installed model for role {manifest.role}"
                 )
             destination = self._install_path(manifest)
             if not destination.is_dir():
-                raise SetupBlocker(f"Active model {manifest.model_id} is absent")
+                raise ModelMissing(f"Active model {manifest.model_id} is absent")
             try:
                 self._verify(manifest, destination)
             except ModelStoreError as exc:
-                raise SetupBlocker(
+                raise ModelCorrupt(
                     f"Active model {manifest.model_id} is unverifiable"
                 ) from exc
             return ResolvedModel(
