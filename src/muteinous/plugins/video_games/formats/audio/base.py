@@ -156,6 +156,7 @@ class AudioFormat:
     tail_size: int = 0
     matches_tail: Callable[[bytes], bool] | None = None
     matches_stream: Callable[[BinaryIO, bytes], bool] | None = None
+    confirms_head: Callable[[BinaryIO, Callable[[], bool]], bool] | None = None
 
     @contextmanager
     def read_sound(

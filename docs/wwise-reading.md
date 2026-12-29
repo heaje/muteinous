@@ -157,10 +157,12 @@ streams are unsupported. Chains in a context that expects one sound, such as
 an archive entry, are refused rather than read as only their first stream.
 Each stream is subject to the WEM `max_sound_bytes` limit.
 
-The ordinal identity and refusal of chains where one sound is expected are
-implementation choices made by the implementing AI agent, not decisions made
-by the maintainer. Synthetic tests cover chain recognition, padding, refusal,
-rescan, and speech-analysis integration. On one installation, 10,620 `.afc`
+The maintainer decided on 2026-12-29, in chat relayed by the supervising
+session, to keep numbered identities for chained-stream (`.afc`) clips.
+Refusal of chains where one sound is expected is an implementation choice made
+by the implementing AI agent, not a decision made by the maintainer. Synthetic
+tests cover chain recognition, padding, refusal, rescan, and speech-analysis
+integration. On one installation, 10,620 `.afc`
 files listed and contained 450,782 sounds: 9,953 chains and 667 single-stream
 files. One randomly selected sound from each of 200 `.afc` files (chains and
 single-stream files alike) decoded as Wwise Vorbis using the pinned vgmstream

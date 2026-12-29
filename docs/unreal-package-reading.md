@@ -20,8 +20,10 @@ opened and passed to the existing Ogg reader.
 
 Fully compressed packages, LZX and unknown package compression, big-endian
 data, unsupported or external PC bulk data, and structurally unsupported
-layouts are not read. Sound audio stored in another file is not followed: the
-package reports one unsupported problem with the number of such sounds.
+layouts are not read. Audio stored in another file is not followed. The current
+reader reports one per-package unsupported problem with the number of such
+sounds; how these sounds should be reported remains an open question for the
+maintainer.
 
 ## Limits and implementation choices
 
@@ -37,11 +39,13 @@ Sound identities are limited to 1,024 characters and packages with more than
 identity or exceeded sound-export limit refuses the whole package. These
 structural limits are fixed in the reader.
 
+Maintainer decision, shared in chat and relayed by the supervising session on
+2026-12-29: keep the project's own LZO decompressor rather than use a library.
+
 Implementation choices made by the implementing AI agent, not decisions made
-by the maintainer: using an in-project LZO decoder instead of a library;
-reporting references to audio in another file as a per-package unsupported
-problem and not following them; and using the export path as the identity.
-The decoder follows the description in the
+by the maintainer: the UE3 layout approach, checked against installed files;
+not following references to audio stored in another file; and using the export
+path as the identity. The decoder follows the description in the
 [Linux kernel LZO documentation](https://docs.kernel.org/staging/lzo.html);
 no code was copied. The UE3 layout follows general knowledge of the format
 checked against installed files. No app screen uses this reader yet.

@@ -250,6 +250,8 @@ Navigate to the detailed coverage row; canonical decision text and amendments re
 
 ## [FBQ archive reading (#260)](decision-coverage-evidence.md#fbq-archive-reading-260)
 
+## [Headerless Opus packet reading (#271)](decision-coverage-evidence.md#headerless-opus-packet-reading-271)
+
 ## [Unreal Engine 3 packages and chained Wwise streams (#255)](decision-coverage-evidence.md#unreal-engine-3-packages-and-chained-wwise-streams-255)
 
 ## Updating this tracker

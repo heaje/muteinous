@@ -18,6 +18,7 @@ from muteinous.infrastructure.sources.paths import (
     ordinary_path,
     source_path,
 )
+from muteinous.plugins.video_games.formats.errors import ReadCancelled
 
 
 class CandidateKind(Protocol):
@@ -40,6 +41,11 @@ class CandidateKind(Protocol):
     def matches_tail(self) -> Callable[[bytes], bool] | None: ...
 
     @property
+    def confirms_head(
+        self,
+    ) -> Callable[[BinaryIO, Callable[[], bool]], bool] | None: ...
+
+    @property
     def volume_owner(self) -> Callable[[str], tuple[str, ...]] | None: ...
 
 
@@ -59,9 +65,11 @@ def enumerate_candidates[K: CandidateKind](
     """Classify ordinary candidates by content first, then by suffix.
 
     Each ordinary regular file's head is read once, and the first matching
-    kind wins. If no content signature matches, the first suffix claimant wins.
-    A head-read failure preserves a suffix claim so the reader can report the
-    asset failure. Suffixes are casefolded by the caller.
+    kind wins. A kind that claims by reading the source (matches_stream) takes
+    precedence over head matches. If no content signature matches, the first
+    suffix claimant wins. A head-read failure preserves a suffix claim so the
+    reader can report the asset failure. A format can confirm a head match by
+    reading the source. Suffixes are casefolded by the caller.
     """
     pending = [Path()]
     selected: list[tuple[Path, K]] = []
@@ -154,20 +162,37 @@ def enumerate_candidates[K: CandidateKind](
                                             kinds,
                                             matches_stream,
                                         )
+                                        if stream_match is not None:
+                                            matched = stream_match
+                                        else:
+                                            matched = _first_claim(
+                                                kinds,
+                                                lambda kind: (
+                                                    kind.matches_head(head)
+                                                    and (
+                                                        kind.confirms_head is None
+                                                        or kind.confirms_head(
+                                                            stream,
+                                                            lambda: context.cancelled,
+                                                        )
+                                                    )
+                                                ),
+                                            )
                                         if tail_size:
                                             stream.seek(0, os.SEEK_END)
                                             size = stream.tell()
                                             stream.seek(max(0, size - tail_size))
                                             tail = stream.read(tail_size)
+                                except ReadCancelled as error:
+                                    raise ScanCancelled(
+                                        "Scan enumeration cancelled"
+                                    ) from error
                                 except OSError:
                                     if claimed is not None:
                                         selected.append((relative, claimed))
                                         continue
                                     raise
                                 source_path(root, relative)
-                                matched = stream_match or _first_claim(
-                                    kinds, lambda kind: kind.matches_head(head)
-                                )
                                 if matched is None and tail_size:
                                     matched = _first_claim(
                                         kinds,
