@@ -24,7 +24,23 @@ Encrypted containers, newer versions, unsupported compression, and chunks
 spanning partitions are reported unsupported. Malformed or truncated
 indexes, unsafe or duplicate paths, overlapping blocks, and failed chunk
 integrity checks are reported. Signature blocks are skipped, not verified.
-Audio embedded inside cooked assets is not read.
+
+## Cooked SoundWave audio (#254)
+
+The reader recognizes UE5 SoundWave exports in IoStore `.uasset` chunks and
+reads streamed Bink Audio from a matching `.ubulk` in the same container and
+partition; mono and stereo and both supported package layouts are covered. The
+`.uasset` path is the asset identity, and listing reads/verifies only the
+`.uasset` without reading `.ubulk` or decoding audio. A missing `.ubulk`
+sibling or package over 1 MiB skips only the cooked probe: entries still get
+the normal head read and format claim, so other recognized formats in
+`.uasset` entries behave as before; both chunks are verified when opened.
+Legacy pak and loose cooked files, other codecs, more than two channels, and
+UE4 IoStore packages are unsupported; the 1 MiB limit and scope are
+implementation choices, not maintainer decisions. Committed tests are
+synthetic. Read-only observations on installed games, their scope, results,
+and limits are recorded in the
+[decision-coverage evidence](architecture/decision-coverage-evidence.md#cooked-unreal-soundwave-reading-254).
 
 The [#352 amendment](architecture/decisions-amendments-december.md#amendment-2026-12-29-quiet-skipped-notes-for-two-expected-unreal-cases-352)
 records the reporting contract and its limits.

@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import io
+import struct
 import sys
 import zlib
+from contextlib import nullcontext
 from pathlib import Path
 from types import ModuleType
 
@@ -18,9 +21,15 @@ from muteinous.infrastructure.persistence.performance_settings import (
 from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespace
 from muteinous.models.source import SourceAssetId
 from muteinous.plugins.video_games.formats.audio.supported import audio_formats
+from muteinous.plugins.video_games.formats.containers.cooked import parse_package
+from muteinous.plugins.video_games.formats.errors import MalformedFormat
 from muteinous.plugins.video_games.scanning.job import submit_scan
 from muteinous.plugins.video_games.scanning.speech import submit_speech_analysis
-from tests.support.iostore import IoStoreFixtureEntry, build_iostore
+from tests.support.iostore import (
+    IoStoreFixtureEntry,
+    build_cooked_soundwave,
+    build_iostore,
+)
 from tests.support.scanning import make_queue, originals, write_wav
 from tests.support.speech import FakeAligner, FakeRecognizer, speech_pipeline
 from tests.support.wwise import build_wem, stand_in_provider
@@ -123,6 +132,250 @@ def test_iostore_scan_identity_volumes_reuse_and_speech(tmp_path: Path) -> None:
     failure = changed_scan.failures[SourceAssetId("assets.utoc::Sound/voice.wav")]
     assert failure.kind.name == "MALFORMED"
     assert "hash mismatch" in failure.detail
+
+
+@pytest.mark.parametrize(
+    ("layout", "padding", "seek", "method", "block_size"),
+    (
+        (44, False, False, "", 512),
+        (52, False, True, "", 512),
+        (52, True, True, "", 512),
+        (52, False, True, "Zlib", 64),
+    ),
+)
+def test_iostore_cooked_soundwave_scan_and_rescan(
+    tmp_path: Path, layout: int, padding: bool, seek: bool, method: str, block_size: int
+) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    package, bulk = build_cooked_soundwave(
+        layout=layout, bulk_padding=padding, seek_block=seek
+    )
+    toc, volumes = build_iostore(
+        (
+            IoStoreFixtureEntry("Sound/voice.uasset", package),
+            IoStoreFixtureEntry("Sound/voice.ubulk", bulk),
+        ),
+        block_size=block_size,
+        method=method,
+    )
+    (root / "assets.utoc").write_bytes(toc)
+    (root / "assets.ucas").write_bytes(volumes[0])
+    namespace = ProvisionalNamespace("video-games", "known-originals")
+    formats = audio_formats()
+    events: list[str] = []
+    with make_queue() as queue:
+        job = submit_scan(
+            queue,
+            namespace=namespace,
+            root=root,
+            check_original=originals,
+            formats=formats,
+            on_read=lambda fmt, asset: events.append(f"{fmt}:{asset}"),
+        )
+        assert queue.drain(10)
+        scan = queue.snapshot(job).result
+        assert isinstance(scan, ScanResult)
+        assert {segment.id for segment in scan.segments} == {
+            "iostore:assets.utoc::Sound/voice.uasset"
+        }, scan.failures
+        assert not scan.failures
+        events.clear()
+        again_job = submit_scan(
+            queue,
+            namespace=namespace,
+            root=root,
+            check_original=originals,
+            formats=formats,
+            previous=scan,
+            on_read=lambda fmt, asset: events.append(f"{fmt}:{asset}"),
+        )
+        assert queue.drain(10)
+        again = queue.snapshot(again_job).result
+    assert isinstance(again, ScanResult)
+    assert again.segments == scan.segments
+    assert not events
+
+
+def test_iostore_cooked_listing_does_not_decode(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    package, bulk = build_cooked_soundwave()
+    toc, volumes = build_iostore(
+        (
+            IoStoreFixtureEntry("Sound/voice.uasset", package),
+            IoStoreFixtureEntry("Sound/voice.ubulk", bulk),
+        )
+    )
+    formats = audio_formats()
+    iostore = next(fmt for fmt in formats if fmt.id == "iostore")
+    assert iostore.sounds is not None
+
+    def forbidden_decode(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("listing must not decode cooked audio")
+
+    monkeypatch.setattr(
+        "muteinous.plugins.video_games.formats.audio.iostore.BinkaReader",
+        forbidden_decode,
+    )
+    listing = iostore.sounds(
+        io.BytesIO(toc),
+        len(toc),
+        volumes=lambda index: nullcontext(
+            (io.BytesIO(volumes[index]), len(volumes[index]))
+        ),
+    )
+    assert [sound.key for sound in listing.sounds] == ["Sound/voice.uasset"]
+    assert not listing.problems
+
+
+@pytest.mark.parametrize("with_bulk_sibling", (False, True))
+def test_iostore_uasset_head_is_claimed_before_cooked_probe(
+    tmp_path: Path, with_bulk_sibling: bool
+) -> None:
+    wav = write_wav(tmp_path / "voice.wav", data=b"\x01\x02" * 3000)
+    entries = [IoStoreFixtureEntry("Sound/voice.uasset", wav)]
+    if with_bulk_sibling:
+        entries.append(IoStoreFixtureEntry("Sound/voice.ubulk", b"not audio"))
+    toc, volumes = build_iostore(tuple(entries))
+    iostore = next(fmt for fmt in audio_formats() if fmt.id == "iostore")
+    assert iostore.sounds is not None
+    listing = iostore.sounds(
+        io.BytesIO(toc),
+        len(toc),
+        volumes=lambda index: nullcontext(
+            (io.BytesIO(volumes[index]), len(volumes[index]))
+        ),
+    )
+    assert [sound.key for sound in listing.sounds] == ["Sound/voice.uasset"]
+    assert not listing.problems
+
+
+def test_iostore_empty_cooked_bulk_reports_and_continues(tmp_path: Path) -> None:
+    package, _bulk = build_cooked_soundwave()
+    wav = write_wav(tmp_path / "voice.wav", data=b"\x01\x02" * 3000)
+    toc, volumes = build_iostore(
+        (
+            IoStoreFixtureEntry("Sound/voice.uasset", package),
+            IoStoreFixtureEntry("Sound/voice.ubulk", b""),
+            IoStoreFixtureEntry("Sound/other.wav", wav),
+        )
+    )
+    iostore = next(fmt for fmt in audio_formats() if fmt.id == "iostore")
+    assert iostore.sounds is not None
+    listing = iostore.sounds(
+        io.BytesIO(toc),
+        len(toc),
+        volumes=lambda index: nullcontext(
+            (io.BytesIO(volumes[index]), len(volumes[index]))
+        ),
+    )
+    assert [sound.key for sound in listing.sounds] == ["Sound/other.wav"]
+    assert len(listing.problems) == 1
+    assert listing.problems[0].key == "Sound/voice.uasset"
+    assert isinstance(listing.problems[0].error, MalformedFormat)
+
+
+def test_iostore_unrecognized_cooked_package_is_unlisted(tmp_path: Path) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    package, bulk = build_cooked_soundwave()
+    unrecognized = bytearray(package)
+    struct.pack_into(
+        "<Q", unrecognized, struct.unpack_from("<i", unrecognized, 24)[0] + 32, 0
+    )
+    toc, volumes = build_iostore(
+        (
+            IoStoreFixtureEntry("Sound/other.uasset", bytes(unrecognized)),
+            IoStoreFixtureEntry("Sound/other.ubulk", bulk),
+        )
+    )
+    (root / "assets.utoc").write_bytes(toc)
+    (root / "assets.ucas").write_bytes(volumes[0])
+    with make_queue() as queue:
+        job = submit_scan(
+            queue,
+            namespace=ProvisionalNamespace("video-games", "known-originals"),
+            root=root,
+            check_original=originals,
+            formats=audio_formats(),
+        )
+        assert queue.drain(10)
+        scan = queue.snapshot(job).result
+    assert isinstance(scan, ScanResult)
+    assert not scan.segments
+    assert not scan.failures
+
+
+@pytest.mark.parametrize(
+    ("case", "expected"),
+    (
+        ("unsupported", "UNSUPPORTED"),
+        ("channels", "UNSUPPORTED"),
+        ("corrupt", "MALFORMED"),
+        ("truncated-bulk", "MALFORMED"),
+        ("missing-bulk", "NONE"),
+        ("different-partition", "UNSUPPORTED"),
+        ("package-limit", "NONE"),
+    ),
+)
+def test_iostore_cooked_soundwave_reports_recognized_failures(
+    tmp_path: Path, case: str, expected: str
+) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    package, bulk = build_cooked_soundwave(
+        codec="OPUS" if case == "unsupported" else "BINKA",
+        channels=3 if case == "channels" else 1,
+    )
+    if case == "package-limit":
+        package += bytes(1024 * 1024)
+    if case == "different-partition":
+        package += bytes(max(0, 1024 - len(package)))
+    if case == "corrupt":
+        parsed = parse_package(package)
+        assert parsed is not None
+        body_start = parsed.header_size + (
+            parsed.exports[0][0]
+            if parsed.layout == 52
+            else parsed.exports[0][0] - parsed.cooked_header_size
+        )
+        damaged = bytearray(package)
+        struct.pack_into("<i", damaged, body_start, 0)
+        package = bytes(damaged)
+    entries = [IoStoreFixtureEntry("Sound/failure.uasset", package)]
+    if case != "missing-bulk":
+        entries.append(
+            IoStoreFixtureEntry(
+                "Sound/failure.ubulk",
+                bulk[:-1] if case == "truncated-bulk" else bulk,
+            )
+        )
+    toc, volumes = build_iostore(
+        tuple(entries),
+        block_size=1024 if case == "different-partition" else 512,
+        partition_size=1024 if case == "different-partition" else 0,
+    )
+    (root / "assets.utoc").write_bytes(toc)
+    (root / "assets.ucas").write_bytes(volumes[0])
+    with make_queue() as queue:
+        job = submit_scan(
+            queue,
+            namespace=ProvisionalNamespace("video-games", "known-originals"),
+            root=root,
+            check_original=originals,
+            formats=audio_formats(),
+        )
+        assert queue.drain(10)
+        scan = queue.snapshot(job).result
+    assert isinstance(scan, ScanResult)
+    assert not scan.segments
+    asset = SourceAssetId("assets.utoc::Sound/failure.uasset")
+    if expected == "NONE":
+        assert asset not in scan.failures
+    else:
+        failure = scan.failures[asset]
+        assert failure.kind.name == expected
 
 
 def test_iostore_scans_multiple_partitions(tmp_path: Path) -> None:

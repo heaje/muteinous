@@ -110,6 +110,60 @@ read-only check was run; its results are not recorded here. The committed
 evidence does not establish real container behavior, broad version and codec
 coverage, or non-Windows real-decoder integration.
 
+## Cooked Unreal SoundWave reading (#254)
+
+Adds bounded, read-only reading of UE5 streamed Bink Audio SoundWave exports
+inside IoStore packages. Identity follows the `.uasset` entry; matching
+`.ubulk` data must be in the same container and partition. Both supported
+package layouts are covered, including SEEK blocks and the 5.4 bulk-map pad.
+The [container parser](../../src/muteinous/plugins/video_games/formats/containers/cooked.py),
+[Bink Audio reader](../../src/muteinous/plugins/video_games/formats/audio/cooked.py),
+[IoStore integration](../../src/muteinous/plugins/video_games/formats/audio/iostore.py),
+[synthetic package builder](../../tests/support/iostore.py),
+[parser tests](../../tests/unit/plugins/video_games/formats/test_cooked.py),
+[decoder tests](../../tests/unit/plugins/video_games/formats/audio/test_binka_cooked.py),
+and [scan integration tests](../../tests/integration/plugins/video_games/scanning/test_iostore.py)
+provide implementation evidence. Committed tests are synthetic.
+
+The 1 MiB package limit, two-channel limit, and IoStore-only slice are
+implementation choices by the agent, not maintainer decisions. Legacy pak
+`.uasset`/`.uexp`, loose cooked files, other codecs, more than two channels,
+and UE4 IoStore packages are not supported.
+
+The coordinator performed a read-only inspection of installed games on one
+Windows PC, with the maintainer's approval on 2026-12-29. Nothing was written
+to game folders and no decryption was used. Of 14 installed games with Unreal
+content, 3 had legacy pak `.uasset` packages; they held 3,483 SoundWaves with
+inline Ogg and 27 with streamed Opus. This change reads none of those legacy
+packages.
+
+Executable version strings identified UE 5.1 in 3 games (IoStore container
+version 5 and 44-byte package summaries) and UE 5.3 in 3 games (version 5 and
+52-byte summaries). One game had IoStore container version 8 and a 52-byte
+summary, but no engine version string was found. One game was UE 4.26
+(container version 2); UE4 packages are not read. UE 5.0, 5.2, and 5.4 or
+later were not verified by version.
+
+Across the seven UE5 games, all 6,079 measured SoundWaves were streamed Bink
+Audio. The reader listed and fully decoded 6,073; the other 6 have more than
+two channels and are reported unsupported. On a sample of 296 sounds, reader
+PCM was identical to FFmpeg's own `binka` demuxer output. Because both use the
+same decoder library, this checks framing and trimming, not decoder output
+independently. One end-to-end scan job over one installation's containers
+returned 228 sounds and 1 unsupported failure; file sizes and modification
+times were unchanged.
+
+Compared with main across all eight games with IoStore containers, previously
+listed sounds and reported problems were unchanged. In one warm run per
+installation, listing time rose for containers with many `.uasset`/`.ubulk`
+pairs: examples were 1.3 s to 3.1 s, 14.4 s to 26.2 s, and 91.2 s to 114.9 s
+for 719,000 packages. This increase is because each candidate package is read
+to identify it.
+
+Not verified: real data on Linux or macOS; listening to the output; speech
+analysis of real cooked sounds; and Zlib or other compression methods beyond
+those used by the installed games.
+
 ## Unreal quiet skips and listing cost (#352)
 
 Issue #352 adds quiet scan notes for the two expected Unreal cases in the
