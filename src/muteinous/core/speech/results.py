@@ -13,6 +13,36 @@ from muteinous.models.speech import SpeechAnalysisResult
 from .analysis import SpeechAssessment, SpeechAssessmentKind
 from .signature import AnalysisSignature
 
+_STALE_SENSITIVE_KINDS = frozenset(
+    {
+        SpeechAssessmentKind.SPEECH_RECOGNIZED,
+        SpeechAssessmentKind.NO_SPEECH_RECOGNIZED,
+        SpeechAssessmentKind.SILENT,
+        SpeechAssessmentKind.GATE_SKIPPED,
+        SpeechAssessmentKind.SKIPPED_UNSUPPORTED,
+    }
+)
+
+
+def current_assessment(
+    scan: ScanResult, speech: SpeechScanResult, segment_id: str
+) -> SpeechAssessment | None:
+    """Return the segment assessment, marking source-sensitive evidence stale."""
+    assessment = speech.assessments.get(segment_id)
+    if assessment is None:
+        return None
+    dependencies = scan.dependencies.get(segment_id, frozenset())
+    if assessment.kind in _STALE_SENSITIVE_KINDS and (
+        not dependencies
+        or any(
+            asset not in scan.fingerprints
+            or speech.source_fingerprints.get(asset) != scan.fingerprints[asset]
+            for asset in dependencies
+        )
+    ):
+        return SpeechAssessment(SpeechAssessmentKind.STALE_SOURCE)
+    return assessment
+
 
 @dataclass(frozen=True, slots=True)
 class SpeechScanResult:

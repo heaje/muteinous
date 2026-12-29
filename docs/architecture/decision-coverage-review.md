@@ -10,7 +10,7 @@
 
 | Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
 | --- | --- | --- | --- | --- |
-| D146 | Initial | No implementation evidence | — | D182 specifies bounded suggestions, independent complete previews, and original-only incomplete occurrences; M3 preview service remains unimplemented. |
+| D146 | Initial | In progress | [#250](https://github.com/heaje/muteinous/issues/250) | D182 specifies bounded suggestions, independent complete previews, and original-only incomplete occurrences. The pure core preview service and synthetic tests are in [preview.py](../../src/muteinous/core/preview.py) and [test_preview.py](../../tests/unit/core/test_preview.py). No application caller, runnable demonstration (#102), UI, real provider or source-byte verification, real audio/listening, model, game data or native text reader; synthetic only. |
 
 ## D147
 
