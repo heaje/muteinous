@@ -186,3 +186,32 @@ end-to-end scan spent listing; Linux/macOS timing; peak memory; real decoding of
 audio from these containers; a file actually truncated or damaged in a real
 installation (truncation was only synthetic or simulated in memory); other
 engine versions or producers; or any user interface.
+
+## Infinity Engine BIF and raw ACM reading (#258)
+
+This change adds part of Issue #258: read-only BIF V1 entry listing with generic
+content-based audio classification, and raw ACM decoding with PyAV first and a
+structurally checked vgmstream fallback. Synthetic tests cover parsing, entry
+identity, decoder fallback and rejection.
+
+KEY files are not read, so resource names are not shown. Whether #258 needs KEY
+reading is an open maintainer decision; #258 stays open.
+
+Implementation choices in this change, not decided by the maintainer: raw ACM
+output follows the header channel count, so mono files that declare two
+channels cannot be detected; streams that end before their declared sample
+count are refused, although some shipped files do.
+
+The coordinator ran this change's code read-only on one installation
+(aggregates only), on Windows, using a local copy of vgmstream r2168 whose
+download hash was not re-checked. The scan job listed and decoded 33,548 sounds
+in 216 uncompressed BIFF V1 archives with no failures; 17,877 are in the 192
+archives its KEY lists, the same number as the KEY's audio resources, and
+15,671 are in 24 archives the KEY does not list. Of 546 loose `.acm` files, 79
+were Ogg and decoded, 376 were raw ACM decoded by PyAV, 58 were raw ACM decoded
+by vgmstream (level 7, 22050 Hz), and 33 were refused because they end before
+their declared sample count. All 467 raw ACM files declare two channels.
+
+Not verified: compressed BIF variants (refused), BIF files from other games,
+speech analysis of these real sounds, listening to the decoded audio, and
+vgmstream on Linux or macOS. No game assets are committed.
