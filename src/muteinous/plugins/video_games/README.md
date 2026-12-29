@@ -17,6 +17,11 @@ are passed to existing readers; nested archives are refused. See the
 [P3A reading guide](../../../../docs/p3a-reading.md). No app screen uses this
 reader yet.
 
+UE3 package `SoundNodeWave` PC audio is read in place when supported, and
+chained Wwise streams are listed as separate sounds. See the [UE3 package
+guide](../../../../docs/unreal-package-reading.md) and [Wwise reading
+guide](../../../../docs/wwise-reading.md). No app screen uses these readers yet.
+
 CRAF archives are searched in place for SEAD banks; see the
 [CRAF reading guide](../../../../docs/craf-reading.md). No app screen uses this
 reader yet.

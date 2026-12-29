@@ -105,6 +105,8 @@ def inspect_wem(
         if len(chunk_header) != 8:
             raise MalformedFormat("Truncated Wwise chunk header")
         chunk, length = struct.unpack("<4sI", chunk_header)
+        if chunk == b"RIFF":
+            raise UnsupportedFormat("concatenated Wwise streams are not one sound")
         body = position + 8
         end = body + length
         if end > size:

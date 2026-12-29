@@ -32,6 +32,9 @@ class CandidateKind(Protocol):
     def matches_head(self) -> Callable[[bytes], bool]: ...
 
     @property
+    def matches_stream(self) -> Callable[[BinaryIO, bytes], bool] | None: ...
+
+    @property
     def tail_size(self) -> int: ...
 
     @property
@@ -62,10 +65,11 @@ def enumerate_candidates[K: CandidateKind](
     """Classify ordinary candidates by content first, then by suffix.
 
     Each ordinary regular file's head is read once, and the first matching
-    kind wins. If no content signature matches, the first suffix claimant wins.
-    A head-read failure preserves a suffix claim so the reader can report the
-    asset failure. A format can confirm a head match by reading the source.
-    Suffixes are casefolded by the caller.
+    kind wins. A kind that claims by reading the source (matches_stream) takes
+    precedence over head matches. If no content signature matches, the first
+    suffix claimant wins. A head-read failure preserves a suffix claim so the
+    reader can report the asset failure. A format can confirm a head match by
+    reading the source. Suffixes are casefolded by the caller.
     """
     pending = [Path()]
     selected: list[tuple[Path, K]] = []
@@ -146,20 +150,34 @@ def enumerate_candidates[K: CandidateKind](
                                 try:
                                     with open_stable_source(candidate) as (stream, _):
                                         head = stream.read(head_size)
-                                        matched = _first_claim(
-                                            kinds,
-                                            lambda kind: (
-                                                kind.matches_head(head)
-                                                and (
-                                                    kind.confirms_head is None
-                                                    or kind.confirms_head(
-                                                        stream,
-                                                        lambda: context.cancelled,
-                                                    )
-                                                )
-                                            ),
-                                        )
                                         tail = b""
+
+                                        def matches_stream(kind: K) -> bool:
+                                            matcher = kind.matches_stream
+                                            return matcher is not None and matcher(
+                                                stream, head
+                                            )
+
+                                        stream_match = _first_claim(
+                                            kinds,
+                                            matches_stream,
+                                        )
+                                        if stream_match is not None:
+                                            matched = stream_match
+                                        else:
+                                            matched = _first_claim(
+                                                kinds,
+                                                lambda kind: (
+                                                    kind.matches_head(head)
+                                                    and (
+                                                        kind.confirms_head is None
+                                                        or kind.confirms_head(
+                                                            stream,
+                                                            lambda: context.cancelled,
+                                                        )
+                                                    )
+                                                ),
+                                            )
                                         if tail_size:
                                             stream.seek(0, os.SEEK_END)
                                             size = stream.tell()

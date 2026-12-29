@@ -252,6 +252,8 @@ Navigate to the detailed coverage row; canonical decision text and amendments re
 
 ## [Headerless Opus packet reading (#271)](decision-coverage-evidence.md#headerless-opus-packet-reading-271)
 
+## [Unreal Engine 3 packages and chained Wwise streams (#255)](decision-coverage-evidence.md#unreal-engine-3-packages-and-chained-wwise-streams-255)
+
 ## Updating this tracker
 
 The [deferred verification register](../../.agents/current-state.md#deferred-verification) is the cross-task home for outstanding checks transferred from closed implementation issues; issue closure does not change verification status. Experimental branch-only evidence is not main-branch implementation.

@@ -553,3 +553,82 @@ Not verified: listening to decoded audio; a scan of the whole installation; a
 speech job on real files; `muteinous diagnose` on real files; transcript
 accuracy; other games, producers, frame sizes, or modes; peak memory near the
 limits; damaged real files; and Linux/macOS beyond CI.
+
+## Unreal Engine 3 packages and chained Wwise streams (#255)
+
+Issue #255 adds read-only UE3 package audio for supported `SoundNodeWave` PC
+Ogg Vorbis exports, and listing of concatenated Wwise RIFF/WAVE streams as
+separate sounds. See the [UE3 package reader](../../src/muteinous/plugins/video_games/formats/audio/upk.py),
+[package tables](../../src/muteinous/plugins/video_games/formats/containers/upk.py),
+[LZO decoder](../../src/muteinous/plugins/video_games/formats/containers/lzo.py),
+[Wwise chain reader](../../src/muteinous/plugins/video_games/formats/audio/wwise_chain.py),
+[UE3 guide](../unreal-package-reading.md), and [Wwise guide](../wwise-reading.md).
+Synthetic tests cover package parsing, uncompressed/zlib/LZO package access,
+sound listing and reading, duplicate and invalid packages, chain boundary and
+padding behavior, content recognition, scan/rescan, and speech analysis.
+
+UE3 package versions 491–900 are accepted. The reader supports uncompressed,
+zlib, and LZO chunk compression; it refuses fully compressed packages, LZX and
+unknown compression, big-endian data, unsupported PC bulk data, and structural
+layouts it cannot parse. Package `.upk` and `.pcc` suffixes are claims; other
+suffixes can match by package content. Audio stored in another file is not
+followed; the current reader reports one per-package unsupported problem with a
+count. For this change, a package whose sounds keep audio elsewhere continues
+to report that unsupported failure. The maintainer's decision, given in chat
+on 2026-12-29 and relayed by the supervising session as “Merge now, add the
+check next,” is to retain this behavior here. A post-scan check is follow-up
+work on issue #255: it will report only referenced sounds not actually listed
+from another package. That check is not implemented here.
+Names, imports, and exports are each limited to 500,000 entries; decoded name
+text to 16 Mi characters; compressed block entries to 65,536; sound identities
+to 1,024 characters; and sound or unclassifiable exports to 65,536. Exceeding
+either sound limit refuses the whole package.
+Package audio identity is `upk:<package path>::<export path>`. Chained Wwise
+identity is `wwise-chain:<path>::<0-based stream number>`; a one-stream file
+retains ordinary WEM identity. A malformed or non-filling chain is refused as
+a whole. Chained streams are refused in a context requiring one sound rather
+than silently treated as their first stream.
+
+Maintainer decisions, shared in chat and relayed by the supervising session on
+2026-12-29: keep the project's own LZO decompressor rather than use a library;
+keep numbered identities for chained-stream (`.afc`) clips.
+
+Implementation choices made by the implementing AI agent, not decisions made
+by the maintainer: the UE3 layout approach, based on general format knowledge
+checked against installed files (no code copied from other projects); not
+following references to sounds stored in another file; the UE3 export-path
+identity; and refusal of chained streams in contexts requiring one sound.
+
+Observed read-only aggregate data on one Windows machine (2026-12-29): across
+five installations, 26,638 files had `.upk`, `.pcc`, `.u`, or `.umap` suffixes
+and listing took 218 seconds. Three installations had version 832 packages
+with no `SoundNodeWave` exports; 40 fully compressed packages were refused.
+One version 594 installation had 3,272 packages listed and 159,437 sounds
+listed from 1,268 packages. The reader reported 145,276 references to audio in
+another file as unsupported across 716 packages. There were no per-sound errors;
+400 randomly sampled sounds decoded to completion. A separate earlier
+export count was 304,714, one more than the count after excluding a default
+object. In that version 594 installation, all 145,276 references to audio in
+another file (3,947 distinct sounds) had an inline copy, listed by this reader,
+in the package named by the reference's outermost outer; none were missing.
+This is evidence from one installation only: the reader does not follow
+references and still reports them per package, so such audio may be unread in
+another installation. In a modified-engine installation, all 19,478 version
+684/685 packages were refused: 16,259 as unsupported and 3,219 as malformed.
+Modified-engine layouts are not supported and may be reported as either
+unsupported or malformed. Following references to audio stored in another
+package, the post-scan check to report only referenced sounds not actually
+listed from another package, and support for modified-engine layouts remain
+Issue #255 work. The post-scan check is follow-up work and is not implemented
+here.
+
+On one installation, 10,620 `.afc` files listed as 450,782 sounds: 9,953
+chains and 667 single-stream files. Two hundred randomly sampled chain sounds
+decoded as Wwise Vorbis using pinned vgmstream r2168. Counts are observations,
+not compatibility qualification.
+
+Not verified: real zlib-compressed packages; real packages with sounds outside
+version 594 (version 832 observations had no `SoundNodeWave`); standard
+ByteProperty layout for version 633 and later on real data; full scan jobs or
+speech analysis on a real installation; Linux real-data behavior; perceived
+audio quality; peak memory; or full-scan duration.

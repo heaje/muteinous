@@ -24,6 +24,11 @@ def test_content_match_precedes_suffix_without_claiming_pcm_wav() -> None:
         next(fmt.id for fmt in matcher if fmt.matches_head(wem[: fmt.head_size]))
         == "wem"
     )
+    rifx = b"RIFX" + wem[4:]
+    assert (
+        next(fmt.id for fmt in matcher if fmt.matches_head(rifx[: fmt.head_size]))
+        == "wem"
+    )
     ordinary = (
         b"RIFF"
         + b"\x00" * 4
@@ -76,3 +81,12 @@ def test_rejects_decoder_result_not_identified_as_wwise() -> None:
 
     with pytest.raises(UnsupportedFormat):
         WEMReader(BytesIO(build_wem()), len(build_wem()), decoder=decoder)
+
+
+def test_concatenated_riff_chunk_is_refused() -> None:
+    first = build_wem()
+    second = build_wem()
+    with pytest.raises(
+        UnsupportedFormat, match="concatenated Wwise streams are not one sound"
+    ):
+        inspect_wem(BytesIO(first + second), len(first + second))

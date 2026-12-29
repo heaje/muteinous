@@ -131,6 +131,7 @@ def test_candidate_tail_signature_wins_over_suffix(tmp_path: Path) -> None:
         suffixes=frozenset({".bin"}),
         head_size=4,
         matches_head=lambda _head: False,
+        matches_stream=None,
         tail_size=5,
         matches_tail=lambda tail: tail == b"TAIL!",
         confirms_head=None,
@@ -162,6 +163,7 @@ def test_candidate_tail_read_failure_preserves_suffix_claim(
         suffixes=frozenset({".bin"}),
         head_size=4,
         matches_head=lambda _head: False,
+        matches_stream=None,
         tail_size=5,
         matches_tail=lambda tail: tail == b"TAIL!",
         confirms_head=None,
@@ -201,6 +203,73 @@ def test_candidate_tail_read_failure_preserves_suffix_claim(
     assert [(candidate.id, relative.name) for relative, candidate in selected] == [
         ("suffix", "archive.bin")
     ]
+
+
+def test_candidate_stream_head_confirmation_and_suffix_order(tmp_path: Path) -> None:
+    path = tmp_path / "archive.bin"
+    path.write_bytes(b"candidate content")
+    context = cast(
+        JobContext,
+        SimpleNamespace(cancelled=False, report=lambda *_args, **_kwargs: None),
+    )
+
+    confirmed_calls: list[str] = []
+
+    def candidate(
+        name: str,
+        *,
+        stream_match: bool = False,
+        confirms: bool | None = None,
+        head_match: bool = False,
+        suffix: bool = False,
+    ) -> SimpleNamespace:
+        def confirm_head(_stream: Any, _cancelled: Any) -> bool:
+            confirmed_calls.append(name)
+            return confirms is True
+
+        return SimpleNamespace(
+            id=name,
+            suffixes=frozenset({".bin"}) if suffix else frozenset(),
+            head_size=4,
+            matches_head=lambda _head: head_match,
+            matches_stream=lambda _stream, _head: stream_match,
+            confirms_head=None if confirms is None else confirm_head,
+            tail_size=0,
+            matches_tail=None,
+            volume_owner=None,
+        )
+
+    stream_kind = candidate("stream", stream_match=True)
+    confirmed_kind = candidate("confirmed", confirms=True, head_match=True)
+    selected = enumerate_candidates(
+        tmp_path, context, {}, kinds=(stream_kind, confirmed_kind)
+    )
+    assert selected[0][1].id == "stream"
+    assert confirmed_calls == []
+
+    selected = enumerate_candidates(
+        tmp_path,
+        context,
+        {},
+        kinds=(candidate("declining-stream"), confirmed_kind),
+    )
+    assert selected[0][1].id == "confirmed"
+    assert confirmed_calls == ["confirmed"]
+
+    confirmed_calls.clear()
+    suffix_kind = candidate("suffix", suffix=True)
+    selected = enumerate_candidates(
+        tmp_path,
+        context,
+        {},
+        kinds=(
+            candidate("declining-stream"),
+            candidate("declining-head", confirms=False, head_match=True),
+            suffix_kind,
+        ),
+    )
+    assert selected[0][1].id == "suffix"
+    assert confirmed_calls == ["declining-head"]
 
 
 def test_mp3_and_compressed_wav_scan_and_speech_flow(tmp_path: Path) -> None:

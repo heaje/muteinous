@@ -35,6 +35,12 @@ then suffix and passed to existing readers. Segment IDs are
 `p3a:<archive path>::<entry name>`; bank sounds add `::<bank sound key>`.
 Nested archives are refused. See the [P3A reading guide](p3a-reading.md).
 
+UE3 packages are read in place for supported `SoundNodeWave` PC audio, with
+segment IDs `upk:<package path>::<export path>`. Chained Wwise files use
+`wwise-chain:<path>::<0-based stream number>`; a single Wwise stream retains
+its ordinary WEM identity. See the [UE3 package guide](unreal-package-reading.md)
+and [Wwise reading guide](wwise-reading.md).
+
 CRAF archives are searched in place for raw or zlib-compressed SEAD banks;
 segment IDs use each bank's byte position. See the
 [CRAF reading guide](craf-reading.md).
@@ -88,10 +94,10 @@ and never overwritten.
 
 | Limit | Key in settings file | Default (= minimum) | Maximum | Applies to |
 | --- | --- | --- | --- | --- |
-| Largest single sound | `max_sound_bytes` | 512 MiB | 2 GiB | Wwise WEM media (loose and inside `.bnk`/`.pck`), raw ACM, plain (non-bank) audio entries inside ZIP/VPK/BIF/Unreal pak/IoStore archives, and every compressed P3A or FBQ entry, including banks. Other loose audio files have no such limit. |
+| Largest single sound | `max_sound_bytes` | 512 MiB | 2 GiB | Wwise WEM media (loose and inside `.bnk`/`.pck`), each chained Wwise stream, raw ACM, UE3 package audio, plain (non-bank) audio entries inside ZIP/VPK/BIF/Unreal pak/IoStore archives, and every compressed P3A or FBQ entry, including banks. Other loose audio files have no such limit. |
 | Largest sound bank | `max_bank_bytes` | 2 GiB | 4 GiB | Each FSB bank (loose `.fsb`, inside FMOD `.bank` files, and Unity clip data), each ISACT `.isb` and SEAD `.sab`/`.mab` bank including CRAF banks, and non-Unity bank entries inside ZIP/VPK/Unreal pak/IoStore archives and stored P3A or FBQ entries. |
 | Largest Unity bundle inside an archive | `max_bundle_bytes` | 8 GiB | 32 GiB | Unity bundle entries inside ZIP/VPK/P3A/FBQ/Unreal pak/IoStore archives when stored. A VPK entry cannot exceed about 4 GiB by its format. Loose bundles have no such limit. |
-| Total audio per archive | `max_archive_audio_bytes` | 32 GiB | 256 GiB | Claimed audio entries, banks included, of one ZIP, VPK, BIF, P3A, FBQ, CRAF, Unreal pak, or IoStore container. |
+| Total audio per archive | `max_archive_audio_bytes` | 32 GiB | 256 GiB | Claimed audio entries, banks included, of one ZIP, VPK, BIF, P3A, FBQ, CRAF, Unreal pak, IoStore container, or UE3 package. |
 | Decoder time limit per vgmstream run | `decoder_timeout_seconds` | 300 s | 3600 s | Each vgmstream run. |
 | Maximum speech clip duration | `max_speech_clip_seconds` | 30 min = 1800 s | 120 min = 7200 s | Speech analysis only, not the scan. |
 
