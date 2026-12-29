@@ -71,6 +71,7 @@ def build_package(
     inline_offset_delta: int = 0,
     inline_disk_delta: int = 0,
     legacy_version: int = -7,
+    ue5_version: int = 0,
     export_stride: int = 104,
     import_stride: int = 28,
     soft_object_paths: bool = False,
@@ -88,12 +89,13 @@ def build_package(
     header_size = depends_offset
     summary = struct.pack("<Iiii", TAG, legacy_version, 0, 517)
     if legacy_version <= -8:
-        summary += struct.pack("<i", 1)
+        summary += struct.pack("<i", ue5_version)
     summary += struct.pack("<i", 0)
-    if legacy_version <= -9:
+    has_saved_hash = legacy_version <= -9 and (ue5_version == 0 or ue5_version >= 1016)
+    if has_saved_hash:
         summary += bytes(20) + struct.pack("<i", header_size)
     summary += struct.pack("<i", 0)
-    if legacy_version > -9:
+    if not has_saved_hash:
         summary += struct.pack("<i", header_size)
     summary += (
         struct.pack("<i", 0)

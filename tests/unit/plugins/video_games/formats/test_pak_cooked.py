@@ -193,20 +193,32 @@ def test_unread_cooked_sound_is_reported_without_hiding_good_sound(case: str) ->
 
 
 @pytest.mark.parametrize(
-    ("variant", "legacy_version", "export_stride", "import_stride", "soft_paths"),
     (
-        ("ue4-stride", -7, 100, 28, False),
-        ("ue5", -8, 104, 32, True),
-        ("ue5.6", -9, 104, 28, False),
+        "variant",
+        "legacy_version",
+        "export_stride",
+        "import_stride",
+        "soft_paths",
+        "ue5_version",
+        "holds_soundwave",
+    ),
+    (
+        ("ue4-stride", -7, 100, 28, False, 0, True),
+        ("ue5", -8, 104, 32, True, 0, True),
+        ("ue5.6-unversioned", -9, 104, 28, False, 0, True),
+        ("ue5.6-versioned", -9, 104, 28, False, 1016, True),
+        ("ue5.6-before-hash", -9, 104, 28, False, 1015, True),
+        ("ue4-stride-reference", -7, 100, 28, False, 0, False),
+        ("ue5.6-reference", -9, 104, 28, False, 0, False),
     ),
 )
-@pytest.mark.parametrize("holds_soundwave", (True, False))
 def test_unread_layout_reports_only_actual_soundwave_exports(
     variant: str,
     legacy_version: int,
     export_stride: int,
     import_stride: int,
     soft_paths: bool,
+    ue5_version: int,
     holds_soundwave: bool,
 ) -> None:
     package = build_package(
@@ -214,6 +226,7 @@ def test_unread_layout_reports_only_actual_soundwave_exports(
         encoded_ogg("vorbis", 4800),
         holds_soundwave=holds_soundwave,
         legacy_version=legacy_version,
+        ue5_version=ue5_version,
         export_stride=export_stride,
         import_stride=import_stride,
         soft_object_paths=soft_paths,

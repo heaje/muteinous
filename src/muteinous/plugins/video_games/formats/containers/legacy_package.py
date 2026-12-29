@@ -223,17 +223,20 @@ def exports_soundwave(
 
         take()  # LegacyUE3Version
         take()  # FileVersionUE4
+        ue5_version = 0
         if legacy <= -8:
-            take()
+            ue5_version = take()
         take()  # FileVersionLicensee
-        if legacy <= -9:
+        # Unversioned cooked packages store UE5 version 0 and still save the hash.
+        has_saved_hash = legacy <= -9 and (ue5_version == 0 or ue5_version >= 1016)
+        if has_saved_hash:
             at += 20
             take()  # TotalHeaderSize
         custom = take()
         if custom < 0 or custom > MAX_RECORDS:
             return False
         at += custom * 20
-        if legacy > -9:
+        if not has_saved_hash:
             take()  # TotalHeaderSize
         folder_length = take()
         if folder_length == -(1 << 31) or abs(folder_length) > 1024:

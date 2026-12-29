@@ -247,9 +247,10 @@ decision changed. See the [pak reader](../../src/muteinous/plugins/video_games/f
 [scan integration test](../../tests/integration/plugins/video_games/scanning/test_pak.py),
 and [reading guide](../unreal-pak-reading.md#cooked-soundwave-audio-254).
 
-Tests are synthetic only. Tested header forms are `-7` with another export
-record size, `-8`, and `-9`; there is no `-6` test. Tests also cover missing
-`.uexp`, over 1 MiB, and reference-only counterparts.
+Tests are synthetic only: holding packages for `-7` with another export record
+size, `-8`, and `-9` (unversioned, at and below the UE5 1016 saved-hash
+threshold); reference-only `-7` and `-9` packages; missing `.uexp`; and over
+1 MiB. There is no `-6` test.
 
 A read-only survey on one Windows PC used random bounded samples and recorded
 counts only, without names. Only two installed games had readable `.uasset`
