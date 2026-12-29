@@ -1,6 +1,7 @@
 # Context model decision record (#241)
 
-The maintainer decided on 2026-12-28 to adopt Phi-4-mini, provisionally. The
+The maintainer decided on 2026-12-28 to adopt Phi-4-mini, provisionally, and
+confirmed its runtime. The
 decision is the [amendment](architecture/decisions-amendments-december.md#amendment-2026-12-28-provisionally-adopt-phi-4-mini-as-the-context-judge-model-241);
 this page records the exact artifacts, their provenance and what the evidence
 does and does not show.
@@ -81,11 +82,10 @@ Recorded for [D168–D171](architecture/decisions-governance.md#approved-externa
 
 ## Runtime
 
-The runtime recorded for this adoption is **plain ONNX Runtime 1.32.0 with the
-CPU execution provider, reusing the fixed prompt prefix**. This is the
+The maintainer confirmed on 2026-12-28 that the runtime for this provisional
+adoption is **plain ONNX Runtime 1.32.0 with the CPU execution provider, reusing
+the fixed prompt prefix**. It was also the
 [research's](context-model-evaluation-results.md) conditional starting point.
-The maintainer's words name the model; the session that wrote this record took
-the runtime from the research.
 
 - `onnxruntime` 1.32.0 is the version already locked in
   [`uv.lock`](../uv.lock) (the project allows `>=1.23,<2`). The locked Windows
