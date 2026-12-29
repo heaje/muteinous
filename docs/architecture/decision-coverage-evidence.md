@@ -462,3 +462,76 @@ false recognition; other games or producers; versions other than 2 and 3;
 real damaged or encrypted archives; the unidentified, unverified checksum;
 peak memory; full-disk behavior; `muteinous diagnose` on real archives; and
 Linux/macOS beyond CI.
+
+## Headerless Opus packet reading (#271)
+
+Issue #271 adds a bounded reader for headerless, aligned runs of bare Opus
+packets in loose files. Recognition is content-only, and the format is last in
+the format list. The first eight packets are checked at offset zero; a file is
+read only if a whole valid clip starts there. Later clips are searched at
+128-byte offsets. Invalid runs are skipped without a reported failure. Clips
+must contain 8 to 400,000 packets, each 2 to 1,276 bytes, with one frame per
+packet and one TOC byte throughout. A negative length ends a clip; padding must
+be zero. The file is refused after 100,000 clips. See the [reading
+guide](../opus-packet-reading.md), [reader](../../src/muteinous/plugins/video_games/formats/audio/opus_packets.py),
+[synthetic packet builder](../../tests/support/opus_packets.py),
+[unit tests](../../tests/unit/plugins/video_games/formats/audio/test_opus_packets.py),
+and [scan and speech integration test](../../tests/integration/plugins/video_games/scanning/test_opus_packets.py).
+
+Segment IDs use the file path and byte offset. The data has no IDs, and offsets
+do not depend on discovery order. A rebuilt file that moves clips changes
+their IDs. Decoding uses PyAV at 48 kHz to float32. The TOC stereo bit selects
+one or two output channels, but it is not a declared channel layout. Multistream
+surround packets cannot be identified reliably from the packet data. The
+original source rate, pre-skip, and end padding are not stored. The scan job,
+speech-analysis job, and `muteinous diagnose` use the reader; no app screen does.
+
+Implementation choices made by the agent session, not maintainer decisions,
+include the recognition rules and limits, byte-offset identity, and channel
+rule. The only maintainer approval was on 2026-12-29 to inspect installed games
+on one PC read-only. No architecture decision or amendment was added or
+changed. D13 and D28 are touched for segment identity; no decision rows changed.
+
+The implementing session reports aggregate read-only evidence from one
+installation on one Windows PC on 2026-12-29. Five language files contained
+14,279 to 14,615 clips each. Clips and padding covered 95.0% to 95.6% of their
+bytes; the remainder was other data. All clips were 128-byte aligned. In two
+files, other regions were also searched at every offset and held no unaligned
+clip. Packets were 3 to 99 bytes, with one TOC per clip. Almost all clips were
+mono CELT fullband 5 ms; seven clips in each file had the stereo bit set.
+
+Two larger related files fit only partly. One starts with other data, so the
+reader does not read it, although 9,130 clip-shaped runs (13.7% of bytes)
+lie later in it. The other starts with a clip; 5,537 clips cover about 4% of
+it. Their contents were not identified. In samples of 200 stereo-flagged clips
+from each larger file, 132 and 195 had differing channels; the others had
+identical channels.
+
+A sample of 600 clips from three files decoded without error to the exact
+frame count implied by their packets. A scan job over one language file
+produced 14,615 segments and 6.8 hours of audio, with no failures. Median
+duration was 1.5 seconds, with a range of 0.17 to 5.46 seconds. The scan took
+56 seconds and reached a process peak working set of 65 MiB. A rescan returned
+identical IDs and reopened no clip.
+
+In 572 sampled clips of at least 0.5 seconds, the first and last 20 ms were
+below one tenth of the clip's RMS level in 95% and 98% of clips, respectively.
+A window from the middle met that threshold in 16%. This supports the split
+points; it does not prove that each clip is one utterance.
+
+False recognition, measured with this reader on the same PC: the head check ran
+on all 235,128 files of the installed Steam games other than the eight related
+sound files. One file passed it (368 bytes) and listed no clips, so no unrelated
+file was read as audio. 24 files began with four conforming packets and one with
+eight (the one that passed). The clip rule was also applied at every aligned
+offset of a random sample of 3.0 GiB from 2,065 of those files (25.5 million
+offsets): no clip was found. 617 offsets had at least eight conforming packets
+and were refused only by the ending rules. This covers one PC's games and a
+small sample of their bytes.
+
+Not verified: speech recognition on clips split by this rule (the issue's
+earlier result, speech in 115 of 127 sampled packet runs, predates the split);
+listening to decoded audio; a scan of the whole installation; a speech job on
+real files; `muteinous diagnose` on real files; other games, producers, frame
+sizes, or modes; peak memory near the limits; damaged real files; and Linux/macOS
+beyond CI.
