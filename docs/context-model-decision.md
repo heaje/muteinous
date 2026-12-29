@@ -93,7 +93,7 @@ the fixed prompt prefix**. It was also the
   No binary hashes were recorded for the Phi-4-mini runs themselves.
 - The research environment also used Python 3.14.10, NumPy 2.5.5 and
   `tokenizers` 0.23.3. #242 added `tokenizers` 0.23.3 as a dependency; it brings
-  in packages with MPL-2.0 code that are awaiting maintainer approval
+  in packages with MPL-2.0 code that the maintainer approved on 2026-12-29, for those packages only
   ([licensing inventory](licensing-inventory.md#context-judge-runtime-dependencies-242)).
 - **ONNX Runtime GenAI 0.20.0 is not adopted.** The research used it for some of
   the figures below.
