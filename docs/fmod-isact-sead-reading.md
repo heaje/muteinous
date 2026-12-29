@@ -33,14 +33,13 @@ stored in banks are not used.
 
 The reader refuses encrypted or non-FSB5 FMOD bank payloads, and the encrypted
 data flag in FSB3/FSB4. SEAD HCA material with its encryption flag or any
-nonzero cipher value is refused; vgmstream may otherwise decrypt or strip it. Big-endian
-SEAD is unsupported. A bank is limited to 2 GiB by default and a bank to 200,000 sounds;
+nonzero cipher value is refused; vgmstream may otherwise decrypt or strip it. A bank is
+limited to 2 GiB by default and a bank to 200,000 sounds;
 see [size and time limits](scanning.md#size-and-time-limits) for configurable
 limits.
 FSB5 data embedded inside other engine data, rather than starting a file, is
 not located by these readers; the separate [Unity reader](unity-reading.md)
-supports its documented in-bundle streamed FSB5 layout. Other `.sab` header variants are not read by PyAV or vgmstream and
-are reported as unsupported.
+supports its documented in-bundle streamed FSB5 layout.
 
 Each bank is staged once as a private copy, requiring temporary disk space up
 to the bank size for that staged copy; decoded audio needs additional space.
@@ -70,3 +69,35 @@ temporary-space checks and their limits are described in
 on all exits.
 
 Synthetic tests use a stand-in decoder and do not show that real media decodes.
+
+## SEAD header variants
+
+A `.sab` or `.mab` file that does not begin with `sabf` or `mabf` is not read as
+a SEAD bank and is reported as unsupported ("not a SEAD bank"). The suffix alone
+does not make a file SEAD.
+
+Big-endian SEAD banks are refused: this reader reads the SEAD bank structure as
+little-endian only, so its encryption check cannot inspect them. The pinned
+[vgmstream r2168 source](https://github.com/vgmstream/vgmstream/blob/r2168/src/meta/sqex_sead.c)
+has a big-endian path; it was not run here.
+
+A read-only check of loose files on one Windows PC (2026-12-29,
+[issue #266](https://github.com/heaje/muteinous/issues/266)) ran this reader's
+listing, staging, sound counting, encryption check and decoding with vgmstream
+r2168 (not a full scan or speech job). It found 731 SEAD banks, all little-endian:
+366 `sabf` and 363 `mabf` banks with header version 2, and 2 `sabf` banks with
+header version 1. All were listed and counted, and all 805 sounds decoded without
+an error: 803 HCA and 2 Ogg Vorbis (the Ogg Vorbis ones in the version 1 banks).
+No listening check was made.
+
+The same check found 958 other `.sab` files, 36 to 11,016 bytes long, that begin
+with a different four-byte identifier. PyAV 19.1.0 and vgmstream r2168 refuse all
+of them, and no known audio signature was found inside. That they hold no audio
+is inferred, not proven. Their format was not identified.
+
+The same check used the app's own listing on 606 supported ZIP, VPK, BIF, P3A,
+pak and IoStore archives and found no `.sab` or `.mab` entries. It could not
+check the contents of 578 more files claimed by those readers: 512 pak files
+were refused as unsupported and 66 pak and IoStore files were skipped. Archives
+the app does not read, including CRAF (#270), were not checked. No file beginning `sabf` or `mabf` was
+found under another suffix among 258,157 files.
