@@ -159,3 +159,111 @@ def build_iostore(
         out.extend(digest)
         out.extend(bytes(13 if version < 8 else 4))
     return bytes(out), {index: bytes(data) for index, data in volumes.items()}
+
+
+def build_cooked_soundwave(
+    *,
+    layout: int = 52,
+    bulk_padding: bool = False,
+    seek_block: bool = False,
+    channels: int = 1,
+    sample_rate: int = 48_000,
+    samples: int = 3_840,
+    payload: bytes = bytes(256),
+    codec: str = "BINKA",
+    duplicate_export: bool = False,
+    bulk_chunks: int = 1,
+) -> tuple[bytes, bytes]:
+    """Build a small UE5 SoundWave package and its streamed bulk suffix."""
+    if layout not in (44, 52):
+        raise ValueError("unsupported fixture summary layout")
+    if bulk_chunks < 1:
+        raise ValueError("bulk_chunks must be positive")
+    audio_block = b"\x99\x99" + struct.pack("<H", len(payload)) + payload
+    if layout == 44:
+        seek_count = 1
+        header_seek = struct.pack("<H", 0)
+        external = audio_block
+        seek_bytes = len(header_seek)
+        seek_block_bytes = b""
+    else:
+        seek_count = 0
+        header_seek = b""
+        seek_block_bytes = (
+            b"SEEK" + struct.pack("<BHIi", 1, 0, 0, 1) + struct.pack("<H", 0)
+            if seek_block
+            else b""
+        )
+        external = seek_block_bytes + audio_block
+        seek_bytes = 2 if seek_block else 0
+    total_size = 28 + seek_bytes + len(audio_block)
+    stream_header = b"ABEU" + struct.pack(
+        "<BBHIIHHIHH",
+        1,
+        channels,
+        0,
+        sample_rate,
+        samples,
+        max(1024, len(payload)),
+        1,
+        total_size,
+        seek_count,
+        1,
+    )
+    inline = stream_header + header_seek
+    pieces = [
+        external[
+            i * len(external) // bulk_chunks : (i + 1) * len(external) // bulk_chunks
+        ]
+        for i in range(bulk_chunks)
+    ]
+    names = b""
+    encoded_codec = codec.encode("ascii")
+    names += struct.pack("<IIQ", 1, len(encoded_codec), 0xC1640000)
+    names += bytes(8) + bytes((0, len(encoded_codec))) + encoded_codec
+    names_end_offset = layout + len(names)
+    bulk_map = b""
+    if layout == 52:
+        entry = struct.pack("<qqqII", 0, -1, len(inline), 0x40, 0)
+        bulk_offset = 0
+        for piece in pieces:
+            entry += struct.pack("<qqqII", bulk_offset, -1, len(piece), 0x10501, 0)
+            bulk_offset += len(piece)
+        if bulk_padding:
+            bulk_map = (
+                struct.pack("<Q", 4) + bytes(4) + struct.pack("<Q", len(entry)) + entry
+            )
+        else:
+            bulk_map = struct.pack("<Q", len(entry)) + entry
+    imported = names_end_offset + len(bulk_map)
+    export_map = imported
+    export_count = 2 if duplicate_export else 1
+    bundle = export_map + 72 * export_count
+    body_start = bundle
+    body = struct.pack("<iII", bulk_chunks + 1, 0, 0)
+    if layout == 44:
+        body += struct.pack("<iIIIq", 1, 0x40, len(inline), len(inline), 0)
+        body += inline + struct.pack("<ii", len(inline), len(inline))
+        for piece in pieces:
+            body += struct.pack("<iIIIq", 1, 0x10501, len(piece), len(piece), 0)
+            body += struct.pack("<ii", len(piece), len(piece))
+    else:
+        body += struct.pack("<Ii", 5 if bulk_padding else 1, 0) + inline
+        body += struct.pack("<ii", len(inline), len(inline))
+        for index in range(bulk_chunks):
+            piece = pieces[index]
+            body += struct.pack("<Ii", 3, index + 1)
+            body += struct.pack("<iiI", len(piece), len(piece), 0)
+    package = bytearray(body_start + len(body))
+    struct.pack_into("<II", package, 0, 0, 128)
+    struct.pack_into("<I", package, 20, 128)
+    struct.pack_into("<iiii", package, 24, imported, 0, export_map, bundle)
+    package[layout : layout + len(names)] = names
+    package[names_end_offset:imported] = bulk_map
+    serial_offset = body_start - 128 if layout == 52 else body_start
+    for index in range(export_count):
+        record = export_map + index * 72
+        struct.pack_into("<QQ", package, record, serial_offset, len(body))
+        struct.pack_into("<Q", package, record + 32, 0x44F26264628E498D)
+    package[body_start:] = body
+    return bytes(package), external
