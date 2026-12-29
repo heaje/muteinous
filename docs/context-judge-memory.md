@@ -1,6 +1,6 @@
 # Context-judge and speech memory evidence (#110)
 
-**Measurement evidence and a recommendation for #110. Sizing and lifecycle choices are the maintainer's; nothing in the application calls the judge, and no behaviour changed.**
+**Measurement evidence for #110. On 2026-12-29 the maintainer decided speech models and the judge must not be held loaded together on any PC ([amendment](architecture/decisions-amendments-december.md#amendment-2026-12-29-do-not-hold-speech-and-judge-models-together-110)). This is not implemented: nothing in the application calls the judge, and no behaviour changed.**
 
 ## Short answer
 
@@ -93,10 +93,8 @@ This was not a physical 8 GB PC: paging, trimming and eviction of file-backed pa
 
 Other sessions used the PC during the runs: other CPU load per stage ranged from 0 to 46%, and system available memory fell to 0.5–1.1 GiB in one stage of three runs. Memory figures still agreed within 0.1 GiB between runs; timings did not agree as closely.
 
-## Recommendation (maintainer's choice)
+## Maintainer decision and measurement implications
 
-1. On 8 GB PCs, do not keep speech models and the judge loaded together: finish speech analysis, release speech models, then load the judge. Peak working set was about 3.9 GiB instead of about 7.6. One process is enough; separate processes that are both kept alive do not help. Cost per switch with warm cache: about 7–9 seconds to check and load the judge, and about 2 seconds to load speech models again (longer from a cold disk, unmeasured). Today `require_judge` loads the model (see the [context-judge contract](context-judge.md)), so a filtering job started during speech analysis would hold both; application job ordering would have to prevent or accept that. Re-judging or preview while a scan runs is the case to decide.
+1. The decision applies on every PC, with one code path: do not hold the speech models and judge loaded together. Release speech models before loading the judge, and do not load the judge while speech analysis holds its models. In the simulation, sequential stages peaked at about 3.9 GiB working set instead of about 7.6 GiB when both were held. One process is enough; separate processes that are both kept alive do not help. Measured with warm cache, loading the judge took about 7–9 seconds and loading speech models took about 2 seconds (cold-disk loads were not measured). A proposed, not decided, approach is to release the judge just before speech analysis starts rather than when judging ends, so repeated judging does not reload it. Today `require_judge` loads the model (see the [context-judge contract](context-judge.md)), so job ordering must keep a filtering job from loading the judge during speech analysis. The judge is not wired into the application (#102); re-judging or preview requested during speech analysis remains open for implementation.
 2. Do not judge during speech analysis: speech throughput was 27–39% lower in full-CPU runs (judge at default threads) and 17–26% lower in small-CPU runs (4 judge threads, 8 logical processors). End-to-end total time was not compared.
-3. The lighter Aion alternative is not needed for memory if stages do not overlap: the judge stage (3.9 GiB) is about the size of the speech stage (3.8 GiB), so a smaller judge would not lower the whole-run peak much. If both must stay loaded, research figures (peak 2.43 versus 3.85 GiB, from a different harness) suggest roughly 1.4 GiB less, which would still be most of an 8 GB PC. This is an inference; Aion was not run.
-
-Larger machines' thresholds for keeping both loaded were not measured and are not recommended either way.
+3. The lighter Aion alternative is not needed for memory when stages do not overlap: the judge stage (3.9 GiB) is about the size of the speech stage (3.8 GiB), so a smaller judge would not lower the whole-run peak much. This is an inference; Aion was not run.

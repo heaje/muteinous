@@ -180,7 +180,7 @@ Timing and memory were taken while other processes were using the machine, so th
 | Peak working set after load | 3.74 GiB | 3.74 GiB |
 | Peak working set of the whole run | 3.87 GiB | 4.18 GiB |
 
-Limits: one PC and Windows only; the real model was not run on Linux or macOS (CI uses controlled inference); loading from a cold disk and on a machine with less memory was not measured; this run did not measure memory together with speech recognition and alignment (#110); the corpus is synthetic and author-drafted, so matching the research figures shows the adapter reproduces the research configuration, not that its decisions are good enough; speaker and neighbouring dialogue were not exercised. Dated note (2026-12-29, #110): the later Windows sizing simulation is recorded in the [measurement and recommendation](context-judge-memory.md); a physical 8 GB PC remains unmeasured.
+Limits: one PC and Windows only; the real model was not run on Linux or macOS (CI uses controlled inference); loading from a cold disk and on a machine with less memory was not measured; this run did not measure memory together with speech recognition and alignment (#110); the corpus is synthetic and author-drafted, so matching the research figures shows the adapter reproduces the research configuration, not that its decisions are good enough; speaker and neighbouring dialogue were not exercised. Dated note (2026-12-29, #110): the later Windows sizing simulation and the maintainer's lifecycle decision are recorded in the [memory evidence](context-judge-memory.md); a physical 8 GB PC remains unmeasured.
 
 ## Changing or adding a model
 
