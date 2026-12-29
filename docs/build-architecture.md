@@ -60,6 +60,7 @@ Linux portability, and macOS portability. Keep those jobs and additionally build
 the Windows binding wheel in the Windows job, build the Linux wheel in its
 container, and run the binding's tests. macOS does not build the binding.
 Amendment #340 later made the PR binding checks conditional ([decision amendment](architecture/decisions-amendments-december.md#amendment-2026-12-28-binding-checks-run-only-when-the-binding-changes-340)).
+Amendment #353 expands detection to the binding build and test inputs ([decision amendment](architecture/decisions-amendments-december.md#amendment-2026-12-29-binding-checks-cover-every-build-and-test-input-353)).
 
 The existing release workflow validates first, then `release.py` chooses a
 version and builds `muteinous` wheel and sdist from the validated source in its

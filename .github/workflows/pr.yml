@@ -47,8 +47,34 @@ jobs:
           changed=true
           if [ -n "$BASE_SHA" ]; then
             status=0
-            git diff --quiet --no-renames "$BASE_SHA...$HEAD_SHA" -- \
-              native 'scripts/oozextract*.py' Taskfile.yml .github/workflows/pr.yml || status=$?
+            inputs=(
+              # Build, tests and checks.
+              native 'scripts/oozextract*.py' Taskfile.yml .github/workflows/pr.yml
+              .github/actions/install-cargo-about
+              # Tool, interpreter and test settings, line endings, and files copied into the wheel.
+              pyproject.toml uv.lock .python-version .gitattributes LICENSE NOTICE
+              # Application code and test helpers that the real-decoder test imports.
+              # tests/unit/test_binding_ci_inputs.py fails when an import is missing here.
+              src/muteinous/plugins/video_games/formats
+              src/muteinous/__init__.py
+              src/muteinous/core/audio/limits.py
+              src/muteinous/core/audio/pcm.py
+              src/muteinous/core/temporary_space.py
+              src/muteinous/infrastructure/sources/__init__.py
+              src/muteinous/infrastructure/sources/fingerprints.py
+              src/muteinous/infrastructure/storage/__init__.py
+              src/muteinous/infrastructure/storage/_filesystem.py
+              src/muteinous/infrastructure/storage/space.py
+              src/muteinous/infrastructure/tools/__init__.py
+              src/muteinous/infrastructure/tools/vgmstream.py
+              src/muteinous/models/__init__.py
+              src/muteinous/models/source.py
+              tests/__init__.py
+              tests/support/__init__.py
+              tests/support/iostore.py
+              tests/support/pak.py
+            )
+            git diff --quiet --no-renames "$BASE_SHA...$HEAD_SHA" -- "${inputs[@]}" || status=$?
             case "$status" in
               0) changed=false ;;
               1) ;;
@@ -62,18 +88,7 @@ jobs:
         run: rustup toolchain install
       - name: Install pinned cargo-about
         if: steps.binding.outputs.changed == 'true'
-        shell: pwsh
-        run: |
-          $name = 'cargo-about-0.8.4-x86_64-pc-windows-msvc'
-          $archive = Join-Path $env:RUNNER_TEMP "$name.tar.gz"
-          Invoke-WebRequest -Uri "https://github.com/EmbarkStudios/cargo-about/releases/download/0.8.4/$name.tar.gz" -OutFile $archive
-          $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $archive).Hash
-          if ($hash -ne 'd5c38fb914bbad57c6a7d58c4847315bc3fe11efbe4fb51b3c515f997a56ceb7') {
-            throw "cargo-about archive SHA-256 mismatch: $hash"
-          }
-          & "$env:SystemRoot\System32\tar.exe" -xzf $archive -C $env:RUNNER_TEMP
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Add-Content -Path $env:GITHUB_PATH -Value (Join-Path $env:RUNNER_TEMP $name)
+        uses: ./.github/actions/install-cargo-about
       - name: Check generated binding notices
         if: steps.binding.outputs.changed == 'true'
         run: task notices-check
