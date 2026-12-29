@@ -22,6 +22,10 @@ chained Wwise streams are listed as separate sounds. See the [UE3 package
 guide](../../../../docs/unreal-package-reading.md) and [Wwise reading
 guide](../../../../docs/wwise-reading.md). No app screen uses these readers yet.
 
+CRAF archives are searched in place for SEAD banks; see the
+[CRAF reading guide](../../../../docs/craf-reading.md). No app screen uses this
+reader yet.
+
 Unreal IoStore `.utoc` indexes and `.ucas` partitions are also read for
 supported audio entries. Chunks without directory paths are ignored, and
 containers without a file-name index produce quiet skipped notes; encrypted

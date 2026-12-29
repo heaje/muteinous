@@ -1,6 +1,6 @@
 # Installation scanning — Issue #53
 
-This guide describes the explicit scheduled installation scan approved in the [Issue #53 decisions](architecture/decisions-amendments-m1-m2.md#approved-issue-53-implementation-decisions-2026-11-29). Supported audio formats include standalone AST, PCM and compressed WAV, standalone MP3, WAVC-wrapped and raw Interplay ACM, Ogg Vorbis/Opus, Wwise WEM in loose files, banks, and packages, chained Wwise streams, supported audio entries inside ZIP, VPK, Infinity Engine BIF, P3A, Unreal `.pak` and IoStore containers, UE3 package audio, plus FSB, FMOD, ISACT and SEAD banks and streamed clips from supported UnityFS bundles. For native format structure and reader evidence, see [native AST format](ast-scanning.md), [standalone PCM WAV format](wav-scanning.md), [Ogg and WAVC](ogg-wavc-scanning.md), [MP3 and compressed WAV](mp3-adpcm-reading.md), [Wwise reading](wwise-reading.md), [ZIP reading](zip-reading.md), [VPK reading](vpk-reading.md), [Infinity Engine BIF and ACM](infinity-engine-reading.md), [P3A reading](p3a-reading.md), [Unreal pak reading](unreal-pak-reading.md), [Unreal Engine 3 package reading](unreal-package-reading.md), [Unreal IoStore reading](unreal-iostore-reading.md), [FMOD, FSB, ISACT and SEAD reading](fmod-isact-sead-reading.md), and [Unity audio reading](unity-reading.md).
+This guide describes the explicit scheduled installation scan approved in the [Issue #53 decisions](architecture/decisions-amendments-m1-m2.md#approved-issue-53-implementation-decisions-2026-11-29). Supported audio formats include standalone AST, PCM and compressed WAV, standalone MP3, WAVC-wrapped and raw Interplay ACM, Ogg Vorbis/Opus, Wwise WEM in loose files, banks, and packages, chained Wwise streams, supported audio entries inside ZIP, VPK, Infinity Engine BIF, P3A, CRAF, Unreal `.pak` and IoStore containers, UE3 package audio, plus FSB, FMOD, ISACT and SEAD banks and streamed clips from supported UnityFS bundles. For native format structure and reader evidence, see [native AST format](ast-scanning.md), [standalone PCM WAV format](wav-scanning.md), [Ogg and WAVC](ogg-wavc-scanning.md), [MP3 and compressed WAV](mp3-adpcm-reading.md), [Wwise reading](wwise-reading.md), [ZIP reading](zip-reading.md), [VPK reading](vpk-reading.md), [Infinity Engine BIF and ACM](infinity-engine-reading.md), [P3A reading](p3a-reading.md), [CRAF reading](craf-reading.md), [Unreal pak reading](unreal-pak-reading.md), [Unreal Engine 3 package reading](unreal-package-reading.md), [Unreal IoStore reading](unreal-iostore-reading.md), [FMOD, FSB, ISACT and SEAD reading](fmod-isact-sead-reading.md), and [Unity audio reading](unity-reading.md).
 
 Before heavy work, scanning reports the largest known minimum temporary copy
 from candidate listings. This is a floor, not a total-use estimate, and never
@@ -40,6 +40,10 @@ segment IDs `upk:<package path>::<export path>`. Chained Wwise files use
 `wwise-chain:<path>::<0-based stream number>`; a single Wwise stream retains
 its ordinary WEM identity. See the [UE3 package guide](unreal-package-reading.md)
 and [Wwise reading guide](wwise-reading.md).
+
+CRAF archives are searched in place for raw or zlib-compressed SEAD banks;
+segment IDs use each bank's byte position. See the
+[CRAF reading guide](craf-reading.md).
 
 ## Explicit scheduled scan boundary
 
@@ -82,9 +86,9 @@ and never overwritten.
 | Limit | Key in settings file | Default (= minimum) | Maximum | Applies to |
 | --- | --- | --- | --- | --- |
 | Largest single sound | `max_sound_bytes` | 512 MiB | 2 GiB | Wwise WEM media (loose and inside `.bnk`/`.pck`), each chained Wwise stream, raw ACM, UE3 package audio, plain (non-bank) audio entries inside ZIP/VPK/BIF/Unreal pak/IoStore archives, and every compressed P3A entry, including banks. Other loose audio files have no such limit. |
-| Largest sound bank | `max_bank_bytes` | 2 GiB | 4 GiB | Each FSB bank (loose `.fsb`, inside FMOD `.bank` files, and Unity clip data), each ISACT `.isb` and SEAD `.sab`/`.mab` bank, and non-Unity bank entries inside ZIP/VPK/Unreal pak/IoStore archives and stored P3A entries. |
+| Largest sound bank | `max_bank_bytes` | 2 GiB | 4 GiB | Each FSB bank (loose `.fsb`, inside FMOD `.bank` files, and Unity clip data), each ISACT `.isb` and SEAD `.sab`/`.mab` bank including CRAF banks, and non-Unity bank entries inside ZIP/VPK/Unreal pak/IoStore archives and stored P3A entries. |
 | Largest Unity bundle inside an archive | `max_bundle_bytes` | 8 GiB | 32 GiB | Unity bundle entries inside ZIP/VPK/P3A/Unreal pak/IoStore archives. A VPK entry cannot exceed about 4 GiB by its format. Loose bundles have no such limit. |
-| Total audio per archive | `max_archive_audio_bytes` | 32 GiB | 256 GiB | Claimed audio entries, banks included, of one ZIP, VPK, BIF, P3A, Unreal pak, IoStore container, or UE3 package. |
+| Total audio per archive | `max_archive_audio_bytes` | 32 GiB | 256 GiB | Claimed audio entries, banks included, of one ZIP, VPK, BIF, P3A, CRAF, Unreal pak, IoStore container, or UE3 package. |
 | Decoder time limit per vgmstream run | `decoder_timeout_seconds` | 300 s | 3600 s | Each vgmstream run. |
 | Maximum speech clip duration | `max_speech_clip_seconds` | 30 min = 1800 s | 120 min = 7200 s | Speech analysis only, not the scan. |
 

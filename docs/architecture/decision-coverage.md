@@ -244,6 +244,10 @@ Navigate to the detailed coverage row; canonical decision text and amendments re
 
 ## [P3A archive reading (#259)](decision-coverage-evidence.md#p3a-archive-reading-259)
 
+## [SEAD header variant survey (#266)](decision-coverage-evidence.md#sead-header-variant-survey-266)
+
+## [CRAF SEAD reading (#270)](decision-coverage-evidence.md#craf-sead-reading-270)
+
 ## [Unreal Engine 3 packages and chained Wwise streams (#255)](decision-coverage-evidence.md#unreal-engine-3-packages-and-chained-wwise-streams-255)
 
 ## Updating this tracker
