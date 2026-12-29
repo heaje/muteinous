@@ -110,9 +110,7 @@ def _matches_head(head: bytes) -> bool:
         count += 1
         pos = end
         if length < 0:
-            padding_end = min(
-                (pos + ALIGNMENT - 1) // ALIGNMENT * ALIGNMENT, len(head)
-            )
+            padding_end = min((pos + ALIGNMENT - 1) // ALIGNMENT * ALIGNMENT, len(head))
             return count >= MIN_PACKETS and not any(head[pos:padding_end])
     return len(head) >= HEAD_SIZE and count >= MIN_PACKETS and varied
 
