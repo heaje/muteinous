@@ -15,14 +15,22 @@ Recognition is by content only, and the format is last in the format list. The
 run of 32 strict packets at any byte offset. Confirmation accepts a complete
 strict clip at zero or at least two complete strict clips at aligned offsets in
 the first MiB. Thus a damaged first clip can still be reported when enough
-later good clips confirm the file.
+later good clips confirm the file. For an otherwise unclaimed loose file of at
+least 256 MiB, the same confirmation is also tried when the head check fails.
+Smaller files with this layout remain unselected and unreported. Existing
+stream, head, tail, and suffix claims take precedence; archive entries are not
+included.
 
 The reader searches aligned offsets throughout the file and lists only complete
 strict clips. For recognized files it reports, at most once per kind, complete
-aligned variant clips (multi-frame or changing TOC) as unsupported, and unread
-strict packet runs of at least 32 packets at any offset as malformed. Messages
-give the count and first byte offset, without a file name. Padding and non-clip
-data caused no reports in the measured data. It does not read archive entries.
+aligned variant clips (multi-frame or changing TOC) as unsupported, unread
+strict packet runs of at least 32 packets at any offset as malformed, and files
+where less than half of the bytes (including clip padding) became clips as
+unsupported. The latter reports the share not turned into clips and says that
+part's contents are not known; it does not claim speech is missing. Messages
+give no file name. The percentage is rounded down to a whole number, so a
+reported value is still at least 50%. Runs whose packets are all byte-identical
+are ignored. It does not read archive entries.
 
 Each clip has 8 to 400,000 packets. Each packet is 2 to 1,276 bytes, contains
 one frame, and has the same TOC byte as every other packet in the clip. The
@@ -31,7 +39,9 @@ refuses the file. Other data is skipped. Complete clips under eight packets,
 pieces under 32 packets, and damaged or misaligned variant clips are not
 reported. A file whose only clips are damaged or variant, a file with fewer
 than two good clips in the first MiB when its first clip is not good, or a file
-beginning with other data whose head passes neither check is not selected.
+beginning with other data whose head passes neither check is not selected unless
+it is an otherwise unclaimed loose file at least 256 MiB and passes the same
+confirmation.
 
 Segment IDs are `opus-packets:<file path>::<byte offset>`. The data has no IDs;
 offsets do not depend on discovery order (D13). A rebuilt file that moves clips
@@ -57,32 +67,47 @@ packet. Clips shorter than eight packets are skipped: that is under 40 ms at
 The installation scan job, speech-analysis job, and `muteinous diagnose` use
 this reader. No app screen does.
 
-These thresholds and the choice to report these conditions as scan failures are
-implementation choices made by the agent session, not maintainer decisions.
-Byte-offset identity and the channel rule are also implementation choices. The
-only maintainer approval was on 2026-12-29 to inspect installed games on one PC
-read-only. No architecture decision or amendment was added or changed.
+The recognition and packet-run thresholds, byte-offset identity and channel
+rule are implementation choices made by the agent session, not maintainer
+decisions. The below-half coverage failure is a maintainer decision recorded in
+the [#385 amendment](architecture/decisions-amendments-december.md#amendment-2026-12-29-report-a-voice-file-mostly-not-turned-into-clips-385);
+its application to this format, coverage calculation, message wording, 256 MiB
+floor and ignoring identical-packet runs remain implementation choices. No
+other architecture decision or D-number changed.
 
 ## Format evidence
 
-Aggregate read-only evidence from one installation on one Windows PC, measured
-2026-12-29 by the coordinating agent with a prototype: five language files
-contained 14,279 to 14,615 clips each. Clips and their padding covered 95.0% to
-95.6% of
-their bytes; the remainder was other data. All clips were 128-byte aligned.
-In the other data of five language files and two larger related files (about
-2.3 GB), every byte offset was checked: the longest strict run was under 32 (19
-in language files, at most 31 elsewhere), and no complete multi-frame or
-changing-TOC clip lay wholly in unread data. Packets were 3 to 99 bytes, with
-one TOC per clip. Almost all
-clips were mono CELT fullband 5 ms; seven clips in each file had the stereo bit
-set.
+Aggregate read-only evidence was measured by the coordinating agent on one
+Windows PC on 2026-12-29. A prototype checked every byte offset in the other
+data of five language files and two larger related files (about 2.3 GB). It
+reported no strict run of 32 or more: 19 was the longest in language files and
+31 the maximum elsewhere. That result was wrong for one larger file, where the
+main reader reported 35 identical two-byte packets in a small-integer table;
+the finished code ignores that identical-packet run. No complete multi-frame
+or changing-TOC clip lay wholly in unread data. Packets were 3 to 99 bytes,
+with one TOC per clip. Almost all clips were mono CELT fullband 5 ms; seven
+clips in each file had the stereo bit set.
 
-Two larger related files fit only partly. One larger file, read for about 4%,
-had no strict run of 32 in its unread data at any offset; that unread content is
-not understood. The other larger file remains unread: its first clip is about
-756 KB after other data, and its head passes neither check, although 9,130 clips
-have that layout (13.7% of bytes), with no scan report.
+The finished reader listed all seven related files: the five language files
+had 14,279 to 14,615 clips each and no problem. The two larger files had 9,130
+clips (86% not turned into clips) and 5,537 clips (95% not turned into clips);
+each had only the mostly-unread failure. Listing took about 3 seconds per
+language file, 19 seconds for one larger file, and 38 seconds for the other.
+Clips and their padding covered 95.0% to 95.6% of the five language files and 4.1% and 13.7% of the two larger files; no measured file lay between 14% and 95%.
+These files are listed again on every rescan because they have a report.
+
+The coordinating agent measured the confirmation function on main, not the
+finished implementation, on 2,855 installed files of at least 32 MiB. Of these,
+1,534 were unclaimed by every format. Confirmation claimed exactly one: the
+related file with 9,130 clips. Median time per file was 8.5 ms, maximum 11 ms.
+Among unclaimed files, 378 were at least 256 MiB (3.2 s total), 669 at least
+128 MiB (5.6 s), and 176 at least 512 MiB (1.5 s). The finished reader's
+enumeration of the one game folder holding the seven files (4,823 files, 135 at
+least 256 MiB, warm cache, two runs each) took 2.5–2.6 seconds without deeper
+confirmation and 3.2 seconds with it; it added exactly one selection and
+removed none. Both measurements were read-only on one Windows PC; cache state
+for the earlier confirmation measurement was uncontrolled. These are counts,
+not broad compatibility evidence.
 
 In samples of 200 stereo-flagged clips from each larger file, 132 and 195 had
 differing channels. The others had identical channels. A sample of 600 clips
@@ -132,17 +157,13 @@ A scan saved before this change reuses unchanged files without listing them
 again, so reports appear for those files only after a fresh scan without previous
 results.
 
-A prototype of the revised recognition rule was run over all 235,136 installed
-files: 522 passed the any-offset head check, no unrelated file had even one
-later clip in the first MiB, and the same seven related files were claimed. The
-implemented reader has not had that full run: its run was interrupted after the
-first of two drives (claiming nothing there). It was later run, read-only, on
-one of the five language files only: the file was recognized, 14,615 clips were
-listed (the same count as before), no problem was reported, and listing took
-2.6 s. It has not been run on the other related files. On a sample of 3,508
-installed files the head check took about 0.064 ms per file, against 0.0002 ms
-before this change; 34 passed it and none was then claimed. Cold-cache read time
-was not measured.
+The prototype of the revised recognition rule was run over all 235,136
+installed files: 522 passed the any-offset head check, no unrelated file had
+even one later clip in the first MiB, and the same seven related files were
+claimed. The finished implementation has not had that full-installation run.
+On a sample of 3,508 installed files the head check took about 0.064 ms per
+file, against 0.0002 ms before this change; 34 passed it and none was then
+claimed. Cold-cache read time was not measured.
 
 Not verified: listening to decoded audio; a scan of the whole installation; a
 speech job on real files; `muteinous diagnose` on real files; transcript

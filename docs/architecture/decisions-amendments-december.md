@@ -684,3 +684,16 @@ In chat on 2026-12-29, the supervising agent session relayed the maintainer's re
 **Open for implementation:** what to do when re-judging or preview is requested during speech analysis (wait, queue, or refuse) is not decided.
 
 **Not implemented:** the judge is not wired into the application (#102). The [#110 measurement](../context-judge-memory.md) is a Windows sizing simulation, not a physical 8 GB PC.
+
+## Amendment 2026-12-29: report a voice file mostly not turned into clips (#385)
+
+**Status: Decided by the maintainer on 2026-12-29 in chat, relayed by the supervising agent session ([#385](https://github.com/heaje/muteinous/issues/385)).** This is a new requirement and changes no D-number.
+
+A recognized voice file where less than half is turned into clips is reported as a scan failure, so the scan shows as incomplete.
+
+**Implementation choices, not decided by the maintainer:**
+
+- This applies to headerless Opus packet files, the case in #385. Coverage is read clips plus their padding to the 128-byte boundary divided by file size; zero-filled and other non-clip bytes count against coverage.
+- The message states the whole-percent share not turned into clips, rounded down; because the failure is raised only below half coverage, the displayed percentage never reads below 50%. It says what that part holds is not known and does not claim or imply speech is missing.
+- The 256 MiB floor for deeper confirmation and ignoring identical-packet runs are implementation choices.
+- A file with a report is listed again on every rescan. A scan saved before this change reuses an unchanged file and shows no report until a fresh scan.

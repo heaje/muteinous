@@ -110,6 +110,35 @@ def test_opus_damaged_first_clip_is_selected_and_reported(
     assert repeated.failures
 
 
+def test_mostly_unread_opus_file_keeps_segments_and_marks_scan_incomplete(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    clips = aligned_file(clip(opus_packets()), clip(opus_packets()))
+    (root / "voice.dat").write_bytes(clips + bytes(16_384))
+    namespace = ProvisionalNamespace("video-games", "known-originals")
+
+    with make_queue() as queue:
+        job = submit_scan(
+            queue,
+            namespace=namespace,
+            root=root,
+            check_original=originals,
+            formats=audio_formats(stand_in_provider()),
+        )
+        assert queue.drain(10)
+        scan = queue.snapshot(job).result
+
+    assert isinstance(scan, ScanResult)
+    assert not scan.complete
+    assert len(scan.segments) == 2
+    assert any(
+        "not turned into clips; what that part holds is not known" in failure.detail
+        for failure in scan.failures.values()
+    )
+
+
 def test_opus_confirmation_cancellation_stops_enumeration(tmp_path: Path) -> None:
     packets = [bytes((0xF8,)) + bytes((index,)) * 1275 for index in range(9)]
     (tmp_path / "long.dat").write_bytes(clip(packets))
@@ -146,6 +175,34 @@ def test_opus_requires_two_later_clips_to_confirm(tmp_path: Path) -> None:
         SimpleNamespace(cancelled=False, report=lambda *_args, **_kwargs: None),
     )
     assert enumerate_candidates(tmp_path, context, {}, kinds=audio_formats()) == []
+
+
+def test_large_unclaimed_file_uses_confirmation_but_small_one_does_not(
+    tmp_path: Path,
+) -> None:
+    context = cast(
+        JobContext,
+        SimpleNamespace(cancelled=False, report=lambda *_args, **_kwargs: None),
+    )
+    clips = aligned_file(clip(opus_packets()), clip(opus_packets()))
+
+    def create(path: Path, size: int) -> None:
+        with path.open("wb") as stream:
+            stream.write(b"x" * (512 * 1024))
+            stream.write(bytes((-stream.tell()) % 128))
+            stream.write(clips)
+            stream.truncate(size)
+
+    large = tmp_path / "large.dat"
+    small = tmp_path / "small.dat"
+    create(large, 256 * 1024 * 1024)
+    create(small, 2 * 1024 * 1024)
+
+    selected = enumerate_candidates(tmp_path, context, {}, kinds=audio_formats())
+
+    assert [(path.name, kind.id) for path, kind in selected] == [
+        ("large.dat", "opus-packets")
+    ]
 
 
 def test_headerless_opus_loose_file_scan_rescan_and_speech(tmp_path: Path) -> None:
