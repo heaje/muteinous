@@ -386,6 +386,7 @@ def test_possessive_exclusions_and_custom_entries_remain_distinct() -> None:
     assert not m.find("blue blorf’s")
     assert not m.find("blorf's in the armor")
     assert not m.find("blorf’s in the armor")
+    assert [hit.entry_id for hit in m.find("blue's blorf")] == ["e1"]
 
     custom_cat = make_catalog({"e1": [("v1", "ordinary", "whole", None, None)]})
     custom = matcher(

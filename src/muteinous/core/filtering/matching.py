@@ -200,13 +200,18 @@ def _possessive_view(norm: str) -> tuple[str, tuple[int, ...]]:
     return "".join(chars), tuple(positions)
 
 
-def _exclusion_intersects(norm: str, start: int, end: int, phrase: str) -> bool:
+def _exclusion_intersects(
+    norm: str, start: int, end: int, phrase: str, own_suffix: int | None
+) -> bool:
     """Return whether an exact or equivalent exclusion phrase intersects evidence."""
-    view, _ = _possessive_view(norm)
+    view, possessive_positions = _possessive_view(norm)
+    if any(a < end and start < b for a, b, _ in _equivalent_hits(norm, phrase)):
+        return True
     return any(
-        a < end and start < b
-        for text in (norm, view)
-        for a, b, _ in _equivalent_hits(text, phrase)
+        a < end
+        and start < b
+        and not any(a <= pos < b and pos != own_suffix for pos in possessive_positions)
+        for a, b, _ in _equivalent_hits(view, phrase)
     )
 
 
@@ -315,7 +320,15 @@ class Matcher:
                     profile
                     for profile in profiles
                     if not any(
-                        _exclusion_intersects(norm, a, b, exclusion)
+                        _exclusion_intersects(
+                            norm,
+                            a,
+                            b,
+                            exclusion,
+                            b - 2
+                            if norm[b - 2 : b].casefold() in {"'s", "’s"}
+                            else None,
+                        )
                         for exclusion in profile.exclusions
                     )
                 ]

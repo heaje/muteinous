@@ -589,7 +589,7 @@ The maintainer's words: "Phi-4-mini, provisional, but the code design needs to m
 
 **Status: Decided by the maintainer on 2026-12-28.** One matching rule, not per-word catalog forms: a listed word's `'s` possessive is treated like the word, including its existing exclusions. The accepted consequence is that `'s` can mean "is" or "has", so "hell's" is treated like "hell".
 
-**Implementation choices, not decided by the maintainer:** only a final word of a listed phrase carries the suffix match; exclusions ignore possessive endings on any word (for example, "booby trap's" is excluded like "booby trap"). Listed possessives keep their variant identity, text and target, but use the base word's profiles for region/preset selection, classification, contextual handling and exclusions.
+**Implementation choices, not decided by the maintainer:** only a final word of a listed phrase carries the suffix match. For exclusions, ignore `'s` only on the matched word itself or after the exclusion phrase's last word: "willow tit's" and "booby trap's" remain excluded, while "Willow's tit" matches.
 
 This makes shipped `tit’s`, `chink's`/`chink’s` and `abo's`/`abo’s` inherit the word's exclusions. `spic's`/`spic’s` become contextual and go to the judge, like `spic`, rather than always being censored. Catalog data is unchanged.
 

@@ -179,8 +179,30 @@ class ProjectCatalogTests(unittest.TestCase):
                 self.assertEqual(
                     text[hit.target_start : hit.target_end], f"{word}{apostrophe}s"
                 )
-        for text in ("a blue tit's nest", "a blue tit’s nest"):
+        for text in (
+            "a blue tit's nest",
+            "a blue tit’s nest",
+            "blue tit's",
+            "blue tit’s",
+        ):
             self.assertFalse(any(hit.entry_id == "e0031" for hit in matcher.find(text)))
+        for text in (
+            "Willow's tit",
+            "Willow’s tit",
+            "Willow's tit's",
+            "Willow’s tit’s",
+            "that's Blue's tit",
+            "that’s Blue’s tit",
+            "Marsh's tit",
+            "Marsh’s tit",
+        ):
+            self.assertTrue(
+                any(hit.entry_id == "e0031" for hit in matcher.find(text)), text
+            )
+        for text in ("willow tit's", "willow tit’s"):
+            self.assertFalse(
+                any(hit.entry_id == "e0031" for hit in matcher.find(text)), text
+            )
 
     def test_shared_core_and_explicit_boundaries(self) -> None:
         matcher = ResearchMatcher(self.catalog, frozenset(), "strict")
