@@ -12,10 +12,20 @@ the clip's last packet. Clips start at 128-byte boundaries and are zero-padded
 to the next boundary. Other data may lie between clips.
 
 Recognition is by content only; there is no suffix claim. The format is last in
-the format list, so earlier formats get first claim. The head check examines
-the first eight packets. A file is read only when a whole valid clip begins at
-offset zero. The reader searches later aligned offsets for other clips. It does
-not read archive entries.
+the format list, so earlier formats get first claim. The head check walks all
+visible records. Every visible length must be 2 to 1,276 bytes, and every
+complete packet must follow the packet rules, including the same TOC. A record
+cut off at the end of the head ends the walk. A visible negative length matches
+only after at least eight packets and zero visible padding. Without a visible
+clip end, a match requires a full 10,224-byte head, at least eight complete
+packets, and packets that are not all byte-identical.
+
+A file is listed only when a whole valid clip begins at offset zero. The reader
+searches later aligned offsets for other clips. It does not read archive
+entries. For a first clip longer than the 10,224-byte head, recognition cannot
+see the clip end. Such a file can be claimed and then list no clips, without a
+failure being reported. A file whose first clip runs past the head with only
+identical packets in it, such as long digital silence, is not recognized.
 
 Each clip has 8 to 400,000 packets. Each packet is 2 to 1,276 bytes, contains
 one frame, and has the same TOC byte as every other packet in the clip. The
@@ -93,13 +103,16 @@ of them, and the two larger files.
 
 False recognition, measured with this reader on the same PC: the head check ran
 on all 235,128 files of the installed Steam games other than the eight related
-sound files. One file passed it (368 bytes) and listed no clips, so no unrelated
-file was read as audio. 24 files began with four conforming packets and one with
-eight (the one that passed). The clip rule was also applied at every aligned
-offset of a random sample of 3.0 GiB from 2,065 of those files (25.5 million
-offsets): no clip was found. 617 offsets had at least eight conforming packets
-and were refused only by the ending rules. This covers one PC's games and a
-small sample of their bytes.
+sound files. The first version of the head check examined eight packets only.
+With that version, 24 files began with four conforming packets and one with
+eight; the one unrelated 368-byte file passed the check and listed no clips.
+The current head check accepts a subset of what the first version accepted, so
+only the files that had passed were checked again: the 368-byte file no longer
+passes, and the seven related files that passed still do. The clip rule was also
+applied at every aligned offset of a random sample of 3.0 GiB from 2,065 of
+those files (25.5 million offsets): no clip was found. 617 offsets had at least
+eight conforming packets and were refused only by the ending rules. This covers
+one PC's games and a small sample of their bytes.
 
 Not verified: speech recognition on clips split by this rule (the issue's
 earlier result, speech in 115 of 127 sampled packet runs, predates the split);
