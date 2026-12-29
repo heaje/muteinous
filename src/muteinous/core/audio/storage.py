@@ -16,6 +16,10 @@ class Reader(Protocol):
         """Single-pass bounded PCM stream."""
         ...
 
+    def read_frames(self, start: int, count: int) -> bytes:
+        """Read a bounded frame range without disturbing the blocks stream."""
+        ...
+
 
 class Storage(Protocol):
     def supports(self, info: PCMFormat) -> bool: ...

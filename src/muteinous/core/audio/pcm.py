@@ -2,7 +2,7 @@
 
 import math
 import struct
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from itertools import chain
 from typing import Literal
@@ -214,11 +214,215 @@ def censor_spans(
     curve: Curve = "cosine",
 ) -> Iterator[bytes]:
     """Apply pre-padded spans without expanding their boundaries."""
+    _check_fade(fade, curve)
+    yield from _censor_regions(info, blocks, _span_regions(info, spans), fade, curve)
+
+
+def beep_spans(
+    info: PCMFormat,
+    blocks: Iterable[bytes],
+    spans: Iterable[CensorSpan],
+    *,
+    frequency: float,
+    level: float,
+    fade: float = 0,
+    curve: Curve = "cosine",
+) -> Iterator[bytes]:
+    """Replace padded spans with a sine tone phased from each region's first frame."""
+    _check_fade(fade, curve)
+    if not math.isfinite(frequency) or not 0 < frequency < info.rate / 2:
+        raise ValueError("beep frequency must be below Nyquist")
+    if not math.isfinite(level) or not 0 < level <= 1:
+        raise ValueError("invalid beep level")
+    regions = _span_regions(info, spans)
+
+    yield from _beep_regions(info, blocks, regions, fade, curve, frequency, level)
+
+
+def reverse_spans(
+    info: PCMFormat,
+    blocks: Iterable[bytes],
+    spans: Iterable[CensorSpan],
+    *,
+    read_frames: Callable[[int, int], bytes],
+    fade: float = 0,
+    curve: Curve = "cosine",
+) -> Iterator[bytes]:
+    """Reverse each merged padded span, preserving complete channel frames."""
+    _check_fade(fade, curve)
+    regions = _span_regions(info, spans)
+    yield from _replacement_regions(
+        info,
+        blocks,
+        regions,
+        fade,
+        curve,
+        lambda region, a, b: _reverse_slice(
+            info,
+            read_frames,
+            region.start + region.end - b,
+            b - a,
+        ),
+    )
+
+
+def _check_fade(fade: float, curve: Curve) -> None:
     if not math.isfinite(fade) or fade < 0:
         raise ValueError("invalid fade duration")
     if curve not in ("linear", "cosine", "equal_power"):
         raise ValueError("unknown fade curve")
-    yield from _censor_regions(info, blocks, _span_regions(info, spans), fade, curve)
+
+
+def _full_scale(representation: Representation) -> int:
+    return {"u8": 127, "s16": 32767, "s24": 8388607, "s32": 2147483647}.get(
+        representation, 1
+    )
+
+
+def _decode_sample(representation: Representation, sample: bytes) -> int | float:
+    if representation.startswith("f"):
+        return float(
+            struct.unpack("<f" if representation == "f32" else "<d", sample)[0]
+        )
+    unsigned = representation == "u8"
+    return int.from_bytes(sample, "little", signed=not unsigned) - (
+        128 if unsigned else 0
+    )
+
+
+def _encode_sample(representation: Representation, value: int | float) -> bytes:
+    width = int(representation[1:]) // 8
+    if representation.startswith("f"):
+        return struct.pack("<f" if representation == "f32" else "<d", value)
+    unsigned = representation == "u8"
+    low, high = (
+        (-128, 127)
+        if unsigned
+        else (-(1 << (width * 8 - 1)), (1 << (width * 8 - 1)) - 1)
+    )
+    rounded = max(low, min(high, round(value)))
+    return (rounded + (128 if unsigned else 0)).to_bytes(
+        width, "little", signed=not unsigned
+    )
+
+
+def _mix(
+    info: PCMFormat,
+    original: bytes,
+    replacement: bytes,
+    first: int,
+    region: _Region,
+    fade_frames: int,
+    curve: Curve,
+) -> bytearray:
+    down = min(fade_frames, region.word_start - region.start)
+    up = min(fade_frames, region.end - region.word_end)
+    length = region.end - region.start
+    count = len(original) // info.frame_bytes
+    output = bytearray(replacement)
+    for frame in chain(
+        range(first, min(first + count, down)),
+        range(max(first, length - up), first + count),
+    ):
+        fraction = (
+            (down - frame) / down if frame < down else (frame - (length - up) + 1) / up
+        )
+        g, h = _gain(fraction, curve), _gain(1 - fraction, curve)
+        local = (frame - first) * info.frame_bytes
+        for channel in range(info.channels):
+            sample = local + channel * info.width
+            if h == 0:
+                output[sample : sample + info.width] = original[
+                    sample : sample + info.width
+                ]
+            else:
+                old = _decode_sample(
+                    info.representation, original[sample : sample + info.width]
+                )
+                new = _decode_sample(
+                    info.representation, bytes(output[sample : sample + info.width])
+                )
+                if info.representation.startswith("f") and not (
+                    math.isfinite(old) and math.isfinite(new)
+                ):
+                    raise ValueError("non-finite sample in fade")
+                output[sample : sample + info.width] = _encode_sample(
+                    info.representation, old * g + new * h
+                )
+    return output
+
+
+def _beep_regions(
+    info: PCMFormat,
+    blocks: Iterable[bytes],
+    regions: list[_Region],
+    fade: float,
+    curve: Curve,
+    frequency: float,
+    level: float,
+) -> Iterator[bytes]:
+    def tone(region: _Region, a: int, b: int) -> bytes:
+        scale = _full_scale(info.representation)
+        output = bytearray()
+        for frame in range(a - region.start, b - region.start):
+            sample = _encode_sample(
+                info.representation,
+                level * math.sin(2 * math.pi * frequency * frame / info.rate) * scale,
+            )
+            output.extend(sample * info.channels)
+        return bytes(output)
+
+    yield from _replacement_regions(info, blocks, regions, fade, curve, tone)
+
+
+def _reverse_slice(
+    info: PCMFormat,
+    read_frames: Callable[[int, int], bytes],
+    start: int,
+    count: int,
+) -> bytes:
+    original = read_frames(start, count)
+    expected = count * info.frame_bytes
+    if len(original) != expected:
+        raise ValueError("frame reader returned an invalid byte count")
+    output = bytearray(len(original))
+    for lane in range(info.frame_bytes):
+        output[lane :: info.frame_bytes] = original[lane :: info.frame_bytes][::-1]
+    return bytes(output)
+
+
+def _replacement_regions(
+    info: PCMFormat,
+    blocks: Iterable[bytes],
+    regions: list[_Region],
+    fade: float,
+    curve: Curve,
+    replacement: Callable[[_Region, int, int], bytes],
+) -> Iterator[bytes]:
+    fade_frames = math.floor(min(fade, info.frames / info.rate) * info.rate)
+    offset = index = 0
+    for block in checked_blocks(info, blocks):
+        end = offset + len(block) // info.frame_bytes
+        edited = bytearray(block)
+        while index < len(regions) and regions[index].start < end:
+            region = regions[index]
+            a, b = max(offset, region.start), min(end, region.end)
+            lo, hi = (a - offset) * info.frame_bytes, (b - offset) * info.frame_bytes
+            edited[lo:hi] = _mix(
+                info,
+                block[lo:hi],
+                replacement(region, a, b),
+                a - region.start,
+                region,
+                fade_frames,
+                curve,
+            )
+            if region.end <= end:
+                index += 1
+            else:
+                break
+        yield bytes(edited)
+        offset = end
 
 
 def _censor_regions(

@@ -11,13 +11,14 @@ from collections import defaultdict
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass
-from typing import Protocol, cast
+from typing import Protocol
 
-from muteinous.core.audio.pcm import Curve, PCMFormat, censor_spans, checked_blocks
+from muteinous.core.audio.pcm import PCMFormat, checked_blocks
 from muteinous.core.filtering.audio_edits import (
     AudioPlan,
     AudioPlanStatus,
     plan_audio_edits,
+    render_audio_instruction,
 )
 from muteinous.core.filtering.effective import EffectiveConfiguration
 from muteinous.core.filtering.judgment import (
@@ -122,6 +123,8 @@ class OriginalAudio(Protocol):
     def fingerprints(self) -> Mapping[SourceAssetId, SourceFingerprint]: ...
 
     def blocks(self) -> Iterator[bytes]: ...
+
+    def read_frames(self, start: int, count: int) -> bytes: ...
 
 
 OpenOriginal = Callable[[SegmentKey], AbstractContextManager[OriginalAudio]]
@@ -379,12 +382,11 @@ class PreviewService:
                 instruction = preview.audio.instruction
                 yield PreviewAudio(
                     preview.pcm,
-                    censor_spans(
+                    render_audio_instruction(
                         preview.pcm,
                         blocks,
-                        instruction.cuts,
-                        fade=instruction.fade,
-                        curve=cast(Curve, instruction.curve),
+                        instruction,
+                        read_frames=original.read_frames,
                     ),
                 )
             else:

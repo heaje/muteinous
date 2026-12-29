@@ -25,6 +25,13 @@ class FakeReader:
                 self._events.append(f"read:{index}")
             yield self._data[offset : offset + block_size]
 
+    def read_frames(self, start: int, count: int) -> bytes:
+        if start < 0 or count < 0 or start + count > self.info.frames:
+            raise ValueError("PCM frame range is out of bounds")
+        first = start * self.info.frame_bytes
+        last = (start + count) * self.info.frame_bytes
+        return self._data[first:last]
+
 
 class FakeStorage:
     def __init__(self, supported: bool = True, events: list[str] | None = None) -> None:
