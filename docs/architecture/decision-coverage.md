@@ -248,6 +248,8 @@ Navigate to the detailed coverage row; canonical decision text and amendments re
 
 ## [CRAF SEAD reading (#270)](decision-coverage-evidence.md#craf-sead-reading-270)
 
+## [FBQ archive reading (#260)](decision-coverage-evidence.md#fbq-archive-reading-260)
+
 ## Updating this tracker
 
 The [deferred verification register](../../.agents/current-state.md#deferred-verification) is the cross-task home for outstanding checks transferred from closed implementation issues; issue closure does not change verification status. Experimental branch-only evidence is not main-branch implementation.
