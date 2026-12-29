@@ -16,7 +16,9 @@ from muteinous.plugins.video_games.formats.errors import (
 
 TAG = 0x9E2A83C1
 MAX_BLOCK = 1024 * 1024
-MAX_TABLE = 1_000_000
+MAX_TABLE = 500_000
+MAX_NAME_CHARS = 16 * 1024 * 1024
+MAX_BLOCK_ENTRIES = 65_536
 MAX_CHUNKS = 65536
 _ALLOWED_FLAGS = 0x3F
 
@@ -231,6 +233,7 @@ def read_package(
     chunks = []
     logical_end: int | None = None
     stored_end = data_start
+    total_block_entries = 0
     for logical, output_size, stored, stored_size in raw_chunks:
         check()
         if output_size <= 0 or (logical_end is not None and logical != logical_end):
@@ -250,6 +253,11 @@ def read_package(
         if uncompressed_total != output_size:
             raise MalformedFormat("Unreal compressed chunk size mismatch")
         count = (output_size + block_size - 1) // block_size
+        total_block_entries += count
+        if total_block_entries > MAX_BLOCK_ENTRIES:
+            raise UnsupportedFormat(
+                "Unreal package block table exceeds supported limit"
+            )
         blocks = tuple(struct.unpack("<II", _exact(stream, 8)) for _ in range(count))
         compressed_sum = sum(pair[0] for pair in blocks)
         if compressed_sum != compressed_total:
@@ -291,9 +299,14 @@ def read_package(
         raise MalformedFormat("Unreal package table offset exceeds logical size")
     names_cursor = _Cursor(temporary, stream, name_offset)
     names = []
+    total_name_chars = 0
     for _ in range(name_count):
         check()
-        names.append(names_cursor.string())
+        name = names_cursor.string()
+        total_name_chars += len(name)
+        if total_name_chars > MAX_NAME_CHARS:
+            raise UnsupportedFormat("Unreal package name table exceeds supported limit")
+        names.append(name)
         names_cursor.take(8)
     imports_cursor = _Cursor(temporary, stream, import_offset)
     imports = []

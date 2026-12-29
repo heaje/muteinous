@@ -29,8 +29,10 @@ Each sound is limited by `max_sound_bytes`; accepted sounds in one package
 count toward `max_archive_audio_bytes`. The defaults and configurable maxima
 are in [size and time limits](scanning.md#size-and-time-limits). Compressed
 package blocks are at most 1 MiB uncompressed. Name, import, and export tables
-are each limited to 1,000,000 entries; package chunk count is limited to
-65,536. These structural limits are fixed in the reader.
+are each limited to 500,000 entries; decoded name-table text is limited to
+16 * 1024 * 1024 characters total; and compressed block-table entries are
+limited to 65,536 across the package. Package chunk count is limited to 65,536.
+These structural limits are fixed in the reader.
 
 Implementation choices made by the implementing AI agent, not decisions made
 by the maintainer: using an in-project LZO decoder instead of a library;

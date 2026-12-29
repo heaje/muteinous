@@ -6,7 +6,10 @@ from muteinous.plugins.video_games.formats.audio.upk import UPKSound, upk_format
 from muteinous.plugins.video_games.formats.containers import upk as upk_container
 from muteinous.plugins.video_games.formats.containers.compression import decode_block
 from muteinous.plugins.video_games.formats.containers.upk import read_package
-from muteinous.plugins.video_games.formats.errors import MalformedFormat
+from muteinous.plugins.video_games.formats.errors import (
+    MalformedFormat,
+    UnsupportedFormat,
+)
 from tests.support.upk import build_upk, synthetic_ogg
 
 
@@ -64,6 +67,24 @@ def test_listing_does_not_decode_audio_only_blocks(
     listing = sound_format.sounds(io.BytesIO(data), len(data))
     assert listing.sounds
     assert len(decoded) < total_blocks
+
+
+def test_name_character_budget_is_enforced_while_reading(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(upk_container, "MAX_NAME_CHARS", 8)
+    data = build_upk()
+    with pytest.raises(UnsupportedFormat, match="name table"):
+        read_package(io.BytesIO(data), len(data))
+
+
+def test_package_block_entry_budget_is_enforced_before_block_table(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(upk_container, "MAX_BLOCK_ENTRIES", 2)
+    data = build_upk(compression="zlib", block_size=256)
+    with pytest.raises(UnsupportedFormat, match="block table"):
+        read_package(io.BytesIO(data), len(data))
 
 
 def test_empty_package_has_no_sound() -> None:
