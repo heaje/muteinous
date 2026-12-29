@@ -139,12 +139,12 @@ Adoption is provisional and is **not qualification**.
   27 such labels. This evidence does not show that the model improves on
   censoring every match; the judge's role is open in
   [#109](https://github.com/heaje/muteinous/issues/109).
-- Memory use with speech recognition and alignment loaded is **unmeasured**
-  ([#110](https://github.com/heaje/muteinous/issues/110)). The research named
+- Memory use with speech recognition and alignment loaded was **unmeasured**
+  when this decision was made; on 2026-12-29 (#110) it was measured in a Windows
+  sizing simulation (see the [measurement and recommendation](context-judge-memory.md)).
+  Memory pressure on a physical 8 GB PC is still unmeasured. The research named
   Aion 2.3B as a lighter alternative (peak working set 2.43 GiB); it is not
   adopted.
-- Dated note (2026-12-29, #110): combined speech and judge memory was measured in
-  a Windows sizing simulation; see the [measurement and recommendation](context-judge-memory.md).
 - No Linux or macOS measurement exists. The synthetic corpus is author-drafted
   and its label review agreement was below 80%.
 
@@ -180,7 +180,7 @@ Timing and memory were taken while other processes were using the machine, so th
 | Peak working set after load | 3.74 GiB | 3.74 GiB |
 | Peak working set of the whole run | 3.87 GiB | 4.18 GiB |
 
-Limits: one PC and Windows only; the real model was not run on Linux or macOS (CI uses controlled inference); loading from a cold disk and on a machine with less memory was not measured; memory together with speech recognition and alignment is unmeasured (#110); the corpus is synthetic and author-drafted, so matching the research figures shows the adapter reproduces the research configuration, not that its decisions are good enough; speaker and neighbouring dialogue were not exercised. Dated note (2026-12-29, #110): a combined Windows sizing simulation is recorded in the [measurement and recommendation](context-judge-memory.md).
+Limits: one PC and Windows only; the real model was not run on Linux or macOS (CI uses controlled inference); loading from a cold disk and on a machine with less memory was not measured; this run did not measure memory together with speech recognition and alignment (#110); the corpus is synthetic and author-drafted, so matching the research figures shows the adapter reproduces the research configuration, not that its decisions are good enough; speaker and neighbouring dialogue were not exercised. Dated note (2026-12-29, #110): the later Windows sizing simulation is recorded in the [measurement and recommendation](context-judge-memory.md); a physical 8 GB PC remains unmeasured.
 
 ## Changing or adding a model
 
