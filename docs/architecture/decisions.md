@@ -1029,6 +1029,7 @@ Related records: [11-26 four-vCPU Windows CI baseline](decisions-governance.md#a
 
 Later amendment: [2026-12-26 native Windows and containerised Linux builds, and optional oozextract (#277, #276)](decisions-amendments-december.md#amendment-2026-12-26-native-windows-and-containerised-linux-builds-and-the-optional-oozextract-package-277-276).
 Later amendment: [2026-12-28 binding checks run only when the binding changes (#340)](decisions-amendments-december.md#amendment-2026-12-28-binding-checks-run-only-when-the-binding-changes-340).
+Later amendment: [2026-12-29 binding checks cover every build and test input (#353)](decisions-amendments-december.md#amendment-2026-12-29-binding-checks-cover-every-build-and-test-input-353).
 
 ## [D166 — Version and publish intentionally through Git tags and draft GitHub Releases](decisions-governance.md#d166--version-and-publish-intentionally-through-git-tags-and-draft-github-releases)
 
@@ -1307,3 +1308,5 @@ Later amendment: [2026-12-27 long clips are analyzed in pieces (#286)](decisions
 #### [Amendment 2026-12-28: custom words and phrases match their possessives (#356)](decisions-amendments-december.md#amendment-2026-12-28-custom-words-and-phrases-match-their-possessives-356)
 
 #### [Amendment 2026-12-29: a beep that cannot be rendered is reported, not substituted (#354)](decisions-amendments-december.md#amendment-2026-12-29-a-beep-that-cannot-be-rendered-is-reported-not-substituted-354)
+
+#### [Amendment 2026-12-29: binding checks cover every build and test input (#353)](decisions-amendments-december.md#amendment-2026-12-29-binding-checks-cover-every-build-and-test-input-353)
