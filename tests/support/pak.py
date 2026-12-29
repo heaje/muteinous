@@ -6,6 +6,7 @@ import gzip
 import hashlib
 import struct
 import zlib
+from collections.abc import Callable
 from dataclasses import dataclass
 
 
@@ -16,6 +17,7 @@ class PakFixtureEntry:
     method: str = ""
     block_size: int = 0
     encrypted: bool = False
+    compressor: Callable[[bytes], bytes] | None = None
 
 
 def _string(value: str) -> bytes:
@@ -66,6 +68,8 @@ def build_pak(
             import compression.zstd
 
             stored_parts = tuple(compression.zstd.compress(part) for part in pieces)
+        elif item.method == "Oodle" and item.compressor is not None:
+            stored_parts = tuple(item.compressor(part) for part in pieces)
         else:
             stored_parts = pieces
         selector = (
@@ -181,6 +185,7 @@ def build_v11_pak(
     block_size: int = 0,
     version: int = 11,
     compact_block_size: int | None = None,
+    compressor: Callable[[bytes], bytes] | None = None,
 ) -> bytes:
     """Build a compact-entry/full-directory V10/V11 archive with one file."""
     data = bytearray()
@@ -207,6 +212,8 @@ def build_v11_pak(
         import compression.zstd
 
         stored_parts = tuple(compression.zstd.compress(part) for part in pieces)
+    elif method == "Oodle" and compressor is not None:
+        stored_parts = tuple(compressor(part) for part in pieces)
     else:
         stored_parts = pieces
     stored = b"".join(stored_parts)

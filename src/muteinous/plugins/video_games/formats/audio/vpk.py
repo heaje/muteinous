@@ -143,15 +143,15 @@ def _volume_name(filename: str, index: int) -> str:
     return f"{stem}_{index:0{VOLUME_NUMBER_WIDTH}d}.vpk"
 
 
-def _volume_owner(filename: str) -> str | None:
+def _volume_owner(filename: str) -> tuple[str, ...]:
     path = PurePosixPath(filename)
     stem = path.name
     if stem.casefold().endswith(".vpk"):
         marker = stem[:-4].rfind("_")
         suffix_text = stem[marker + 1 : -4] if marker >= 0 else ""
         if len(suffix_text) >= VOLUME_NUMBER_WIDTH and suffix_text.isdecimal():
-            return f"{stem[:marker]}{DIRECTORY_FILE_SUFFIX}"
-    return None
+            return (f"{stem[:marker]}{DIRECTORY_FILE_SUFFIX}",)
+    return ()
 
 
 def _entry_extents(

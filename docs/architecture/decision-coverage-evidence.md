@@ -78,3 +78,34 @@ Not verified: no real pak audio was decoded, no full scan was run on a real
 installation, and real-file coverage of versions and codecs is not established.
 Linux or macOS behaviour on real files and any user-interface use are also not
 verified.
+
+## Unreal IoStore reading (#343)
+
+Issue #343 adds a bounded, read-only Unreal IoStore reader for `.utoc` indexes
+(versions 2–8) and matching `.ucas` data partitions. Chunks with directory paths
+feed existing audio readers; pathless chunks are ignored. Identity is
+`iostore:<archive>::<path without mount point>`, with `::<key>` appended for
+bank sounds. Chunk SHA-1 or BLAKE3 (first 20 bytes) is checked against
+decompressed data whenever a chunk is read or copied. See the [IoStore
+container reader](../../src/muteinous/plugins/video_games/formats/containers/iostore.py),
+[audio adapter](../../src/muteinous/plugins/video_games/formats/audio/iostore.py),
+[shared block decoder](../../src/muteinous/plugins/video_games/formats/containers/compression.py),
+[reading guide](../unreal-iostore-reading.md), [unit tests](../../tests/unit/plugins/video_games/formats/test_iostore.py),
+and [scan integration tests](../../tests/integration/plugins/video_games/scanning/test_iostore.py).
+
+Containers without file-name indexes (including the engine's global container),
+encrypted containers and newer versions are unsupported. Signature blocks are
+skipped, not verified; chunks spanning partitions are unsupported and overlapping
+chunks are rejected. Cooked assets are not opened. Pak and IoStore Oodle entries
+use optional source-built `muteinous-oozextract`, not a project dependency or a
+proprietary Oodle library. With no package installed, Oodle is unsupported.
+Pak entry hashes cover stored bytes and therefore do not detect incorrect
+decoder output from intact compressed data; IoStore hashes cover decompressed
+data and do detect it.
+
+Committed tests use synthetic containers and hand-written Oodle streams; no
+game data is in the tests. The end-to-end adapter test with the real decoder
+runs on Windows only. No user-facing feature uses these readers. A local
+read-only check was run; its results are not recorded here. The committed
+evidence does not establish real container behavior, broad version and codec
+coverage, or non-Windows real-decoder integration.

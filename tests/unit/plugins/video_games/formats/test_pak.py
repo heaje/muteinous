@@ -9,11 +9,11 @@ from dataclasses import replace
 import pytest
 
 from muteinous.plugins.video_games.formats.containers import pak as pak_module
+from muteinous.plugins.video_games.formats.containers.compression import decode_block
 from muteinous.plugins.video_games.formats.containers.pak import (
     PakFooter,
     _block_ranges,
     _compact_entry,
-    _decode,
     copy_entry,
     read_directory,
     read_head,
@@ -128,15 +128,17 @@ def test_unsupported_index_variants_are_refused(packed: bytes) -> None:
 
 
 def test_oodle_and_encrypted_entries_are_unsupported() -> None:
-    for entry in (
-        PakFixtureEntry("a", b"payload", "Oodle"),
-        PakFixtureEntry("a", b"payload", encrypted=True),
-    ):
-        packed = build_pak((entry,), version=8)
-        stream = io.BytesIO(packed)
-        directory = read_directory(stream, len(packed))
-        with pytest.raises(UnsupportedFormat):
-            copy_entry(stream, directory, directory.entries[0], io.BytesIO().write)
+    packed = build_pak((PakFixtureEntry("a", b"payload", "Oodle"),), version=8)
+    stream = io.BytesIO(packed)
+    directory = read_directory(stream, len(packed))
+    with pytest.raises(UnsupportedFormat, match="muteinous-oozextract"):
+        copy_entry(stream, directory, directory.entries[0], io.BytesIO().write)
+
+    packed = build_pak((PakFixtureEntry("a", b"payload", encrypted=True),), version=8)
+    stream = io.BytesIO(packed)
+    directory = read_directory(stream, len(packed))
+    with pytest.raises(UnsupportedFormat):
+        copy_entry(stream, directory, directory.entries[0], io.BytesIO().write)
 
 
 def test_duplicate_and_unsafe_paths_are_reported_as_entry_problems() -> None:
@@ -302,14 +304,61 @@ def test_read_head_only_decodes_requested_zlib_prefix_but_copy_is_strict() -> No
     entry = directory.entries[0]
 
     assert read_head(stream, directory, entry, 3) == b"AUD"
-    with pytest.raises(MalformedFormat, match="compressed pak block"):
+    with pytest.raises(MalformedFormat, match="compressed block"):
         copy_entry(stream, directory, entry, io.BytesIO().write)
+
+
+def test_oodle_prefix_read_uses_optional_decoder(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import sys
+    from types import ModuleType
+
+    payload = b"complete Oodle block"
+    calls: list[int] = []
+    module = ModuleType("muteinous_oozextract")
+
+    def decompress(_data: bytes, expected: int) -> bytes:
+        calls.append(expected)
+        return payload
+
+    module.decompress = decompress  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, module.__name__, module)
+    packed = build_pak(
+        (PakFixtureEntry("voice.raw", payload, method="Oodle"),), version=8
+    )
+    stream = io.BytesIO(packed)
+    directory = read_directory(stream, len(packed))
+
+    assert read_head(stream, directory, directory.entries[0], 3) == payload[:3]
+    assert calls == [len(payload)]
+
+
+def test_oodle_stored_hash_is_checked_after_decode(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import sys
+    from types import ModuleType
+
+    payload = b"decoded Oodle block"
+    module = ModuleType("muteinous_oozextract")
+    module.decompress = lambda _data, expected: payload[:expected]  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, module.__name__, module)
+    packed = bytearray(
+        build_pak((PakFixtureEntry("voice.raw", payload, method="Oodle"),), version=8)
+    )
+    packed[packed.find(payload)] ^= 1
+    stream = io.BytesIO(packed)
+    directory = read_directory(stream, len(packed))
+
+    with pytest.raises(MalformedFormat, match="SHA-1"):
+        copy_entry(stream, directory, directory.entries[0], io.BytesIO().write)
 
 
 @pytest.mark.parametrize("method", ("Zlib", "Gzip", "Zstd", "LZ4"))
 def test_corrupt_compressed_payload_is_malformed_for_every_codec(method: str) -> None:
-    with pytest.raises(MalformedFormat, match="compressed pak block"):
-        _decode(method, b"not a valid compressed block", 32)
+    with pytest.raises(MalformedFormat, match="compressed block"):
+        decode_block(method, b"not a valid compressed block", 32)
 
 
 def test_v11_full_path_is_checked_before_problem_key_truncation() -> None:

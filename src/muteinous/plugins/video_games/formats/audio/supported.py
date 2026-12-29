@@ -18,6 +18,7 @@ from muteinous.plugins.video_games.formats.audio.fsb import (
     fmod_format,
     fsb_format,
 )
+from muteinous.plugins.video_games.formats.audio.iostore import iostore_format
 from muteinous.plugins.video_games.formats.audio.isb import isb_format
 from muteinous.plugins.video_games.formats.audio.mp3 import MP3_FORMAT
 from muteinous.plugins.video_games.formats.audio.ogg import OGG_FORMAT
@@ -59,6 +60,7 @@ def audio_formats(
         zipped,
         vpk_format((*inner, zipped), limits),
         pak_format((*inner, zipped), limits),
+        iostore_format((*inner, zipped), limits),
     )
 
 

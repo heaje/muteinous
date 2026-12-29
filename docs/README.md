@@ -20,7 +20,7 @@ The [decision coverage index](architecture/decision-coverage.md) records impleme
 
 | Area | Guide |
 | --- | --- |
-| Discovery and native scanning | [Scanning](scanning.md), [AST](ast-scanning.md), [WAV](wav-scanning.md), [Ogg and WAVC](ogg-wavc-scanning.md), [Wwise WEM](wwise-reading.md), [MP3 and compressed WAV](mp3-adpcm-reading.md), [ZIP archives](zip-reading.md), [VPK archives](vpk-reading.md), [Unreal pak archives](unreal-pak-reading.md), [FMOD, FSB, ISACT and SEAD](fmod-isact-sead-reading.md), [Unity audio](unity-reading.md), [video-game plugin](../src/muteinous/plugins/video_games/README.md) |
+| Discovery and native scanning | [Scanning](scanning.md), [AST](ast-scanning.md), [WAV](wav-scanning.md), [Ogg and WAVC](ogg-wavc-scanning.md), [Wwise WEM](wwise-reading.md), [MP3 and compressed WAV](mp3-adpcm-reading.md), [ZIP archives](zip-reading.md), [VPK archives](vpk-reading.md), [Unreal pak archives](unreal-pak-reading.md), [Unreal IoStore containers](unreal-iostore-reading.md), [FMOD, FSB, ISACT and SEAD](fmod-isact-sead-reading.md), [Unity audio](unity-reading.md), [video-game plugin](../src/muteinous/plugins/video_games/README.md) |
 | Source identity, validity and persistence | [Source validity](source-validity.md), [storage foundation](storage-foundation.md), [audio storage](audio-storage.md) |
 | Speech and job execution | [Speech recognition](speech-recognition.md), [job infrastructure](../src/muteinous/infrastructure/jobs/README.md) |
 | Developer diagnostics | [Diagnostic command](diagnostic-command.md) |
