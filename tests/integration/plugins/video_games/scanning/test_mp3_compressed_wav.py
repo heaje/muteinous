@@ -133,6 +133,7 @@ def test_candidate_tail_signature_wins_over_suffix(tmp_path: Path) -> None:
         matches_head=lambda _head: False,
         tail_size=5,
         matches_tail=lambda tail: tail == b"TAIL!",
+        confirms_head=None,
         volume_owner=None,
     )
     context = cast(
@@ -163,6 +164,7 @@ def test_candidate_tail_read_failure_preserves_suffix_claim(
         matches_head=lambda _head: False,
         tail_size=5,
         matches_tail=lambda tail: tail == b"TAIL!",
+        confirms_head=None,
         volume_owner=None,
     )
     real_open = fingerprints.open_stable_source

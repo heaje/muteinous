@@ -26,6 +26,7 @@ from muteinous.plugins.video_games.formats.audio.iostore import iostore_format
 from muteinous.plugins.video_games.formats.audio.isb import isb_format
 from muteinous.plugins.video_games.formats.audio.mp3 import MP3_FORMAT
 from muteinous.plugins.video_games.formats.audio.ogg import OGG_FORMAT
+from muteinous.plugins.video_games.formats.audio.opus_packets import OPUS_PACKETS_FORMAT
 from muteinous.plugins.video_games.formats.audio.p3a import p3a_format
 from muteinous.plugins.video_games.formats.audio.pak import pak_format
 from muteinous.plugins.video_games.formats.audio.sead import sead_format
@@ -72,6 +73,7 @@ def audio_formats(
         pak_format((*inner, zipped), limits),
         iostore_format((*inner, zipped), limits),
         craf_format(sead, limits),
+        OPUS_PACKETS_FORMAT,
     )
 
 
