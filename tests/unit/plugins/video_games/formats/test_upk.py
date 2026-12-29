@@ -8,6 +8,7 @@ from muteinous.plugins.video_games.formats.containers.compression import decode_
 from muteinous.plugins.video_games.formats.containers.upk import read_package
 from muteinous.plugins.video_games.formats.errors import (
     MalformedFormat,
+    ReadCancelled,
     UnsupportedFormat,
 )
 from tests.support.upk import build_upk, synthetic_ogg
@@ -45,6 +46,23 @@ def test_sound_can_be_read_from_a_fresh_source_after_listing() -> None:
     assert sound_format.open_sound is not None
     with sound_format.open_sound(io.BytesIO(data), sound) as reader:
         assert tuple(reader.blocks())
+
+
+def test_package_listing_and_sound_read_can_be_cancelled() -> None:
+    data = build_upk()
+    sound_format = upk_format()
+    assert sound_format.sounds is not None
+    with pytest.raises(ReadCancelled):
+        sound_format.sounds(io.BytesIO(data), len(data), cancelled=lambda: True)
+
+    listing = sound_format.sounds(io.BytesIO(data), len(data))
+    assert listing.sounds
+    assert sound_format.open_sound is not None
+    with pytest.raises(ReadCancelled):
+        with sound_format.open_sound(
+            io.BytesIO(data), listing.sounds[0], cancelled=lambda: True
+        ):
+            pass
 
 
 def test_listing_does_not_decode_audio_only_blocks(
