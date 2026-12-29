@@ -8,6 +8,8 @@ This slice implements the durable user settings and effective configuration foun
 
 This is not a catalog or word-data release, matcher, application reevaluation/outdated-marking service, edit planner, style implementation beyond silence/asterisks, named-preset feature, Apply flow, or UI. The #248 core edit-outcome basis is documented in the [reevaluation guide](filtering-reevaluation.md); it has no application caller.
 
+The developer diagnostic command loads global settings for matching, not per-content settings, because each run uses a provisional identity.
+
 ## Module map
 
 - [`catalog.py`](../src/muteinous/core/filtering/catalog.py): stable catalog interface; no catalog is admitted.

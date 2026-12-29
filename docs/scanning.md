@@ -44,10 +44,7 @@ store reads and writes them as `limit-settings.json`, and
 the scan and speech jobs. The caller also passes the same loaded limits to the
 speech job with `limits=`; the speech clip maximum is not carried by
 `audio_formats`.
-**Nothing loads the file yet**, because the application does not load settings at
-startup ([#122](https://github.com/heaje/muteinous/issues/122)), so editing the
-file has no effect today. There is no settings screen, and developer scripts do
-not read the file. Values are whole numbers (bytes for sizes, seconds for time);
+The [developer diagnostic command](diagnostic-command.md) loads the file for its scan and speech jobs. There is still no settings screen, and no other command reads the file. Values are whole numbers (bytes for sizes, seconds for time);
 only values that differ from the default are stored. The file format is
 `{"schema_version": 1, "limits": {"max_bank_bytes": 3221225472}}`.
 An invalid file, unknown key, out-of-range value, or unknown version is refused

@@ -1,0 +1,324 @@
+"""Run a non-persistent installation scan and speech diagnostic."""
+
+from __future__ import annotations
+
+import argparse
+import sys
+import time
+from collections.abc import Sequence
+from pathlib import Path
+from typing import TypeAlias
+
+from muteinous.core.audio.limits import AudioLimits
+from muteinous.core.filtering.effective import resolve
+from muteinous.core.filtering.language import assess_language
+from muteinous.core.filtering.matching import Matcher, speech_occurrences, speech_text
+from muteinous.core.filtering.word_catalog import load_word_catalog
+from muteinous.core.scan import ScanResult
+from muteinous.core.speech.results import SpeechScanResult, speech_coverage
+from muteinous.infrastructure.inference.models import ModelStore, ModelStoreError
+from muteinous.infrastructure.inference.pipeline import (
+    build_speech_pipeline,
+    plan_speech_analysis,
+)
+from muteinous.infrastructure.jobs.queue import JobPlan, JobQueue, JobSnapshot, JobState
+from muteinous.infrastructure.persistence.censorship_settings import (
+    CensorshipSettingsError,
+    UserConfiguration,
+    load_configuration,
+)
+from muteinous.infrastructure.persistence.limit_settings import (
+    LimitSettingsError,
+    load_limits,
+)
+from muteinous.infrastructure.persistence.performance_settings import (
+    PerformanceSettings,
+    PerformanceSettingsError,
+    load_or_detect,
+    resolve_workers,
+)
+from muteinous.infrastructure.platform.app_root import default_app_root
+from muteinous.infrastructure.platform.hardware import detect_hardware
+from muteinous.infrastructure.storage._filesystem import StorageError
+from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespace
+from muteinous.infrastructure.tools import ToolUnavailable
+from muteinous.infrastructure.tools.vgmstream import managed_decoder
+from muteinous.infrastructure.tools.vgmstream_store import VgmstreamStore
+from muteinous.plugins.video_games.formats.audio.supported import audio_formats
+from muteinous.plugins.video_games.scanning.job import (
+    SCAN_BACKEND,
+    submit_scan,
+    validate_scan_plan,
+)
+from muteinous.plugins.video_games.scanning.speech import (
+    SPEECH_BACKEND,
+    submit_speech_analysis,
+    validate_speech_plan,
+)
+
+Settings: TypeAlias = tuple[
+    AudioLimits, UserConfiguration, PerformanceSettings, Matcher
+]
+
+
+def _wait(queue: JobQueue, job_id: str) -> JobSnapshot:
+    printed_stage: str | None = None
+    last_count_report = time.monotonic()
+    printed_counts: tuple[object, object] | None = None
+    while not queue.drain(0.2):
+        snapshot = queue.poll(job_id)
+        if snapshot is not None and snapshot.progress.stage:
+            stage = snapshot.progress.stage
+            if stage != printed_stage:
+                print(f"Progress: {stage}", file=sys.stderr)
+                printed_stage = stage
+            counts = (
+                snapshot.progress.stage_count,
+                snapshot.progress.overall_count,
+            )
+            stage_count, overall_count = counts
+            now = time.monotonic()
+            if (
+                counts != printed_counts
+                and stage_count is not None
+                and overall_count is not None
+                and now - last_count_report >= 3
+            ):
+                print(
+                    f"Progress counts: stage={stage_count.completed}; "
+                    f"overall={overall_count.completed}/{overall_count.total}",
+                    file=sys.stderr,
+                )
+                printed_counts = counts
+                last_count_report = now
+    snapshot = queue.snapshot(job_id)
+    if snapshot.progress.stage and snapshot.progress.stage != printed_stage:
+        print(f"Progress: {snapshot.progress.stage}", file=sys.stderr)
+    return snapshot
+
+
+def _settings(root: Path) -> Settings | None:
+    rejected: list[str] = []
+    limits = configuration = performance = matcher = None
+    try:
+        limits = load_limits(root)
+    except (LimitSettingsError, OSError, StorageError) as error:
+        rejected.append(f"{root / 'limit-settings.json'}: {error}")
+    try:
+        configuration = load_configuration(root)
+        catalog = load_word_catalog()
+        matcher = Matcher(
+            catalog, resolve(catalog.as_catalog(), configuration.global_settings)
+        )
+    except (CensorshipSettingsError, ValueError, OSError, StorageError) as error:
+        rejected.append(f"{root / 'censorship-settings.json'}: {error}")
+    try:
+        performance = load_or_detect(root)
+    except (PerformanceSettingsError, OSError, StorageError) as error:
+        rejected.append(f"{root / 'performance-settings.json'}: {error}")
+    if rejected:
+        for reason in rejected:
+            print(f"Refused settings file {reason}")
+        return None
+    assert limits is not None and configuration is not None
+    assert performance is not None and matcher is not None
+    return limits, configuration, performance, matcher
+
+
+def _print_assessment(
+    scan: ScanResult, speech: SpeechScanResult, matcher: Matcher
+) -> None:
+    language = assess_language(scan)
+    print("Speech coverage:")
+    for kind, count in speech_coverage(scan, speech).items():
+        print(f"  {kind}: {count}")
+    for segment_id, assessment in speech.assessments.items():
+        if assessment.kind.value in {"failed", "stale-source"}:
+            print(f"Assessment failure {segment_id}: {assessment.detail}")
+    print("Language coverage:")
+    for status, count in language.coverage.counts.items():
+        print(f"  {status.value}: {count}")
+    print(
+        "Only English filtering is supported; unknown-language sounds were attempted with unverified coverage."
+    )
+    total = 0
+    for scan_segment in scan.segments:
+        analysis = speech.analyses.get(scan_segment.id)
+        if analysis is None:
+            continue
+        verdict = language.outcome(scan_segment.id).verdict.value
+        text = speech_text(analysis)
+        for occurrence in speech_occurrences(matcher, analysis):
+            match = occurrence.match
+            timing = (
+                "no word timing"
+                if occurrence.start is None
+                else f"{occurrence.start:g}-{occurrence.end:g}s"
+            )
+            words = text[match.target_start : match.target_end]
+            categories = ", ".join(match.judge_categories) or "none"
+            decision = (
+                "needs context decision"
+                if match.contextual
+                else "no context decision needed"
+            )
+            print(
+                f"Match {scan_segment.id} {timing}: {occurrence.entry_id}; {words!r}; {categories}; {decision}; language={verdict}"
+            )
+            total += 1
+    print(f"Total word matches: {total}")
+    print("Only speech is matched; no native text reader exists.")
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Run diagnostics and return the documented command exit status."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="backslashreplace")
+    parser = argparse.ArgumentParser()
+    parser.add_argument("folder", type=Path)
+    parser.add_argument("--app-root", type=Path)
+    parser.add_argument("--models-root", type=Path)
+    parser.add_argument("--tools-root", type=Path)
+    args = parser.parse_args(argv)
+    folder = args.folder.expanduser().resolve()
+    if not folder.is_dir():
+        print(f"Not an existing directory: {folder}")
+        return 2
+    app_root = (args.app_root or default_app_root()).expanduser().resolve()
+    models_root = (args.models_root or app_root).expanduser().resolve()
+    tools_root = (args.tools_root or app_root).expanduser().resolve()
+    if any(
+        root == folder or folder in root.parents for root in (app_root, models_root)
+    ):
+        print("Refusing settings/model root inside the chosen folder.")
+        return 2
+    settings = _settings(app_root)
+    if settings is None:
+        return 2
+    limits, configuration, performance, matcher = settings
+    global_settings = configuration.global_settings
+    print(f"App root: {app_root}")
+    print(
+        f"Censorship: preset={global_settings.preset_id}; regions={', '.join(sorted(global_settings.regions))}; audio={global_settings.audio_enabled}; text={global_settings.text_enabled}; custom entries={len(global_settings.custom_entries)}"
+    )
+    print(
+        f"Performance: recommended workers={performance.recommended.workers}, threads={performance.recommended.threads_per_worker}; overrides workers={performance.worker_override}, threads={performance.threads_override}"
+    )
+    if performance.recommended.reason:
+        print(f"Performance recommendation: {performance.recommended.reason}")
+    print(f"Clip limit: {limits.max_speech_clip_seconds}")
+    if configuration.content:
+        print(
+            "Per-content censorship settings cannot apply because this run has no durable content identity."
+        )
+
+    decoder_store = VgmstreamStore(tools_root)
+    try:
+        decoder_store.resolve()
+    except ToolUnavailable as error:
+        print(f"Sounds needing the decoder will be reported as failures: {error}")
+    formats = audio_formats(managed_decoder(decoder_store.resolve), limits)
+
+    def check_original(_provider: str, _source_id: str, root: Path) -> str | None:
+        return None if root.is_dir() else "Chosen folder is unavailable"
+
+    def validate(plan: JobPlan) -> str | None:
+        if plan.backend == SCAN_BACKEND:
+            return validate_scan_plan(plan, check_original)
+        if plan.backend == SPEECH_BACKEND:
+            return validate_speech_plan(plan, check_original, lambda _plan: None)
+        return "Unsupported diagnostic job"
+
+    queue = JobQueue(validate)
+    try:
+        namespace = ProvisionalNamespace("video-games", "diagnostic")
+        scan_snapshot = _wait(
+            queue,
+            submit_scan(
+                queue,
+                namespace=namespace,
+                root=folder,
+                check_original=check_original,
+                formats=formats,
+            ),
+        )
+        if scan_snapshot.state is not JobState.COMPLETED or not isinstance(
+            scan_snapshot.result, ScanResult
+        ):
+            print(
+                f"Scan did not complete: {scan_snapshot.state.value}: {scan_snapshot.detail}"
+            )
+            return 1
+        scan = scan_snapshot.result
+        print(f"Sounds: {len(scan.segments)}; complete: {scan.complete}")
+        for asset, failure in scan.failures.items():
+            print(f"Asset failure {asset}: {failure.kind.value}: {failure.detail}")
+        for enumeration_asset, failure in scan.enumeration_failures.items():
+            print(
+                f"Enumeration failure {enumeration_asset}: {failure.kind.value}: {failure.detail}"
+            )
+        code = 0
+        speech: SpeechScanResult | None = None
+        if not scan.segments:
+            print("No sounds found; speech analysis skipped.")
+        else:
+            try:
+                model_store = ModelStore(models_root)
+                plan = plan_speech_analysis(model_store)
+            except (ModelStoreError, OSError, StorageError) as error:
+                print(f"speech analysis not run: {error}")
+                code = 1
+            else:
+                hardware = detect_hardware()
+                workers = resolve_workers(
+                    performance, len(scan.segments), hardware.logical_cpu_count
+                )
+                for note in workers.notes:
+                    print(f"Worker note: {note}")
+                try:
+                    job_id = submit_speech_analysis(
+                        queue,
+                        namespace=namespace,
+                        scan=scan,
+                        root=folder,
+                        check_original=check_original,
+                        plan=plan,
+                        performance=performance,
+                        limits=limits,
+                        formats=formats,
+                        logical_cpu_count=hardware.logical_cpu_count,
+                        pipeline_factory=lambda pinned: build_speech_pipeline(
+                            pinned,
+                            model_store,
+                            threads=pinned.threads or workers.threads_per_worker,
+                        ),
+                    )
+                    result = _wait(queue, job_id)
+                    if result.state is not JobState.COMPLETED or not isinstance(
+                        result.result, SpeechScanResult
+                    ):
+                        print(f"Speech job {result.state.value}: {result.detail}")
+                        code = 1
+                    else:
+                        speech = result.result
+                except (ModelStoreError, OSError, StorageError, ValueError) as error:
+                    print(f"speech analysis not run: {error}")
+                    code = 1
+        if speech is not None:
+            _print_assessment(scan, speech, matcher)
+        if not global_settings.audio_enabled:
+            if speech is not None:
+                print("Audio censorship is disabled; matches above are still listed.")
+        print(
+            "Filtering was not completed: no context model is set up (D176). This version cannot set one up yet (#242). The scan, speech and word-match results above are not affected."
+        )
+        return code
+    except KeyboardInterrupt:
+        return 130
+    finally:
+        queue.close()
+
+
+if __name__ == "__main__":
+    sys.exit(main())
