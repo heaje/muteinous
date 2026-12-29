@@ -7,6 +7,7 @@ import pytest
 from muteinous.core.audio.limits import DEFAULT_LIMITS
 from muteinous.plugins.video_games.formats.audio.fbq import fbq_format
 from muteinous.plugins.video_games.formats.audio.supported import audio_formats
+from muteinous.plugins.video_games.formats.errors import MalformedFormat, ReadCancelled
 from tests.support.fbq import build_fbq
 from tests.support.wwise import build_wem
 from tests.support.wwise_banks import build_bank
@@ -64,3 +65,37 @@ def test_fbq_bank_and_sound_limit(monkeypatch: pytest.MonkeyPatch) -> None:
     audio = build_fbq([("voice.wav", wav_bytes(), 1)])
     assert limited.sounds is not None
     assert not limited.sounds(io.BytesIO(audio), len(audio)).sounds
+
+
+def test_fbq_entry_name_limit_is_scoped_to_one_entry() -> None:
+    bank = build_bank([(17, build_wem())])
+    exact_name = "a" * 1020 + ".bnk"
+    long_name = "b" * 1021 + ".bnk"
+    archive = build_fbq(
+        [(exact_name, bank, 1), (long_name, bank, 1), ("good.wav", wav_bytes(), 1)]
+    )
+    fmt = fbq_format(audio_formats())
+    assert fmt.sounds is not None
+    listing = fmt.sounds(io.BytesIO(archive), len(archive))
+    keys = {sound.key for sound in listing.sounds}
+    assert f"{exact_name}::17" in keys
+    assert "good.wav" in keys
+    refusals = [problem for problem in listing.problems if problem.key == long_name]
+    assert len(refusals) == 1
+    assert isinstance(refusals[0].error, MalformedFormat)
+    assert "1024-character limit" in str(refusals[0].error)
+
+
+def test_fbq_listing_cancellation() -> None:
+    archive = build_fbq([("audio.wav", wav_bytes(), 1)])
+    fmt = fbq_format(audio_formats())
+    assert fmt.sounds is not None
+    calls = 0
+
+    def cancelled() -> bool:
+        nonlocal calls
+        calls += 1
+        return calls > 1
+
+    with pytest.raises(ReadCancelled):
+        fmt.sounds(io.BytesIO(archive), len(archive), cancelled=cancelled)

@@ -10,7 +10,10 @@ from typing import BinaryIO
 
 import lz4.block  # type: ignore[import-untyped]
 
-from muteinous.plugins.video_games.formats.containers.zip_archive import unsafe_name
+from muteinous.plugins.video_games.formats.containers.zip_archive import (
+    MAX_NAME_LENGTH,
+    unsafe_name,
+)
 from muteinous.plugins.video_games.formats.errors import (
     MalformedFormat,
     ReadCancelled,
@@ -114,7 +117,11 @@ def read_fbq(
             problems.append((name, UnsupportedFormat("FBQ name is not UTF-8")))
             continue
         error: Exception | None = None
-        if unsafe_name(name):
+        if len(name) > MAX_NAME_LENGTH:
+            error = MalformedFormat(
+                f"FBQ name exceeds the {MAX_NAME_LENGTH}-character limit"
+            )
+        elif unsafe_name(name):
             error = MalformedFormat("Unsafe FBQ name")
         elif counts[name] > 1:
             error = MalformedFormat("Duplicate FBQ name")

@@ -451,8 +451,10 @@ before its time budget ran out and found no non-FBQ match.
 Implementation choices made by the agent session, not maintainer decisions,
 include the supported versions and compression flags, strict contiguity and
 end-boundary rules, index and entry caps, expansion-ratio bounds, and size-limit
-application. No architecture decision or amendment was added or changed. The
-only maintainer approval was the read-only inspection on 2026-12-29.
+application, and the 1024-character entry-name limit. Synthetic tests cover
+listing cancellation and the name limit. No architecture decision or amendment
+was added or changed. The only maintainer approval was the read-only inspection
+on 2026-12-29.
 
 Not verified: speech recognition on real FBQ audio; listening to decoded
 audio; scanning the other two installations; remaining installed files for

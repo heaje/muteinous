@@ -32,7 +32,7 @@ and end exactly at the file boundary, so truncated, padded, gapped, or
 overlapping archives are rejected. Unsafe, invalid-UTF-8, or duplicate names,
 unknown flags, size mismatches, and impossible expansion ratios fail their
 entries. Compressed entries must decode to exactly their declared size using
-all stored bytes.
+all stored bytes. Entry names over 1024 characters are refused.
 
 **Important limitation: the per-entry checksum algorithm is unidentified and
 is not verified.** Structurally valid damage, such as changed bytes in a stored
