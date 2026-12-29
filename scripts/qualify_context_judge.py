@@ -151,14 +151,10 @@ def main() -> None:
     rows = [row for row in rows if row["id"] not in _FEW_SHOT]
     benchmark_dir = Path(__file__).resolve().parents[1] / "benchmarks" / "context_model"
     sys.path.insert(0, str(benchmark_dir))
-    eval_module: Any | None = None
     try:
         eval_module = importlib.import_module("evalcore")
         eval_rows = eval_module.load_corpus()
         eval_by_id = {row["id"]: row for row in eval_rows}
-    except (ImportError, OSError, RuntimeError, ValueError) as _exc:
-        eval_rows = []
-        eval_by_id = {}
     finally:
         sys.path.remove(str(benchmark_dir))
     prefix = judge.prompt_parts(_request(rows[0]))[0]
@@ -175,11 +171,10 @@ def main() -> None:
     for index, row in enumerate(rows):
         request = _request(row)
         suffix = judge.prompt_parts(request)[1]
-        if eval_module is not None:
-            reference = eval_module.phi_aion_text(
-                eval_module.build_messages(eval_by_id[row["id"]], eval_rows)
-            )
-            prompt_matches.append(prefix + suffix == reference)
+        reference = eval_module.phi_aion_text(
+            eval_module.build_messages(eval_by_id[row["id"]], eval_rows)
+        )
+        prompt_matches.append(prefix + suffix == reference)
         boundaries.append(
             judge.tokenizer.encode(prefix, add_special_tokens=False).ids
             + judge.tokenizer.encode(suffix, add_special_tokens=False).ids
@@ -229,9 +224,7 @@ def main() -> None:
         "load_and_prefix_seconds": load_seconds,
         "items": len(rows),
         "prefix_boundary_all_exact": all(boundaries),
-        "prompt_text_matches_evalcore": (
-            all(prompt_matches) if eval_module is not None else None
-        ),
+        "prompt_text_matches_evalcore": all(prompt_matches),
         "full_prompt_items": len(full_scores),
         "max_probability_delta": max_delta,
         "decision_flips": flips,
@@ -245,6 +238,12 @@ def main() -> None:
         "peak_working_set_after_load_bytes": peak_after_load,
     }
     print(json.dumps(output, allow_nan=False, separators=(",", ":")))
+    if (
+        not output["prompt_text_matches_evalcore"]
+        or not output["prefix_boundary_all_exact"]
+        or output["decision_flips"] != 0
+    ):
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":
