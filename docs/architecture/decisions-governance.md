@@ -24,6 +24,7 @@ Reference-based navigation, not a determination of amendment scope. Read the [fu
 - [Amendment 2026-12-23: split of #160 ownership (#140, #209, #210)](decisions-amendments-december.md#amendment-2026-12-23-split-of-160-ownership-140-209-210)
 - [Amendment 2026-12-23: wav2vec2 aligner artifact decision and FP32 label (#209)](decisions-amendments-december.md#amendment-2026-12-23-wav2vec2-aligner-artifact-decision-and-fp32-label-209)
 - [Amendment 2026-12-26: native Windows and containerised Linux builds, and the optional oozextract package (#277, #276)](decisions-amendments-december.md#amendment-2026-12-26-native-windows-and-containerised-linux-builds-and-the-optional-oozextract-package-277-276)
+- [Amendment 2026-12-28: binding checks run only when the binding changes (#340)](decisions-amendments-december.md#amendment-2026-12-28-binding-checks-run-only-when-the-binding-changes-340)
 
 ## Numbered decisions
 
@@ -129,6 +130,8 @@ Use **Dependabot** for weekly grouped Python/uv and GitHub Actions maintenance u
 ## D165 — Keep Windows comprehensive CI and require focused Linux/macOS portability checks
 
 > **Later amendment:** The [2026-12-26 amendment](decisions-amendments-december.md#amendment-2026-12-26-native-windows-and-containerised-linux-builds-and-the-optional-oozextract-package-277-276) adds binding build/test coverage on Windows and in the Linux container, without requiring Rust for local `task check` or `task setup`.
+>
+> **Later amendment:** The [2026-12-28 #340 amendment](decisions-amendments-december.md#amendment-2026-12-28-binding-checks-run-only-when-the-binding-changes-340) makes PR binding checks conditional on relevant changes.
 
 > **Current interpretation:** See the [2026-11-26 four-vCPU Windows CI baseline amendment](#amendment-2026-11-26-four-vcpu-windows-ci-baseline) for the current runner baseline and timeout-verification status. Original text is retained for history.
 
