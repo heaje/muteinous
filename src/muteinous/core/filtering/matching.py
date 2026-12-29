@@ -19,7 +19,7 @@ from muteinous.core.filtering.word_catalog import (
 from muteinous.models.segment import SegmentKey
 from muteinous.models.speech import SpeechAnalysisResult
 
-MATCH_RULES_IDENTITY = "match-rules-2"
+MATCH_RULES_IDENTITY = "match-rules-3"
 # Bump when code changes can alter matching occurrences, targets, or
 # classifications for the same catalog, configuration, and text.
 
@@ -215,21 +215,34 @@ def _exclusion_intersects(
     )
 
 
-def _custom_hits(norm: str, literal: str) -> list[tuple[int, int]]:
-    """Find a custom literal, allowing approved phrase spelling variants."""
+def _custom_hits(
+    norm: str,
+    literal: str,
+    possessive_view: str,
+    possessive_positions: tuple[int, ...],
+) -> list[tuple[int, int]]:
+    """Find a custom literal, approved phrase spellings, and final 's possessives."""
     norm = norm.replace("\u2019", "'")
     wanted = _normal(literal).replace("\u2019", "'")
     words = tuple(t[0] for t in _tokens(wanted))
     if len(words) > 1 and all(_base_word(c) or c.isspace() or c == "-" for c in wanted):
-        return [(a, b) for a, b, _ in _equivalent_hits(norm, literal)]
+        found = [(a, b) for a, b, _ in _equivalent_hits(norm, literal)]
+        found.extend(
+            (a, b + 2)
+            for a, b, _ in _equivalent_hits(possessive_view, literal)
+            if b in possessive_positions
+            and not any(a <= pos < b for pos in possessive_positions)
+        )
+        return found
     found = []
     cursor = 0
     while (cursor := norm.find(wanted, cursor)) >= 0:
         end = cursor + len(wanted)
         left_ok = cursor == 0 or not (_word(norm, cursor - 1) and _word(norm, cursor))
+        suffix = end in possessive_positions
         right_ok = end == len(norm) or not (_word(norm, end - 1) and _word(norm, end))
-        if left_ok and right_ok:
-            found.append((cursor, end))
+        if left_ok and (right_ok or suffix):
+            found.append((cursor, end + 2 if suffix else end))
         cursor += 1
     return found
 
@@ -358,7 +371,9 @@ class Matcher:
             if (entry_id, evidence_start, evidence_end) not in direct_surfaces:
                 candidates[key] = rule_candidate
         for custom in self.config.custom_entries:
-            for a, b in _custom_hits(norm, custom.text):
+            for a, b in _custom_hits(
+                norm, custom.text, possessive_view, possessive_positions
+            ):
                 key = (custom.entry_id, custom.entry_id, starts[a], ends[b - 1])
                 # A lightweight synthetic variant marks an always-censor target.
                 synthetic = Variant(custom.entry_id, custom.text, "whole", None, ())

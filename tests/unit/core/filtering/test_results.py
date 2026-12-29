@@ -123,7 +123,7 @@ def test_previous_match_rules_identity_is_not_reused(
     segment = _segment(matcher, "line", "blorf")
     judge = FakeJudge()
     provider = FakeJudgeProvider(judge)
-    monkeypatch.setattr(results, "MATCH_RULES_IDENTITY", "match-rules-1")
+    monkeypatch.setattr(results, "MATCH_RULES_IDENTITY", "match-rules-2")
     old = evaluate_filtering(
         provider, matcher.config, "synthetic", (segment,), _source()
     )

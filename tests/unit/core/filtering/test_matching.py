@@ -367,7 +367,7 @@ def test_possessives_extend_listed_forms_and_keep_phrase_targets() -> None:
     assert not m.find("aa's bb")
 
 
-def test_possessive_exclusions_and_custom_entries_remain_distinct() -> None:
+def test_narrow_possessive_exclusions_remain_distinct() -> None:
     cat = make_catalog(
         {
             "e1": [
@@ -388,20 +388,103 @@ def test_possessive_exclusions_and_custom_entries_remain_distinct() -> None:
     assert not m.find("blorf’s in the armor")
     assert [hit.entry_id for hit in m.find("blue's blorf")] == ["e1"]
 
-    custom_cat = make_catalog({"e1": [("v1", "ordinary", "whole", None, None)]})
+
+@pytest.mark.parametrize("apostrophe", ("'", "’"))
+def test_custom_single_matches_possessive_and_keeps_full_spans(
+    apostrophe: str,
+) -> None:
+    cat = make_catalog({"e1": [("v1", "ordinary", "whole", None, None)]})
     custom = matcher(
-        custom_cat,
-        GlobalSettings(
-            custom_entries=(
-                CustomEntry("custom.single", "blorf"),
-                CustomEntry("custom.phrase", "aa bb"),
-            )
-        ),
+        cat,
+        GlobalSettings(custom_entries=(CustomEntry("custom.zork", "zork"),)),
     )
-    assert not custom.find("blorf's")
-    assert not custom.find("aa bb’s")
-    assert [hit.entry_id for hit in custom.find("blorf")] == ["custom.single"]
-    assert [hit.entry_id for hit in custom.find("aa bb")] == ["custom.phrase"]
+    text = f"zork{apostrophe}s door"
+    hit = custom.find(text)[0]
+    assert text[hit.evidence_start : hit.evidence_end] == f"zork{apostrophe}s"
+    assert text[hit.target_start : hit.target_end] == f"zork{apostrophe}s"
+    bare = "zork door"
+    hit = custom.find(bare)[0]
+    assert bare[hit.evidence_start : hit.evidence_end] == "zork"
+    assert bare[hit.target_start : hit.target_end] == "zork"
+
+
+@pytest.mark.parametrize("apostrophe", ("'", "’"))
+def test_custom_phrase_matches_final_possessive_only(apostrophe: str) -> None:
+    cat = make_catalog({"e1": [("v1", "ordinary", "whole", None, None)]})
+    custom = matcher(
+        cat,
+        GlobalSettings(custom_entries=(CustomEntry("custom.phrase", "aa bb"),)),
+    )
+    for text in (f"aa bb{apostrophe}s", f"aa-bb{apostrophe}s", f"aabb{apostrophe}s"):
+        hit = custom.find(text)[0]
+        assert text[hit.evidence_start : hit.evidence_end] == text
+        assert text[hit.target_start : hit.target_end] == text
+    assert not custom.find(f"aa{apostrophe}s bb")
+
+
+@pytest.mark.parametrize(
+    ("entry", "text"),
+    (
+        ("foo/bar", "foo/bar's"),
+        ("foo/bar", "foo/bar’s"),
+        ("zork's den", "zork's den's"),
+        ("zork's den", "zork’s den's"),
+        ("zork's den", "zork's den’s"),
+        ("zork's den", "zork’s den’s"),
+    ),
+)
+def test_custom_literal_accepts_final_possessive(entry: str, text: str) -> None:
+    cat = make_catalog({"e1": [("v1", "ordinary", "whole", None, None)]})
+    custom = matcher(
+        cat,
+        GlobalSettings(custom_entries=(CustomEntry("custom.literal", entry),)),
+    )
+    hit = custom.find(text)[0]
+    assert text[hit.evidence_start : hit.evidence_end] == text
+    assert text[hit.target_start : hit.target_end] == text
+
+
+@pytest.mark.parametrize("apostrophe", ("'", "’"))
+def test_custom_possessive_rejects_non_suffix_variants(apostrophe: str) -> None:
+    cat = make_catalog({"e1": [("v1", "ordinary", "whole", None, None)]})
+    custom = matcher(
+        cat,
+        GlobalSettings(custom_entries=(CustomEntry("custom.zork", "zork"),)),
+    )
+    assert not custom.find(f"zork{apostrophe}sx")
+    assert not custom.find("zorks")
+    assert not custom.find("zork'd")
+
+
+@pytest.mark.parametrize("apostrophe", ("'", "’"))
+def test_custom_punctuation_ending_does_not_take_possessive_suffix(
+    apostrophe: str,
+) -> None:
+    cat = make_catalog({"e1": [("v1", "ordinary", "whole", None, None)]})
+    custom = matcher(
+        cat,
+        GlobalSettings(custom_entries=(CustomEntry("custom.zork", "zork!"),)),
+    )
+    text = f"zork!{apostrophe}s"
+    hits = custom.find(text)
+    assert len(hits) == 1
+    assert text[hits[0].evidence_start : hits[0].evidence_end] == "zork!"
+    assert text[hits[0].target_start : hits[0].target_end] == "zork!"
+
+
+@pytest.mark.parametrize("apostrophe", ("'", "’"))
+def test_custom_possessive_precedes_contextual_listed_word(apostrophe: str) -> None:
+    cat = make_catalog({"e1": [("v1", "blorf", "whole", None, {"contextual": True})]})
+    custom = matcher(
+        cat,
+        GlobalSettings(custom_entries=(CustomEntry("custom.blorf", "blorf"),)),
+    )
+    text = f"blorf{apostrophe}s"
+    hits = custom.find(text)
+    assert len(hits) == 1
+    assert hits[0].entry_id == "custom.blorf"
+    assert not hits[0].contextual
+    assert hits[0].identities == (("e1", "v1"),)
 
 
 def test_listed_possessive_variant_keeps_identity_without_duplicate() -> None:
