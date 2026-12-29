@@ -383,13 +383,21 @@ five installations, 26,638 files had `.upk`, `.pcc`, `.u`, or `.umap` suffixes
 and listing took 218 seconds. Three installations had version 832 packages
 with no `SoundNodeWave` exports; 40 fully compressed packages were refused.
 One version 594 installation had 3,272 packages listed and 159,437 sounds
-listed from 1,268 packages. A further 145,276 sounds stored in another file
-were not read and were reported by 716 packages. There were no per-sound
-errors; 400 randomly sampled sounds decoded to completion. A separate earlier
+listed from 1,268 packages. The reader reported 145,276 references to audio in
+another file as unsupported across 716 packages. There were no per-sound errors;
+400 randomly sampled sounds decoded to completion. A separate earlier
 export count was 304,714, one more than the count after excluding a default
-object. An earlier sample found inline copies for 604 of 604 references to
-another file, but this was not established for all references. In a modified
-engine installation, all 19,478 version 684/685 packages were refused.
+object. In that version 594 installation, all 145,276 references to audio in
+another file (3,947 distinct sounds) had an inline copy, listed by this reader,
+in the package named by the reference's outermost outer; none were missing.
+This is evidence from one installation only: the reader does not follow
+references and still reports them per package, so such audio may be unread in
+another installation. In a modified-engine installation, all 19,478 version
+684/685 packages were refused: 16,259 as unsupported and 3,219 as malformed.
+Modified-engine layouts are not supported and may be reported as either
+unsupported or malformed. Following references to audio stored in another file
+is the remaining Issue #255 work for packages, alongside support for
+modified-engine layouts.
 
 On one installation, 10,620 `.afc` files listed as 450,782 sounds: 9,953
 chains and 667 single-stream files. Two hundred randomly sampled chain sounds

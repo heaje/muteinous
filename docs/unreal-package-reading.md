@@ -38,8 +38,7 @@ Implementation choices made by the implementing AI agent, not decisions made
 by the maintainer: using an in-project LZO decoder instead of a library;
 reporting references to audio in another file as a per-package unsupported
 problem and not following them; and using the export path as the identity.
-The observed sample in which references had an inline copy does not establish
-that all such sounds are covered. The decoder follows the description in the
+The decoder follows the description in the
 [Linux kernel LZO documentation](https://docs.kernel.org/staging/lzo.html);
 no code was copied. The UE3 layout follows general knowledge of the format
 checked against installed files. No app screen uses this reader yet.
@@ -56,15 +55,21 @@ contained 26,638 files with `.upk`, `.pcc`, `.u`, or `.umap` suffixes, listed
 in 218 seconds. Three installations had version 832 packages with no
 `SoundNodeWave` exports and 40 fully compressed packages refused. A version
 594 installation had 3,272 packages listed; 159,437 sounds from 1,268
-packages were listed, while 145,276 sounds in another file were not read
-(reported by 716 packages). No per-sound errors occurred, and 400 randomly
-sampled sounds decoded to completion. An earlier count found 304,714
-`SoundNodeWave` exports, differing by one default object. In a separate sample,
-604 of 604 references to another file had an inline copy in the package named
-by the outermost outer; this was not established for all references. A modified
-engine installation with versions 684 and 685 had all 19,478 packages refused:
-16,259 as unsupported and 3,219 as malformed. Modified-engine layouts may be
-reported as either unsupported or malformed.
+packages were listed. The reader reported 145,276 references to audio in
+another file as unsupported across 716 packages. No per-sound errors occurred,
+and 400 randomly sampled sounds decoded to completion. An earlier count found
+304,714 `SoundNodeWave` exports, differing by one default object. In the
+version 594 installation, all 145,276 references to audio in another file
+(3,947 distinct sounds) had an inline copy, listed by this reader, in the
+package named by the reference's outermost outer; none were missing. This is
+evidence from one installation only: this reader does not follow references
+and still reports them per package, so such audio may be unread in another
+installation. A modified-engine installation with versions 684 and 685 had
+all 19,478 packages refused: 16,259 as unsupported and 3,219 as malformed.
+Modified-engine layouts are not supported and may be reported as either
+unsupported or malformed. Following references to audio stored in another file
+is the remaining Issue #255 work for packages, alongside support for
+modified-engine layouts.
 
 Not verified: real zlib-compressed packages; real packages with sounds other
 than version 594; standard ByteProperty layout for version 633 and later on
