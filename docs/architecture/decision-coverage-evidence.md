@@ -159,12 +159,30 @@ independently. One end-to-end scan job over one installation's containers
 returned 228 sounds and 1 unsupported failure; file sizes and modification
 times were unchanged.
 
-Compared with base commit `e09002f` across all eight games with IoStore containers, previously
-listed sounds and reported problems were unchanged. In one warm run per
-installation, listing time rose for containers with many `.uasset`/`.ubulk`
-pairs: examples were 1.3 s to 3.1 s, 14.4 s to 26.2 s, and 91.2 s to 114.9 s
-for 719,000 packages. This increase is because each candidate package is read
-to identify it.
+Compared with base commit `e09002f` across all eight games with IoStore
+containers, previously listed sounds and reported problems were unchanged.
+Listing times below are medians of repeated warm runs on one Windows PC (three
+runs, or two for the largest installation), comparing main's IoStore adapter
+at `5fe889d` with this change.
+
+| Packages probed | main | this change |
+| ---: | ---: | ---: |
+| 895 | 0.36 s | 0.47 s |
+| 919 | 0.35 s | 0.49 s |
+| 1,310 | 0.41 s | 0.59 s |
+| 1,737 | 0.59 s | 0.92 s |
+| 2,022 | 0.73 s | 1.04 s |
+| 6,152 | 1.28 s | 2.03 s |
+| 27,939 | 14.54 s | 20.90 s |
+| 112,871 | 91.31 s | 98.62 s |
+
+The added time is because each candidate package is read to identify it. An
+earlier revision also checked free temporary disk space before reading each
+package into memory; removing that needless check recovered most of the added
+time (120.89 s to 98.62 s on the largest installation; 27.76 s to 20.90 s;
+3.17 s to 2.03 s). Searching the export body for the codec marker with
+`bytes.find` instead of a per-byte loop made no material difference. Listing
+output was identical before and after both changes on all eight installations.
 
 Not verified: real data on Linux or macOS; listening to the output; speech
 analysis of real cooked sounds; and Zlib or other compression methods beyond
