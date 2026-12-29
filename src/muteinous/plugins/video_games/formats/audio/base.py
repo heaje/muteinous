@@ -153,6 +153,8 @@ class AudioFormat:
     copy_entry: CopyEntry | None = None
     max_entry_bytes: int | None = None
     minimum_temporary: MinimumTemporary | None = None
+    tail_size: int = 0
+    matches_tail: Callable[[bytes], bool] | None = None
 
     @contextmanager
     def read_sound(

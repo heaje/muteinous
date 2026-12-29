@@ -31,6 +31,12 @@ class CandidateKind(Protocol):
     def matches_head(self) -> Callable[[bytes], bool]: ...
 
     @property
+    def tail_size(self) -> int: ...
+
+    @property
+    def matches_tail(self) -> Callable[[bytes], bool] | None: ...
+
+    @property
     def volume_owner(self) -> Callable[[str], str | None] | None: ...
 
 
@@ -57,6 +63,10 @@ def enumerate_candidates[K: CandidateKind](
     pending = [Path()]
     selected: list[tuple[Path, K]] = []
     head_size = max((kind.head_size for kind in kinds), default=0)
+    tail_size = max(
+        (kind.tail_size for kind in kinds if kind.matches_tail is not None),
+        default=0,
+    )
     examined = 0
     last_report = time.monotonic()
     context.report(Progress(stage="Enumerating candidates", stage_count=WorkCount(0)))
@@ -127,6 +137,12 @@ def enumerate_candidates[K: CandidateKind](
                                 try:
                                     with open_stable_source(candidate) as (stream, _):
                                         head = stream.read(head_size)
+                                        tail = b""
+                                        if tail_size:
+                                            stream.seek(0, os.SEEK_END)
+                                            size = stream.tell()
+                                            stream.seek(max(0, size - tail_size))
+                                            tail = stream.read(tail_size)
                                 except OSError:
                                     if claimed is not None:
                                         selected.append((relative, claimed))
@@ -136,6 +152,14 @@ def enumerate_candidates[K: CandidateKind](
                                 matched = _first_claim(
                                     kinds, lambda kind: kind.matches_head(head)
                                 )
+                                if matched is None and tail_size:
+                                    matched = _first_claim(
+                                        kinds,
+                                        lambda kind: (
+                                            kind.matches_tail is not None
+                                            and kind.matches_tail(tail)
+                                        ),
+                                    )
                             winner = matched if matched is not None else claimed
                             if winner is not None:
                                 selected.append((relative, winner))

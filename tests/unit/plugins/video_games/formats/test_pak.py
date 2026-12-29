@@ -1,0 +1,362 @@
+from __future__ import annotations
+
+import hashlib
+import io
+import struct
+import zlib
+from dataclasses import replace
+
+import pytest
+
+from muteinous.plugins.video_games.formats.containers import pak as pak_module
+from muteinous.plugins.video_games.formats.containers.pak import (
+    PakFooter,
+    _block_ranges,
+    _compact_entry,
+    _decode,
+    copy_entry,
+    read_directory,
+    read_head,
+)
+from muteinous.plugins.video_games.formats.errors import (
+    MalformedFormat,
+    ReadCancelled,
+    UnsupportedFormat,
+)
+from tests.support.pak import PakFixtureEntry, build_pak, build_v11_pak
+
+
+@pytest.mark.parametrize(
+    ("version", "method", "block_size"),
+    (
+        (3, "", 0),
+        (3, "Zlib", 0),
+        (5, "Gzip", 0),
+        (5, "Zlib", 5),
+        (8, "Zstd", 0),
+        (8, "LZ4", 0),
+    ),
+)
+def test_pak_entry_copy_supports_legacy_compression_and_blocks(
+    version: int, method: str, block_size: int
+) -> None:
+    payload = b"audio payload for pak parsing"
+    archive = io.BytesIO(
+        build_pak(
+            (PakFixtureEntry("audio.bin", payload, method, block_size),),
+            version=version,
+        )
+    )
+    directory = read_directory(archive, len(archive.getvalue()))
+    target = io.BytesIO()
+
+    copy_entry(archive, directory, directory.entries[0], target.write)
+
+    assert target.getvalue() == payload
+
+
+@pytest.mark.parametrize(
+    ("version", "four_slots"),
+    (
+        *((version, False) for version in range(1, 8)),
+        (8, True),
+        (8, False),
+        (9, False),
+    ),
+)
+def test_pak_legacy_footer_and_index_layouts_copy_entry(
+    version: int, four_slots: bool
+) -> None:
+    payload = b"layout fixture"
+    packed = build_pak(
+        (PakFixtureEntry("entry.bin", payload),),
+        version=version,
+        v8_four_slots=four_slots,
+    )
+    stream = io.BytesIO(packed)
+    directory = read_directory(stream, len(packed))
+    output = io.BytesIO()
+
+    copy_entry(stream, directory, directory.entries[0], output.write)
+
+    assert output.getvalue() == payload
+
+
+@pytest.mark.parametrize("version", (10, 11))
+def test_pak_compact_full_directory_layouts_copy_entry(version: int) -> None:
+    payload = b"compact fixture"
+    packed = build_v11_pak("entry.bin", payload, version=version)
+    stream = io.BytesIO(packed)
+    directory = read_directory(stream, len(packed))
+    output = io.BytesIO()
+
+    copy_entry(stream, directory, directory.entries[0], output.write)
+
+    assert output.getvalue() == payload
+
+
+def test_pak_index_hash_corruption_is_refused() -> None:
+    packed = bytearray(build_pak((PakFixtureEntry("a.bin", b"content"),), version=5))
+    packed[-44 + 24] ^= 1
+
+    with pytest.raises(MalformedFormat, match="SHA-1"):
+        read_directory(io.BytesIO(packed), len(packed))
+
+
+def test_pak_truncation_and_unsupported_footer_are_refused() -> None:
+    archive = build_pak((PakFixtureEntry("a.bin", b"content"),), version=5)
+    with pytest.raises(UnsupportedFormat, match="truncated"):
+        read_directory(io.BytesIO(archive[:-20]), len(archive) - 20)
+
+    unknown = bytearray(archive)
+    unknown[-40:-36] = (99).to_bytes(4, "little")
+    with pytest.raises(UnsupportedFormat):
+        read_directory(io.BytesIO(unknown), len(unknown))
+
+
+@pytest.mark.parametrize(
+    "packed",
+    (
+        build_pak((PakFixtureEntry("a", b"x"),), version=5, encrypted_index=True),
+        build_pak((PakFixtureEntry("a", b"x"),), version=9, frozen=True),
+        build_pak((PakFixtureEntry("a", b"x"),), version=99),
+    ),
+)
+def test_unsupported_index_variants_are_refused(packed: bytes) -> None:
+    with pytest.raises(UnsupportedFormat):
+        read_directory(io.BytesIO(packed), len(packed))
+
+
+def test_oodle_and_encrypted_entries_are_unsupported() -> None:
+    for entry in (
+        PakFixtureEntry("a", b"payload", "Oodle"),
+        PakFixtureEntry("a", b"payload", encrypted=True),
+    ):
+        packed = build_pak((entry,), version=8)
+        stream = io.BytesIO(packed)
+        directory = read_directory(stream, len(packed))
+        with pytest.raises(UnsupportedFormat):
+            copy_entry(stream, directory, directory.entries[0], io.BytesIO().write)
+
+
+def test_duplicate_and_unsafe_paths_are_reported_as_entry_problems() -> None:
+    packed = build_pak(
+        (
+            PakFixtureEntry("../unsafe.raw", b"a"),
+            PakFixtureEntry("duplicate.raw", b"b"),
+            PakFixtureEntry("duplicate.raw", b"c"),
+        ),
+        version=5,
+    )
+    directory = read_directory(io.BytesIO(packed), len(packed))
+
+    assert not directory.entries
+    assert {name for name, _error in directory.problems} == {
+        "../unsafe.raw",
+        "duplicate.raw",
+    }
+
+
+def test_out_of_range_entry_is_reported_without_rejecting_archive() -> None:
+    packed = bytearray(build_pak((PakFixtureEntry("audio.raw", b"a"),), version=5))
+    index_offset = struct.unpack_from("<Q", packed, len(packed) - 44 + 8)[0]
+    # FString mount, entry count, FString path, then entry offset.
+    path_at = index_offset + 4 + len("../../../") + 1 + 4
+    entry_offset_at = path_at + 4 + len("audio.raw") + 1
+    struct.pack_into("<Q", packed, entry_offset_at, len(packed))
+    index_size = struct.unpack_from("<Q", packed, len(packed) - 44 + 16)[0]
+    index = packed[index_offset : index_offset + index_size]
+    packed[len(packed) - 44 + 24 : len(packed) - 44 + 44] = hashlib.sha1(index).digest()
+
+    directory = read_directory(io.BytesIO(packed), len(packed))
+
+    assert not directory.entries
+    assert directory.problems[0][0] == "audio.raw"
+
+
+@pytest.mark.parametrize(
+    ("second_offset", "problem"),
+    ((0, "overlapping pak entry data"), (1, "overlapping pak entry data")),
+)
+def test_overlapping_entry_data_is_refused_without_hiding_neighbors(
+    second_offset: int, problem: str
+) -> None:
+    payload = b"abc"
+    packed = build_pak(
+        (
+            PakFixtureEntry("first.raw", payload),
+            PakFixtureEntry("overlap.raw", payload),
+            PakFixtureEntry("last.raw", payload),
+        ),
+        version=5,
+        index_offsets=(None, second_offset, None),
+    )
+    stream = io.BytesIO(packed)
+    directory = read_directory(stream, len(packed))
+
+    assert [entry.path for entry in directory.entries] == ["first.raw", "last.raw"]
+    assert len(directory.problems) == 1
+    assert directory.problems[0][0] == "overlap.raw"
+    assert isinstance(directory.problems[0][1], MalformedFormat)
+    assert str(directory.problems[0][1]) == problem
+    for entry in directory.entries:
+        output = io.BytesIO()
+        copy_entry(stream, directory, entry, output.write)
+        assert output.getvalue() == payload
+
+
+def test_pak_entry_hash_damage_and_cancellation_are_refused() -> None:
+    packed = bytearray(build_pak((PakFixtureEntry("a.bin", b"content"),), version=5))
+    packed[53] ^= 1
+    stream = io.BytesIO(packed)
+    directory = read_directory(stream, len(packed))
+    with pytest.raises(MalformedFormat, match="SHA-1"):
+        copy_entry(stream, directory, directory.entries[0], io.BytesIO().write)
+
+    with pytest.raises(ReadCancelled):
+        read_directory(
+            io.BytesIO(bytes(archive := build_pak((PakFixtureEntry("a", b"x"),)))),
+            len(archive),
+            cancelled=lambda: True,
+        )
+
+
+def test_v11_compact_full_directory_entry_is_readable() -> None:
+    payload = b"generic audio data"
+    packed = build_v11_pak("voice.raw", payload)
+    stream = io.BytesIO(packed)
+    directory = read_directory(stream, len(packed))
+    output = io.BytesIO()
+
+    copy_entry(stream, directory, directory.entries[0], output.write)
+
+    assert directory.entries[0].path == "voice.raw"
+    assert output.getvalue() == payload
+
+
+@pytest.mark.parametrize(
+    ("payload", "block_size"),
+    ((b"tiny", 0), (b"small compressed audio" * 9, 7), (b"x" * 1600, 64)),
+)
+def test_v11_compressed_head_listing_and_full_read(
+    payload: bytes, block_size: int
+) -> None:
+    packed = build_v11_pak(
+        "voice.raw", b"AUD" + payload, method="Zlib", block_size=block_size
+    )
+    stream = io.BytesIO(packed)
+    directory = read_directory(stream, len(packed))
+    entry = directory.entries[0]
+
+    assert read_head(stream, directory, entry, 1450).startswith(b"AUD")
+    output = io.BytesIO()
+    copy_entry(stream, directory, entry, output.write)
+    assert output.getvalue() == b"AUD" + payload
+
+
+def test_v11_single_compressed_block_ignores_local_block_size_difference() -> None:
+    payload = b"one compressed block"
+    packed = build_v11_pak(
+        "voice.raw",
+        payload,
+        method="Zlib",
+        block_size=len(payload),
+        compact_block_size=0,
+    )
+    stream = io.BytesIO(packed)
+    directory = read_directory(stream, len(packed))
+    output = io.BytesIO()
+
+    copy_entry(stream, directory, directory.entries[0], output.write)
+
+    assert output.getvalue() == payload
+
+
+def test_block_range_cannot_extend_past_entry_span() -> None:
+    packed = build_pak(
+        (PakFixtureEntry("voice.raw", b"compressed", method="Zlib"),), version=5
+    )
+    stream = io.BytesIO(packed)
+    directory = read_directory(stream, len(packed))
+    entry = directory.entries[0]
+    start, end = entry.blocks[0]
+    invalid = replace(entry, blocks=((start, end + 1),))
+
+    with pytest.raises(MalformedFormat, match="entry data bounds"):
+        _block_ranges(
+            invalid, pak_module._entry_header_size(directory.footer, entry), 5
+        )
+
+
+def test_read_head_only_decodes_requested_zlib_prefix_but_copy_is_strict() -> None:
+    payload = b"AUD" + b"later payload"
+    compressed = zlib.compress(payload)
+    packed = bytearray(
+        build_pak((PakFixtureEntry("voice.raw", payload, method="Zlib"),), version=5)
+    )
+    compressed_at = packed.find(compressed)
+    assert compressed_at >= 0
+    packed[compressed_at + len(compressed) - 1] ^= 0x01
+    stream = io.BytesIO(packed)
+    directory = read_directory(stream, len(packed))
+    entry = directory.entries[0]
+
+    assert read_head(stream, directory, entry, 3) == b"AUD"
+    with pytest.raises(MalformedFormat, match="compressed pak block"):
+        copy_entry(stream, directory, entry, io.BytesIO().write)
+
+
+@pytest.mark.parametrize("method", ("Zlib", "Gzip", "Zstd", "LZ4"))
+def test_corrupt_compressed_payload_is_malformed_for_every_codec(method: str) -> None:
+    with pytest.raises(MalformedFormat, match="compressed pak block"):
+        _decode(method, b"not a valid compressed block", 32)
+
+
+def test_v11_full_path_is_checked_before_problem_key_truncation() -> None:
+    packed = build_v11_pak(f"{'a' * 1018}/unsafe.raw", b"x")
+    directory = read_directory(io.BytesIO(packed), len(packed))
+
+    assert not directory.entries
+    assert directory.problems
+    assert directory.problems[0][0] == f"{'a' * 1018}/unsafe.raw"[:1024]
+
+
+def test_archive_total_block_budget_refuses_excess(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(pak_module, "MAX_TOTAL_BLOCKS", 1)
+    packed = build_pak((PakFixtureEntry("audio.raw", b"abcdef", "Zlib", 2),), version=5)
+
+    with pytest.raises(UnsupportedFormat, match="block count"):
+        read_directory(io.BytesIO(packed), len(packed))
+
+
+def test_archive_total_path_budget_refuses_excess(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(pak_module, "MAX_TOTAL_PATH_CHARACTERS", 4)
+    packed = build_pak((PakFixtureEntry("audio.raw", b"x"),), version=5)
+
+    with pytest.raises(UnsupportedFormat, match="path data"):
+        read_directory(io.BytesIO(packed), len(packed))
+
+
+def test_local_block_count_is_checked_before_reading_local_table() -> None:
+    packed = bytearray(
+        build_pak((PakFixtureEntry("audio.raw", b"abcdef", "Zlib", 2),), version=5)
+    )
+    packed[48:52] = (4).to_bytes(4, "little")
+    stream = io.BytesIO(packed)
+    directory = read_directory(stream, len(packed))
+
+    with pytest.raises(MalformedFormat, match="block count"):
+        copy_entry(stream, directory, directory.entries[0], io.BytesIO().write)
+
+
+def test_compact_entry_rejects_selector_past_method_table() -> None:
+    bits = (1 << 31) | (1 << 30) | (1 << 6) | (6 << 23)
+    blob = bits.to_bytes(4, "little") + bytes(4) + bytes(4) + bytes(8) + bytes(4)
+    footer = PakFooter(11, 0, 0, 0, bytes(20), False, False, ("Zlib",))
+
+    with pytest.raises(MalformedFormat, match="compression selector"):
+        _compact_entry(blob, 0, "audio.raw", footer, cancelled=None)

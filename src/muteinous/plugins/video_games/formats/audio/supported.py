@@ -21,6 +21,7 @@ from muteinous.plugins.video_games.formats.audio.fsb import (
 from muteinous.plugins.video_games.formats.audio.isb import isb_format
 from muteinous.plugins.video_games.formats.audio.mp3 import MP3_FORMAT
 from muteinous.plugins.video_games.formats.audio.ogg import OGG_FORMAT
+from muteinous.plugins.video_games.formats.audio.pak import pak_format
 from muteinous.plugins.video_games.formats.audio.sead import sead_format
 from muteinous.plugins.video_games.formats.audio.unity import unity_format
 from muteinous.plugins.video_games.formats.audio.vpk import vpk_format
@@ -53,7 +54,12 @@ def audio_formats(
         MP3_FORMAT,
     )
     zipped = zip_format(inner, limits)
-    return (*inner, zipped, vpk_format((*inner, zipped), limits))
+    return (
+        *inner,
+        zipped,
+        vpk_format((*inner, zipped), limits),
+        pak_format((*inner, zipped), limits),
+    )
 
 
 AUDIO_FORMATS: tuple[AudioFormat, ...] = audio_formats()

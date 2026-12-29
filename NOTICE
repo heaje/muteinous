@@ -8,3 +8,7 @@ Third-party materials retain their own applicable notices and licenses.
 The installed application uses PyAV 19.1.0 and includes GPL components.
 The combined application is under GPL v3. This statement does not assert
 that release-time licence, source or other obligations have been completed.
+
+Unreal pak reading behaviour was referenced to repak
+(https://github.com/trumank/repak), Copyright 2024 Truman Kilen, spuds,
+licensed MIT OR Apache-2.0.
