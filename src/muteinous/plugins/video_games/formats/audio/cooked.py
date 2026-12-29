@@ -49,7 +49,12 @@ class BinkaReader:
             raise UnsupportedFormat("unsupported Bink Audio header version or flags")
         if channels not in (1, 2):
             raise UnsupportedFormat("Bink Audio supports mono or stereo only")
-        if not self.rate or not self.samples or not self.max_packet:
+        if (
+            not self.rate
+            or self.rate >= 1 << 31
+            or not self.samples
+            or not self.max_packet
+        ):
             raise MalformedFormat("invalid Bink Audio header values")
         if self.total_size < 28 + self.seek_count * 2:
             raise MalformedFormat("invalid Bink Audio total size")

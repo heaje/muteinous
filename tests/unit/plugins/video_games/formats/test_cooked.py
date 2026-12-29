@@ -61,6 +61,17 @@ def test_cooked_soundwave_rejects_more_than_two_channels() -> None:
         parse_soundwave(package_bytes, package)
 
 
+@pytest.mark.parametrize("sample_rate", (1 << 31, 0xFFFFFFFF))
+def test_cooked_soundwave_rejects_unrepresentable_sample_rate(
+    sample_rate: int,
+) -> None:
+    package_bytes, _bulk = build_cooked_soundwave(sample_rate=sample_rate)
+    package = parse_package(package_bytes)
+    assert package is not None
+    with pytest.raises(MalformedFormat, match="Bink Audio stream header"):
+        parse_soundwave(package_bytes, package)
+
+
 def test_cooked_soundwave_rejects_multiple_exports() -> None:
     package_bytes, _bulk = build_cooked_soundwave(duplicate_export=True)
     package = parse_package(package_bytes)

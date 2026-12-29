@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import io
+import struct
 from types import SimpleNamespace
 
 import pytest
@@ -59,6 +60,22 @@ def test_binka_reader_reports_truncated_audio_block() -> None:
     reader = BinkaReader(io.BytesIO(stream), len(stream))
     with pytest.raises(MalformedFormat):
         tuple(reader.blocks())
+
+
+@pytest.mark.parametrize("sample_rate", (1 << 31, 0xFFFFFFFF))
+def test_binka_reader_rejects_unrepresentable_sample_rate(sample_rate: int) -> None:
+    package_data, _bulk = build_cooked_soundwave(sample_rate=sample_rate)
+    package = parse_package(package_data)
+    assert package is not None
+    header_at = package_data.find(b"ABEU")
+    assert header_at >= 0
+    valid_package = bytearray(package_data)
+    struct.pack_into("<I", valid_package, header_at + 8, 48_000)
+    audio = parse_soundwave(bytes(valid_package), package)
+    malformed_header = bytearray(audio.inline)
+    struct.pack_into("<I", malformed_header, 8, sample_rate)
+    with pytest.raises(MalformedFormat, match="header values"):
+        BinkaReader(io.BytesIO(malformed_header), len(malformed_header))
 
 
 def test_binka_reader_caps_surplus_across_block_boundary(

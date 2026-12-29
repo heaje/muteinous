@@ -249,7 +249,13 @@ def parse_soundwave(
         raise UnsupportedFormat("unsupported Bink Audio header version or flags")
     if channels not in (1, 2):
         raise UnsupportedFormat("Bink Audio supports mono or stereo only")
-    if not _rate or not samples or not max_packet or total_size < 28 + seek_count * 2:
+    if (
+        not _rate
+        or _rate >= 1 << 31
+        or not samples
+        or not max_packet
+        or total_size < 28 + seek_count * 2
+    ):
         raise MalformedFormat("invalid Bink Audio stream header values")
     if seek_count and not frames_per_entry:
         raise MalformedFormat("invalid Bink Audio seek table")

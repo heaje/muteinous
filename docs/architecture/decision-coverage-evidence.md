@@ -115,7 +115,8 @@ coverage, or non-Windows real-decoder integration.
 Adds bounded, read-only reading of UE5 streamed Bink Audio SoundWave exports
 inside IoStore packages. Identity follows the `.uasset` entry; matching
 `.ubulk` data must be in the same container and partition. Both supported
-package layouts are covered, including SEEK blocks and the 5.4 bulk-map pad.
+package layouts are covered, including SEEK blocks and the optional bulk-map
+pad.
 The [container parser](../../src/muteinous/plugins/video_games/formats/containers/cooked.py),
 [Bink Audio reader](../../src/muteinous/plugins/video_games/formats/audio/cooked.py),
 [IoStore integration](../../src/muteinous/plugins/video_games/formats/audio/iostore.py),

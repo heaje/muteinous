@@ -29,7 +29,8 @@ integrity checks are reported. Signature blocks are skipped, not verified.
 
 The reader recognizes UE5 SoundWave exports in IoStore `.uasset` chunks and
 reads streamed Bink Audio from a matching `.ubulk` in the same container and
-partition; mono and stereo and both supported package layouts are covered. The
+partition; mono and stereo, SEEK blocks, and the optional bulk-map pad are
+covered. The
 `.uasset` path is the asset identity, and listing reads/verifies only the
 `.uasset` without reading `.ubulk` or decoding audio. A missing `.ubulk`
 sibling or package over 1 MiB skips only the cooked probe: entries still get
