@@ -15,6 +15,7 @@ from muteinous.plugins.video_games.formats.audio.wav import WAV_FORMAT
 from muteinous.plugins.video_games.formats.containers.iostore import read_directory
 from muteinous.plugins.video_games.formats.errors import (
     MalformedFormat,
+    SkippedContent,
     UnsupportedFormat,
 )
 from tests.support.audio_banks import fsb5
@@ -116,7 +117,7 @@ def test_iostore_rejects_unsafe_and_all_duplicate_paths(
     ("change", "error"),
     (
         ("encrypted", UnsupportedFormat),
-        ("no_names", UnsupportedFormat),
+        ("no_names", SkippedContent),
         ("bad_version", UnsupportedFormat),
     ),
 )
@@ -133,8 +134,79 @@ def test_iostore_rejects_unsupported_container_modes(
         patched = bytearray(data)
         patched[16] = 9
         data = bytes(patched)
-    with pytest.raises(error):
+    with pytest.raises(error) as caught:
         read_directory(io.BytesIO(data), len(data))
+    assert type(caught.value) is error
+
+
+def test_iostore_small_chunks_with_seeded_toc_skip_directory_parse() -> None:
+    data, _ = build_iostore(
+        (IoStoreFixtureEntry("small.bin", b"x"),),
+        version=8,
+        seed_count=2,
+    )
+    assert read_directory(io.BytesIO(data), len(data)).chunks[0].path == "small.bin"
+
+    malformed_directory = bytearray(data)
+    struct.pack_into("<I", malformed_directory, 48, 0)
+    fmt = iostore_format((WAV_FORMAT,))
+    assert fmt.minimum_temporary is not None
+    assert (
+        fmt.minimum_temporary(io.BytesIO(malformed_directory), len(malformed_directory))
+        == 0
+    )
+
+
+def test_iostore_chunk_above_archive_threshold_uses_full_preflight() -> None:
+    payload = b"OggS" + bytes(8 * 1024 * 1024)
+    data, volumes = build_iostore(
+        (IoStoreFixtureEntry("Sounds/large.ogg", payload),),
+        block_size=1024 * 1024,
+        version=8,
+        seed_count=2,
+    )
+
+    @contextmanager
+    def open_volume(_index: int) -> Iterator[tuple[BinaryIO, int]]:
+        yield io.BytesIO(volumes[0]), len(volumes[0])
+
+    fmt = iostore_format((OGG_FORMAT,))
+    assert fmt.minimum_temporary is not None
+    assert fmt.minimum_temporary(
+        io.BytesIO(data), len(data), volumes=open_volume
+    ) == len(payload)
+
+
+def test_iostore_unindexed_truncation_and_inconsistent_index_modes() -> None:
+    data, _ = build_iostore((IoStoreFixtureEntry("a.wav", b"x"),), indexed=False)
+    with pytest.raises(MalformedFormat):
+        read_directory(io.BytesIO(data[:-1]), len(data) - 1)
+    indexed, _ = build_iostore((IoStoreFixtureEntry("a.wav", b"x"),))
+    inconsistent_flag = bytearray(indexed)
+    inconsistent_flag[80] &= ~8
+    with pytest.raises(UnsupportedFormat, match="has no file names") as first:
+        read_directory(io.BytesIO(inconsistent_flag), len(inconsistent_flag))
+    assert type(first.value) is UnsupportedFormat
+    inconsistent_size = bytearray(data)
+    inconsistent_size[80] |= 8
+    with pytest.raises(UnsupportedFormat, match="has no file names") as second:
+        read_directory(io.BytesIO(inconsistent_size), len(inconsistent_size))
+    assert type(second.value) is UnsupportedFormat
+
+
+def test_iostore_encrypted_and_unknown_unindexed_still_fail_plainly() -> None:
+    encrypted, _ = build_iostore(
+        (IoStoreFixtureEntry("a.wav", b"x"),), encrypted=True, indexed=False
+    )
+    unknown, _ = build_iostore((IoStoreFixtureEntry("a.wav", b"x"),), indexed=False)
+    unknown = bytes(bytearray(unknown[:16] + b"\x09" + unknown[17:]))
+    for data, message in (
+        (encrypted, "encrypted"),
+        (unknown, "unknown IoStore version"),
+    ):
+        with pytest.raises(UnsupportedFormat, match=message) as caught:
+            read_directory(io.BytesIO(data), len(data))
+        assert type(caught.value) is UnsupportedFormat
 
 
 def test_iostore_rejects_index_above_aggregate_limit(

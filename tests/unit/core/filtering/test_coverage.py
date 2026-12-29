@@ -42,7 +42,7 @@ from muteinous.core.filtering.text_edits import (
 from muteinous.core.filtering.word_catalog import load_word_catalog
 from muteinous.core.scan import AudioMetadata, ScanFailure, ScanFailureKind, ScanResult
 from muteinous.core.speech.analysis import SpeechAssessment, SpeechAssessmentKind
-from muteinous.core.speech.results import SpeechScanResult
+from muteinous.core.speech.results import SpeechScanResult, speech_coverage
 from muteinous.core.speech.signature import AnalysisSignature
 from muteinous.models.segment import Segment, SegmentKey
 from muteinous.models.source import SourceAssetId, SourceFingerprint
@@ -56,6 +56,7 @@ def _scan(
     audio_ids: tuple[str, ...] = (),
     segment_hints: Mapping[str, str] | None = None,
     portions: Mapping[str, tuple[LanguagePortion, ...]] | None = None,
+    skipped: bool = False,
 ) -> ScanResult:
     asset = SourceAssetId("asset")
     return ScanResult(
@@ -72,6 +73,11 @@ def _scan(
         {"enumeration": ScanFailure(ScanFailureKind.INACCESSIBLE, "synthetic")},
         segment_language_hints=segment_hints or {},
         language_portions=portions or {},
+        skipped=(
+            {SourceAssetId("not-an-archive"): "not an Unreal pak archive"}
+            if skipped
+            else {}
+        ),
     )
 
 
@@ -95,10 +101,11 @@ def _inputs(
 
 
 def test_partial_evidence_uses_separate_grounded_denominators() -> None:
-    scan = _scan(("one", "two", "three"))
+    scan = _scan(("one", "two", "three"), skipped=True)
     config, language, model = _inputs(scan)
     report = filtering_coverage(scan, config=config, language=language, model=model)
     assert report.inspection.inspected_segments == 3
+    assert report.inspection.skipped == 1
     assert report.inspection.failures[ScanFailureKind.MALFORMED] == 1
     assert report.inspection.enumeration_failures[ScanFailureKind.INACCESSIBLE] == 1
     assert sum(report.inspection.failures.values()) == 1
@@ -132,6 +139,15 @@ def test_partial_evidence_uses_separate_grounded_denominators() -> None:
     )
     assert empty.classification is not None and empty.classification.text.matched == 0
     assert empty.required_edits.text.not_planned == 0
+
+
+def test_speech_coverage_counts_skips_only_when_present() -> None:
+    signature = AnalysisSignature("{}", "fingerprint")
+    scan = _scan(("one",), skipped=True)
+    speech = SpeechScanResult("content", "source", signature, {}, {}, {})
+    assert speech_coverage(scan, speech)["skipped"] == 1
+    without_skips = _scan(("one",))
+    assert "skipped" not in speech_coverage(without_skips, speech)
 
 
 @pytest.mark.parametrize(

@@ -43,6 +43,7 @@ from muteinous.plugins.video_games.formats.containers.iostore import (
     IoStoreBlock,
     IoStoreChunk,
     IoStoreDirectory,
+    max_chunk_size,
     read_directory,
 )
 from muteinous.plugins.video_games.formats.errors import (
@@ -485,6 +486,11 @@ def iostore_format(
         cancelled: Callable[[], bool] | None = None,
         volumes: OpenVolume | None = None,
     ) -> int:
+        if (
+            max_chunk_size(stream, size, cancelled=cancelled)
+            <= ARCHIVE_MINIMUM_ENTRY_BYTES
+        ):
+            return 0
         directory = read_directory(stream, size, cancelled=cancelled)
         entries = sorted(
             (entry for entry in directory.chunks if entry.error is None),

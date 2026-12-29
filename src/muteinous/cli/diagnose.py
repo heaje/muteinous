@@ -258,6 +258,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(
                 f"Enumeration failure {enumeration_asset}: {failure.kind.value}: {failure.detail}"
             )
+        for asset, reason in scan.skipped.items():
+            print(f"Skipped (not a failure) {asset}: {reason}")
         code = 0
         speech: SpeechScanResult | None = None
         if not scan.segments:

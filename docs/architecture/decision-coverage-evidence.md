@@ -109,3 +109,80 @@ runs on Windows only. No user-facing feature uses these readers. A local
 read-only check was run; its results are not recorded here. The committed
 evidence does not establish real container behavior, broad version and codec
 coverage, or non-Windows real-decoder integration.
+
+## Unreal quiet skips and listing cost (#352)
+
+Issue #352 adds quiet scan notes for the two expected Unreal cases in the
+[amendment](decisions-amendments-december.md#amendment-2026-12-29-quiet-skipped-notes-for-two-expected-unreal-cases-352).
+Container classification is in the [pak reader](../../src/muteinous/plugins/video_games/formats/containers/pak.py)
+and [IoStore reader](../../src/muteinous/plugins/video_games/formats/containers/iostore.py);
+the IoStore temporary-space preflight is in the [audio adapter](../../src/muteinous/plugins/video_games/formats/audio/iostore.py).
+The [scan result](../../src/muteinous/core/scan.py) and
+[scan job](../../src/muteinous/plugins/video_games/scanning/job.py) carry skipped
+notes separately from failures. Synthetic unit and integration coverage is in
+[pak tests](../../tests/unit/plugins/video_games/formats/test_pak.py),
+[IoStore tests](../../tests/unit/plugins/video_games/formats/test_iostore.py),
+[scan tests](../../tests/integration/plugins/video_games/scanning/test_pak.py),
+[diagnose tests](../../tests/integration/cli/test_diagnose.py), and
+[coverage tests](../../tests/unit/core/filtering/test_coverage.py). The
+[benchmark README](../../benchmarks/unreal_listing/README.md) documents its
+scope and invocation.
+
+**Affected decisions:** D133's conservative-failure reporting is refined for
+these two cases. D134's encrypted-content requirements are unchanged. D139 and
+D143 still require uninspected content to remain visible as uninspected.
+
+**Listing cost.** Synthetic archives with 100,000 entries; each figure is the
+median of three runs on one Windows 11 machine with Python 3.14.11. “Preflight”
+is `minimum_temporary`; “listing” is `sounds` on a fingerprint-verified slice.
+The before run imported source from base commit `64502a9`; the after run
+imported the current source tree.
+Timings vary between runs; one base IoStore listing run measured 2.07 s against about 1.5 s in two others.
+
+| Synthetic archive | Before preflight (s) | Before listing (s) | After preflight (s) | After listing (s) |
+| --- | ---: | ---: | ---: | ---: |
+| pak v8 stored | 0.463 | 1.321 | 0.345 | 0.956 |
+| pak v8 Zlib | 0.577 | 1.724 | 0.473 | 1.340 |
+| pak v11 stored | 0.756 | 1.636 | 0.648 | 1.281 |
+| IoStore stored | 0.412 | 1.512 | 0.010 | 1.158 |
+| IoStore Zlib | 0.413 | 1.555 | 0.010 | 1.240 |
+| IoStore stored with a chunk larger than 8 MiB | 0.571 | 1.674 | 0.391 | 1.342 |
+
+The changes reduce name-safety and suffix-checking costs and parse fields more
+efficiently, bulk-read IoStore directory records, and avoid parsing an IoStore
+directory index during the temporary-space check when no chunk exceeds 8 MiB.
+Every entry's start is still read. The index is still parsed twice for pak
+archives and for IoStore containers with a chunk over 8 MiB. The benchmark
+measures per-entry CPU cost on small synthetic files, not disk reading,
+whole-file fingerprinting, or the listing share of a full scan.
+
+A local read-only check of installed games, observed by the implementing
+session, found 744 `.pak` files: 686 carried Unreal footer magic and 58 did not;
+none of those 58 began like an Unreal pak. Of the 686, 561 began with eight zero
+bytes, 120 were archives without files and began with a mount point, and 5 were
+fileless with an encrypted index. Of 148 IoStore containers, 8 had no file-name
+index, all of them the global container. Of the 140 named containers, 107 had
+at least one chunk over 8 MiB, so the preflight shortcut did not apply to most
+of them on this machine. These aggregate observations are not committed game
+data or a compatibility qualification.
+
+A second read-only run by the implementing session compared base commit
+`64502a9` with the changed code on the files then installed: 737 `.pak` and
+148 `.utoc` (the first check counted 744 `.pak`; the reason for the difference
+was not checked). The parsed index, temporary-space result and listing were
+identical for all 679 Unreal `.pak` files and all 140 named IoStore containers.
+The only differences were the 58 non-Unreal `.pak` files and the 8 unindexed
+containers changing from failure to skipped note; for those 8 the
+temporary-space check also now returns zero where it raised before, which the
+scan job already treated as no requirement. The new suffix function matched
+`PurePosixPath` on 1,657,398 entry names. No IoStore container listed any
+supported audio. With each of the 679 Unreal paks cut short in memory (at most
+64 KiB kept), 674 were still reported as failures and 5 were noted as skipped;
+that is the same number as the fileless encrypted-index archives in the first
+check, but their identity was not compared.
+
+**Not verified:** timing on real installations or disks; the share of a full
+end-to-end scan spent listing; Linux/macOS timing; peak memory; real decoding of
+audio from these containers; a file actually truncated or damaged in a real
+installation (truncation was only synthetic or simulated in memory); other
+engine versions or producers; or any user interface.

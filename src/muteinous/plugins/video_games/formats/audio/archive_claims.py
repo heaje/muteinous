@@ -3,14 +3,19 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from pathlib import PurePosixPath
 
 from muteinous.plugins.video_games.formats.audio.base import AudioFormat
 from muteinous.plugins.video_games.formats.containers.vpk import SIGNATURE_BYTES
 
 
 def suffix(name: str) -> str:
-    return PurePosixPath(name).suffix.casefold()
+    basename = next(
+        (part for part in reversed(name.split("/")) if part not in ("", ".")), ""
+    )
+    if "." not in basename.lstrip("."):
+        return ""
+    dot = basename.rfind(".")
+    return basename[dot:].casefold()
 
 
 def claim(inner: Sequence[AudioFormat], name: str, head: bytes) -> AudioFormat | None:

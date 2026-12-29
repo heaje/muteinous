@@ -30,9 +30,7 @@ invalid text names, unsupported compression, corrupt blocks and failed
 integrity checks are reported. Entries whose data overlaps another entry's data
 are refused. Detection decompresses only the start of a Zlib, Gzip or Zstandard
 block; LZ4 decodes the first block whole. Blocks that do not decode as declared
-are refused. A `.pak` file that is not an Unreal pak or is truncated is reported
-as unsupported. Entry SHA-1 is checked when an entry is copied or opened, not
-when it is only listed.
+are refused. A `.pak` file that is not an Unreal pak is recorded as a quiet skipped note, not a scan failure. Truncated, corrupt, encrypted and unsupported-version Unreal paks are still reported as failures. A file without pak footer magic still counts as an Unreal pak when it begins like one: with eight zero bytes (or is empty or shorter and all zero), or with a length-prefixed mount point starting `/` or `../` (an archive without files). The test has limits: another program's `.pak` that begins with eight zero bytes is reported as a failure, while a truncated archive without files whose index is encrypted or whose mount point is stored as UTF-16, or an archive damaged at both its start and its footer, is noted as skipped. See the [#352 amendment](architecture/decisions-amendments-december.md#amendment-2026-12-29-quiet-skipped-notes-for-two-expected-unreal-cases-352). Entry SHA-1 is checked when an entry is copied or opened, not when it is only listed.
 Index and entry SHA-1 values are integrity checks, not authenticity guarantees.
 An entry hash covers its stored (compressed) bytes, so intact stored data with
 incorrect decoder output is not detected by that hash. IoStore's hash covers
@@ -45,5 +43,6 @@ Shared audio size limits also apply; see [size and time limits](scanning.md#size
 Reads are read-only and cancellable.
 
 Audio in cooked assets, and writing or rebuilding archives are outside this
-reader's scope. No user interface uses this scan yet. Tests use synthetic
+reader's scope. No user interface uses this scan yet; `muteinous diagnose` is a
+diagnostic command that prints skipped notes. Tests use synthetic
 archives and do not establish behavior on every real archive.

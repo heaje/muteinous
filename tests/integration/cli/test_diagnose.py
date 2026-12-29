@@ -51,6 +51,17 @@ def test_empty_folder_runs_scan_without_models_and_reports_context_gap(
     assert "Filtering was not completed" in output
 
 
+def test_non_unreal_pak_is_printed_as_a_skipped_note(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    folder = tmp_path / "game"
+    folder.mkdir()
+    (folder / "foreign.pak").write_bytes(b"MZ" + b"\xff" * 64)
+    assert main(_args(folder, tmp_path)) == 0
+    output = capsys.readouterr().out
+    assert "Skipped (not a failure) foreign.pak: not an Unreal pak archive" in output
+
+
 def test_refuses_settings_root_inside_installation_without_writing(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

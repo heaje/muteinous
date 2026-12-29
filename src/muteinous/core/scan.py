@@ -73,6 +73,8 @@ class ScanResult:
     unused_chunks: (
         Mapping[SourceAssetId, Mapping[SourceAssetId, SourceFingerprint]] | None
     ) = None
+    # Recognised content with nothing to inspect; not a failure and does not affect complete.
+    skipped: Mapping[SourceAssetId, str] = field(default_factory=dict)
 
     @property
     def complete(self) -> bool:

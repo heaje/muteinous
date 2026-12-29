@@ -5,6 +5,10 @@ class UnsupportedFormat(ValueError):
     """The file uses a native variant not established by available evidence."""
 
 
+class SkippedContent(UnsupportedFormat):
+    """Recognised content with nothing to inspect: noted, not a failure."""
+
+
 class MalformedFormat(ValueError):
     """The supported structure is invalid or incomplete."""
 
