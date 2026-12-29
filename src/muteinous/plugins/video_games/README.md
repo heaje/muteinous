@@ -12,12 +12,27 @@ reading guide](../../../../docs/vpk-reading.md) and [Unreal pak reading
 guide](../../../../docs/unreal-pak-reading.md). Synthetic tests do not
 establish behavior on real archives.
 
+P3A archives are read in place and supported audio entries, including banks,
+are passed to existing readers; nested archives are refused. See the
+[P3A reading guide](../../../../docs/p3a-reading.md). No app screen uses this
+reader yet.
+
+CRAF archives are searched in place for SEAD banks; see the
+[CRAF reading guide](../../../../docs/craf-reading.md). No app screen uses this
+reader yet.
+
+FBQ archives are read in place and supported audio entries, including banks,
+are passed to existing readers; nested archives are refused. See the
+[FBQ reading guide](../../../../docs/fbq-reading.md). No app screen uses this
+reader yet.
+
 Unreal IoStore `.utoc` indexes and `.ucas` partitions are also read for
 supported audio entries. Chunks without directory paths are ignored, and
-containers without file names, encrypted containers, newer versions, and
-cross-partition chunks are unsupported. See the
-[IoStore reading guide](../../../../docs/unreal-iostore-reading.md). No user
-interface uses these readers.
+containers without a file-name index produce quiet skipped notes; encrypted
+containers, newer versions, and cross-partition chunks remain unsupported. See
+the [IoStore reading guide](../../../../docs/unreal-iostore-reading.md) and the
+[#352 reporting amendment](../../../../docs/architecture/decisions-amendments-december.md#amendment-2026-12-29-quiet-skipped-notes-for-two-expected-unreal-cases-352).
+No user interface uses these readers; `muteinous diagnose` prints skipped notes.
 
 ## Finding games
 

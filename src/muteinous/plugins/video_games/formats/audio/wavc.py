@@ -4,22 +4,18 @@ import struct
 from collections.abc import Callable, Iterator
 from typing import BinaryIO
 
-from muteinous.core.audio.pcm import BLOCK_FRAMES, PCMFormat, checked_blocks
-from muteinous.plugins.video_games.formats.audio.base import AudioFormat
-from muteinous.plugins.video_games.formats.audio.decode import (
-    create_decoder,
-    decode_packet,
-    interleaved,
+from muteinous.core.audio.pcm import PCMFormat, checked_blocks
+from muteinous.plugins.video_games.formats.audio.acm import (
+    MAX_BLOCK_VALUES,
+    decode_acm,
 )
+from muteinous.plugins.video_games.formats.audio.base import AudioFormat
 from muteinous.plugins.video_games.formats.audio.reading import read_exact
 from muteinous.plugins.video_games.formats.errors import (
     MalformedFormat,
     ReadCancelled,
     UnsupportedFormat,
 )
-
-MAX_BLOCK_VALUES = 65_536
-READ_WINDOW = 64 * 1024
 
 
 class WAVCReader:
@@ -111,59 +107,16 @@ class WAVCReader:
         """The caller owns the source stream."""
 
     def _native_blocks(self) -> Iterator[bytes]:
-        decoder = create_decoder(
-            "interplayacm",
+        yield from decode_acm(
             self._extradata,
-            self._info.rate,
-            self._info.channels,
+            self._info,
+            self._total_values,
+            self._block_values,
+            self._chunk,
+            self._compressed_remaining,
+            self._read,
+            self._check,
         )
-        values = bytearray()
-        remaining = self._compressed_remaining
-        # ACM needs one zero sentinel; invalid 0xff padding forces truncated streams
-        # to fail instead of silently yielding zero-filled PCM.
-        padding = b"\x00" + b"\xff" * (self._block_values + 2 * self._chunk)
-        produced = 0
-        emitted = 0
-
-        def packets() -> Iterator[bytes]:
-            nonlocal remaining
-            while remaining:
-                window = self._read(min(READ_WINDOW, remaining))
-                remaining -= len(window)
-                for offset in range(0, len(window), self._chunk):
-                    yield window[offset : offset + self._chunk]
-            for offset in range(0, len(padding), self._chunk):
-                yield padding[offset : offset + self._chunk]
-
-        block_bytes = BLOCK_FRAMES * self._info.frame_bytes
-        expected_bytes = self._total_values * 2
-        for packet in packets():
-            self._check()
-            for frame in decode_packet(decoder, packet):
-                decoded = interleaved(frame)
-                values.extend(decoded)
-                produced += len(decoded) // 2
-                while (
-                    len(values) >= block_bytes
-                    and emitted + block_bytes <= expected_bytes
-                ):
-                    yield bytes(values[:block_bytes])
-                    del values[:block_bytes]
-                    emitted += block_bytes
-            if produced >= self._total_values:
-                break
-        if produced < self._total_values:
-            raise MalformedFormat("ACM stream ended before its sample count")
-        required = max(0, expected_bytes - emitted)
-        if len(values) < required:
-            raise MalformedFormat("ACM stream ended before its sample count")
-        if required:
-            del values[required:]
-            yield bytes(values)
-        while remaining:
-            count = min(READ_WINDOW, remaining)
-            self._read(count)
-            remaining -= count
 
 
 def _matches_wavc_head(head: bytes) -> bool:

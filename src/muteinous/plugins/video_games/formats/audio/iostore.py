@@ -31,6 +31,7 @@ from muteinous.plugins.video_games.formats.audio.base import (
     SoundProblem,
 )
 from muteinous.plugins.video_games.formats.audio.containers import VerifiedBlockMismatch
+from muteinous.plugins.video_games.formats.audio.cooked import BinkaReader
 from muteinous.plugins.video_games.formats.audio.embedded import (
     EmbeddedSound,
     bounded_slice,
@@ -38,11 +39,17 @@ from muteinous.plugins.video_games.formats.audio.embedded import (
     reject_identity_conflicts,
 )
 from muteinous.plugins.video_games.formats.containers.compression import decode_block
+from muteinous.plugins.video_games.formats.containers.cooked import (
+    MAX_PACKAGE_BYTES,
+    parse_package,
+    parse_soundwave,
+)
 from muteinous.plugins.video_games.formats.containers.iostore import (
     MAGIC,
     IoStoreBlock,
     IoStoreChunk,
     IoStoreDirectory,
+    max_chunk_size,
     read_directory,
 )
 from muteinous.plugins.video_games.formats.errors import (
@@ -58,6 +65,12 @@ class IoStoreSound(Sound):
     chunk: IoStoreChunk = field(kw_only=True)
     blocks: tuple[tuple[int, int, int, str], ...] = field(kw_only=True)
     skip: int = field(kw_only=True)
+
+
+@dataclass(frozen=True, slots=True)
+class CookedIoStoreSound(Sound):
+    package: IoStoreSound = field(kw_only=True)
+    bulk: IoStoreSound = field(kw_only=True)
 
 
 def _chunk_layout(
@@ -158,8 +171,10 @@ def _copy_verified(
     write: Callable[[bytes], object],
     *,
     cancelled: Callable[[], bool] | None,
+    check_temporary_space: bool = True,
 ) -> None:
-    require_temporary_space(sound.size)
+    if check_temporary_space:
+        require_temporary_space(sound.size)
     sha = hashlib.sha1()
     blake = blake3()
     total = 0
@@ -215,6 +230,8 @@ def iostore_format(
         summary: list[Exception] = []
         bank_names: set[str] = set()
         total = 0
+        layouts: dict[int, tuple[int, tuple[tuple[int, IoStoreBlock], ...], int]] = {}
+        entries_by_path = {entry.path.casefold(): entry for entry in directory.chunks}
 
         def add_entry(
             entry: IoStoreChunk,
@@ -289,6 +306,140 @@ def iostore_format(
                     return
                 fmt = claim(formats, entry.path, head)
                 if fmt is None:
+                    if (
+                        suffix(entry.path) == ".uasset"
+                        and entry.size <= MAX_PACKAGE_BYTES
+                    ):
+                        bulk_path = (entry.path[:-7] + ".ubulk").casefold()
+                        bulk_entry = entries_by_path.get(bulk_path)
+                    else:
+                        bulk_entry = None
+                    if bulk_entry is not None:
+
+                        def cooked_problem(error: Exception) -> None:
+                            problems.append(SoundProblem(entry.path, error))
+
+                        if opened is None:
+                            if read_error is not None:
+                                report(entry.path, read_error, problems, summary)
+                            return
+                        package_sound = IoStoreSound(
+                            entry.path,
+                            0,
+                            entry.size,
+                            extents=(Extent(partition, start, span),),
+                            chunk=entry,
+                            blocks=sound_blocks,
+                            skip=entry.offset % directory.block_size,
+                        )
+                        package_data = bytearray()
+                        try:
+                            package_source = bounded_slice(
+                                opened[0], start, span, opened[1]
+                            )
+                            _copy_verified(
+                                package_source,
+                                package_sound,
+                                package_data.extend,
+                                cancelled=cancelled,
+                                check_temporary_space=False,
+                            )
+                        except (MalformedFormat, UnsupportedFormat, OSError) as error:
+                            report(entry.path, error, problems, summary)
+                            return
+                        package = parse_package(
+                            bytes(package_data), cancelled=cancelled
+                        )
+                        if package is None:
+                            if read_error is not None:
+                                report(entry.path, read_error, problems, summary)
+                            return
+                        try:
+                            cooked = parse_soundwave(
+                                bytes(package_data), package, cancelled=cancelled
+                            )
+                            layout = layouts.get(bulk_entry.index)
+                            if layout is None or bulk_entry.error is not None:
+                                raise MalformedFormat(
+                                    "cooked SoundWave .ubulk chunk is unavailable"
+                                )
+                            if bulk_entry.size > limits.max_sound_bytes - entry.size:
+                                raise UnsupportedFormat(
+                                    "cooked SoundWave exceeds the sound size limit"
+                                )
+                            if (
+                                total + entry.size + bulk_entry.size
+                                > limits.max_archive_audio_bytes
+                            ):
+                                raise UnsupportedFormat(
+                                    "IoStore audio exceeds the archive audio limit"
+                                )
+                            bulk_partition, bulk_selected, bulk_start = layout
+                            if not bulk_selected:
+                                raise MalformedFormat(
+                                    "cooked SoundWave bulk chunk is empty"
+                                )
+                            bulk_end = (
+                                bulk_selected[-1][1].disk_offset
+                                + bulk_selected[-1][1].compressed_size
+                            )
+                            bulk_span = bulk_end - bulk_start
+                            bulk_blocks = tuple(
+                                (
+                                    block.disk_offset - bulk_start,
+                                    block.compressed_size,
+                                    block.uncompressed_size,
+                                    block.method,
+                                )
+                                for _index, block in bulk_selected
+                            )
+                            bulk_sound = IoStoreSound(
+                                bulk_entry.path,
+                                0,
+                                bulk_entry.size,
+                                extents=(
+                                    Extent(bulk_partition, bulk_start, bulk_span),
+                                ),
+                                chunk=bulk_entry,
+                                blocks=bulk_blocks,
+                                skip=bulk_entry.offset % directory.block_size,
+                            )
+                            if bulk_partition != partition:
+                                raise UnsupportedFormat(
+                                    "cooked SoundWave chunks span data partitions"
+                                )
+                            if cooked.bulk_size != bulk_entry.size:
+                                raise MalformedFormat(
+                                    "cooked audio record is corrupt or uses an unsupported layout"
+                                )
+                            bulk_offset = 0
+                            for expected, length in cooked.bulk_offsets:
+                                if expected != bulk_offset:
+                                    raise MalformedFormat(
+                                        "cooked audio record is corrupt or uses an unsupported layout"
+                                    )
+                                bulk_offset += length
+                            if bulk_offset != bulk_entry.size:
+                                raise MalformedFormat(
+                                    "cooked audio record is corrupt or uses an unsupported layout"
+                                )
+                        except (MalformedFormat, UnsupportedFormat) as error:
+                            cooked_problem(error)
+                            return
+                        total += entry.size + bulk_entry.size
+                        sounds.append(
+                            CookedIoStoreSound(
+                                entry.path,
+                                0,
+                                entry.size + bulk_entry.size,
+                                extents=(
+                                    Extent(partition, start, span),
+                                    Extent(partition, bulk_start, bulk_span),
+                                ),
+                                package=package_sound,
+                                bulk=bulk_sound,
+                            )
+                        )
                     if read_error is not None:
                         report(entry.path, read_error, problems, summary)
                     return
@@ -391,6 +542,9 @@ def iostore_format(
                 continue
             groups.setdefault(partition, []).append((entry, selected, start))
         for partition, entries in groups.items():
+            for entry, selected, start in entries:
+                layouts[entry.index] = (partition, selected, start)
+        for partition, entries in groups.items():
             if cancelled is not None and cancelled():
                 raise ReadCancelled("IoStore read cancelled")
             if volumes is None:
@@ -456,6 +610,47 @@ def iostore_format(
             raise UnsupportedFormat(
                 "Embedded IoStore bank sounds require staged bank reading"
             )
+        if isinstance(sound, CookedIoStoreSound):
+            with tempfile.SpooledTemporaryFile(max_size=8 * 1024 * 1024) as staged:
+                package_span = sound.package.extents[0].size
+                bulk_span = sound.bulk.extents[0].size
+                total_span = package_span + bulk_span
+                package_source = bounded_slice(source, 0, package_span, total_span)
+                package_data = bytearray()
+                _copy_verified(
+                    package_source,
+                    sound.package,
+                    package_data.extend,
+                    cancelled=cancelled,
+                )
+                package = parse_package(bytes(package_data), cancelled=cancelled)
+                if package is None:
+                    raise MalformedFormat("cooked SoundWave package changed")
+                cooked = parse_soundwave(
+                    bytes(package_data), package, cancelled=cancelled
+                )
+                require_temporary_space(cooked.bulk_size + len(cooked.inline))
+                staged.write(cooked.inline)
+                bulk_source = bounded_slice(source, package_span, bulk_span, total_span)
+                with temporary_writes():
+                    _copy_verified(
+                        bulk_source,
+                        sound.bulk,
+                        staged.write,
+                        cancelled=cancelled,
+                    )
+                staged_size = staged.tell()
+                staged.seek(0)
+                with closing(
+                    cast(
+                        AudioReader,
+                        BinkaReader(
+                            cast(BinaryIO, staged), staged_size, cancelled=cancelled
+                        ),
+                    )
+                ) as reader:
+                    yield reader
+            return
         if not isinstance(sound, IoStoreSound):
             raise MalformedFormat("IoStore sound has no chunk")
         with tempfile.SpooledTemporaryFile(max_size=8 * 1024 * 1024) as staged:
@@ -485,6 +680,11 @@ def iostore_format(
         cancelled: Callable[[], bool] | None = None,
         volumes: OpenVolume | None = None,
     ) -> int:
+        if (
+            max_chunk_size(stream, size, cancelled=cancelled)
+            <= ARCHIVE_MINIMUM_ENTRY_BYTES
+        ):
+            return 0
         directory = read_directory(stream, size, cancelled=cancelled)
         entries = sorted(
             (entry for entry in directory.chunks if entry.error is None),

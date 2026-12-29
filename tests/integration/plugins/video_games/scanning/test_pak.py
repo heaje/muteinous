@@ -10,16 +10,72 @@ from muteinous.infrastructure.persistence.performance_settings import (
     PerformanceSettings,
     RecommendedSettings,
 )
+from muteinous.infrastructure.storage._filesystem import canonical_json
+from muteinous.infrastructure.storage.scan_payloads import decode_scan, scan_value
 from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespace
 from muteinous.models.source import SourceAssetId
 from muteinous.plugins.video_games.formats.audio.supported import audio_formats
 from muteinous.plugins.video_games.scanning.job import submit_scan
 from muteinous.plugins.video_games.scanning.speech import submit_speech_analysis
+from tests.support.iostore import IoStoreFixtureEntry, build_iostore
 from tests.support.pak import PakFixtureEntry, build_pak, build_v11_pak
 from tests.support.scanning import make_queue, originals, write_wav
 from tests.support.speech import FakeAligner, FakeRecognizer, speech_pipeline
 from tests.support.wwise import build_wem, stand_in_provider
 from tests.support.wwise_banks import build_bank
+
+
+def test_archive_skips_persist_and_are_revisited(tmp_path: Path) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    wav = write_wav(tmp_path / "voice.wav")
+    (root / "good.pak").write_bytes(
+        build_pak((PakFixtureEntry("voice.wav", wav),), version=5)
+    )
+    (root / "foreign.pak").write_bytes(b"MZ" + b"\xff" * 64)
+    unindexed, _ = build_iostore(
+        (IoStoreFixtureEntry("unused.wav", b"x"),), indexed=False
+    )
+    (root / "global.utoc").write_bytes(unindexed)
+    truncated = build_pak((PakFixtureEntry("x", b"payload"),), version=5)[:8]
+    (root / "broken.pak").write_bytes(truncated)
+    namespace = ProvisionalNamespace("video-games", "known-originals")
+    formats = audio_formats()
+    with make_queue() as queue:
+        job = submit_scan(
+            queue,
+            namespace=namespace,
+            root=root,
+            check_original=originals,
+            formats=formats,
+        )
+        assert queue.drain(10)
+        scan = queue.snapshot(job).result
+        assert isinstance(scan, ScanResult)
+        assert set(scan.skipped) == {
+            SourceAssetId("foreign.pak"),
+            SourceAssetId("global.utoc"),
+        }
+        assert set(scan.failures) == {SourceAssetId("broken.pak")}
+        assert not scan.complete
+        restored = decode_scan(canonical_json(scan_value(scan)))
+        assert restored.skipped == scan.skipped
+
+        (root / "good.pak").unlink()
+        (root / "broken.pak").unlink()
+        next_job = submit_scan(
+            queue,
+            namespace=namespace,
+            root=root,
+            check_original=originals,
+            formats=formats,
+            previous=restored,
+        )
+        assert queue.drain(10)
+        only_skips = queue.snapshot(next_job).result
+        assert isinstance(only_skips, ScanResult)
+        assert only_skips.complete
+        assert only_skips.skipped == restored.skipped
 
 
 def test_pak_scan_reuse_changed_archive_and_speech(tmp_path: Path) -> None:

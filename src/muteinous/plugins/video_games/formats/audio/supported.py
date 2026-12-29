@@ -7,13 +7,17 @@ from muteinous.infrastructure.tools.vgmstream import (
     VgmstreamDecoder,
     with_time_limit,
 )
+from muteinous.plugins.video_games.formats.audio.acm import acm_format
 from muteinous.plugins.video_games.formats.audio.archives import zip_format
 from muteinous.plugins.video_games.formats.audio.ast import AST_FORMAT
 from muteinous.plugins.video_games.formats.audio.base import AudioFormat
+from muteinous.plugins.video_games.formats.audio.bif import bif_format
 from muteinous.plugins.video_games.formats.audio.containers import (
     bank_format,
     package_format,
 )
+from muteinous.plugins.video_games.formats.audio.craf import craf_format
+from muteinous.plugins.video_games.formats.audio.fbq import fbq_format
 from muteinous.plugins.video_games.formats.audio.fsb import (
     fmod_format,
     fsb_format,
@@ -22,6 +26,7 @@ from muteinous.plugins.video_games.formats.audio.iostore import iostore_format
 from muteinous.plugins.video_games.formats.audio.isb import isb_format
 from muteinous.plugins.video_games.formats.audio.mp3 import MP3_FORMAT
 from muteinous.plugins.video_games.formats.audio.ogg import OGG_FORMAT
+from muteinous.plugins.video_games.formats.audio.p3a import p3a_format
 from muteinous.plugins.video_games.formats.audio.pak import pak_format
 from muteinous.plugins.video_games.formats.audio.sead import sead_format
 from muteinous.plugins.video_games.formats.audio.unity import unity_format
@@ -38,6 +43,7 @@ def audio_formats(
     """Build the supported format list with an optional Wwise decoder."""
     if decoder is not None:
         decoder = with_time_limit(decoder, float(limits.decoder_timeout_seconds))
+    sead = sead_format(decoder, limits)
     # Earlier formats win when more than one format recognizes a candidate.
     inner = (
         AST_FORMAT,
@@ -48,9 +54,10 @@ def audio_formats(
         unity_format(decoder, limits),
         fmod_format(decoder, limits),
         isb_format(decoder, limits),
-        sead_format(decoder, limits),
+        sead,
         WAV_FORMAT,
         WAVC_FORMAT,
+        acm_format(decoder, limits),
         OGG_FORMAT,
         MP3_FORMAT,
     )
@@ -59,8 +66,12 @@ def audio_formats(
         *inner,
         zipped,
         vpk_format((*inner, zipped), limits),
+        bif_format(inner, limits),
+        p3a_format(inner, limits),
+        fbq_format(inner, limits),
         pak_format((*inner, zipped), limits),
         iostore_format((*inner, zipped), limits),
+        craf_format(sead, limits),
     )
 
 

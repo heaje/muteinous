@@ -1,6 +1,6 @@
 # Installation scanning — Issue #53
 
-This guide describes the explicit scheduled installation scan approved in the [Issue #53 decisions](architecture/decisions-amendments-m1-m2.md#approved-issue-53-implementation-decisions-2026-11-29). Supported audio formats include standalone AST, PCM and compressed WAV, standalone MP3, WAVC-wrapped Interplay ACM, Ogg Vorbis/Opus, Wwise WEM in loose files, banks, and packages, supported audio entries inside ZIP, VPK, Unreal `.pak` and IoStore containers, plus FSB, FMOD, ISACT and SEAD banks and streamed clips from supported UnityFS bundles. For native format structure and reader evidence, see [native AST format](ast-scanning.md), [standalone PCM WAV format](wav-scanning.md), [Ogg and WAVC](ogg-wavc-scanning.md), [MP3 and compressed WAV](mp3-adpcm-reading.md), [Wwise reading](wwise-reading.md), [ZIP reading](zip-reading.md), [VPK reading](vpk-reading.md), [Unreal pak reading](unreal-pak-reading.md), [Unreal IoStore reading](unreal-iostore-reading.md), [FMOD, FSB, ISACT and SEAD reading](fmod-isact-sead-reading.md), and [Unity audio reading](unity-reading.md).
+This guide describes the explicit scheduled installation scan approved in the [Issue #53 decisions](architecture/decisions-amendments-m1-m2.md#approved-issue-53-implementation-decisions-2026-11-29). Supported audio formats include standalone AST, PCM and compressed WAV, standalone MP3, WAVC-wrapped and raw Interplay ACM, Ogg Vorbis/Opus, Wwise WEM in loose files, banks, and packages, supported audio entries inside ZIP, VPK, Infinity Engine BIF, P3A, FBQ, CRAF, Unreal `.pak` and IoStore containers, plus FSB, FMOD, ISACT and SEAD banks and streamed clips from supported UnityFS bundles. For native format structure and reader evidence, see [native AST format](ast-scanning.md), [standalone PCM WAV format](wav-scanning.md), [Ogg and WAVC](ogg-wavc-scanning.md), [MP3 and compressed WAV](mp3-adpcm-reading.md), [Wwise reading](wwise-reading.md), [ZIP reading](zip-reading.md), [VPK reading](vpk-reading.md), [Infinity Engine BIF and ACM](infinity-engine-reading.md), [P3A reading](p3a-reading.md), [FBQ reading](fbq-reading.md), [CRAF reading](craf-reading.md), [Unreal pak reading](unreal-pak-reading.md), [Unreal IoStore reading](unreal-iostore-reading.md), [FMOD, FSB, ISACT and SEAD reading](fmod-isact-sead-reading.md), and [Unity audio reading](unity-reading.md).
 
 Before heavy work, scanning reports the largest known minimum temporary copy
 from candidate listings. This is a floor, not a total-use estimate, and never
@@ -20,6 +20,29 @@ index and entry SHA-1 values are integrity checks, not authenticity. See the
 IoStore `.utoc` indexes use matching `.ucas` data partitions. Their chunk hashes
 cover decompressed data; signature blocks are skipped, not verified. See the
 [Unreal IoStore reading guide](unreal-iostore-reading.md).
+UE5 streamed Bink Audio SoundWaves in IoStore packages are scanned under their
+`.uasset` identity. Listing reads only the `.uasset`; missing `.ubulk` siblings
+and packages larger than 1 MiB are silently unlisted. See the
+[cooked-audio limits](unreal-iostore-reading.md#cooked-soundwave-audio-254).
+
+Infinity Engine BIF archives are read directly from their file tables. Audio
+segment IDs are `bif:<archive path>::<file index>`; KEY files are not read.
+Compressed BIF variants are refused. See the
+[Infinity Engine reading guide](infinity-engine-reading.md).
+
+P3A archives are read in place, and supported entries are classified by content
+then suffix and passed to existing readers. Segment IDs are
+`p3a:<archive path>::<entry name>`; bank sounds add `::<bank sound key>`.
+Nested archives are refused. See the [P3A reading guide](p3a-reading.md).
+
+CRAF archives are searched in place for raw or zlib-compressed SEAD banks;
+segment IDs use each bank's byte position. See the
+[CRAF reading guide](craf-reading.md).
+
+FBQ archives are read in place, and supported entries are classified by content
+then suffix and passed to existing readers, including Wwise banks. Segment IDs
+are `fbq:<archive path>::<entry name>`; bank sounds add `::<bank sound key>`.
+Nested archives are refused. See the [FBQ reading guide](fbq-reading.md).
 
 ## Explicit scheduled scan boundary
 
@@ -29,7 +52,7 @@ The initial real operation is [`submit_scan`](../src/muteinous/plugins/video_gam
 
 The queue owner runs installation scans on the one shared serial queue: one physically executing job at a time, in FIFO order, with no CPU or source-I/O reservations and no capacity overrides ([serial job amendment](architecture/decisions-amendments-december.md#amendment-2026-12-05-serial-application-job-execution)). It routes `installation-scan` plans to `validate_scan_plan` with the same original check. The plan records the format IDs at submission. Dispatch is lightweight; the worker rechecks the original context before and after processing, checks ordinary path components and root containment, reads on stable opened handles, validates exact observed byte counts, checks handle/path identity, size and mtime, and rechecks path eligibility before accepting results. This rejects detectable changes, not every possible check/open or check/return race; the scan is not an atomic filesystem snapshot. The same later authoritative fingerprint gate applies to any reuse. Cancellation is cooperative between bounded operations; a blocked OS call may delay physical release. The queue prevents cancelled work from publishing a result.
 
-Each scheduled installation scan returns one [`ScanResult`](../src/muteinous/core/scan.py) per `ProvisionalNamespace` across all supported formats. Results retain identity-only segments, separate audio metadata, dependency associations, verified source fingerprints and explicit asset failures (unsupported, malformed, inaccessible, unstable), in a source-context and content namespace. Segment IDs are `<format id>:<relative asset path>`; AST IDs are `ast:...`, WAV IDs are `wav:...`, WAVC IDs are `wavc:...`, WEM IDs are `wem:...`, bank IDs are `bnk:...`, package IDs are `pck:...`, and MP3 IDs are `mp3:...`. Duration is derived. The `complete` property means enumeration and all discovered candidates of the supported formats finished successfully, not that the game has no other audio or unsupported/undiscovered content. Empty successful inventories have no occurrences; a completed job with asset or enumeration failures is incomplete. Failed or cancelled jobs publish no successful scan. Valid results from unaffected candidates are retained; only fully decoded and verified assets enter the success mappings. Neither discovery nor the lightweight probe invokes scanning.
+Each scheduled installation scan returns one [`ScanResult`](../src/muteinous/core/scan.py) per `ProvisionalNamespace` across all supported formats. Results retain identity-only segments, separate audio metadata, dependency associations, verified source fingerprints and explicit asset failures (unsupported, malformed, inaccessible, unstable), in a source-context and content namespace. Segment IDs are `<format id>:<relative asset path>`; AST IDs are `ast:...`, WAV IDs are `wav:...`, WAVC IDs are `wavc:...`, BIF entry IDs are `bif:<archive path>::<file index>`, WEM IDs are `wem:...`, bank IDs are `bnk:...`, package IDs are `pck:...`, and MP3 IDs are `mp3:...`. Duration is derived. The `complete` property means enumeration and all discovered candidates of the supported formats finished successfully, not that the game has no other audio or unsupported/undiscovered content. Empty successful inventories have no occurrences; a completed job with asset or enumeration failures is incomplete. Failed or cancelled jobs publish no successful scan. Valid results from unaffected candidates are retained; only fully decoded and verified assets enter the success mappings. Separate skipped notes record the two expected Unreal cases described in the [#352 amendment](architecture/decisions-amendments-december.md#amendment-2026-12-29-quiet-skipped-notes-for-two-expected-unreal-cases-352); they do not make the scan incomplete, are persisted, and are revisited on every scan. A skipped file remains uninspected and is not evidence of no speech or of filtering. `muteinous diagnose` prints these notes; there is no user interface using the scan. Neither discovery nor the lightweight probe invokes scanning.
 
 The installation scan itself performs no ASR or speech classification. A separate scheduled [speech-analysis job](speech-recognition.md) consumes a completed `ScanResult`; it does not alter the scan. This slice still provides no automatic compatibility determination across original contexts or original/backup resolution, preview, Apply, or tool acquisition. Preserve the outstanding [deferred verification obligations](../.agents/current-state.md#deferred-verification), including [#68](https://github.com/heaje/muteinous/issues/68).
 
@@ -61,10 +84,10 @@ and never overwritten.
 
 | Limit | Key in settings file | Default (= minimum) | Maximum | Applies to |
 | --- | --- | --- | --- | --- |
-| Largest single sound | `max_sound_bytes` | 512 MiB | 2 GiB | Wwise WEM media (loose and inside `.bnk`/`.pck`) and plain (non-bank) audio entries inside ZIP/VPK/Unreal pak/IoStore archives. Other loose audio files have no such limit. |
-| Largest sound bank | `max_bank_bytes` | 2 GiB | 4 GiB | Each FSB bank (loose `.fsb`, inside FMOD `.bank` files, and Unity clip data), each ISACT `.isb` and SEAD `.sab`/`.mab` bank, and non-Unity bank entries inside ZIP/VPK/Unreal pak/IoStore archives. |
-| Largest Unity bundle inside an archive | `max_bundle_bytes` | 8 GiB | 32 GiB | Unity bundle entries inside ZIP/VPK/Unreal pak/IoStore archives. A VPK entry cannot exceed about 4 GiB by its format. Loose bundles have no such limit. |
-| Total audio per archive | `max_archive_audio_bytes` | 32 GiB | 256 GiB | Claimed audio entries, banks included, of one ZIP, VPK, Unreal pak, or IoStore container. |
+| Largest single sound | `max_sound_bytes` | 512 MiB | 2 GiB | Wwise WEM media (loose and inside `.bnk`/`.pck`), raw ACM, plain (non-bank) audio entries inside ZIP/VPK/BIF/Unreal pak/IoStore archives, and every compressed P3A or FBQ entry, including banks. Other loose audio files have no such limit. |
+| Largest sound bank | `max_bank_bytes` | 2 GiB | 4 GiB | Each FSB bank (loose `.fsb`, inside FMOD `.bank` files, and Unity clip data), each ISACT `.isb` and SEAD `.sab`/`.mab` bank including CRAF banks, and non-Unity bank entries inside ZIP/VPK/Unreal pak/IoStore archives and stored P3A or FBQ entries. |
+| Largest Unity bundle inside an archive | `max_bundle_bytes` | 8 GiB | 32 GiB | Unity bundle entries inside ZIP/VPK/P3A/FBQ/Unreal pak/IoStore archives when stored. A VPK entry cannot exceed about 4 GiB by its format. Loose bundles have no such limit. |
+| Total audio per archive | `max_archive_audio_bytes` | 32 GiB | 256 GiB | Claimed audio entries, banks included, of one ZIP, VPK, BIF, P3A, FBQ, CRAF, Unreal pak, or IoStore container. |
 | Decoder time limit per vgmstream run | `decoder_timeout_seconds` | 300 s | 3600 s | Each vgmstream run. |
 | Maximum speech clip duration | `max_speech_clip_seconds` | 30 min = 1800 s | 120 min = 7200 s | Speech analysis only, not the scan. |
 

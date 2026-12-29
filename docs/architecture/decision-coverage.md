@@ -236,6 +236,20 @@ Navigate to the detailed coverage row; canonical decision text and amendments re
 
 ## [Unreal IoStore reading (#343)](decision-coverage-evidence.md#unreal-iostore-reading-343)
 
+## [Cooked Unreal SoundWave reading (#254)](decision-coverage-evidence.md#cooked-unreal-soundwave-reading-254)
+
+## [Unreal quiet skips and listing cost (#352)](decision-coverage-evidence.md#unreal-quiet-skips-and-listing-cost-352)
+
+## [Infinity Engine BIF and raw ACM reading (#258)](decision-coverage-evidence.md#infinity-engine-bif-and-raw-acm-reading-258)
+
+## [P3A archive reading (#259)](decision-coverage-evidence.md#p3a-archive-reading-259)
+
+## [SEAD header variant survey (#266)](decision-coverage-evidence.md#sead-header-variant-survey-266)
+
+## [CRAF SEAD reading (#270)](decision-coverage-evidence.md#craf-sead-reading-270)
+
+## [FBQ archive reading (#260)](decision-coverage-evidence.md#fbq-archive-reading-260)
+
 ## Updating this tracker
 
 The [deferred verification register](../../.agents/current-state.md#deferred-verification) is the cross-task home for outstanding checks transferred from closed implementation issues; issue closure does not change verification status. Experimental branch-only evidence is not main-branch implementation.

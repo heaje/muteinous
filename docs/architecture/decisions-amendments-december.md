@@ -635,3 +635,15 @@ Keep the user's choice across a model or prompt change; record the model and pro
 **Implementation choices, not decided by the maintainer:** The whole `JudgeIdentity` is recorded, and any field difference counts as earlier. Unknown is reported separately from current and earlier. Override schema 2 reads schema-1 files as unknown and rewrites them only on the next change. The judge input hash is unchanged.
 
 **Not covered:** no application caller or UI; synthetic tests only.
+
+## Amendment 2026-12-29: quiet skipped notes for two expected Unreal cases (#352)
+
+**Status: Decided by the maintainer on 2026-12-29 ([#352](https://github.com/heaje/muteinous/issues/352)).** For IoStore containers without a file-name index (including the engine's global container) and for `.pak` files that are not Unreal archives, show a quiet skipped note instead of a scan failure, and do not hide them completely. Truncated, corrupt, encrypted or unsupported-version Unreal archives are still reported as before.
+
+**Implementation choices, not decided by the maintainer:**
+
+- Notes are kept in `ScanResult.skipped`, separate from failures, and do not make a scan incomplete. They are saved with the scan, printed by `muteinous diagnose`, counted in the speech and filtering coverage summaries and counted by reason by the installation validation script. A skipped file is looked at again on every scan.
+- A skipped file is still uninspected: the note is not evidence that it holds no speech, and nothing may present it as filtered.
+- A `.pak` without pak footer magic is taken as not Unreal only if it also does not begin like one: eight zero bytes (every entry header records offset zero; an empty or all-zero short file counts) or a length-prefixed mount point starting `/` or `../` (an archive without files). So truncated pak archives keep their failure. Limits: a truncated archive with no files whose index is encrypted, or whose mount point is stored as UTF-16, and an archive damaged at both its start and footer, are noted as skipped; another program's `.pak` that begins with eight zero bytes is still reported as a failure.
+- An IoStore container counts as having no file-name index only when the indexed flag is unset and the index size is zero; if only one holds, it is still reported as a failure.
+- Listing speed-ups (see the [evidence entry](decision-coverage-evidence.md#unreal-quiet-skips-and-listing-cost-352)) change no reported result; a parsed-index cache was not added because its memory would grow with every container in an installation.

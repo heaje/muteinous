@@ -42,3 +42,92 @@ def build_wavc(*, level: int = 7, rows: int = 16, channels: int = 1) -> bytes:
         0,
     )
     return header + acm
+
+
+def build_oversized_raw_acm(
+    *, channels: int = 2, filler: int = 16, blocks: int = 1
+) -> bytes:
+    bits = _BitWriter()
+    for _ in range(blocks):
+        bits.put(0, 4)
+        bits.put(1, 16)
+        for _ in range(2):
+            bits.put(filler, 5)
+            for _ in range(4):
+                bits.put(0, 16)
+    return (
+        b"\x97\x28\x03\x01"
+        + struct.pack("<IHHH", blocks * 8, channels, 8000, 0x41)
+        + bits.bytes()
+    )
+
+
+def build_variable_oversized_raw_acm() -> bytes:
+    bits = _BitWriter()
+    bits.put(0, 4)
+    bits.put(1, 16)
+
+    def grouped(index: int) -> None:
+        row = 0
+        long_form = True
+        while row < 5:
+            if not long_form:
+                bits.put(0, 1)
+                row += 2
+                long_form = True
+                continue
+            bits.put(1, 1)
+            if index == 17:
+                bits.put(0, 1)
+            elif index == 20:
+                bits.put(1, 1)
+                bits.put(0, 2)
+            elif index == 23:
+                bits.put(0, 1)
+            else:
+                bits.put(1, 1)
+                bits.put(0, 3)
+            row += 1
+            long_form = False
+
+    def single(index: int) -> None:
+        for row in range(5):
+            long_form = row % 2 == 1
+            bits.put(int(long_form), 1)
+            if not long_form:
+                continue
+            if index == 18:
+                bits.put(0, 1)
+            elif index == 21:
+                bits.put(0, 2)
+            elif index == 24:
+                bits.put(0, 1)
+                bits.put(0, 1)
+            else:
+                bits.put(0, 3)
+
+    for filler in (17, 18, 19, 20, 21, 22, 23, 24, 26, 27, 29):
+        bits.put(filler, 5)
+        if filler in (17, 20, 23, 26):
+            grouped(filler)
+        elif filler in (18, 21, 24, 27):
+            single(filler)
+        elif filler == 19:
+            bits.put(1, 5)
+            bits.put(2, 5)
+        elif filler == 22:
+            bits.put(1, 7)
+            bits.put(2, 7)
+        else:
+            bits.put(1, 7)
+            bits.put(2, 7)
+            bits.put(3, 7)
+    for _ in range(21):
+        bits.put(16, 5)
+        for _ in range(5):
+            bits.put(0, 16)
+    return (
+        b"\x97\x28\x03\x01"
+        + struct.pack("<IHHH", 160, 2, 8000, (5 << 4) | 5)
+        + bits.bytes()
+    )

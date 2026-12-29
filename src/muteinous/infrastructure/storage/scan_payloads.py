@@ -102,6 +102,10 @@ def scan_value(scan: ScanResult) -> dict[str, object]:
             }
             for asset, chunks in scan.unused_chunks.items()
         }
+    if scan.skipped:
+        value["skipped"] = {
+            str(asset): reason for asset, reason in scan.skipped.items()
+        }
     return value
 
 
@@ -177,6 +181,10 @@ def _decode_scan(value: dict[str, Any]) -> ScanResult:
         segment_hints,
         portions,
         unused_chunks,
+        {
+            SourceAssetId(_text(key)): _text(reason)
+            for key, reason in value.get("skipped", {}).items()
+        },
     )
 
 

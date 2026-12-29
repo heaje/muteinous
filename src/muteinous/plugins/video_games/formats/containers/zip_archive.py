@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import threading
 import zipfile
 import zlib
@@ -21,6 +22,7 @@ MAX_DIRECTORY_BYTES = 32 * 1024 * 1024
 MAX_ENTRIES = 200_000
 MAX_NAME_LENGTH = 1024
 CHUNK_SIZE = 64 * 1024
+_CONTROL_CHARACTERS = re.compile(r"[\x00-\x1f\x7f]")
 
 
 def _check_cancelled(cancelled: Callable[[], bool] | None) -> None:
@@ -117,14 +119,13 @@ class ZipDirectory:
 
 
 def unsafe_name(name: str) -> bool:
-    components = name.replace("\\", "/").split("/")
     return (
         not name
         or len(name) > MAX_NAME_LENGTH
         or name.startswith(("/", "\\"))
         or (len(name) >= 2 and name[1] == ":")
-        or ".." in components
-        or any(ord(character) < 32 or ord(character) == 127 for character in name)
+        or (".." in name and ".." in name.replace("\\", "/").split("/"))
+        or _CONTROL_CHARACTERS.search(name) is not None
     )
 
 

@@ -86,4 +86,6 @@ def speech_coverage(scan: ScanResult, speech: SpeechScanResult) -> Mapping[str, 
     counts["unsupported/uninspected"] += len(scan.failures) + len(
         scan.enumeration_failures
     )
+    if scan.skipped:
+        counts["skipped"] = len(scan.skipped)
     return MappingProxyType(dict(counts))

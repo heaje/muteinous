@@ -109,3 +109,356 @@ runs on Windows only. No user-facing feature uses these readers. A local
 read-only check was run; its results are not recorded here. The committed
 evidence does not establish real container behavior, broad version and codec
 coverage, or non-Windows real-decoder integration.
+
+## Cooked Unreal SoundWave reading (#254)
+
+Adds bounded, read-only reading of UE5 streamed Bink Audio SoundWave exports
+inside IoStore packages. Identity follows the `.uasset` entry; matching
+`.ubulk` data must be in the same container and partition. Both supported
+package layouts are covered, including SEEK blocks and the optional bulk-map
+pad.
+The [container parser](../../src/muteinous/plugins/video_games/formats/containers/cooked.py),
+[Bink Audio reader](../../src/muteinous/plugins/video_games/formats/audio/cooked.py),
+[IoStore integration](../../src/muteinous/plugins/video_games/formats/audio/iostore.py),
+[synthetic package builder](../../tests/support/iostore.py),
+[parser tests](../../tests/unit/plugins/video_games/formats/test_cooked.py),
+[decoder tests](../../tests/unit/plugins/video_games/formats/audio/test_binka_cooked.py),
+and [scan integration tests](../../tests/integration/plugins/video_games/scanning/test_iostore.py)
+provide implementation evidence. Committed tests are synthetic.
+
+The 1 MiB package limit, two-channel limit, and IoStore-only slice are
+implementation choices by the agent, not maintainer decisions. Legacy pak
+`.uasset`/`.uexp`, loose cooked files, other codecs, more than two channels,
+and UE4 IoStore packages are not supported.
+
+The coordinator performed a read-only inspection of installed games on one
+Windows PC, with the maintainer's approval on 2026-12-29. Nothing was written
+to game folders and no decryption was used. Of 14 installed games with Unreal
+content, 3 had legacy pak `.uasset` packages; they held 3,483 SoundWaves with
+inline Ogg and 27 with streamed Opus. This change reads none of those legacy
+packages.
+
+Executable version strings identified UE 5.1 in 3 games (IoStore container
+version 5 and 44-byte package summaries) and UE 5.3 in 3 games (version 5 and
+52-byte summaries). One game had IoStore container version 8 and a 52-byte
+summary, but no engine version string was found. One game was UE 4.26
+(container version 2); UE4 packages are not read. UE 5.0, 5.2, and 5.4 or
+later were not verified by version.
+
+All seven measured UE5 games stored their IoStore blocks with Oodle, plus
+uncompressed blocks. The real-data results were obtained with the optional
+Oodle binding built locally; without it these sounds are not read because
+Oodle entries are reported unsupported (see the [guide](../unreal-iostore-reading.md#cooked-soundwave-audio-254)).
+
+Across the seven UE5 games, all 6,079 measured SoundWaves were streamed Bink
+Audio. The reader listed and fully decoded 6,073; the other 6 have more than
+two channels and are reported unsupported. On a sample of 296 sounds, reader
+PCM was identical to FFmpeg's own `binka` demuxer output. Because both use the
+same decoder library, this checks framing and trimming, not decoder output
+independently. One end-to-end scan job over one installation's containers
+returned 228 sounds and 1 unsupported failure; file sizes and modification
+times were unchanged.
+
+Compared with base commit `e09002f` across all eight games with IoStore
+containers, previously listed sounds and reported problems were unchanged.
+Listing times below are medians of repeated warm runs on one Windows PC (three
+runs, or two for the largest installation), comparing main's IoStore adapter
+at `5fe889d` with this change.
+
+| Packages probed | main | this change |
+| ---: | ---: | ---: |
+| 895 | 0.36 s | 0.47 s |
+| 919 | 0.35 s | 0.49 s |
+| 1,310 | 0.41 s | 0.59 s |
+| 1,737 | 0.59 s | 0.92 s |
+| 2,022 | 0.73 s | 1.04 s |
+| 6,152 | 1.28 s | 2.03 s |
+| 27,939 | 14.54 s | 20.90 s |
+| 112,871 | 91.31 s | 98.62 s |
+
+The added time is because each candidate package is read to identify it. An
+earlier revision also checked free temporary disk space before reading each
+package into memory; removing that needless check recovered most of the added
+time (120.89 s to 98.62 s on the largest installation; 27.76 s to 20.90 s;
+3.17 s to 2.03 s). Searching the export body for the codec marker with
+`bytes.find` instead of a per-byte loop made no material difference. Listing
+output was identical before and after both changes on all eight installations.
+
+Not verified: real data on Linux or macOS; listening to the output; speech
+analysis of real cooked sounds; and Zlib or other compression methods beyond
+those used by the installed games.
+
+## Unreal quiet skips and listing cost (#352)
+
+Issue #352 adds quiet scan notes for the two expected Unreal cases in the
+[amendment](decisions-amendments-december.md#amendment-2026-12-29-quiet-skipped-notes-for-two-expected-unreal-cases-352).
+Container classification is in the [pak reader](../../src/muteinous/plugins/video_games/formats/containers/pak.py)
+and [IoStore reader](../../src/muteinous/plugins/video_games/formats/containers/iostore.py);
+the IoStore temporary-space preflight is in the [audio adapter](../../src/muteinous/plugins/video_games/formats/audio/iostore.py).
+The [scan result](../../src/muteinous/core/scan.py) and
+[scan job](../../src/muteinous/plugins/video_games/scanning/job.py) carry skipped
+notes separately from failures. Synthetic unit and integration coverage is in
+[pak tests](../../tests/unit/plugins/video_games/formats/test_pak.py),
+[IoStore tests](../../tests/unit/plugins/video_games/formats/test_iostore.py),
+[scan tests](../../tests/integration/plugins/video_games/scanning/test_pak.py),
+[diagnose tests](../../tests/integration/cli/test_diagnose.py), and
+[coverage tests](../../tests/unit/core/filtering/test_coverage.py). The
+[benchmark README](../../benchmarks/unreal_listing/README.md) documents its
+scope and invocation.
+
+**Affected decisions:** D133's conservative-failure reporting is refined for
+these two cases. D134's encrypted-content requirements are unchanged. D139 and
+D143 still require uninspected content to remain visible as uninspected.
+
+**Listing cost.** Synthetic archives with 100,000 entries; each figure is the
+median of three runs on one Windows 11 machine with Python 3.14.11. “Preflight”
+is `minimum_temporary`; “listing” is `sounds` on a fingerprint-verified slice.
+The before run imported source from base commit `64502a9`; the after run
+imported the current source tree.
+Timings vary between runs; one base IoStore listing run measured 2.07 s against about 1.5 s in two others.
+
+| Synthetic archive | Before preflight (s) | Before listing (s) | After preflight (s) | After listing (s) |
+| --- | ---: | ---: | ---: | ---: |
+| pak v8 stored | 0.463 | 1.321 | 0.345 | 0.956 |
+| pak v8 Zlib | 0.577 | 1.724 | 0.473 | 1.340 |
+| pak v11 stored | 0.756 | 1.636 | 0.648 | 1.281 |
+| IoStore stored | 0.412 | 1.512 | 0.010 | 1.158 |
+| IoStore Zlib | 0.413 | 1.555 | 0.010 | 1.240 |
+| IoStore stored with a chunk larger than 8 MiB | 0.571 | 1.674 | 0.391 | 1.342 |
+
+The changes reduce name-safety and suffix-checking costs and parse fields more
+efficiently, bulk-read IoStore directory records, and avoid parsing an IoStore
+directory index during the temporary-space check when no chunk exceeds 8 MiB.
+Every entry's start is still read. The index is still parsed twice for pak
+archives and for IoStore containers with a chunk over 8 MiB. The benchmark
+measures per-entry CPU cost on small synthetic files, not disk reading,
+whole-file fingerprinting, or the listing share of a full scan.
+
+A local read-only check of installed games, observed by the implementing
+session, found 744 `.pak` files: 686 carried Unreal footer magic and 58 did not;
+none of those 58 began like an Unreal pak. Of the 686, 561 began with eight zero
+bytes, 120 were archives without files and began with a mount point, and 5 were
+fileless with an encrypted index. Of 148 IoStore containers, 8 had no file-name
+index, all of them the global container. Of the 140 named containers, 107 had
+at least one chunk over 8 MiB, so the preflight shortcut did not apply to most
+of them on this machine. These aggregate observations are not committed game
+data or a compatibility qualification.
+
+A second read-only run by the implementing session compared base commit
+`64502a9` with the changed code on the files then installed: 737 `.pak` and
+148 `.utoc` (the first check counted 744 `.pak`; the reason for the difference
+was not checked). The parsed index, temporary-space result and listing were
+identical for all 679 Unreal `.pak` files and all 140 named IoStore containers.
+The only differences were the 58 non-Unreal `.pak` files and the 8 unindexed
+containers changing from failure to skipped note; for those 8 the
+temporary-space check also now returns zero where it raised before, which the
+scan job already treated as no requirement. The new suffix function matched
+`PurePosixPath` on 1,657,398 entry names. No IoStore container listed any
+supported audio. With each of the 679 Unreal paks cut short in memory (at most
+64 KiB kept), 674 were still reported as failures and 5 were noted as skipped;
+that is the same number as the fileless encrypted-index archives in the first
+check, but their identity was not compared.
+
+**Not verified:** timing on real installations or disks; the share of a full
+end-to-end scan spent listing; Linux/macOS timing; peak memory; real decoding of
+audio from these containers; a file actually truncated or damaged in a real
+installation (truncation was only synthetic or simulated in memory); other
+engine versions or producers; or any user interface.
+
+## Infinity Engine BIF and raw ACM reading (#258)
+
+This change adds part of Issue #258: read-only BIF V1 entry listing with generic
+content-based audio classification, and raw ACM decoding with PyAV first and a
+structurally checked vgmstream fallback. Synthetic tests cover parsing, entry
+identity, decoder fallback and rejection.
+
+KEY files are not read, so resource names are not shown. Whether #258 needs KEY
+reading is an open maintainer decision; #258 stays open.
+
+Implementation choices in this change, not decided by the maintainer: raw ACM
+output follows the header channel count, so mono files that declare two
+channels cannot be detected; streams that end before their declared sample
+count are refused, although some shipped files do.
+
+The coordinator ran this change's code read-only on one installation
+(aggregates only), on Windows, using a local copy of vgmstream r2168 whose
+download hash was not re-checked. The scan job listed and decoded 33,548 sounds
+in 216 uncompressed BIFF V1 archives with no failures; 17,877 are in the 192
+archives its KEY lists, the same number as the KEY's audio resources, and
+15,671 are in 24 archives the KEY does not list. Of 546 loose `.acm` files, 79
+were Ogg and decoded, 376 were raw ACM decoded by PyAV, 58 were raw ACM decoded
+by vgmstream (level 7, 22050 Hz), and 33 were refused because they end before
+their declared sample count. All 467 raw ACM files declare two channels.
+
+Not verified: compressed BIF variants (refused), BIF files from other games,
+speech analysis of these real sounds, listening to the decoded audio, and
+vgmstream on Linux or macOS. No game assets are committed.
+
+## P3A archive reading (#259)
+
+Issue #259 adds a bounded, read-only P3A reader for versions 1100 and 1200,
+supporting stored, LZ4 block, zstd, and dictionary-backed zstd entries. Generic
+content-first audio classification feeds existing readers, including bank
+sounds. Nested P3A, ZIP, and VPK archives are refused. See the [container
+reader](../../src/muteinous/plugins/video_games/formats/containers/p3a.py),
+[audio adapter](../../src/muteinous/plugins/video_games/formats/audio/p3a.py),
+[reading guide](../p3a-reading.md), and [container
+tests](../../tests/unit/plugins/video_games/formats/containers/test_p3a_container.py).
+Synthetic tests cover both versions and all four compression methods, raw and
+trained dictionaries, empty entries, corruption, truncation and unsupported
+refusals, identities, rescan, speech analysis with fake models, a compressed
+Wwise bank with a stand-in decoder, and container-level cancellation.
+
+Format layout, compression identifiers, hashes, and the dictionary block were
+based on the format author's MIT-licensed
+[AdmiralCurtiss/SenPatcher at commit
+`60de31b0f3593ff4068e9286a5e8e2e7de178bb5`](https://github.com/AdmiralCurtiss/SenPatcher/tree/60de31b0f3593ff4068e9286a5e8e2e7de178bb5/native/p3a)
+and cross-checked against MIT-licensed
+[amadare42/atmt](https://github.com/amadare42/atmt). No code was copied and no
+GPL source was used for the implementation. The low-32-bit checksum comparison
+uses zstd frame content-checksum behavior from RFC 8878, not an XXH64 library.
+
+Implementation choices, not maintainer decisions: compare only the low 32 bits
+of each stored XXH64; verify checksums only on full reads and never for
+unclaimed entries; cap archives at 200,000 entries and dictionaries at 16 MiB;
+apply the single-sound limit to every compressed entry, including banks; refuse
+other record or extended-header sizes that the format author's tool tolerates;
+and do not reject overlapping entries (each read is independently
+checksum-verified). No architecture decision or amendment is added or changed.
+
+The coordinator ran the reader read-only on Windows against 23 archives in two
+installations, reporting aggregates only, before the two fixes from independent
+review: a compressed-entry limit on zstd prefix reads and the temporary-space
+estimate's use of a format's own bank limit. No real entry exceeds 100 MB, so
+neither limit is reached by that data. All were version 1200, with 222,266
+entries: 26,861 stored, 42,797 LZ4, and 152,608 dictionary-backed zstd; no plain
+zstd entries. Every entry was fully read, decompressed, and checksum-verified
+with no refusals. Five archives contained 68,551 sounds, all Ogg Opus at 48 kHz
+(41,710 LZ4 and 26,841 stored). A scan restricted to P3A listed and decoded all
+68,551, about 62 hours of audio, with no failures. An earlier run showed that
+real archives can store empty entries without a zstd frame; the reader was fixed
+and the check rerun. A listing rerun on the fixed code found the same 68,551
+sounds.
+
+Not verified: version 1100, plain zstd entries, and banks inside P3A beyond
+synthetic tests; speech analysis or listening with real sounds; a full
+installation scan with all formats; `muteinous diagnose` on real archives;
+other games or producers; real damaged archives; peak memory; or behavior on
+Linux/macOS beyond CI.
+
+## SEAD header variant survey (#266)
+
+Docs-only; no code or behavior change and no decision status change. The
+2026-12-24 decoder order was followed (PyAV, then vgmstream); no other tool,
+download or newer release was used. vgmstream r2168 was the newest release on
+2026-12-29. A one-off local script, not in the repository, found 731 little-endian
+SEAD banks (366 `sabf` and 363 `mabf` version 2, plus 2 `sabf` version 1) and
+decoded 805 sounds (803 HCA and 2 Ogg Vorbis). No unsupported SEAD header variant
+was found among the loose files; the 958 unsupported `.sab` files seen there are
+not SEAD banks. See the [SEAD reading guide](../fmod-isact-sead-reading.md) and
+[reader](../../src/muteinous/plugins/video_games/formats/audio/sead.py) for
+details.
+
+The same check used the app's listing on 606 supported ZIP, VPK, BIF, P3A, pak
+and IoStore archives and found no `.sab` or `.mab` entries. Contents of 578 more
+files claimed by those readers were not checked (512 pak files refused as
+unsupported and 66 pak and IoStore files were skipped); archives the app does not
+read, including CRAF (#270), were not checked. No `sabf` or `mabf` file was found under another suffix
+among 258,157 files. Issue #266's reading scope is not met or changed by this
+survey; the issue is referenced, not closed.
+
+Not verified: contents of archives that could not be listed or that the app does
+not read; big-endian banks; codecs other than HCA and Ogg Vorbis on real data;
+speech recognition on SEAD; listening to decoded audio; other PCs or platforms;
+refusal of real encrypted files (none were seen); or what the other 958 files are.
+
+## CRAF SEAD reading (#270)
+
+Issue #270 adds bounded, read-only discovery of raw and zlib-compressed SEAD
+banks in CRAF archives. See the [container search](../../src/muteinous/plugins/video_games/formats/containers/craf.py),
+[audio adapter](../../src/muteinous/plugins/video_games/formats/audio/craf.py),
+[reading guide](../craf-reading.md), [synthetic builder](../../tests/support/craf.py),
+[unit tests](../../tests/unit/plugins/video_games/formats/audio/test_craf_contract.py),
+and [scan integration test](../../tests/integration/plugins/video_games/scanning/test_craf.py).
+Synthetic tests cover raw and multi-chunk banks, ignored non-bank data,
+incomplete and oversized banks, search-block boundaries, cancellation, and
+scan/rescan/speech with stand-in models and decoder, including encrypted-bank
+refusal while other banks succeed.
+
+Implementation choices made by the agent session, not maintainer decisions:
+every-offset search without an alignment assumption; byte position rather than
+ordinal identity; silent rejection of uncompressed candidates failing the SEAD
+structure check; a 100,000-bank cap; archive audio accounting by declared bank
+bytes; no temporary-space estimate contribution; `.earc` fallback claiming;
+and no reading CRAF nested in another archive. No architecture decision or
+amendment was added or changed.
+
+The implementing session reports a read-only listing on one Windows PC on
+2026-12-29 using a local vgmstream r2168 copy accepted by the app's check.
+Listing (excluding fingerprinting and decoding) covered 42,465 archives and
+65.4 GiB in 284 seconds: 2,662 archives held 127,733 banks (541 uncompressed),
+with 5.83 GiB of declared bank data, no listing problems, at most 3,847 banks
+in an archive, and a largest bank of 22.2 MiB. Cache state was uncontrolled.
+In a 1,236-archive, 1.44-GiB sound-folder subset, 38,388 banks matched a
+separate probe. Its 84,131 materials passed the encryption check; the check was
+not run on the other approximately 89,000 banks. A decode sample and a
+two-archive scan/rescan/speech run are detailed in the [guide](../craf-reading.md).
+The guide labels the projection of hours for a full scan as inference, not a
+measurement.
+
+Not verified: a full scan or speech job over the whole installation;
+fingerprint time; cold-cache listing time; speech recognition with real models;
+listening to decoded audio; encryption checking and decoding outside the
+sound-folder subset; real `mabf` decoding from CRAF; other games, producers, or
+CRAF versions; refusal of real encrypted or big-endian banks (none were seen);
+real damaged archives; peak memory; temporary-space behavior on a full disk;
+`muteinous diagnose` on real archives; and Linux/macOS behavior beyond CI.
+The #266 survey's remark that CRAF was not checked refers to that survey.
+
+## FBQ archive reading (#260)
+
+Issue #260 adds bounded, read-only FBQ archive reading for versions 2 and 3.
+The content-first audio adapter passes supported entries, including Wwise
+banks, to existing readers. The format has no magic number; `.fbq` is a suffix
+fallback. Unsupported nested archives are refused. See the [reading
+guide](../fbq-reading.md), [container reader](../../src/muteinous/plugins/video_games/formats/containers/fbq.py),
+[audio adapter](../../src/muteinous/plugins/video_games/formats/audio/fbq.py),
+[container tests](../../tests/unit/plugins/video_games/formats/containers/test_fbq_container.py),
+[audio tests](../../tests/unit/plugins/video_games/formats/audio/test_fbq.py),
+and [scan integration test](../../tests/integration/plugins/video_games/scanning/test_fbq.py).
+Synthetic tests cover compression round trips, malformed data, nested refusal,
+bank listing, stable scan/rescan identities, and speech-job integration with
+stand-in models.
+
+The implementing session reports read-only inspection of installed files, with
+maintainer approval on 2026-12-29, on one Windows PC; results are aggregate
+only. Across three installations, 70 archives (47 version 2, 23 version 3)
+and 384,822 entries were observed. All archives were recognized by content and
+satisfied the contiguity rule; the app listed 40,966 sounds without listing
+problems. All 354,460 compressed entries decoded to their declared sizes
+(215,090 version 2 LZF and 139,370 version 3 LZ4). The audio included Wwise
+media under `.wem` and `.ogg` names and Wwise banks versions 56, 88, and 112.
+
+A 362-sound sample decoded all 182 non-bank entries, including both compressed
+entries. Of 180 bank sounds, 105 decoded and 75 were refused as truncated
+audio; all 75 were marked prefetch media, which the app skips when incomplete.
+One installation's scan produced 5,809 FBQ segments, 4,182 from banks, without
+FBQ-file failures; rescan identities were identical. The reader listed 6,869
+sounds there; the difference is inferred to be incomplete prefetch media
+skipped by the scan. A content-recognition check read 78,906 installed files
+before its time budget ran out and found no non-FBQ match.
+
+Implementation choices made by the agent session, not maintainer decisions,
+include the supported versions and compression flags, strict contiguity and
+end-boundary rules, index and entry caps, expansion-ratio bounds, and size-limit
+application, and the 1024-character entry-name limit. Synthetic tests cover
+listing cancellation and the name limit. No architecture decision or amendment
+was added or changed. The only maintainer approval was the read-only inspection
+on 2026-12-29.
+
+Not verified: speech recognition on real FBQ audio; listening to decoded
+audio; scanning the other two installations; remaining installed files for
+false recognition; other games or producers; versions other than 2 and 3;
+real damaged or encrypted archives; the unidentified, unverified checksum;
+peak memory; full-disk behavior; `muteinous diagnose` on real archives; and
+Linux/macOS beyond CI.

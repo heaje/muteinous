@@ -36,6 +36,7 @@ class InspectionCoverage:
     inspected_segments: int
     failures: Mapping[ScanFailureKind, int]
     enumeration_failures: Mapping[ScanFailureKind, int]
+    skipped: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -286,6 +287,7 @@ def filtering_coverage(
                 ScanFailureKind,
                 (item.kind for item in scan.enumeration_failures.values()),
             ),
+            len(scan.skipped),
         ),
         speech_summary,
         language.coverage,
