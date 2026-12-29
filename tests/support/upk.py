@@ -49,6 +49,8 @@ def build_upk(
     external_sounds: int = 0,
     byte_property: bool = False,
     byte_enum: bool = False,
+    outer_chain: tuple[str, ...] = (),
+    broken_non_sound_outer: bool = False,
     version: int = 700,
 ) -> bytes:
     """Build a package containing zero or more synthetic waves."""
@@ -67,9 +69,12 @@ def build_upk(
         "EnumName",
     ]
     name_list.extend(name for name in sound_names if name not in name_list)
+    name_list.extend(name for name in outer_chain if name not in name_list)
+    if broken_non_sound_outer:
+        name_list.append("Unrelated")
     names = b"".join(_name(value) for value in name_list)
     sound_count = len(sound_names)
-    export_count = sound_count + 1
+    export_count = sound_count + len(outer_chain) + int(broken_non_sound_outer) + 1
     if compression not in {"none", "zlib", "LZO"}:
         raise ValueError("unsupported synthetic compression")
     compressed = compression != "none"
@@ -80,9 +85,34 @@ def build_upk(
     filler = bytes(64 * 1024) if compressed else b""
     data_offset = depends_offset + len(filler)
     header_size = depends_offset if compressed else summary_size
-    class_record = struct.pack("<5i", 0, 0, 0, 0, 0)
-    class_record += struct.pack("<iQii", 0, 0, 0, 0)
-    class_record += struct.pack("<Ii", 0, 0) + bytes(16) + struct.pack("<I", 0)
+
+    def export_record(
+        class_index: int,
+        outer: int,
+        name_index: int,
+        serial_size: int,
+        serial_offset: int,
+    ) -> bytes:
+        record = struct.pack("<5i", class_index, 0, outer, name_index, 0)
+        record += struct.pack("<iQii", 0, 0, serial_size, serial_offset)
+        return record + struct.pack("<Ii", 0, 0) + bytes(16) + struct.pack("<I", 0)
+
+    class_record = export_record(0, 0, 0, 0, 0)
+    outer_records = [
+        export_record(
+            0,
+            ordinal + 1 if ordinal else 0,
+            name_list.index(name),
+            0,
+            0,
+        )
+        for ordinal, name in enumerate(outer_chain)
+    ]
+    unrelated_records = (
+        [export_record(0, export_count + 1, name_list.index("Unrelated"), 0, 0)]
+        if broken_non_sound_outer
+        else []
+    )
     sound_records: list[bytes] = []
     serials: list[bytes] = []
     for object_name in sound_names:
@@ -108,11 +138,13 @@ def build_upk(
         )
         serial = props + (b"" if external else audio)
         serials.append(serial)
-        record = struct.pack("<5i", 1, 0, 0, name_list.index(object_name), 0)
-        record += struct.pack("<iQii", 0, 0, len(serial), serial_start)
-        record += struct.pack("<Ii", 0, 0) + bytes(16) + struct.pack("<I", 0)
-        sound_records.append(record)
-    exports = class_record + b"".join(sound_records)
+        outer = len(outer_chain) + 1 if outer_chain else 0
+        sound_records.append(
+            export_record(
+                1, outer, name_list.index(object_name), len(serial), serial_start
+            )
+        )
+    exports = class_record + b"".join(outer_records + unrelated_records + sound_records)
     header = bytearray(struct.pack("<IHH", 0x9E2A83C1, version, 0))
     header += struct.pack("<i", header_size)
     folder = b"Package\0"

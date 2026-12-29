@@ -188,6 +188,34 @@ def test_package_block_entry_budget_is_enforced_before_block_table(
         read_package(io.BytesIO(data), len(data))
 
 
+def test_sound_path_limit_refuses_package() -> None:
+    data = build_upk(outer_chain=("A" * 600, "B" * 600))
+    sound_format = upk_format()
+    assert sound_format.sounds is not None
+    with pytest.raises(UnsupportedFormat, match="sound path exceeds supported limit"):
+        sound_format.sounds(io.BytesIO(data), len(data))
+
+
+def test_sound_export_limit_refuses_package(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        "muteinous.plugins.video_games.formats.audio.upk.MAX_SOUND_EXPORTS", 1
+    )
+    data = build_upk(duplicate=True)
+    sound_format = upk_format()
+    assert sound_format.sounds is not None
+    with pytest.raises(UnsupportedFormat, match="more sounds than the supported limit"):
+        sound_format.sounds(io.BytesIO(data), len(data))
+
+
+def test_non_sound_with_broken_outer_chain_is_ignored() -> None:
+    data = build_upk(broken_non_sound_outer=True)
+    sound_format = upk_format()
+    assert sound_format.sounds is not None
+    listing = sound_format.sounds(io.BytesIO(data), len(data))
+    assert [sound.key for sound in listing.sounds] == ["Wave"]
+    assert listing.problems == ()
+
+
 def test_empty_package_has_no_sound() -> None:
     source = io.BytesIO(build_upk(include_sound=False))
     package = read_package(source, len(source.getvalue()))

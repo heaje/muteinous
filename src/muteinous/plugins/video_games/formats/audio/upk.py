@@ -34,6 +34,8 @@ from muteinous.plugins.video_games.formats.errors import (
 
 TAG = b"\xc1\x83\x2a\x9e"
 _BULK_FLAGS = 0xBF
+MAX_IDENTITY_CHARS = 1024
+MAX_SOUND_EXPORTS = 65_536
 
 
 @dataclass(frozen=True, slots=True)
@@ -167,16 +169,25 @@ def _reference_name(package: Package, ref: int) -> str:
 def _key(package: Package, index: int) -> str:
     names: list[str] = []
     seen: set[int] = set()
+    identity_chars = 0
     current = index + 1
     while current:
         if current in seen or len(seen) > 1024:
             raise MalformedFormat("Unreal export outer chain is cyclic")
         seen.add(current)
         item = package.exports[current - 1]
-        names.append(_object_name(package, item.name, item.number))
+        name = _object_name(package, item.name, item.number)
+        identity_chars += len(name) + bool(names)
+        if identity_chars > MAX_IDENTITY_CHARS:
+            raise UnsupportedFormat("Unreal sound path exceeds supported limit")
+        names.append(name)
         current = item.outer
         if current < 0:
-            names.append(_reference_name(package, current))
+            name = _reference_name(package, current)
+            identity_chars += len(name) + bool(names)
+            if identity_chars > MAX_IDENTITY_CHARS:
+                raise UnsupportedFormat("Unreal sound path exceeds supported limit")
+            names.append(name)
             break
         if current > len(package.exports):
             raise MalformedFormat("Unreal outer reference is out of range")
@@ -197,16 +208,35 @@ def upk_format(limits: AudioLimits = DEFAULT_LIMITS) -> AudioFormat:
         problems: list[SoundProblem] = []
         foreign = 0
         total = 0
+        sound_export_count = 0
         valid: list[tuple[str, int, int, int]] = []
         for index, export in enumerate(package.exports):
             if cancelled is not None and cancelled():
                 raise ReadCancelled("Unreal package read cancelled")
-            key = f"export_{index}"
+            fallback_key = f"export_{index}"
+            try:
+                class_name = _reference_name(package, export.class_index)
+            except (MalformedFormat, UnsupportedFormat) as error:
+                sound_export_count += 1
+                if sound_export_count > MAX_SOUND_EXPORTS:
+                    raise UnsupportedFormat(
+                        "Unreal package has more sounds than the supported limit"
+                    )
+                problems.append(SoundProblem(fallback_key, error))
+                continue
+            if class_name != "SoundNodeWave":
+                continue
+            sound_export_count += 1
+            if sound_export_count > MAX_SOUND_EXPORTS:
+                raise UnsupportedFormat(
+                    "Unreal package has more sounds than the supported limit"
+                )
             try:
                 key = _key(package, index)
-                class_name = _reference_name(package, export.class_index)
-                if class_name != "SoundNodeWave":
-                    continue
+            except MalformedFormat as error:
+                problems.append(SoundProblem(fallback_key, error))
+                continue
+            try:
                 if key.rsplit(".", 1)[-1].startswith("Default__"):
                     continue
                 flags, data_size, data_offset = _layout(package, stream, export)

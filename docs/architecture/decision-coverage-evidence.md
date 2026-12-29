@@ -434,6 +434,10 @@ unknown compression, big-endian data, unsupported PC bulk data, and structural
 layouts it cannot parse. Package `.upk` and `.pcc` suffixes are claims; other
 suffixes can match by package content. Audio stored in another file is not
 followed and is reported as one per-package unsupported problem with a count.
+Names, imports, and exports are each limited to 500,000 entries; decoded name
+text to 16 Mi characters; compressed block entries to 65,536; sound identities
+to 1,024 characters; and sound or unclassifiable exports to 65,536. Exceeding
+either sound limit refuses the whole package.
 Package audio identity is `upk:<package path>::<export path>`. Chained Wwise
 identity is `wwise-chain:<path>::<0-based stream number>`; a one-stream file
 retains ordinary WEM identity. A malformed or non-filling chain is refused as
