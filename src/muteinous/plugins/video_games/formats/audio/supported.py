@@ -7,9 +7,11 @@ from muteinous.infrastructure.tools.vgmstream import (
     VgmstreamDecoder,
     with_time_limit,
 )
+from muteinous.plugins.video_games.formats.audio.acm import acm_format
 from muteinous.plugins.video_games.formats.audio.archives import zip_format
 from muteinous.plugins.video_games.formats.audio.ast import AST_FORMAT
 from muteinous.plugins.video_games.formats.audio.base import AudioFormat
+from muteinous.plugins.video_games.formats.audio.bif import bif_format
 from muteinous.plugins.video_games.formats.audio.containers import (
     bank_format,
     package_format,
@@ -51,6 +53,7 @@ def audio_formats(
         sead_format(decoder, limits),
         WAV_FORMAT,
         WAVC_FORMAT,
+        acm_format(decoder, limits),
         OGG_FORMAT,
         MP3_FORMAT,
     )
@@ -59,6 +62,7 @@ def audio_formats(
         *inner,
         zipped,
         vpk_format((*inner, zipped), limits),
+        bif_format(inner, limits),
         pak_format((*inner, zipped), limits),
         iostore_format((*inner, zipped), limits),
     )

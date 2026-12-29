@@ -15,6 +15,37 @@ def _fail(message: str) -> None:
 def main(args: list[str]) -> None:
     source = Path(args[-1])
     raw = source.read_bytes()
+    if raw.startswith(b"\x97\x28\x03\x01"):
+        total_values, _header_channels, rate, _packed = struct.unpack_from(
+            "<IHHH", raw, 4
+        )
+        channels = 2
+        frames = total_values // channels
+        data = b"\0\0" * total_values
+        report = {
+            "sampleRate": rate,
+            "channels": channels,
+            "numberOfSamples": frames,
+            "playSamples": frames,
+            "metadataSource": "InterPlay ACM",
+            "encoding": "InterPlay ACM",
+            "streamInfo": {"index": 1, "name": "Sound 1", "total": 1},
+            "loopingInfo": None,
+        }
+        print(json.dumps(report))
+        if "-m" not in args:
+            output = Path(args[args.index("-o") + 1])
+            with wave.open(str(output), "wb") as target:
+                target.setnchannels(channels)
+                target.setsampwidth(2)
+                target.setframerate(rate)
+                target.writeframes(data)
+        return
+    data = b""
+    channels = rate = 0
+    loop = None
+    metadata = encoding = ""
+    total = 1
     if raw.startswith(b"FSB") and source.suffix.lower() != ".fsb":
         _fail("FSB banks require the .fsb extension")
     selected = int(args[args.index("-s") + 1]) if "-s" in args else 1
@@ -45,10 +76,7 @@ def main(args: list[str]) -> None:
             _fail(f"invalid synthetic container: {exc}")
         loop = None
         total = len(sounds)
-    else:
-        data = b""
-        channels = rate = 0
-        loop = None
+    elif not raw.startswith(b"\x97\x28\x03\x01"):
         position = 12
         while position + 8 <= len(raw):
             kind, size = struct.unpack_from("<4sI", raw, position)

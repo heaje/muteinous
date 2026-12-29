@@ -4,7 +4,7 @@ This format slice follows the [Issue #228 amendment](architecture/decisions-amen
 
 ## Supported formats
 
-Audio is identified by content first and suffix second. The WAVC reader validates the 28-byte wrapper and ACM header, including matching fields and lengths, and accepts mono or stereo. PyAV's `av` 19.1.0 decodes ACM in process to 16-bit PCM, whose output length must match the header. One zero byte followed by `0xFF` filler is appended for the decoder; most real files decode, while truncated data is refused. Raw ACM without the WAVC wrapper is unsupported, and this reader does not write files.
+Audio is identified by content first and suffix second. The WAVC reader validates the 28-byte wrapper and ACM header, including matching fields and lengths, and accepts mono or stereo. PyAV's `av` 19.1.0 decodes ACM in process to 16-bit PCM, whose output length must match the header. One zero byte followed by `0xFF` filler is appended for the decoder; most real files decode, while truncated data is refused. Raw ACM is described in the [Infinity Engine reading guide](infinity-engine-reading.md); the limitations below still apply.
 
 The Ogg reader checks every page, including CRC, sequence, single-stream structure, first/last-page flags and exact end-of-file. PyAV decodes Vorbis or Opus packets in process to mono or stereo 32-bit float PCM. Output length is the final granule, minus Opus pre-skip. An excess shorter than one packet is trimmed; short output is refused. Chained or multiplexed streams and other codecs are unsupported.
 
