@@ -1,8 +1,15 @@
 # Infinity Engine BIF and raw ACM reading — part of Issue #258
 
-The scanner reads `BIFFV1  ` archives without extraction and classifies each file-table entry by content using the existing generic audio readers. Identity is `bif:<archive path>::<file index>`. Compressed `BIF V1.0` and `BIFCV1.0` variants are refused.
+The scanner reads `BIFFV1  ` archives without extraction and classifies each
+file-table entry by content using the existing generic audio readers. Identity
+is `bif:<archive path>::<file index>`. Compressed `BIF V1.0` and `BIFCV1.0`
+variants are refused.
 
-**KEY files are not read.** Whether #258 needs them is an open maintainer decision, and #258 stays open. Each BIF's own table locates its entries, including entries of archives no KEY lists. A KEY would add resource names, so none are shown; reading them would also need cross-folder resolution that the scan does not have.
+**KEY files are not read.** Whether #258 needs them is an open maintainer
+decision, and #258 stays open. Each BIF's own table locates its entries,
+including entries of archives no KEY lists. A KEY would add resource names, so
+none are shown; reading them would also need cross-folder resolution that the
+scan does not have.
 
 Raw ACM files use PyAV first. When PyAV cannot decode a stream, the reader checks
 that the declared ACM blocks are structurally complete before trying
