@@ -275,7 +275,15 @@ def submit_scan(
         dependencies: dict[str, frozenset[SourceAssetId]] = {}
         fingerprints: dict[SourceAssetId, SourceFingerprint] = {}
         failures: dict[SourceAssetId, ScanFailure] = {}
+        left_out_chunks: dict[
+            SourceAssetId, dict[SourceAssetId, SourceFingerprint]
+        ] = {}
         enumeration_failures: dict[str, ScanFailure] = {}
+        history = (
+            previous
+            if previous is None or previous.left_out_chunks is not None
+            else None
+        )
         selected = enumerate_candidates(
             root,
             context,
@@ -284,8 +292,8 @@ def submit_scan(
         )
         previous_container_failures: set[SourceAssetId] = set()
         failed_banks: set[str] = set()
-        if previous is not None:
-            for failure_key in previous.failures:
+        if history is not None:
+            for failure_key in history.failures:
                 text = str(failure_key)
                 failed_banks.add(text)
                 if "/" in text:
@@ -303,8 +311,8 @@ def submit_scan(
                 raise ScanCancelled("Scan cancelled")
             asset = SourceAssetId(relative.as_posix())
             if (
-                previous is not None
-                and asset in previous.fingerprints
+                history is not None
+                and asset in history.fingerprints
                 and asset not in previous_container_failures
             ):
                 continue
@@ -350,11 +358,11 @@ def submit_scan(
             available = temporary_space_shortfall(minimum_temporary)
             if available is not None:
                 scan_stage += f". {format_bytes(available)} free."
-        buffer = new_fingerprint_buffer() if previous is not None else None
+        buffer = new_fingerprint_buffer() if history is not None else None
         previous_container_segments: dict[SourceAssetId, list[Segment]] = {}
-        if previous is not None:
-            for old_segment in previous.segments:
-                for dependency in previous.dependencies.get(old_segment.id, ()):
+        if history is not None:
+            for old_segment in history.segments:
+                for dependency in history.dependencies.get(old_segment.id, ()):
                     previous_container_segments.setdefault(dependency, []).append(
                         old_segment
                     )
@@ -424,39 +432,47 @@ def submit_scan(
                         fingerprint = evidence.fingerprint
                         previous_sound_failures = asset in previous_container_failures
                         reuse_container = (
-                            previous is not None
-                            and fingerprint == previous.fingerprints.get(asset)
+                            history is not None
+                            and fingerprint == history.fingerprints.get(asset)
                             and not previous_sound_failures
                         )
                         old_segments = (
                             previous_container_segments.get(asset, ())
-                            if previous is not None
-                            and fingerprint == previous.fingerprints.get(asset)
+                            if history is not None
+                            and fingerprint == history.fingerprints.get(asset)
                             else ()
                         )
                         current_fingerprints: dict[SourceAssetId, SourceFingerprint] = {
                             asset: fingerprint
                         }
                         reuse = ReusableSounds(
-                            previous,
+                            history,
                             old_segments,
                             failed_banks,
                             current_fingerprints,
                         )
                         if (
                             reuse_container
-                            and previous is not None
+                            and history is not None
                             and fmt.volume_name is not None
                         ):
+                            assert history.left_out_chunks is not None
                             old_chunks = {
                                 dependency
                                 for old_segment in old_segments
-                                for dependency in previous.dependencies.get(
+                                for dependency in history.dependencies.get(
                                     old_segment.id, ()
                                 )
                                 if dependency != asset
                             }
-                            for chunk in old_chunks:
+                            expected_chunks = {
+                                chunk: history.fingerprints.get(chunk)
+                                for chunk in old_chunks
+                            }
+                            expected_chunks.update(
+                                history.left_out_chunks.get(asset, {})
+                            )
+                            for chunk, expected_fingerprint in expected_chunks.items():
                                 try:
                                     with open_volume_asset(root, Path(str(chunk))) as (
                                         chunk_stream,
@@ -473,18 +489,17 @@ def submit_scan(
                                 except OSError:
                                     reuse_container = False
                                     break
-                                if chunk_fingerprint != previous.fingerprints.get(
-                                    chunk
-                                ):
+                                if chunk_fingerprint != expected_fingerprint:
                                     reuse_container = False
                                     break
-                        if reuse_container and previous is not None:
+                        if reuse_container and history is not None:
+                            assert history.left_out_chunks is not None
                             for old_segment in old_segments:
-                                old_dependencies = previous.dependencies.get(
+                                old_dependencies = history.dependencies.get(
                                     old_segment.id, frozenset()
                                 )
                                 container_segments.append(old_segment)
-                                container_audio[old_segment.id] = previous.audio[
+                                container_audio[old_segment.id] = history.audio[
                                     old_segment.id
                                 ]
                                 container_dependencies[old_segment.id] = (
@@ -492,8 +507,11 @@ def submit_scan(
                                 )
                                 for chunk in old_dependencies - {asset}:
                                     container_chunk_fingerprints[chunk] = (
-                                        previous.fingerprints[chunk]
+                                        history.fingerprints[chunk]
                                     )
+                            carried = history.left_out_chunks.get(asset, {})
+                            if carried:
+                                left_out_chunks[asset] = dict(carried)
                         else:
                             listing_args = (
                                 cast(
@@ -939,13 +957,20 @@ def submit_scan(
                                 for chunk in used_chunks
                             }
                         )
+                        left_out = {
+                            chunk: chunk_fingerprint
+                            for chunk, chunk_fingerprint in current_fingerprints.items()
+                            if chunk != asset and chunk not in used_chunks
+                        }
+                        if left_out:
+                            left_out_chunks[asset] = left_out
                     report(size, done=True)
                     continue
                 if (
-                    previous is not None
-                    and segment.id in previous.audio
-                    and previous.dependencies.get(segment.id) == frozenset({asset})
-                    and asset in previous.fingerprints
+                    history is not None
+                    and segment.id in history.audio
+                    and history.dependencies.get(segment.id) == frozenset({asset})
+                    and asset in history.fingerprints
                 ):
                     fingerprint = fingerprint_file(
                         path,
@@ -954,9 +979,9 @@ def submit_scan(
                         report_bytes=report_hash,
                     )
                     source_path(root, relative)
-                    if fingerprint == previous.fingerprints[asset]:
+                    if fingerprint == history.fingerprints[asset]:
                         segments.append(segment)
-                        audio[segment.id] = previous.audio[segment.id]
+                        audio[segment.id] = history.audio[segment.id]
                         dependencies[segment.id] = frozenset({asset})
                         fingerprints[asset] = fingerprint
                         report(hashed_bytes, done=True)
@@ -1018,6 +1043,7 @@ def submit_scan(
             fingerprints,
             failures,
             enumeration_failures,
+            left_out_chunks=left_out_chunks,
         )
         return with_language_evidence(
             scanned,

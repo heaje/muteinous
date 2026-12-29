@@ -48,7 +48,13 @@ previous scan with no failures reuses its results without copying bank entries.
 After a failure, the archive is listed again (copying bank entries as needed for
 listing), and only sounds without reusable results are read. A changed chunk
 rereads sounds that depend on it, while sounds depending only on unchanged files
-are reused. While a sound is read, temporary disk use can include the copy of
+are reused. A chunk that supplied a listed sound but that no successful sound
+uses (for example, one supplying only left-out prefetch sounds) is also saved
+and re-checked on rescan. A scan saved without this record is read again in full
+once, including every file in the installation, not only VPK archives. A chunk
+holding no listed sound at all (for example, one containing only event-only
+banks) is still not re-checked. While a sound is read, temporary disk use can
+include the copy of
 the archive entry, for an LZMA bundle, its unpacked data (up to 4 GiB), the
 decoder's own copy of the bank or media, and decoded audio, which is briefly held
 twice and is often much larger than the bank. Each speech worker can need this

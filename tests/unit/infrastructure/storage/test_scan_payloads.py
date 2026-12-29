@@ -68,6 +68,21 @@ def test_language_evidence_persists_deterministically() -> None:
     assert canonical_json(scan_value(decode_scan(raw))) == raw
 
 
+def test_left_out_chunks_round_trip_and_empty_mapping_is_written() -> None:
+    chunk = SourceAssetId("chunk.vpk")
+    recorded = replace(
+        _scan(),
+        left_out_chunks={
+            SourceAssetId("directory.vpk"): {chunk: SourceFingerprint("blake3:chunk")}
+        },
+    )
+    raw = canonical_json(scan_value(recorded))
+    assert decode_scan(raw) == recorded
+
+    empty = replace(_scan(), left_out_chunks={})
+    assert decode_scan(canonical_json(scan_value(empty))) == empty
+
+
 # Bytes written by the payload code before language evidence was added (679ccf1).
 _EARLIER_SCAN = (
     b'{"audio":{"clip":{"loop":null,"native_encoding":"pcm","pcm":{"channel_mask":0,'
