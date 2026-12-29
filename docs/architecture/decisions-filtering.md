@@ -73,6 +73,8 @@ Reference-based navigation, not a determination of amendment scope. Read the [fu
 > **Later amendment:** [Amendment 2026-12-28: inactive contextual overrides apply again when their inputs return (#98)](decisions-amendments-december.md#amendment-2026-12-28-inactive-contextual-overrides-apply-again-when-their-inputs-return-98) clarifies reactivation when the same source and judge input return.
 >
 > **Later amendment:** [Amendment 2026-12-28](decisions-amendments-december.md#amendment-2026-12-28-provisionally-adopt-phi-4-mini-as-the-context-judge-model-241) provisionally adopts Phi-4-mini (#241); adoption is not qualification.
+>
+> **Later amendment:** [2026-12-29 contextual overrides record the model and prompt they overrode (#355)](decisions-amendments-december.md#amendment-2026-12-29-contextual-overrides-record-the-model-and-prompt-they-overrode-355) clarifies retained choices and labels the identity behind the stored original decision.
 
 **Agreed (M3-D08-SCOPE, M3-D14, M3-D15).** Completing the supported filtering workflow requires a verified available application-managed context model even if no contextual candidate requires inference; do not perform unnecessary inference. Deterministic classification remains supported within this workflow. No model-free filtering mode, automatic fallback or manual substitution for missing/failed inference. Missing, declined, corrupted or incompatible required models are setup blockers; runtime failures remain unresolved until properly resolved. D144–D145 explicit acquisition/activation approval, integrity and offline reuse apply; retain default CPU judge execution from the November 27 amendment unless measured evidence warrants a reviewed change. Preserve independently valid scan, speech and classification results. Unavailability does not prevent unrelated discovery, scanning, speech analysis, settings editing, inspection of existing valid results or restoration.
 
@@ -123,6 +125,8 @@ Separate filtering-input validity signatures from fingerprints of actual effecti
 ### D181 — Durable user decisions and selective reevaluation
 
 > **Later amendment:** [2026-12-11 word-catalog amendment](decisions-amendments-december.md#amendment-2026-12-11-project-owned-regional-word-catalog-and-qualification-92) refines this decision in its stated scope; original text below remains historical where superseded.
+>
+> **Later amendment:** [2026-12-29 contextual overrides record the model and prompt they overrode (#355)](decisions-amendments-december.md#amendment-2026-12-29-contextual-overrides-record-the-model-and-prompt-they-overrode-355) clarifies durable choices across judge changes.
 
 **Agreed (M3-D26, M3-D27).** Persist small versioned global/per-content settings and separate source-bound contextual override records independently of reproducible derived caches. Validate updates safely; preserve stale overrides as inactive when appropriate (D176). Perform inexpensive recalculation immediately with valid available evidence; expensive new inference or processing requires explicit user initiation. Report pending reevaluation and invalidate affected stale previews/plans; never rewrite installed content solely due to configuration change. Reuse otherwise valid scan/speech evidence (D45) and honor D42/D44/D59–D60.
 

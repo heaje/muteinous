@@ -202,5 +202,5 @@ Limits of the current code:
   change to those that can change decisions is not detected unless one of the
   identity fields also changes.
 - A [contextual override](contextual-overrides.md) keeps the original decision
-  and confidence but does not record which model or prompt produced it.
+  and confidence, and records the judge identity of the decision it overrides.
 - The context length bounds and sentence splitting are shared by all models.

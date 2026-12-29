@@ -1,3 +1,4 @@
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -24,6 +25,7 @@ from muteinous.core.filtering.language.outcome import (
 from muteinous.core.filtering.matching import Matcher
 from muteinous.core.filtering.overrides import (
     OverrideApplication,
+    OverrideProvenance,
     apply_overrides,
     contextual_override,
 )
@@ -72,6 +74,7 @@ def test_override_keeps_model_view_and_changes_edit_plan(
     assert application.occurrences[0].effective.outcome == ModelDecision(
         choice, confidence, low
     )
+    assert application.occurrences[0].provenance is OverrideProvenance.CURRENT
     assert result.result.occurrences[0].outcome == original
     plan = plan_text_edits(
         SegmentKey("content", "line"),
@@ -249,6 +252,7 @@ def test_model_change_and_unresolved_retry_keep_matching_override() -> None:
     record = contextual_override(
         initial.result, initial.result.occurrences[0], censor=True
     )
+    assert record.judge == initial.classification.judge
     changed_identity = JudgeIdentity("changed", "2", "p", "2", "rule", 0.5, 0.7)
     changed = evaluate_filtering(
         FakeJudgeProvider(FakeJudge(0.2, identity=changed_identity)),
@@ -259,6 +263,7 @@ def test_model_change_and_unresolved_retry_keep_matching_override() -> None:
         previous=initial.result,
     )
     applied = apply_overrides(changed, (record,))
+    assert applied.occurrences[0].provenance is OverrideProvenance.EARLIER
     assert applied.occurrences[0].original.outcome == ModelDecision(False, 0.8, False)
     assert applied.occurrences[0].effective.outcome == ModelDecision(True, 0.9, False)
     assert applied.occurrences[0].override == record
@@ -278,10 +283,35 @@ def test_model_change_and_unresolved_retry_keep_matching_override() -> None:
         previous=initial.result,
     )
     unresolved = apply_overrides(failed, (record,))
+    assert unresolved.occurrences[0].provenance is OverrideProvenance.EARLIER
     assert isinstance(unresolved.occurrences[0].original.outcome, Unresolved)
     assert unresolved.occurrences[0].effective.outcome == ModelDecision(
         True, 0.9, False
     )
+
+
+def test_prompt_only_change_reports_earlier_provenance() -> None:
+    matcher = setup_matcher()
+    source = {"line": {SourceAssetId("asset"): SourceFingerprint("v1")}}
+    segment = native_text_segment(matcher, SegmentKey("content", "line"), "blorf")
+    initial = evaluate_filtering(
+        FakeJudgeProvider(FakeJudge(0.1)), matcher.config, "content", (segment,), source
+    )
+    record = contextual_override(
+        initial.result, initial.result.occurrences[0], censor=True
+    )
+    prompt_identity = replace(initial.classification.judge, prompt_version="next")
+    changed = evaluate_filtering(
+        FakeJudgeProvider(FakeJudge(0.2, identity=prompt_identity)),
+        matcher.config,
+        "content",
+        (segment,),
+        source,
+        previous=initial.result,
+    )
+    applied = apply_overrides(changed, (record,))
+    assert applied.occurrences[0].provenance is OverrideProvenance.EARLIER
+    assert applied.occurrences[0].effective.outcome == ModelDecision(True, 0.9, False)
 
 
 def test_unresolved_occurrence_cannot_be_overridden() -> None:
@@ -375,8 +405,10 @@ def test_overrides_do_not_propagate_between_occurrences_or_modalities() -> None:
     applied = apply_overrides(evaluation, (record,))
     assert len(applied.occurrences) == 4
     assert applied.occurrences[0].effective.outcome == ModelDecision(False, 0.9, False)
+    assert applied.occurrences[0].provenance is OverrideProvenance.CURRENT
     for item in applied.occurrences[1:]:
         assert item.override is None
+        assert item.provenance is None
         assert (
             item.effective.outcome
             == item.original.outcome

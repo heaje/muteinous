@@ -11,9 +11,9 @@ from pathlib import Path
 VERSION = "0.8.4"
 ROOT = Path(__file__).resolve().parents[1] / "native" / "oozextract"
 OUTPUT = ROOT / "THIRD-PARTY-NOTICES.txt"
-HEADER = """Muteinous oozextract binding — third-party notices
+HEADER = f"""Muteinous oozextract binding — third-party notices
 
-Generated using cargo-about 0.8.4 from Cargo.lock for Windows x86_64 and Linux
+Generated using cargo-about {VERSION} from Cargo.lock for Windows x86_64 and Linux
 x86_64. `oozextract` 0.5.8 declares MIT in Cargo metadata, but is treated as
 GPL-3.0-or-later under the D168 exception because it ports GPL-3.0-or-later
 ooz. Its own declared MIT notice remains included below. Its README attributes

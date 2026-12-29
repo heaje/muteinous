@@ -5,15 +5,17 @@ from __future__ import annotations
 import json
 import math
 import re
+from dataclasses import asdict
 from pathlib import Path
 
-from muteinous.core.filtering.judgment import ModelDecision
+from muteinous.core.filtering.judgment import JudgeIdentity, ModelDecision
 from muteinous.core.filtering.overrides import ContextualOverride, OccurrenceBinding
 from muteinous.infrastructure.persistence.atomic_write import write_text_atomically
 from muteinous.models.source import SourceAssetId, SourceFingerprint
 
 OVERRIDES_FILENAME = "contextual-overrides.json"
-_SCHEMA_VERSION = 1
+_SCHEMA_VERSION = 2
+_PRE_JUDGE_SCHEMA_VERSION = 1
 _DIGEST = re.compile(r"[0-9a-f]{64}\Z")
 
 
@@ -39,19 +41,58 @@ def _boolean(value: object) -> bool:
     return value
 
 
-def _decode(value: object) -> ContextualOverride:
+def _finite_number(value: object) -> float:
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, (int, float))
+        or not math.isfinite(value)
+    ):
+        raise ContextualOverrideError("Invalid judge identity.")
+    return float(value)
+
+
+def _decode_judge(value: object) -> JudgeIdentity | None:
+    if value is None:
+        return None
     raw = _obj(
         value,
         {
-            "binding",
-            "censor",
-            "original",
-            "modality",
-            "entry_id",
-            "variant_id",
-            "target_start",
-            "target_end",
+            "model_id",
+            "model_revision",
+            "prompt_id",
+            "prompt_version",
+            "answer_rule",
+            "decision_threshold",
+            "low_confidence_below",
         },
+    )
+    return JudgeIdentity(
+        _string(raw["model_id"]),
+        _string(raw["model_revision"]),
+        _string(raw["prompt_id"]),
+        _string(raw["prompt_version"]),
+        _string(raw["answer_rule"]),
+        _finite_number(raw["decision_threshold"]),
+        _finite_number(raw["low_confidence_below"]),
+    )
+
+
+def _decode(value: object, version: int) -> ContextualOverride:
+    keys = {
+        "binding",
+        "censor",
+        "original",
+        "modality",
+        "entry_id",
+        "variant_id",
+        "target_start",
+        "target_end",
+    }
+    if version == _SCHEMA_VERSION:
+        keys.add("judge")
+    raw = _obj(
+        value,
+        keys,
     )
     binding_raw = _obj(
         raw["binding"], {"content_id", "segment_id", "input_sha256", "sources"}
@@ -91,6 +132,7 @@ def _decode(value: object) -> ContextualOverride:
         or end < start
     ):
         raise ContextualOverrideError("Invalid target offsets.")
+    judge = _decode_judge(raw["judge"]) if version == _SCHEMA_VERSION else None
     return ContextualOverride(
         OccurrenceBinding(
             _string(binding_raw["content_id"]),
@@ -104,6 +146,7 @@ def _decode(value: object) -> ContextualOverride:
             float(confidence),
             _boolean(original_raw["low_confidence"]),
         ),
+        judge,
         _string(raw["modality"]),
         _string(raw["entry_id"]),
         _string(raw["variant_id"]),
@@ -129,6 +172,7 @@ def _record(value: ContextualOverride) -> dict[str, object]:
             "confidence": value.original.confidence,
             "low_confidence": value.original.low_confidence,
         },
+        "judge": None if value.judge is None else asdict(value.judge),
         "modality": value.modality,
         "entry_id": value.entry_id,
         "variant_id": value.variant_id,
@@ -147,14 +191,14 @@ def _load(path: Path) -> tuple[ContextualOverride, ...]:
         version = top["schema_version"]
         if (
             isinstance(version, bool)
-            or version != _SCHEMA_VERSION
             or not isinstance(version, int)
+            or version not in (_PRE_JUDGE_SCHEMA_VERSION, _SCHEMA_VERSION)
         ):
             raise ContextualOverrideError("Unknown contextual override schema version.")
         items = top["overrides"]
         if not isinstance(items, list):
             raise ContextualOverrideError("Invalid contextual override list.")
-        records = tuple(_decode(item) for item in items)
+        records = tuple(_decode(item, version) for item in items)
         bindings = [item.binding for item in records]
         if len(set(bindings)) != len(bindings):
             raise ContextualOverrideError("Duplicate contextual override binding.")

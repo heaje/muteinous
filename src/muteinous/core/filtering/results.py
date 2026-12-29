@@ -36,6 +36,11 @@ class FilteringSignature:
     sha256: str
 
 
+def signature_judge(signature: FilteringSignature) -> JudgeIdentity:
+    """Return the judge identity recorded in a filtering signature."""
+    return JudgeIdentity(**json.loads(signature.canonical_json)["judge"])
+
+
 def filtering_signature(
     judge: JudgeIdentity, config: EffectiveConfiguration
 ) -> FilteringSignature:

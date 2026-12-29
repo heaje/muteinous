@@ -1029,6 +1029,7 @@ Related records: [11-26 four-vCPU Windows CI baseline](decisions-governance.md#a
 
 Later amendment: [2026-12-26 native Windows and containerised Linux builds, and optional oozextract (#277, #276)](decisions-amendments-december.md#amendment-2026-12-26-native-windows-and-containerised-linux-builds-and-the-optional-oozextract-package-277-276).
 Later amendment: [2026-12-28 binding checks run only when the binding changes (#340)](decisions-amendments-december.md#amendment-2026-12-28-binding-checks-run-only-when-the-binding-changes-340).
+Later amendment: [2026-12-29 binding checks cover every build and test input (#353)](decisions-amendments-december.md#amendment-2026-12-29-binding-checks-cover-every-build-and-test-input-353).
 
 ## [D166 — Version and publish intentionally through Git tags and draft GitHub Releases](decisions-governance.md#d166--version-and-publish-intentionally-through-git-tags-and-draft-github-releases)
 
@@ -1173,7 +1174,7 @@ Related records: [12-08 CPU-only](decisions-amendments-december.md#amendment-202
 
 Coverage: [D176](decision-coverage-filtering.md#d176).
 
-Related records: [11-27 Supporting models and replaceability](decisions-amendments-m1-m2.md#amendment-2026-11-27-supporting-models-and-replaceability) · [12-08 CPU-only](decisions-amendments-december.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu) · [12-28 inactive contextual override reactivation](decisions-amendments-december.md#amendment-2026-12-28-inactive-contextual-overrides-apply-again-when-their-inputs-return-98) · [12-28 provisional context model (#241)](decisions-amendments-december.md#amendment-2026-12-28-provisionally-adopt-phi-4-mini-as-the-context-judge-model-241).
+Related records: [11-27 Supporting models and replaceability](decisions-amendments-m1-m2.md#amendment-2026-11-27-supporting-models-and-replaceability) · [12-08 CPU-only](decisions-amendments-december.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu) · [12-28 inactive contextual override reactivation](decisions-amendments-december.md#amendment-2026-12-28-inactive-contextual-overrides-apply-again-when-their-inputs-return-98) · [12-28 provisional context model (#241)](decisions-amendments-december.md#amendment-2026-12-28-provisionally-adopt-phi-4-mini-as-the-context-judge-model-241) · [12-29 contextual override provenance (#355)](decisions-amendments-december.md#amendment-2026-12-29-contextual-overrides-record-the-model-and-prompt-they-overrode-355).
 
 #### [Amendment 2026-12-28: provisionally adopt Phi-4-mini as the context judge model (#241)](decisions-amendments-december.md#amendment-2026-12-28-provisionally-adopt-phi-4-mini-as-the-context-judge-model-241)
 
@@ -1217,7 +1218,7 @@ Coverage: [D181](decision-coverage-filtering.md#d181).
 
 Historical bounded-status record: [2026-12-15](decisions-amendments-december.md#amendment-2026-12-15-bounded-status-for-the-regional-word-catalog-92), superseded as specified by WC-D20.
 
-Related records: [12-06 worker cap/resampler](decisions-amendments-december.md#amendment-2026-12-06-speech-analysis-worker-cap-performance-settings-and-resampler-activation).
+Related records: [12-06 worker cap/resampler](decisions-amendments-december.md#amendment-2026-12-06-speech-analysis-worker-cap-performance-settings-and-resampler-activation) · [12-29 contextual override provenance (#355)](decisions-amendments-december.md#amendment-2026-12-29-contextual-overrides-record-the-model-and-prompt-they-overrode-355).
 
 Related amendments: [2026-12-11 word-catalog amendment](decisions-amendments-december.md#amendment-2026-12-11-project-owned-regional-word-catalog-and-qualification-92) · [2026-12-12 catalog policy amendment](decisions-amendments-december.md#amendment-2026-12-12-catalog-policy-and-staged-qualification-92).
 
@@ -1307,3 +1308,7 @@ Later amendment: [2026-12-27 long clips are analyzed in pieces (#286)](decisions
 #### [Amendment 2026-12-28: custom words and phrases match their possessives (#356)](decisions-amendments-december.md#amendment-2026-12-28-custom-words-and-phrases-match-their-possessives-356)
 
 #### [Amendment 2026-12-29: a beep that cannot be rendered is reported, not substituted (#354)](decisions-amendments-december.md#amendment-2026-12-29-a-beep-that-cannot-be-rendered-is-reported-not-substituted-354)
+
+#### [Amendment 2026-12-29: binding checks cover every build and test input (#353)](decisions-amendments-december.md#amendment-2026-12-29-binding-checks-cover-every-build-and-test-input-353)
+
+#### [Amendment 2026-12-29: contextual overrides record the model and prompt they overrode (#355)](decisions-amendments-december.md#amendment-2026-12-29-contextual-overrides-record-the-model-and-prompt-they-overrode-355)
