@@ -345,3 +345,29 @@ synthetic tests; speech analysis or listening with real sounds; a full
 installation scan with all formats; `muteinous diagnose` on real archives;
 other games or producers; real damaged archives; peak memory; or behavior on
 Linux/macOS beyond CI.
+
+## SEAD header variant survey (#266)
+
+Docs-only; no code or behavior change and no decision status change. The
+2026-12-24 decoder order was followed (PyAV, then vgmstream); no other tool,
+download or newer release was used. vgmstream r2168 was the newest release on
+2026-12-29. A one-off local script, not in the repository, found 731 little-endian
+SEAD banks (366 `sabf` and 363 `mabf` version 2, plus 2 `sabf` version 1) and
+decoded 805 sounds (803 HCA and 2 Ogg Vorbis). No unsupported SEAD header variant
+was found among the loose files; the 958 unsupported `.sab` files seen there are
+not SEAD banks. See the [SEAD reading guide](../fmod-isact-sead-reading.md) and
+[reader](../../src/muteinous/plugins/video_games/formats/audio/sead.py) for
+details.
+
+The same check used the app's listing on 606 supported ZIP, VPK, BIF, P3A, pak
+and IoStore archives and found no `.sab` or `.mab` entries. Contents of 578 more
+files claimed by those readers were not checked (512 pak files refused as
+unsupported and 66 pak and IoStore files were skipped); archives the app does not
+read, including CRAF (#270), were not checked. No `sabf` or `mabf` file was found under another suffix
+among 258,157 files. Issue #266's reading scope is not met or changed by this
+survey; the issue is referenced, not closed.
+
+Not verified: contents of archives that could not be listed or that the app does
+not read; big-endian banks; codecs other than HCA and Ogg Vorbis on real data;
+speech recognition on SEAD; listening to decoded audio; other PCs or platforms;
+refusal of real encrypted files (none were seen); or what the other 958 files are.
