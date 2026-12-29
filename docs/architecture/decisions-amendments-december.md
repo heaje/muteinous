@@ -647,3 +647,16 @@ Keep the user's choice across a model or prompt change; record the model and pro
 - A `.pak` without pak footer magic is taken as not Unreal only if it also does not begin like one: eight zero bytes (every entry header records offset zero; an empty or all-zero short file counts) or a length-prefixed mount point starting `/` or `../` (an archive without files). So truncated pak archives keep their failure. Limits: a truncated archive with no files whose index is encrypted, or whose mount point is stored as UTF-16, and an archive damaged at both its start and footer, are noted as skipped; another program's `.pak` that begins with eight zero bytes is still reported as a failure.
 - An IoStore container counts as having no file-name index only when the indexed flag is unset and the index size is zero; if only one holds, it is still reported as a failure.
 - Listing speed-ups (see the [evidence entry](decision-coverage-evidence.md#unreal-quiet-skips-and-listing-cost-352)) change no reported result; a parsed-index cache was not added because its memory would grow with every container in an installation.
+
+## Amendment 2026-12-29: turn off the word aligner's CPU memory arena (#289)
+
+**Status: Decided by the maintainer on 2026-12-29 ([#289](https://github.com/heaje/muteinous/issues/289)); implemented with this record.** This is a new requirement and changes no D-number.
+
+The maintainer's answer, as recorded on #289: "apply the aligner memory-arena change if speed holds". The wav2vec2 word aligner's ONNX Runtime session runs with its CPU memory arena off.
+
+**Implementation choices and reading, not decided by the maintainer:**
+
+- "Speed holds" was judged on the existing [measurement](../speech-memory-8gb.md), with no new run: full game A run 1808 s to 1874 s (66 s longer, 1% more CPU time, one run, loaded machine); game A subset pairs 779/702 s with the arena on and 789/730 s with it off; game B subset 2067 s to 2035 s. Machine load makes these timings unreliable, so this shows no clear time cost, not that there is none.
+- The setting applies on every PC, although the evidence covers only the simulated 8 GB sizing on one Windows PC.
+- The setting is not part of the speech analysis signature ([D46](decisions-speech.md#d46--track-relevant-speech-analysis-inputs-for-cached-result-validity) covers inputs that materially affect transcripts or word timings, and the compared results were identical), so stored results are reused and nothing reruns. The comparison counts a word timing as moved only above 0.05 s, so bit-identical timings were not checked.
+- Recorded sizing, the in-flight limit and 60-second pieces are unchanged; the recognizer is unchanged (sherpa-onnx 2.0.4 `from_transducer` exposes no arena option).

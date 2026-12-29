@@ -20,7 +20,7 @@ when the job reaches it is not decoded, so the run can then need less than the
 reported minimum. Proving each container current up front would mean reading it
 in full.
 
-See the [8 GB speech-memory measurement and recommendation](speech-memory-8gb.md) for process-level evidence; it does not change behaviour or sizing.
+See the [8 GB speech-memory measurement and recommendation](speech-memory-8gb.md) for process-level evidence. Following that measurement, the aligner runs with its ONNX Runtime CPU memory arena off ([amendment](architecture/decisions-amendments-december.md#amendment-2026-12-29-turn-off-the-word-aligners-cpu-memory-arena-289)); sizing is unchanged.
 
 ## Engines and gate
 
