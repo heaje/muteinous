@@ -5,7 +5,7 @@ import stat
 import time
 from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Protocol
+from typing import BinaryIO, Protocol
 
 from muteinous.core.scan import ScanFailure, ScanFailureKind
 from muteinous.infrastructure.jobs.queue import JobContext, Progress, WorkCount
@@ -29,6 +29,9 @@ class CandidateKind(Protocol):
 
     @property
     def matches_head(self) -> Callable[[bytes], bool]: ...
+
+    @property
+    def matches_stream(self) -> Callable[[BinaryIO, bytes], bool] | None: ...
 
     @property
     def tail_size(self) -> int: ...
@@ -140,6 +143,17 @@ def enumerate_candidates[K: CandidateKind](
                                     with open_stable_source(candidate) as (stream, _):
                                         head = stream.read(head_size)
                                         tail = b""
+
+                                        def matches_stream(kind: K) -> bool:
+                                            matcher = kind.matches_stream
+                                            return matcher is not None and matcher(
+                                                stream, head
+                                            )
+
+                                        stream_match = _first_claim(
+                                            kinds,
+                                            matches_stream,
+                                        )
                                         if tail_size:
                                             stream.seek(0, os.SEEK_END)
                                             size = stream.tell()
@@ -151,7 +165,7 @@ def enumerate_candidates[K: CandidateKind](
                                         continue
                                     raise
                                 source_path(root, relative)
-                                matched = _first_claim(
+                                matched = stream_match or _first_claim(
                                     kinds, lambda kind: kind.matches_head(head)
                                 )
                                 if matched is None and tail_size:

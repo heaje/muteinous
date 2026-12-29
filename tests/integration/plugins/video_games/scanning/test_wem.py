@@ -111,3 +111,57 @@ def test_speech_analysis_reads_decoded_wem_and_missing_decoder_is_unsupported(
         assert (
             unsupported.failures[SourceAssetId("voice.wem")].kind.value == "unsupported"
         )
+
+
+def test_afc_chain_scans_rescans_and_reaches_speech(tmp_path: Path) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    first = build_wem(b"\x01\x00\x02\x00" * 2000, rate=8000)
+    second = build_wem(b"\x03\x00\x04\x00" * 2000, rate=8000)
+    (root / "voices.data").write_bytes(first + second)
+    formats = audio_formats(stand_in_provider())
+    namespace = ProvisionalNamespace("video-games", "known-originals")
+    pipeline = speech_pipeline(FakeRecognizer(), FakeAligner())
+    with make_queue() as queue:
+        job = submit_scan(
+            queue,
+            namespace=namespace,
+            root=root,
+            check_original=originals,
+            formats=formats,
+        )
+        assert queue.drain(5)
+        scan = queue.snapshot(job).result
+        assert isinstance(scan, ScanResult)
+        repeat = submit_scan(
+            queue,
+            namespace=namespace,
+            root=root,
+            check_original=originals,
+            formats=formats,
+            previous=scan,
+        )
+        assert queue.drain(5)
+        repeated = queue.snapshot(repeat).result
+        speech_job = submit_speech_analysis(
+            queue,
+            namespace=namespace,
+            scan=scan,
+            root=root,
+            check_original=originals,
+            plan=SpeechPlan(engine="parakeet", models=(), signature=pipeline.signature),
+            performance=PerformanceSettings(RecommendedSettings(1, 2, 1)),
+            pipeline_factory=lambda _plan: pipeline,
+            formats=formats,
+        )
+        assert queue.drain(5)
+        speech = queue.snapshot(speech_job).result
+    ids = {segment.id for segment in scan.segments}
+    assert ids == {
+        SourceAssetId("wwise-chain:voices.data::0"),
+        SourceAssetId("wwise-chain:voices.data::1"),
+    }
+    assert isinstance(repeated, ScanResult)
+    assert {item.id for item in repeated.segments} == ids
+    assert isinstance(speech, SpeechScanResult)
+    assert ids <= set(speech.analyses)

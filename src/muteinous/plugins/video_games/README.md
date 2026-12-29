@@ -17,6 +17,11 @@ are passed to existing readers; nested archives are refused. See the
 [P3A reading guide](../../../../docs/p3a-reading.md). No app screen uses this
 reader yet.
 
+UE3 package `SoundNodeWave` PC audio is read in place when supported, and
+chained Wwise streams are listed as separate sounds. See the [UE3 package
+guide](../../../../docs/unreal-package-reading.md) and [Wwise reading
+guide](../../../../docs/wwise-reading.md). No app screen uses these readers yet.
+
 Unreal IoStore `.utoc` indexes and `.ucas` partitions are also read for
 supported audio entries. Chunks without directory paths are ignored, and
 containers without a file-name index produce quiet skipped notes; encrypted

@@ -143,3 +143,26 @@ on success, error, and cancellation.
 Synthetic tests use a stand-in decoder; they do not show that real Wwise audio
 decodes correctly. CI never downloads vgmstream. This reader does not write or
 install Wwise audio.
+
+## Chained streams
+
+A file containing back-to-back complete RIFF/WAVE Wwise streams is listed as
+individual sounds when content recognition identifies a chain, regardless of
+its suffix. The segment IDs are
+`wwise-chain:<path>::<0-based stream number>`. A single-stream file remains an
+ordinary WEM sound with its existing `wem:` identity. Every stream must be
+complete and the streams (with optional single zero-byte RIFF padding) must
+fill the file exactly; otherwise the whole chain is refused. Big-endian RIFX
+streams are unsupported. Chains in a context that expects one sound, such as
+an archive entry, are refused rather than read as only their first stream.
+Each stream is subject to the WEM `max_sound_bytes` limit.
+
+The ordinal identity and refusal of chains where one sound is expected are
+implementation choices made by the implementing AI agent, not decisions made
+by the maintainer. Synthetic tests cover chain recognition, padding, refusal,
+rescan, and speech-analysis integration. On one installation, 10,620 `.afc`
+files listed and contained 450,782 sounds: 9,953 chains and 667 single-stream
+files. One randomly selected sound from each of 200 `.afc` files (chains and
+single-stream files alike) decoded as Wwise Vorbis using the pinned vgmstream
+r2168. No app screen uses this reader yet. These observations do not establish
+listening quality or broad compatibility.

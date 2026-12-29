@@ -28,10 +28,12 @@ from muteinous.plugins.video_games.formats.audio.p3a import p3a_format
 from muteinous.plugins.video_games.formats.audio.pak import pak_format
 from muteinous.plugins.video_games.formats.audio.sead import sead_format
 from muteinous.plugins.video_games.formats.audio.unity import unity_format
+from muteinous.plugins.video_games.formats.audio.upk import upk_format
 from muteinous.plugins.video_games.formats.audio.vpk import vpk_format
 from muteinous.plugins.video_games.formats.audio.wav import WAV_FORMAT
 from muteinous.plugins.video_games.formats.audio.wavc import WAVC_FORMAT
 from muteinous.plugins.video_games.formats.audio.wem import wem_format
+from muteinous.plugins.video_games.formats.audio.wwise_chain import wwise_chain_format
 
 
 def audio_formats(
@@ -61,12 +63,14 @@ def audio_formats(
     zipped = zip_format(inner, limits)
     return (
         *inner,
+        wwise_chain_format(decoder, limits),
         zipped,
         vpk_format((*inner, zipped), limits),
         bif_format(inner, limits),
         p3a_format(inner, limits),
         pak_format((*inner, zipped), limits),
         iostore_format((*inner, zipped), limits),
+        upk_format(limits),
     )
 
 

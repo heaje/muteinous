@@ -5,6 +5,9 @@ from __future__ import annotations
 import importlib
 import zlib
 
+from muteinous.plugins.video_games.formats.containers.lzo import (
+    decompress as lzo_decompress,
+)
 from muteinous.plugins.video_games.formats.errors import (
     MalformedFormat,
     UnsupportedFormat,
@@ -36,6 +39,9 @@ def decode_block(
             if len(result) < prefix:
                 raise MalformedFormat("decoded block shorter than requested")
             return result
+        if method == "LZO":
+            result = lzo_decompress(data, expected)
+            return result if prefix is None else result[:prefix]
         if method == "LZ4":
             import lz4.block  # type: ignore[import-untyped]
 
