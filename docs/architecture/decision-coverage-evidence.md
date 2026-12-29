@@ -145,6 +145,11 @@ summary, but no engine version string was found. One game was UE 4.26
 (container version 2); UE4 packages are not read. UE 5.0, 5.2, and 5.4 or
 later were not verified by version.
 
+All seven measured UE5 games stored their IoStore blocks with Oodle, plus
+uncompressed blocks. The real-data results were obtained with the optional
+Oodle binding built locally; without it these sounds are not read because
+Oodle entries are reported unsupported (see the [guide](../unreal-iostore-reading.md#cooked-soundwave-audio-254)).
+
 Across the seven UE5 games, all 6,079 measured SoundWaves were streamed Bink
 Audio. The reader listed and fully decoded 6,073; the other 6 have more than
 two channels and are reported unsupported. On a sample of 296 sounds, reader
@@ -154,7 +159,7 @@ independently. One end-to-end scan job over one installation's containers
 returned 228 sounds and 1 unsupported failure; file sizes and modification
 times were unchanged.
 
-Compared with main across all eight games with IoStore containers, previously
+Compared with base commit `e09002f` across all eight games with IoStore containers, previously
 listed sounds and reported problems were unchanged. In one warm run per
 installation, listing time rose for containers with many `.uasset`/`.ubulk`
 pairs: examples were 1.3 s to 3.1 s, 14.4 s to 26.2 s, and 91.2 s to 114.9 s

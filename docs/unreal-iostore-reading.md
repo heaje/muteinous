@@ -36,6 +36,8 @@ covered. The
 sibling or package over 1 MiB skips only the cooked probe: entries still get
 the normal head read and format claim, so other recognized formats in
 `.uasset` entries behave as before; both chunks are verified when opened.
+Oodle-compressed containers require the optional `muteinous-oozextract`
+binding described below.
 Legacy pak and loose cooked files, other codecs, more than two channels, and
 UE4 IoStore packages are unsupported; the 1 MiB limit and scope are
 implementation choices, not maintainer decisions. Committed tests are
