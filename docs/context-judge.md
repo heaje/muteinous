@@ -38,7 +38,7 @@ Acquisition uses the existing `ModelStore`: exact-set download approval, pinned 
 - Identity: prompt `censor-yes-no` version `issue-93-v3-app-1`, answer rule `yes-no-first-token-softmax`, decision threshold 0.15.
 - Without neighbouring dialogue or a speaker, the prompt text is the research prompt `issue-93-v3`. Preceding and following dialogue lines are added only when present; that form has not been evaluated.
 - `<|` in game text is replaced with `< |` so that it cannot add chat control tokens.
-- No low-confidence limit has been chosen. `phi4_mini_adapter` requires one and has no default, so it has to be decided before the application can use the judge.
+- The maintainer chose a low-confidence limit of 0.5 on 2026-12-29 ([#102](https://github.com/heaje/muteinous/issues/102)); it has not yet been wired into the application or qualified. `phi4_mini_adapter` requires a value and has no default, and the application does not supply one yet.
 
 ## Judge input
 
@@ -85,7 +85,7 @@ signature, exclusions, and reuse contract.
 
 ## Not integrated or verified
 
-Nothing in the application calls this yet (#102, #122). Phi-4-mini is provisionally adopted ([decision record](context-model-decision.md)); its adapter has been run on one Windows PC ([runtime qualification](context-model-decision.md#runtime-qualification-242)), which does not qualify its decisions. State mapping, integrity failure and offline reuse are tested with controlled inference; the four states were not provoked with the real model. Not verified: the 400/200 bounds or sentence splitting (unqualified; abbreviations can over-split); the prompt with speaker or neighbouring dialogue against real data; judge behaviour with multiword marks (#108 untested); a low-confidence limit (not chosen) or whether 0.15 suits real game text; judge role versus always-censor (#109); physical 8 GB PC memory pressure, cold-disk loads, slow CPU or Linux/macOS (#110; see [combined speech and judge memory evidence](context-judge-memory.md)).
+Nothing in the application calls this yet (#102, #122). Phi-4-mini is provisionally adopted ([decision record](context-model-decision.md)); its adapter has been run on one Windows PC ([runtime qualification](context-model-decision.md#runtime-qualification-242)), which does not qualify its decisions. State mapping, integrity failure and offline reuse are tested with controlled inference; the four states were not provoked with the real model. Not verified: the 400/200 bounds or sentence splitting (unqualified; abbreviations can over-split); the prompt with speaker or neighbouring dialogue against real data; judge behaviour with multiword marks (#108 untested); the chosen low-confidence limit 0.5 ([maintainer choice, 2026-12-29, #102](https://github.com/heaje/muteinous/issues/102)) is not yet wired in or qualified; whether 0.15 suits real game text; judge role versus always-censor (#109); physical 8 GB PC memory pressure, cold-disk loads, slow CPU or Linux/macOS (#110; see [combined speech and judge memory evidence](context-judge-memory.md)).
 
 See the [filtering decisions](architecture/decisions-filtering.md) and
 [code organization](architecture/code-organization.md).

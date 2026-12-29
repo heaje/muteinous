@@ -16,7 +16,7 @@ The 8 GB sizing follows the earlier [speech-only measurement](speech-memory-8gb.
 
 Speech input was generated with the Windows built-in voice from five invented sentences repeated to length. Each speech pass had 46 clips of 1–60 seconds, 1,075 seconds of audio, including three rounds of two overlapping 60-second clips. Every clip was recognized and aligned (2,679 words). The harness calls `analyze_clip` directly, not the speech job; it does not include the scanner, decoder or job queue.
 
-The judge used the application's Phi-4-mini adapter on plain ONNX Runtime CPU with prefix reuse and low-confidence limit 0.5 (maintainer approval, 2026-12-29). It called `judge.judge` directly: 100 typical requests from the synthetic corpus (no speaker or neighbouring dialogue) and 20 constructed maximum-length requests (400-character context plus 200-character preceding and following dialogue).
+The judge used the application's Phi-4-mini adapter on plain ONNX Runtime CPU with prefix reuse and the maintainer's chosen low-confidence limit 0.5 (2026-12-29, not yet wired in or qualified). It called `judge.judge` directly: 100 typical requests from the synthetic corpus (no speaker or neighbouring dialogue) and 20 constructed maximum-length requests (400-character context plus 200-character preceding and following dialogue).
 
 Modes were: `single` (one process); `separate` (speech and judge processes both alive, parent sums them); and `sequential` (one process does speech work, releases speech models, then loads the judge). The small-CPU variant used affinity to 8 logical processors and 4 judge threads; the default judge thread count is ONNX Runtime's own choice.
 
