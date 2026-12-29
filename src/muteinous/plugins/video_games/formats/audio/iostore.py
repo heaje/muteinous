@@ -8,7 +8,6 @@ import tempfile
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import closing, contextmanager
 from dataclasses import dataclass, field
-from io import BytesIO
 from typing import BinaryIO, cast
 
 from blake3 import blake3
@@ -535,15 +534,8 @@ def iostore_format(
                     maximum = (
                         limit if fmt.sounds is not None else limits.max_sound_bytes
                     )
-                    if entry.size > maximum:
-                        continue
-                    if fmt.sounds is not None:
+                    if entry.size <= maximum:
                         return entry.size
-                    if fmt.minimum_temporary is not None:
-                        return fmt.minimum_temporary(
-                            BytesIO(), entry.size, cancelled=cancelled
-                        )
-                    return 0
             except MalformedFormat, UnsupportedFormat, OSError:
                 continue
         return 0

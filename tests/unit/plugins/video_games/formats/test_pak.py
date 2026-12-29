@@ -9,11 +9,11 @@ from dataclasses import replace
 import pytest
 
 from muteinous.plugins.video_games.formats.containers import pak as pak_module
+from muteinous.plugins.video_games.formats.containers.compression import decode_block
 from muteinous.plugins.video_games.formats.containers.pak import (
     PakFooter,
     _block_ranges,
     _compact_entry,
-    _decode,
     copy_entry,
     read_directory,
     read_head,
@@ -358,7 +358,7 @@ def test_oodle_stored_hash_is_checked_after_decode(
 @pytest.mark.parametrize("method", ("Zlib", "Gzip", "Zstd", "LZ4"))
 def test_corrupt_compressed_payload_is_malformed_for_every_codec(method: str) -> None:
     with pytest.raises(MalformedFormat, match="compressed block"):
-        _decode(method, b"not a valid compressed block", 32)
+        decode_block(method, b"not a valid compressed block", 32)
 
 
 def test_v11_full_path_is_checked_before_problem_key_truncation() -> None:

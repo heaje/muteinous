@@ -512,10 +512,6 @@ def _method(footer: PakFooter, entry: PakEntry) -> str:
     )
 
 
-def _decode(method: str, data: bytes, expected: int) -> bytes:
-    return decode_block(method, data, expected)
-
-
 def _local_header(
     stream: BinaryIO,
     directory: PakDirectory,

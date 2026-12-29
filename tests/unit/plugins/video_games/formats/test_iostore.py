@@ -10,6 +10,7 @@ import pytest
 
 from muteinous.plugins.video_games.formats.audio.fsb import fsb_format
 from muteinous.plugins.video_games.formats.audio.iostore import iostore_format
+from muteinous.plugins.video_games.formats.audio.ogg import OGG_FORMAT
 from muteinous.plugins.video_games.formats.audio.wav import WAV_FORMAT
 from muteinous.plugins.video_games.formats.containers.iostore import read_directory
 from muteinous.plugins.video_games.formats.errors import (
@@ -240,3 +241,31 @@ def test_iostore_lists_bank_from_volume() -> None:
     listing = fmt.sounds(io.BytesIO(toc), len(toc), volumes=open_volume)
     assert listing.sounds
     assert all(sound.key.startswith("Banks/test.fsb::") for sound in listing.sounds)
+
+
+def test_iostore_minimum_temporary_uses_largest_claimed_entry(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        "muteinous.plugins.video_games.formats.audio.iostore.ARCHIVE_MINIMUM_ENTRY_BYTES",
+        1,
+    )
+    plain = b"OggS" + b"\0" * 4092
+    bank = fsb5()
+    toc, volumes = build_iostore(
+        (
+            IoStoreFixtureEntry("ignored.bin", b"x" * 8192),
+            IoStoreFixtureEntry("Sounds/large.ogg", plain),
+            IoStoreFixtureEntry("Banks/smaller.fsb", bank),
+        )
+    )
+
+    @contextmanager
+    def open_volume(index: int) -> Iterator[tuple[BinaryIO, int]]:
+        yield io.BytesIO(volumes[index]), len(volumes[index])
+
+    fmt = iostore_format((OGG_FORMAT, fsb_format()))
+    assert fmt.minimum_temporary is not None
+    assert fmt.minimum_temporary(io.BytesIO(toc), len(toc), volumes=open_volume) == len(
+        plain
+    )
