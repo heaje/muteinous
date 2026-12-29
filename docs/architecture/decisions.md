@@ -1301,3 +1301,5 @@ Later amendment: [2026-12-27 long clips are analyzed in pieces (#286)](decisions
 #### [Amendment 2026-12-28: mixed-language isolation is independent per modality (D55)](decisions-amendments-december.md#amendment-2026-12-28-mixed-language-isolation-is-independent-per-modality-d55)
 
 #### [Amendment 2026-12-28: binding checks run only when the binding changes (#340)](decisions-amendments-december.md#amendment-2026-12-28-binding-checks-run-only-when-the-binding-changes-340)
+
+#### [Amendment 2026-12-28: possessives of listed words are matched like the word (#335)](decisions-amendments-december.md#amendment-2026-12-28-possessives-of-listed-words-are-matched-like-the-word-335)

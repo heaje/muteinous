@@ -52,6 +52,8 @@ Persist entry IDs and tri-state values, never surface text. When an entry is dep
 
 Production matching in [`matching.py`](../src/muteinous/core/filtering/matching.py) performs Unicode normalization and boundary handling, maps evidence spans to original code-point offsets, and constructs matches deterministically. Effective configuration in [`effective.py`](../src/muteinous/core/filtering/effective.py) selects enabled entries using preset and regional membership; the matcher then uses selected regions to choose applicable profiles for each form, falling back to all declared profiles for explicitly enabled entries when none apply. Region data is applied during effective entry selection and profile selection, not after matching. Prefer explicit catalog variants; automatic inflection or suffix behavior must be qualified separately.
 
+Under the [#335 possessive amendment](architecture/decisions-amendments-december.md#amendment-2026-12-28-possessives-of-listed-words-are-matched-like-the-word-335), a listed possessive keeps its variant identity and target but uses the base word's profiles, including region/preset selection, classification, contextual handling and exclusions. Custom entries are unchanged. This suffix rule is not qualified.
+
 Represent the matched evidence span separately from the targeted span. Per-occurrence stable identity inputs include content ID, segment ID, span, entry ID and variant ID; repeated occurrences must not be conflated. Unresolved classification conflicts route to the judge, consistent with D173 and D175.
 
 The matcher must not assume per-title data (D132–D133).

@@ -584,3 +584,15 @@ The maintainer's words: "Phi-4-mini, provisional, but the code design needs to m
 - **Requirement for #242.** Everything specific to one model (its files, prompt, threshold and runtime code) stays in that model's adapter. Adding or swapping a model means adding an adapter or configuration, not changing filtering code. Saved results must keep recording which model and prompt produced them.
 - **Adoption is not qualification.** No model met all of the research protocol's gates, and memory use alongside speech analysis is unmeasured ([#110](https://github.com/heaje/muteinous/issues/110)). D175 qualification, the D176 required-model gate, and D144–D145 approval, integrity and offline rules are unchanged.
 - **Not covered.** No download, execution or dependency change; no bundling or re-hosting. No new comparative measurement was made. The judge's role ([#109](https://github.com/heaje/muteinous/issues/109)) is still open.
+
+## Amendment 2026-12-28: possessives of listed words are matched like the word (#335)
+
+**Status: Decided by the maintainer on 2026-12-28.** One matching rule, not per-word catalog forms: a listed word's `'s` possessive is treated like the word, including its existing exclusions. The accepted consequence is that `'s` can mean "is" or "has", so "hell's" is treated like "hell".
+
+**Implementation choices, not decided by the maintainer:** only a final word of a listed phrase carries the suffix match; exclusions ignore possessive endings on any word (for example, "booby trap's" is excluded like "booby trap"). Listed possessives keep their variant identity, text and target, but use the base word's profiles for region/preset selection, classification, contextual handling and exclusions.
+
+This makes shipped `tit’s`, `chink's`/`chink’s` and `abo's`/`abo’s` inherit the word's exclusions. `spic's`/`spic’s` become contextual and go to the judge, like `spic`, rather than always being censored. Catalog data is unchanged.
+
+**Unchanged:** no other inflection rules, and custom user entries remain unchanged.
+
+**Qualification (D173/D177): NOT qualified.** Possessive counts use default `GlobalSettings()` (strict preset, US region); benign sets use the strict preset and all five regions. “Before” means base `b2d0bac`; “after” means with this change. Benign sets report zero unconditional matches both before and after, with 13 synthetic and 2 public-domain contextual matches in each. ASCII possessives unmatched were 128/0 of 207 plural-probe forms and 539/0 of 766 eligible listed forms; curly-apostrophe unmatched were 127/0 and 538/0. A plural-probe form F is one where "the F here" matches and that same entry also lists Fs. An eligible listed form F is a shipped variant text containing no apostrophe for which "the F here" matches under the default settings, counted per listed variant (including entry duplicates). No real game dialogue or transcripts, false-positive rate, is/has frequency, listening, or judge behavior is established; the rule is not qualified.

@@ -8,6 +8,9 @@ from pathlib import Path
 from typing import Any, cast
 from urllib.parse import urlparse
 
+from muteinous.core.filtering.effective import resolve
+from muteinous.core.filtering.matching import Matcher
+from muteinous.core.filtering.settings import GlobalSettings
 from muteinous.core.filtering.word_catalog import (
     Entry,
     Profile,
@@ -158,6 +161,26 @@ class ProjectCatalogTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.catalog = load_project_catalog(DATA)
+
+    def test_shipped_listed_words_match_both_possessive_apostrophes(self) -> None:
+        matcher = Matcher(
+            self.catalog, resolve(self.catalog.as_catalog(), GlobalSettings())
+        )
+        for word in ("bitch", "damn", "dumbass", "prick"):
+            for apostrophe in ("'", "’"):
+                text = f"the {word}{apostrophe}s here"
+                hits = matcher.find(text)
+                hit = next(
+                    item
+                    for item in hits
+                    if text[item.evidence_start : item.evidence_end]
+                    == f"{word}{apostrophe}s"
+                )
+                self.assertEqual(
+                    text[hit.target_start : hit.target_end], f"{word}{apostrophe}s"
+                )
+        for text in ("a blue tit's nest", "a blue tit’s nest"):
+            self.assertFalse(any(hit.entry_id == "e0031" for hit in matcher.find(text)))
 
     def test_shared_core_and_explicit_boundaries(self) -> None:
         matcher = ResearchMatcher(self.catalog, frozenset(), "strict")
@@ -989,9 +1012,18 @@ class ProjectCatalogTests(unittest.TestCase):
         matcher = ResearchMatcher(self.catalog, REGIONS, "strict")
         demoted = set()
         for entry in self.catalog.entries:
+            variants_by_text = {
+                variant.text.casefold(): variant for variant in entry.variants
+            }
             for variant in entry.variants:
                 if any(p.contextual for p in variant.profiles):
                     continue
+                if variant.text.endswith(("'s", "’s")):
+                    base = variants_by_text.get(variant.text[:-2].casefold())
+                    if base is not None and any(
+                        profile.contextual for profile in base.profiles
+                    ):
+                        continue
                 own = [
                     m
                     for m in matcher.find(variant.text)
@@ -1001,6 +1033,16 @@ class ProjectCatalogTests(unittest.TestCase):
                 if not own or any(m.contextual for m in own):
                     demoted.add(f"{entry.id}/{variant.id}")
         self.assertEqual(demoted, set())
+
+    def test_shipped_possessive_inherits_base_contextual_profile(self) -> None:
+        matcher = Matcher(
+            self.catalog, resolve(self.catalog.as_catalog(), GlobalSettings())
+        )
+        for text in ("spic's", "spic’s"):
+            with self.subTest(text=text):
+                hits = matcher.find(text)
+                self.assertTrue(hits)
+                self.assertTrue(all(hit.contextual for hit in hits))
 
     def test_hyphen_and_space_variants_share_target(self) -> None:
         pairs = 0
