@@ -18,6 +18,7 @@ Reference-based navigation, not a determination of amendment scope. Read the [fu
 - [Amendment 2026-12-28: asterisk masking is one asterisk per letter (#244)](decisions-amendments-december.md#amendment-2026-12-28-asterisk-masking-is-one-asterisk-per-letter-244)
 - [Amendment 2026-12-28: possessives of listed words are matched like the word (#335)](decisions-amendments-december.md#amendment-2026-12-28-possessives-of-listed-words-are-matched-like-the-word-335)
 - [Amendment 2026-12-28: custom words and phrases match their possessives (#356)](decisions-amendments-december.md#amendment-2026-12-28-custom-words-and-phrases-match-their-possessives-356)
+- [Amendment 2026-12-29: listed phrases containing a possessive match a further possessive (#382)](decisions-amendments-december.md#amendment-2026-12-29-listed-phrases-containing-a-possessive-match-a-further-possessive-382)
 
 - [2026-12-11 word-catalog amendment](decisions-amendments-december.md#amendment-2026-12-11-project-owned-regional-word-catalog-and-qualification-92)
 
@@ -45,6 +46,8 @@ Reference-based navigation, not a determination of amendment scope. Read the [fu
 > **Later amendment:** [2026-12-28 possessive matching (#335)](decisions-amendments-december.md#amendment-2026-12-28-possessives-of-listed-words-are-matched-like-the-word-335) adds one suffix rule; it is not qualified.
 >
 > **Later amendment:** [2026-12-28 custom possessive matching (#356)](decisions-amendments-december.md#amendment-2026-12-28-custom-words-and-phrases-match-their-possessives-356) extends the suffix rule to custom words and phrases; it is not qualified.
+>
+> **Later amendment:** [2026-12-29 listed possessive phrases (#382)](decisions-amendments-december.md#amendment-2026-12-29-listed-phrases-containing-a-possessive-match-a-further-possessive-382) extends the suffix rule to listed phrases containing `'s`; it is not qualified.
 
 **Agreed (M3-D02, M3-D03, M3-D07).** Adapt and harden predecessor whole-word, explicitly designated stem, phrase, explicit-variant and exclusion strategies; do not copy unsafe behavior unchanged. Require Unicode-aware boundaries, exact source-coordinate mapping, deterministic precedence, and qualification of automatic inflection/suffix behavior. Explicitly classify each entry contextual or unconditional; apply effective preferences, qualified exclusions and specific classification/context rules under explicit deterministic precedence. Permit justified variant-level differences. Broad predecessor idioms are not infallible; unresolved contextual conflicts and candidates not reliably deterministically resolved go to the judge. Keep classification confidence distinct from alignment quality (D67).
 
@@ -91,6 +94,8 @@ Reference-based navigation, not a determination of amendment scope. Read the [fu
 > **Later amendment:** [2026-12-28 possessive matching (#335)](decisions-amendments-december.md#amendment-2026-12-28-possessives-of-listed-words-are-matched-like-the-word-335) extends listed-word evidence and targets; it is not qualified.
 >
 > **Later amendment:** [2026-12-28 custom possessive matching (#356)](decisions-amendments-december.md#amendment-2026-12-28-custom-words-and-phrases-match-their-possessives-356) extends possessive evidence and targets to custom entries; it is not qualified.
+>
+> **Later amendment:** [2026-12-29 listed possessive phrases (#382)](decisions-amendments-december.md#amendment-2026-12-29-listed-phrases-containing-a-possessive-match-a-further-possessive-382) extends possessive evidence and targets to listed phrases containing `'s`; it is not qualified.
 
 **Agreed (M3-D16, M3-D17).** Distinguish contextual evidence from actual censorship targets: a phrase may establish meaning but target one word; an explicitly enabled phrase entry may target the entire phrase. Require valid mappings for every required target; never invent timing. Separate concrete audio and native text instructions (D09, D22–D23) with shared core edit planning. Preserve segment-relative seconds and exact source Unicode ranges. Reuse shared PCM planning/editing for preview and eventual native reconstruction; avoid applying margins twice. Keep evidence and unresolved diagnostics separate from executable instructions. Required-edit completeness, source/coverage freshness and explicit Apply remain unchanged.
 

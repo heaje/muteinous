@@ -599,6 +599,8 @@ This makes shipped `tit’s`, `chink's`/`chink’s` and `abo's`/`abo’s` inheri
 
 ## Amendment 2026-12-28: custom words and phrases match their possessives (#356)
 
+> **Later amendment:** [2026-12-29 listed possessive phrases (#382)](#amendment-2026-12-29-listed-phrases-containing-a-possessive-match-a-further-possessive-382) extends this final-suffix behavior to listed phrases containing `'s`.
+
 **Status: Decided by the maintainer on 2026-12-28 ([#356](https://github.com/heaje/muteinous/issues/356)).** Custom words and phrases also match their `'s` possessive (ASCII apostrophe or U+2019), with the same suffix rule and evidence and target spans as listed words. This supersedes only the statement in the [#335 amendment](#amendment-2026-12-28-possessives-of-listed-words-are-matched-like-the-word-335) that custom user entries remain unchanged.
 
 **Implementation choices, not decided by the maintainer:** a custom entry targets its whole match, so the target includes `'s`. Only the end of a custom phrase takes the suffix: with the entry `aa bb`, `aa bb's` matches and `aa's bb` does not. An entry that itself contains `'s` can still take the final suffix (`zork's den` matches `zork's den's`); listed forms with an internal `'s` do not.
@@ -660,3 +662,11 @@ The maintainer's answer, as recorded on #289: "apply the aligner memory-arena ch
 - The setting applies on every PC, although the evidence covers only the simulated 8 GB sizing on one Windows PC.
 - The setting is not part of the speech analysis signature ([D46](decisions-speech.md#d46--track-relevant-speech-analysis-inputs-for-cached-result-validity) covers inputs that materially affect transcripts or word timings, and the compared results were identical), so stored results are reused and nothing reruns. The comparison counts a word timing as moved only above 0.05 s, so bit-identical timings were not checked.
 - Recorded sizing, the in-flight limit and 60-second pieces are unchanged; the recognizer is unchanged (sherpa-onnx 2.0.4 `from_transducer` exposes no arena option).
+
+## Amendment 2026-12-29: listed phrases containing a possessive match a further possessive (#382)
+
+**Status: requested in [#382](https://github.com/heaje/muteinous/issues/382), an issue filed at the maintainer's request.** It applies the [#335 rule](#amendment-2026-12-28-possessives-of-listed-words-are-matched-like-the-word-335) to listed phrases that themselves contain `'s`, and supersedes only the #356 amendment's statement that listed forms with an internal `'s` do not take the final suffix.
+
+**Implementation choices, not decided by the maintainer:** the internal `'s` must be present as declared; the equivalent spellings follow the bare phrase; an exclusion phrase that contains `'s` likewise ignores a further `'s` after its last word. Match rules identity becomes `match-rules-4`, so stored filtering results are not reused. Catalog data and custom matching are unchanged.
+
+**Qualification (D173/D177): NOT qualified.** Synthetic tests only; no real dialogue/transcripts, false-positive rate, listening or judge behavior is established.

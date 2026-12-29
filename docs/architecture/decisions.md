@@ -1320,3 +1320,5 @@ Later amendment: [2026-12-27 long clips are analyzed in pieces (#286)](decisions
 #### [Amendment 2026-12-29: contextual overrides record the model and prompt they overrode (#355)](decisions-amendments-december.md#amendment-2026-12-29-contextual-overrides-record-the-model-and-prompt-they-overrode-355)
 
 #### [Amendment 2026-12-29: turn off the word aligner's CPU memory arena (#289)](decisions-amendments-december.md#amendment-2026-12-29-turn-off-the-word-aligners-cpu-memory-arena-289)
+
+#### [Amendment 2026-12-29: listed phrases containing a possessive match a further possessive (#382)](decisions-amendments-december.md#amendment-2026-12-29-listed-phrases-containing-a-possessive-match-a-further-possessive-382)
