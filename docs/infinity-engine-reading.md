@@ -34,8 +34,10 @@ its real length, while a stereo file tagged mono would decode at double length.
 Neither was observed in the bounded check: all 467 loose raw files checked
 declare two channels, so the second case could not be tested. The application
 does not guess channels from the audio; that was chosen while working on #373,
-not decided by the maintainer. [Issue #373](https://github.com/heaje/muteinous/issues/373)
-stays open. See the [coverage evidence](architecture/decision-coverage-evidence.md#infinity-engine-bif-and-raw-acm-reading-258)
+not decided by the maintainer. The maintainer chose to close
+[Issue #373](https://github.com/heaje/muteinous/issues/373) as not reproduced
+(2026-12-29). See the
+[coverage evidence](architecture/decision-coverage-evidence.md#infinity-engine-bif-and-raw-acm-reading-258)
 for the method and numbers.
 
 Following the header channel count and refusing streams that end before their
