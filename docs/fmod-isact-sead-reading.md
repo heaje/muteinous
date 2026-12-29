@@ -15,7 +15,9 @@ padding between banks; this is recognized from content regardless of suffix.
 An FMOD `.bank` is a RIFF `FEV ` file containing FSB5 payloads in `SND ` chunks.
 Project code locates those payloads because vgmstream r2168 did not directly
 open the sampled banks. ISACT banks are RIFF `isbf` files with an `.isb`
-suffix. SEAD banks use `sabf`/`mabf` content and `.sab`/`.mab` suffixes.
+suffix. SEAD banks use `sabf`/`mabf` content and `.sab`/`.mab` suffixes. SEAD
+banks inside CRAF archives are also read; see the
+[CRAF reading guide](craf-reading.md).
 
 The [approved decoder order](architecture/decisions-amendments-december.md#amendment-2026-12-24-extend-vgmstream-r2168-decoder-approval-236)
 is PyAV first, followed by vgmstream and then other decoders. PyAV does not

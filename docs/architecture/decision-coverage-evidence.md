@@ -371,3 +371,46 @@ Not verified: contents of archives that could not be listed or that the app does
 not read; big-endian banks; codecs other than HCA and Ogg Vorbis on real data;
 speech recognition on SEAD; listening to decoded audio; other PCs or platforms;
 refusal of real encrypted files (none were seen); or what the other 958 files are.
+
+## CRAF SEAD reading (#270)
+
+Issue #270 adds bounded, read-only discovery of raw and zlib-compressed SEAD
+banks in CRAF archives. See the [container search](../../src/muteinous/plugins/video_games/formats/containers/craf.py),
+[audio adapter](../../src/muteinous/plugins/video_games/formats/audio/craf.py),
+[reading guide](../craf-reading.md), [synthetic builder](../../tests/support/craf.py),
+[unit tests](../../tests/unit/plugins/video_games/formats/audio/test_craf_contract.py),
+and [scan integration test](../../tests/integration/plugins/video_games/scanning/test_craf.py).
+Synthetic tests cover raw and multi-chunk banks, ignored non-bank data,
+incomplete and oversized banks, search-block boundaries, cancellation, and
+scan/rescan/speech with stand-in models and decoder, including encrypted-bank
+refusal while other banks succeed.
+
+Implementation choices made by the agent session, not maintainer decisions:
+every-offset search without an alignment assumption; byte position rather than
+ordinal identity; silent rejection of uncompressed candidates failing the SEAD
+structure check; a 100,000-bank cap; archive audio accounting by declared bank
+bytes; no temporary-space estimate contribution; `.earc` fallback claiming;
+and no reading CRAF nested in another archive. No architecture decision or
+amendment was added or changed.
+
+The implementing session reports a read-only listing on one Windows PC on
+2026-12-29 using a local vgmstream r2168 copy accepted by the app's check.
+Listing (excluding fingerprinting and decoding) covered 42,465 archives and
+65.4 GiB in 284 seconds: 2,662 archives held 127,733 banks (541 uncompressed),
+with 5.83 GiB of declared bank data, no listing problems, at most 3,847 banks
+in an archive, and a largest bank of 22.2 MiB. Cache state was uncontrolled.
+In a 1,236-archive, 1.44-GiB sound-folder subset, 38,388 banks matched a
+separate probe. Its 84,131 materials passed the encryption check; the check was
+not run on the other approximately 89,000 banks. A decode sample and a
+two-archive scan/rescan/speech run are detailed in the [guide](../craf-reading.md).
+The guide labels the projection of hours for a full scan as inference, not a
+measurement.
+
+Not verified: a full scan or speech job over the whole installation;
+fingerprint time; cold-cache listing time; speech recognition with real models;
+listening to decoded audio; encryption checking and decoding outside the
+sound-folder subset; real `mabf` decoding from CRAF; other games, producers, or
+CRAF versions; refusal of real encrypted or big-endian banks (none were seen);
+real damaged archives; peak memory; temporary-space behavior on a full disk;
+`muteinous diagnose` on real archives; and Linux/macOS behavior beyond CI.
+The #266 survey's remark that CRAF was not checked refers to that survey.
