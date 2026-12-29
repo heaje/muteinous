@@ -57,6 +57,59 @@ def test_opus_selection_requires_complete_first_clip(tmp_path: Path) -> None:
     ]
 
 
+@pytest.mark.parametrize("damaged_packet", [3, 40])
+def test_opus_damaged_first_clip_is_selected_and_reported(
+    tmp_path: Path, damaged_packet: int
+) -> None:
+    damaged = bytearray(clip(opus_packets(count=48)))
+    packets = opus_packets(count=48)
+    position = sum(2 + len(packet) for packet in packets[:damaged_packet])
+    damaged[position : position + 2] = b"\0\0"
+    raw = aligned_file(bytes(damaged), clip(opus_packets()), clip(opus_packets()))
+    (tmp_path / "damaged.dat").write_bytes(raw)
+    context = cast(
+        JobContext,
+        SimpleNamespace(cancelled=False, report=lambda *_args, **_kwargs: None),
+    )
+    selected = enumerate_candidates(tmp_path, context, {}, kinds=audio_formats())
+    assert [(path.name, kind.id) for path, kind in selected] == [
+        ("damaged.dat", "opus-packets")
+    ]
+    namespace = ProvisionalNamespace("video-games", "known-originals")
+    with make_queue() as queue:
+        job = submit_scan(
+            queue,
+            namespace=namespace,
+            root=tmp_path,
+            check_original=originals,
+            formats=audio_formats(stand_in_provider()),
+        )
+        assert queue.drain(10)
+        scan = queue.snapshot(job).result
+        assert isinstance(scan, ScanResult)
+        assert not scan.complete
+        assert len(scan.segments) == 2
+        assert any(
+            "Opus packet data that is damaged or misaligned" in failure.detail
+            for failure in scan.failures.values()
+        )
+        repeat_job = submit_scan(
+            queue,
+            namespace=namespace,
+            root=tmp_path,
+            check_original=originals,
+            formats=audio_formats(stand_in_provider()),
+            previous=scan,
+        )
+        assert queue.drain(10)
+        repeated = queue.snapshot(repeat_job).result
+    assert isinstance(repeated, ScanResult)
+    assert {item.id for item in scan.segments} == {
+        item.id for item in repeated.segments
+    }
+    assert repeated.failures
+
+
 def test_opus_confirmation_cancellation_stops_enumeration(tmp_path: Path) -> None:
     packets = [bytes((0xF8,)) + bytes((index,)) * 1275 for index in range(9)]
     (tmp_path / "long.dat").write_bytes(clip(packets))
@@ -79,6 +132,20 @@ def test_opus_confirmation_cancellation_stops_enumeration(tmp_path: Path) -> Non
         enumerate_candidates(tmp_path, context, failures, kinds=audio_formats())
 
     assert failures == {}
+
+
+def test_opus_requires_two_later_clips_to_confirm(tmp_path: Path) -> None:
+    packets = opus_packets(count=48)
+    later = clip(packets)
+    raw = b"\x91" * 128 + later
+    path = tmp_path / "one-later-clip.dat"
+    path.write_bytes(raw)
+    assert OPUS_PACKETS_FORMAT.matches_head(raw[: OPUS_PACKETS_FORMAT.head_size])
+    context = cast(
+        JobContext,
+        SimpleNamespace(cancelled=False, report=lambda *_args, **_kwargs: None),
+    )
+    assert enumerate_candidates(tmp_path, context, {}, kinds=audio_formats()) == []
 
 
 def test_headerless_opus_loose_file_scan_rescan_and_speech(tmp_path: Path) -> None:

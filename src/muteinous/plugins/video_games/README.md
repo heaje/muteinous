@@ -31,8 +31,9 @@ are passed to existing readers; nested archives are refused. See the
 [FBQ reading guide](../../../../docs/fbq-reading.md). No app screen uses this
 reader yet.
 
-Headerless Opus packet clips are read from loose files by byte offset. Invalid
-clips are skipped without a reported failure. See the
+Headerless Opus packet clips are read from loose files by byte offset. Long
+unread strict packet runs and complete variant clips in recognized files are
+reported as scan failures. See the
 [Opus packet reading guide](../../../../docs/opus-packet-reading.md). No app
 screen uses this reader.
 
