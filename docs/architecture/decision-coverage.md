@@ -232,6 +232,8 @@ Navigate to the detailed coverage row; canonical decision text and amendments re
 
 ## [Game-audio reading evidence (PRs 233 to 295)](decision-coverage-evidence.md#game-audio-reading-evidence-prs-233-to-295)
 
+## [Unreal pak reading (#342)](decision-coverage-evidence.md#unreal-pak-reading-342)
+
 ## Updating this tracker
 
 The [deferred verification register](../../.agents/current-state.md#deferred-verification) is the cross-task home for outstanding checks transferred from closed implementation issues; issue closure does not change verification status. Experimental branch-only evidence is not main-branch implementation.

@@ -1,0 +1,235 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+from muteinous.core.scan import ScanResult
+from muteinous.core.speech.analysis import SpeechAssessmentKind
+from muteinous.core.speech.results import SpeechScanResult
+from muteinous.infrastructure.inference.pipeline import SpeechPlan
+from muteinous.infrastructure.persistence.performance_settings import (
+    PerformanceSettings,
+    RecommendedSettings,
+)
+from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespace
+from muteinous.models.source import SourceAssetId
+from muteinous.plugins.video_games.formats.audio.supported import audio_formats
+from muteinous.plugins.video_games.scanning.job import submit_scan
+from muteinous.plugins.video_games.scanning.speech import submit_speech_analysis
+from tests.support.pak import PakFixtureEntry, build_pak, build_v11_pak
+from tests.support.scanning import make_queue, originals, write_wav
+from tests.support.speech import FakeAligner, FakeRecognizer, speech_pipeline
+from tests.support.wwise import build_wem, stand_in_provider
+from tests.support.wwise_banks import build_bank
+
+
+def test_pak_scan_reuse_changed_archive_and_speech(tmp_path: Path) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    first_wav = write_wav(tmp_path / "voice.wav")
+    second_wav = write_wav(tmp_path / "changed.wav", data=b"\x05\x06" * 3000)
+    # The archive is selected by footer content even though its filename has no
+    # recognized archive suffix.
+    archive = root / "opaque.data"
+    archive.write_bytes(
+        build_pak(
+            (
+                PakFixtureEntry("voice.wav", first_wav),
+                PakFixtureEntry("compressed.wav", first_wav, "Zlib", 1024),
+            ),
+            version=5,
+        )
+    )
+    namespace = ProvisionalNamespace("video-games", "known-originals")
+    formats = audio_formats()
+    read_events: list[str] = []
+    with make_queue() as queue:
+        first_job = submit_scan(
+            queue,
+            namespace=namespace,
+            root=root,
+            check_original=originals,
+            formats=formats,
+            on_read=lambda fmt, asset: read_events.append(f"{fmt}:{asset}"),
+        )
+        assert queue.drain(10)
+        first = queue.snapshot(first_job).result
+        assert isinstance(first, ScanResult)
+        assert {segment.id for segment in first.segments} == {
+            "pak:opaque.data::voice.wav",
+            "pak:opaque.data::compressed.wav",
+        }
+        assert (
+            first.unused_chunks is None
+            or SourceAssetId("opaque.data") not in first.unused_chunks
+        )
+
+        read_events.clear()
+        unchanged_job = submit_scan(
+            queue,
+            namespace=namespace,
+            root=root,
+            check_original=originals,
+            formats=formats,
+            previous=first,
+            on_read=lambda fmt, asset: read_events.append(f"{fmt}:{asset}"),
+        )
+        assert queue.drain(10)
+        unchanged = queue.snapshot(unchanged_job).result
+        assert isinstance(unchanged, ScanResult)
+        assert unchanged.segments == first.segments
+        assert not read_events
+
+        archive.write_bytes(
+            build_pak((PakFixtureEntry("voice.wav", second_wav),), version=5)
+        )
+        changed_job = submit_scan(
+            queue,
+            namespace=namespace,
+            root=root,
+            check_original=originals,
+            formats=formats,
+            previous=unchanged,
+            on_read=lambda fmt, asset: read_events.append(f"{fmt}:{asset}"),
+        )
+        assert queue.drain(10)
+        changed = queue.snapshot(changed_job).result
+        assert isinstance(changed, ScanResult)
+        assert {segment.id for segment in changed.segments} == {
+            "pak:opaque.data::voice.wav"
+        }
+        assert read_events
+
+        pipeline = speech_pipeline(FakeRecognizer(), FakeAligner())
+        speech_job = submit_speech_analysis(
+            queue,
+            namespace=namespace,
+            scan=changed,
+            root=root,
+            check_original=originals,
+            plan=SpeechPlan(engine="parakeet", models=(), signature=pipeline.signature),
+            performance=PerformanceSettings(RecommendedSettings(1, 2, 1)),
+            pipeline_factory=lambda _plan: pipeline,
+            formats=formats,
+        )
+        assert queue.drain(10)
+        speech = queue.snapshot(speech_job).result
+    assert isinstance(speech, SpeechScanResult)
+    assert speech.assessments["pak:opaque.data::voice.wav"].kind == (
+        SpeechAssessmentKind.SPEECH_RECOGNIZED
+    )
+
+
+def test_v11_pak_lists_and_reads_compressed_audio(tmp_path: Path) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    wav = write_wav(tmp_path / "voice.wav")
+    for method, block_size in (
+        ("Zlib", 1024),
+        ("Gzip", 0),
+        ("Zstd", 0),
+        ("LZ4", 1024),
+    ):
+        (root / f"{method}.pak").write_bytes(
+            build_v11_pak("voice.wav", wav, method=method, block_size=block_size)
+        )
+    with make_queue() as queue:
+        job = submit_scan(
+            queue,
+            namespace=ProvisionalNamespace("video-games", "known-originals"),
+            root=root,
+            check_original=originals,
+            formats=audio_formats(),
+        )
+        assert queue.drain(10)
+        scan = queue.snapshot(job).result
+    assert isinstance(scan, ScanResult)
+    assert {segment.id for segment in scan.segments} == {
+        f"pak:{method}.pak::voice.wav" for method in ("Zlib", "Gzip", "Zstd", "LZ4")
+    }
+
+
+def test_pak_embedded_bank_sound_has_composed_identity(tmp_path: Path) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    bank = build_bank([(17, build_wem(b"\x01\x00\x02\x00"))])
+    (root / "banks.pak").write_bytes(
+        build_pak((PakFixtureEntry("banks/voices.bnk", bank),), version=5)
+    )
+    with make_queue() as queue:
+        job = submit_scan(
+            queue,
+            namespace=ProvisionalNamespace("video-games", "known-originals"),
+            root=root,
+            check_original=originals,
+            formats=audio_formats(stand_in_provider()),
+        )
+        assert queue.drain(10)
+        scan = queue.snapshot(job).result
+    assert isinstance(scan, ScanResult)
+    assert {segment.id for segment in scan.segments} == {
+        "pak:banks.pak::banks/voices.bnk::17"
+    }
+
+
+def test_pak_unsupported_and_damaged_entries_do_not_hide_good_entry(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    good = write_wav(tmp_path / "good.wav")
+    bad = write_wav(tmp_path / "bad.wav", data=b"\x07\x08" * 3000)
+    archive = build_pak(
+        (
+            PakFixtureEntry("good.wav", good),
+            PakFixtureEntry("bad.wav", bad),
+            PakFixtureEntry("oodle.wav", good, "Oodle"),
+            PakFixtureEntry("encrypted.wav", good, encrypted=True),
+        ),
+        version=8,
+    )
+    damaged = bytearray(archive)
+    offset = damaged.find(bad)
+    assert offset >= 0
+    damaged[offset + 70] ^= 1
+    (root / "partial.pak").write_bytes(damaged)
+    with make_queue() as queue:
+        job = submit_scan(
+            queue,
+            namespace=ProvisionalNamespace("video-games", "known-originals"),
+            root=root,
+            check_original=originals,
+            formats=audio_formats(),
+        )
+        assert queue.drain(10)
+        scan = queue.snapshot(job).result
+    assert isinstance(scan, ScanResult)
+    assert "pak:partial.pak::good.wav" in {segment.id for segment in scan.segments}
+    assert "pak:partial.pak::bad.wav" not in {segment.id for segment in scan.segments}
+    assert SourceAssetId("partial.pak::bad.wav") in scan.failures
+    assert SourceAssetId("partial.pak::oodle.wav") in scan.failures
+    assert SourceAssetId("partial.pak::encrypted.wav") in scan.failures
+
+
+def test_pak_encrypted_index_is_reported_as_archive_failure(tmp_path: Path) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    (root / "encrypted.pak").write_bytes(
+        build_pak(
+            (PakFixtureEntry("voice.wav", write_wav(tmp_path / "voice.wav")),),
+            version=5,
+            encrypted_index=True,
+        )
+    )
+    with make_queue() as queue:
+        job = submit_scan(
+            queue,
+            namespace=ProvisionalNamespace("video-games", "known-originals"),
+            root=root,
+            check_original=originals,
+            formats=audio_formats(),
+        )
+        assert queue.drain(10)
+        scan = queue.snapshot(job).result
+    assert isinstance(scan, ScanResult)
+    failure = scan.failures[SourceAssetId("encrypted.pak")]
+    assert failure.kind.name == "UNSUPPORTED"

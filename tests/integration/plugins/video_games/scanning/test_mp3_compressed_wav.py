@@ -123,6 +123,84 @@ def test_combined_audio_routing_is_content_first(tmp_path: Path) -> None:
     }
 
 
+def test_candidate_tail_signature_wins_over_suffix(tmp_path: Path) -> None:
+    content = b"opaque payload" + b"TAIL!"
+    (tmp_path / "archive.bin").write_bytes(content)
+    kind = SimpleNamespace(
+        id="tail",
+        suffixes=frozenset({".bin"}),
+        head_size=4,
+        matches_head=lambda _head: False,
+        tail_size=5,
+        matches_tail=lambda tail: tail == b"TAIL!",
+        volume_owner=None,
+    )
+    context = cast(
+        JobContext,
+        SimpleNamespace(cancelled=False, report=lambda *_args, **_kwargs: None),
+    )
+
+    selected = enumerate_candidates(tmp_path, context, {}, kinds=(kind,))
+
+    assert [(path.name, candidate.id) for path, candidate in selected] == [
+        ("archive.bin", "tail")
+    ]
+
+
+def test_candidate_tail_read_failure_preserves_suffix_claim(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from contextlib import contextmanager
+
+    from muteinous.infrastructure.sources import fingerprints
+
+    path = tmp_path / "archive.bin"
+    path.write_bytes(b"opaqueTAIL!")
+    kind = SimpleNamespace(
+        id="suffix",
+        suffixes=frozenset({".bin"}),
+        head_size=4,
+        matches_head=lambda _head: False,
+        tail_size=5,
+        matches_tail=lambda tail: tail == b"TAIL!",
+        volume_owner=None,
+    )
+    real_open = fingerprints.open_stable_source
+
+    @contextmanager
+    def broken_tail(candidate: Path) -> Any:
+        with real_open(candidate) as (stream, size):
+
+            class TailFailure:
+                def read(self, count: int) -> bytes:
+                    if stream.tell() >= size - 5:
+                        raise OSError("tail read failed")
+                    return stream.read(count)
+
+                def seek(self, offset: int, whence: int = 0) -> int:
+                    return stream.seek(offset, whence)
+
+                def tell(self) -> int:
+                    return stream.tell()
+
+            yield TailFailure(), size
+
+    monkeypatch.setattr(
+        "muteinous.plugins.video_games.scanning.inventory.open_stable_source",
+        broken_tail,
+    )
+    context = cast(
+        JobContext,
+        SimpleNamespace(cancelled=False, report=lambda *_args, **_kwargs: None),
+    )
+
+    selected = enumerate_candidates(tmp_path, context, {}, kinds=(kind,))
+
+    assert [(candidate.id, relative.name) for relative, candidate in selected] == [
+        ("suffix", "archive.bin")
+    ]
+
+
 def test_mp3_and_compressed_wav_scan_and_speech_flow(tmp_path: Path) -> None:
     (tmp_path / "opaque.data").write_bytes(_mp3())
     (tmp_path / "voice.wav").write_bytes(_adpcm_wav())

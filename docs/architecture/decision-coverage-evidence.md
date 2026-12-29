@@ -57,3 +57,32 @@ This reconciles evidence that twelve merged PRs recorded in their descriptions; 
 | [#295](https://github.com/heaje/muteinous/pull/295) (#290), `72db0a9` | UnityFS bundles inside ZIP and VPK | Synthetic only; no multi-gigabyte bundle tried. Failure cleanup and multi-worker speech have no committed test; the implementing session's later one-off fault-injection run on Windows found no leftovers or wrong bytes, and is not an independent review. |
 
 Still open across these readers: the temporary-space checks added by [#282](https://github.com/heaje/muteinous/issues/282) ([PR #323](https://github.com/heaje/muteinous/pull/323)) reserve nothing and have not been verified with a real decoder or a real full disk, and temporary files made inside third-party libraries are unchecked; nested archives are refused; there is no vgmstream approval UI; and release-time licensing duties remain ([#140](https://github.com/heaje/muteinous/issues/140)). This entry is not loader-acceptance, edit-safety or release evidence.
+
+## Unreal pak reading (#342)
+
+Implemented a bounded, read-only reader for standard Unreal pak archives,
+versions 1–11 except frozen V9, with stored, Zlib, Gzip, Zstandard and LZ4
+entries feeding existing audio readers and the installation scan. Oodle and
+other compression methods, encrypted indexes and encrypted entries are reported
+unsupported. See the [container reader](../../src/muteinous/plugins/video_games/formats/containers/pak.py),
+[audio adapter](../../src/muteinous/plugins/video_games/formats/audio/pak.py),
+[reading guide](../unreal-pak-reading.md), [unit container tests](../../tests/unit/plugins/video_games/formats/test_pak.py),
+[unit audio tests](../../tests/unit/plugins/video_games/formats/test_pak_audio.py),
+and [scan integration tests](../../tests/integration/plugins/video_games/scanning/test_pak.py).
+Committed tests use synthetic archives only.
+
+On 2026-12-28, the implementing agent performed one read-only check on one
+Windows PC; results are aggregate only. Of 737 `.pak` files, 167 parsed:
+V3 16, V4 4, V6 1, V7 1 and V11 145. Another 512 had encrypted indexes and 58
+had no Unreal footer; both categories were reported unsupported. Seventeen
+archives yielded 212,126 listed sounds; 12,306 audio entries were reported as
+unsupported compression. Sampled entries were copied with entry SHA-1
+verification, including stored entries and compressed entries whose names were
+not audio. In two archives, most sampled compressed blocks were not standard
+zlib despite their stored bytes matching SHA-1, so they were refused. The
+slowest archive took about one minute to list.
+
+Not verified: decoding real pak audio to PCM (vgmstream was not set up), reading
+a compressed audio entry from a real archive, V1, V2, V5, V8, V9 or V10 on real
+files, Gzip, Zstandard or LZ4 entries on real files, Linux or macOS on real
+files, other machines or games, or any user-interface use.
