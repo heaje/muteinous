@@ -132,9 +132,14 @@ A scan saved before this change reuses unchanged files without listing them
 again, so reports appear for those files only after a fresh scan without previous
 results.
 
-A later run with the revised recognition over all 235,136 installed files: 522
-passed the any-offset head check, no unrelated file had even one later clip in
-the first MiB, and the same seven related files were claimed.
+A prototype of the revised recognition rule was run over all 235,136 installed
+files: 522 passed the any-offset head check, no unrelated file had even one
+later clip in the first MiB, and the same seven related files were claimed. The
+implemented reader has not had that full run: its run was interrupted after the
+first of two drives (claiming nothing there), and it has not been run on the
+related files. On a sample of 3,508 installed files the head check took about
+0.064 ms per file, against 0.0002 ms before this change; 34 passed it and none
+was then claimed. Cold-cache read time was not measured.
 
 Not verified: listening to decoded audio; a scan of the whole installation; a
 speech job on real files; `muteinous diagnose` on real files; transcript

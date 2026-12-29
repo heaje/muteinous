@@ -586,9 +586,14 @@ clip was found. 617 offsets had at least eight conforming packets and were
 refused only by the ending rules. This covers one PC's games and a small sample
 of their bytes.
 
-A later run with the revised recognition over all 235,136 installed files: 522
-passed the any-offset head check, no unrelated file had even one later clip in
-the first MiB, and the same seven related files were claimed.
+A prototype of the revised recognition rule was run over all 235,136 installed
+files: 522 passed the any-offset head check, no unrelated file had even one
+later clip in the first MiB, and the same seven related files were claimed. The
+implemented reader has not had that full run: its run was interrupted after the
+first of two drives (claiming nothing there), and it has not been run on the
+related files. On a sample of 3,508 installed files the head check took about
+0.064 ms per file, against 0.0002 ms before this change; 34 passed it and none
+was then claimed. Cold-cache read time was not measured.
 
 Not verified: listening to decoded audio; a scan of the whole installation; a
 speech job on real files; `muteinous diagnose` on real files; transcript
