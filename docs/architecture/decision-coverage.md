@@ -236,6 +236,8 @@ Navigate to the detailed coverage row; canonical decision text and amendments re
 
 ## [Unreal IoStore reading (#343)](decision-coverage-evidence.md#unreal-iostore-reading-343)
 
+## [Unreal quiet skips and listing cost (#352)](decision-coverage-evidence.md#unreal-quiet-skips-and-listing-cost-352)
+
 ## Updating this tracker
 
 The [deferred verification register](../../.agents/current-state.md#deferred-verification) is the cross-task home for outstanding checks transferred from closed implementation issues; issue closure does not change verification status. Experimental branch-only evidence is not main-branch implementation.

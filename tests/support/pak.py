@@ -270,3 +270,57 @@ def build_v11_pak(
     footer += b"".join(name.encode().ljust(32, b"\0") for name in methods)
     data.extend(footer)
     return bytes(data)
+
+
+def build_v11_pak_many(entries: tuple[PakFixtureEntry, ...]) -> bytes:
+    """Build a stored-entry V11 archive with a full-directory index."""
+    data = bytearray()
+    blob = bytearray()
+    directories: dict[str, list[tuple[str, int]]] = {}
+    for item in entries:
+        position = len(data)
+        content = item.content
+        data.extend(
+            struct.pack("<QQQI", 0, len(content), len(content), 0)
+            + hashlib.sha1(content).digest()
+            + b"\0"
+            + struct.pack("<I", 0)
+        )
+        data.extend(content)
+        reference = len(blob)
+        blob.extend(struct.pack("<III", (1 << 31) | (1 << 30), position, len(content)))
+        directory, basename = (
+            item.path.rsplit("/", 1) if "/" in item.path else ("", item.path)
+        )
+        directories.setdefault(directory, []).append((basename, reference))
+
+    secondary = bytearray(struct.pack("<I", len(directories)))
+    for directory, files in directories.items():
+        secondary.extend(_string(f"/{directory}/" if directory else "/"))
+        secondary.extend(struct.pack("<I", len(files)))
+        for basename, reference in files:
+            secondary.extend(_string(basename))
+            secondary.extend(struct.pack("<i", reference))
+
+    index_offset = len(data)
+    prefix = _string("../../../") + struct.pack("<IQII", len(entries), 0, 0, 1)
+    primary_size = len(prefix) + 16 + 20 + 4 + len(blob) + 4
+    secondary_offset = index_offset + primary_size
+    primary = (
+        prefix
+        + struct.pack("<QQ", secondary_offset, len(secondary))
+        + hashlib.sha1(secondary).digest()
+        + struct.pack("<I", len(blob))
+        + blob
+        + struct.pack("<I", 0)
+    )
+    if len(primary) != primary_size:
+        raise AssertionError("synthetic V11 primary index size mismatch")
+    data.extend(primary)
+    data.extend(secondary)
+    methods = ("Zlib", "Gzip", "Zstd", "LZ4", "Oodle")
+    footer = struct.pack("<IIQQ", 0x5A6F12E1, 11, index_offset, len(primary))
+    footer += hashlib.sha1(primary).digest()
+    footer += b"".join(name.encode().ljust(32, b"\0") for name in methods)
+    data.extend(footer)
+    return bytes(data)

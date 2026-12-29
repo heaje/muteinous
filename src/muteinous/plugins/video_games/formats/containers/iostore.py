@@ -21,6 +21,7 @@ from muteinous.plugins.video_games.formats.containers.zip_archive import unsafe_
 from muteinous.plugins.video_games.formats.errors import (
     MalformedFormat,
     ReadCancelled,
+    SkippedContent,
     UnsupportedFormat,
 )
 
@@ -157,6 +158,35 @@ def _exact(
     return bytes(result)
 
 
+def max_chunk_size(
+    stream: BinaryIO,
+    size: int,
+    *,
+    cancelled: Callable[[], bool] | None = None,
+) -> int:
+    """Return the largest declared logical chunk length from the TOC table."""
+    header = _exact(stream, 0, HEADER_SIZE, size, cancelled)
+    if header[:16] != MAGIC:
+        raise UnsupportedFormat("not an Unreal IoStore archive")
+    entries = struct.unpack_from("<I", header, 24)[0]
+    if entries > MAX_ENTRIES:
+        raise UnsupportedFormat("IoStore table exceeds supported limits")
+    offsets = _exact(
+        stream,
+        HEADER_SIZE + entries * 12,
+        entries * 10,
+        size,
+        cancelled,
+    )
+    return max(
+        (
+            int.from_bytes(offsets[index + 5 : index + 10], "big")
+            for index in range(0, len(offsets), 10)
+        ),
+        default=0,
+    )
+
+
 def _directory_paths(
     data: bytes, entry_count: int, cancelled: Callable[[], bool] | None
 ) -> dict[int, str]:
@@ -165,11 +195,11 @@ def _directory_paths(
     dir_count = reader.number("<i")
     if dir_count < 0 or dir_count > MAX_ENTRIES:
         raise MalformedFormat("invalid IoStore directory count")
-    dirs = [tuple(reader.number("<I") for _ in range(4)) for _ in range(dir_count)]
+    dirs = list(struct.iter_unpack("<IIII", reader.take(dir_count * 16)))
     file_count = reader.number("<i")
     if file_count < 0 or file_count > MAX_ENTRIES:
         raise MalformedFormat("invalid IoStore file count")
-    files = [tuple(reader.number("<I") for _ in range(3)) for _ in range(file_count)]
+    files = list(struct.iter_unpack("<III", reader.take(file_count * 12)))
     string_count = reader.number("<i")
     if string_count < 0 or string_count > MAX_ENTRIES:
         raise MalformedFormat("invalid IoStore string count")
@@ -322,6 +352,8 @@ def read_directory(
         if flags & 8 and dir_size
         else {}
     )
+    if not flags & 8 and not dir_size and entries:
+        raise SkippedContent("IoStore container has no file-name index")
     if (not flags & 8 or not dir_size) and entries:
         raise UnsupportedFormat("IoStore container has no file names")
     chunks = []

@@ -56,6 +56,7 @@ from muteinous.plugins.video_games.formats.errors import (
     IncompleteMedia,
     MalformedFormat,
     ReadCancelled,
+    SkippedContent,
     UnsupportedFormat,
 )
 from muteinous.plugins.video_games.scanning.inventory import enumerate_candidates
@@ -313,6 +314,7 @@ def submit_scan(
         dependencies: dict[str, frozenset[SourceAssetId]] = {}
         fingerprints: dict[SourceAssetId, SourceFingerprint] = {}
         failures: dict[SourceAssetId, ScanFailure] = {}
+        skipped: dict[SourceAssetId, str] = {}
         unused_chunks: dict[SourceAssetId, dict[SourceAssetId, SourceFingerprint]] = {}
         enumeration_failures: dict[str, ScanFailure] = {}
         history = (
@@ -1071,6 +1073,8 @@ def submit_scan(
                     raise UnstableSourceError(
                         "Source path changed during scan"
                     ) from error
+            except SkippedContent as error:
+                skipped[asset] = str(error)
             except UnsupportedFormat as error:
                 failures[asset] = ScanFailure(ScanFailureKind.UNSUPPORTED, str(error))
             except MalformedFormat as error:
@@ -1109,6 +1113,7 @@ def submit_scan(
             failures,
             enumeration_failures,
             unused_chunks=unused_chunks,
+            skipped=skipped,
         )
         return with_language_evidence(
             scanned,

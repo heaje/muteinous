@@ -7,13 +7,14 @@ import struct
 from collections import Counter
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
-from typing import BinaryIO
+from typing import BinaryIO, NoReturn
 
 from muteinous.plugins.video_games.formats.containers.compression import decode_block
 from muteinous.plugins.video_games.formats.containers.zip_archive import unsafe_name
 from muteinous.plugins.video_games.formats.errors import (
     MalformedFormat,
     ReadCancelled,
+    SkippedContent,
     UnsupportedFormat,
 )
 
@@ -26,6 +27,7 @@ MAX_BLOCK_STORED = 32 * 1024 * 1024
 MAX_TOTAL_BLOCKS = 4_000_000
 MAX_TOTAL_PATH_CHARACTERS = 128 * 1024 * 1024
 CHUNK_SIZE = 64 * 1024
+_NUMBER_STRUCTS = {fmt: struct.Struct(fmt) for fmt in ("<i", "<I", "<Q", "<B")}
 
 
 @dataclass(frozen=True, slots=True)
@@ -100,7 +102,7 @@ def matches_tail(tail: bytes) -> bool:
 
 def read_footer(stream: BinaryIO, size: int) -> PakFooter:
     if size < 44:
-        raise UnsupportedFormat("not a supported Unreal pak or is truncated")
+        _unsupported_or_skipped(stream, size)
     found: list[PakFooter] = []
     for footer_size in (44, 172, 204, 205):
         if size < footer_size:
@@ -171,7 +173,7 @@ def read_footer(stream: BinaryIO, size: int) -> PakFooter:
     if not found:
         if matches_tail(_exact(stream, max(0, size - 205), min(size, 205), size)):
             raise UnsupportedFormat("unknown Unreal pak version")
-        raise UnsupportedFormat("not a supported Unreal pak or is truncated")
+        _unsupported_or_skipped(stream, size)
     if len(found) != 1:
         raise MalformedFormat("ambiguous pak footer")
     footer = found[0]
@@ -180,6 +182,23 @@ def read_footer(stream: BinaryIO, size: int) -> PakFooter:
     if footer.encrypted_index:
         raise UnsupportedFormat("encrypted pak indexes are unsupported")
     return footer
+
+
+def _unsupported_or_skipped(stream: BinaryIO, size: int) -> NoReturn:
+    start = _exact(stream, 0, min(size, 8), size)
+    # Every entry local header starts with a zero offset, so a pak with files
+    # begins with eight zero bytes. A pak without files begins with its
+    # length-prefixed mount point; anything else is taken to be another
+    # program's .pak. A truncated, fileless pak with an encrypted index cannot
+    # be distinguished and is noted as skipped.
+    length = int.from_bytes(start[:4], "little", signed=True)
+    entry_header = not any(start)
+    empty_index = 2 <= length <= MAX_NAME_LENGTH + 1 and start[4:].startswith(
+        (b"/", b"../")
+    )
+    if entry_header or empty_index:
+        raise UnsupportedFormat("not a supported Unreal pak or is truncated")
+    raise SkippedContent("not an Unreal pak archive")
 
 
 class _Reader:
@@ -195,8 +214,9 @@ class _Reader:
         return result
 
     def number(self, fmt: str) -> int:
-        size = struct.calcsize(fmt)
-        return int(struct.unpack(fmt, self.take(size))[0])
+        parser = _NUMBER_STRUCTS[fmt]
+        raw = self.take(parser.size)
+        return int(parser.unpack_from(raw)[0])
 
     def string(self) -> str:
         length = self.number("<i")

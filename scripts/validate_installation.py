@@ -303,6 +303,7 @@ def _run(args: argparse.Namespace) -> int:
             "complete": scan.complete,
             "asset_failures_by_kind": _counts(scan.failures),
             "enumeration_failures_by_kind": _counts(scan.enumeration_failures),
+            "skipped": dict(sorted(Counter(scan.skipped.values()).items())),
             "reader_failure_reasons": dict(sorted(reader_reasons.items())),
             "occurrences_by_native_encoding": dict(sorted(encodings.items())),
             "occurrences_by_rate_channels_representation": {

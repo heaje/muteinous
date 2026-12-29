@@ -21,6 +21,7 @@ from muteinous.plugins.video_games.formats.containers.pak import (
 from muteinous.plugins.video_games.formats.errors import (
     MalformedFormat,
     ReadCancelled,
+    SkippedContent,
     UnsupportedFormat,
 )
 from tests.support.pak import PakFixtureEntry, build_pak, build_v11_pak
@@ -112,6 +113,29 @@ def test_pak_truncation_and_unsupported_footer_are_refused() -> None:
     unknown[-40:-36] = (99).to_bytes(4, "little")
     with pytest.raises(UnsupportedFormat):
         read_directory(io.BytesIO(unknown), len(unknown))
+
+
+@pytest.mark.parametrize("foreign", (b"MZrandom", b"MZ" + b"\xff" * 80))
+def test_non_unreal_pak_is_skipped(foreign: bytes) -> None:
+    with pytest.raises(SkippedContent, match="not an Unreal pak archive"):
+        read_directory(io.BytesIO(foreign), len(foreign))
+
+
+@pytest.mark.parametrize(
+    "packed",
+    (
+        build_pak((PakFixtureEntry("a", b"payload"),), version=5)[:3],
+        build_pak((PakFixtureEntry("a", b"payload"),), version=5)[:40],
+        build_pak((PakFixtureEntry("a", b"payload"),), version=5)[:0],
+        build_pak((), version=5)[:10],
+    ),
+)
+def test_truncated_unreal_pak_keeps_failure_message(packed: bytes) -> None:
+    with pytest.raises(
+        UnsupportedFormat, match="not a supported Unreal pak or is truncated"
+    ) as caught:
+        read_directory(io.BytesIO(packed), len(packed))
+    assert type(caught.value) is UnsupportedFormat
 
 
 @pytest.mark.parametrize(

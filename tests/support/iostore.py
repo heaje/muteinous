@@ -57,6 +57,7 @@ def build_iostore(
     signed: bool = False,
     encrypted: bool = False,
     indexed: bool = True,
+    seed_count: int = 0,
 ) -> tuple[bytes, dict[int, bytes]]:
     if not 1 <= block_size <= 0xFFFFFF:
         raise ValueError("invalid fixture block size")
@@ -126,6 +127,8 @@ def build_iostore(
         | (4 if signed else 0)
         | (8 if indexed else 0)
     )
+    if not indexed:
+        dir_index = b""
     header = bytearray(144)
     header[:16] = b"-==--==--==--==-"
     header[16] = version
@@ -140,10 +143,12 @@ def build_iostore(
     struct.pack_into("<I", header, 52, max(volumes) + 1)
     struct.pack_into("<Q", header, 56, 0)
     header[80] = flags
+    struct.pack_into("<I", header, 84, seed_count)
     struct.pack_into("<Q", header, 88, partition_size)
     out = bytearray(header)
     out.extend(ids)
     out.extend(offset_data)
+    out.extend(bytes(seed_count * 4))
     out.extend(block_data)
     out.extend(method_data)
     if signed:
