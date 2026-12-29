@@ -71,18 +71,10 @@ unsupported. See the [container reader](../../src/muteinous/plugins/video_games/
 and [scan integration tests](../../tests/integration/plugins/video_games/scanning/test_pak.py).
 Committed tests use synthetic archives only.
 
-On 2026-12-28, the implementing agent performed one read-only check on one
-Windows PC; results are aggregate only. Of 737 `.pak` files, 167 parsed:
-V3 16, V4 4, V6 1, V7 1 and V11 145. Another 512 had encrypted indexes and 58
-had no Unreal footer; both categories were reported unsupported. Seventeen
-archives yielded 212,126 listed sounds; 12,306 audio entries were reported as
-unsupported compression. Sampled entries were copied with entry SHA-1
-verification, including stored entries and compressed entries whose names were
-not audio. In two archives, most sampled compressed blocks were not standard
-zlib despite their stored bytes matching SHA-1, so they were refused. The
-slowest archive took about one minute to list.
+A local read-only check on installed games was also run. Its results are not
+published; it led to two parser fixes.
 
-Not verified: decoding real pak audio to PCM (vgmstream was not set up), reading
-a compressed audio entry from a real archive, V1, V2, V5, V8, V9 or V10 on real
-files, Gzip, Zstandard or LZ4 entries on real files, Linux or macOS on real
-files, other machines or games, or any user-interface use.
+Not verified: no real pak audio was decoded, no full scan was run on a real
+installation, and real-file coverage of versions and codecs is not established.
+Linux or macOS behaviour on real files and any user-interface use are also not
+verified.

@@ -26,10 +26,10 @@ content, malformed or truncated indexes and entries, unsafe or duplicate names,
 invalid text names, unsupported compression, corrupt blocks and failed
 integrity checks are reported. Entries whose data overlaps another entry's data
 are refused. Detection decompresses only the start of a Zlib, Gzip or Zstandard
-block; LZ4 decodes the first block whole. Blocks that do not decode as declared are
-refused; some archives store blocks in non-standard encodings. A `.pak` file
-that is not an Unreal pak or is truncated is reported as unsupported. Entry
-SHA-1 is checked when an entry is copied or opened, not when it is only listed.
+block; LZ4 decodes the first block whole. Blocks that do not decode as declared
+are refused. A `.pak` file that is not an Unreal pak or is truncated is reported
+as unsupported. Entry SHA-1 is checked when an entry is copied or opened, not
+when it is only listed.
 Index and entry SHA-1 values are integrity checks, not authenticity guarantees.
 
 The index is limited to 256 MiB and 1,000,000 entries; names are limited to
