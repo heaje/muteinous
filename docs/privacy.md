@@ -1,21 +1,23 @@
 # Privacy statement
 
-Last checked against the code: 2026-12-23. No Windows application or installer has been released yet; this statement describes the current source of the `muteinous` package in [`src/`](../src/muteinous) and must be checked again for each release.
+Last checked against the code: 2026-12-29. No Windows application or installer has been released yet; this statement describes the current source of the `muteinous` package in [`src/`](../src/muteinous) and must be checked again for each release.
 
 ## Summary
 
 - Muteinous has no accounts, advertising, analytics, crash reporting or update check of its own.
-- Its own code makes one kind of internet connection: downloading a speech model, and only when that download has been explicitly approved.
+- Its own code makes one kind of internet connection: downloading a model (speech recognition, alignment or context judgment), and only when that download has been explicitly approved.
 - Its own code does not upload game files, audio, transcripts, word lists or settings.
 - It uses Microsoft's ONNX Runtime, which contains Windows telemetry. Muteinous turns it off. See [ONNX Runtime telemetry](#onnx-runtime-telemetry-on-windows).
 
 ## Model downloads
 
-Speech models are not included with Muteinous. A download needs approval for one exact set of files at one pinned revision. There is no user interface for this yet: the [download code](../src/muteinous/infrastructure/inference/models.py) refuses to run without a matching approval, and nothing in the package starts a download on its own.
+Models are not included with Muteinous. A download needs approval for one exact set of files at one pinned revision. There is no user interface for this yet: the [download code](../src/muteinous/infrastructure/inference/models.py) refuses to run without a matching approval, and nothing in the package starts a download on its own. The provisionally adopted context model is about 4.9 GB; nothing in the application requests or runs it yet.
 
 Approved files are requested over HTTPS from `huggingface.co`, which may redirect to Hugging Face's content delivery hosts. The request names the pinned file and identifies the client as `muteinous`. As with any web request, Hugging Face and the networks in between can see your IP address, the time and what was requested. Muteinous adds no information about your games or files. Hugging Face handles this data under its [privacy policy](https://huggingface.co/privacy).
 
 Downloaded files are checked against pinned SHA-256 digests and then reused offline. There are no automatic model updates.
+
+The `tokenizers` package, which reads the context model's tokenizer file, installs `huggingface_hub` and HTTP libraries such as `httpx2` and `hf-xet`. Muteinous does not import or call them: in a check on Windows, loading a local tokenizer file and encoding text imported none of them. Network traffic was not captured.
 
 ## ONNX Runtime telemetry on Windows
 

@@ -23,6 +23,8 @@ use. The wheel ships the BSD-3-Clause text but not BSD-2-Clause notices for
 liblz4/xxHash; frozen or bundled distributions must add them (#140). This is
 not legal clearance.
 
+**Dated update (2026-12-29):** `tokenizers` 0.23.3 is also a direct runtime dependency; see [context-judge runtime dependencies](#context-judge-runtime-dependencies-242), which includes packages awaiting maintainer approval.
+
 ## Development and build tools
 
 The licence-review exemption approved on 2026-11-28 applies to exclusively development and build tools locked in [uv.lock](../uv.lock) that are not distributed in Muteinous wheels, sdists or releases. Review such a tool's terms if the tool itself, or material copied or generated from it, is redistributed. A package also required at runtime is outside this development-only exemption.
@@ -204,3 +206,35 @@ The v1 catalog and required notices/license copies live under `src/muteinous/cor
 on-demand use. Export and base model declare MIT. It is not integrated,
 downloaded by the application or distributed. Exact files, hashes and open
 items: [context model decision record](context-model-decision.md).
+
+**2026-12-29 (#242):** the application code can now acquire `model.onnx`, `model.onnx.data` and `tokenizer.json` after explicit approval. Nothing in the application requests or runs them, and the project does not distribute them.
+
+### Context-judge runtime dependencies (#242)
+
+**`tqdm` and `hf-xet`, with its compiled-in `colored` and `option-ext`, are awaiting maintainer approval; not adopted.** They contain MPL-2.0 code, which needs a maintainer decision under the [licensing policy](licensing.md). Committing the lock for review does not adopt them.
+
+`tokenizers==0.23.3` is a direct runtime dependency, used to read the context model's `tokenizer.json`. Adding it added the packages below to [`uv.lock`](../uv.lock); `colorama`, `pyyaml` and `typing-extensions`, previously locked for development, are now runtime dependencies too. `tokenizers` requires `huggingface-hub`, which requires `tqdm` and `hf-xet`. On Windows, loading a local tokenizer file and encoding text imported none of `huggingface_hub`, `hf_xet`, `tqdm`, `httpx2`, `httpcore2`, `anyio`, `click`, `filelock` or `fsspec`.
+
+Evidence is installed metadata, licence files and wheel SBOMs from the Windows x64 CPython 3.14 environment; other platforms' wheels were not inspected. Hashes are the `uv.lock` wheel hashes. This is not legal clearance or a complete native-binary audit.
+
+| Package | Version | Licence evidence | Wheel SHA-256 | Note |
+| --- | --- | --- | --- | --- |
+| anyio | 4.16.0 | metadata MIT; licenses/LICENSE | c66ae634e0b8228396b801741beb3294326d4b6102f7bba4041c0dfb58c29026 | |
+| click | 8.5.1 | metadata BSD-3-Clause; licenses/LICENSE.txt | 8bb5376d2006950386f8c6427613334a2acadc5f559cb80e638d00b4df957e37 | |
+| colorama | 0.4.6 | BSD classifier; licenses/LICENSE.txt | 4f1d9991f5acc0ca119f9d443620b77f9d6b33703e51011c16baf57afb285fc6 | previously development only |
+| filelock | 4.7.0 | metadata MIT; licenses/LICENSE | 4683ff145006a0a568ae9ebcacedab5b7c36974ff1852beb8d24eb543b68769b | |
+| fsspec | 2026.9.0 | metadata BSD-3-Clause; licenses/LICENSE | 8dd6e646e99ea382bd85f97a45e6b526a442d79423a7dc673f1e2756d05fcb5f | |
+| h11 | 0.16.0 | metadata MIT; licenses/LICENSE.txt | 63cf8bbe7522de3bf65932fda1d9c2772064ffb3dae62d55932da54b31cb6c86 | |
+| hf-xet | 1.8.2 | metadata Apache-2.0; licenses/LICENSE; SBOM lists colored 3.1.1 and option-ext 0.2.0 as MPL-2.0 | 314b8ad7f03acfa754cbe42f4e3776da9b5f5e53ee833a5de529ed098cceaaa2 | awaiting maintainer approval; not adopted |
+| httpcore2 | 2.18.4 | metadata BSD-3-Clause; licenses/LICENSE.md | e9f94085143ae194800c2bc0278a4be9e313cab3924ee456471f3fd05145cc4e | |
+| httpx2 | 2.18.4 | metadata BSD-3-Clause AND MIT; licenses/LICENSE.md | 4927c24567c854a0dc8b36fdfad0c112145d201b6471da55e033bb12a1a7f689 | |
+| httpx2-jsfetch | 1.0 | PyPI metadata BSD-3-Clause; not installed or inspected | cb916b707601e69a07721aabc8f3f6659be3a6893bc1ff5c6f9e02241df2da32 | emscripten only |
+| huggingface-hub | 2.8.0 | metadata Apache-2.0; licenses/LICENSE | e70940e7dda7b2c49d5bfe521d380501322ba9b96c33745318ffd902793c5ad6 | |
+| idna | 3.22 | metadata BSD-3-Clause; licenses/LICENSE.md | 31a31af1332d71003834bba75d6ace36b5c68932a27e803d745d3fb0e78988e4 | |
+| pyyaml | 6.0.4 | metadata MIT; licenses/LICENSE | 1d2f08c122727c86f8303bb1dd45159ca1de1f2d68798e671ec46974e321008e | previously development only |
+| tokenizers | 0.23.3 | Apache Software License classifier; no licence file in the wheel; its SBOM's 130 components declare no copyleft licence | 1f0823bb00c5fdc98e487354d54dd55a03848d61a1a0bf29a68c77f24f3b26c3 | |
+| tqdm | 4.70.2 | metadata MPL-2.0 AND MIT; licenses/LICENCE | 5420da0446299e28e4ffacbf567e78f76c304202c830ce2d8333284137ec592e | awaiting maintainer approval; not adopted |
+| truststore | 0.10.5 | metadata MIT; licenses/LICENSE | 9aaaedaefaf06d8b206278cf8b5012bc897f485a874503501e12d776df78951c | |
+| typing-extensions | 4.16.0 | metadata PSF-2.0; licenses/LICENSE | 481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8 | previously development only |
+
+MPL-2.0 is file-level copyleft. If Muteinous distributes these files, for example in a frozen application or installer, it must keep their licence notices, make the source of the MPL-covered files available or say where to get it, and not restrict recipients' rights to that source; changes to those files stay under MPL-2.0. Muteinous uses them unmodified, and its wheel and sdist only declare the dependencies. Sources: [tqdm](https://github.com/tqdm/tqdm), [hf-xet](https://github.com/huggingface/xet-core), [colored 3.1.1](https://crates.io/crates/colored/3.1.1), [option-ext 0.2.0](https://crates.io/crates/option-ext/0.2.0). A bundled distribution must also add the Apache-2.0 text the `tokenizers` wheel does not ship and any notices its compiled components require (#140).
