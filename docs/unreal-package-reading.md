@@ -20,14 +20,20 @@ opened and passed to the existing Ogg reader.
 
 Fully compressed packages, LZX and unknown package compression, big-endian
 data, unsupported or external PC bulk data, and structurally unsupported
-layouts are not read. Audio stored in another file is not followed. The current
-reader reports one per-package unsupported problem with the number of such
-sounds. For this change, a package whose sounds keep audio elsewhere continues
-to report that unsupported failure. The maintainer's decision, given in chat
-on 2026-12-29 and relayed by the supervising session as “Merge now, add the
-check next,” is to retain this behavior here. A post-scan check is follow-up
-work on issue #255: it will report only referenced sounds not actually listed
-from another package. That check is not implemented here.
+layouts are not read. Audio stored in another file is not followed. After all
+files are processed, a pointed-to sound counts as listed only if a sound was
+successfully listed with the same path inside its package and the same data
+size and data offset as the pointer records. That package's file name without
+its suffix, ignoring case, must be the pointer's outermost outer name or that
+name followed by `_` and more text (such as a language variant). When several
+scanned files have that same name, all of them must list the sound. Otherwise,
+the pointing package gets one unsupported failure with the count. A copy of
+the sound embedded in some other package does not count: the same name and
+size do not prove it is the same audio. Pointers are still not followed, so
+audio listed nowhere remains unread and is reported. The maintainer decision
+on 2026-12-29 was “add the check next”; this matching rule is the choice of the
+implementing AI agent. Cross-referencing packages are listed again on every
+rescan, although individually reusable sounds are not decoded again.
 
 ## Limits and implementation choices
 
@@ -70,19 +76,19 @@ packages were listed. The reader reported 145,276 references to audio in
 another file as unsupported across 716 packages. No per-sound errors occurred,
 and 400 randomly sampled sounds decoded to completion. An earlier count found
 304,714 `SoundNodeWave` exports, differing by one default object. In the
-version 594 installation, all 145,276 references to audio in another file
-(3,947 distinct sounds) had an inline copy, listed by this reader, in the
-package named by the reference's outermost outer; none were missing. This is
-evidence from one installation only: this reader does not follow references
-and still reports them per package, so such audio may be unread in another
-installation. A modified-engine installation with versions 684 and 685 had
+version 594 installation, all 145,276 references matched a sound with the same
+path, data size, and data offset inside a package whose file name was the
+owner or started with `owner_`. 42,436 matched the exact owner name and
+102,840 matched a variant. A copy embedded elsewhere with only the same name
+and size does not count: 9 of 85 such copies had different bytes. Although
+every pointer had a same-path inline copy in the package named by its
+outermost outer, 101,311 of 145,276 differed in size there. This is evidence
+from one installation only; pointers are not followed. A modified-engine
+installation with versions 684 and 685 had
 all 19,478 packages refused: 16,259 as unsupported and 3,219 as malformed.
-Modified-engine layouts are not supported and may be reported as either
-unsupported or malformed. Following references to audio stored in another
-package, the post-scan check to report only referenced sounds not actually
-listed from another package, and support for modified-engine layouts remain
-Issue #255 work. The post-scan check is follow-up work and is not implemented
-here.
+Modified-engine layouts are unsupported and may be reported as either
+unsupported or malformed. Following references and supporting modified-engine
+layouts remain Issue #255 work.
 
 Not verified: real zlib-compressed packages; real packages with sounds other
 than version 594; standard ByteProperty layout for version 633 and later on

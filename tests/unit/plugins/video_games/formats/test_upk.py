@@ -110,15 +110,15 @@ def test_corrupt_compressed_block_never_lists_a_sound() -> None:
     assert listing.sounds == ()
 
 
-def test_external_bulk_data_is_reported_once_without_hiding_inline_sound() -> None:
+def test_external_bulk_data_returns_references_without_hiding_inline_sound() -> None:
     data = build_upk(external_sounds=2)
     sound_format = upk_format()
     assert sound_format.sounds is not None
     listing = sound_format.sounds(io.BytesIO(data), len(data))
     assert [sound.key for sound in listing.sounds] == ["Wave"]
-    assert len(listing.problems) == 1
-    assert listing.problems[0].key == ""
-    assert "2" in str(listing.problems[0].error)
+    assert listing.problems == ()
+    assert len(listing.references) == 2
+    assert all(reference.owner == "" for reference in listing.references)
 
 
 @pytest.mark.parametrize(

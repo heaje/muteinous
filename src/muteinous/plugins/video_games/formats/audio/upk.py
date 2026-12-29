@@ -18,6 +18,7 @@ from muteinous.plugins.video_games.formats.audio.base import (
     Sound,
     SoundListing,
     SoundProblem,
+    SoundReference,
 )
 from muteinous.plugins.video_games.formats.audio.ogg import OGG_FORMAT
 from muteinous.plugins.video_games.formats.containers.upk import (
@@ -206,7 +207,7 @@ def upk_format(limits: AudioLimits = DEFAULT_LIMITS) -> AudioFormat:
             return SoundListing(())
         sounds: list[UPKSound] = []
         problems: list[SoundProblem] = []
-        foreign = 0
+        references: list[SoundReference] = []
         total = 0
         sound_export_count = 0
         valid: list[tuple[str, int, int, int]] = []
@@ -241,7 +242,15 @@ def upk_format(limits: AudioLimits = DEFAULT_LIMITS) -> AudioFormat:
                     continue
                 flags, data_size, data_offset = _layout(package, stream, export)
                 if flags & 0x01:
-                    foreign += 1
+                    owner, separator, path = key.partition(".")
+                    references.append(
+                        SoundReference(
+                            owner if separator else "",
+                            path if separator else key,
+                            data_size,
+                            data_offset,
+                        )
+                    )
                     continue
                 if flags & (0x02 | 0x10 | 0x80) or flags & 0x20 or data_size <= 0:
                     raise UnsupportedFormat("SoundNodeWave has no supported PC audio")
@@ -279,6 +288,7 @@ def upk_format(limits: AudioLimits = DEFAULT_LIMITS) -> AudioFormat:
                     package=package,
                     data_offset=data_offset,
                     data_size=data_size,
+                    data_location=(data_size, data_offset),
                 )
             )
         for key, count in counts.items():
@@ -286,16 +296,9 @@ def upk_format(limits: AudioLimits = DEFAULT_LIMITS) -> AudioFormat:
                 problems.append(
                     SoundProblem(key, MalformedFormat("Duplicate Unreal sound path"))
                 )
-        if foreign:
-            problems.append(
-                SoundProblem(
-                    "",
-                    UnsupportedFormat(
-                        f"{foreign} sounds keep their audio data in another file and were not read"
-                    ),
-                )
-            )
-        return SoundListing(tuple(sounds), tuple(problems))
+        return SoundListing(
+            tuple(sounds), tuple(problems), references=tuple(references)
+        )
 
     @contextmanager
     def open_sound(
@@ -345,4 +348,5 @@ def upk_format(limits: AudioLimits = DEFAULT_LIMITS) -> AudioFormat:
         unsupported,
         sounds=listing,
         open_sound=open_sound,
+        cross_references=True,
     )

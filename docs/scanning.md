@@ -41,6 +41,12 @@ segment IDs `upk:<package path>::<export path>`. Chained Wwise files use
 its ordinary WEM identity. See the [UE3 package guide](unreal-package-reading.md)
 and [Wwise reading guide](wwise-reading.md).
 
+After all files are processed, sounds that a package keeps in another file are
+checked against the sounds actually listed. Unmatched sounds are reported per
+package as unsupported; nothing is followed or saved. Such packages are listed
+again on every rescan, while reused sounds are not decoded again. See the
+[UE3 package guide](unreal-package-reading.md).
+
 CRAF archives are searched in place for raw or zlib-compressed SEAD banks;
 segment IDs use each bank's byte position. See the
 [CRAF reading guide](craf-reading.md).

@@ -45,8 +45,12 @@ def build_upk(
     compression: str = "none",
     block_size: int = 1024,
     include_sound: bool = True,
+    inline_name: str = "Wave",
     duplicate: bool = False,
     external_sounds: int = 0,
+    external_name: str | None = None,
+    external_size: int | None = None,
+    external_offset: int | None = None,
     byte_property: bool = False,
     byte_enum: bool = False,
     outer_chain: tuple[str, ...] = (),
@@ -55,10 +59,13 @@ def build_upk(
 ) -> bytes:
     """Build a package containing zero or more synthetic waves."""
     audio = ogg if ogg is not None else b"OggS"
-    sound_names = ["Wave"] if include_sound else []
+    sound_names = [inline_name] if include_sound else []
     if duplicate and include_sound:
         sound_names.append("Wave")
     sound_names.extend(f"External_{index}" for index in range(external_sounds))
+    if external_name is not None:
+        sound_names = [name for name in sound_names if not name.startswith("External_")]
+        sound_names.extend(external_name for _ in range(external_sounds))
     name_list = [
         "SoundNodeWave",
         "None",
@@ -127,14 +134,20 @@ def build_upk(
             props += b"\x01"
         props += struct.pack("<ii", 1, 0)  # None terminates properties
         props += struct.pack("<IIii", 0, 0, 0, 0)  # RawData: empty
-        external = object_name.startswith("External_")
+        external = object_name.startswith("External_") or object_name == external_name
         audio_offset = serial_start + len(props) + 16
         props += struct.pack(
             "<IIii",
             0x01 if external else 0,
-            len(audio),
-            len(audio),
-            0 if external else audio_offset,
+            external_size if external and external_size is not None else len(audio),
+            external_size if external and external_size is not None else len(audio),
+            (
+                external_offset
+                if external and external_offset is not None
+                else 0
+                if external
+                else audio_offset
+            ),
         )
         serial = props + (b"" if external else audio)
         serials.append(serial)
