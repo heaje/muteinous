@@ -172,7 +172,7 @@ def test_legacy_scan_rescan_reuses_saved_speech_without_inference(
     with speech_queue() as queue:
         installation = _installation(queue, root, storage)
         initial = _scan(installation)
-        legacy = replace(initial, left_out_chunks=None)
+        legacy = replace(initial, unused_chunks=None)
         old_recognizer = FakeRecognizer()
         old_speech = _speech(installation, legacy, old_recognizer)
         assert old_recognizer.calls == 1

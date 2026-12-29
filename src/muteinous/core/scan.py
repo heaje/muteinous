@@ -68,7 +68,9 @@ class ScanResult:
     language_portions: Mapping[str, tuple[LanguagePortion, ...]] = field(
         default_factory=dict
     )
-    left_out_chunks: (
+    # Chunks holding audio entries or banks read but unused by successful sounds;
+    # None means this record was not saved.
+    unused_chunks: (
         Mapping[SourceAssetId, Mapping[SourceAssetId, SourceFingerprint]] | None
     ) = None
 

@@ -126,11 +126,12 @@ class SoundProblem:
 
 @dataclass(frozen=True, slots=True)
 class SoundListing:
-    """Listed sounds; call release once they will not be read again."""
+    """Listed sounds and read bank entries without sounds; release after use."""
 
     sounds: tuple[Sound, ...]
     problems: tuple[SoundProblem, ...] = ()
     release: Callable[[], None] | None = dataclass_field(default=None, compare=False)
+    soundless: tuple[Sound, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

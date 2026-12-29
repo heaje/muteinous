@@ -233,6 +233,7 @@ def vpk_format(
     ) -> SoundListing:
         directory = read_directory(stream, size, cancelled=cancelled)
         sounds: list[Sound] = []
+        soundless: list[Sound] = []
         problems: list[SoundProblem] = []
         summary = 0
         unsupported_summary = False
@@ -362,6 +363,10 @@ def vpk_format(
                     )
                     for item in inner_sounds
                 )
+                if not inner_sounds and any(
+                    extent.volume is not None for extent in extents
+                ):
+                    soundless.append(vpk_sound)
             else:
                 sounds.append(vpk_sound)
 
@@ -425,7 +430,7 @@ def vpk_format(
             )
         sounds, conflicts = reject_identity_conflicts(sounds, claimed_bank_names)
         problems.extend(conflicts)
-        return SoundListing(tuple(sounds), tuple(problems))
+        return SoundListing(tuple(sounds), tuple(problems), soundless=tuple(soundless))
 
     def minimum_temporary(
         stream: BinaryIO,

@@ -86,6 +86,44 @@ def _format_failure(error: UnsupportedFormat | MalformedFormat) -> ScanFailure:
     return ScanFailure(kind, str(error))
 
 
+def _verify_soundless_entries(
+    fmt: AudioFormat,
+    asset: SourceAssetId,
+    stream: BinaryIO,
+    size: int,
+    block_digests: tuple[bytes, ...],
+    volume_data: tuple[BinaryIO, int, tuple[bytes, ...]],
+    entries: Sequence[Sound],
+    cancelled: Callable[[], bool],
+) -> dict[SourceAssetId, ScanFailure]:
+    assert fmt.copy_entry is not None
+    failures: dict[SourceAssetId, ScanFailure] = {}
+    for entry in entries:
+        try:
+            entry_view = verified_sound_view(
+                stream,
+                size,
+                entry,
+                block_digests,
+                volume=volume_data,
+            )
+            fmt.copy_entry(
+                entry_view,
+                entry,
+                lambda _block: None,
+                cancelled=cancelled,
+            )
+        except UnstableSourceError:
+            raise
+        except OSError as error:
+            failures[SourceAssetId(f"{asset}::{entry.key}")] = ScanFailure(
+                ScanFailureKind.INACCESSIBLE, str(error)
+            )
+        except (MalformedFormat, UnsupportedFormat) as error:
+            failures[SourceAssetId(f"{asset}::{entry.key}")] = _format_failure(error)
+    return failures
+
+
 def _scan_staged_bank(
     fmt: AudioFormat,
     stage: Callable[[], StagedBank],
@@ -275,14 +313,10 @@ def submit_scan(
         dependencies: dict[str, frozenset[SourceAssetId]] = {}
         fingerprints: dict[SourceAssetId, SourceFingerprint] = {}
         failures: dict[SourceAssetId, ScanFailure] = {}
-        left_out_chunks: dict[
-            SourceAssetId, dict[SourceAssetId, SourceFingerprint]
-        ] = {}
+        unused_chunks: dict[SourceAssetId, dict[SourceAssetId, SourceFingerprint]] = {}
         enumeration_failures: dict[str, ScanFailure] = {}
         history = (
-            previous
-            if previous is None or previous.left_out_chunks is not None
-            else None
+            previous if previous is None or previous.unused_chunks is not None else None
         )
         selected = enumerate_candidates(
             root,
@@ -456,7 +490,7 @@ def submit_scan(
                             and history is not None
                             and fmt.volume_name is not None
                         ):
-                            assert history.left_out_chunks is not None
+                            assert history.unused_chunks is not None
                             old_chunks = {
                                 dependency
                                 for old_segment in old_segments
@@ -469,9 +503,7 @@ def submit_scan(
                                 chunk: history.fingerprints.get(chunk)
                                 for chunk in old_chunks
                             }
-                            expected_chunks.update(
-                                history.left_out_chunks.get(asset, {})
-                            )
+                            expected_chunks.update(history.unused_chunks.get(asset, {}))
                             for chunk, expected_fingerprint in expected_chunks.items():
                                 try:
                                     with open_volume_asset(root, Path(str(chunk))) as (
@@ -493,7 +525,7 @@ def submit_scan(
                                     reuse_container = False
                                     break
                         if reuse_container and history is not None:
-                            assert history.left_out_chunks is not None
+                            assert history.unused_chunks is not None
                             for old_segment in old_segments:
                                 old_dependencies = history.dependencies.get(
                                     old_segment.id, frozenset()
@@ -509,9 +541,9 @@ def submit_scan(
                                     container_chunk_fingerprints[chunk] = (
                                         history.fingerprints[chunk]
                                     )
-                            carried = history.left_out_chunks.get(asset, {})
+                            carried = history.unused_chunks.get(asset, {})
                             if carried:
-                                left_out_chunks[asset] = dict(carried)
+                                unused_chunks[asset] = dict(carried)
                         else:
                             listing_args = (
                                 cast(
@@ -548,15 +580,32 @@ def submit_scan(
                                         ScanFailureKind.MALFORMED, str(problem.error)
                                     )
                             groups: dict[int | None, list[Sound]] = {}
+                            soundless_groups: dict[int, list[Sound]] = {}
                             for sound in listing.sounds:
-                                volume_ids = {
-                                    extent.volume
-                                    for extent in sound.extents
-                                    if extent.volume is not None
-                                }
-                                groups.setdefault(
-                                    next(iter(volume_ids), None), []
-                                ).append(sound)
+                                volume_id = next(
+                                    (
+                                        extent.volume
+                                        for extent in sound.extents
+                                        if extent.volume is not None
+                                    ),
+                                    None,
+                                )
+                                groups.setdefault(volume_id, []).append(sound)
+                            for sound in listing.soundless:
+                                volume_id = next(
+                                    (
+                                        extent.volume
+                                        for extent in sound.extents
+                                        if extent.volume is not None
+                                    ),
+                                    None,
+                                )
+                                if volume_id is not None:
+                                    soundless_groups.setdefault(volume_id, []).append(
+                                        sound
+                                    )
+                            for soundless_volume_id in soundless_groups:
+                                groups.setdefault(soundless_volume_id, [])
                             for volume_id, grouped_sounds in groups.items():
                                 with ExitStack() as stack:
                                     chunk_asset: SourceAssetId | None = None
@@ -583,7 +632,10 @@ def submit_scan(
                                         except UnstableSourceError:
                                             raise
                                         except (OSError, MalformedFormat) as error:
-                                            for sound in grouped_sounds:
+                                            for sound in (
+                                                *grouped_sounds,
+                                                *soundless_groups.get(volume_id, ()),
+                                            ):
                                                 container_failures[
                                                     SourceAssetId(
                                                         f"{asset}::{sound.key}"
@@ -611,6 +663,19 @@ def submit_scan(
                                             chunk_size,
                                             chunk_evidence.block_digests,
                                         )
+                                        if soundless_groups.get(volume_id):
+                                            container_failures.update(
+                                                _verify_soundless_entries(
+                                                    fmt,
+                                                    asset,
+                                                    stream,
+                                                    size,
+                                                    evidence.block_digests,
+                                                    volume_data,
+                                                    soundless_groups[volume_id],
+                                                    lambda: context.cancelled,
+                                                )
+                                            )
                                     active_copy_key: str | None = None
                                     active_copy: EmbeddedEntryCopy | None = None
                                     active_copy_error: (
@@ -957,13 +1022,13 @@ def submit_scan(
                                 for chunk in used_chunks
                             }
                         )
-                        left_out = {
+                        unused = {
                             chunk: chunk_fingerprint
                             for chunk, chunk_fingerprint in current_fingerprints.items()
                             if chunk != asset and chunk not in used_chunks
                         }
-                        if left_out:
-                            left_out_chunks[asset] = left_out
+                        if unused:
+                            unused_chunks[asset] = unused
                     report(size, done=True)
                     continue
                 if (
@@ -1043,7 +1108,7 @@ def submit_scan(
             fingerprints,
             failures,
             enumeration_failures,
-            left_out_chunks=left_out_chunks,
+            unused_chunks=unused_chunks,
         )
         return with_language_evidence(
             scanned,

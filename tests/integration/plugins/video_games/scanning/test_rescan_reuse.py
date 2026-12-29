@@ -10,6 +10,7 @@ import pytest
 from muteinous.core.scan import ScanResult
 from muteinous.infrastructure.jobs.queue import JobState
 from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespace
+from muteinous.models.source import SourceAssetId
 from muteinous.plugins.video_games.formats.audio import supported as supported_module
 from muteinous.plugins.video_games.formats.audio.containers import bank_format
 from muteinous.plugins.video_games.formats.audio.fsb import fmod_format
@@ -30,7 +31,7 @@ def _assert_fresh_equivalent(rescan: ScanResult, fresh: ScanResult) -> None:
     assert rescan.dependencies == fresh.dependencies
     assert rescan.fingerprints == fresh.fingerprints
     assert rescan.failures == fresh.failures
-    assert rescan.left_out_chunks == fresh.left_out_chunks
+    assert rescan.unused_chunks == fresh.unused_chunks
 
 
 def test_loose_wwise_bank_retries_only_failed_media(
@@ -788,6 +789,88 @@ def test_changed_vpk_chunk_retries_left_out_prefetch(
     _assert_fresh_equivalent(changed, fresh)
 
 
+def test_changed_vpk_event_only_bank_chunk_retries(
+    tmp_path: Path,
+) -> None:
+    root, chunk_path, chunk, namespace, formats = _left_out_vpk(
+        tmp_path, event_only=True
+    )
+    with make_queue() as queue:
+        first_job = submit_scan(
+            queue,
+            namespace=namespace,
+            root=root,
+            check_original=originals,
+            formats=formats,
+        )
+        assert queue.drain(5)
+        first = queue.snapshot(first_job).result
+        assert isinstance(first, ScanResult)
+        chunk_path.write_bytes(bytes([chunk[0] ^ 1]) + chunk[1:])
+        rescan_job = submit_scan(
+            queue,
+            namespace=namespace,
+            root=root,
+            check_original=originals,
+            formats=formats,
+            previous=first,
+        )
+        assert queue.drain(5)
+        rescan = queue.snapshot(rescan_job).result
+        fresh_job = submit_scan(
+            queue,
+            namespace=namespace,
+            root=root,
+            check_original=originals,
+            formats=formats,
+        )
+        assert queue.drain(5)
+        fresh = queue.snapshot(fresh_job).result
+    assert isinstance(rescan, ScanResult)
+    assert isinstance(fresh, ScanResult)
+    _assert_fresh_equivalent(rescan, fresh)
+
+
+@pytest.mark.parametrize("remove_chunk", [False, True])
+def test_vpk_event_only_chunk_is_verified_after_listing(
+    tmp_path: Path, remove_chunk: bool
+) -> None:
+    root, chunk_path, chunk, namespace, base_formats = _left_out_vpk(
+        tmp_path, event_only=True
+    )
+    vpk = next(fmt for fmt in base_formats if fmt.id == "vpk")
+    assert vpk.sounds is not None
+    original_sounds = vpk.sounds
+    changed = False
+
+    def sounds(*args: Any, **kwargs: Any) -> Any:
+        nonlocal changed
+        listing = original_sounds(*args, **kwargs)
+        if not changed:
+            changed = True
+            if remove_chunk:
+                chunk_path.unlink()
+            else:
+                chunk_path.write_bytes(bytes([chunk[0] ^ 1]) + chunk[1:])
+        return listing
+
+    formats = tuple(
+        replace(fmt, sounds=sounds) if fmt.id == "vpk" else fmt for fmt in base_formats
+    )
+    with make_queue() as queue:
+        job = submit_scan(
+            queue,
+            namespace=namespace,
+            root=root,
+            check_original=originals,
+            formats=formats,
+        )
+        assert queue.drain(5)
+        result = queue.snapshot(job).result
+    assert isinstance(result, ScanResult)
+    assert SourceAssetId("voices_dir.vpk::events.bnk") in result.failures
+
+
 def test_unchanged_vpk_left_out_chunk_is_reused(tmp_path: Path) -> None:
     root, _, _, namespace, formats = _left_out_vpk(tmp_path)
     with make_queue() as queue:
@@ -815,7 +898,7 @@ def test_unchanged_vpk_left_out_chunk_is_reused(tmp_path: Path) -> None:
         second = queue.snapshot(second_job).result
     assert isinstance(second, ScanResult)
     assert reads == []
-    assert second.left_out_chunks == first.left_out_chunks
+    assert second.unused_chunks == first.unused_chunks
 
 
 def test_legacy_vpk_scan_rereads_once_then_reuses(tmp_path: Path) -> None:
@@ -831,7 +914,7 @@ def test_legacy_vpk_scan_rereads_once_then_reuses(tmp_path: Path) -> None:
         assert queue.drain(5)
         first = queue.snapshot(first_job).result
         assert isinstance(first, ScanResult)
-        legacy = replace(first, left_out_chunks=None)
+        legacy = replace(first, unused_chunks=None)
         reread: list[str] = []
         second_job = submit_scan(
             queue,
@@ -866,6 +949,8 @@ def test_legacy_vpk_scan_rereads_once_then_reuses(tmp_path: Path) -> None:
 
 def _left_out_vpk(
     tmp_path: Path,
+    *,
+    event_only: bool = False,
 ) -> tuple[
     Path,
     Path,
@@ -876,7 +961,11 @@ def _left_out_vpk(
     root = tmp_path / "install"
     root.mkdir()
     good = build_wem(b"\x01\x00\x02\x00")
-    incomplete = build_bank([(52, build_wem(b"\x03\x00\x04\x00")[:-1])])
+    incomplete = (
+        build_bank([], extra_chunks=[(b"EVNT", b"event-only")])
+        if event_only
+        else build_bank([(52, build_wem(b"\x03\x00\x04\x00")[:-1])])
+    )
     directory, chunk = build_vpk(
         "voices",
         good,
@@ -884,7 +973,7 @@ def _left_out_vpk(
         chunked=True,
         entries=[
             ("good.wav", good, 0, False),
-            ("prefetch.bnk", incomplete, 0, True),
+            ("events.bnk" if event_only else "prefetch.bnk", incomplete, 0, True),
         ],
     )
     (root / "voices_dir.vpk").write_bytes(directory)

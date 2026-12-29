@@ -95,12 +95,12 @@ def scan_value(scan: ScanResult) -> dict[str, object]:
             key: [asdict(portion) for portion in portions]
             for key, portions in scan.language_portions.items()
         }
-    if scan.left_out_chunks is not None:
-        value["left_out_chunks"] = {
+    if scan.unused_chunks is not None:
+        value["unused_chunks"] = {
             str(asset): {
                 str(chunk): fingerprint for chunk, fingerprint in chunks.items()
             }
-            for asset, chunks in scan.left_out_chunks.items()
+            for asset, chunks in scan.unused_chunks.items()
         }
     return value
 
@@ -155,13 +155,13 @@ def _decode_scan(value: dict[str, Any]) -> ScanResult:
         _text(key): tuple(_portion(item) for item in items)
         for key, items in value.get("language_portions", {}).items()
     }
-    left_out_value = value.get("left_out_chunks")
-    left_out_chunks = (
+    unused_value = value.get("unused_chunks")
+    unused_chunks = (
         None
-        if left_out_value is None
+        if unused_value is None
         else {
             SourceAssetId(_text(asset)): _fingerprints(chunks)
-            for asset, chunks in left_out_value.items()
+            for asset, chunks in unused_value.items()
         }
     )
     return ScanResult(
@@ -176,7 +176,7 @@ def _decode_scan(value: dict[str, Any]) -> ScanResult:
         asset_hints,
         segment_hints,
         portions,
-        left_out_chunks,
+        unused_chunks,
     )
 
 
