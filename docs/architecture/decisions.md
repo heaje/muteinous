@@ -1167,13 +1167,15 @@ Related records: [12-10 language evidence precedence and tag classification (#96
 
 Coverage: [D175](decision-coverage-filtering.md#d175).
 
-Related records: [12-08 CPU-only](decisions-amendments-december.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu) · [2026-12-23 phrase-level censoring unit (#108)](decisions-amendments-december.md#amendment-2026-12-23-phrase-level-censoring-unit-108).
+Related records: [12-08 CPU-only](decisions-amendments-december.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu) · [2026-12-23 phrase-level censoring unit (#108)](decisions-amendments-december.md#amendment-2026-12-23-phrase-level-censoring-unit-108) · [12-28 provisional context model (#241)](decisions-amendments-december.md#amendment-2026-12-28-provisionally-adopt-phi-4-mini-as-the-context-judge-model-241).
 
 ### [D176 — Required context model and narrow initial contextual review](decisions-filtering.md#d176--required-context-model-and-narrow-initial-contextual-review)
 
 Coverage: [D176](decision-coverage-filtering.md#d176).
 
-Related records: [11-27 Supporting models and replaceability](decisions-amendments-m1-m2.md#amendment-2026-11-27-supporting-models-and-replaceability) · [12-08 CPU-only](decisions-amendments-december.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu) · [12-28 inactive contextual override reactivation](decisions-amendments-december.md#amendment-2026-12-28-inactive-contextual-overrides-apply-again-when-their-inputs-return-98).
+Related records: [11-27 Supporting models and replaceability](decisions-amendments-m1-m2.md#amendment-2026-11-27-supporting-models-and-replaceability) · [12-08 CPU-only](decisions-amendments-december.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu) · [12-28 inactive contextual override reactivation](decisions-amendments-december.md#amendment-2026-12-28-inactive-contextual-overrides-apply-again-when-their-inputs-return-98) · [12-28 provisional context model (#241)](decisions-amendments-december.md#amendment-2026-12-28-provisionally-adopt-phi-4-mini-as-the-context-judge-model-241).
+
+#### [Amendment 2026-12-28: provisionally adopt Phi-4-mini as the context judge model (#241)](decisions-amendments-december.md#amendment-2026-12-28-provisionally-adopt-phi-4-mini-as-the-context-judge-model-241)
 
 ### [D177 — Separate matching evidence and concrete censorship targets](decisions-filtering.md#d177--separate-matching-evidence-and-concrete-censorship-targets)
 

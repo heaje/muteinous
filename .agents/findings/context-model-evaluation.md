@@ -1,6 +1,6 @@
 # Context-model evaluation lessons
 Status: active
-Last verified: 2026-12-04
+Last verified: 2026-12-28
 Related: [Issue #93](https://github.com/heaje/muteinous/issues/93)
 Retire/promote when: a separate adoption decision or materially broader real-dialogue evaluation supersedes these findings.
 
@@ -37,8 +37,10 @@ are not resolved by a model choice.
 
 See the [results](../../docs/context-model-evaluation-results.md), the
 [evaluation protocol](../../docs/context-model-evaluation.md), and the
-[reusable harness](../../benchmarks/context_model/README.md). Nothing is
-adopted.
+[reusable harness](../../benchmarks/context_model/README.md). Phi-4-mini was
+provisionally adopted on 2026-12-28
+([decision record](../../docs/context-model-decision.md)); adoption is not
+qualification, and the limitations above still apply.
 
 ## Reproduction / evidence
 

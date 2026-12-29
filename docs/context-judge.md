@@ -61,8 +61,9 @@ signature, exclusions, and reuse contract.
 
 ## Not integrated or verified
 
-Nothing in the application calls this yet (#102, #122); no model is admitted or
-integrated. Not verified: any real model or prompt; real detection of the four
+Nothing in the application calls this yet (#102, #122). Phi-4-mini is
+provisionally adopted ([decision record](context-model-decision.md)) but not
+integrated or qualified. Not verified: any real model or prompt; real detection of the four
 unavailability states, integrity verification, or offline reuse (#242; only a
 fake here); the 400/200 bounds or sentence splitting (unqualified; abbreviations
 can over-split); judge behavior with multiword marks (#108 untested); threshold
