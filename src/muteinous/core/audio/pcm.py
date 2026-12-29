@@ -2,8 +2,7 @@
 
 import math
 import struct
-from collections import deque
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from itertools import chain
 from typing import Literal
@@ -245,13 +244,26 @@ def reverse_spans(
     blocks: Iterable[bytes],
     spans: Iterable[CensorSpan],
     *,
+    read_frames: Callable[[int, int], bytes],
     fade: float = 0,
     curve: Curve = "cosine",
 ) -> Iterator[bytes]:
     """Reverse each merged padded span, preserving complete channel frames."""
     _check_fade(fade, curve)
     regions = _span_regions(info, spans)
-    yield from _reverse_regions(info, blocks, regions, fade, curve)
+    yield from _replacement_regions(
+        info,
+        blocks,
+        regions,
+        fade,
+        curve,
+        lambda region, a, b: _reverse_slice(
+            info,
+            read_frames,
+            region.start + region.end - b,
+            b - a,
+        ),
+    )
 
 
 def _check_fade(fade: float, curve: Curve) -> None:
@@ -349,6 +361,44 @@ def _beep_regions(
     frequency: float,
     level: float,
 ) -> Iterator[bytes]:
+    def tone(region: _Region, a: int, b: int) -> bytes:
+        scale = _full_scale(info.representation)
+        output = bytearray()
+        for frame in range(a - region.start, b - region.start):
+            sample = _encode_sample(
+                info.representation,
+                level * math.sin(2 * math.pi * frequency * frame / info.rate) * scale,
+            )
+            output.extend(sample * info.channels)
+        return bytes(output)
+
+    yield from _replacement_regions(info, blocks, regions, fade, curve, tone)
+
+
+def _reverse_slice(
+    info: PCMFormat,
+    read_frames: Callable[[int, int], bytes],
+    start: int,
+    count: int,
+) -> bytes:
+    original = read_frames(start, count)
+    expected = count * info.frame_bytes
+    if len(original) != expected:
+        raise ValueError("frame reader returned an invalid byte count")
+    output = bytearray(len(original))
+    for lane in range(info.frame_bytes):
+        output[lane :: info.frame_bytes] = original[lane :: info.frame_bytes][::-1]
+    return bytes(output)
+
+
+def _replacement_regions(
+    info: PCMFormat,
+    blocks: Iterable[bytes],
+    regions: list[_Region],
+    fade: float,
+    curve: Curve,
+    replacement: Callable[[_Region, int, int], bytes],
+) -> Iterator[bytes]:
     fade_frames = math.floor(min(fade, info.frames / info.rate) * info.rate)
     offset = index = 0
     for block in checked_blocks(info, blocks):
@@ -357,20 +407,15 @@ def _beep_regions(
         while index < len(regions) and regions[index].start < end:
             region = regions[index]
             a, b = max(offset, region.start), min(end, region.end)
-            first = a - region.start
-            tone = bytearray()
-            scale = _full_scale(info.representation)
-            for frame in range(first, b - region.start):
-                sample = _encode_sample(
-                    info.representation,
-                    level
-                    * math.sin(2 * math.pi * frequency * frame / info.rate)
-                    * scale,
-                )
-                tone.extend(sample * info.channels)
             lo, hi = (a - offset) * info.frame_bytes, (b - offset) * info.frame_bytes
             edited[lo:hi] = _mix(
-                info, block[lo:hi], bytes(tone), first, region, fade_frames, curve
+                info,
+                block[lo:hi],
+                replacement(region, a, b),
+                a - region.start,
+                region,
+                fade_frames,
+                curve,
             )
             if region.end <= end:
                 index += 1
@@ -378,58 +423,6 @@ def _beep_regions(
                 break
         yield bytes(edited)
         offset = end
-
-
-def _reverse_regions(
-    info: PCMFormat,
-    blocks: Iterable[bytes],
-    regions: list[_Region],
-    fade: float,
-    curve: Curve,
-) -> Iterator[bytes]:
-    fade_frames = math.floor(min(fade, info.frames / info.rate) * info.rate)
-    pending: deque[tuple[int, bytearray]] = deque()
-    offset = index = 0
-    for block in checked_blocks(info, blocks):
-        pending.append((offset, bytearray(block)))
-        offset += len(block) // info.frame_bytes
-        while index < len(regions) and regions[index].end <= offset:
-            region = regions[index]
-            first_byte = region.start * info.frame_bytes
-            last_byte = region.end * info.frame_bytes
-            original = b"".join(
-                bytes(
-                    data[
-                        max(0, first_byte - start * info.frame_bytes) : min(
-                            len(data), last_byte - start * info.frame_bytes
-                        )
-                    ]
-                )
-                for start, data in pending
-                if start * info.frame_bytes < last_byte
-                and start * info.frame_bytes + len(data) > first_byte
-            )
-            reversed_region = bytearray(len(original))
-            for channel_byte in range(info.frame_bytes):
-                reversed_region[channel_byte :: info.frame_bytes] = original[
-                    channel_byte :: info.frame_bytes
-                ][::-1]
-            output = _mix(
-                info, original, bytes(reversed_region), 0, region, fade_frames, curve
-            )
-            cursor = 0
-            for start, data in pending:
-                a = max(0, (region.start - start) * info.frame_bytes)
-                b = min(len(data), (region.end - start) * info.frame_bytes)
-                if a < b:
-                    data[a:b] = output[cursor : cursor + b - a]
-                    cursor += b - a
-            index += 1
-        hold = regions[index].start if index < len(regions) else offset
-        while (
-            pending and pending[0][0] + len(pending[0][1]) // info.frame_bytes <= hold
-        ):
-            yield bytes(pending.popleft()[1])
 
 
 def _censor_regions(

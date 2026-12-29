@@ -6,6 +6,7 @@ from typing import cast
 import pytest
 
 from muteinous.core.audio.pcm import (
+    BLOCK_FRAMES,
     CensorSpan,
     Curve,
     PCMFormat,
@@ -46,7 +47,16 @@ def test_beep_and_reverse_core_representations(
     if style == "beep":
         actual = b"".join(beep_spans(info, blocks, [span], frequency=1.0, level=0.5))
     else:
-        actual = b"".join(reverse_spans(info, blocks, [span]))
+        actual = b"".join(
+            reverse_spans(
+                info,
+                blocks,
+                [span],
+                read_frames=lambda start, count: raw[
+                    start * info.frame_bytes : (start + count) * info.frame_bytes
+                ],
+            )
+        )
     frames = [
         actual[i : i + info.frame_bytes]
         for i in range(0, len(actual), info.frame_bytes)
@@ -93,10 +103,14 @@ def test_reverse_preserves_nan_payload_inside_core_and_block_shapes() -> None:
     raw = b"".join(samples)
     span = CensorSpan(0.25, 0.25, 0.75, 0.75)
     blocks = [raw[:8], raw[8:16], raw[16:]]
-    result = list(reverse_spans(info, blocks, [span]))
+
+    def reader(start: int, count: int) -> bytes:
+        return raw[start * info.frame_bytes : (start + count) * info.frame_bytes]
+
+    result = list(reverse_spans(info, blocks, [span], read_frames=reader))
     assert [len(block) for block in result] == [len(block) for block in blocks]
     output = b"".join(result)
-    assert output == b"".join(reverse_spans(info, [raw], [span]))
+    assert output == b"".join(reverse_spans(info, [raw], [span], read_frames=reader))
     assert output[4 * 4 : 5 * 4] == nan
     assert output[2 * 4 : 6 * 4] == b"".join(samples[i] for i in (5, 4, 3, 2))
 
@@ -131,7 +145,16 @@ def test_reverse_fades_both_margins_with_independent_expected_frames() -> None:
     values = [1000 + 700 * frame for frame in range(info.frames)]
     raw = b"".join(struct.pack("<h", value) for value in values)
     span = CensorSpan(1 / 12, 5 / 12, 7 / 12, 11 / 12)
-    actual = b"".join(reverse_spans(info, [raw], [span], fade=4 / 12, curve="linear"))
+    actual = b"".join(
+        reverse_spans(
+            info,
+            [raw],
+            [span],
+            read_frames=lambda start, count: raw[start * 2 : (start + count) * 2],
+            fade=4 / 12,
+            curve="linear",
+        )
+    )
     actual_values = [
         struct.unpack("<h", actual[i * 2 : i * 2 + 2])[0] for i in range(12)
     ]
@@ -169,7 +192,12 @@ def test_region_buffering_is_split_independent_and_keeps_block_sizes(
     def render(items: list[bytes]) -> Iterator[bytes]:
         if style == "beep":
             return beep_spans(info, items, spans, frequency=2, level=0.5)
-        return reverse_spans(info, items, spans)
+        return reverse_spans(
+            info,
+            items,
+            spans,
+            read_frames=lambda start, count: raw[start * 2 : (start + count) * 2],
+        )
 
     split = list(render(blocks))
     whole = b"".join(render([raw]))
@@ -200,9 +228,13 @@ def test_beep_yields_each_block_before_requesting_the_next_inside_region() -> No
         ]
 
 
-def test_reverse_yields_prefix_and_holds_only_through_region_end_block() -> None:
-    info = PCMFormat(10, 1, "s16", 10)
-    blocks = [struct.pack("<h", frame) * 2 for frame in range(0, 10, 2)]
+def test_reverse_reads_bounded_mirrors_and_yields_before_next_input_block() -> None:
+    info = PCMFormat(10, 1, "s16", BLOCK_FRAMES * 3)
+    raw = b"".join(struct.pack("<h", frame % 32768) for frame in range(info.frames))
+    blocks = [
+        raw[index : index + BLOCK_FRAMES * 2]
+        for index in range(0, len(raw), BLOCK_FRAMES * 2)
+    ]
     events: list[str] = []
 
     def source() -> Iterator[bytes]:
@@ -210,15 +242,44 @@ def test_reverse_yields_prefix_and_holds_only_through_region_end_block() -> None
             events.append(f"read:{index}")
             yield block
 
-    output = reverse_spans(info, source(), [CensorSpan(0.2, 0.2, 0.6, 0.6)])
-    assert next(output) == blocks[0]
-    assert events == ["read:0"]
-    assert next(output) == struct.pack("<h", 4) * 2
-    assert events == ["read:0", "read:1", "read:2"]
-    assert next(output) == struct.pack("<h", 2) * 2
-    assert events == ["read:0", "read:1", "read:2"]
-    assert next(output) == blocks[3]
-    assert events == ["read:0", "read:1", "read:2", "read:3"]
+    read_sizes: list[int] = []
+
+    def read_frames(start: int, count: int) -> bytes:
+        events.append(f"frames:{start}:{count}")
+        read_sizes.append(count)
+        return raw[start * 2 : (start + count) * 2]
+
+    output = reverse_spans(
+        info,
+        source(),
+        [CensorSpan(0, 0, info.frames / info.rate, info.frames / info.rate)],
+        read_frames=read_frames,
+    )
+    results = []
+    for index in range(len(blocks)):
+        results.append(next(output))
+        assert events[2 * index] == f"read:{index}"
+        assert (
+            events[2 * index + 1]
+            == f"frames:{info.frames - (index + 1) * BLOCK_FRAMES}:{BLOCK_FRAMES}"
+        )
+    expected = b"".join(
+        raw[i * 2 : (i + 1) * 2] for i in range(info.frames - 1, -1, -1)
+    )
+    assert b"".join(results) == expected
+    assert max(read_sizes) <= BLOCK_FRAMES
+    assert all(count == len(block) // 2 for count, block in zip(read_sizes, blocks))
+
+
+def test_reverse_rejects_wrong_frame_reader_length() -> None:
+    info = PCMFormat(8, 1, "s16", 4)
+    span = CensorSpan(0, 0, 0.5, 0.5)
+    with pytest.raises(ValueError, match="frame reader"):
+        list(
+            reverse_spans(
+                info, [bytes(8)], [span], read_frames=lambda _start, _count: b""
+            )
+        )
 
 
 def test_equal_power_beep_clamps_and_reverse_merges_touching_spans() -> None:
@@ -237,13 +298,22 @@ def test_equal_power_beep_clamps_and_reverse_merges_touching_spans() -> None:
     samples = [struct.pack("<h", value) for value in range(8)]
     first = CensorSpan(1 / 8, 1 / 8, 2 / 8, 2 / 8)
     second = CensorSpan(2 / 8, 2 / 8, 3 / 8, 3 / 8)
-    reversed_bytes = b"".join(reverse_spans(info, [b"".join(samples)], [first, second]))
+    all_samples = b"".join(samples)
+
+    def reader(start: int, count: int) -> bytes:
+        return all_samples[start * 2 : (start + count) * 2]
+
+    reversed_bytes = b"".join(
+        reverse_spans(info, [all_samples], [first, second], read_frames=reader)
+    )
     assert reversed_bytes[2:6] == samples[2] + samples[1]
     separate = (
         CensorSpan(1 / 8, 1 / 8, 2 / 8, 2 / 8),
         CensorSpan(4 / 8, 4 / 8, 5 / 8, 5 / 8),
     )
-    separate_bytes = b"".join(reverse_spans(info, [b"".join(samples)], separate))
+    separate_bytes = b"".join(
+        reverse_spans(info, [all_samples], separate, read_frames=reader)
+    )
     assert separate_bytes[2:4] == samples[1]
     assert separate_bytes[8:10] == samples[4]
 

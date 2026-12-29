@@ -132,6 +132,12 @@ class _Provider:
     def blocks(self) -> Iterator[bytes]:
         yield b"\x01\x00" * self.info.frames
 
+    def read_frames(self, start: int, count: int) -> bytes:
+        data = b"\x01\x00" * self.info.frames
+        return data[
+            start * self.info.frame_bytes : (start + count) * self.info.frame_bytes
+        ]
+
 
 class _LineProvider(_Provider):
     def __init__(self, fingerprints: Mapping[SourceAssetId, SourceFingerprint]) -> None:
@@ -623,6 +629,13 @@ def test_suggestions_are_stable_and_preview_does_not_modify_source(
         class FileProvider(_Provider):
             def blocks(self) -> Iterator[bytes]:
                 yield source.read_bytes()
+
+            def read_frames(self, start: int, count: int) -> bytes:
+                raw = source.read_bytes()
+                return raw[
+                    start * self.info.frame_bytes : (start + count)
+                    * self.info.frame_bytes
+                ]
 
         yield FileProvider()
 

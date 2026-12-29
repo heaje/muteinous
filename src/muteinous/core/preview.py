@@ -124,6 +124,8 @@ class OriginalAudio(Protocol):
 
     def blocks(self) -> Iterator[bytes]: ...
 
+    def read_frames(self, start: int, count: int) -> bytes: ...
+
 
 OpenOriginal = Callable[[SegmentKey], AbstractContextManager[OriginalAudio]]
 
@@ -380,7 +382,12 @@ class PreviewService:
                 instruction = preview.audio.instruction
                 yield PreviewAudio(
                     preview.pcm,
-                    render_audio_instruction(preview.pcm, blocks, instruction),
+                    render_audio_instruction(
+                        preview.pcm,
+                        blocks,
+                        instruction,
+                        read_frames=original.read_frames,
+                    ),
                 )
             else:
                 yield PreviewAudio(preview.pcm, checked_blocks(preview.pcm, blocks))

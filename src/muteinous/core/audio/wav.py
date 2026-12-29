@@ -51,6 +51,21 @@ class _WaveReader:
     def __init__(self, stream: BinaryIO, info: PCMFormat) -> None:
         self._stream = stream
         self.info = info
+        self._data_start = stream.tell()
+
+    def read_frames(self, start: int, count: int) -> bytes:
+        if start < 0 or count < 0 or start + count > self.info.frames:
+            raise ValueError("PCM frame range is out of bounds")
+        position = self._stream.tell()
+        size = count * self.info.frame_bytes
+        try:
+            self._stream.seek(self._data_start + start * self.info.frame_bytes)
+            data = self._stream.read(size)
+            if len(data) != size:
+                raise ValueError("truncated PCM data")
+            return data
+        finally:
+            self._stream.seek(position)
 
     def blocks(self) -> Iterator[bytes]:
         remaining = self.info.frames

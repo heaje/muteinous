@@ -9,10 +9,62 @@ from unittest.mock import Mock
 
 import pytest
 
-from muteinous.core.audio.pcm import BLOCK_FRAMES, PCMFormat, Representation
+from muteinous.core.audio.pcm import (
+    BLOCK_FRAMES,
+    CensorSpan,
+    PCMFormat,
+    Representation,
+    reverse_spans,
+)
 from muteinous.core.audio.wav import WaveStorage
 
 pytestmark = pytest.mark.portable
+
+
+def test_wave_reader_range_reads_preserve_blocks_and_support_reverse(
+    tmp_path: Path,
+) -> None:
+    info = PCMFormat(8, 1, "s16", BLOCK_FRAMES + 4)
+    frames = [struct.pack("<h", value % 32768) for value in range(info.frames)]
+    path = tmp_path / "ranges.pcmstore"
+    WaveStorage().write(
+        path,
+        info,
+        [b"".join(frames[:BLOCK_FRAMES]), b"".join(frames[BLOCK_FRAMES:])],
+    )
+    with WaveStorage().open(path) as reader:
+        assert reader.read_frames(2, 3) == b"".join(frames[2:5])
+        stream = reader.blocks()
+        assert next(stream) == b"".join(frames[:BLOCK_FRAMES])
+        assert reader.read_frames(10, 2) == b"".join(frames[10:12])
+        assert next(stream) == b"".join(frames[BLOCK_FRAMES:])
+        assert list(stream) == []
+        assert reader.read_frames(0, 0) == b""
+        with pytest.raises(ValueError):
+            reader.read_frames(-1, 1)
+        with pytest.raises(ValueError):
+            reader.read_frames(0, -1)
+        with pytest.raises(ValueError):
+            reader.read_frames(info.frames - 1, 2)
+    with WaveStorage().open(path) as reader:
+        result = b"".join(
+            reverse_spans(
+                info,
+                reader.blocks(),
+                [
+                    CensorSpan(
+                        1 / info.rate,
+                        1 / info.rate,
+                        (info.frames - 1) / info.rate,
+                        (info.frames - 1) / info.rate,
+                    )
+                ],
+                read_frames=reader.read_frames,
+            )
+        )
+        assert result == b"".join(
+            frames[:1] + list(reversed(frames[1 : info.frames - 1])) + frames[-1:]
+        )
 
 
 @pytest.mark.parametrize(

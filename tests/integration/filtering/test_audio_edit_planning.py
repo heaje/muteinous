@@ -103,6 +103,9 @@ def test_instruction_renderer_honors_each_style() -> None:
                 pcm,
                 [original[:5000], original[5000:]],
                 replace(plan.instruction, style=style),
+                read_frames=lambda start, count: original[
+                    start * pcm.frame_bytes : (start + count) * pcm.frame_bytes
+                ],
             )
         )
         for style in AudioStyle

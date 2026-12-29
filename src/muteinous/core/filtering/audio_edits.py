@@ -1,6 +1,6 @@
 """Plan safe, segment-local audio censorship edits."""
 
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import assert_never, cast
@@ -235,7 +235,11 @@ def plan_audio_edits(
 
 
 def render_audio_instruction(
-    info: PCMFormat, blocks: Iterable[bytes], instruction: AudioInstruction
+    info: PCMFormat,
+    blocks: Iterable[bytes],
+    instruction: AudioInstruction,
+    *,
+    read_frames: Callable[[int, int], bytes],
 ) -> Iterator[bytes]:
     match instruction.style:
         case AudioStyle.SILENCE:
@@ -261,6 +265,7 @@ def render_audio_instruction(
                 info,
                 blocks,
                 instruction.cuts,
+                read_frames=read_frames,
                 fade=instruction.fade,
                 curve=cast(Curve, instruction.curve),
             )
