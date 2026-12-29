@@ -1,4 +1,5 @@
 import io
+import struct
 
 import pytest
 
@@ -21,6 +22,13 @@ def test_reads_synthetic_soundnodewave_listing() -> None:
     listing = sound_format.sounds(source, len(source.getvalue()))
     assert [sound.key for sound in listing.sounds] == ["Wave"]
     assert listing.sounds[0].size == len(source.getvalue())
+
+
+def test_package_head_matching_distinguishes_unreal_generations() -> None:
+    sound_format = upk_format()
+    ue4_head = b"\xc1\x83\x2a\x9e" + struct.pack("<i", -7)
+    assert not sound_format.matches_head(ue4_head)
+    assert sound_format.matches_head(build_upk()[: sound_format.head_size])
 
 
 @pytest.mark.parametrize("compression", ["zlib", "LZO"])
@@ -63,6 +71,81 @@ def test_package_listing_and_sound_read_can_be_cancelled() -> None:
             io.BytesIO(data), listing.sounds[0], cancelled=lambda: True
         ):
             pass
+
+
+@pytest.mark.parametrize("compression", ["none", "zlib"])
+def test_truncated_package_is_refused(compression: str) -> None:
+    data = build_upk(compression=compression)
+    with pytest.raises(MalformedFormat):
+        read_package(io.BytesIO(data[:-1]), len(data) - 1)
+
+
+@pytest.mark.parametrize("version", [0, 490, 901])
+def test_unsupported_package_versions_are_refused(version: int) -> None:
+    data = bytearray(build_upk())
+    struct.pack_into("<H", data, 4, version)
+    with pytest.raises(UnsupportedFormat):
+        read_package(io.BytesIO(data), len(data))
+
+
+def test_lzx_package_compression_is_refused() -> None:
+    data = bytearray(build_upk())
+    struct.pack_into("<I", data, 100, 4)
+    with pytest.raises(UnsupportedFormat):
+        read_package(io.BytesIO(data), len(data))
+
+
+def test_corrupt_compressed_block_never_lists_a_sound() -> None:
+    data = bytearray(build_upk(compression="zlib"))
+    _logical, output_size, stored, _stored_size = struct.unpack_from("<IIII", data, 108)
+    block_count = (output_size + 1023) // 1024
+    payload_at = stored + 16 + block_count * 8
+    data[payload_at] ^= 0xFF
+    sound_format = upk_format()
+    assert sound_format.sounds is not None
+    try:
+        listing = sound_format.sounds(io.BytesIO(data), len(data))
+    except MalformedFormat, UnsupportedFormat:
+        return
+    assert listing.sounds == ()
+
+
+def test_external_bulk_data_is_reported_once_without_hiding_inline_sound() -> None:
+    data = build_upk(external_sounds=2)
+    sound_format = upk_format()
+    assert sound_format.sounds is not None
+    listing = sound_format.sounds(io.BytesIO(data), len(data))
+    assert [sound.key for sound in listing.sounds] == ["Wave"]
+    assert len(listing.problems) == 1
+    assert listing.problems[0].key == ""
+    assert "2" in str(listing.problems[0].error)
+
+
+@pytest.mark.parametrize(
+    ("version", "byte_enum"),
+    [(700, True), (594, True), (594, False)],
+)
+def test_byte_property_enum_layouts_preserve_exact_ogg(
+    version: int, byte_enum: bool
+) -> None:
+    ogg = synthetic_ogg(12000)
+    data = build_upk(
+        ogg,
+        version=version,
+        byte_property=True,
+        byte_enum=byte_enum,
+    )
+    source = io.BytesIO(data)
+    sound_format = upk_format()
+    assert sound_format.sounds is not None
+    listing = sound_format.sounds(source, len(data))
+    assert len(listing.sounds) == 1
+    sound = listing.sounds[0]
+    assert isinstance(sound, UPKSound)
+    assert sound.package.read(source, sound.data_offset, sound.data_size) == ogg
+    assert sound_format.open_sound is not None
+    with sound_format.open_sound(io.BytesIO(data), sound) as reader:
+        assert tuple(reader.blocks())
 
 
 def test_listing_does_not_decode_audio_only_blocks(

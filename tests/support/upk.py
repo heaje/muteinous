@@ -46,39 +46,69 @@ def build_upk(
     block_size: int = 1024,
     include_sound: bool = True,
     duplicate: bool = False,
+    external_sounds: int = 0,
+    byte_property: bool = False,
+    byte_enum: bool = False,
     version: int = 700,
 ) -> bytes:
     """Build a package containing zero or more synthetic waves."""
     audio = ogg if ogg is not None else b"OggS"
-    names = b"".join(
-        _name(value) for value in ("SoundNodeWave", "None", "RawData", "Wave")
-    )
-    sounds = int(include_sound) * (2 if duplicate else 1)
-    export_count = sounds + 1
+    sound_names = ["Wave"] if include_sound else []
+    if duplicate and include_sound:
+        sound_names.append("Wave")
+    sound_names.extend(f"External_{index}" for index in range(external_sounds))
+    name_list = [
+        "SoundNodeWave",
+        "None",
+        "RawData",
+        "Wave",
+        "ByteProp",
+        "ByteProperty",
+        "EnumName",
+    ]
+    name_list.extend(name for name in sound_names if name not in name_list)
+    names = b"".join(_name(value) for value in name_list)
+    sound_count = len(sound_names)
+    export_count = sound_count + 1
     if compression not in {"none", "zlib", "LZO"}:
         raise ValueError("unsupported synthetic compression")
     compressed = compression != "none"
-    name_offset = 108
+    summary_size = 108 - (12 if version < 623 else 0)
+    name_offset = summary_size
     export_offset = name_offset + len(names)
     depends_offset = export_offset + export_count * 68
     filler = bytes(64 * 1024) if compressed else b""
     data_offset = depends_offset + len(filler)
-    header_size = depends_offset if compressed else 108
+    header_size = depends_offset if compressed else summary_size
     class_record = struct.pack("<5i", 0, 0, 0, 0, 0)
     class_record += struct.pack("<iQii", 0, 0, 0, 0)
     class_record += struct.pack("<Ii", 0, 0) + bytes(16) + struct.pack("<I", 0)
     sound_records: list[bytes] = []
     serials: list[bytes] = []
-    for _ in range(sounds):
+    for object_name in sound_names:
         serial_start = data_offset + sum(map(len, serials))
         props = struct.pack("<i", 0)  # net index
+        if byte_property:
+            props += struct.pack("<ii", 4, 0)  # ByteProp FName
+            props += struct.pack("<ii", 5, 0)  # ByteProperty FName
+            props += struct.pack("<ii", 1, 0)  # one-byte property, array index
+            if byte_enum:
+                props += struct.pack("<ii", 6, 0)  # enum FName
+            props += b"\x01"
         props += struct.pack("<ii", 1, 0)  # None terminates properties
         props += struct.pack("<IIii", 0, 0, 0, 0)  # RawData: empty
+        external = object_name.startswith("External_")
         audio_offset = serial_start + len(props) + 16
-        props += struct.pack("<IIii", 0, len(audio), len(audio), audio_offset)
-        serial = props + audio
+        props += struct.pack(
+            "<IIii",
+            0x01 if external else 0,
+            len(audio),
+            len(audio),
+            0 if external else audio_offset,
+        )
+        serial = props + (b"" if external else audio)
         serials.append(serial)
-        record = struct.pack("<5i", 1, 0, 0, 3, 0)
+        record = struct.pack("<5i", 1, 0, 0, name_list.index(object_name), 0)
         record += struct.pack("<iQii", 0, 0, len(serial), serial_start)
         record += struct.pack("<Ii", 0, 0) + bytes(16) + struct.pack("<I", 0)
         sound_records.append(record)
@@ -89,7 +119,7 @@ def build_upk(
     header += struct.pack("<i", len(folder)) + folder + struct.pack("<I", 0)
     header += struct.pack(
         "<6i",
-        4,
+        len(name_list),
         name_offset,
         export_count,
         export_offset,
@@ -97,7 +127,8 @@ def build_upk(
         export_offset + len(exports),
     )
     header += struct.pack("<i", depends_offset)
-    header += bytes(12 + 4 + 16) + struct.pack("<i", 0)
+    header += bytes(12 if version >= 623 else 0)
+    header += bytes(4 if version >= 584 else 0) + bytes(16) + struct.pack("<i", 0)
     method = {"none": 0, "zlib": 1, "LZO": 2}[compression]
     header += bytes(8) + struct.pack("<Ii", method, int(compressed))
     logical = names + exports + filler + b"".join(serials)
@@ -119,7 +150,7 @@ def build_upk(
             for index, encoded in enumerate(encoded_blocks)
         )
         encoded = b"".join(encoded_blocks)
-        physical_chunk = 108 + 16
+        physical_chunk = summary_size + 16
         body = (
             struct.pack(
                 "<IIII",
@@ -134,7 +165,7 @@ def build_upk(
         header += struct.pack(
             "<IIII", name_offset, len(logical), physical_chunk, len(body)
         )
-    if len(header) != 108 + (16 if compressed else 0):
+    if len(header) != summary_size + (16 if compressed else 0):
         raise AssertionError(f"fixture header is {len(header)} bytes")
     return bytes(header) + (body if compressed else logical)
 
