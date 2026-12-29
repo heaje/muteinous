@@ -12,6 +12,11 @@ reading guide](../../../../docs/vpk-reading.md) and [Unreal pak reading
 guide](../../../../docs/unreal-pak-reading.md). Synthetic tests do not
 establish behavior on real archives.
 
+P3A archives are read in place and supported audio entries, including banks,
+are passed to existing readers; nested archives are refused. See the
+[P3A reading guide](../../../../docs/p3a-reading.md). No app screen uses this
+reader yet.
+
 Unreal IoStore `.utoc` indexes and `.ucas` partitions are also read for
 supported audio entries. Chunks without directory paths are ignored, and
 containers without a file-name index produce quiet skipped notes; encrypted
