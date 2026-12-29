@@ -189,18 +189,20 @@ engine versions or producers; or any user interface.
 
 ## Infinity Engine BIF and raw ACM reading (#258)
 
-Issue #258 adds read-only BIF V1 entry listing with generic content-based audio
+This change adds part of Issue #258: read-only BIF V1 entry listing with generic content-based audio
 classification, and raw ACM decoding with PyAV first and a structurally checked
 vgmstream fallback. Synthetic tests cover parsing, entry identity, decoder
 fallback and rejection.
 
-Implementation choices for #258, not decided by the maintainer: KEY files are
-not read, so resource names are not shown and whether #258 requires reading them
-is open; raw ACM output follows the header channel count, so mono files that
-declare two channels cannot be detected; streams that end before their declared
-sample count are refused, although some shipped files do.
+KEY files are not read, so resource names are not shown. Whether #258 needs KEY
+reading is an open maintainer decision; #258 stays open.
 
-The coordinator ran the finished code read-only on one installation (aggregates
+Implementation choices in this change, not decided by the maintainer: raw ACM
+output follows the header channel count, so mono files that declare two channels
+cannot be detected; streams that end before their declared sample count are
+refused, although some shipped files do.
+
+The coordinator ran this change's code read-only on one installation (aggregates
 only), on Windows, using a local copy of vgmstream r2168 whose download hash was
 not re-checked. The scan job listed and decoded 33,548 sounds in 216 uncompressed BIFF V1 archives with no failures;
 17,877 are in the 192 archives its KEY lists, the same number as the KEY's audio
