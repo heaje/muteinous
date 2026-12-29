@@ -2,13 +2,17 @@
 
 import struct
 from collections.abc import Callable, Iterator
+from io import BytesIO
 from typing import BinaryIO
+
+import numpy as np
 
 from muteinous.core.audio.pcm import BLOCK_FRAMES, PCMFormat, checked_blocks
 from muteinous.plugins.video_games.formats.audio.base import (
     AudioFormat,
     Sound,
     SoundListing,
+    SoundProblem,
 )
 from muteinous.plugins.video_games.formats.audio.decode import (
     create_decoder,
@@ -25,6 +29,9 @@ ALIGNMENT = 128
 MIN_PACKET_BYTES = 2
 MAX_PACKET_BYTES = 1276
 MIN_PACKETS = 8
+MIN_RUN_PACKETS = 32
+CONFIRM_WINDOW = 1024 * 1024
+CONFIRM_CLIPS = 2
 MAX_PACKETS = 400_000
 MAX_CLIPS = 100_000
 HEAD_SIZE = MIN_PACKETS * (2 + MAX_PACKET_BYTES)
@@ -87,46 +94,17 @@ def _attempt(
     return False, pos, toc, count, pos
 
 
-def _matches_head(head: bytes) -> bool:
-    pos, toc = 0, None
-    for _ in range(MIN_PACKETS):
-        if pos + 2 > len(head):
-            return False
-        length = struct.unpack_from("<h", head, pos)[0]
-        end = pos + 2 + abs(length)
-        if end > len(head):
-            return False
-        packet = head[pos + 2 : end]
-        if not _packet_rule(length, packet, toc):
-            return False
-        toc = packet[0] if toc is None else toc
-        pos = end
-    return True
-
-
-def _confirms_head(stream: BinaryIO, cancelled: Callable[[], bool]) -> bool:
-    stream.seek(0, 2)
-    size = stream.tell()
-    found, _, _, _, _ = _attempt(_Window(stream, size), 0, cancelled)
-    return found
-
-
-def _listing(
-    stream: BinaryIO, size: int, *, cancelled: Callable[[], bool] | None = None
-) -> SoundListing:
-    window = _Window(stream, size)
-    found, end, _, count, stopped = _attempt(window, 0, cancelled)
-    if not found:
-        return SoundListing(())
-    sounds = [Sound("0", 0, end)]
-    pos = (end + ALIGNMENT - 1) // ALIGNMENT * ALIGNMENT
+def _aligned_attempts(
+    window: _Window,
+    size: int,
+    cancelled: Callable[[], bool] | None,
+) -> Iterator[tuple[int, bool, int, int, int]]:
+    pos = 0
     while pos < size:
         _check(cancelled)
         found, end, _, count, stopped = _attempt(window, pos, cancelled)
+        yield pos, found, end, count, stopped
         if found:
-            sounds.append(Sound(str(pos), pos, end - pos))
-            if len(sounds) > MAX_CLIPS:
-                raise UnsupportedFormat("Too many Opus packet clips")
             pos = (end + ALIGNMENT - 1) // ALIGNMENT * ALIGNMENT
         elif count >= MIN_PACKETS:
             pos = max(
@@ -134,7 +112,266 @@ def _listing(
             )
         else:
             pos += ALIGNMENT
-    return SoundListing(tuple(sounds))
+
+
+def _loose_clip(window: _Window, start: int) -> tuple[bool, int, bool, bool, int]:
+    pos, count, toc = start, 0, None
+    multi, changed = False, False
+    while pos < window.size and count < MAX_PACKETS:
+        raw = window.get(pos, 2)
+        if len(raw) != 2:
+            return False, pos, multi, changed, count
+        length = struct.unpack("<h", raw)[0]
+        amount = abs(length)
+        packet = window.get(pos + 2, amount)
+        if not MIN_PACKET_BYTES <= amount <= MAX_PACKET_BYTES or len(packet) != amount:
+            return False, pos, multi, changed, count
+        multi |= packet[0] & 3 != 0
+        changed |= toc is not None and packet[0] != toc
+        toc = packet[0] if toc is None else toc
+        count += 1
+        pos += 2 + amount
+        if length < 0:
+            padding_end = min(
+                (pos + ALIGNMENT - 1) // ALIGNMENT * ALIGNMENT, window.size
+            )
+            if any(window.get(pos, padding_end - pos)):
+                return False, pos, multi, changed, count
+            return count >= MIN_PACKETS, padding_end, multi, changed, count
+    return False, pos, multi, changed, count
+
+
+def _chain_offsets(
+    stream: BinaryIO,
+    start: int,
+    end: int,
+    count: int,
+    *,
+    strict: bool,
+    cancelled: Callable[[], bool] | None,
+) -> Iterator[int]:
+    """Yield starts of packet chains, vectorizing candidate byte offsets."""
+    chunk_size = 256 * 1024
+    overlap = count * (MAX_PACKET_BYTES + 2)
+    for chunk_start in range(start, end, chunk_size):
+        _check(cancelled)
+        chunk_end = min(chunk_start + chunk_size, end)
+        read_end = min(end, chunk_end + overlap)
+        stream.seek(chunk_start)
+        data = stream.read(read_end - chunk_start)
+        if len(data) != read_end - chunk_start:
+            return
+        b = np.frombuffer(data, dtype=np.uint8)
+        n = b.size
+        if n < 3:
+            continue
+        v = b[: n - 2].astype(np.int32) | (b[1 : n - 1].astype(np.int32) << 8)
+        v = np.where(v >= 32768, v - 65536, v)
+        a = np.abs(v)
+        t = b[2:]
+        good = (a >= MIN_PACKET_BYTES) & (a <= MAX_PACKET_BYTES)
+        if strict:
+            good &= (t & 3) == 0
+        p = np.flatnonzero(good)
+        if not p.size:
+            continue
+        start_offsets = p.copy()
+        cur = p.copy()
+        sizes = a[p]
+        negative = v[p] < 0
+        tocs = t[p]
+        keep = cur + 2 + sizes <= n
+        start_offsets, cur, sizes = (
+            start_offsets[keep],
+            cur[keep],
+            sizes[keep],
+        )
+        negative, tocs = negative[keep], tocs[keep]
+        for _ in range(1, count):
+            if not cur.size:
+                break
+            nxt = cur + 2 + sizes
+            keep = (~negative) & (nxt + 3 <= n)
+            start_offsets, tocs, nxt = (
+                start_offsets[keep],
+                tocs[keep],
+                nxt[keep],
+            )
+            if not nxt.size:
+                break
+            next_lengths = v[nxt]
+            next_sizes = np.abs(next_lengths)
+            next_tocs = t[nxt]
+            keep = (
+                (next_sizes >= MIN_PACKET_BYTES)
+                & (next_sizes <= MAX_PACKET_BYTES)
+                & (nxt + 2 + next_sizes <= n)
+            )
+            if strict:
+                keep &= next_tocs == tocs
+            start_offsets, cur, sizes = (
+                start_offsets[keep],
+                nxt[keep],
+                next_sizes[keep],
+            )
+            negative = next_lengths[keep] < 0
+            tocs = next_tocs[keep]
+        if cur.size:
+            starts_global = start_offsets + chunk_start
+            yield from starts_global[starts_global < chunk_end].tolist()
+
+
+def _matches_head(head: bytes) -> bool:
+    # At offset zero, head recognition deliberately checks lengths only.
+    pos = 0
+    for _ in range(MIN_PACKETS):
+        if pos + 2 > len(head):
+            break
+        length = struct.unpack_from("<h", head, pos)[0]
+        amount = abs(length)
+        if not MIN_PACKET_BYTES <= amount <= MAX_PACKET_BYTES or pos + 2 + amount > len(
+            head
+        ):
+            break
+        pos += 2 + amount
+    else:
+        return True
+    return (
+        next(
+            _chain_offsets(
+                BytesIO(head),
+                0,
+                len(head),
+                MIN_RUN_PACKETS,
+                strict=True,
+                cancelled=None,
+            ),
+            None,
+        )
+        is not None
+    )
+
+
+def _confirms_head(stream: BinaryIO, cancelled: Callable[[], bool]) -> bool:
+    stream.seek(0, 2)
+    size = stream.tell()
+    window = _Window(stream, size)
+    found = 0
+    limit = min(size, CONFIRM_WINDOW)
+    for pos, valid, _, _, _ in _aligned_attempts(window, limit, cancelled):
+        if valid:
+            if pos == 0:
+                return True
+            found += 1
+            if found >= CONFIRM_CLIPS:
+                return True
+    return False
+
+
+def _listing(
+    stream: BinaryIO, size: int, *, cancelled: Callable[[], bool] | None = None
+) -> SoundListing:
+    window = _Window(stream, size)
+    sounds: list[Sound] = []
+    covered: list[tuple[int, int]] = []
+    for pos, found, end, count, stopped in _aligned_attempts(window, size, cancelled):
+        if found:
+            sounds.append(Sound(str(pos), pos, end - pos))
+            covered.append(
+                (pos, min(size, (end + ALIGNMENT - 1) // ALIGNMENT * ALIGNMENT))
+            )
+            if len(sounds) > MAX_CLIPS:
+                raise UnsupportedFormat("Too many Opus packet clips")
+    regions: list[tuple[int, int]] = []
+    cursor = 0
+    for left, right in covered:
+        if cursor < left:
+            regions.append((cursor, left))
+        cursor = max(cursor, right)
+    if cursor < size:
+        regions.append((cursor, size))
+
+    variant_ranges: list[tuple[int, int]] = []
+    variant_count = 0
+    variant_first = 0
+    for left, right in regions:
+        next_available = left
+        for aligned in _chain_offsets(
+            stream, left, right, MIN_PACKETS, strict=False, cancelled=cancelled
+        ):
+            if aligned < next_available or aligned % ALIGNMENT:
+                continue
+            _check(cancelled)
+            valid, finish, multi, changed, count = _loose_clip(window, aligned)
+            if valid and finish <= right and (multi or changed):
+                if not variant_count:
+                    variant_first = aligned
+                variant_count += 1
+                variant_ranges.append((aligned, finish))
+                next_available = finish
+            elif count >= MIN_PACKETS:
+                next_available = finish
+
+    problems: list[SoundProblem] = []
+    if variant_count:
+        problems.append(
+            SoundProblem(
+                "unread-variants",
+                UnsupportedFormat(
+                    f"Opus clips with several frames per packet or a changing TOC byte were not read (clips: {variant_count}); the first starts at byte {variant_first}."
+                ),
+            )
+        )
+    run_count = 0
+    run_first = 0
+    for left, right in regions:
+        exclusions = [(a, b) for a, b in variant_ranges if a < right and b > left]
+        remaining = [(left, right)]
+        for a, b in exclusions:
+            remaining = [
+                piece
+                for x, y in remaining
+                for piece in ((x, min(a, y)), (max(b, x), y))
+                if piece[0] < piece[1]
+            ]
+        for a, b in remaining:
+            _check(cancelled)
+            next_available = a
+            for offset in _chain_offsets(
+                stream, a, b, MIN_RUN_PACKETS, strict=True, cancelled=cancelled
+            ):
+                if offset < next_available:
+                    continue
+                run_count += 1
+                if run_count == 1:
+                    run_first = offset
+                packet_pos = offset
+                toc = None
+                while packet_pos < b:
+                    _check(cancelled)
+                    raw = window.get(packet_pos, 2)
+                    if len(raw) != 2:
+                        break
+                    length = struct.unpack("<h", raw)[0]
+                    amount = abs(length)
+                    packet = window.get(packet_pos + 2, amount)
+                    if not _packet_rule(length, packet, toc):
+                        break
+                    toc = packet[0] if toc is None else toc
+                    packet_pos += 2 + amount
+                    if length < 0:
+                        break
+                next_available = packet_pos
+    if run_count:
+        problems.append(
+            SoundProblem(
+                "unread-packets",
+                MalformedFormat(
+                    f"Opus packet data that is damaged or misaligned was not read (places: {run_count}); the first starts at byte {run_first}."
+                ),
+            )
+        )
+    return SoundListing(tuple(sounds), tuple(problems))
 
 
 def _samples_per_frame(toc: int) -> int:

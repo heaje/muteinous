@@ -511,24 +511,19 @@ Linux/macOS beyond CI.
 
 ## Headerless Opus packet reading (#271)
 
-Issue #271 adds a bounded reader for headerless, aligned runs of bare Opus
-packets in loose files. Recognition is by content only, and the format is last
-in the format list. A cheap head check looks for eight conforming packets.
-Selection then reads the file and requires a whole valid clip at offset zero,
-so a file without one is not selected. The first clip can be longer than the
-10,224-byte head (12 to 25 KB in the checked files), which is why this reads the
-file. A damaged first clip therefore means the file is ignored without a
-reported failure. The [AudioFormat definition](../../src/muteinous/plugins/video_games/formats/audio/base.py)
-and [inventory selection](../../src/muteinous/plugins/video_games/scanning/inventory.py)
-gained this optional confirmation step. Later clips are searched at 128-byte
-offsets. Invalid runs are skipped without a reported failure. Clips must contain
-8 to 400,000 packets, each 2 to 1,276 bytes, with
-one frame per packet and one TOC byte throughout. A negative length ends a
-clip; padding must be zero. The file is refused after 100,000 clips. See the [reading
-guide](../opus-packet-reading.md), [reader](../../src/muteinous/plugins/video_games/formats/audio/opus_packets.py),
-[synthetic packet builder](../../tests/support/opus_packets.py),
-[unit tests](../../tests/unit/plugins/video_games/formats/audio/test_opus_packets.py),
-and [scan and speech integration test](../../tests/integration/plugins/video_games/scanning/test_opus_packets.py).
+Issue #271, updated by #385, provides bounded reading of headerless Opus clips
+in loose files. Recognition uses eight loose packets at offset zero or a
+32-packet strict run at any head offset; confirmation requires a complete strict
+clip at zero or two aligned complete clips in the first MiB. Only strict,
+complete aligned clips are listed. Recognized files report complete aligned
+variant clips and unread strict runs of at least 32 packets; shorter pieces and
+damaged/unaligned variants remain unreported. Only a scan saved before this
+change reuses an unchanged file without listing it again; a file with a report
+is listed again on every rescan. See the [reading guide](../opus-packet-reading.md),
+[reader](../../src/muteinous/plugins/video_games/formats/audio/opus_packets.py),
+[synthetic packet builder](../../tests/support/opus_packets.py), [unit
+tests](../../tests/unit/plugins/video_games/formats/audio/test_opus_packets.py),
+and [scan integration tests](../../tests/integration/plugins/video_games/scanning/test_opus_packets.py).
 
 Segment IDs use the file path and byte offset. The data has no IDs, and offsets
 do not depend on discovery order. A rebuilt file that moves clips changes
@@ -544,20 +539,16 @@ rule. The only maintainer approval was on 2026-12-29 to inspect installed games
 on one PC read-only. No architecture decision or amendment was added or
 changed. D13 and D28 are touched for segment identity; no decision rows changed.
 
-The implementing session reports aggregate read-only evidence from one
-installation on one Windows PC on 2026-12-29. Five language files contained
-14,279 to 14,615 clips each. Clips and padding covered 95.0% to 95.6% of their
-bytes; the remainder was other data. All clips were 128-byte aligned. In two
-files, other regions were also searched at every offset and held no unaligned
-clip. Packets were 3 to 99 bytes, with one TOC per clip. Almost all clips were
-mono CELT fullband 5 ms; seven clips in each file had the stereo bit set.
-
-Two larger related files fit only partly. One starts with other data, so the
-reader does not read it, although 9,130 clip-shaped runs (13.7% of bytes)
-lie later in it. The other starts with a clip; 5,537 clips cover about 4% of
-it. Their contents were not identified. In samples of 200 stereo-flagged clips
-from each larger file, 132 and 195 had differing channels; the others had
-identical channels.
+Aggregate read-only evidence from one installation on one Windows PC, measured
+by the coordinating agent with a prototype on 2026-12-29: in the other data of
+five language files and two larger related files (about 2.3 GB, every byte
+offset), the longest strict run was under 32 (19 in the language files and at
+most 31 elsewhere), and no complete multi-frame or changing-TOC clip lay wholly
+in unread data. The larger file read for about 4% had no strict run of 32 or
+more in its unread part at any offset, so that content remains not understood.
+The other larger file remains unread: its first clip is about 756 KB in, after
+other data, and its head passes neither check, although 9,130 clips have that
+layout (13.7% of bytes), with no scan report.
 
 A sample of 600 clips from three files decoded without error to the exact
 frame count implied by their packets. A scan job over one language file
@@ -594,6 +585,10 @@ random sample of 3.0 GiB from 2,065 of those files (25.5 million offsets): no
 clip was found. 617 offsets had at least eight conforming packets and were
 refused only by the ending rules. This covers one PC's games and a small sample
 of their bytes.
+
+A later run with the revised recognition over all 235,136 installed files: 522
+passed the any-offset head check, no unrelated file had even one later clip in
+the first MiB, and the same seven related files were claimed.
 
 Not verified: listening to decoded audio; a scan of the whole installation; a
 speech job on real files; `muteinous diagnose` on real files; transcript

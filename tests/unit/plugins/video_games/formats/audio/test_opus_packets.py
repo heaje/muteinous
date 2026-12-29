@@ -1,4 +1,6 @@
 import io
+from collections.abc import Callable, Iterator
+from typing import BinaryIO
 
 import pytest
 
@@ -90,6 +92,83 @@ def test_listing_finds_clip_after_long_nonclip_region() -> None:
     ]
 
 
+def test_listing_reports_unread_damage_and_keeps_later_clips() -> None:
+    listing = OPUS_PACKETS_FORMAT.sounds
+    assert listing is not None
+    packets = opus_packets(count=48)
+    damaged = bytearray(clip(packets))
+    offset = sum(2 + len(packet) for packet in packets[:40])
+    damaged[offset : offset + 2] = b"\0\0"
+    raw = aligned_file(bytes(damaged), clip(opus_packets()))
+    result = listing(io.BytesIO(raw), len(raw))
+    assert len(result.sounds) == 1
+    assert [problem.key for problem in result.problems] == ["unread-packets"]
+
+
+def test_long_unread_run_is_counted_once() -> None:
+    listing = OPUS_PACKETS_FORMAT.sounds
+    assert listing is not None
+    raw = clip(opus_packets(count=300), terminated=False)
+    result = listing(io.BytesIO(raw), len(raw))
+    assert len(result.problems) == 1
+    assert "(places: 1)" in str(result.problems[0].error)
+
+
+def test_clip_like_short_run_and_other_data_are_not_reported() -> None:
+    listing = OPUS_PACKETS_FORMAT.sounds
+    assert listing is not None
+    first = clip(opus_packets())
+    short = clip(opus_packets(count=12), terminated=False)
+    raw = aligned_file(
+        first, b"\x93" * 200 + short + b"\x00" * 100, clip(opus_packets())
+    )
+    result = listing(io.BytesIO(raw), len(raw))
+    assert len(result.sounds) == 2
+    assert result.problems == ()
+
+
+def test_variant_clip_at_eof_is_reported() -> None:
+    listing = OPUS_PACKETS_FORMAT.sounds
+    assert listing is not None
+    packets = [
+        bytes((packet[0] | 1,)) + packet[1:] for packet in opus_packets(count=40)
+    ]
+    first = clip(opus_packets())
+    raw = first + bytes((-len(first)) % 128) + clip(packets)
+    result = listing(io.BytesIO(raw), len(raw))
+    assert [problem.key for problem in result.problems] == ["unread-variants"]
+    assert "(clips: 1)" in str(result.problems[0].error)
+
+
+def test_unaligned_strict_run_is_reported() -> None:
+    listing = OPUS_PACKETS_FORMAT.sounds
+    assert listing is not None
+    first = clip(opus_packets())
+    prefix = first + bytes((-len(first)) % 128)
+    unaligned = clip(opus_packets(count=40))
+    middle = b"x" + unaligned
+    middle += bytes((-len(prefix + middle)) % 128)
+    raw = prefix + middle + clip(opus_packets())
+    result = listing(io.BytesIO(raw), len(raw))
+    assert len(result.sounds) == 2
+    assert [problem.key for problem in result.problems] == ["unread-packets"]
+
+
+@pytest.mark.parametrize("variant", ["multi-frame", "changing-toc"])
+def test_listing_reports_complete_variant_clips(variant: str) -> None:
+    listing = OPUS_PACKETS_FORMAT.sounds
+    assert listing is not None
+    packets = opus_packets()
+    if variant == "multi-frame":
+        packets = [bytes((packet[0] | 1,)) + packet[1:] for packet in packets]
+    else:
+        packets[-1] = bytes((packets[-1][0] ^ 8,)) + packets[-1][1:]
+    raw = aligned_file(clip(opus_packets()), clip(packets), clip(opus_packets()))
+    result = listing(io.BytesIO(raw), len(raw))
+    assert len(result.sounds) == 2
+    assert [problem.key for problem in result.problems] == ["unread-variants"]
+
+
 def test_head_match_is_a_packet_prefilter() -> None:
     head_check = OPUS_PACKETS_FORMAT.matches_head
     assert head_check(clip(opus_packets(), terminated=False))
@@ -128,6 +207,46 @@ def test_listing_cancellation_and_clip_cap(monkeypatch: pytest.MonkeyPatch) -> N
     raw = aligned_file(clip(opus_packets()), clip(opus_packets()))
     with pytest.raises(UnsupportedFormat):
         listing(io.BytesIO(raw), len(raw))
+
+
+def test_cancellation_during_unread_region_search(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import muteinous.plugins.video_games.formats.audio.opus_packets as module
+
+    listing = OPUS_PACKETS_FORMAT.sounds
+    assert listing is not None
+    original = module._chain_offsets
+    searching = False
+
+    def observed_chain(
+        stream: BinaryIO,
+        start: int,
+        end: int,
+        count: int,
+        *,
+        strict: bool,
+        cancelled: Callable[[], bool] | None,
+    ) -> Iterator[int]:
+        nonlocal searching
+        searching = True
+        yield from original(
+            stream,
+            start,
+            end,
+            count,
+            strict=strict,
+            cancelled=cancelled,
+        )
+
+    monkeypatch.setattr(module, "_chain_offsets", observed_chain)
+    raw = aligned_file(clip(opus_packets()), bytes(512))
+    with pytest.raises(ReadCancelled):
+        listing(
+            io.BytesIO(raw),
+            len(raw),
+            cancelled=lambda: searching,
+        )
 
 
 def test_registration_is_last_content_only() -> None:

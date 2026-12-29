@@ -1,8 +1,7 @@
-# Reading headerless Opus packet files — Issue #271
+# Reading headerless Opus packet files — Issues #271 and #385
 
-This guide describes the bounded, read-only reader for aligned runs of bare
-Opus packets. The [installation scanning guide](scanning.md) describes the scan
-contract.
+This guide describes bounded, read-only reading of headerless Opus packet clips.
+The [installation scanning guide](scanning.md) describes the scan contract.
 
 ## Layout, recognition, and identity
 
@@ -11,23 +10,28 @@ length followed by that many bytes of one Opus packet. A negative length marks
 the clip's last packet. Clips start at 128-byte boundaries and are zero-padded
 to the next boundary. Other data may lie between clips.
 
-Recognition is by content only, and the format is last in the format list. A
-cheap head check looks for eight conforming packets. Selection then reads the
-file and requires a whole valid clip at offset zero, so a file without one is
-not selected. The first clip can be longer than the 10,224-byte head (12 to
-25 KB in the checked files), which is why this reads the file. A damaged first
-clip therefore means the file is ignored without a reported failure.
+Recognition is by content only, and the format is last in the format list. The
+10,224-byte head check accepts either eight loose packets at offset zero or a
+run of 32 strict packets at any byte offset. Confirmation accepts a complete
+strict clip at zero or at least two complete strict clips at aligned offsets in
+the first MiB. Thus a damaged first clip can still be reported when enough
+later good clips confirm the file.
 
-The reader searches later aligned offsets for other clips. It does not read
-archive entries.
+The reader searches aligned offsets throughout the file and lists only complete
+strict clips. For recognized files it reports, at most once per kind, complete
+aligned variant clips (multi-frame or changing TOC) as unsupported, and unread
+strict packet runs of at least 32 packets at any offset as malformed. Messages
+give the count and first byte offset, without a file name. Padding and non-clip
+data caused no reports in the measured data. It does not read archive entries.
 
 Each clip has 8 to 400,000 packets. Each packet is 2 to 1,276 bytes, contains
 one frame, and has the same TOC byte as every other packet in the clip. The
 clip ends with a negative length and has zero padding. More than 100,000 clips
-refuses the file. Data that does not form a valid clip is skipped without a
-reported failure. A damaged or unusual clip can therefore be silently missing;
-if the first clip is damaged, the rest of the file is not read. Clips that do
-not start on a 128-byte boundary are not found.
+refuses the file. Other data is skipped. Complete clips under eight packets,
+pieces under 32 packets, and damaged or misaligned variant clips are not
+reported. A file whose only clips are damaged or variant, a file with fewer
+than two good clips in the first MiB when its first clip is not good, or a file
+beginning with other data whose head passes neither check is not selected.
 
 Segment IDs are `opus-packets:<file path>::<byte offset>`. The data has no IDs;
 offsets do not depend on discovery order (D13). A rebuilt file that moves clips
@@ -53,27 +57,32 @@ packet. Clips shorter than eight packets are skipped: that is under 40 ms at
 The installation scan job, speech-analysis job, and `muteinous diagnose` use
 this reader. No app screen does.
 
-These are implementation choices made by the agent session, not maintainer
-decisions: the recognition rules and limits, byte-offset identity, and channel
-rule. The only maintainer approval was on 2026-12-29 to inspect installed games
-on one PC read-only. No architecture decision or amendment was added or
-changed.
+These thresholds and the choice to report these conditions as scan failures are
+implementation choices made by the agent session, not maintainer decisions.
+Byte-offset identity and the channel rule are also implementation choices. The
+only maintainer approval was on 2026-12-29 to inspect installed games on one PC
+read-only. No architecture decision or amendment was added or changed.
 
 ## Format evidence
 
-The implementing session reports aggregate read-only evidence from one
-installation on one Windows PC on 2026-12-29. Five language files contained
-14,279 to 14,615 clips each. Clips and their padding covered 95.0% to 95.6% of
+Aggregate read-only evidence from one installation on one Windows PC, measured
+2026-12-29 by the coordinating agent with a prototype: five language files
+contained 14,279 to 14,615 clips each. Clips and their padding covered 95.0% to
+95.6% of
 their bytes; the remainder was other data. All clips were 128-byte aligned.
-In two files, the other regions were also searched at every offset and held no
-unaligned clip. Packets were 3 to 99 bytes, with one TOC per clip. Almost all
+In the other data of five language files and two larger related files (about
+2.3 GB), every byte offset was checked: the longest strict run was under 32 (19
+in language files, at most 31 elsewhere), and no complete multi-frame or
+changing-TOC clip lay wholly in unread data. Packets were 3 to 99 bytes, with
+one TOC per clip. Almost all
 clips were mono CELT fullband 5 ms; seven clips in each file had the stereo bit
 set.
 
-Two larger related files fit only partly. One starts with other data, so this
-reader does not read it, although 9,130 clip-shaped runs (13.7% of bytes)
-lie later in it. The other starts with a clip; 5,537 clips cover about 4% of
-it. Their contents were not identified.
+Two larger related files fit only partly. One larger file, read for about 4%,
+had no strict run of 32 in its unread data at any offset; that unread content is
+not understood. The other larger file remains unread: its first clip is about
+756 KB after other data, and its head passes neither check, although 9,130 clips
+have that layout (13.7% of bytes), with no scan report.
 
 In samples of 200 stereo-flagged clips from each larger file, 132 and 195 had
 differing channels. The others had identical channels. A sample of 600 clips
@@ -118,6 +127,14 @@ random sample of 3.0 GiB from 2,065 of those files (25.5 million offsets): no
 clip was found. 617 offsets had at least eight conforming packets and were
 refused only by the ending rules. This covers one PC's games and a small sample
 of their bytes.
+
+A scan saved before this change reuses unchanged files without listing them
+again, so reports appear for those files only after a fresh scan without previous
+results.
+
+A later run with the revised recognition over all 235,136 installed files: 522
+passed the any-offset head check, no unrelated file had even one later clip in
+the first MiB, and the same seven related files were claimed.
 
 Not verified: listening to decoded audio; a scan of the whole installation; a
 speech job on real files; `muteinous diagnose` on real files; transcript
