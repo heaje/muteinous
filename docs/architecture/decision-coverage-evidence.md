@@ -188,6 +188,52 @@ Not verified: real data on Linux or macOS; listening to the output; speech
 analysis of real cooked sounds; and Zlib or other compression methods beyond
 those used by the installed games.
 
+### Legacy pak slice
+
+An AI agent session added the legacy-pak slice. Its scope and implementation
+choices are described in the [pak reading guide](../unreal-pak-reading.md#cooked-soundwave-audio-254).
+Evidence is in the [legacy package parser](../../src/muteinous/plugins/video_games/formats/containers/legacy_package.py),
+[UE4 Opus reader](../../src/muteinous/plugins/video_games/formats/audio/ue4_opus.py),
+[pak adapter](../../src/muteinous/plugins/video_games/formats/audio/pak.py),
+[synthetic builder](../../tests/support/legacy_package.py),
+[pak integration tests](../../tests/integration/plugins/video_games/scanning/test_pak.py),
+[parser tests](../../tests/unit/plugins/video_games/formats/test_legacy_package.py),
+[pak refusal tests](../../tests/unit/plugins/video_games/formats/test_pak_cooked.py),
+and [reader tests](../../tests/unit/plugins/video_games/formats/test_ue4_opus.py).
+Committed tests are synthetic.
+
+With the maintainer's approval on 2026-12-29, the coordinator made read-only
+observations on one Windows PC. Nothing was written to game folders, no
+decryption was used, and temporary copies were removed. Three games had
+readable paks with `.uasset` entries (25 paks). All 3,510 cooked sounds were
+listed and fully decoded: 3,483 Ogg Vorbis and 27 UE4 Opus, totaling 7.52 hours.
+The 27 Opus sounds matched vgmstream r2168 in frame counts, with at most one
+16-bit sample step of difference. Ogg was not compared with an independent
+decoder. On a sample of listed sounds, 699 repeated opens across 8 threads
+produced identical output.
+
+Other pak sounds and reported problems were unchanged compared with main's pak
+adapter; file sizes and modification times were unchanged. Listing-time medians
+of five warm runs, main to this
+change, were 2.62 to 2.75 seconds with no cooked sounds, 0.52 to 0.63 seconds
+with 2 sounds, and 0.32 to 0.53 seconds with 3,508 sounds. The no-sound case
+now reads each small `.uasset` to look for SoundWave. Cold-cache time was not
+measured.
+
+One end-to-end run through the app's scan and speech jobs on the installation
+with 3,508 cooked sounds: the scan listed all 3,508 with no failures, and
+speech analysis with 8 workers, using the test fake recognizer and a fake
+aligner, completed all 3,508 without a failed assessment. This checks the
+reading path, not recognition.
+
+An uncommitted damaged-input run of 30,000 mutated synthetic packages raised
+only the reader's own refusal errors. This was not a committed test. Linux and
+macOS with real data, listening to output, real speech recognition on these
+sounds, and other games, engine versions, or package layouts were not verified.
+
+The statement above that "This change reads none of those legacy packages" is
+about the earlier IoStore change, not this slice.
+
 ## Unreal quiet skips and listing cost (#352)
 
 Issue #352 adds quiet scan notes for the two expected Unreal cases in the

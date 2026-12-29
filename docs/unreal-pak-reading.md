@@ -42,7 +42,35 @@ The index is limited to 256 MiB and 1,000,000 entries; names are limited to
 Shared audio size limits also apply; see [size and time limits](scanning.md#size-and-time-limits).
 Reads are read-only and cancellable.
 
-Audio in cooked assets, and writing or rebuilding archives are outside this
-reader's scope. No user interface uses this scan yet; `muteinous diagnose` is a
-diagnostic command that prints skipped notes. Tests use synthetic
-archives and do not establish behavior on every real archive.
+## Cooked SoundWave audio (#254)
+
+The reader also handles UE4 cooked packages inside pak archives. It supports
+legacy file version `-7` with 104-byte export records, stored as `.uasset` with
+a same-stem `.uexp` sibling in the same pak; streamed Opus may also use a
+same-stem `.ubulk`. It reads inline Ogg Vorbis and streamed UE4 Opus. For Opus,
+the first chunk is inline and later chunks are in `.ubulk`; only mono or stereo
+at 48 kHz is supported. One SoundWave is listed per package, with identity
+`pak:<archive>::<path>.uasset`; other pak identities are unchanged.
+
+The cooked probe reads the `.uasset` while listing. It validates audio records
+and reads `.uexp`/`.ubulk` audio data when the sound is opened. Packages in
+other layouts, over 1 MiB, without a `.uexp` sibling, or without a SoundWave
+export are neither listed nor reported. More than one SoundWave export, a name
+map containing neither `OGG` nor `OPUS`, and size-limit failures are reported
+on the `.uasset`. `.uexp` is limited to 128 MiB; `.uexp` plus `.ubulk` count
+toward the sound and archive audio limits. Damaged, truncated, or encrypted
+`.uexp` or `.ubulk` data fails when the sound is opened.
+
+UE4 Opus uses FFmpeg's `libopus` decoder through PyAV. The reader drops the
+first eighth of the first packet's decoded frames, following vgmstream r2168.
+The trim rule, decoder choice, and scope limits are implementation choices,
+not maintainer decisions. Loose cooked files, UE5 cooked packages in legacy
+pak, other legacy versions, ADPCM, PCM, Bink, RADA, UE4 Opus with more than
+two channels, and UE4 IoStore are outside this slice. Format facts were checked
+against vgmstream r2168's ISC-licensed `ue4opus.c` and
+`ffmpeg_decoder_custom_opus.c`; no code was copied. The package layout was
+checked against installed games; no Unreal Engine source was copied.
+
+No user interface uses this scan yet; `muteinous diagnose` is a diagnostic
+command that prints skipped notes. Tests use synthetic archives and do not
+establish behavior on every real archive.

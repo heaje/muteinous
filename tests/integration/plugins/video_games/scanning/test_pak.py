@@ -18,11 +18,18 @@ from muteinous.plugins.video_games.formats.audio.supported import audio_formats
 from muteinous.plugins.video_games.scanning.job import submit_scan
 from muteinous.plugins.video_games.scanning.speech import submit_speech_analysis
 from tests.support.iostore import IoStoreFixtureEntry, build_iostore
+from tests.support.legacy_package import (
+    build_package,
+    encode_opus_packets,
+    first_opus_packet_frames,
+    ue4_opus_stream,
+)
 from tests.support.pak import PakFixtureEntry, build_pak, build_v11_pak
 from tests.support.scanning import make_queue, originals, write_wav
 from tests.support.speech import FakeAligner, FakeRecognizer, speech_pipeline
 from tests.support.wwise import build_wem, stand_in_provider
 from tests.support.wwise_banks import build_bank
+from tests.unit.plugins.video_games.formats.audio.test_ogg import encoded_ogg
 
 
 def test_archive_skips_persist_and_are_revisited(tmp_path: Path) -> None:
@@ -172,6 +179,86 @@ def test_pak_scan_reuse_changed_archive_and_speech(tmp_path: Path) -> None:
     assert isinstance(speech, SpeechScanResult)
     assert speech.assessments["pak:opaque.data::voice.wav"].kind == (
         SpeechAssessmentKind.SPEECH_RECOGNIZED
+    )
+
+
+def test_legacy_cooked_pak_sound_scans_and_runs_speech(tmp_path: Path) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    cooked = build_package("OGG", encoded_ogg("vorbis", 4800))
+    opus_packets = encode_opus_packets()
+    opus_stream = ue4_opus_stream(opus_packets, 4800)
+    split_one = len(opus_stream) // 3
+    split_two = 2 * len(opus_stream) // 3
+    opus = build_package(
+        "OPUS",
+        opus_stream[:split_one],
+        external=(
+            opus_stream[split_one:split_two],
+            opus_stream[split_two:] + b"\x00\x00",
+        ),
+        audio_sizes=(
+            split_one,
+            split_two - split_one,
+            len(opus_stream) - split_two,
+        ),
+    )
+    ordinary = write_wav(tmp_path / "ordinary.wav")
+    archive = root / "legacy.pak"
+    archive.write_bytes(
+        build_pak(
+            (
+                PakFixtureEntry("Cooked/voice.uasset", cooked.uasset),
+                PakFixtureEntry("Cooked/voice.uexp", cooked.uexp),
+                PakFixtureEntry("Cooked/streamed.uasset", opus.uasset),
+                PakFixtureEntry("Cooked/streamed.uexp", opus.uexp),
+                PakFixtureEntry("Cooked/streamed.ubulk", opus.ubulk or b""),
+                PakFixtureEntry("Cooked/not-a-sound.uasset", b"not cooked"),
+                PakFixtureEntry("ordinary.wav", ordinary),
+            ),
+            version=5,
+        )
+    )
+    namespace = ProvisionalNamespace("video-games", "known-originals")
+    pipeline = speech_pipeline(FakeRecognizer(), FakeAligner())
+    with make_queue() as queue:
+        scan_job = submit_scan(
+            queue,
+            namespace=namespace,
+            root=root,
+            check_original=originals,
+            formats=audio_formats(),
+        )
+        assert queue.drain(10)
+        scan = queue.snapshot(scan_job).result
+        assert isinstance(scan, ScanResult)
+        assert {segment.id for segment in scan.segments} == {
+            "pak:legacy.pak::Cooked/voice.uasset",
+            "pak:legacy.pak::Cooked/streamed.uasset",
+            "pak:legacy.pak::ordinary.wav",
+        }
+        assert scan.audio["pak:legacy.pak::Cooked/voice.uasset"].pcm.channels == 2
+        first_decoder_frames = first_opus_packet_frames(opus_packets[0])
+        assert scan.audio["pak:legacy.pak::Cooked/streamed.uasset"].pcm.frames == (
+            4800 - first_decoder_frames // 8
+        )
+        speech_job = submit_speech_analysis(
+            queue,
+            namespace=namespace,
+            scan=scan,
+            root=root,
+            check_original=originals,
+            plan=SpeechPlan(engine="parakeet", models=(), signature=pipeline.signature),
+            performance=PerformanceSettings(RecommendedSettings(1, 2, 1)),
+            pipeline_factory=lambda _plan: pipeline,
+            formats=audio_formats(),
+        )
+        assert queue.drain(10)
+        speech = queue.snapshot(speech_job).result
+    assert isinstance(speech, SpeechScanResult)
+    assert (
+        speech.assessments["pak:legacy.pak::Cooked/voice.uasset"].kind
+        == SpeechAssessmentKind.SPEECH_RECOGNIZED
     )
 
 

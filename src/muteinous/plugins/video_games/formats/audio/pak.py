@@ -31,6 +31,15 @@ from muteinous.plugins.video_games.formats.audio.embedded import (
     copied_entry,
     reject_identity_conflicts,
 )
+from muteinous.plugins.video_games.formats.audio.ogg import OGG_FORMAT
+from muteinous.plugins.video_games.formats.audio.ue4_opus import UE4OpusReader
+from muteinous.plugins.video_games.formats.containers.legacy_package import (
+    MAX_PACKAGE_BYTES,
+    validate_audio_records,
+)
+from muteinous.plugins.video_games.formats.containers.legacy_package import (
+    parse_package as parse_legacy_package,
+)
 from muteinous.plugins.video_games.formats.containers.pak import (
     PakDirectory,
     PakEntry,
@@ -52,6 +61,14 @@ from muteinous.plugins.video_games.formats.errors import (
 @dataclass(frozen=True, slots=True)
 class PakSound(Sound):
     entry: PakEntry = field(kw_only=True)
+    directory: PakDirectory = field(kw_only=True)
+
+
+@dataclass(frozen=True, slots=True)
+class CookedPakSound(Sound):
+    package: PakEntry = field(kw_only=True)
+    export: PakEntry = field(kw_only=True)
+    bulk: PakEntry | None = field(kw_only=True)
     directory: PakDirectory = field(kw_only=True)
 
 
@@ -89,6 +106,7 @@ def pak_format(
             report(name, error, problems, summary)
         total = 0
         bank_names: set[str] = set()
+        by_path = {item.path: item for item in directory.entries}
         for entry in directory.entries:
             if cancelled is not None and cancelled():
                 raise ReadCancelled("Pak read cancelled")
@@ -109,6 +127,91 @@ def pak_format(
                 continue
             fmt = claim(formats, entry.path, head)
             if fmt is None:
+                if (
+                    suffix(entry.path) == ".uasset"
+                    and head.startswith(bytes.fromhex("c1832a9e"))
+                    and entry.size <= MAX_PACKAGE_BYTES
+                ):
+                    export_entry = by_path.get(entry.path[:-7] + ".uexp")
+                    if export_entry is None:
+                        continue
+                    package_data = bytearray()
+                    try:
+                        copy_pak_entry(
+                            stream,
+                            directory,
+                            entry,
+                            package_data.extend,
+                            cancelled=cancelled,
+                        )
+                    except (MalformedFormat, UnsupportedFormat) as error:
+                        report(entry.path, error, problems, summary)
+                        continue
+                    if b"SoundWave\0" not in package_data:
+                        continue
+                    try:
+                        package = parse_legacy_package(
+                            bytes(package_data), cancelled=cancelled
+                        )
+                    except MalformedFormat, UnsupportedFormat:
+                        continue
+                    if package is None or not package.soundwave_exports:
+                        continue
+                    if len(package.soundwave_exports) != 1:
+                        problems.append(
+                            SoundProblem(
+                                entry.path,
+                                UnsupportedFormat(
+                                    "multiple SoundWave exports are unsupported"
+                                ),
+                            )
+                        )
+                        continue
+                    if not ({"OGG", "OPUS"} & set(package.names)):
+                        problems.append(
+                            SoundProblem(
+                                entry.path,
+                                UnsupportedFormat("unsupported cooked SoundWave codec"),
+                            )
+                        )
+                        continue
+                    bulk_entry = by_path.get(entry.path[:-7] + ".ubulk")
+                    amount = export_entry.size + (bulk_entry.size if bulk_entry else 0)
+                    if (
+                        export_entry.size > 128 * 1024 * 1024
+                        or amount > limits.max_sound_bytes
+                    ):
+                        problems.append(
+                            SoundProblem(
+                                entry.path,
+                                UnsupportedFormat(
+                                    "cooked pak sound exceeds the sound size limit"
+                                ),
+                            )
+                        )
+                        continue
+                    if total + amount > limits.max_archive_audio_bytes:
+                        problems.append(
+                            SoundProblem(
+                                entry.path,
+                                UnsupportedFormat(
+                                    "Pak audio exceeds the archive audio limit"
+                                ),
+                            )
+                        )
+                        continue
+                    total += amount
+                    sounds.append(
+                        CookedPakSound(
+                            entry.path,
+                            0,
+                            size,
+                            package=entry,
+                            export=export_entry,
+                            bulk=bulk_entry,
+                            directory=directory,
+                        )
+                    )
                 continue
             bank = fmt.sounds is not None
             limit = (
@@ -230,6 +333,116 @@ def pak_format(
             raise UnsupportedFormat(
                 "Embedded pak bank sounds require a staged bank reader"
             )
+        if isinstance(sound, CookedPakSound):
+            with (
+                tempfile.SpooledTemporaryFile(max_size=8 * 1024 * 1024) as package_file,
+                tempfile.SpooledTemporaryFile(max_size=8 * 1024 * 1024) as export_file,
+                tempfile.SpooledTemporaryFile(max_size=8 * 1024 * 1024) as bulk_file,
+                tempfile.SpooledTemporaryFile(max_size=8 * 1024 * 1024) as audio_file,
+            ):
+                for entry, target in (
+                    (sound.package, package_file),
+                    (sound.export, export_file),
+                ):
+                    if entry.size > 8 * 1024 * 1024:
+                        require_temporary_space(entry.size)
+                    with temporary_writes():
+                        copy_pak_entry(
+                            source,
+                            sound.directory,
+                            entry,
+                            target.write,
+                            cancelled=cancelled,
+                        )
+                    target.seek(0)
+                package = parse_legacy_package(package_file.read(), cancelled=cancelled)
+                if package is None or len(package.soundwave_exports) != 1:
+                    raise MalformedFormat("legacy SoundWave package changed")
+                raw_export = export_file.read()
+                if len(raw_export) < 4 or raw_export[-4:] != bytes.fromhex("c1832a9e"):
+                    raise MalformedFormat("invalid legacy SoundWave export range")
+                serial_offset, serial_size = package.soundwave_exports[0]
+                rel = serial_offset - package.header_size
+                if rel < 0 or serial_size > len(raw_export) - 4 - rel:
+                    raise MalformedFormat("invalid legacy SoundWave export range")
+                body = raw_export[rel : rel + serial_size]
+                record = validate_audio_records(
+                    body,
+                    package.names,
+                    package.header_size,
+                    rel,
+                    len(raw_export),
+                    sound.bulk.size if sound.bulk is not None else 0,
+                    cancelled=cancelled,
+                )
+                needs_bulk = any(
+                    chunk_source == "ubulk" for chunk_source, _, _ in record.chunks
+                )
+                if needs_bulk:
+                    if sound.bulk is None:
+                        raise MalformedFormat("UE4 Opus bulk entry is missing")
+                    if sound.bulk.size > 8 * 1024 * 1024:
+                        require_temporary_space(sound.bulk.size)
+                    with temporary_writes():
+                        copy_pak_entry(
+                            source,
+                            sound.directory,
+                            sound.bulk,
+                            bulk_file.write,
+                            cancelled=cancelled,
+                        )
+                if record.codec == "OGG":
+                    _chunk_source, position, length = record.chunks[0]
+                    payload = memoryview(raw_export)[position : position + length]
+                    if len(payload) != length:
+                        raise MalformedFormat("truncated inline Ogg payload")
+                    if length > 8 * 1024 * 1024:
+                        require_temporary_space(length)
+                    with temporary_writes():
+                        audio_file.write(payload)
+                    audio_file.seek(0)
+                    reader = OGG_FORMAT.open(
+                        cast(BinaryIO, audio_file), length, cancelled=cancelled
+                    )
+                else:
+                    total = sum(length for _, _, length in record.chunks)
+                    if total > 8 * 1024 * 1024:
+                        require_temporary_space(total)
+                    with temporary_writes():
+                        for chunk_source, position, length in record.chunks:
+                            if cancelled is not None and cancelled():
+                                raise ReadCancelled("Pak read cancelled")
+                            if chunk_source == "uexp":
+                                chunk = memoryview(raw_export)[
+                                    position : position + length
+                                ]
+                                if len(chunk) != length:
+                                    raise MalformedFormat("truncated UE4 Opus chunk")
+                                audio_file.write(chunk)
+                            else:
+                                if sound.bulk is None:
+                                    raise MalformedFormat(
+                                        "UE4 Opus bulk entry is missing"
+                                    )
+                                bulk_file.seek(position)
+                                remaining = length
+                                while remaining:
+                                    if cancelled is not None and cancelled():
+                                        raise ReadCancelled("Pak read cancelled")
+                                    part = bulk_file.read(min(1024 * 1024, remaining))
+                                    if not part:
+                                        raise MalformedFormat(
+                                            "truncated UE4 Opus bulk chunk"
+                                        )
+                                    audio_file.write(part)
+                                    remaining -= len(part)
+                    audio_file.seek(0)
+                    reader = UE4OpusReader(
+                        cast(BinaryIO, audio_file), total, cancelled=cancelled
+                    )
+                with closing(reader):
+                    yield reader
+            return
         if not isinstance(sound, PakSound):
             raise MalformedFormat("Pak sound has no archive entry")
         with tempfile.SpooledTemporaryFile(max_size=8 * 1024 * 1024) as staged:

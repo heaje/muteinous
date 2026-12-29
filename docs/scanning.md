@@ -24,6 +24,9 @@ UE5 streamed Bink Audio SoundWaves in IoStore packages are scanned under their
 `.uasset` identity. Listing reads only the `.uasset`; missing `.ubulk` siblings
 and packages larger than 1 MiB are silently unlisted. See the
 [cooked-audio limits](unreal-iostore-reading.md#cooked-soundwave-audio-254).
+UE4 cooked SoundWaves in legacy pak archives are also scanned under their
+`.uasset` identity, with same-stem `.uexp` and optional `.ubulk` siblings. See
+the [legacy pak cooked-audio limits](unreal-pak-reading.md#cooked-soundwave-audio-254).
 
 Infinity Engine BIF archives are read directly from their file tables. Audio
 segment IDs are `bif:<archive path>::<file index>`; KEY files are not read.

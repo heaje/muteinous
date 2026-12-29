@@ -38,11 +38,12 @@ the normal head read and format claim, so other recognized formats in
 `.uasset` entries behave as before; both chunks are verified when opened.
 Oodle-compressed containers require the optional `muteinous-oozextract`
 binding described below.
-Legacy pak and loose cooked files, other codecs, more than two channels, and
-UE4 IoStore packages are unsupported; the 1 MiB limit and scope are
-implementation choices, not maintainer decisions. Committed tests are
-synthetic. Read-only observations on installed games, their scope, results,
-and limits are recorded in the
+Legacy pak cooked audio is covered by the [Unreal pak reading
+guide](unreal-pak-reading.md); loose cooked files, other codecs, more than two
+channels, and UE4 IoStore packages are unsupported. The 1 MiB limit and scope
+of this IoStore slice are implementation choices, not maintainer decisions.
+Committed tests are synthetic. Read-only observations on installed games,
+their scope, results, and limits are recorded in the
 [decision-coverage evidence](architecture/decision-coverage-evidence.md#cooked-unreal-soundwave-reading-254).
 
 The [#352 amendment](architecture/decisions-amendments-december.md#amendment-2026-12-29-quiet-skipped-notes-for-two-expected-unreal-cases-352)
