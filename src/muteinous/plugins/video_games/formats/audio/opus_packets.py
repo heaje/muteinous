@@ -104,10 +104,10 @@ def _matches_head(head: bytes) -> bool:
     return True
 
 
-def _confirms_head(stream: BinaryIO) -> bool:
+def _confirms_head(stream: BinaryIO, cancelled: Callable[[], bool]) -> bool:
     stream.seek(0, 2)
     size = stream.tell()
-    found, _, _, _, _ = _attempt(_Window(stream, size), 0, None)
+    found, _, _, _, _ = _attempt(_Window(stream, size), 0, cancelled)
     return found
 
 

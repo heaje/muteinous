@@ -4,7 +4,7 @@ from typing import cast
 
 import pytest
 
-from muteinous.core.scan import ScanResult
+from muteinous.core.scan import ScanFailure, ScanResult
 from muteinous.core.speech.analysis import SpeechAssessmentKind
 from muteinous.core.speech.results import SpeechScanResult
 from muteinous.infrastructure.inference.pipeline import SpeechPlan
@@ -13,6 +13,7 @@ from muteinous.infrastructure.persistence.performance_settings import (
     PerformanceSettings,
     RecommendedSettings,
 )
+from muteinous.infrastructure.sources.paths import ScanCancelled
 from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespace
 from muteinous.plugins.video_games.formats.audio.opus_packets import (
     OPUS_PACKETS_FORMAT,
@@ -54,6 +55,30 @@ def test_opus_selection_requires_complete_first_clip(tmp_path: Path) -> None:
     assert [(path.name, kind.id) for path, kind in selected] == [
         ("valid.dat", "opus-packets")
     ]
+
+
+def test_opus_confirmation_cancellation_stops_enumeration(tmp_path: Path) -> None:
+    packets = [bytes((0xF8,)) + bytes((index,)) * 1275 for index in range(9)]
+    (tmp_path / "long.dat").write_bytes(clip(packets))
+
+    class CancelAfterChecks:
+        checks = 0
+
+        @property
+        def cancelled(self) -> bool:
+            self.checks += 1
+            return self.checks >= 5
+
+        def report(self, *_args: object, **_kwargs: object) -> None:
+            pass
+
+    context = cast(JobContext, CancelAfterChecks())
+    failures: dict[str, ScanFailure] = {}
+
+    with pytest.raises(ScanCancelled):
+        enumerate_candidates(tmp_path, context, failures, kinds=audio_formats())
+
+    assert failures == {}
 
 
 def test_headerless_opus_loose_file_scan_rescan_and_speech(tmp_path: Path) -> None:

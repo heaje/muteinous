@@ -18,6 +18,7 @@ from muteinous.infrastructure.sources.paths import (
     ordinary_path,
     source_path,
 )
+from muteinous.plugins.video_games.formats.errors import ReadCancelled
 
 
 class CandidateKind(Protocol):
@@ -37,7 +38,9 @@ class CandidateKind(Protocol):
     def matches_tail(self) -> Callable[[bytes], bool] | None: ...
 
     @property
-    def confirms_head(self) -> Callable[[BinaryIO], bool] | None: ...
+    def confirms_head(
+        self,
+    ) -> Callable[[BinaryIO, Callable[[], bool]], bool] | None: ...
 
     @property
     def volume_owner(self) -> Callable[[str], tuple[str, ...]] | None: ...
@@ -149,7 +152,10 @@ def enumerate_candidates[K: CandidateKind](
                                                 kind.matches_head(head)
                                                 and (
                                                     kind.confirms_head is None
-                                                    or kind.confirms_head(stream)
+                                                    or kind.confirms_head(
+                                                        stream,
+                                                        lambda: context.cancelled,
+                                                    )
                                                 )
                                             ),
                                         )
@@ -159,6 +165,10 @@ def enumerate_candidates[K: CandidateKind](
                                             size = stream.tell()
                                             stream.seek(max(0, size - tail_size))
                                             tail = stream.read(tail_size)
+                                except ReadCancelled as error:
+                                    raise ScanCancelled(
+                                        "Scan enumeration cancelled"
+                                    ) from error
                                 except OSError:
                                     if claimed is not None:
                                         selected.append((relative, claimed))
