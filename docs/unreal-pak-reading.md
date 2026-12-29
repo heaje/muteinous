@@ -60,6 +60,8 @@ map containing neither `OGG` nor `OPUS`, and size-limit failures are reported
 on the `.uasset`. `.uexp` is limited to 128 MiB; `.uexp` plus `.ubulk` count
 toward the sound and archive audio limits. Damaged, truncated, or encrypted
 `.uexp` or `.ubulk` data fails when the sound is opened.
+A damaged supported-layout package that names SoundWave is reported on its
+`.uasset`.
 
 UE4 Opus uses FFmpeg's `libopus` decoder through PyAV. The reader drops the
 first eighth of the first packet's decoded frames, following vgmstream r2168.

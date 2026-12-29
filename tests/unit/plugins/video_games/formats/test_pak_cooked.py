@@ -129,3 +129,32 @@ def test_cooked_pak_refusal_keeps_good_sound_openable(case: str) -> None:
     with fmt.open_sound(io.BytesIO(archive), good) as reader:
         assert reader.info.channels == 2
         assert sum(len(block) for block in reader.blocks()) > 0
+
+
+def test_damaged_supported_package_is_reported_and_good_sound_lists() -> None:
+    damaged = build_package("OPUS", ue4_opus_stream(encode_opus_packets(), 4800))
+    uasset = bytearray(damaged.uasset)
+    name_terminator = uasset.index(b"/Script/CoreUObject\0") + len(
+        b"/Script/CoreUObject"
+    )
+    uasset[name_terminator] = ord("X")
+    good = build_package("OGG", encoded_ogg("vorbis", 4800))
+    archive = build_pak(
+        (
+            PakFixtureEntry("bad/sound.uasset", bytes(uasset)),
+            PakFixtureEntry("bad/sound.uexp", damaged.uexp),
+            PakFixtureEntry("good/sound.uasset", good.uasset),
+            PakFixtureEntry("good/sound.uexp", good.uexp),
+        ),
+        version=5,
+    )
+
+    fmt = pak_format((OGG_FORMAT,))
+    assert fmt.sounds is not None
+    listing = fmt.sounds(io.BytesIO(archive), len(archive))
+
+    assert any(
+        problem.key == "bad/sound.uasset" and isinstance(problem.error, MalformedFormat)
+        for problem in listing.problems
+    )
+    assert any(sound.key == "good/sound.uasset" for sound in listing.sounds)

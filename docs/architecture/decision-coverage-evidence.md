@@ -188,7 +188,7 @@ Not verified: real data on Linux or macOS; listening to the output; speech
 analysis of real cooked sounds; and Zlib or other compression methods beyond
 those used by the installed games.
 
-### Legacy pak slice
+**Legacy pak slice.**
 
 An AI agent session added the legacy-pak slice. Its scope and implementation
 choices are described in the [pak reading guide](../unreal-pak-reading.md#cooked-soundwave-audio-254).

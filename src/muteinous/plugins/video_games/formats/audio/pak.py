@@ -153,7 +153,8 @@ def pak_format(
                         package = parse_legacy_package(
                             bytes(package_data), cancelled=cancelled
                         )
-                    except MalformedFormat, UnsupportedFormat:
+                    except (MalformedFormat, UnsupportedFormat) as error:
+                        problems.append(SoundProblem(entry.path, error))
                         continue
                     if package is None or not package.soundwave_exports:
                         continue
