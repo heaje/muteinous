@@ -519,6 +519,16 @@ produced 14,615 segments and 6.8 hours of audio, with no failures. Median
 duration was 1.5 seconds, with a range of 0.17 to 5.46 seconds. The scan took
 56 seconds and reached a process peak working set of 65 MiB. A rescan returned
 identical IDs and reopened no clip.
+A repeat after the later selection changes gave the same segment count with no
+failures (54 s, 64 MiB).
+
+Speech recognition, run locally on the same PC with the app's CPU recognizer and
+aligner models: of a random sample of 300 of the 14,615 clips from one language
+file, decoded by this reader, 291 returned words and 9 returned none; of the
+225 clips at least 1 s long, 217 returned words; 201 returned three or more
+words (median 4). None failed. Of the 7 stereo-flagged clips, 1 returned words.
+Transcripts were not read or saved, so their accuracy is not known. This called
+the analysis step directly, not the speech-analysis job.
 
 In 572 sampled clips of at least 0.5 seconds, the first and last 20 ms were
 below one tenth of the clip's RMS level in 95% and 98% of clips, respectively.
@@ -539,9 +549,7 @@ clip was found. 617 offsets had at least eight conforming packets and were
 refused only by the ending rules. This covers one PC's games and a small sample
 of their bytes.
 
-Not verified: speech recognition on clips split by this rule (the issue's
-earlier result, speech in 115 of 127 sampled packet runs, predates the split);
-listening to decoded audio; a scan of the whole installation; a speech job on
-real files; `muteinous diagnose` on real files; other games, producers, frame
-sizes, or modes; peak memory near the limits; damaged real files; and Linux/macOS
-beyond CI.
+Not verified: listening to decoded audio; a scan of the whole installation; a
+speech job on real files; `muteinous diagnose` on real files; transcript
+accuracy; other games, producers, frame sizes, or modes; peak memory near the
+limits; damaged real files; and Linux/macOS beyond CI.
