@@ -6,6 +6,8 @@ from pathlib import Path
 import pytest
 
 from muteinous.core.audio.pcm import PCMFormat
+from muteinous.core.filtering import settings
+from muteinous.core.filtering.audio_edits import AudioPlanStatus
 from muteinous.core.filtering.effective import resolve
 from muteinous.core.filtering.judgment import (
     ClassifiedOccurrence,
@@ -22,7 +24,12 @@ from muteinous.core.filtering.matching import Matcher
 from muteinous.core.filtering.overrides import contextual_override
 from muteinous.core.filtering.reevaluation import recalculate_filtering
 from muteinous.core.filtering.results import evaluate_filtering
-from muteinous.core.filtering.settings import AudioSettings, CustomEntry, GlobalSettings
+from muteinous.core.filtering.settings import (
+    AudioSettings,
+    AudioStyle,
+    CustomEntry,
+    GlobalSettings,
+)
 from muteinous.core.filtering.word_catalog import load_word_catalog
 from muteinous.core.preview import (
     OpenOriginal,
@@ -169,6 +176,45 @@ def test_ready_preview_streams_padded_cut_without_padding_twice() -> None:
     expected = bytearray(b"\x01\x00" * PCM.frames)
     expected[920 * 2 : 1340 * 2] = b"\0" * (420 * 2)
     assert rendered == bytes(expected)
+
+
+@pytest.mark.parametrize("rate,available", ((2000, False), (2001, True)))
+def test_beep_preview_availability_matches_renderability(
+    monkeypatch: pytest.MonkeyPatch, rate: int, available: bool
+) -> None:
+    monkeypatch.setattr(settings, "SELECTABLE_AUDIO_STYLES", frozenset(AudioStyle))
+    base_service, _, _, _, _ = _setup()
+    pcm = PCMFormat(rate, 1, "s16", rate * 2)
+    audio_metadata = dict(base_service.scan.audio)
+    audio_metadata["line"] = AudioMetadata("synthetic", pcm, None)
+    scan = replace(base_service.scan, audio=audio_metadata)
+    catalog = load_word_catalog()
+    config = resolve(
+        catalog.as_catalog(),
+        GlobalSettings(audio=AudioSettings(fade_ms=0, style=AudioStyle.BEEP)),
+    )
+    service, _, _, _, _ = _setup(scan=scan, matcher=Matcher(catalog, config))
+    preview = service.line("line")
+
+    @contextmanager
+    def open_matching(_key: SegmentKey) -> Iterator[_Provider]:
+        assert preview.pcm is not None
+        yield _Provider(preview.pcm)
+
+    assert preview.censored_audio_available is available
+    assert preview.audio is not None
+    if not available:
+        assert preview.audio.status is AudioPlanStatus.RATE_TOO_LOW_FOR_BEEP
+        with pytest.raises(PreviewUnavailableError):
+            with service.open_audio(preview, open_matching, censored=True):
+                pass
+        with service.open_audio(preview, open_matching) as audio:
+            assert b"".join(audio.blocks)
+        assert preview not in service.suggestions()
+    else:
+        with service.open_audio(preview, open_matching, censored=True) as audio:
+            censored = b"".join(audio.blocks)
+        assert censored != b"\x01\x00" * pcm.frames
 
 
 def test_unaligned_english_annotation_is_not_language_excluded() -> None:

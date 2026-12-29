@@ -1197,7 +1197,7 @@ Related records: [12-07 Replacement aligner (#120)](decisions-amendments-decembe
 
 Coverage: [D179](decision-coverage-filtering.md#d179).
 
-Related records: [12-28 asterisk masking (#244)](decisions-amendments-december.md#amendment-2026-12-28-asterisk-masking-is-one-asterisk-per-letter-244) · [12-22 neighbor-bounded tail rule (#99)](decisions-amendments-december.md#amendment-2026-12-22-neighbor-bounded-tail-rule-for-the-censoring-step-99) · [12-22 end of censorship boundary research (#124)](decisions-amendments-december.md#amendment-2026-12-22-end-of-censorship-boundary-research-124) · [12-28 #243 margins and targets](decisions-amendments-december.md#amendment-2026-12-28-margins-sequence-and-multiword-targets-for-the-censoring-step-243).
+Related records: [12-28 asterisk masking (#244)](decisions-amendments-december.md#amendment-2026-12-28-asterisk-masking-is-one-asterisk-per-letter-244) · [12-22 neighbor-bounded tail rule (#99)](decisions-amendments-december.md#amendment-2026-12-22-neighbor-bounded-tail-rule-for-the-censoring-step-99) · [12-22 end of censorship boundary research (#124)](decisions-amendments-december.md#amendment-2026-12-22-end-of-censorship-boundary-research-124) · [12-28 #243 margins and targets](decisions-amendments-december.md#amendment-2026-12-28-margins-sequence-and-multiword-targets-for-the-censoring-step-243) · [12-29 #354 unrenderable beep](decisions-amendments-december.md#amendment-2026-12-29-a-beep-that-cannot-be-rendered-is-reported-not-substituted-354).
 
 Related records: [12-07 Replacement aligner (#120)](decisions-amendments-december.md#amendment-2026-12-07-replacement-aligner-maintainer-interview-120).
 
@@ -1305,3 +1305,5 @@ Later amendment: [2026-12-27 long clips are analyzed in pieces (#286)](decisions
 #### [Amendment 2026-12-28: possessives of listed words are matched like the word (#335)](decisions-amendments-december.md#amendment-2026-12-28-possessives-of-listed-words-are-matched-like-the-word-335)
 
 #### [Amendment 2026-12-28: custom words and phrases match their possessives (#356)](decisions-amendments-december.md#amendment-2026-12-28-custom-words-and-phrases-match-their-possessives-356)
+
+#### [Amendment 2026-12-29: a beep that cannot be rendered is reported, not substituted (#354)](decisions-amendments-december.md#amendment-2026-12-29-a-beep-that-cannot-be-rendered-is-reported-not-substituted-354)

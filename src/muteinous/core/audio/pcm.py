@@ -40,6 +40,11 @@ class PCMFormat:
         return self.channels * self.width
 
 
+def beep_renderable(info: PCMFormat, frequency: float) -> bool:
+    """Whether a beep tone is below the PCM format's Nyquist frequency."""
+    return frequency < info.rate / 2
+
+
 @dataclass(frozen=True)
 class _Region:
     start: int
@@ -230,7 +235,11 @@ def beep_spans(
 ) -> Iterator[bytes]:
     """Replace padded spans with a sine tone phased from each region's first frame."""
     _check_fade(fade, curve)
-    if not math.isfinite(frequency) or not 0 < frequency < info.rate / 2:
+    if (
+        not math.isfinite(frequency)
+        or frequency <= 0
+        or not beep_renderable(info, frequency)
+    ):
         raise ValueError("beep frequency must be below Nyquist")
     if not math.isfinite(level) or not 0 < level <= 1:
         raise ValueError("invalid beep level")

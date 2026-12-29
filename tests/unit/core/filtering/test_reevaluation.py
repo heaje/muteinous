@@ -1,8 +1,16 @@
 from dataclasses import replace
 from typing import Any
 
-from muteinous.core.audio.pcm import PCMFormat
-from muteinous.core.filtering.audio_edits import AudioPlanStatus, plan_audio_edits
+import pytest
+
+from muteinous.core.audio.pcm import CensorSpan, PCMFormat
+from muteinous.core.filtering import effective, reevaluation, settings
+from muteinous.core.filtering.audio_edits import (
+    AudioInstruction,
+    AudioPlan,
+    AudioPlanStatus,
+    plan_audio_edits,
+)
 from muteinous.core.filtering.effective import resolve
 from muteinous.core.filtering.judgment import (
     JudgeIdentity,
@@ -32,6 +40,7 @@ from muteinous.core.filtering.reevaluation import (
 from muteinous.core.filtering.results import evaluate_filtering
 from muteinous.core.filtering.settings import (
     AudioSettings,
+    AudioStyle,
     GlobalSettings,
     TextStyle,
 )
@@ -413,6 +422,63 @@ def test_audio_settings_are_stale_only_while_audio_is_enabled() -> None:
     assert stale_reasons(disabled_basis, changed_disabled_basis) == ()
     assert stale_reasons(enabled_basis, disabled_basis) == (StaleReason.AUDIO_SETTINGS,)
     assert stale_reasons(disabled_basis, enabled_basis) == (StaleReason.AUDIO_SETTINGS,)
+
+
+@pytest.mark.parametrize("changed", ("frequency", "level"))
+def test_beep_tone_changes_invalidate_audio_and_edit_fingerprints(
+    monkeypatch: pytest.MonkeyPatch, changed: str
+) -> None:
+    monkeypatch.setattr(settings, "SELECTABLE_AUDIO_STYLES", frozenset(AudioStyle))
+    matcher = setup_matcher()
+    _, assessment = _scan()
+    beep = replace(matcher.config, audio=AudioSettings(style=AudioStyle.BEEP))
+    silence = matcher.config
+    instruction = AudioInstruction(
+        SegmentKey("content", "line"),
+        AudioStyle.BEEP,
+        0.0,
+        "cosine",
+        (CensorSpan(0.1, 0.2, 0.3, 0.4),),
+    )
+    plan = AudioPlan(instruction.segment_key, AudioPlanStatus.READY, instruction, ())
+    silence_instruction = replace(instruction, style=AudioStyle.SILENCE)
+    silence_plan = replace(plan, instruction=silence_instruction)
+    before = edit_basis(beep, assessment, SOURCE["line"], audio=(plan,))
+    silent_before = edit_basis(
+        silence, assessment, SOURCE["line"], audio=(silence_plan,)
+    )
+    if changed == "frequency":
+        monkeypatch.setattr(effective, "PROVISIONAL_BEEP_HZ", 1001.0)
+        monkeypatch.setattr(reevaluation, "PROVISIONAL_BEEP_HZ", 1001.0)
+    else:
+        monkeypatch.setattr(effective, "PROVISIONAL_BEEP_LEVEL", 0.26)
+        monkeypatch.setattr(reevaluation, "PROVISIONAL_BEEP_LEVEL", 0.26)
+    after = edit_basis(beep, assessment, SOURCE["line"], audio=(plan,))
+    silent_after = edit_basis(
+        silence, assessment, SOURCE["line"], audio=(silence_plan,)
+    )
+    assert before.audio_settings != after.audio_settings
+    assert before.edits != after.edits
+    assert stale_reasons(before, after) == (
+        StaleReason.AUDIO_SETTINGS,
+        StaleReason.EDITS_CHANGED,
+    )
+    assert silent_before == silent_after
+
+
+def test_unrenderable_beep_plan_has_unknown_edit_digest() -> None:
+    matcher = setup_matcher()
+    _, assessment = _scan()
+    plan = AudioPlan(
+        SegmentKey("content", "line"),
+        AudioPlanStatus.RATE_TOO_LOW_FOR_BEEP,
+        None,
+        (),
+    )
+    assert (
+        edit_basis(matcher.config, assessment, SOURCE["line"], audio=(plan,)).edits
+        is None
+    )
 
 
 def test_language_outcome_and_source_changes_are_stale() -> None:

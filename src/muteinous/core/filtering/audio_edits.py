@@ -9,6 +9,7 @@ from muteinous.core.audio.pcm import (
     CensorSpan,
     Curve,
     PCMFormat,
+    beep_renderable,
     beep_spans,
     censor_spans,
     reverse_spans,
@@ -27,15 +28,16 @@ from muteinous.core.filtering.language import (
     TargetDisposition,
 )
 from muteinous.core.filtering.matching import Occurrence, speech_word_indices
-from muteinous.core.filtering.settings import AudioStyle
+from muteinous.core.filtering.settings import (
+    PROVISIONAL_BEEP_HZ,
+    PROVISIONAL_BEEP_LEVEL,
+    AudioStyle,
+)
 from muteinous.models.segment import SegmentKey
 from muteinous.models.speech import SpeechAnalysisResult
 
 TAIL_EXTRA_SECONDS = 0.060
 NEXT_WORD_GUARD_SECONDS = 0.040
-# Unqualified placeholders; #246 decides qualified values.
-PROVISIONAL_BEEP_HZ = 1000.0
-PROVISIONAL_BEEP_LEVEL = 0.25
 
 
 class AudioPlanStatus(StrEnum):
@@ -44,6 +46,7 @@ class AudioPlanStatus(StrEnum):
     READY = "ready"
     BLOCKED = "blocked"
     SKIPPED_INCOMPLETE_ISOLATION = "skipped-incomplete-isolation"
+    RATE_TOO_LOW_FOR_BEEP = "rate-too-low-for-beep"
 
 
 class BlockReason(StrEnum):
@@ -226,6 +229,10 @@ def plan_audio_edits(
         return plan(AudioPlanStatus.SKIPPED_INCOMPLETE_ISOLATION)
     if not cuts:
         return plan(AudioPlanStatus.NO_EDIT)
+    if config.audio.style is AudioStyle.BEEP and not beep_renderable(
+        pcm, PROVISIONAL_BEEP_HZ
+    ):
+        return plan(AudioPlanStatus.RATE_TOO_LOW_FOR_BEEP)
     return AudioPlan(
         key,
         AudioPlanStatus.READY,

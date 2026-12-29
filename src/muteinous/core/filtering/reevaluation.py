@@ -32,6 +32,11 @@ from muteinous.core.filtering.overrides import (
     apply_overrides,
 )
 from muteinous.core.filtering.results import FilteringResult, evaluate_filtering
+from muteinous.core.filtering.settings import (
+    PROVISIONAL_BEEP_HZ,
+    PROVISIONAL_BEEP_LEVEL,
+    AudioStyle,
+)
 from muteinous.core.filtering.text_edits import TextEditPlan, TextPlanStatus
 from muteinous.models.source import SourceAssetId, SourceFingerprint
 
@@ -73,7 +78,8 @@ def edit_basis(
     incomplete.update(
         plan.segment_key.segment_id
         for plan in audio_plans
-        if plan.status == AudioPlanStatus.BLOCKED
+        if plan.status
+        in {AudioPlanStatus.BLOCKED, AudioPlanStatus.RATE_TOO_LOW_FOR_BEEP}
     )
     incomplete.update(
         plan.segment_key.segment_id
@@ -87,7 +93,7 @@ def edit_basis(
             continue
         instruction = plan.instruction
         record = records.setdefault(sid, {})
-        record["audio"] = {
+        audio_record: dict[str, object] = {
             "style": instruction.style.value,
             "fade": float(instruction.fade),
             "curve": instruction.curve,
@@ -101,6 +107,9 @@ def edit_basis(
                 for cut in instruction.cuts
             ],
         }
+        if instruction.style is AudioStyle.BEEP:
+            audio_record["tone"] = [PROVISIONAL_BEEP_HZ, PROVISIONAL_BEEP_LEVEL]
+        record["audio"] = audio_record
     for text_plan in text_plans:
         sid = text_plan.segment_key.segment_id
         if not text_plan.edits:

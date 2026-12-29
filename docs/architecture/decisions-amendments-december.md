@@ -608,3 +608,11 @@ This makes shipped `tit’s`, `chink's`/`chink’s` and `abo's`/`abo’s` inheri
 Match rules identity becomes `match-rules-3`, so stored filtering results are not reused. Listed-word matching and catalog data are unchanged, and no other inflection rule is added.
 
 **Qualification (D173/D177): NOT qualified.** Synthetic tests only. No real game dialogue or transcripts, false-positive rate, is/has frequency, listening or judge behavior is established.
+
+## Amendment 2026-12-29: a beep that cannot be rendered is reported, not substituted (#354)
+
+**Status: Decided by the maintainer on 2026-12-29 ([#354](https://github.com/heaje/muteinous/issues/354)).** When audio is sampled too low for the beep tone (2000 Hz or lower with today's tone), report that the clip cannot be censored with a beep. Do not fall back to silence or any other style. A preview must never report censored audio as available when the selected style cannot render it. This refines [D179](decisions-filtering.md#d179--censorship-styles-defaults-and-independent-modalities).
+
+**Implementation choices, not decided by the maintainer:** the audio plan reports `rate-too-low-for-beep`, only for a clip that would otherwise have been edited. It counts as an incomplete required edit like a blocked one: no edit-outcome digest is produced and the line is not suggested. The beep frequency and level are part of the audio-settings fingerprint and edit digest only for the beep style.
+
+**Unchanged:** the beep values, which styles are selectable and style qualification ([#246](https://github.com/heaje/muteinous/issues/246)). This is not qualification.

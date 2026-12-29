@@ -27,6 +27,11 @@ This is the [2026-12-28 D55 clarification](architecture/decisions-amendments-dec
 Different language-rules signatures request reassessment but are not themselves
 a stale reason.
 
+An otherwise-ready beep plan that cannot render at the segment sample rate
+makes required edits unknown (`edits` is `None`). The beep tone is included in
+the audio-settings fingerprint and edit digest only for the beep style; silence
+and reversed fingerprints, and configurations with audio disabled, do not include the tone.
+
 Inference-free recalculation reevaluates unconditional matches, reuses saved
 decisions where their full identity still matches, applies bound user choices,
 and returns unresolved contextual occurrences as pending. A word, preset, or
