@@ -25,7 +25,7 @@ GiB values are peak working set / peak private. Seconds are job wall time.
 
 | Corpus/configuration | Working set / private | Seconds | Compared output |
 | --- | ---: | ---: | --- |
-| Game A full, pre-split code, 120 s in flight | 4.27 / 6.73 | 1616 | 30 clips over 120 s not assessed |
+| Game A full, pre-split code (`cb7d36c`, before long clips were analyzed in pieces), 120 s in flight | 4.27 / 6.73 | 1616 | 30 clips over 120 s not assessed |
 | Game A full, current, 120 s | 3.24 / 4.61 | 1808 | — |
 | Game A full, current, aligner arena off | 3.14 / 4.33 | 1874 | identical (14,444 clips; 42,658 words; 80 catalog matches) |
 | Game A subset, current as today | 3.06 / 4.33 (repeat 3.05 / 4.33) | 779 (repeat 702) | baseline |
@@ -39,9 +39,9 @@ GiB values are peak working set / peak private. Seconds are job wall time.
 | Game B subset, arena off | 3.31 / 4.46 | 2035 | identical (407/407) |
 | Game B subset, 30 s pieces + arena off | 3.04 / 4.48 | 1170 | 19/407 assessments changed (18 no-speech→speech, 1 reverse); 84 transcripts; 660 words differ; matches 8→8 (1 lost, 1 gained) |
 | Game A subset, old code, 120 s in flight | 4.12 / 6.46 | — | context only |
-| Game A subset, old code, 474 s in flight | 5.58 / 7.52 | — | context only |
+| Game A subset, old code, 474 s in flight (the limit this 31.6 GiB PC would choose for itself) | 5.58 / 7.52 | — | context only |
 
-No one judged whether changed results were better or worse. Game A subset 30 s pieces used 843 CPU seconds versus 929 for its baseline; shared machine load makes timing comparisons unreliable.
+No one judged whether changed results were better or worse. Game A subset 30 s pieces used 843 CPU seconds versus 929 and 842 for the two baseline runs: CPU time was about the same while wall time fell (430 versus 779 and 702 seconds). Shared machine load makes timing comparisons unreliable.
 
 ## Isolated inference-stage measurements
 
@@ -66,7 +66,9 @@ Current code at simulated 8 GB sizing peaked at 3.2–3.7 GiB working set, not t
 
 **Inference:** loaded models account for about 1.1 GiB working set; most additional peak is inference memory arenas that grow to accommodate larger calls and remain allocated. Isolated tests support this explanation. Current calls are bounded by 60-second pieces. The aligner windows inputs longer than 20 seconds.
 
-The in-flight accounting is `min(duration, piece) + max(0, duration-piece)/30`; a clip over 60 seconds therefore counts at least 60 seconds. With a 120-second budget, two such clips already cannot be admitted together. This helps explain why one worker or 60 seconds in flight barely helped. **Inference:** 30-second pieces allowed more long clips to fit together and likely explain their faster subset runs; that is not isolated-stage evidence.
+**Inference about the issue's hypothesis:** before clips were split into pieces, one clip near 120 seconds was a plausible peak driver: an isolated 120-second recognizer call grew memory by 2.50 GiB working set / 4.19 GiB private, versus 1.25 / 2.10 GiB for 60 seconds. Current code analyzes long clips in pieces of at most 60 seconds.
+
+For clips within `max_speech_clip_seconds` (30 minutes by default; longer clips are not analyzed and count as zero), in-flight accounting is `min(duration, piece) + max(0, duration-piece)/30`. A clip over 60 seconds and within that limit therefore counts at least 60 seconds; with a 120-second budget, two such clips already cannot be admitted together. Both corpora's longest clips (268 and 330 seconds) are within the default limit. This helps explain why one worker or 60 seconds in flight barely helped. **Inference:** 30-second pieces allowed more long clips to fit together and likely explain their faster subset runs; that is not isolated-stage evidence.
 
 `LIMITS_IDENTITY` includes `piece_seconds`, and the analysis signature includes that limits identity. Changing piece length changes the analysis signature, so existing speech results with the previous signature would not be reused.
 
