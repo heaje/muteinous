@@ -20,6 +20,8 @@ when the job reaches it is not decoded, so the run can then need less than the
 reported minimum. Proving each container current up front would mean reading it
 in full.
 
+See the [8 GB speech-memory measurement and recommendation](speech-memory-8gb.md) for process-level evidence; it does not change behaviour or sizing.
+
 ## Engines and gate
 
 The recognizer is Parakeet TDT 0.6B v2 int8 through `sherpa-onnx`, configured for CPU execution and English. It is followed by a separate wav2vec2-base-960h ONNX word aligner through CPU ONNX Runtime. Recognition does not select or replace the aligner. There is no GPU recognizer or device selection ([decision](architecture/decisions-amendments-december.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu), [evidence](gpu-speech-evaluation.md)).
