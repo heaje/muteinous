@@ -220,19 +220,21 @@ def parse_soundwave(
         raise UnsupportedFormat("cooked SoundWave codec is not BINKA")
     marker = struct.pack("<II", binka_index, 0)
     candidates: list[CookedAudio] = []
-    for at in range(4, len(body) - 7):
+    at = body.find(marker, 4)
+    while at != -1:
         _check(cancelled)
-        if body[at : at + 8] != marker:
-            continue
         chunks = _i32(body, at - 4)
-        if chunks <= 0 or chunks > 1_000_000:
-            continue
-        try:
-            parsed_records = _parse_records(body, at + 8, chunks, package, cancelled)
-        except MalformedFormat, struct.error, UnsupportedFormat:
-            continue
-        if parsed_records[0] == len(body):
-            candidates.append(parsed_records[1])
+        if 0 < chunks <= 1_000_000:
+            try:
+                parsed_records = _parse_records(
+                    body, at + 8, chunks, package, cancelled
+                )
+            except MalformedFormat, struct.error, UnsupportedFormat:
+                pass
+            else:
+                if parsed_records[0] == len(body):
+                    candidates.append(parsed_records[1])
+        at = body.find(marker, at + 1)
     if len(candidates) != 1:
         raise MalformedFormat(
             "cooked audio record is corrupt or uses an unsupported layout"

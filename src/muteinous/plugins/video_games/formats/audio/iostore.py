@@ -171,8 +171,10 @@ def _copy_verified(
     write: Callable[[bytes], object],
     *,
     cancelled: Callable[[], bool] | None,
+    check_temporary_space: bool = True,
 ) -> None:
-    require_temporary_space(sound.size)
+    if check_temporary_space:
+        require_temporary_space(sound.size)
     sha = hashlib.sha1()
     blake = blake3()
     total = 0
@@ -340,6 +342,7 @@ def iostore_format(
                                 package_sound,
                                 package_data.extend,
                                 cancelled=cancelled,
+                                check_temporary_space=False,
                             )
                         except (MalformedFormat, UnsupportedFormat, OSError) as error:
                             report(entry.path, error, problems, summary)

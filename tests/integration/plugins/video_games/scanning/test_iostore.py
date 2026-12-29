@@ -13,6 +13,7 @@ import pytest
 from muteinous.core.scan import ScanResult
 from muteinous.core.speech.analysis import SpeechAssessmentKind
 from muteinous.core.speech.results import SpeechScanResult
+from muteinous.core.temporary_space import TemporarySpaceShortfall
 from muteinous.infrastructure.inference.pipeline import SpeechPlan
 from muteinous.infrastructure.persistence.performance_settings import (
     PerformanceSettings,
@@ -217,6 +218,37 @@ def test_iostore_cooked_listing_does_not_decode(
     monkeypatch.setattr(
         "muteinous.plugins.video_games.formats.audio.iostore.BinkaReader",
         forbidden_decode,
+    )
+    listing = iostore.sounds(
+        io.BytesIO(toc),
+        len(toc),
+        volumes=lambda index: nullcontext(
+            (io.BytesIO(volumes[index]), len(volumes[index]))
+        ),
+    )
+    assert [sound.key for sound in listing.sounds] == ["Sound/voice.uasset"]
+    assert not listing.problems
+
+
+def test_iostore_cooked_listing_skips_temporary_space_preflight(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    package, bulk = build_cooked_soundwave()
+    toc, volumes = build_iostore(
+        (
+            IoStoreFixtureEntry("Sound/voice.uasset", package),
+            IoStoreFixtureEntry("Sound/voice.ubulk", bulk),
+        )
+    )
+    iostore = next(fmt for fmt in audio_formats() if fmt.id == "iostore")
+    assert iostore.sounds is not None
+
+    def no_temporary_space(_size: int) -> None:
+        raise TemporarySpaceShortfall("synthetic no-space condition")
+
+    monkeypatch.setattr(
+        "muteinous.plugins.video_games.formats.audio.iostore.require_temporary_space",
+        no_temporary_space,
     )
     listing = iostore.sounds(
         io.BytesIO(toc),
