@@ -234,6 +234,41 @@ sounds, and other games, engine versions, or package layouts were not verified.
 The statement above that "This change reads none of those legacy packages" is
 about the earlier IoStore change, not this slice.
 
+**Unread cooked pak sounds are reported (#393).**
+
+Unread cooked SoundWave packages are reported as unsupported scan failures only
+when interpreted package tables show an export of the engine's SoundWave class.
+This is an agent-session implementation choice: quiet skipped notes are approved
+only for the two #352 cases. No new sounds are read; no schema, scan job, or
+decision changed. See the [pak reader](../../src/muteinous/plugins/video_games/formats/audio/pak.py),
+[package table probe](../../src/muteinous/plugins/video_games/formats/containers/legacy_package.py),
+[synthetic builder](../../tests/support/legacy_package.py),
+[unit tests](../../tests/unit/plugins/video_games/formats/test_pak_cooked.py),
+[scan integration test](../../tests/integration/plugins/video_games/scanning/test_pak.py),
+and [reading guide](../unreal-pak-reading.md#cooked-soundwave-audio-254).
+
+Tests are synthetic only. Tested header forms are `-7` with another export
+record size, `-8`, and `-9`; there is no `-6` test. Tests also cover missing
+`.uexp`, over 1 MiB, and reference-only counterparts.
+
+A read-only survey on one Windows PC used random bounded samples and recorded
+counts only, without names. Only two installed games had readable `.uasset`
+entries in pak files; the others with Unreal paks used IoStore or had encrypted
+indexes. In one game 5 of 2,107 sampled packages named SoundWave: 2 held one in
+the supported layout and 3 only referenced it. In the other, none of 10,352
+sampled packages named it. The new table check agreed with the existing parser
+on all 3,408 sampled packages (1,858 and 1,550) and located the tables in every
+one. Listing one game's single pak (12,580 `.uasset`) gave 2 cooked sounds, 764
+other sounds and no problem; four paks of the other (1,075 `.uasset`) gave no
+sound and no problem.
+
+Not verified: no real package in another layout, without `.uexp`, or over 1 MiB
+was found, so the new reports have not been seen on real data. The `-6`, `-8`,
+and `-9` headers are from public format references (CUE4Parse's
+`FPackageFileSummary`; no code copied) and synthetic fixtures only. Added
+listing time for archives with many unsplit or oversized packages was not
+measured; other games and engine versions; macOS; and Linux beyond CI.
+
 ## Unreal quiet skips and listing cost (#352)
 
 Issue #352 adds quiet scan notes for the two expected Unreal cases in the

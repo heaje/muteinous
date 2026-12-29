@@ -70,43 +70,50 @@ def build_package(
     audio_sizes: tuple[int, ...] | None = None,
     inline_offset_delta: int = 0,
     inline_disk_delta: int = 0,
+    legacy_version: int = -7,
+    export_stride: int = 104,
+    import_stride: int = 28,
+    soft_object_paths: bool = False,
+    holds_soundwave: bool = True,
 ) -> LegacyFixture:
     names = ["/Script/CoreUObject", "Class", "SoundWave", codec_name or codec]
     name_data = b"".join(
         struct.pack("<i", len(raw) + 1) + raw + b"\0" + bytes(4)
         for raw in (name.encode() for name in names)
     )
-    name_offset = 76
+    name_offset = 96
     import_offset = name_offset + len(name_data)
-    export_offset = import_offset + 28
-    depends_offset = export_offset + 104 * soundwave_exports
+    export_offset = import_offset + import_stride
+    depends_offset = export_offset + export_stride * soundwave_exports
     header_size = depends_offset
-    summary = (
-        struct.pack("<Iiiii", TAG, -7, 0, 517, 0)
-        + struct.pack("<i", 0)
-        + struct.pack("<i", header_size)
-        + struct.pack("<i", 0)
+    summary = struct.pack("<Iiii", TAG, legacy_version, 0, 517)
+    if legacy_version <= -8:
+        summary += struct.pack("<i", 1)
+    summary += struct.pack("<i", 0)
+    if legacy_version <= -9:
+        summary += bytes(20) + struct.pack("<i", header_size)
+    summary += struct.pack("<i", 0)
+    if legacy_version > -9:
+        summary += struct.pack("<i", header_size)
+    summary += (
+        struct.pack("<i", 0)
         + struct.pack("<I", 0x80000000)
-        + struct.pack(
-            "<9i",
-            len(names),
-            name_offset,
-            0,
-            0,
-            soundwave_exports,
-            export_offset,
-            1,
-            import_offset,
-            depends_offset,
-        )
+        + struct.pack("<ii", len(names), name_offset)
+    )
+    if soft_object_paths:
+        summary += struct.pack("<ii", 0, 0)
+    summary += struct.pack(
+        "<7i", 0, 0, soundwave_exports, export_offset, 1, import_offset, depends_offset
     )
     if len(summary) > name_offset:
         raise ValueError("legacy fixture summary is too large")
     summary += bytes(name_offset - len(summary))
-    import_record = struct.pack("<7i", 0, 0, 1, 0, 0, 2, 0)
-    export_record = bytearray(104 * soundwave_exports)
+    import_record = struct.pack("<7i", 0, 0, 1, 0, 0, 2, 0) + bytes(import_stride - 28)
+    export_record = bytearray(export_stride * soundwave_exports)
     for index in range(soundwave_exports):
-        struct.pack_into("<i", export_record, index * 104, -1)
+        struct.pack_into(
+            "<i", export_record, index * export_stride, -1 if holds_soundwave else 0
+        )
     rel = 0
     body: bytes
     if codec == "OGG":
@@ -174,7 +181,11 @@ def build_package(
             body = bytes(records)
     for index in range(soundwave_exports):
         struct.pack_into(
-            "<qq", export_record, index * 104 + 28, len(body), header_size + rel
+            "<qq",
+            export_record,
+            index * export_stride + 28,
+            len(body),
+            header_size + rel,
         )
     uasset = summary + name_data + import_record + export_record
     assert len(uasset) == header_size

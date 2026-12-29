@@ -52,16 +52,25 @@ the first chunk is inline and later chunks are in `.ubulk`; only mono or stereo
 at 48 kHz is supported. One SoundWave is listed per package, with identity
 `pak:<archive>::<path>.uasset`; other pak identities are unchanged.
 
-The cooked probe reads the `.uasset` while listing. It validates audio records
-and reads `.uexp`/`.ubulk` audio data when the sound is opened. Packages in
-other layouts, over 1 MiB, without a `.uexp` sibling, or without a SoundWave
-export are neither listed nor reported. More than one SoundWave export, a name
-map containing neither `OGG` nor `OPUS`, and size-limit failures are reported
-on the `.uasset`. `.uexp` is limited to 128 MiB; `.uexp` plus `.ubulk` count
-toward the sound and archive audio limits. Damaged, truncated, or encrypted
-`.uexp` or `.ubulk` data fails when the sound is opened.
-A damaged supported-layout package that names SoundWave is reported on its
-`.uasset`.
+For the supported layout, the `.uasset` is probed while listing, then
+`.uexp`/`.ubulk` audio data is validated when the sound is opened. More than one
+SoundWave export, a name map containing neither `OGG` nor `OPUS`, and
+size-limit failures are reported on the `.uasset`. `.uexp` is limited to
+128 MiB; `.uexp` plus `.ubulk` count toward the sound and archive audio limits.
+Damaged, truncated, or encrypted `.uexp` or `.ubulk` data fails when the sound
+is opened. A damaged supported-layout package that names SoundWave is reported
+on its `.uasset`.
+
+An unread package (#393) is reported as an unsupported scan failure only when its
+tables show an export of the engine's SoundWave class: for another layout, a
+missing `.uexp`, or a `.uasset` over 1 MiB (only its first 1 MiB is inspected).
+A mere mention or reference is not reported. The table check understands
+package header forms `-6` through `-9`, but does not list new sounds. Packages
+with uninterpretable tables or tables beyond the first 1 MiB, `.umap` entries,
+and subclasses of SoundWave are not reported. A saved scan reusing an unchanged
+archive does not list it again, so no new report appears until a fresh scan.
+These report choices are implementation choices by the agent session, not
+maintainer decisions.
 
 UE4 Opus uses FFmpeg's `libopus` decoder through PyAV. The reader drops the
 first eighth of the first packet's decoded frames, following vgmstream r2168.

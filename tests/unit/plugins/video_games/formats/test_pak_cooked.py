@@ -158,3 +158,102 @@ def test_damaged_supported_package_is_reported_and_good_sound_lists() -> None:
         for problem in listing.problems
     )
     assert any(sound.key == "good/sound.uasset" for sound in listing.sounds)
+
+
+@pytest.mark.parametrize("case", ("missing-uexp", "oversized"))
+def test_unread_cooked_sound_is_reported_without_hiding_good_sound(case: str) -> None:
+    cooked = build_package("OGG", encoded_ogg("vorbis", 4800))
+    good = build_package("OGG", encoded_ogg("vorbis", 4800))
+    uasset = cooked.uasset
+    include_uexp = True
+    if case == "missing-uexp":
+        include_uexp = False
+    elif case == "oversized":
+        uasset += bytes(1024 * 1024 + 1 - len(uasset))
+    entries = [PakFixtureEntry("bad/sound.uasset", uasset)]
+    if include_uexp:
+        entries.append(PakFixtureEntry("bad/sound.uexp", cooked.uexp))
+    entries.extend(
+        (
+            PakFixtureEntry("good/sound.uasset", good.uasset),
+            PakFixtureEntry("good/sound.uexp", good.uexp),
+        )
+    )
+    archive = build_pak(tuple(entries), version=5)
+    fmt = pak_format((OGG_FORMAT,))
+    assert fmt.sounds is not None
+    listing = fmt.sounds(io.BytesIO(archive), len(archive))
+
+    assert any(
+        problem.key == "bad/sound.uasset"
+        and isinstance(problem.error, UnsupportedFormat)
+        for problem in listing.problems
+    )
+    assert "good/sound.uasset" in {sound.key for sound in listing.sounds}
+
+
+@pytest.mark.parametrize(
+    ("variant", "legacy_version", "export_stride", "import_stride", "soft_paths"),
+    (
+        ("ue4-stride", -7, 100, 28, False),
+        ("ue5", -8, 104, 32, True),
+        ("ue5.6", -9, 104, 28, False),
+    ),
+)
+@pytest.mark.parametrize("holds_soundwave", (True, False))
+def test_unread_layout_reports_only_actual_soundwave_exports(
+    variant: str,
+    legacy_version: int,
+    export_stride: int,
+    import_stride: int,
+    soft_paths: bool,
+    holds_soundwave: bool,
+) -> None:
+    package = build_package(
+        "OGG",
+        encoded_ogg("vorbis", 4800),
+        holds_soundwave=holds_soundwave,
+        legacy_version=legacy_version,
+        export_stride=export_stride,
+        import_stride=import_stride,
+        soft_object_paths=soft_paths,
+    )
+    archive = build_pak(
+        (
+            PakFixtureEntry(f"{variant}/sound.uasset", package.uasset),
+            PakFixtureEntry(f"{variant}/sound.uexp", package.uexp),
+        ),
+        version=5,
+    )
+    fmt = pak_format((OGG_FORMAT,))
+    assert fmt.sounds is not None
+    listing = fmt.sounds(io.BytesIO(archive), len(archive))
+    if holds_soundwave:
+        assert any(
+            problem.key == f"{variant}/sound.uasset"
+            and isinstance(problem.error, UnsupportedFormat)
+            for problem in listing.problems
+        )
+    else:
+        assert not listing.problems
+    assert not listing.sounds
+
+
+def test_uninterpretable_soundwave_header_is_ignored_beside_good_sound() -> None:
+    malformed = build_package("OGG", encoded_ogg("vorbis", 4800))
+    truncated = malformed.uasset[:8] + b"SoundWave\0"
+    good = build_package("OGG", encoded_ogg("vorbis", 4800))
+    archive = build_pak(
+        (
+            PakFixtureEntry("bad/sound.uasset", truncated),
+            PakFixtureEntry("bad/sound.uexp", malformed.uexp),
+            PakFixtureEntry("good/sound.uasset", good.uasset),
+            PakFixtureEntry("good/sound.uexp", good.uexp),
+        ),
+        version=5,
+    )
+    fmt = pak_format((OGG_FORMAT,))
+    assert fmt.sounds is not None
+    listing = fmt.sounds(io.BytesIO(archive), len(archive))
+    assert not any(problem.key == "bad/sound.uasset" for problem in listing.problems)
+    assert "good/sound.uasset" in {sound.key for sound in listing.sounds}

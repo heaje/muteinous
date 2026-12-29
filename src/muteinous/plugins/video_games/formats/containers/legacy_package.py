@@ -160,6 +160,202 @@ def validate_audio_records(
     return candidates[0]
 
 
+def _name_map(
+    data: bytes,
+    name_offset: int,
+    name_count: int,
+    table_end: int,
+    *,
+    cancelled: Callable[[], bool] | None = None,
+) -> tuple[str, ...]:
+    names: list[str] = []
+    pos = name_offset
+    try:
+        for _ in range(name_count):
+            if cancelled is not None and cancelled():
+                raise ReadCancelled("Legacy package parsing cancelled")
+            if pos + 4 > table_end:
+                raise MalformedFormat("legacy name map exceeds bounds")
+            length = struct.unpack_from("<i", data, pos)[0]
+            if length == -(1 << 31) or abs(length) > 1024:
+                raise MalformedFormat("invalid legacy name length")
+            width = 2 if length < 0 else 1
+            size = abs(length) * width
+            if pos + 4 + size + 4 > table_end:
+                raise MalformedFormat("legacy name map exceeds bounds")
+            raw = data[pos + 4 : pos + 4 + size]
+            if size and not raw.endswith(b"\0" * width):
+                raise MalformedFormat("invalid legacy name terminator")
+            try:
+                value = (
+                    raw[:-width].decode("utf-16-le" if width == 2 else "utf-8")
+                    if size
+                    else ""
+                )
+            except UnicodeError:
+                raise MalformedFormat("invalid legacy name")
+            if len(value) > 1024:
+                raise MalformedFormat("legacy name exceeds size limit")
+            names.append(value)
+            pos += 8 + size
+    except struct.error:
+        raise MalformedFormat("invalid legacy name map")
+    return tuple(names)
+
+
+def exports_soundwave(
+    data: bytes, *, cancelled: Callable[[], bool] | None = None
+) -> bool:
+    """Identify a SoundWave class export from bounded package tables."""
+    try:
+        if len(data) < 16 or struct.unpack_from("<I", data)[0] != TAG:
+            return False
+        legacy = struct.unpack_from("<i", data, 4)[0]
+        if legacy not in (-6, -7, -8, -9):
+            return False
+        at = 8
+
+        def take() -> int:
+            nonlocal at
+            value = cast(int, struct.unpack_from("<i", data, at)[0])
+            at += 4
+            return value
+
+        take()  # LegacyUE3Version
+        take()  # FileVersionUE4
+        if legacy <= -8:
+            take()
+        take()  # FileVersionLicensee
+        if legacy <= -9:
+            at += 20
+            take()  # TotalHeaderSize
+        custom = take()
+        if custom < 0 or custom > MAX_RECORDS:
+            return False
+        at += custom * 20
+        if legacy > -9:
+            take()  # TotalHeaderSize
+        folder_length = take()
+        if folder_length == -(1 << 31) or abs(folder_length) > 1024:
+            return False
+        at += abs(folder_length) * (2 if folder_length < 0 else 1)
+        flags = struct.unpack_from("<I", data, at)[0]
+        at += 4
+        if not flags & 0x80000000:
+            return False
+        name_count, name_offset = take(), take()
+        if name_count < 0 or name_count > MAX_RECORDS:
+            return False
+
+        def candidate() -> tuple[int, int, int, int, int, int] | None:
+            for soft_fields in (0, 2):
+                base = at + soft_fields * 4
+                for tail_fields in (0, 1, 4, 5):
+                    try:
+                        fields = struct.unpack_from("<6i", data, base)
+                        (
+                            _,
+                            _,
+                            export_count,
+                            export_offset,
+                            import_count,
+                            import_offset,
+                        ) = fields
+                        depends = struct.unpack_from(
+                            "<i", data, base + 24 + tail_fields * 4
+                        )[0]
+                    except struct.error:
+                        continue
+                    if (
+                        import_count <= 0
+                        or export_count <= 0
+                        or max(import_count, export_count) > MAX_RECORDS
+                    ):
+                        continue
+                    if not (
+                        0
+                        <= name_offset
+                        <= import_offset
+                        <= export_offset
+                        <= depends
+                        <= len(data)
+                    ):
+                        continue
+                    import_size = export_offset - import_offset
+                    export_size = depends - export_offset
+                    if import_size % import_count or export_size % export_count:
+                        continue
+                    import_stride = import_size // import_count
+                    export_stride = export_size // export_count
+                    if (
+                        import_stride not in (28, 32, 36, 40)
+                        or not 64 <= export_stride <= 160
+                        or export_stride % 4
+                    ):
+                        continue
+                    return (
+                        import_count,
+                        import_offset,
+                        import_stride,
+                        export_count,
+                        export_offset,
+                        export_stride,
+                    )
+            return None
+
+        layout = candidate()
+        if layout is None:
+            return False
+        (
+            import_count,
+            import_offset,
+            import_stride,
+            export_count,
+            export_offset,
+            export_stride,
+        ) = layout
+        try:
+            names = _name_map(
+                data, name_offset, name_count, import_offset, cancelled=cancelled
+            )
+        except MalformedFormat:
+            return False
+        imports = []
+        for index in range(import_count):
+            if cancelled is not None and cancelled():
+                raise ReadCancelled("Legacy package parsing cancelled")
+            base_import = import_offset + index * import_stride
+            package_index, _, class_index, _, _, object_index, _ = struct.unpack_from(
+                "<7i", data, base_import
+            )
+            imports.append(
+                (
+                    names[package_index],
+                    names[class_index],
+                    names[object_index],
+                )
+                if min(package_index, class_index, object_index) >= 0
+                and max(package_index, class_index, object_index) < len(names)
+                else ("", "", "")
+            )
+        for index in range(export_count):
+            if cancelled is not None and cancelled():
+                raise ReadCancelled("Legacy package parsing cancelled")
+            class_index = struct.unpack_from(
+                "<i", data, export_offset + index * export_stride
+            )[0]
+            if (
+                class_index < 0
+                and -class_index - 1 < len(imports)
+                and imports[-class_index - 1]
+                == ("/Script/CoreUObject", "Class", "SoundWave")
+            ):
+                return True
+        return False
+    except MalformedFormat, struct.error, IndexError:
+        return False
+
+
 def parse_package(
     data: bytes, *, cancelled: Callable[[], bool] | None = None
 ) -> LegacyPackage | None:
@@ -229,35 +425,9 @@ def parse_package(
             or not (0 <= name_offset <= import_offset)
         ):
             return None
-        names: list[str] = []
-        pos = name_offset
-        for _ in range(name_count):
-            if cancelled and cancelled():
-                raise ReadCancelled("Legacy package parsing cancelled")
-            start = pos
-            at = start
-            length = i32()
-            if length == -(1 << 31) or abs(length) > 1024:
-                raise MalformedFormat("invalid legacy name length")
-            width = 2 if length < 0 else 1
-            raw_size = abs(length) * width
-            if pos + 4 + raw_size + 4 > import_offset:
-                raise MalformedFormat("legacy name map exceeds bounds")
-            raw = data[pos + 4 : pos + 4 + raw_size]
-            if raw_size and not raw.endswith(b"\0" * width):
-                raise MalformedFormat("invalid legacy name terminator")
-            try:
-                name = (
-                    raw[:-width].decode("utf-16-le" if width == 2 else "utf-8")
-                    if raw_size
-                    else ""
-                )
-            except UnicodeError as error:
-                raise MalformedFormat("invalid legacy name") from error
-            if len(name) > 1024:
-                raise MalformedFormat("legacy name exceeds size limit")
-            names.append(name)
-            pos = start + 4 + raw_size + 4
+        names = _name_map(
+            data, name_offset, name_count, import_offset, cancelled=cancelled
+        )
         imports: list[tuple[str, str, str]] = []
         for index in range(import_count):
             base = import_offset + index * 28
