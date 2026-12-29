@@ -1,10 +1,18 @@
+import math
 import struct
+from dataclasses import replace
 from typing import Any
 
 import pytest
 
 from muteinous.core.audio.pcm import PCMFormat, censor_spans
-from muteinous.core.filtering.audio_edits import AudioPlanStatus, plan_audio_edits
+from muteinous.core.filtering.audio_edits import (
+    PROVISIONAL_BEEP_HZ,
+    PROVISIONAL_BEEP_LEVEL,
+    AudioPlanStatus,
+    plan_audio_edits,
+    render_audio_instruction,
+)
 from muteinous.core.filtering.effective import EffectiveConfiguration, resolve
 from muteinous.core.filtering.judgment import (
     ClassifiedOccurrence,
@@ -17,7 +25,7 @@ from muteinous.core.filtering.language import (
     assess_language,
 )
 from muteinous.core.filtering.matching import Matcher
-from muteinous.core.filtering.settings import AudioSettings, GlobalSettings
+from muteinous.core.filtering.settings import AudioSettings, AudioStyle, GlobalSettings
 from muteinous.core.scan import AudioMetadata, ScanResult
 from muteinous.models.segment import Segment, SegmentKey
 from muteinous.models.speech import SpeechAnalysisResult, WordTiming
@@ -78,6 +86,62 @@ def _segment_fixture(
         portions={"cut": portions} if portions is not None else None,
     ).outcome("cut")
     return result, classified, config, pcm, language
+
+
+def test_instruction_renderer_honors_each_style() -> None:
+    result, classified, config, pcm, language = _segment_fixture()
+    plan = plan_audio_edits(
+        result, classified, config=config, pcm=pcm, language=language
+    )
+    assert plan.instruction is not None
+    pcm = PCMFormat(5000, 1, "s16", 5000)
+    values = [1000 + frame for frame in range(pcm.frames)]
+    original = b"".join(struct.pack("<h", value) for value in values)
+    rendered = {
+        style: b"".join(
+            render_audio_instruction(
+                pcm,
+                [original[:5000], original[5000:]],
+                replace(plan.instruction, style=style),
+            )
+        )
+        for style in AudioStyle
+    }
+    cut = plan.instruction.cuts[0]
+    start = math.floor(cut.start * pcm.rate)
+    end = math.ceil(cut.end * pcm.rate)
+    down = min(
+        math.floor(plan.instruction.fade * pcm.rate),
+        math.floor(cut.word_start * pcm.rate) - start,
+    )
+    up = min(
+        math.floor(plan.instruction.fade * pcm.rate),
+        end - math.ceil(cut.word_end * pcm.rate),
+    )
+    core_start, core_end = start + down, end - up
+    silence_frames = [
+        struct.unpack("<h", rendered[AudioStyle.SILENCE][i * 2 : i * 2 + 2])[0]
+        for i in range(core_start, core_end)
+    ]
+    assert silence_frames == [0] * len(silence_frames)
+    reverse_frames = [
+        struct.unpack("<h", rendered[AudioStyle.REVERSED][i * 2 : i * 2 + 2])[0]
+        for i in range(core_start, core_end)
+    ]
+    assert (
+        reverse_frames
+        == list(reversed(values[start:end]))[down : len(values[start:end]) - up]
+    )
+    probe = core_start + 17
+    beep = struct.unpack("<h", rendered[AudioStyle.BEEP][probe * 2 : probe * 2 + 2])[0]
+    expected_beep = round(
+        PROVISIONAL_BEEP_LEVEL
+        * math.sin(2 * math.pi * PROVISIONAL_BEEP_HZ * (probe - start) / pcm.rate)
+        * 32767
+    )
+    assert beep == expected_beep
+    assert beep != values[probe]
+    assert beep != values[start + end - 1 - probe]
 
 
 def test_ready_instruction_edits_only_padded_cuts_with_outward_rounding() -> None:

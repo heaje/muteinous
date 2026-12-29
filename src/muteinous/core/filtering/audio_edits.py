@@ -1,10 +1,18 @@
 """Plan safe, segment-local audio censorship edits."""
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from enum import StrEnum
+from typing import assert_never, cast
 
-from muteinous.core.audio.pcm import CensorSpan, PCMFormat
+from muteinous.core.audio.pcm import (
+    CensorSpan,
+    Curve,
+    PCMFormat,
+    beep_spans,
+    censor_spans,
+    reverse_spans,
+)
 from muteinous.core.filtering.effective import EffectiveConfiguration
 from muteinous.core.filtering.judgment import (
     ClassifiedOccurrence,
@@ -25,6 +33,9 @@ from muteinous.models.speech import SpeechAnalysisResult
 
 TAIL_EXTRA_SECONDS = 0.060
 NEXT_WORD_GUARD_SECONDS = 0.040
+# Unqualified placeholders; #246 decides qualified values.
+PROVISIONAL_BEEP_HZ = 1000.0
+PROVISIONAL_BEEP_LEVEL = 0.25
 
 
 class AudioPlanStatus(StrEnum):
@@ -221,3 +232,37 @@ def plan_audio_edits(
         AudioInstruction(key, config.audio.style, fade, config.audio.curve, cuts),
         (),
     )
+
+
+def render_audio_instruction(
+    info: PCMFormat, blocks: Iterable[bytes], instruction: AudioInstruction
+) -> Iterator[bytes]:
+    match instruction.style:
+        case AudioStyle.SILENCE:
+            return censor_spans(
+                info,
+                blocks,
+                instruction.cuts,
+                fade=instruction.fade,
+                curve=cast(Curve, instruction.curve),
+            )
+        case AudioStyle.BEEP:
+            return beep_spans(
+                info,
+                blocks,
+                instruction.cuts,
+                frequency=PROVISIONAL_BEEP_HZ,
+                level=PROVISIONAL_BEEP_LEVEL,
+                fade=instruction.fade,
+                curve=cast(Curve, instruction.curve),
+            )
+        case AudioStyle.REVERSED:
+            return reverse_spans(
+                info,
+                blocks,
+                instruction.cuts,
+                fade=instruction.fade,
+                curve=cast(Curve, instruction.curve),
+            )
+        case _ as unreachable:
+            assert_never(unreachable)

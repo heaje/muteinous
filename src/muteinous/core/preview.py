@@ -11,13 +11,14 @@ from collections import defaultdict
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass
-from typing import Protocol, cast
+from typing import Protocol
 
-from muteinous.core.audio.pcm import Curve, PCMFormat, censor_spans, checked_blocks
+from muteinous.core.audio.pcm import PCMFormat, checked_blocks
 from muteinous.core.filtering.audio_edits import (
     AudioPlan,
     AudioPlanStatus,
     plan_audio_edits,
+    render_audio_instruction,
 )
 from muteinous.core.filtering.effective import EffectiveConfiguration
 from muteinous.core.filtering.judgment import (
@@ -379,13 +380,7 @@ class PreviewService:
                 instruction = preview.audio.instruction
                 yield PreviewAudio(
                     preview.pcm,
-                    censor_spans(
-                        preview.pcm,
-                        blocks,
-                        instruction.cuts,
-                        fade=instruction.fade,
-                        curve=cast(Curve, instruction.curve),
-                    ),
+                    render_audio_instruction(preview.pcm, blocks, instruction),
                 )
             else:
                 yield PreviewAudio(preview.pcm, checked_blocks(preview.pcm, blocks))

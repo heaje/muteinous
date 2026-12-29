@@ -10,12 +10,208 @@ from muteinous.core.audio.pcm import (
     Curve,
     PCMFormat,
     Representation,
+    beep_spans,
     censor_blocks,
     censor_spans,
+    reverse_spans,
 )
 from muteinous.core.audio.wav import WaveStorage
 
 pytestmark = pytest.mark.portable
+
+
+@pytest.mark.parametrize("representation", ["u8", "s16", "s24", "s32", "f32", "f64"])
+@pytest.mark.parametrize("style", ["beep", "reverse"])
+def test_beep_and_reverse_core_representations(
+    representation: Representation, style: str
+) -> None:
+    info = PCMFormat(8, 2, representation, 8)
+    width = info.width
+    raw = b"".join(
+        (
+            bytes([128 + frame, 128 - frame])
+            if representation == "u8"
+            else struct.pack("<f" if representation == "f32" else "<d", frame / 16)
+            + struct.pack("<f" if representation == "f32" else "<d", -frame / 16)
+            if representation in ("f32", "f64")
+            else b"".join(
+                value.to_bytes(width, "little", signed=True)
+                for value in (frame, -frame)
+            )
+        )
+        for frame in range(8)
+    )
+    span = CensorSpan(0.25, 0.25, 0.75, 0.75)
+    blocks = [raw[: info.frame_bytes * 3], raw[info.frame_bytes * 3 :]]
+    if style == "beep":
+        actual = b"".join(beep_spans(info, blocks, [span], frequency=1.0, level=0.5))
+    else:
+        actual = b"".join(reverse_spans(info, blocks, [span]))
+    frames = [
+        actual[i : i + info.frame_bytes]
+        for i in range(0, len(actual), info.frame_bytes)
+    ]
+    assert frames[:2] == [
+        raw[: info.frame_bytes],
+        raw[info.frame_bytes : 2 * info.frame_bytes],
+    ]
+    assert frames[6:] == [
+        raw[6 * info.frame_bytes : 7 * info.frame_bytes],
+        raw[7 * info.frame_bytes :],
+    ]
+    if style == "reverse":
+        assert frames[2:6] == [
+            raw[i * info.frame_bytes : (i + 1) * info.frame_bytes] for i in (5, 4, 3, 2)
+        ]
+    else:
+        for frame in range(2, 6):
+            sample = frames[frame][:width]
+            if representation.startswith("f"):
+                value = struct.unpack(
+                    "<f" if representation == "f32" else "<d", sample
+                )[0]
+                assert value == pytest.approx(
+                    0.5 * math.sin(2 * math.pi * (frame - 2) / 8)
+                )
+            else:
+                scale = {"u8": 127, "s16": 32767, "s24": 8388607, "s32": 2147483647}[
+                    representation
+                ]
+                got = int.from_bytes(
+                    sample, "little", signed=representation != "u8"
+                ) - (128 if representation == "u8" else 0)
+                assert got == round(
+                    0.5 * math.sin(2 * math.pi * (frame - 2) / 8) * scale
+                )
+
+
+def test_reverse_preserves_nan_payload_inside_core_and_block_shapes() -> None:
+    info = PCMFormat(8, 1, "f32", 8)
+    nan = bytes.fromhex("4523c17f")
+    samples = [struct.pack("<f", value) for value in range(8)]
+    samples[3] = nan
+    raw = b"".join(samples)
+    span = CensorSpan(0.25, 0.25, 0.75, 0.75)
+    blocks = [raw[:8], raw[8:16], raw[16:]]
+    result = list(reverse_spans(info, blocks, [span]))
+    assert [len(block) for block in result] == [len(block) for block in blocks]
+    output = b"".join(result)
+    assert output == b"".join(reverse_spans(info, [raw], [span]))
+    assert output[4 * 4 : 5 * 4] == nan
+    assert output[2 * 4 : 6 * 4] == b"".join(samples[i] for i in (5, 4, 3, 2))
+
+
+def test_beep_fade_is_complementary_and_low_rate_is_refused() -> None:
+    info = PCMFormat(16, 1, "s16", 16)
+    raw = struct.pack("<h", 12000) * 16
+    span = CensorSpan(0.0, 0.25, 0.75, 1.0)
+    output = b"".join(
+        beep_spans(
+            info, [raw], [span], frequency=1, level=0.5, fade=0.25, curve="linear"
+        )
+    )
+    for frame, fraction in ((1, 0.75), (3, 0.25), (12, 0.25), (14, 0.75)):
+        original_gain, tone_gain = fraction, 1 - fraction
+        tone = 0.5 * math.sin(2 * math.pi * frame / 16)
+        expected = round(12000 * original_gain + 32767 * tone * tone_gain)
+        assert (
+            abs(struct.unpack("<h", output[frame * 2 : frame * 2 + 2])[0] - expected)
+            <= 1
+        )
+    with pytest.raises(ValueError):
+        list(
+            beep_spans(
+                PCMFormat(2, 1, "s16", 16), [raw], [span], frequency=1, level=0.5
+            )
+        )
+
+
+def test_reverse_fades_both_margins_with_independent_expected_frames() -> None:
+    info = PCMFormat(12, 1, "s16", 12)
+    values = [1000 + 700 * frame for frame in range(info.frames)]
+    raw = b"".join(struct.pack("<h", value) for value in values)
+    span = CensorSpan(1 / 12, 5 / 12, 7 / 12, 11 / 12)
+    actual = b"".join(reverse_spans(info, [raw], [span], fade=4 / 12, curve="linear"))
+    actual_values = [
+        struct.unpack("<h", actual[i * 2 : i * 2 + 2])[0] for i in range(12)
+    ]
+    assert actual_values[0] == values[0]
+    assert actual_values[11] == values[11]
+    assert actual_values[1] == values[1]
+    assert actual_values[10] == values[10]
+    for frame, fraction in (
+        (2, 0.75),
+        (3, 0.5),
+        (4, 0.25),
+        (7, 0.25),
+        (8, 0.5),
+        (9, 0.75),
+    ):
+        mirror = 11 - frame
+        expected = round(values[frame] * fraction + values[mirror] * (1 - fraction))
+        assert actual_values[frame] == expected
+    assert actual_values[5:7] == [values[6], values[5]]
+    assert actual_values[0] == values[0] and actual_values[11] == values[11]
+
+
+@pytest.mark.parametrize("style", ["beep", "reverse"])
+def test_region_buffering_is_split_independent_and_keeps_block_sizes(
+    style: str,
+) -> None:
+    info = PCMFormat(20, 1, "s16", 14)
+    raw = b"".join(struct.pack("<h", 100 + 97 * frame) for frame in range(14))
+    spans = (
+        CensorSpan(1 / 20, 2 / 20, 7 / 20, 8 / 20),
+        CensorSpan(11 / 20, 11 / 20, 12 / 20, 12 / 20),
+    )
+    blocks = [raw[i : i + 4] for i in range(0, len(raw), 4)]
+
+    def render(items: list[bytes]) -> Iterator[bytes]:
+        if style == "beep":
+            return beep_spans(info, items, spans, frequency=2, level=0.5)
+        return reverse_spans(info, items, spans)
+
+    split = list(render(blocks))
+    whole = b"".join(render([raw]))
+    assert b"".join(split) == whole
+    assert [len(block) for block in split] == [len(block) for block in blocks]
+
+
+def test_equal_power_beep_clamps_and_reverse_merges_touching_spans() -> None:
+    info = PCMFormat(8, 1, "s16", 8)
+    raw = struct.pack("<h", 32767) * 8
+    span = CensorSpan(0, 0.25, 0.75, 1)
+    output = b"".join(
+        beep_spans(
+            info, [raw], [span], frequency=1, level=1, fade=0.25, curve="equal_power"
+        )
+    )
+    assert struct.unpack("<h", output[2:4])[0] == 32767
+    assert output[:2] == raw[:2]
+    assert output[-2:] == raw[-2:]
+
+    samples = [struct.pack("<h", value) for value in range(8)]
+    first = CensorSpan(1 / 8, 1 / 8, 2 / 8, 2 / 8)
+    second = CensorSpan(2 / 8, 2 / 8, 3 / 8, 3 / 8)
+    reversed_bytes = b"".join(reverse_spans(info, [b"".join(samples)], [first, second]))
+    assert reversed_bytes[2:6] == samples[2] + samples[1]
+    separate = (
+        CensorSpan(1 / 8, 1 / 8, 2 / 8, 2 / 8),
+        CensorSpan(4 / 8, 4 / 8, 5 / 8, 5 / 8),
+    )
+    separate_bytes = b"".join(reverse_spans(info, [b"".join(samples)], separate))
+    assert separate_bytes[2:4] == samples[1]
+    assert separate_bytes[8:10] == samples[4]
+
+
+def test_beep_preserves_nan_payload_outside_region() -> None:
+    info = PCMFormat(8, 1, "f32", 8)
+    nan = bytes.fromhex("4523c17f")
+    raw = struct.pack("<f", 0.25) * 8
+    raw = raw[:4] + nan + raw[8:]
+    span = CensorSpan(0.25, 0.25, 0.5, 0.5)
+    out = b"".join(beep_spans(info, [raw], [span], frequency=1, level=0.5))
+    assert out[4:8] == nan
 
 
 @pytest.mark.parametrize("mask", [0x40000, 0x80000000])
