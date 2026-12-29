@@ -670,3 +670,17 @@ The maintainer's answer, as recorded on #289: "apply the aligner memory-arena ch
 **Implementation choices, not decided by the maintainer:** the internal `'s` must be present as declared; the equivalent spellings follow the bare phrase; an exclusion phrase that contains `'s` likewise ignores a further `'s` after its last word. Match rules identity becomes `match-rules-4`, so stored filtering results are not reused. Catalog data and custom matching are unchanged.
 
 **Qualification (D173/D177): NOT qualified.** Synthetic tests only; no real dialogue/transcripts, false-positive rate, listening or judge behavior is established.
+
+## Amendment 2026-12-29: do not hold speech and judge models together (#110)
+
+**Status: Decided by the maintainer on 2026-12-29 (related issues [#110](https://github.com/heaje/muteinous/issues/110) and [#102](https://github.com/heaje/muteinous/issues/102)); not implemented.** This is a new requirement and changes no D-number.
+
+On every PC, use one code path, with no switching on RAM size: speech analysis models and the context judge must not be held loaded together. Release the speech models before loading the judge, and do not load the judge while speech analysis holds its models.
+
+In chat on 2026-12-29, the supervising agent session relayed the maintainer's reply "Let's do this" to a proposal for "every PC, one code path. I don't see a good reason not to." The quoted proposal is not the maintainer's wording.
+
+**Proposed approach, not part of the decided requirement:** release the judge just before speech analysis starts, rather than when judging ends, so repeated judging does not require reloading it.
+
+**Open for implementation:** what to do when re-judging or preview is requested during speech analysis (wait, queue, or refuse) is not decided.
+
+**Not implemented:** the judge is not wired into the application (#102). The [#110 measurement](../context-judge-memory.md) is a Windows sizing simulation, not a physical 8 GB PC.
