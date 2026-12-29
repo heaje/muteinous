@@ -467,7 +467,9 @@ Linux/macOS beyond CI.
 
 Issue #271 adds a bounded reader for headerless, aligned runs of bare Opus
 packets in loose files. Recognition is content-only, and the format is last in
-the format list. The head check walks every visible record. Each visible length
+the format list. This format is chosen by content only when no other format
+claims the file by content or suffix. The head check walks every visible record.
+Each visible length
 must be 2 to 1,276 bytes, and complete packets must follow the packet rules,
 including the same TOC. A cut-off record ends the walk. A visible negative
 length matches only after at least eight packets and zero visible padding.
@@ -491,9 +493,13 @@ surround packets cannot be identified reliably from the packet data. The
 original source rate, pre-skip, and end padding are not stored. The scan job,
 speech-analysis job, and `muteinous diagnose` use the reader; no app screen does.
 For a first clip longer than the 10,224-byte head, recognition cannot see its
-end. Such a file can be claimed and list no clips without a reported failure.
-A file whose first clip runs past the head with only identical packets in it,
-such as long digital silence, is not recognized.
+end. Real first clips in the checked files were 12 to 25 KB, longer than the
+head, so the head check cannot require a visible clip end. Such a file is
+selected only if no other format claims it; it then lists no clips, reports no
+sound, and reports no failure, though it is still read and fingerprinted. A
+file whose first clip runs past the head with only identical packets in it,
+such as long digital silence, is not recognized. Inventory selection changed so
+a content-only match does not outrank a suffix claim.
 
 Implementation choices made by the agent session, not maintainer decisions,
 include the recognition rules and limits, byte-offset identity, and channel

@@ -120,6 +120,19 @@ def test_reader_requires_exact_clip_bytes() -> None:
         OPUS_PACKETS_FORMAT.open(io.BytesIO(data[:-1]), len(data) - 1)
 
 
+def test_reader_rejects_decoded_frame_count_mismatch(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import muteinous.plugins.video_games.formats.audio.opus_packets as module
+
+    data = clip(opus_packets())
+    reader = OPUS_PACKETS_FORMAT.open(io.BytesIO(data), len(data))
+    monkeypatch.setattr(module, "decode_packet", lambda *_args: [])
+
+    with pytest.raises(MalformedFormat):
+        list(reader.blocks())
+
+
 def test_listing_cancellation_and_clip_cap(monkeypatch: pytest.MonkeyPatch) -> None:
     listing = OPUS_PACKETS_FORMAT.sounds
     assert listing is not None

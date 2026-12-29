@@ -58,7 +58,8 @@ def enumerate_candidates[K: CandidateKind](
     Each ordinary regular file's head is read once, and the first matching
     kind wins. If no content signature matches, the first suffix claimant wins.
     A head-read failure preserves a suffix claim so the reader can report the
-    asset failure. Suffixes are casefolded by the caller.
+    asset failure. A content-only match does not override a suffix claim.
+    Suffixes are casefolded by the caller.
     """
     pending = [Path()]
     selected: list[tuple[Path, K]] = []
@@ -162,7 +163,13 @@ def enumerate_candidates[K: CandidateKind](
                                             and kind.matches_tail(tail)
                                         ),
                                     )
-                            winner = matched if matched is not None else claimed
+                            # A content-only match cannot outrank a suffix claim.
+                            winner = (
+                                matched
+                                if matched is not None
+                                and (matched.suffixes or claimed is None)
+                                else claimed
+                            )
                             if winner is not None:
                                 selected.append((relative, winner))
                         else:

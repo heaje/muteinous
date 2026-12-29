@@ -12,20 +12,24 @@ the clip's last packet. Clips start at 128-byte boundaries and are zero-padded
 to the next boundary. Other data may lie between clips.
 
 Recognition is by content only; there is no suffix claim. The format is last in
-the format list, so earlier formats get first claim. The head check walks all
-visible records. Every visible length must be 2 to 1,276 bytes, and every
-complete packet must follow the packet rules, including the same TOC. A record
-cut off at the end of the head ends the walk. A visible negative length matches
-only after at least eight packets and zero visible padding. Without a visible
-clip end, a match requires a full 10,224-byte head, at least eight complete
-packets, and packets that are not all byte-identical.
+the format list, so earlier formats get first claim. This format is chosen by
+content only when no other format claims the file by content or suffix. The head
+check walks all visible records. Every visible length must be 2 to 1,276 bytes,
+and every complete packet must follow the packet rules, including the same TOC.
+A record cut off at the end of the head ends the walk. A visible negative length
+matches only after at least eight packets and zero visible padding. Without a
+visible clip end, a match requires a full 10,224-byte head, at least eight
+complete packets, and packets that are not all byte-identical.
 
 A file is listed only when a whole valid clip begins at offset zero. The reader
 searches later aligned offsets for other clips. It does not read archive
 entries. For a first clip longer than the 10,224-byte head, recognition cannot
-see the clip end. Such a file can be claimed and then list no clips, without a
-failure being reported. A file whose first clip runs past the head with only
-identical packets in it, such as long digital silence, is not recognized.
+see the clip end. Real first clips in the checked files were 12 to 25 KB, longer
+than the head, so the head check cannot require a visible clip end. Such a file
+is selected only if no other format claims it; it then lists no clips, reports
+no sound, and reports no failure, though it is still read and fingerprinted. A
+file whose first clip runs past the head with only identical packets in it,
+such as long digital silence, is not recognized.
 
 Each clip has 8 to 400,000 packets. Each packet is 2 to 1,276 bytes, contains
 one frame, and has the same TOC byte as every other packet in the clip. The
