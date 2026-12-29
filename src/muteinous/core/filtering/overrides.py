@@ -4,15 +4,18 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass
+from enum import StrEnum
 
 from muteinous.core.filtering.judgment import (
     ClassifiedOccurrence,
+    JudgeIdentity,
     ModelDecision,
 )
 from muteinous.core.filtering.results import (
     FilteringEvaluation,
     FilteringResult,
     SavedOccurrence,
+    signature_judge,
 )
 from muteinous.models.source import SourceAssetId, SourceFingerprint
 
@@ -30,6 +33,8 @@ class ContextualOverride:
     binding: OccurrenceBinding
     censor: bool
     original: ModelDecision
+    # The identity that produced original; None means saved before #355.
+    judge: JudgeIdentity | None
     modality: str
     entry_id: str
     variant_id: str
@@ -61,6 +66,7 @@ def contextual_override(
         _binding(result, occurrence),
         censor,
         occurrence.outcome,
+        signature_judge(result.signature),
         occurrence.modality,
         occurrence.entry_id,
         occurrence.variant_id,
@@ -69,12 +75,37 @@ def contextual_override(
     )
 
 
+class OverrideProvenance(StrEnum):
+    """Whether override.original's judge is current, earlier, or unrecorded.
+
+    The effective outcome carries override.original's confidence and
+    low-confidence flag; an earlier identity is named by override.judge.
+    """
+
+    CURRENT = "current"
+    EARLIER = "earlier"
+    UNKNOWN = "unknown"
+
+
+def _provenance(
+    found: ContextualOverride | None, current: JudgeIdentity
+) -> OverrideProvenance | None:
+    if found is None:
+        return None
+    if found.judge is None:
+        return OverrideProvenance.UNKNOWN
+    if found.judge == current:
+        return OverrideProvenance.CURRENT
+    return OverrideProvenance.EARLIER
+
+
 @dataclass(frozen=True, slots=True)
 class EffectiveOccurrence:
     saved: SavedOccurrence
     original: ClassifiedOccurrence
     effective: ClassifiedOccurrence
     override: ContextualOverride | None
+    provenance: OverrideProvenance | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -116,7 +147,10 @@ def apply_overrides(
             )
         else:
             current = original
-        effective.append(EffectiveOccurrence(saved, original, current, found))
+        provenance = _provenance(found, evaluation.classification.judge)
+        effective.append(
+            EffectiveOccurrence(saved, original, current, found, provenance)
+        )
     inactive = tuple(
         item
         for item in records

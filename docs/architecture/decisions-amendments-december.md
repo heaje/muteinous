@@ -625,3 +625,13 @@ Match rules identity becomes `match-rules-3`, so stored filtering results are no
 
 - It amends the #340 path list: the checks now also run for the composite action installing cargo-about, `pyproject.toml`, `uv.lock`, `.python-version`, `.gitattributes`, `LICENSE`, `NOTICE`, and the application modules and test helpers the real-decoder test imports (the list lives in `pr.yml`; a unit test in the required Windows suite fails when a file loaded by importing the binding tests is missing from it). Runs without a PR base still run everything. A single list serves Windows and Linux, so a change to imported application code also rebuilds the Linux wheel, although only the Windows run exercises that code.
 - Release-only steps get no separate check: `release.yml` is not on the list because the PR binding checks execute nothing in it. The cargo-about install is now one composite action that PR checks and the release workflow both use; the version used to install and check is defined once in `scripts/oozextract_notices.py`, and the Windows archive hash stays in the action. `native/oozextract/about.hbs` still names the version as text in the generated notices and must be updated by hand with a version change; it is left so the published notices do not change. The corresponding-source archive (`scripts/release_source.py`) and the release workflow's own orchestration are still first run for real by a manual release run, which only creates a draft.
+
+## Amendment 2026-12-29: contextual overrides record the model and prompt they overrode (#355)
+
+**Status: Decided by the maintainer on 2026-12-29 ([#355](https://github.com/heaje/muteinous/issues/355)).** This clarifies D176 and D181.
+
+Keep the user's choice across a model or prompt change; record the model and prompt identity it overrode; label the stored original decision, including its confidence and low-confidence flag, as from that earlier identity when it differs from the current one. Do not ask the user to reconfirm; do not drop the override. Existing stored overrides are kept and marked model unknown.
+
+**Implementation choices, not decided by the maintainer:** The whole `JudgeIdentity` is recorded, and any field difference counts as earlier. Unknown is reported separately from current and earlier. Override schema 2 reads schema-1 files as unknown and rewrites them only on the next change. The judge input hash is unchanged.
+
+**Not covered:** no application caller or UI; synthetic tests only.
