@@ -70,8 +70,7 @@ Speech-specific persistent performance settings and bounded worker execution are
 in [PR #119](https://github.com/heaje/muteinous/pull/119), with revised physical-core defaults
 and audio-in-flight limits in [PR #131](https://github.com/heaje/muteinous/pull/131).
 See the current [speech contract](../../../../docs/speech-recognition.md#scheduled-speech-analysis-job).
-Application entry-point wiring ([#122](https://github.com/heaje/muteinous/issues/122)) and
-settings UI ([#121](https://github.com/heaje/muteinous/issues/121)) remain outstanding.
+The [developer diagnostic command](../../../../docs/diagnostic-command.md) loads performance settings into speech submission; the settings UI ([#121](https://github.com/heaje/muteinous/issues/121)) and a user-facing application entry point remain outstanding.
 Other provider adapters, broader configuration/source validation, applicable provider/model
 safety limits and performance settings for other operations (D90), alignment-specific budgets,
 retry and stale-result coordination (D77–D86/D102), stall warnings (D94), UI
