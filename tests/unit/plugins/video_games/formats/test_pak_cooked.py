@@ -4,9 +4,12 @@ import io
 
 import pytest
 
+from muteinous.core.archive_key import ArchiveKey
 from muteinous.plugins.video_games.formats.audio.ogg import OGG_FORMAT
 from muteinous.plugins.video_games.formats.audio.pak import CookedPakSound, pak_format
 from muteinous.plugins.video_games.formats.errors import (
+    IncorrectKey,
+    KeyRequired,
     MalformedFormat,
     UnsupportedFormat,
 )
@@ -57,6 +60,7 @@ def _archive(case: str) -> tuple[bytes, type[Exception], bool]:
         expected = UnsupportedFormat
     elif case == "encrypted-export":
         encrypted_export = True
+        refused_at_listing = True
         expected = UnsupportedFormat
     elif case == "truncated-opus-stream":
         body = stream[:-1]
@@ -158,6 +162,28 @@ def test_damaged_supported_package_is_reported_and_good_sound_lists() -> None:
         for problem in listing.problems
     )
     assert any(sound.key == "good/sound.uasset" for sound in listing.sounds)
+
+
+@pytest.mark.parametrize(
+    ("archive_key", "expected"),
+    ((None, KeyRequired), (ArchiveKey(bytes(reversed(range(32)))), IncorrectKey)),
+)
+def test_encrypted_cooked_companion_requires_key_evidence(
+    archive_key: ArchiveKey | None, expected: type[Exception]
+) -> None:
+    package = build_package("OGG", encoded_ogg("vorbis", 4800))
+    archive = build_pak(
+        (
+            PakFixtureEntry("sound/sound.uasset", package.uasset),
+            PakFixtureEntry("sound/sound.uexp", package.uexp, encrypted=True),
+        ),
+        key=bytes(range(32)),
+    )
+    fmt = pak_format((OGG_FORMAT,), archive_key=archive_key)
+    assert fmt.sounds is not None
+    listing = fmt.sounds(io.BytesIO(archive), len(archive))
+    assert not listing.sounds
+    assert any(isinstance(problem.error, expected) for problem in listing.problems)
 
 
 @pytest.mark.parametrize("case", ("missing-uexp", "oversized"))

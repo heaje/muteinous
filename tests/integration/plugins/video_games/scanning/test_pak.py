@@ -398,4 +398,4 @@ def test_pak_encrypted_index_is_reported_as_archive_failure(tmp_path: Path) -> N
         scan = queue.snapshot(job).result
     assert isinstance(scan, ScanResult)
     failure = scan.failures[SourceAssetId("encrypted.pak")]
-    assert failure.kind.name == "UNSUPPORTED"
+    assert failure.kind.name == "KEY_REQUIRED"

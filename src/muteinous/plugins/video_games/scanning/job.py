@@ -55,6 +55,8 @@ from muteinous.plugins.video_games.formats.audio.supported import AUDIO_FORMATS
 from muteinous.plugins.video_games.formats.errors import (
     DecoderUnavailable,
     IncompleteMedia,
+    IncorrectKey,
+    KeyRequired,
     MalformedFormat,
     ReadCancelled,
     SkippedContent,
@@ -80,13 +82,20 @@ from muteinous.plugins.video_games.scanning.volumes import (
 SCAN_BACKEND = "installation-scan"
 
 
-def _format_failure(error: UnsupportedFormat | MalformedFormat) -> ScanFailure:
-    kind = (
-        ScanFailureKind.UNSUPPORTED
-        if isinstance(error, UnsupportedFormat)
-        else ScanFailureKind.MALFORMED
-    )
-    return ScanFailure(kind, str(error))
+def _format_failure(error: Exception) -> ScanFailure:
+    if isinstance(error, KeyRequired):
+        kind = ScanFailureKind.KEY_REQUIRED
+        detail = "Archive key is required"
+    elif isinstance(error, IncorrectKey):
+        kind = ScanFailureKind.KEY_INCORRECT
+        detail = "Archive key is incorrect"
+    elif isinstance(error, UnsupportedFormat):
+        kind = ScanFailureKind.UNSUPPORTED
+        detail = str(error)
+    else:
+        kind = ScanFailureKind.MALFORMED
+        detail = str(error)
+    return ScanFailure(kind, detail)
 
 
 def _verify_soundless_entries(
@@ -344,6 +353,10 @@ def submit_scan(
                 if "/" in text:
                     failed_banks.add(text.rsplit("/", 1)[0])
                 parts = text.split("::")
+                if len(parts) == 1:
+                    # A top-level archive failure has no child key, but still
+                    # invalidates an otherwise matching empty prior result.
+                    previous_container_failures.add(SourceAssetId(text))
                 for index in range(1, len(parts)):
                     previous_container_failures.add(
                         SourceAssetId("::".join(parts[:index]))
@@ -484,6 +497,28 @@ def submit_scan(
                             and not previous_sound_failures
                             and not fmt.cross_references
                         )
+                        reusable = getattr(fmt, "reusable", None)
+                        if reuse_container and reusable is not None:
+                            try:
+                                reuse_container = (
+                                    reusable(
+                                        stream,
+                                        size,
+                                        cancelled=lambda: context.cancelled,
+                                    )
+                                    is True
+                                )
+                            except ReadCancelled as error:
+                                if context.cancelled:
+                                    raise ScanCancelled("Scan cancelled") from error
+                                raise
+                            except (
+                                OSError,
+                                MalformedFormat,
+                                UnsupportedFormat,
+                                DecoderUnavailable,
+                            ):
+                                reuse_container = False
                         old_segments = (
                             previous_container_segments.get(asset, ())
                             if history is not None
@@ -586,13 +621,9 @@ def submit_scan(
                                     container_failures[failure_key] = ScanFailure(
                                         ScanFailureKind.INACCESSIBLE, str(problem.error)
                                     )
-                                elif isinstance(problem.error, UnsupportedFormat):
-                                    container_failures[failure_key] = ScanFailure(
-                                        ScanFailureKind.UNSUPPORTED, str(problem.error)
-                                    )
                                 else:
-                                    container_failures[failure_key] = ScanFailure(
-                                        ScanFailureKind.MALFORMED, str(problem.error)
+                                    container_failures[failure_key] = _format_failure(
+                                        problem.error
                                     )
                             groups: dict[int | None, list[Sound]] = {}
                             soundless_groups: dict[int, list[Sound]] = {}
@@ -903,17 +934,11 @@ def submit_scan(
                                                 )
                                             except UnsupportedFormat as error:
                                                 container_failures[inner_asset] = (
-                                                    ScanFailure(
-                                                        ScanFailureKind.UNSUPPORTED,
-                                                        str(error),
-                                                    )
+                                                    _format_failure(error)
                                                 )
                                             except MalformedFormat as error:
                                                 container_failures[inner_asset] = (
-                                                    ScanFailure(
-                                                        ScanFailureKind.MALFORMED,
-                                                        str(error),
-                                                    )
+                                                    _format_failure(error)
                                                 )
                                             continue
                                         if fmt.stage is not None:
@@ -997,16 +1022,11 @@ def submit_scan(
                                         except UnsupportedFormat as error:
                                             container_failures[
                                                 SourceAssetId(sound_key)
-                                            ] = ScanFailure(
-                                                ScanFailureKind.UNSUPPORTED, str(error)
-                                            )
+                                            ] = _format_failure(error)
                                         except MalformedFormat as error:
                                             container_failures[
                                                 SourceAssetId(sound_key)
-                                            ] = ScanFailure(
-                                                ScanFailureKind.MALFORMED,
-                                                str(error),
-                                            )
+                                            ] = _format_failure(error)
                                         except TemporarySpaceShortfall as error:
                                             container_failures[
                                                 SourceAssetId(sound_key)
@@ -1099,6 +1119,10 @@ def submit_scan(
                     ) from error
             except SkippedContent as error:
                 skipped[asset] = str(error)
+            except KeyRequired as error:
+                failures[asset] = _format_failure(error)
+            except IncorrectKey as error:
+                failures[asset] = _format_failure(error)
             except UnsupportedFormat as error:
                 failures[asset] = ScanFailure(ScanFailureKind.UNSUPPORTED, str(error))
             except MalformedFormat as error:

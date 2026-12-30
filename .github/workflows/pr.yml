@@ -57,6 +57,7 @@ jobs:
               # tests/unit/test_binding_ci_inputs.py fails when an import is missing here.
               src/muteinous/plugins/video_games/formats
               src/muteinous/__init__.py
+              src/muteinous/core/archive_key.py
               src/muteinous/core/audio/limits.py
               src/muteinous/core/audio/pcm.py
               src/muteinous/core/temporary_space.py

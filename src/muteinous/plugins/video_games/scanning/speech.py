@@ -36,7 +36,6 @@ from muteinous.core.speech.results import SpeechScanResult
 from muteinous.core.speech.signature import AnalysisSignature
 from muteinous.core.speech.stages import AnalysisCancelled
 from muteinous.core.temporary_space import (
-    TemporarySpaceShortfall,
     format_bytes,
     require_temporary_space,
     temporary_space_shortfall,
@@ -90,6 +89,8 @@ from muteinous.plugins.video_games.formats.audio.embedded import (
 from muteinous.plugins.video_games.formats.audio.supported import AUDIO_FORMATS
 from muteinous.plugins.video_games.formats.errors import (
     DecoderUnavailable,
+    IncorrectKey,
+    KeyRequired,
     MalformedFormat,
     ReadCancelled,
     UnsupportedFormat,
@@ -161,7 +162,7 @@ class _ContainerProof:
         block_digests: tuple[bytes, ...],
         stat_identity: tuple[int, int],
         release: Callable[[], None] | None,
-        space_problems: dict[str, TemporarySpaceShortfall],
+        space_problems: dict[str, Exception],
     ) -> None:
         self.fingerprint = fingerprint
         self.sounds = sounds
@@ -227,11 +228,7 @@ def _prove_container(
         evidence.block_digests,
         identity,
         listing.release,
-        {
-            problem.key: problem.error
-            for problem in listing.problems
-            if isinstance(problem.error, TemporarySpaceShortfall)
-        },
+        {problem.key: problem.error for problem in listing.problems},
     )
 
 
@@ -1036,11 +1033,17 @@ def submit_speech_analysis(
                     None,
                 )
             except ValueError as error:
+                if isinstance(error, KeyRequired):
+                    detail = "Archive key is required"
+                elif isinstance(error, IncorrectKey):
+                    detail = "Archive key is incorrect"
+                else:
+                    detail = f"{type(error).__name__}: {error}"
                 return (
                     segment_id,
                     SpeechAssessment(
                         SpeechAssessmentKind.FAILED,
-                        f"{type(error).__name__}: {error}",
+                        detail,
                         language=None if fingerprint is None else verdict,
                     ),
                     None,
@@ -1055,11 +1058,15 @@ def submit_speech_analysis(
                 MalformedFormat,
                 OSError,
             ) as error:
+                if isinstance(error, KeyRequired):
+                    detail = "Archive key is required"
+                elif isinstance(error, IncorrectKey):
+                    detail = "Archive key is incorrect"
+                else:
+                    detail = f"{type(error).__name__}: {error}"
                 return (
                     segment_id,
-                    SpeechAssessment(
-                        SpeechAssessmentKind.FAILED, f"{type(error).__name__}: {error}"
-                    ),
+                    SpeechAssessment(SpeechAssessmentKind.FAILED, detail),
                     None,
                     None,
                 )

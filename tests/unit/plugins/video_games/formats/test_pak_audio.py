@@ -4,10 +4,19 @@ import io
 
 import pytest
 
+from muteinous.core.archive_key import ArchiveKey
 from muteinous.core.audio.limits import LIMIT_RANGES, AudioLimits
 from muteinous.plugins.video_games.formats.audio.base import AudioFormat
 from muteinous.plugins.video_games.formats.audio.pak import PakSound, pak_format
-from tests.support.pak import PakFixtureEntry, build_pak, build_v11_pak
+from muteinous.plugins.video_games.formats.containers import pak as pak_module
+from muteinous.plugins.video_games.formats.containers.compression import decode_block
+from muteinous.plugins.video_games.formats.errors import UnsupportedFormat
+from tests.support.pak import (
+    PakFixtureEntry,
+    build_pak,
+    build_v11_pak,
+    build_v11_pak_many,
+)
 
 
 def _format() -> AudioFormat:
@@ -21,6 +30,113 @@ def _format() -> AudioFormat:
         lambda head: head.startswith(b"AUD"),
         open_audio,  # type: ignore[arg-type]
     )
+
+
+def test_entry_only_encrypted_audio_requires_verified_key() -> None:
+    key = bytes(range(32))
+    packed = build_pak(
+        (PakFixtureEntry("folder/voice.aud", b"AUDsynthetic sound", encrypted=True),),
+        key=key,
+    )
+    fmt = pak_format((_format(),), archive_key=ArchiveKey(key))
+    assert fmt.sounds is not None
+    listing = fmt.sounds(io.BytesIO(packed), len(packed))
+    assert [sound.key for sound in listing.sounds] == ["folder/voice.aud"]
+    assert not listing.problems
+
+    wrong = pak_format((_format(),), archive_key=ArchiveKey(bytes(reversed(key))))
+    assert wrong.sounds is not None
+    refused = wrong.sounds(io.BytesIO(packed), len(packed))
+    assert not refused.sounds
+    assert refused.problems
+    assert "voice.aud" in refused.problems[0].key
+    assert key.hex() not in str(refused.problems[0].error)
+
+
+def test_pak_reusable_validates_encrypted_index_key() -> None:
+    key = bytes(range(32))
+    packed = build_pak(
+        (PakFixtureEntry("folder/voice.aud", b"AUDsound"),),
+        key=key,
+        encrypted_index=True,
+    )
+    no_key = pak_format((_format(),))
+    assert no_key.reusable is not None
+    assert not no_key.reusable(io.BytesIO(packed), len(packed))
+
+    correct = pak_format((_format(),), archive_key=ArchiveKey(key))
+    assert correct.reusable is not None
+    assert correct.reusable(io.BytesIO(packed), len(packed))
+
+    wrong = pak_format((_format(),), archive_key=ArchiveKey(bytes(reversed(key))))
+    assert wrong.reusable is not None
+    assert not wrong.reusable(io.BytesIO(packed), len(packed))
+
+
+def test_unsupported_encrypted_entry_does_not_hide_plain_audio() -> None:
+    key = bytes(range(32))
+    packed = build_v11_pak_many(
+        (
+            PakFixtureEntry("unsupported.bin", b"opaque", "Oodle", 0, encrypted=True),
+            PakFixtureEntry("folder/voice.aud", b"AUDplain sound"),
+        ),
+        key=key,
+    )
+    fmt = pak_format((_format(),), archive_key=ArchiveKey(key))
+    assert fmt.sounds is not None
+    listing = fmt.sounds(io.BytesIO(packed), len(packed))
+    assert [sound.key for sound in listing.sounds] == ["folder/voice.aud"]
+
+
+def test_key_verification_prioritizes_recognizable_entry_over_many_opaque_entries() -> (
+    None
+):
+    key = bytes(range(32))
+    entries = tuple(
+        PakFixtureEntry(f"opaque/{index}.bin", b"opaque", encrypted=True)
+        for index in range(40)
+    ) + (PakFixtureEntry("audio/voice.aud", b"AUDproof", encrypted=True),)
+    packed = build_pak(entries, key=key)
+    fmt = pak_format((_format(),), archive_key=ArchiveKey(key))
+    assert fmt.sounds is not None
+    listing = fmt.sounds(io.BytesIO(packed), len(packed))
+    assert [sound.key for sound in listing.sounds] == ["audio/voice.aud"]
+
+
+def test_unsupported_compressed_entries_do_not_consume_key_test_limit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def decode(
+        method: str, data: bytes, expected: int, prefix: int | None = None
+    ) -> bytes:
+        if method == "Oodle":
+            raise UnsupportedFormat("synthetic decoder unavailable")
+        return decode_block(method, data, expected, prefix)
+
+    monkeypatch.setattr(pak_module, "decode_block", decode)
+    key = bytes(range(32))
+    entries = tuple(
+        PakFixtureEntry(
+            f"opaque/{index}.bin",
+            b"opaque encrypted block",
+            "Oodle",
+            encrypted=True,
+        )
+        for index in range(40)
+    ) + (
+        PakFixtureEntry(
+            "audio/voice.aud",
+            b"AUDcompressed proof",
+            "Zlib",
+            0,
+            encrypted=True,
+        ),
+    )
+    packed = build_v11_pak_many(entries, key=key)
+    fmt = pak_format((_format(),), archive_key=ArchiveKey(key))
+    assert fmt.sounds is not None
+    listing = fmt.sounds(io.BytesIO(packed), len(packed))
+    assert [sound.key for sound in listing.sounds] == ["audio/voice.aud"]
 
 
 def test_pak_format_lists_audio_by_content_and_preserves_entry_identity() -> None:

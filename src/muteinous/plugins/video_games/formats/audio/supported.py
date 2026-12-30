@@ -1,6 +1,7 @@
 """Explicit built-in list (no dynamic registration); earlier formats win."""
 
 from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 from muteinous.core.audio.limits import DEFAULT_LIMITS, AudioLimits
 from muteinous.infrastructure.tools.vgmstream import (
@@ -38,10 +39,14 @@ from muteinous.plugins.video_games.formats.audio.wavc import WAVC_FORMAT
 from muteinous.plugins.video_games.formats.audio.wem import wem_format
 from muteinous.plugins.video_games.formats.audio.wwise_chain import wwise_chain_format
 
+if TYPE_CHECKING:
+    from muteinous.core.archive_key import ArchiveKey
+
 
 def audio_formats(
     decoder: Callable[[], VgmstreamDecoder] | None = None,
     limits: AudioLimits = DEFAULT_LIMITS,
+    archive_key: ArchiveKey | None = None,
 ) -> tuple[AudioFormat, ...]:
     """Build the supported format list with an optional Wwise decoder."""
     if decoder is not None:
@@ -73,7 +78,7 @@ def audio_formats(
         bif_format(inner, limits),
         p3a_format(inner, limits),
         fbq_format(inner, limits),
-        pak_format((*inner, zipped), limits),
+        pak_format((*inner, zipped), limits, archive_key=archive_key),
         iostore_format((*inner, zipped), limits),
         craf_format(sead, limits),
         upk_format(limits),

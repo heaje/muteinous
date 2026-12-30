@@ -1,16 +1,24 @@
 """Contract checks for the developer diagnostic command."""
 
+import getpass
+import sys
 from collections.abc import Callable
 from pathlib import Path
+from types import SimpleNamespace
 from typing import cast
 
 import pytest
 
 from muteinous.cli import diagnose
 from muteinous.cli.diagnose import main
+from muteinous.core.archive_key import ArchiveKey
 from muteinous.core.audio.limits import DEFAULT_LIMITS, AudioLimits
 from muteinous.core.filtering.settings import CustomEntry, GlobalSettings
 from muteinous.infrastructure.inference.pipeline import SpeechPlan
+from muteinous.infrastructure.persistence.archive_keys import (
+    load_archive_key,
+    save_archive_key,
+)
 from muteinous.infrastructure.persistence.censorship_settings import (
     UserConfiguration,
     save_configuration,
@@ -21,6 +29,7 @@ from muteinous.infrastructure.persistence.performance_settings import (
     set_overrides,
 )
 from muteinous.infrastructure.platform.hardware import HardwareInfo
+from tests.support.pak import PakFixtureEntry, build_pak
 from tests.support.scanning import write_wav
 from tests.support.speech import speech_pipeline
 
@@ -60,6 +69,109 @@ def test_non_unreal_pak_is_printed_as_a_skipped_note(
     assert main(_args(folder, tmp_path)) == 0
     output = capsys.readouterr().out
     assert "Skipped (not a failure) foreign.pak: not an Unreal pak archive" in output
+
+
+def test_encrypted_pak_without_tty_key_requests_interactive_run(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    folder = tmp_path / "game"
+    folder.mkdir()
+    source = tmp_path / "sample.wav"
+    write_wav(source, data=bytes(8000))
+    key = bytes(range(32))
+    (folder / "encrypted.pak").write_bytes(
+        build_pak(
+            (PakFixtureEntry("sample.wav", source.read_bytes(), encrypted=True),),
+            encrypted_index=True,
+            key=key,
+        )
+    )
+    assert main(_args(folder, tmp_path)) == 0
+    output = capsys.readouterr().out
+    assert "run diagnose interactively" in output
+    assert key.hex() not in output
+
+
+def _encrypted_wav_pak(
+    folder: Path, tmp_path: Path, key: bytes, *, encrypted_index: bool = True
+) -> None:
+    source = tmp_path / "sample.wav"
+    write_wav(source, data=bytes(8000))
+    (folder / "encrypted.pak").write_bytes(
+        build_pak(
+            (PakFixtureEntry("sample.wav", source.read_bytes(), encrypted=True),),
+            encrypted_index=encrypted_index,
+            key=key,
+        )
+    )
+
+
+def _enable_key_prompt(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(sys, "stdin", SimpleNamespace(isatty=lambda: True))
+
+
+@pytest.mark.parametrize("encrypted_index", [True, False])
+def test_diagnose_saves_verified_key_and_rescans_encrypted_sound(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    encrypted_index: bool,
+) -> None:
+    folder = tmp_path / "game"
+    folder.mkdir()
+    key = bytes(range(32))
+    _encrypted_wav_pak(folder, tmp_path, key, encrypted_index=encrypted_index)
+    _enable_key_prompt(monkeypatch)
+    monkeypatch.setattr(getpass, "getpass", lambda _prompt: key.hex())
+
+    assert main(_args(folder, tmp_path)) == 1
+    output = capsys.readouterr().out
+    assert "Sounds: 1" in output
+    assert key.hex() not in output
+    saved = load_archive_key(tmp_path / "app", folder)
+    assert saved is not None and saved.value == key
+
+
+def test_diagnose_rejects_wrong_key_without_saving_or_echoing(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    folder = tmp_path / "game"
+    folder.mkdir()
+    right_key = bytes(range(32))
+    wrong_key = bytes(reversed(range(32)))
+    _encrypted_wav_pak(folder, tmp_path, right_key)
+    _enable_key_prompt(monkeypatch)
+    monkeypatch.setattr(getpass, "getpass", lambda _prompt: wrong_key.hex())
+
+    assert main(_args(folder, tmp_path)) == 0
+    output = capsys.readouterr().out
+    assert "decrypted none of the archives" in output
+    assert wrong_key.hex() not in output
+    assert load_archive_key(tmp_path / "app", folder) is None
+
+
+def test_diagnose_uses_stored_key_without_prompting_again(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    folder = tmp_path / "game"
+    folder.mkdir()
+    key = bytes(range(32))
+    _encrypted_wav_pak(folder, tmp_path, key)
+    save_archive_key(tmp_path / "app", folder, ArchiveKey(key))
+    monkeypatch.setattr(
+        getpass,
+        "getpass",
+        lambda _prompt: pytest.fail("stored key should not prompt"),
+    )
+
+    assert main(_args(folder, tmp_path)) == 1
+    output = capsys.readouterr().out
+    assert "Sounds: 1" in output
+    assert key.hex() not in output
 
 
 def test_refuses_settings_root_inside_installation_without_writing(
@@ -186,9 +298,12 @@ def test_saved_limits_reach_scan_and_speech_submissions(
     )
     seen: dict[str, object] = {}
 
-    def formats_spy(decoder: object, selected_limits: AudioLimits) -> object:
+    def formats_spy(
+        decoder: object, selected_limits: AudioLimits, archive_key: object = None
+    ) -> object:
         seen["formats_limits"] = selected_limits
-        return actual_audio_formats(decoder, selected_limits)
+        seen["formats_key"] = archive_key
+        return actual_audio_formats(decoder, selected_limits, archive_key)
 
     def scan_spy(*args: object, **kwargs: object) -> str:
         seen["scan_formats"] = kwargs["formats"]
@@ -299,6 +414,7 @@ def test_worker_resolution_notes_are_reported(
         ("limit-settings.json", b"invalid"),
         ("censorship-settings.json", b"invalid"),
         ("performance-settings.json", b"invalid"),
+        ("archive-keys.json", b"DO-NOT-PRINT-THIS-KEY"),
     ],
 )
 def test_refused_settings_file_is_preserved_and_stops_jobs(
@@ -318,4 +434,5 @@ def test_refused_settings_file_is_preserved_and_stops_jobs(
     assert path.read_bytes() == contents
     output = capsys.readouterr().out
     assert filename in output
+    assert b"DO-NOT-PRINT-THIS-KEY" not in output.encode()
     assert "Sounds:" not in output

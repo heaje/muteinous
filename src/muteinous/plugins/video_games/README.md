@@ -43,8 +43,10 @@ uses this reader.
 Unreal IoStore `.utoc` indexes and `.ucas` partitions are also read for
 supported audio entries. Chunks without directory paths are ignored, and
 containers without a file-name index produce quiet skipped notes; encrypted
-containers, newer versions, and cross-partition chunks remain unsupported. See
-the [IoStore reading guide](../../../../docs/unreal-iostore-reading.md) and the
+IoStore containers, newer versions, and cross-partition chunks remain
+unsupported. Encrypted pak indexes and entries can use a locally supplied key;
+see the [pak reading guide](../../../../docs/unreal-pak-reading.md). See the
+[IoStore reading guide](../../../../docs/unreal-iostore-reading.md) and the
 [#352 reporting amendment](../../../../docs/architecture/decisions-amendments-december.md#amendment-2026-12-29-quiet-skipped-notes-for-two-expected-unreal-cases-352).
 No user interface uses these readers; `muteinous diagnose` prints skipped notes.
 

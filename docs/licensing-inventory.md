@@ -25,6 +25,18 @@ not legal clearance.
 
 **Dated update (2026-12-29):** `tokenizers` 1.0.1 is also a direct runtime dependency. The maintainer separately approved `colored` in the `tokenizers` 1.0.1 wheel only; the earlier MPL-2.0 approval covers `tqdm` and `hf-xet`. See [context-judge runtime dependencies](#context-judge-runtime-dependencies-242).
 
+**Dated update (2026-12-29; #262):** `pycryptodome` 4.8.1 is a direct runtime
+dependency for AES-256 pak decryption. The installed wheel metadata declares
+`BSD-2-Clause AND Unlicense AND MIT` and lists `LICENSE.rst`,
+`src/mldsa-native/LICENSE`, and `src/mlkem-native/LICENSE`. `LICENSE.rst`
+describes public-domain PyCrypto-origin code, BSD-2-Clause direct
+contributions, and mldsa-native/mlkem-native third-party code offered under
+Apache-2.0 OR ISC OR MIT. The wheel has no runtime Python requirements per its
+metadata. This is installed-wheel metadata and license-file evidence only,
+not a complete binary/license-graph review or legal clearance; exact
+distribution artifacts and applicable notices remain subject to normal
+release-time review.
+
 ## Development and build tools
 
 The licence-review exemption approved on 2026-11-28 applies to exclusively development and build tools locked in [uv.lock](../uv.lock) that are not distributed in Muteinous wheels, sdists or releases. Review such a tool's terms if the tool itself, or material copied or generated from it, is redistributed. A package also required at runtime is outside this development-only exemption.

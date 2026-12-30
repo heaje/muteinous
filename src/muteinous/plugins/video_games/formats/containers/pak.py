@@ -9,9 +9,14 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
 from typing import BinaryIO, NoReturn
 
+from Crypto.Cipher import AES
+
+from muteinous.core.archive_key import ArchiveKey
 from muteinous.plugins.video_games.formats.containers.compression import decode_block
 from muteinous.plugins.video_games.formats.containers.zip_archive import unsafe_name
 from muteinous.plugins.video_games.formats.errors import (
+    IncorrectKey,
+    KeyRequired,
     MalformedFormat,
     ReadCancelled,
     SkippedContent,
@@ -67,6 +72,16 @@ class PakDirectory:
 def _check(cancelled: Callable[[], bool] | None) -> None:
     if cancelled is not None and cancelled():
         raise ReadCancelled("Pak read cancelled")
+
+
+def _decrypt(data: bytes, key: ArchiveKey) -> bytes:
+    if len(data) % AES.block_size:
+        raise MalformedFormat("encrypted pak data is not block aligned")
+    return AES.new(key.value, AES.MODE_ECB).decrypt(data)
+
+
+def _align16(size: int) -> int:
+    return (size + AES.block_size - 1) & ~(AES.block_size - 1)
 
 
 def _exact(
@@ -179,8 +194,6 @@ def read_footer(stream: BinaryIO, size: int) -> PakFooter:
     footer = found[0]
     if footer.version == 9 and footer.frozen:
         raise UnsupportedFormat("frozen V9 pak index is unsupported")
-    if footer.encrypted_index:
-        raise UnsupportedFormat("encrypted pak indexes are unsupported")
     return footer
 
 
@@ -293,13 +306,20 @@ def read_directory(
     stream: BinaryIO,
     size: int,
     *,
+    archive_key: ArchiveKey | None = None,
     cancelled: Callable[[], bool] | None = None,
 ) -> PakDirectory:
     footer = read_footer(stream, size)
     raw = _exact(
         stream, footer.index_offset, footer.index_size, footer.offset, cancelled
     )
+    if footer.encrypted_index:
+        if archive_key is None:
+            raise KeyRequired("Encrypted pak index requires a key")
+        raw = _decrypt(raw, archive_key)
     if hashlib.sha1(raw).digest() != footer.index_hash:
+        if footer.encrypted_index:
+            raise IncorrectKey("Pak key is incorrect or encryption is unverifiable")
         raise MalformedFormat("pak index SHA-1 mismatch")
     reader = _Reader(raw)
     reader.string()
@@ -321,7 +341,9 @@ def read_directory(
             if total_path_characters > MAX_TOTAL_PATH_CHARACTERS:
                 raise UnsupportedFormat("pak path data exceeds supported limit")
             entries.append(entry)
-        if reader.pos != len(raw):
+        if reader.pos != len(raw) and not (
+            footer.encrypted_index and len(raw) - reader.pos <= 15
+        ):
             raise MalformedFormat("unexpected trailing pak index bytes")
     else:
         top_count = reader.number("<I")
@@ -365,10 +387,18 @@ def read_directory(
             if total_blocks > MAX_TOTAL_BLOCKS:
                 raise UnsupportedFormat("pak block count exceeds supported limit")
             nonencoded.append(entry)
-        secondary = _exact(
+        secondary_stored = _exact(
             stream, secondary_offset, secondary_size, footer.offset, cancelled
         )
+        if footer.encrypted_index:
+            if archive_key is None:
+                raise KeyRequired("Encrypted pak index requires a key")
+            secondary = _decrypt(secondary_stored, archive_key)
+        else:
+            secondary = secondary_stored
         if hashlib.sha1(secondary).digest() != secondary_hash:
+            if footer.encrypted_index:
+                raise IncorrectKey("Pak key is incorrect or encryption is unverifiable")
             raise MalformedFormat("full-directory index SHA-1 mismatch")
         dr = _Reader(secondary)
         dirs = dr.number("<I")
@@ -414,7 +444,10 @@ def read_directory(
                             )
                         decoded_records[reference] = cached_record
                     entries.append(replace(cached_record, path=path))
-        if dr.pos != len(secondary) or directory_entries != top_count:
+        if (
+            dr.pos != len(secondary)
+            and not (footer.encrypted_index and len(secondary) - dr.pos <= 15)
+        ) or directory_entries != top_count:
             raise MalformedFormat("full-directory index count mismatch")
     problems: list[tuple[str, Exception]] = []
     counts = Counter(entry.path for entry in entries if not entry.deleted)
@@ -435,7 +468,10 @@ def read_directory(
                 (name, MalformedFormat("pak entry lies outside archive bounds"))
             )
         else:
-            end = entry.offset + _entry_header_size(footer, entry) + entry.stored_size
+            payload_extent = (
+                _align16(entry.stored_size) if entry.encrypted else entry.stored_size
+            )
+            end = entry.offset + _entry_header_size(footer, entry) + payload_extent
             if end > footer.index_offset:
                 problems.append(
                     (name, MalformedFormat("pak entry lies outside archive bounds"))
@@ -605,19 +641,24 @@ def _block_ranges(
         raise MalformedFormat("pak decoded block exceeds limit")
     previous_end = -1
     stored_total = 0
-    entry_end = entry.offset + header_size + entry.stored_size
+    entry_end = (
+        entry.offset
+        + header_size
+        + (_align16(entry.stored_size) if entry.encrypted else entry.stored_size)
+    )
     for (start, end), decoded in zip(entry.blocks, decoded_sizes):
         if start < 0 or end <= start or end - start > MAX_BLOCK_STORED:
             raise MalformedFormat("invalid pak stored block range")
         absolute = start if version <= 4 else entry.offset + start
         if absolute < entry.offset + header_size:
             raise MalformedFormat("pak block overlaps local header")
-        if absolute + end - start > entry_end:
+        stored_extent = _align16(end - start) if entry.encrypted else end - start
+        if absolute + stored_extent > entry_end:
             raise MalformedFormat("pak block exceeds entry data bounds")
         if absolute < previous_end:
             raise MalformedFormat("overlapping or unordered pak blocks")
-        previous_end = absolute + end - start
-        stored_total += end - start
+        previous_end = absolute + stored_extent
+        stored_total += ((end - start + 15) & ~15) if entry.encrypted else end - start
         result.append((absolute, end - start, decoded))
     if stored_total != entry.stored_size:
         raise MalformedFormat("pak block sizes disagree with entry")
@@ -630,10 +671,33 @@ def _decode_entry_blocks(
     entry: PakEntry,
     header_size: int,
     *,
+    archive_key: ArchiveKey | None,
     cancelled: Callable[[], bool] | None,
-) -> Iterator[tuple[bytes, bytes]]:
+) -> Iterator[tuple[bytes, bytes, bytes]]:
     if not entry.selector:
         position = entry.offset + header_size
+        if entry.encrypted:
+            if archive_key is None:
+                raise KeyRequired("Encrypted pak entry requires a key")
+            if entry.stored_size != entry.size:
+                raise MalformedFormat("encrypted uncompressed pak entry sizes disagree")
+            clear_size = 0
+            while clear_size < entry.size:
+                _check(cancelled)
+                amount = min(CHUNK_SIZE, _align16(entry.size - clear_size))
+                amount = _align16(amount)
+                ciphertext = _exact(
+                    stream,
+                    position + clear_size,
+                    amount,
+                    footer.index_offset,
+                    cancelled,
+                )
+                clear = _decrypt(ciphertext, archive_key)
+                useful = min(entry.size - clear_size, len(clear))
+                yield clear[:useful], ciphertext, clear[:useful]
+                clear_size += useful
+            return
         remaining = entry.stored_size
         while remaining:
             _check(cancelled)
@@ -646,7 +710,7 @@ def _decode_entry_blocks(
             )
             position += len(block)
             remaining -= len(block)
-            yield block, block
+            yield block, block, block
         return
     method = _method(footer, entry)
     if method == "Unsupported":
@@ -655,11 +719,54 @@ def _decode_entry_blocks(
         entry, header_size, footer.version
     ):
         _check(cancelled)
-        data = _exact(stream, offset, stored_size, footer.index_offset, cancelled)
-        decoded = decode_block(method, data, decoded_size)
+        padded_size = ((stored_size + 15) & ~15) if entry.encrypted else stored_size
+        stored_data = _exact(
+            stream, offset, padded_size, footer.index_offset, cancelled
+        )
+        data = stored_data
+        if entry.encrypted:
+            if archive_key is None:
+                raise KeyRequired("Encrypted pak entry requires a key")
+            data = _decrypt(stored_data, archive_key)[:stored_size]
+        try:
+            decoded = decode_block(method, data, decoded_size)
+        except MalformedFormat as error:
+            if entry.encrypted and not footer.encrypted_index:
+                raise IncorrectKey(
+                    "Pak key is incorrect or encryption is unverifiable"
+                ) from error
+            raise
         if len(decoded) != decoded_size:
             raise MalformedFormat("decoded pak block length mismatch")
-        yield decoded, data
+        yield decoded, stored_data, data[:stored_size]
+
+
+def verify_first_encrypted_block(
+    stream: BinaryIO,
+    directory: PakDirectory,
+    entry: PakEntry,
+    archive_key: ArchiveKey,
+    *,
+    cancelled: Callable[[], bool] | None = None,
+) -> bool:
+    """Prove a key by strictly decoding one complete encrypted compressed block."""
+    if not entry.encrypted or not entry.selector:
+        return False
+    header_size, _local = _local_header(stream, directory, entry, cancelled)
+    blocks = _decode_entry_blocks(
+        stream,
+        directory.footer,
+        entry,
+        header_size,
+        archive_key=archive_key,
+        cancelled=cancelled,
+    )
+    try:
+        decoded, _stored, _clear = next(blocks)
+    except StopIteration:
+        return False
+    expected = _block_ranges(entry, header_size, directory.footer.version)[0][2]
+    return len(decoded) == expected
 
 
 def copy_entry(
@@ -668,24 +775,37 @@ def copy_entry(
     entry: PakEntry,
     write: Callable[[bytes], object],
     *,
+    archive_key: ArchiveKey | None = None,
     cancelled: Callable[[], bool] | None = None,
 ) -> None:
-    if entry.encrypted:
-        raise UnsupportedFormat("encrypted pak entries are unsupported")
+    if entry.encrypted and archive_key is None:
+        raise KeyRequired("Encrypted pak entry requires a key")
     header_size, local = _local_header(stream, directory, entry, cancelled)
     digest = hashlib.sha1()
+    clear_digest = hashlib.sha1()
+    hashed = 0
     total = 0
     for decoded in _decode_entry_blocks(
-        stream, directory.footer, entry, header_size, cancelled=cancelled
+        stream,
+        directory.footer,
+        entry,
+        header_size,
+        archive_key=archive_key,
+        cancelled=cancelled,
     ):
         _check(cancelled)
-        output, stored = decoded
+        output, stored, decrypted = decoded
         write(output)
-        digest.update(stored)
+        hashed_bytes = min(len(stored), max(0, entry.stored_size - hashed))
+        digest.update(stored[:hashed_bytes])
+        clear_digest.update(decrypted[:hashed_bytes])
+        hashed += hashed_bytes
         total += len(output)
     if total != entry.size:
         raise MalformedFormat("decoded pak entry size mismatch")
-    if digest.digest() != local.digest:
+    if digest.digest() != local.digest and (
+        not entry.encrypted or clear_digest.digest() != local.digest
+    ):
         raise MalformedFormat("pak entry SHA-1 mismatch")
 
 
@@ -695,10 +815,59 @@ def read_head(
     entry: PakEntry,
     count: int,
     *,
+    archive_key: ArchiveKey | None = None,
     cancelled: Callable[[], bool] | None = None,
 ) -> bytes:
     if entry.encrypted:
-        raise UnsupportedFormat("encrypted pak entries are unsupported")
+        if archive_key is None:
+            raise KeyRequired("Encrypted pak entry requires a key")
+        if count <= 0 or not entry.size:
+            return b""
+        header_size, _local = _local_header(stream, directory, entry, cancelled)
+        if not entry.selector:
+            want = min(count, entry.size)
+            stored = _align16(want)
+            ciphertext = _exact(
+                stream,
+                entry.offset + header_size,
+                stored,
+                directory.footer.index_offset,
+                cancelled,
+            )
+            return _decrypt(ciphertext, archive_key)[:want]
+        method = _method(directory.footer, entry)
+        if method == "Unsupported":
+            raise UnsupportedFormat("unsupported pak compression method")
+        result = bytearray()
+        for offset, stored_size, decoded_size in _block_ranges(
+            entry, header_size, directory.footer.version
+        ):
+            _check(cancelled)
+            want = min(count - len(result), decoded_size)
+            if not want:
+                break
+            data = _exact(
+                stream,
+                offset,
+                _align16(stored_size),
+                directory.footer.index_offset,
+                cancelled,
+            )
+            clear = _decrypt(data, archive_key)[:stored_size]
+            try:
+                decoded = decode_block(method, clear, decoded_size, want)
+            except MalformedFormat as error:
+                if not directory.footer.encrypted_index:
+                    raise IncorrectKey(
+                        "Pak key is incorrect or encryption is unverifiable"
+                    ) from error
+                raise
+            if len(decoded) < want:
+                raise MalformedFormat("decoded pak block shorter than requested")
+            result.extend(decoded[:want])
+            if len(result) >= count:
+                break
+        return bytes(result)
     if count <= 0:
         return b""
     header_size, _local = _local_header(stream, directory, entry, cancelled)
@@ -723,10 +892,10 @@ def read_head(
         want = min(count - len(result), decoded_size)
         if not want:
             break
-        data = _exact(
+        block_data = _exact(
             stream, offset, stored_size, directory.footer.index_offset, cancelled
         )
-        decoded = decode_block(method, data, decoded_size, want)
+        decoded = decode_block(method, block_data, decoded_size, want)
         if len(decoded) < want:
             raise MalformedFormat("decoded pak block shorter than requested")
         result.extend(decoded[:want])

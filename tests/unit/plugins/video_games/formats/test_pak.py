@@ -8,6 +8,8 @@ from dataclasses import replace
 
 import pytest
 
+from muteinous.core.archive_key import ArchiveKey
+from muteinous.plugins.video_games.formats.audio.pak import check_pak_key
 from muteinous.plugins.video_games.formats.containers import pak as pak_module
 from muteinous.plugins.video_games.formats.containers.compression import decode_block
 from muteinous.plugins.video_games.formats.containers.pak import (
@@ -19,12 +21,123 @@ from muteinous.plugins.video_games.formats.containers.pak import (
     read_head,
 )
 from muteinous.plugins.video_games.formats.errors import (
+    IncorrectKey,
+    KeyRequired,
     MalformedFormat,
     ReadCancelled,
     SkippedContent,
     UnsupportedFormat,
 )
-from tests.support.pak import PakFixtureEntry, build_pak, build_v11_pak
+from tests.support.pak import (
+    PakFixtureEntry,
+    build_pak,
+    build_v11_pak,
+    build_v11_pak_many,
+)
+
+KEY = bytes(range(32))
+KEY_VALUE = ArchiveKey(KEY)
+
+
+@pytest.mark.parametrize("version", (5, 11))
+def test_encrypted_pak_reads_plain_and_multiblock_compressed_entries(
+    version: int,
+) -> None:
+    plain = b"generic encrypted payload"
+    compressed = b"multi block compressed content" * 3
+    entries = (
+        PakFixtureEntry("plain.bin", plain, encrypted=True),
+        PakFixtureEntry("compressed.bin", compressed, "Zlib", 19, encrypted=True),
+    )
+    if version < 10:
+        raw = build_pak(entries, version=version, key=KEY)
+    else:
+        raw = build_v11_pak_many(entries, key=KEY)
+    stream = io.BytesIO(raw)
+    directory = read_directory(stream, len(raw), archive_key=KEY_VALUE)
+    assert len(directory.entries) == 2
+    for entry, expected in zip(directory.entries, (plain, compressed)):
+        target = io.BytesIO()
+        copy_entry(stream, directory, entry, target.write, archive_key=KEY_VALUE)
+        assert target.getvalue() == expected
+        assert (
+            read_head(stream, directory, entry, 4, archive_key=KEY_VALUE)
+            == expected[:4]
+        )
+
+
+@pytest.mark.parametrize("version", (5, 11))
+def test_encrypted_index_requires_and_verifies_key(version: int) -> None:
+    entries = (
+        PakFixtureEntry("plain.bin", b"payload", encrypted=True),
+        PakFixtureEntry(
+            "compressed.bin",
+            b"compressed payload" * 3,
+            "Zlib",
+            11,
+            encrypted=True,
+        ),
+    )
+    raw = (
+        build_pak(entries, version=version, key=KEY, encrypted_index=True)
+        if version < 10
+        else build_v11_pak_many(entries, key=KEY, encrypted_index=True)
+    )
+    stream = io.BytesIO(raw)
+    with pytest.raises(KeyRequired):
+        read_directory(stream, len(raw))
+    with pytest.raises(IncorrectKey):
+        read_directory(stream, len(raw), archive_key=ArchiveKey(bytes(reversed(KEY))))
+    directory = read_directory(stream, len(raw), archive_key=KEY_VALUE)
+    assert len(directory.entries) == 2
+    for entry, expected in zip(
+        directory.entries, (b"payload", b"compressed payload" * 3)
+    ):
+        target = io.BytesIO()
+        copy_entry(stream, directory, entry, target.write, archive_key=KEY_VALUE)
+        assert target.getvalue() == expected
+
+
+def test_entry_only_key_verification_and_wrong_key_refusal() -> None:
+    compressed = PakFixtureEntry(
+        "opaque.bin", b"compressible block" * 4, "Zlib", 12, encrypted=True
+    )
+    raw = build_pak((compressed,), key=KEY)
+    stream = io.BytesIO(raw)
+    assert check_pak_key(stream, len(raw), KEY_VALUE, ())
+    assert not check_pak_key(stream, len(raw), ArchiveKey(bytes(reversed(KEY))), ())
+
+
+def test_encrypted_entry_without_key_is_required() -> None:
+    raw = build_pak(
+        (PakFixtureEntry("plain.bin", b"payload", encrypted=True),), key=KEY
+    )
+    stream = io.BytesIO(raw)
+    directory = read_directory(stream, len(raw))
+    with pytest.raises(KeyRequired):
+        read_head(stream, directory, directory.entries[0], 1)
+
+
+def test_corrupted_encrypted_entry_fails_its_stored_hash() -> None:
+    raw = bytearray(
+        build_pak(
+            (PakFixtureEntry("opaque.bin", b"uncompressed payload", encrypted=True),),
+            key=KEY,
+        )
+    )
+    stream = io.BytesIO(raw)
+    directory = read_directory(stream, len(raw))
+    entry = directory.entries[0]
+    payload = entry.offset + pak_module._entry_header_size(directory.footer, entry)
+    raw[payload] ^= 0x80
+    with pytest.raises(MalformedFormat, match="SHA-1"):
+        copy_entry(
+            io.BytesIO(raw),
+            directory,
+            entry,
+            io.BytesIO().write,
+            archive_key=KEY_VALUE,
+        )
 
 
 @pytest.mark.parametrize(

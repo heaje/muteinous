@@ -58,6 +58,18 @@ class OpenSound(Protocol):
 OpenVolume = Callable[[int], AbstractContextManager[tuple[BinaryIO, int]]]
 
 
+class Reusable(Protocol):
+    """Optional source-validity check used before reusing container results."""
+
+    def __call__(
+        self,
+        stream: BinaryIO,
+        size: int,
+        *,
+        cancelled: Callable[[], bool] | None = None,
+    ) -> bool: ...
+
+
 class MinimumTemporary(Protocol):
     def __call__(
         self,
@@ -171,6 +183,7 @@ class AudioFormat:
     confirms_head: Callable[[BinaryIO, Callable[[], bool]], bool] | None = None
     cross_references: bool = False
     unclaimed_confirm_size: int | None = None
+    reusable: Reusable | None = None
 
     @contextmanager
     def read_sound(
