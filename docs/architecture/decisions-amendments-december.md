@@ -621,6 +621,8 @@ Match rules identity becomes `match-rules-3`, so stored filtering results are no
 
 ## Amendment 2026-12-29: binding checks cover every build and test input (#353)
 
+> **Later change ([#380](https://github.com/heaje/muteinous/issues/380)):** The version line in the generated notices now comes from `scripts/oozextract_notices.py`, so a version change no longer needs an `about.hbs` edit (notice bytes unchanged); a test in the required suite runs `scripts/release_source.py` with real Git and a controlled Cargo, while real vendoring and the offline build still first run in a release. These are implementation choices, not maintainer decisions.
+
 **Status: requested in [#353](https://github.com/heaje/muteinous/issues/353), an issue created at the maintainer's request.**
 
 **Implementation choices, not decided by the maintainer:** the path list, the release-only choice and the cargo-about definition, described below.
