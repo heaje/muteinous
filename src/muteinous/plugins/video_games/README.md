@@ -31,12 +31,14 @@ are passed to existing readers; nested archives are refused. See the
 [FBQ reading guide](../../../../docs/fbq-reading.md). No app screen uses this
 reader yet.
 
-Headerless Opus packet clips are read from loose files by byte offset. Long
-unread strict packet runs, complete variant clips, and recognized files with
-less than half of their bytes covered by clips and padding are reported as scan
-failures. See the
-[Opus packet reading guide](../../../../docs/opus-packet-reading.md). No app
-screen uses this reader.
+Headerless Opus packet clips and detected mono/stereo IMA ADPCM are read from
+recognized loose files by byte offset. ADPCM counts toward read coverage and
+the existing mostly-unread report. Long unread strict packet runs, complete
+variant clips, and recognized files with less than half of their bytes covered
+by Opus clips, ADPCM sounds and padding are reported as scan failures. See the
+[Opus packet reading guide](../../../../docs/opus-packet-reading.md) and the
+[ADPCM reading guide](../../../../docs/xbox-adpcm-reading.md). No app screen
+uses this reader.
 
 Unreal IoStore `.utoc` indexes and `.ucas` partitions are also read for
 supported audio entries. Chunks without directory paths are ignored, and
