@@ -104,10 +104,9 @@ header version 1. All were listed and counted, and all 805 sounds decoded withou
 an error: 803 HCA and 2 Ogg Vorbis (the Ogg Vorbis ones in the version 1 banks).
 No listening check was made.
 
-The same check found 958 other `.sab` files, 36 to 11,016 bytes long, that begin
-with a different four-byte identifier. PyAV 19.1.0 and vgmstream r2168 refuse all
-of them, and no known audio signature was found inside. That they hold no audio
-is inferred, not proven. Their format was not identified.
+The same check found 958 other `.sab` files, 36 to 11,016 bytes long. PyAV
+19.1.0 and vgmstream r2168 refuse all of them. A later read-only check examined
+these files; see [Other files with a `.sab` suffix](#other-files-with-a-sab-suffix).
 
 The same check used the app's own listing on 606 supported ZIP, VPK, BIF, P3A,
 pak and IoStore archives and found no `.sab` or `.mab` entries. It could not
@@ -115,3 +114,39 @@ check the contents of 578 more files claimed by those readers: 512 pak files
 were refused as unsupported and 66 pak and IoStore files were skipped. Archives
 the app does not read, including CRAF (#270), were not checked. No file beginning `sabf` or `mabf` was
 found under another suffix among 258,157 files.
+
+## Other files with a `.sab` suffix
+
+A read-only check on the same PC (2026-12-30,
+[issue #384](https://github.com/heaje/muteinous/issues/384)) looked at the 958
+`.sab` files that are not SEAD banks (699 distinct contents, from four installed
+games, all in text folders). Their structure and readable fields show tables of
+character behaviour ("AI") rules, not sound banks. This does not establish what
+the unreadable bytes described below hold.
+
+- A seven-letter identifier and a zero byte are followed by a four-byte
+  big-endian version number: 1 (353 files) or 5 (605 files).
+- A header of 36, 40 or 72 bytes is followed by 0, 1, 8 or 9 records of 1,024
+  bytes (version 1) or 1,216 bytes (version 5). All 958 file sizes fit this
+  exactly.
+- Records hold rule rows with values such as angles and distances. 84% of the
+  bytes after the first 16 are zero.
+- 694 of the 707 per-game file names match the name of a character model file
+  in the same game. One game keeps a copy per language; the copies of all its
+  126 names are byte-identical.
+- Readable text: none in version 5. In version 1: skill identifiers, condition
+  and action names, and developers' notes in Japanese about behaviour. No line
+  of dialogue was found.
+- Two files also hold, in their last records, part of a list of battle-voice
+  clip names and numbers. They do not hold the text of those lines.
+- Three files (those two and one more) hold bytes in text fields, and two of
+  them also one whole 1,024-byte record, that could not be read as text or as
+  rule values. They look random. They may be leftover memory from the tool that
+  wrote the files (an inference); this was not established. No decoding of them
+  was attempted.
+
+The app still reports these files as unsupported ("not a SEAD bank"). The
+maintainer allowed a quiet skipped note only if it is confirmed that they hold
+no sound, no dialogue and no link from dialogue text to voice clips. Because of
+the unread bytes and the voice clip names, the agent session did not treat that
+as confirmed; this is the agent's judgment, not a maintainer decision.

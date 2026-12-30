@@ -248,6 +248,8 @@ Navigate to the detailed coverage row; canonical decision text and amendments re
 
 ## [SEAD header variant survey (#266)](decision-coverage-evidence.md#sead-header-variant-survey-266)
 
+## [Non-SEAD `.sab` files (#384)](decision-coverage-evidence.md#non-sead-sab-files-384)
+
 ## [CRAF SEAD reading (#270)](decision-coverage-evidence.md#craf-sead-reading-270)
 
 ## [SEAD banks in cooked pak assets (#408)](decision-coverage-evidence.md#sead-banks-in-cooked-pak-assets-408)
