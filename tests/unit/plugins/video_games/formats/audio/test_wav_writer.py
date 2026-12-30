@@ -293,6 +293,36 @@ def test_reversed_multiblock_cut_matches_renderer_and_preserves_outside(
     )
 
 
+def test_refuses_raw_bytes_that_differ_from_decoded_pcm(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import muteinous.plugins.video_games.formats.audio.wav_writer as writer
+
+    data = struct.pack("<" + "h" * 10, *range(100, 110))
+    raw = make_wav(data, after=chunk(b"TAIL", b"padding"))
+    source, staged = tmp_path / "source.wav", tmp_path / "staged.wav"
+    source.write_bytes(raw)
+    info = read_info(source, len(raw))
+    data_start = raw.index(b"data") + 8
+    shifted_start = data_start + info.frame_bytes
+    assert shifted_start + len(data) <= len(raw)
+    assert raw[shifted_start : shifted_start + len(data)] != data
+    monkeypatch.setattr(
+        writer,
+        "_data_layout",
+        lambda stream, size: (shifted_start, len(data), info.frame_bytes),
+    )
+    with pytest.raises(UnsupportedFormat, match="decoded samples"):
+        write_censored_wav(
+            source,
+            staged,
+            instruction(info),
+            fingerprint=fingerprint_file(source),
+            pcm=info,
+        )
+    assert not staged.exists()
+
+
 def assert_outside_preserved(
     raw: bytes, result: bytes, info: PCMFormat, edit: AudioInstruction
 ) -> None:

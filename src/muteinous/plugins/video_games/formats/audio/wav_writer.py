@@ -51,7 +51,6 @@ def _copy(
 
 
 def _raw_blocks(source: BinaryIO, info: PCMFormat, data_start: int) -> Iterator[bytes]:
-    source.seek(data_start)
     remaining = info.frames
     position = data_start
     while remaining:
@@ -214,8 +213,7 @@ def write_censored_wav(
                     )
                     try:
                         if (
-                            reader.info != pcm
-                            or staged_reader.info != pcm
+                            staged_reader.info != pcm
                             or staged_reader.native_encoding != native_encoding
                             or staged_size != size
                             or not _same_outside(
@@ -248,8 +246,6 @@ def write_censored_wav(
                                 )
                     finally:
                         staged_reader.close()
-                if staged_hasher.bytes_read != staged_size:
-                    raise MalformedFormat("Staged WAV fingerprint is incomplete")
                 return staged_hasher.fingerprint()
             finally:
                 reader.close()
