@@ -434,3 +434,37 @@ def test_other_layout_subclass_and_unreadable_level_are_reported() -> None:
         problem.key == "broken.umap" and isinstance(problem.error, UnsupportedFormat)
         for problem in listing.problems
     )
+
+
+@pytest.mark.parametrize(
+    ("extra_audio", "listed", "reported"),
+    ((False, True, False), (True, False, True)),
+)
+def test_extra_soundwave_named_export_counts_only_when_audio_validates(
+    extra_audio: bool, listed: bool, reported: bool
+) -> None:
+    fixture = build_package(
+        "OGG",
+        encoded_ogg("vorbis", 4800),
+        extra_class_name="CustomSoundWave",
+        extra_export_valid_audio=extra_audio,
+    )
+    archive = build_pak(
+        (
+            PakFixtureEntry("sound.uasset", fixture.uasset),
+            PakFixtureEntry("sound.uexp", fixture.uexp),
+        ),
+        version=5,
+    )
+    fmt = pak_format((OGG_FORMAT,))
+    assert fmt.sounds is not None
+    listing = fmt.sounds(io.BytesIO(archive), len(archive))
+    assert ("sound.uasset" in {sound.key for sound in listing.sounds}) is listed
+    assert (
+        any(
+            problem.key == "sound.uasset"
+            and isinstance(problem.error, UnsupportedFormat)
+            for problem in listing.problems
+        )
+        is reported
+    )

@@ -207,8 +207,9 @@ def pak_format(
         stream: BinaryIO,
         directory: PakDirectory,
         cancelled: Callable[[], bool] | None,
+        candidate_exports: tuple[tuple[str, int, int], ...] | None = None,
     ) -> tuple[tuple[tuple[int, int], ...], tuple[str, ...], Exception | None]:
-        candidates = tuple(
+        candidates = candidate_exports or tuple(
             (name, start, length)
             for name, start, length in package.class_exports
             if name != "SoundWave"
@@ -431,12 +432,27 @@ def pak_format(
                     unreadable_subclasses: tuple[str, ...] = ()
                     if package.soundwave_exports:
                         sound_ranges = list(package.soundwave_exports)
-                        sound_ranges.extend(
-                            (start, length)
-                            for class_name, start, length in package.class_exports
-                            if class_name != "SoundWave"
-                            and class_name.endswith("SoundWave")
+                        possible_extras = tuple(
+                            export
+                            for export in package.class_exports
+                            if export[0] != "SoundWave"
+                            and export[0].endswith("SoundWave")
                         )
+                        if (
+                            possible_extras
+                            and has_codec_name
+                            and export_entry is not None
+                        ):
+                            valid_ranges, _, _ = subclass_ranges(
+                                package,
+                                export_entry,
+                                bulk_entry,
+                                stream=stream,
+                                directory=directory,
+                                cancelled=cancelled,
+                                candidate_exports=possible_extras,
+                            )
+                            sound_ranges.extend(valid_ranges)
                     else:
                         sound_ranges = []
                         if has_codec_name and export_entry is not None:

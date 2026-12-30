@@ -139,8 +139,8 @@ A mere mention or reference is not reported. The table check understands
 package header forms `-6` through `-9`, but does not list new sounds. Packages
 with uninterpretable tables or tables beyond the first 1 MiB are not
 reported. A subclass with another name whose data cannot be read is not
-reported. A differently named subclass in a package that also has a SoundWave
-export is not checked. A saved scan reusing an unchanged archive does not list
+reported. An extra `*SoundWave` export next to a SoundWave whose data cannot be
+read is not reported. A saved scan reusing an unchanged archive does not list
 it again or produce a new report until a fresh scan. No real game with sounds
 in levels or SoundWave subclasses has been seen. These reporting choices are
 implementation choices by the agent session, not maintainer decisions.
