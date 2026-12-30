@@ -29,6 +29,7 @@ from muteinous.infrastructure.storage.bundles import ResultStore, Selection
 from muteinous.models.source import SourceAssetId
 from muteinous.plugins.video_games.discovery import probe_installation, select_folder
 from muteinous.plugins.video_games.scanning import job as scan_job
+from muteinous.plugins.video_games.scanning import speech as speech_job
 from muteinous.plugins.video_games.scanning.job import submit_scan
 from muteinous.plugins.video_games.scanning.persistence import InstallationPersistence
 from tests.support.job_queue import ControlledWorker, plan
@@ -191,6 +192,41 @@ def test_legacy_scan_rescan_reuses_saved_speech_without_inference(
         reused = _speech(installation, refreshed, recognizer)
     assert reused == old_speech
     assert recognizer.calls == 0
+
+
+def test_reader_revision_change_rescans_and_reanalyzes_published_results(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "original"
+    root.mkdir()
+    storage = tmp_path / "storage"
+    storage.mkdir()
+    write_wav(root / "voice.wav", data=b"\x81" * 8000)
+    with speech_queue() as queue:
+        installation = _installation(queue, root, storage)
+        saved = _scan(installation)
+        first_recognizer = FakeRecognizer()
+        _speech(installation, saved, first_recognizer)
+        assert first_recognizer.calls == 1
+
+        assert saved.reader_revision is not None
+        next_revision = saved.reader_revision + 1
+        monkeypatch.setattr(scan_job, "READER_REVISION", next_revision)
+        monkeypatch.setattr(speech_job, "READER_REVISION", next_revision)
+
+        opened: list[str] = []
+        scan = installation.start_scan(
+            on_read=lambda _fmt, asset: opened.append(str(asset))
+        )
+        assert queue.drain(5)
+        refreshed = installation.publish_scan(scan)
+        assert opened
+        assert refreshed.reader_revision == next_revision
+
+        recognizer = FakeRecognizer()
+        speech = _speech(installation, refreshed, recognizer)
+    assert recognizer.calls == 1
+    assert speech.analyses
 
 
 def test_persisted_speech_limit_raise_lower_and_reanalysis(

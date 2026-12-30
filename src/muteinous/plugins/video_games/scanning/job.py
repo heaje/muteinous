@@ -52,7 +52,10 @@ from muteinous.plugins.video_games.formats.audio.embedded import (
     EmbeddedEntryCopy,
     EmbeddedSound,
 )
-from muteinous.plugins.video_games.formats.audio.supported import AUDIO_FORMATS
+from muteinous.plugins.video_games.formats.audio.supported import (
+    AUDIO_FORMATS,
+    READER_REVISION,
+)
 from muteinous.plugins.video_games.formats.errors import (
     DecoderUnavailable,
     IncompleteMedia,
@@ -295,12 +298,12 @@ def submit_scan(
     portions: Mapping[str, tuple[LanguagePortion, ...]] | None = None,
     on_read: Callable[[str, SourceAssetId], None] | None = None,
 ) -> str:
-    """Inventory and scan supported standalone audio originals in one job.
+    """Inventory and scan supported audio originals in one job.
 
     Retain the plugin-issued namespace for the same verified original context.
     The caller must establish original provenance; the scan never infers it
-    from a path. A structurally validated previous scan is historical evidence;
-    reuse requires a fresh inventory and actual content verification. No
+    from a path. Previous scan evidence is reused only for the current reader
+    revision, after fresh inventory and actual content verification. No
     cross-installation equivalence or backup resolution is inferred.
 
     Language evidence is optional. Keys are asset IDs or occurrence IDs; see
@@ -349,7 +352,11 @@ def submit_scan(
         reference_map: dict[SourceAssetId, tuple[SoundReference, ...]] = {}
         listed_locations: dict[SourceAssetId, list[tuple[str, tuple[int, int]]]] = {}
         history = (
-            previous if previous is None or previous.unused_chunks is not None else None
+            previous
+            if previous is not None
+            and previous.unused_chunks is not None
+            and previous.reader_revision == READER_REVISION
+            else None
         )
         selected = enumerate_candidates(
             root,
@@ -1227,6 +1234,7 @@ def submit_scan(
             skipped=skipped,
             empty_containers=empty_containers,
             resource_names=resource_names,
+            reader_revision=READER_REVISION,
         )
         return with_language_evidence(
             scanned,

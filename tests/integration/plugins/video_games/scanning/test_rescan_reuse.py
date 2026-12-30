@@ -19,10 +19,116 @@ from muteinous.plugins.video_games.formats.errors import MalformedFormat
 from muteinous.plugins.video_games.scanning import job as job_module
 from muteinous.plugins.video_games.scanning.job import submit_scan
 from tests.support.audio_banks import fmod_container, fsb5, marker
-from tests.support.scanning import make_queue, originals, write_wav
+from tests.support.scanning import make_queue, originals, write_ast, write_wav
 from tests.support.vpk import build_vpk
 from tests.support.wwise import build_wem, stand_in_provider
 from tests.support.wwise_banks import build_bank
+
+
+def test_reader_revision_change_rereads_loose_file_and_keeps_language_hints(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    write_ast(root / "voice.ast")
+    namespace = ProvisionalNamespace("video-games", "known-originals")
+    with make_queue() as queue:
+        first_job = submit_scan(
+            queue, namespace=namespace, root=root, check_original=originals
+        )
+        assert queue.drain(5)
+        first = queue.snapshot(first_job).result
+        assert isinstance(first, ScanResult)
+        assert first.reader_revision == supported_module.READER_REVISION
+        assert first.reader_revision is not None
+
+        monkeypatch.setattr(
+            "muteinous.plugins.video_games.scanning.job.READER_REVISION",
+            first.reader_revision + 1,
+        )
+        opened: list[str] = []
+        changed_job = submit_scan(
+            queue,
+            namespace=namespace,
+            root=root,
+            check_original=originals,
+            previous=replace(first, segment_language_hints={"ast:voice.ast": "ja"}),
+            on_read=lambda _fmt, asset: opened.append(str(asset)),
+        )
+        assert queue.drain(5)
+        changed = queue.snapshot(changed_job).result
+        assert isinstance(changed, ScanResult)
+        assert opened
+        assert changed.reader_revision == first.reader_revision + 1
+        assert changed.segment_language_hints == {"ast:voice.ast": "ja"}
+
+        same_reads: list[str] = []
+        same_job = submit_scan(
+            queue,
+            namespace=namespace,
+            root=root,
+            check_original=originals,
+            previous=changed,
+            on_read=lambda _fmt, asset: same_reads.append(str(asset)),
+        )
+        assert queue.drain(5)
+        same = queue.snapshot(same_job).result
+        assert isinstance(same, ScanResult)
+        assert same_reads == []
+
+        unrecorded_reads: list[str] = []
+        legacy_job = submit_scan(
+            queue,
+            namespace=namespace,
+            root=root,
+            check_original=originals,
+            previous=replace(changed, reader_revision=None),
+            on_read=lambda _fmt, asset: unrecorded_reads.append(str(asset)),
+        )
+        assert queue.drain(5)
+        assert isinstance(queue.snapshot(legacy_job).result, ScanResult)
+        assert unrecorded_reads
+
+
+def test_reader_revision_change_rereads_container(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    (root / "voice.bnk").write_bytes(build_bank([(17, build_wem(b"\x01\x00\x02\x00"))]))
+    namespace = ProvisionalNamespace("video-games", "known-originals")
+    formats = audio_formats(stand_in_provider())
+    with make_queue() as queue:
+        initial_job = submit_scan(
+            queue,
+            namespace=namespace,
+            root=root,
+            check_original=originals,
+            formats=formats,
+        )
+        assert queue.drain(5)
+        initial = queue.snapshot(initial_job).result
+        assert isinstance(initial, ScanResult)
+        assert initial.reader_revision is not None
+        monkeypatch.setattr(
+            "muteinous.plugins.video_games.scanning.job.READER_REVISION",
+            initial.reader_revision + 1,
+        )
+        opened: list[str] = []
+        changed_job = submit_scan(
+            queue,
+            namespace=namespace,
+            root=root,
+            check_original=originals,
+            formats=formats,
+            previous=initial,
+            on_read=lambda _fmt, asset: opened.append(str(asset)),
+        )
+        assert queue.drain(5)
+        changed = queue.snapshot(changed_job).result
+    assert isinstance(changed, ScanResult)
+    assert opened
+    assert changed.reader_revision == initial.reader_revision + 1
 
 
 def _assert_fresh_equivalent(rescan: ScanResult, fresh: ScanResult) -> None:
