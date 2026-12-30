@@ -24,6 +24,8 @@ from muteinous.plugins.video_games.formats.audio.ogg import OGG_FORMAT
 from muteinous.plugins.video_games.formats.containers.upk import (
     Export,
     Package,
+    classify_failure,
+    package_reading,
     read_package,
 )
 from muteinous.plugins.video_games.formats.errors import (
@@ -297,7 +299,14 @@ def upk_format(limits: AudioLimits = DEFAULT_LIMITS) -> AudioFormat:
                     SoundProblem(key, MalformedFormat("Duplicate Unreal sound path"))
                 )
         return SoundListing(
-            tuple(sounds), tuple(problems), references=tuple(references)
+            tuple(sounds),
+            tuple(
+                SoundProblem(
+                    problem.key, classify_failure(problem.error, package.licensee)
+                )
+                for problem in problems
+            ),
+            references=tuple(references),
         )
 
     @contextmanager
@@ -315,15 +324,16 @@ def upk_format(limits: AudioLimits = DEFAULT_LIMITS) -> AudioFormat:
             with temporary_writes():
                 offset = sound.data_offset
                 remaining = sound.data_size
-                while remaining:
-                    if cancelled is not None and cancelled():
-                        raise ReadCancelled("Unreal sound read cancelled")
-                    part = sound.package.read(
-                        source, offset, min(1024 * 1024, remaining)
-                    )
-                    staged.write(part)
-                    offset += len(part)
-                    remaining -= len(part)
+                with package_reading(sound.package.licensee):
+                    while remaining:
+                        if cancelled is not None and cancelled():
+                            raise ReadCancelled("Unreal sound read cancelled")
+                        part = sound.package.read(
+                            source, offset, min(1024 * 1024, remaining)
+                        )
+                        staged.write(part)
+                        offset += len(part)
+                        remaining -= len(part)
             staged.seek(0)
             if staged.read(4) != b"OggS":
                 raise MalformedFormat("Unreal sound no longer starts with OggS")
