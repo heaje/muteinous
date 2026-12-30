@@ -462,6 +462,7 @@ def pak_format(
                             copied_entry(copy_entry, stream, sound, cancelled=cancelled)
                         )
                     else:
+                        stack.enter_context(temporary_writes())
                         staged = cast(
                             BinaryIO,
                             stack.enter_context(

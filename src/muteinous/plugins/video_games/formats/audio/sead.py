@@ -35,6 +35,7 @@ SECTION_ENTRY_SIZE = 0x10
 DEFAULT_FILENAME_SIZE = 0x0F
 TABLE_ALIGNMENT = 16
 MATERIAL_HEADER_SIZE = 0x20
+MATERIAL_READ_BUFFER_SIZE = 4096
 HCA_CODEC_ID = 7
 HCA_EXTRADATA_HEADER_SIZE = 0x10
 HCA_ENCRYPTION_FLAG_OFFSET = 0x0D
@@ -130,14 +131,13 @@ def _material_offsets(
 ) -> list[int]:
     count = struct.unpack("<H", _read(stream, section + 4, 2, size))[0]
     offsets: list[int] = []
-    for index in range(count):
+    table = _read(stream, section + 0x10, count * 4, size) if count else b""
+    for index, (stored,) in enumerate(struct.iter_unpack("<I", table)):
         _check_cancelled(cancelled)
-        stored = struct.unpack(
-            "<I", _read(stream, section + 0x10 + 4 * index, 4, size)
-        )[0]
         if stored < size:
             material = section + stored
-            _read(stream, material, MATERIAL_HEADER_SIZE, size)
+            if material + MATERIAL_HEADER_SIZE > size:
+                raise MalformedFormat("SEAD structure exceeds file")
             offsets.append(material)
     return offsets
 
@@ -161,7 +161,8 @@ def _check_material(
     path: Path, index: int, cancelled: Callable[[], bool] | None, max_bytes: int
 ) -> None:
     size = path.stat().st_size
-    with path.open("rb") as stream:
+    # Checked once per sound; its material reads are scattered.
+    with path.open("rb", buffering=MATERIAL_READ_BUFFER_SIZE) as stream:
         magic = _check_header(stream, size, max_bytes)
         section = _section_layout(stream, size, magic)
         offsets = _material_offsets(stream, size, section, cancelled)
