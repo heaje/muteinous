@@ -6,8 +6,8 @@ import hashlib
 import re
 import tempfile
 from collections.abc import Callable, Iterator, Sequence
-from contextlib import closing, contextmanager
-from dataclasses import dataclass, field
+from contextlib import ExitStack, closing, contextmanager
+from dataclasses import dataclass, field, replace
 from typing import BinaryIO, cast
 
 from blake3 import blake3
@@ -38,6 +38,7 @@ from muteinous.plugins.video_games.formats.audio.embedded import (
     copied_entry,
     reject_identity_conflicts,
 )
+from muteinous.plugins.video_games.formats.audio.sead import find_embedded_bank
 from muteinous.plugins.video_games.formats.containers.compression import decode_block
 from muteinous.plugins.video_games.formats.containers.cooked import (
     MAX_PACKAGE_BYTES,
@@ -58,6 +59,8 @@ from muteinous.plugins.video_games.formats.errors import (
     ReadCancelled,
     UnsupportedFormat,
 )
+
+EMBEDDED_UASSET_PROBE_BYTES = 64 * 1024
 
 
 @dataclass(frozen=True, slots=True)
@@ -203,6 +206,7 @@ def iostore_format(
 ) -> AudioFormat:
     formats = tuple(inner)
     max_head = max((fmt.head_size for fmt in formats), default=0)
+    sead = next((fmt for fmt in formats if fmt.id == "sead"), None)
     inner_suffixes = frozenset(ext for fmt in formats for ext in fmt.suffixes)
 
     def report(
@@ -290,13 +294,15 @@ def iostore_format(
                             start,
                             source_size,
                             sound.skip,
-                            max_head,
+                            max(max_head, EMBEDDED_UASSET_PROBE_BYTES)
+                            if suffix(entry.path) == ".uasset" and sead is not None
+                            else max_head,
                             sound.size,
                             cancelled=cancelled,
                         )
                     except MalformedFormat as error:
                         read_error = error
-                if nested_archive(entry.path, head):
+                if nested_archive(entry.path, head[:max_head]):
                     report(
                         entry.path,
                         UnsupportedFormat("Nested archives are unsupported in IoStore"),
@@ -304,7 +310,20 @@ def iostore_format(
                         summary,
                     )
                     return
-                fmt = claim(formats, entry.path, head)
+                embedded_bank = (
+                    find_embedded_bank(
+                        head,
+                        entry.size,
+                        cooked_tag=False,
+                    )
+                    if suffix(entry.path) == ".uasset" and sead is not None
+                    else None
+                )
+                fmt = (
+                    sead
+                    if embedded_bank is not None
+                    else claim(formats, entry.path, head[:max_head])
+                )
                 if fmt is None:
                     if (
                         suffix(entry.path) == ".uasset"
@@ -482,14 +501,46 @@ def iostore_format(
                 assert opened is not None
                 try:
                     span_source = bounded_slice(opened[0], start, span, opened[1])
-                    with copied_entry(
-                        copy_entry, span_source, sound, cancelled=cancelled
-                    ) as staged:
+                    with ExitStack() as stack:
+                        staged: BinaryIO
+                        if embedded_bank is not None:
+                            stack.enter_context(temporary_writes())
+                            staged = cast(
+                                BinaryIO,
+                                stack.enter_context(
+                                    tempfile.SpooledTemporaryFile(
+                                        max_size=8 * 1024 * 1024
+                                    )
+                                ),
+                            )
+                            copy_entry(
+                                span_source,
+                                sound,
+                                staged.write,
+                                cancelled=cancelled,
+                            )
+                        else:
+                            staged = stack.enter_context(
+                                copied_entry(
+                                    copy_entry,
+                                    span_source,
+                                    sound,
+                                    cancelled=cancelled,
+                                )
+                            )
                         staged.seek(0, 2)
-                        bank_size = staged.tell()
+                        staged_size = staged.tell()
                         staged.seek(0)
+                        if embedded_bank is not None:
+                            bank_offset, bank_size = embedded_bank
+                            bank_source = bounded_slice(
+                                staged, bank_offset, bank_size, entry.size
+                            )
+                        else:
+                            bank_size = staged_size
+                            bank_source = staged
                         bank_listing = fmt.sounds(
-                            staged, bank_size, cancelled=cancelled
+                            bank_source, bank_size, cancelled=cancelled
                         )  # type: ignore[misc]
                         inner_sounds = bank_listing.sounds
                         inner_problems = bank_listing.problems
@@ -513,7 +564,11 @@ def iostore_format(
                         item.prefetch,
                         sound.extents,
                         format=fmt,
-                        inner=item,
+                        inner=(
+                            replace(item, offset=item.offset + embedded_bank[0])
+                            if embedded_bank is not None
+                            else item
+                        ),
                         entry=sound,
                         release=release,
                     )
@@ -722,12 +777,25 @@ def iostore_format(
                         start,
                         source_size,
                         skip,
-                        max_head,
+                        max(max_head, EMBEDDED_UASSET_PROBE_BYTES)
+                        if suffix(entry.path) == ".uasset" and sead is not None
+                        else max_head,
                         entry.size,
                         cancelled=cancelled,
                     )
-                    fmt = claim(formats, entry.path, head)
-                    if fmt is None or nested_archive(entry.path, head):
+                    if suffix(entry.path) == ".uasset" and sead is not None:
+                        if (
+                            find_embedded_bank(
+                                head,
+                                entry.size,
+                                cooked_tag=False,
+                            )
+                            is not None
+                            and entry.size <= limits.max_bank_bytes
+                        ):
+                            return entry.size
+                    fmt = claim(formats, entry.path, head[:max_head])
+                    if fmt is None or nested_archive(entry.path, head[:max_head]):
                         continue
                     limit = (
                         limits.max_bank_bytes

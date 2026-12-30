@@ -43,8 +43,10 @@ MINIMUM_HCA_HEADER_LENGTH = 8
 COOKED_PACKAGE_TAG_SIZE = 4
 
 
-def find_embedded_bank(head: bytes, total: int) -> tuple[int, int] | None:
-    """Find a little-endian SEAD bank ending before a cooked package tag."""
+def find_embedded_bank(
+    head: bytes, total: int, *, cooked_tag: bool = True
+) -> tuple[int, int] | None:
+    """Find a little-endian SEAD bank, optionally before a cooked package tag."""
     start = 0
     while True:
         sabf = head.find(b"sabf", start)
@@ -61,8 +63,13 @@ def find_embedded_bank(head: bytes, total: int) -> tuple[int, int] | None:
         if little_probe > big_probe:
             continue
         declared = struct.unpack_from("<I", head, offset + 0x0C)[0]
-        size = total - offset - COOKED_PACKAGE_TAG_SIZE
-        if size > 0 and declared == size:
+        size = declared
+        end = offset + size
+        if (
+            size >= HEADER_SIZE
+            and end <= total
+            and (not cooked_tag or end == total - COOKED_PACKAGE_TAG_SIZE)
+        ):
             return offset, size
 
 

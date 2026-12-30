@@ -584,8 +584,44 @@ materials. A sample of 600 `.uexp` files in a voice pak had 574 banks, all HCA.
 
 The 16 KiB probe window, strict end position, same-pak `.uasset` sibling
 requirement, and `.uexp` identity are implementation choices made by the agent
-session, not the maintainer. Not verified: listening, speech recognition,
-IoStore, other games, big-endian banks, or a full scan.
+session, not the maintainer. Not verified: listening, speech recognition, other
+games, or big-endian banks. See the following section for IoStore evidence.
+
+A later full scan of the same game with the merged pak code (2026-12-30)
+finished with 196,284 sounds (196,265 SEAD HCA and 19 Ogg Vorbis), 38,356 empty
+sounds skipped, and no sound failures. Fourteen archive links pointing outside
+the game folder were not followed; see [the report](https://github.com/heaje/muteinous/issues/408#issuecomment-8217595723).
+
+## SEAD banks in IoStore assets (#408)
+
+The IoStore adapter probes `.uasset` chunks when SEAD is enabled. The structural
+recognition rule is documented in the [IoStore reading guide](../unreal-iostore-reading.md#sead-banks-in-cooked-assets-408).
+Listing holds an embedded bank in an in-memory spool (8 MiB before spilling to
+disk), as the pak adapter does. No architecture decision or status changed.
+Synthetic tests cover scan/rescan with a bank past 16 KiB followed by other
+data, a reference-only asset, and the temporary-space estimate.
+
+The implementing session reports a read-only check of one installed game on
+one Windows PC on 2026-12-30, using throwaway scripts not in the repository.
+Among 719,452 `.uasset` chunks, a sample of 4,000 (half random, half with
+sound-like paths) contained 1,901 banks (1,889 `sabf`, 12 `mabf`). All were
+little-endian version 2, accepted by the SEAD parser, followed by 48 bytes, and
+started 720 to 22,432 bytes in (median 848). Most had one material; the maximum
+was 64.
+
+On a fixed random sample of 6,000 `.uasset` chunks with warm file cache, listing
+took 0.6 seconds before and 1.1 seconds after the change. It listed 1,218 banks
+(95 MB of chunks) with no problems. Linear projections to all chunks are roughly
+70 seconds before and 130 seconds after; these are estimates, not measurements.
+From samples in eight containers, 96 banks were opened through the scan's
+staged reading path with approved vgmstream: 119 sounds decoded, one empty
+sound was skipped as usual, and 24 banks held more than one sound. One container
+without a file-name index is not read.
+
+The 64 KiB window, allowing trailing data without a required length, `.uasset`
+scope, and identity are implementation choices made by the agent session, not
+the maintainer. Not verified: a full scan of that game, listening, speech
+recognition, cold-cache listing time, other games, or big-endian banks.
 
 ## FBQ archive reading (#260)
 

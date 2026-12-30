@@ -252,6 +252,8 @@ Navigate to the detailed coverage row; canonical decision text and amendments re
 
 ## [SEAD banks in cooked pak assets (#408)](decision-coverage-evidence.md#sead-banks-in-cooked-pak-assets-408)
 
+## [SEAD banks in IoStore assets (#408)](decision-coverage-evidence.md#sead-banks-in-iostore-assets-408)
+
 ## [FBQ archive reading (#260)](decision-coverage-evidence.md#fbq-archive-reading-260)
 
 ## [Headerless Opus packet reading (#271)](decision-coverage-evidence.md#headerless-opus-packet-reading-271)

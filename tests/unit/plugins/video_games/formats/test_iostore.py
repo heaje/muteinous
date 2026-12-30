@@ -11,6 +11,7 @@ import pytest
 from muteinous.plugins.video_games.formats.audio.fsb import fsb_format
 from muteinous.plugins.video_games.formats.audio.iostore import iostore_format
 from muteinous.plugins.video_games.formats.audio.ogg import OGG_FORMAT
+from muteinous.plugins.video_games.formats.audio.sead import sead_format
 from muteinous.plugins.video_games.formats.audio.wav import WAV_FORMAT
 from muteinous.plugins.video_games.formats.containers.iostore import read_directory
 from muteinous.plugins.video_games.formats.errors import (
@@ -18,7 +19,7 @@ from muteinous.plugins.video_games.formats.errors import (
     SkippedContent,
     UnsupportedFormat,
 )
-from tests.support.audio_banks import fsb5
+from tests.support.audio_banks import fsb5, sead_bank
 from tests.support.iostore import IoStoreFixtureEntry, build_iostore
 
 
@@ -354,4 +355,29 @@ def test_iostore_minimum_temporary_uses_largest_claimed_entry(
     assert fmt.minimum_temporary is not None
     assert fmt.minimum_temporary(io.BytesIO(toc), len(toc), volumes=open_volume) == len(
         plain
+    )
+
+
+def test_iostore_embedded_sead_contributes_temporary_space_estimate(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        "muteinous.plugins.video_games.formats.audio.iostore.ARCHIVE_MINIMUM_ENTRY_BYTES",
+        1,
+    )
+    payload = bytes(20 * 1024) + sead_bank() + bytes(48)
+    toc, volumes = build_iostore(
+        (IoStoreFixtureEntry("Sound/voice.uasset", payload, "Zlib"),),
+        block_size=64 * 1024,
+        method="Zlib",
+    )
+
+    @contextmanager
+    def open_volume(index: int) -> Iterator[tuple[BinaryIO, int]]:
+        yield io.BytesIO(volumes[index]), len(volumes[index])
+
+    fmt = iostore_format((sead_format(),))
+    assert fmt.minimum_temporary is not None
+    assert fmt.minimum_temporary(io.BytesIO(toc), len(toc), volumes=open_volume) == len(
+        payload
     )
