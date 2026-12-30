@@ -5,11 +5,18 @@ file-table entry by content using the existing generic audio readers. Identity
 is `bif:<archive path>::<file index>`. Compressed `BIF V1.0` and `BIFCV1.0`
 variants are refused.
 
-**KEY files are not read.** Whether #258 needs them is an open maintainer
-decision, and #258 stays open. Each BIF's own table locates its entries,
-including entries of archives no KEY lists. A KEY would add resource names, so
-none are shown; reading them would also need cross-folder resolution that the
-scan does not have.
+Nearby `.key` files whose first eight bytes are `KEY V1  ` are read: first in
+the BIF's folder, then in each parent folder up to the installation root. The
+nearest folder with a KEY listing the BIF wins. A listing matches the BIF's
+relative path exactly, or by the longest path suffix at a component boundary.
+The KEY resource type must match the BIF table's type; conflicting names or
+types get no name. A damaged KEY V1 is reported as a failure and makes the scan
+incomplete (an implementation choice). Names are display metadata: identity
+does not change, and names are saved with the scan and printed by
+`muteinous diagnose`.
+
+No app screen displays names. Dialogue-text matching is not done, compressed
+BIF remains refused, and `dialog.tlk` is not read.
 
 Raw ACM files use PyAV first. When PyAV cannot decode a stream, the reader checks
 that the declared ACM blocks are structurally complete before trying

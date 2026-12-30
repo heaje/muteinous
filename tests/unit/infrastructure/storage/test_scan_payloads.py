@@ -44,6 +44,14 @@ def test_scan_payload_retains_decoded_source_evidence() -> None:
     assert decode_scan(canonical_json(scan_value(scan))) == scan
 
 
+def test_resource_names_round_trip_as_optional_display_metadata() -> None:
+    named = replace(_scan(), resource_names={"clip": "VOICE"})
+    raw = canonical_json(scan_value(named))
+    assert decode_scan(raw) == named
+    assert b'"resource_names"' in raw
+    assert b'"resource_names"' not in canonical_json(scan_value(_scan()))
+
+
 def test_scan_payload_rejects_incomplete_occurrence() -> None:
     value = scan_value(_scan())
     value["dependencies"] = {}

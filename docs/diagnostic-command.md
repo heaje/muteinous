@@ -14,6 +14,8 @@ Options: `--app-root DIR` selects settings; `--models-root DIR` selects installe
 
 Exit status is 0 when inspection steps complete (individual scan or speech failures and unresolved words are reported), 1 when a step cannot run (including an unavailable context judge) or a job does not complete, 2 for bad arguments, unsafe roots, or refused settings, and 130 on cancellation.
 
+KEY-derived names, when available, are printed as `Sound <segment id>: name=<name>`.
+
 The command does not save scan, speech, match, judge or filtering results. Loading settings can create or update files in the app root: on first run, `censorship-settings.json` is created with default settings and `performance-settings.json` with detected recommendations; loading a schema-1 censorship file migrates and rewrites it. Existing performance settings, including developer overrides, are only read, and refused files are not overwritten. A missing `limit-settings.json` uses in-memory defaults and is not created; an existing valid file is only read. The command does not plan or apply edits, make previews, apply overrides, run the coverage service, use per-content settings, read native text, write to the game, download or activate models, or set up the context model, so it always reports filtering as not completed. Output contains local paths and recognized words; do not publish it. See [speech recognition](speech-recognition.md) for model and analysis details.
 
 ## Context judge answers

@@ -81,6 +81,8 @@ class ScanResult:
     empty_containers: Mapping[SourceAssetId, SourceFingerprint] = field(
         default_factory=dict
     )
+    # Display metadata only; it is not identity or a source dependency.
+    resource_names: Mapping[str, str] = field(default_factory=dict)
 
     @property
     def complete(self) -> bool:
