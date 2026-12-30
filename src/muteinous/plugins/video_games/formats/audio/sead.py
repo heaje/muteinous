@@ -47,15 +47,15 @@ def find_embedded_bank(
     head: bytes, total: int, *, cooked_tag: bool = True
 ) -> tuple[int, int] | None:
     """Find a little-endian SEAD bank, optionally before a cooked package tag."""
-    start = 0
+    start = 1
     while True:
-        sabf = head.find(b"sabf", start)
-        mabf = head.find(b"mabf", start)
-        offsets = [offset for offset in (sabf, mabf) if offset >= 0]
-        if not offsets:
+        tag = head.find(b"abf", start)
+        if tag < 0:
             return None
-        offset = min(offsets)
-        start = offset + 1
+        offset = tag - 1
+        start = tag + 1
+        if head[offset] not in (ord("s"), ord("m")):
+            continue
         if offset + HEADER_SIZE > len(head):
             continue
         little_probe = struct.unpack_from("<H", head, offset + 0x06)[0]

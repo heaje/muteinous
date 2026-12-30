@@ -208,6 +208,16 @@ def test_find_embedded_sead_bank_requires_cooked_extent() -> None:
     bank = sead_bank()
     cooked = b"properties" + bank + bytes.fromhex("c1832a9e")
     assert find_embedded_bank(cooked, len(cooked)) == (len(b"properties"), len(bank))
+    mab = sead_bank(b"mabf")
+    mab_asset = b"properties" + mab + bytes(8)
+    assert find_embedded_bank(mab_asset, len(mab_asset), cooked_tag=False) == (
+        len(b"properties"),
+        len(mab),
+    )
+    rejected_then_valid = b"xabf" + bytes(13) + b"properties" + bank
+    assert find_embedded_bank(
+        rejected_then_valid, len(rejected_then_valid), cooked_tag=False
+    ) == (len(b"xabf") + 13 + len(b"properties"), len(bank))
     wrong_size = bytearray(cooked)
     struct.pack_into("<I", wrong_size, len(b"properties") + 0x0C, len(bank) - 1)
     assert find_embedded_bank(bytes(wrong_size), len(cooked)) is None
