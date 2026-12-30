@@ -165,7 +165,16 @@ def _scan_staged_bank(
     try:
         try:
             staged = stage()
-            count = staged.count(cancelled=cancelled)
+            first_needed = (
+                reuse.find(
+                    f"{prefix}/1",
+                    SourceAssetId(f"{bank_asset}/1"),
+                    dependencies,
+                    staged=False,
+                )
+                is None
+            )
+            count = staged.count(cancelled=cancelled, first_needed=first_needed)
         except ReadCancelled as error:
             if cancelled():
                 raise ScanCancelled("Scan cancelled") from error

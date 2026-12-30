@@ -26,6 +26,9 @@ class DecodeLimits:
     max_report_bytes: int = 64 * 1024
 
 
+BATCH_OUTPUT_BUDGET = 256 * 1024 * 1024
+
+
 @dataclass(frozen=True, slots=True)
 class DecodedWave:
     path: Path
@@ -34,6 +37,7 @@ class DecodedWave:
     loop: tuple[int, int] | None
     source_format: str
     encoding: str
+    subsong_total: int | None = None
 
 
 def _stop_child(child: subprocess.Popen[bytes]) -> None:
@@ -44,17 +48,31 @@ def _stop_child(child: subprocess.Popen[bytes]) -> None:
     child.wait()
 
 
-def _sizes(wave: Path | None, stdout: Path, stderr: Path, limits: DecodeLimits) -> None:
+def _sizes(
+    waves: Path | Sequence[Path] | None,
+    stdout: Path,
+    stderr: Path,
+    limits: DecodeLimits,
+    batch_budget: int | None = None,
+) -> None:
     try:
-        try:
-            output_size = wave.stat().st_size if wave is not None else 0
-        except FileNotFoundError:
-            output_size = 0
-        if output_size > limits.max_output_bytes:
-            raise ToolLimitExceeded(
-                "vgmstream decoded audio exceeded "
-                f"the {describe_limit(limits.max_output_bytes)} output limit"
-            )
+        outputs = (
+            () if waves is None else (waves,) if isinstance(waves, Path) else waves
+        )
+        total = 0
+        for wave in outputs:
+            try:
+                output_size = wave.stat().st_size
+            except FileNotFoundError:
+                continue
+            if output_size > limits.max_output_bytes:
+                raise ToolLimitExceeded(
+                    "vgmstream decoded audio exceeded "
+                    f"the {describe_limit(limits.max_output_bytes)} output limit"
+                )
+            total += output_size
+        if batch_budget is not None and total > batch_budget:
+            raise ToolLimitExceeded("vgmstream decoded batch exceeded its size limit")
         if (
             stdout.stat().st_size > limits.max_report_bytes
             or stderr.stat().st_size > limits.max_report_bytes
@@ -64,9 +82,9 @@ def _sizes(wave: Path | None, stdout: Path, stderr: Path, limits: DecodeLimits) 
         raise ToolFailure("vgmstream output is unavailable") from exc
 
 
-def _validated_result(wave: Path, stdout: Path) -> DecodedWave:
+def _validated_result(wave: Path, report_text: str) -> DecodedWave:
     try:
-        report = json.loads(stdout.read_text(encoding="utf-8", errors="replace"))
+        report = json.loads(report_text)
         if not isinstance(report, dict):
             raise ValueError
 
@@ -154,7 +172,17 @@ def _validated_result(wave: Path, stdout: Path) -> DecodedWave:
         ):
             raise ValueError
         pcm = PCMFormat(rate, channels, representation, frames, 0)  # type: ignore[arg-type]
-        return DecodedWave(wave, 44, pcm, loop, metadata, encoding)
+        total = None
+        stream_info = report.get("streamInfo")
+        if isinstance(stream_info, dict):
+            value = stream_info.get("total")
+            if (
+                not isinstance(value, bool)
+                and isinstance(value, int)
+                and 0 <= value <= 1_000_000
+            ):
+                total = value or 1
+        return DecodedWave(wave, 44, pcm, loop, metadata, encoding, total)
     except ToolError:
         raise
     except (
@@ -192,17 +220,92 @@ class VgmstreamDecoder:
             argv.extend(("-s", str(subsong)))
         argv.extend(("-w", "-o", str(wave), str(source)))
         self._run(argv, wave, directory, stdout, stderr, cancelled)
-        return _validated_result(wave, stdout)
+        try:
+            return _validated_result(
+                wave, stdout.read_text(encoding="utf-8", errors="replace")
+            )
+        except ToolError:
+            raise
+        except OSError as error:
+            raise ToolFailure("vgmstream returned an invalid decode result") from error
+
+    def decode_range(
+        self,
+        source: Path,
+        directory: Path,
+        first: int,
+        last: int,
+        *,
+        cancelled: Callable[[], bool] | None = None,
+    ) -> dict[int, DecodedWave]:
+        if first < 1 or last < first:
+            raise ValueError("invalid subsong range")
+        stdout = directory / "vgmstream.stdout"
+        stderr = directory / "vgmstream.stderr"
+        prefix = directory / "range"
+        waves = [directory / f"range_{index}.wav" for index in range(first, last + 1)]
+        limits = replace(
+            self.limits,
+            max_report_bytes=self.limits.max_report_bytes * (last - first + 1),
+        )
+        self._run(
+            [
+                *self.command,
+                "-I",
+                "-i",
+                "-s",
+                str(first),
+                "-S",
+                str(last),
+                "-w",
+                "-o",
+                str(prefix) + "_?s.wav",
+                str(source),
+            ],
+            waves,
+            directory,
+            stdout,
+            stderr,
+            cancelled,
+            limits=limits,
+            batch_budget=BATCH_OUTPUT_BUDGET,
+        )
+        results: dict[int, DecodedWave] = {}
+        try:
+            lines = stdout.read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
+            return results
+        for line in lines:
+            try:
+                report = json.loads(line)
+                index = report["streamInfo"]["index"]
+                if (
+                    isinstance(index, bool)
+                    or not isinstance(index, int)
+                    or not first <= index <= last
+                    or index in results
+                ):
+                    continue
+                wave = directory / f"range_{index}.wav"
+                result = _validated_result(wave, line)
+                results[index] = result
+            except ToolError, OSError, ValueError, KeyError, TypeError:
+                continue
+        return results
 
     def _run(
         self,
         argv: list[str],
-        wave: Path | None,
+        wave: Path | list[Path] | None,
         directory: Path,
         stdout: Path,
         stderr: Path,
         cancelled: Callable[[], bool] | None,
+        *,
+        limits: DecodeLimits | None = None,
+        batch_budget: int | None = None,
     ) -> None:
+        limits = self.limits if limits is None else limits
         if cancelled is not None and cancelled():
             raise ToolCancelled("vgmstream operation cancelled")
         child: subprocess.Popen[bytes] | None = None
@@ -224,15 +327,15 @@ class VgmstreamDecoder:
                     if cancelled is not None and cancelled():
                         _stop_child(child)
                         raise ToolCancelled("vgmstream operation cancelled")
-                    _sizes(wave, stdout, stderr, self.limits)
-                    if time.monotonic() - started >= self.limits.timeout_seconds:
+                    _sizes(wave, stdout, stderr, limits, batch_budget)
+                    if time.monotonic() - started >= limits.timeout_seconds:
                         _stop_child(child)
                         raise ToolLimitExceeded(
                             "vgmstream exceeded the "
-                            f"{self.limits.timeout_seconds:g}-second time limit"
+                            f"{limits.timeout_seconds:g}-second time limit"
                         )
                     time.sleep(0.01)
-                _sizes(wave, stdout, stderr, self.limits)
+                _sizes(wave, stdout, stderr, limits, batch_budget)
                 if child.returncode == 0xC0000135 or child.returncode == -1073741515:
                     raise ToolUnavailable("vgmstream dependency is unavailable")
                 if child.returncode != 0:

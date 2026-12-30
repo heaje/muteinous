@@ -49,6 +49,7 @@ def main(args: list[str]) -> None:
     if raw.startswith(b"FSB") and source.suffix.lower() != ".fsb":
         _fail("FSB banks require the .fsb extension")
     selected = int(args[args.index("-s") + 1]) if "-s" in args else 1
+    last = int(args[args.index("-S") + 1]) if "-S" in args else selected
     marker = raw.find(b"STANDIN1")
     if marker >= 0:
         start = marker + 8
@@ -66,10 +67,6 @@ def main(args: list[str]) -> None:
                 if "--rate" in args
                 else config["rate"]
             )
-            data_value = sounds[selected - 1]
-            if data_value == "fail":
-                _fail("synthetic subsong failure")
-            data = bytes.fromhex(data_value)
             metadata = config.get("metadataSource", "Synthetic container")
             encoding = config.get("encoding", "PCM16")
         except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
@@ -94,6 +91,55 @@ def main(args: list[str]) -> None:
         metadata = "Generic synthetic format" if "--generic" in args else "Wwise"
         encoding = "PCM16"
         total = 1
+    if "-S" in args and raw.startswith(b"") and marker >= 0:
+        output_template = args[args.index("-o") + 1]
+        for selected in range(selected, last + 1):
+            data_value = sounds[selected - 1]
+            if data_value == "fail":
+                print("synthetic subsong failure", file=sys.stderr)
+                continue
+            data = bytes.fromhex(data_value)
+            _emit(
+                selected,
+                total,
+                channels,
+                rate,
+                data,
+                metadata,
+                encoding,
+                loop,
+                Path(output_template.replace("?s", str(selected))),
+            )
+        return
+    if marker >= 0:
+        data_value = sounds[selected - 1]
+        if data_value == "fail":
+            _fail("synthetic subsong failure")
+        data = bytes.fromhex(data_value)
+    _emit(
+        selected,
+        total,
+        channels,
+        rate,
+        data,
+        metadata,
+        encoding,
+        loop,
+        Path(args[args.index("-o") + 1]) if "-m" not in args else None,
+    )
+
+
+def _emit(
+    selected: int,
+    total: int,
+    channels: int,
+    rate: int,
+    data: bytes,
+    metadata: str,
+    encoding: str,
+    loop: dict[str, int] | None,
+    output: Path | None,
+) -> None:
     frames = len(data) // (2 * channels)
     report = {
         "sampleRate": rate,
@@ -106,8 +152,7 @@ def main(args: list[str]) -> None:
         "loopingInfo": loop,
     }
     print(json.dumps(report))
-    if "-m" not in args:
-        output = Path(args[args.index("-o") + 1])
+    if output is not None:
         with wave.open(str(output), "wb") as target:
             target.setnchannels(channels)
             target.setsampwidth(2)

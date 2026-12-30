@@ -93,7 +93,9 @@ class CopyEntry(Protocol):
 
 
 class StagedBank(Protocol):
-    def count(self, *, cancelled: Callable[[], bool] | None = None) -> int: ...
+    def count(
+        self, *, cancelled: Callable[[], bool] | None = None, first_needed: bool = False
+    ) -> int: ...
 
     def open(
         self, index: int, *, cancelled: Callable[[], bool] | None = None

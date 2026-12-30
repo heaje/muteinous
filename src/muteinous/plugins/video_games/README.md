@@ -17,6 +17,11 @@ are passed to existing readers; nested archives are refused. See the
 [P3A reading guide](../../../../docs/p3a-reading.md). No app screen uses this
 reader yet.
 
+Staged vgmstream banks reuse the first decode for counting when that sound is
+needed and batch bounded sequential sound ranges where possible. Failures and
+incomplete batches retain the individual-sound fallback; see the
+[bank-reading guide](../../../../docs/fmod-isact-sead-reading.md).
+
 UE3 package `SoundNodeWave` PC audio is read in place when supported, and
 chained Wwise streams are listed as separate sounds. See the [UE3 package
 guide](../../../../docs/unreal-package-reading.md) and [Wwise reading

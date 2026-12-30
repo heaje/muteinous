@@ -1146,7 +1146,12 @@ def test_zip_keeps_shared_embedded_stage_until_all_workers_finish(
             self.path = cast(Any, bank).path
             self.first = first
 
-        def count(self, *, cancelled: Callable[[], bool] | None = None) -> int:
+        def count(
+            self,
+            *,
+            cancelled: Callable[[], bool] | None = None,
+            first_needed: bool = False,
+        ) -> int:
             return cast(int, self.bank.count(cancelled=cancelled))
 
         def open(

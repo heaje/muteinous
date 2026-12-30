@@ -41,12 +41,15 @@ _SOUNDS = {
 
 class _TrackingTempfile:
     def __init__(self) -> None:
-        self.files: list[Any] = []
+        self.paths: list[Path] = []
 
     def TemporaryFile(self) -> Any:
-        file = tempfile.TemporaryFile()
-        self.files.append(file)
-        return file
+        return tempfile.TemporaryFile()
+
+    def mkstemp(self, **kwargs: Any) -> tuple[int, str]:
+        fd, name = tempfile.mkstemp(**kwargs)
+        self.paths.append(Path(name))
+        return fd, name
 
 
 def _install(root: Path) -> None:
@@ -89,7 +92,7 @@ def test_reader_lifetime(
             initial = queue.snapshot(initial_job).result
             assert isinstance(initial, ScanResult)
             scan = initial
-            tracker.files.clear()
+            tracker.paths.clear()
 
         submitted = Event()
         job_ids: list[str] = []
@@ -167,7 +170,7 @@ def test_reader_lifetime(
                         for key in _SOUNDS
                     )
 
-        assert tracker.files
+        assert tracker.paths
         if outcome != "cancel":
-            assert len(tracker.files) >= 5
-        assert all(file.closed for file in tracker.files)
+            assert len(tracker.paths) >= 5
+        assert all(not path.exists() for path in tracker.paths)
