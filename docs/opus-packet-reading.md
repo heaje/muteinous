@@ -161,14 +161,29 @@ for language files, 18.7 to 14.4 seconds for the 926 MB file, and 37.9 to 37.4
 seconds for the 1.55 GB file. Decoding all 4,197 sounds in the 926 MB file took
 63 seconds with no errors. Cold-cache time and peak memory were not measured.
 
-Compared with the source's own index as a reference, after trimming all-zero
-header tails, 25/25 indexed sounds in one language file were at least 99%
-covered. In the 926 MB file, 4,016/4,082 were covered, 3,003 were exact matches
-and 263 detections each covered multiple indexed sounds. Four were under half
-covered: three chains ended before 32 blocks and one had too little index
-variation. In the 1.55 GB file, 1,897/1,915 were covered, with 1,513 exact
-matches and 183 detections covering multiple indexed sounds. Some reference
-entries are shorter than continuous audio.
+The source's own index was used as a reference. Its entries were taken as mono
+or stereo ADPCM by the index's codec field, with all-zero header tails trimmed.
+An entry is one index record, and one sound can have several.
+
+| File | Entries compared | At least 99% covered | Exact matches | Detections each holding two or more entries |
+| --- | ---: | ---: | ---: | ---: |
+| One language file | 24 | 24 | 20 | 2 |
+| 926 MB | 4,015 | 3,949 | 3,003 | 110 |
+| 1.55 GB | 1,848 | 1,830 | 1,513 | 99 |
+
+A detection holds an entry when it covers at least 99% of it. An exact match is
+a detection with the entry's start and trimmed size. Two more entries in the
+926 MB file have only all-zero headers and were not compared. In the
+926 MB file, 62 entries were from half to under 99% covered and four were under
+half covered: three chains ended before 32 blocks and one had too little index
+variation. In the 1.55 GB file, 18 were from half to under 99% covered and none
+was under half. Some reference entries are shorter than continuous audio. No
+detection overlapped an entry of another codec. These figures replace earlier
+ones that had classified reference entries by size.
+
+The index gives 44.1 kHz for every ADPCM entry in these seven files, including
+the four-channel entries this reader does not read. This checks the assumed
+rate for these files only; it remains an assumption elsewhere.
 
 In one language file, 4.3 MB outside Opus clips was neither zero fill nor
 mono/stereo ADPCM by structure. About 2 KB formed long header-valid runs, none
@@ -198,9 +213,9 @@ These measurements are consistent with decoding across block boundaries. That
 sounds returning no words were not speech is an inference, not checked by
 listening.
 
-Not verified: listening; the actual sample rate; other games; a full scan job or
-`muteinous diagnose` on real files; cold-cache timing or peak memory; and
-Linux/macOS beyond CI.
+Not verified: listening; the sample rate other than through the index of these
+files; other games; a full scan job or `muteinous diagnose` on real files;
+cold-cache timing or peak memory; and Linux/macOS beyond CI.
 
 ## False recognition
 
