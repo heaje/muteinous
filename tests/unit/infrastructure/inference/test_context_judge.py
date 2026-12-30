@@ -1,5 +1,8 @@
+import gc
 import hashlib
 import json
+import threading
+import weakref
 from pathlib import Path
 from typing import Any
 
@@ -66,6 +69,23 @@ class _Judge:
         return 0.8
 
 
+_IDENTITY = _Judge.identity
+
+
+def _adapter(manifest: ModelManifest, load: Any) -> JudgeAdapter:
+    return JudgeAdapter(manifest, _IDENTITY, load)
+
+
+def _contextual_segment() -> JudgeSegment:
+    match = Match(
+        "entry", "variant", 0, 4, 0, 4, (("synthetic", "category"),), True, True
+    )
+    occurrence = Occurrence(
+        SegmentKey("synthetic", "line"), "blorf", 0, 4, "entry", "variant", match
+    )
+    return JudgeSegment("blorf", (occurrence,))
+
+
 def _install(root: Path, manifest: ModelManifest, data: bytes = b"model") -> ModelStore:
     def fetch(url: str, output: Any, cancelled: Any, progress: Any) -> None:
         output.write(data)
@@ -81,7 +101,7 @@ def test_managed_provider_missing_never_fetches_and_adapter_is_swappable(
 ) -> None:
     calls = []
     store = ModelStore(tmp_path, lambda *args: calls.append(args))
-    adapter = JudgeAdapter(_manifest(), lambda resolved: _Judge())
+    adapter = _adapter(_manifest(), lambda resolved: _Judge())
     provider = ManagedJudgeProvider(store, adapter)
     with pytest.raises(JudgeSetupBlocker) as error:
         provider.require_judge()
@@ -92,11 +112,11 @@ def test_managed_provider_missing_never_fetches_and_adapter_is_swappable(
     assert error.value.reason is JudgeUnavailability.MISSING
     provider = ManagedJudgeProvider(
         _install(tmp_path / "available", _manifest()),
-        JudgeAdapter(_manifest(), lambda resolved: _Judge()),
+        _adapter(_manifest(), lambda resolved: _Judge()),
     )
     result = classify_occurrences(provider, (JudgeSegment("plain", ()),))
     assert result.occurrences == ()
-    assert provider.require_judge() is provider.require_judge()
+    assert provider.require_judge() is provider
 
 
 def test_bad_download_is_not_published_and_remains_missing(tmp_path: Path) -> None:
@@ -111,14 +131,14 @@ def test_bad_download_is_not_published_and_remains_missing(tmp_path: Path) -> No
             manifest, DownloadApproval(model_store.request(manifest).artifact_key)
         )
     provider = ManagedJudgeProvider(
-        ModelStore(tmp_path), JudgeAdapter(manifest, lambda resolved: _Judge())
+        ModelStore(tmp_path), _adapter(manifest, lambda resolved: _Judge())
     )
     with pytest.raises(JudgeSetupBlocker) as error:
         provider.require_judge()
     assert error.value.reason is JudgeUnavailability.MISSING
 
 
-def test_provider_checks_integrity_each_time_and_caches_loaded_judge(
+def test_provider_checks_integrity_each_time_without_loading(
     tmp_path: Path,
 ) -> None:
     manifest = _manifest()
@@ -129,12 +149,13 @@ def test_provider_checks_integrity_each_time_and_caches_loaded_judge(
         loaded.append(resolved)
         return _Judge()
 
-    adapter = JudgeAdapter(manifest, load)
+    adapter = _adapter(manifest, load)
     provider = ManagedJudgeProvider(
         ModelStore(tmp_path, lambda *args: pytest.fail("fetch")), adapter
     )
-    assert provider.require_judge() is provider.require_judge()
-    assert len(loaded) == 1
+    assert provider.require_judge() is provider
+    assert loaded == []
+    assert provider.identity == adapter.identity
 
     path = tmp_path / "models" / manifest.model_id / manifest.revision / "model.bin"
     path.write_bytes(b"modEl")
@@ -142,14 +163,14 @@ def test_provider_checks_integrity_each_time_and_caches_loaded_judge(
     with pytest.raises(JudgeSetupBlocker) as error:
         fresh.require_judge()
     assert error.value.reason is JudgeUnavailability.CORRUPT
-    assert len(loaded) == 1
+    assert loaded == []
 
 
 def test_provider_maps_revision_and_load_failures(tmp_path: Path) -> None:
     selected = _manifest("selected")
     _install(tmp_path, selected)
     provider = ManagedJudgeProvider(
-        ModelStore(tmp_path), JudgeAdapter(_manifest(), lambda resolved: _Judge())
+        ModelStore(tmp_path), _adapter(_manifest(), lambda resolved: _Judge())
     )
     with pytest.raises(JudgeSetupBlocker) as error:
         provider.require_judge()
@@ -157,14 +178,112 @@ def test_provider_maps_revision_and_load_failures(tmp_path: Path) -> None:
 
     failing = ManagedJudgeProvider(
         ModelStore(tmp_path),
-        JudgeAdapter(
+        _adapter(
             selected, lambda resolved: (_ for _ in ()).throw(RuntimeError("bad graph"))
         ),
     )
+    assert failing.require_judge() is failing
     with pytest.raises(JudgeSetupBlocker) as error:
-        failing.require_judge()
+        classify_occurrences(failing, (_contextual_segment(),))
     assert error.value.reason is JudgeUnavailability.INCOMPATIBLE
     assert isinstance(error.value.__cause__, RuntimeError)
+
+
+def test_contextual_inference_loads_once_and_release_reloads(tmp_path: Path) -> None:
+    manifest = _manifest()
+    _install(tmp_path, manifest)
+    loaded: list[_Judge] = []
+
+    def load(resolved: Any) -> _Judge:
+        judge = _Judge()
+        loaded.append(judge)
+        return judge
+
+    provider = ManagedJudgeProvider(ModelStore(tmp_path), _adapter(manifest, load))
+    assert provider.identity == _IDENTITY
+    assert provider.require_judge() is provider
+    assert loaded == []
+    classify_occurrences(provider, (_contextual_segment(),))
+    classify_occurrences(provider, (_contextual_segment(),))
+    assert len(loaded) == 1
+    judge_ref = weakref.ref(loaded[0])
+    loaded.clear()
+    provider.release()
+    gc.collect()
+    assert judge_ref() is None
+    classify_occurrences(provider, (_contextual_segment(),))
+    assert len(loaded) == 1
+
+
+def test_no_inference_candidates_or_reused_decisions_do_not_load(
+    tmp_path: Path,
+) -> None:
+    manifest = _manifest()
+    _install(tmp_path, manifest)
+    loads: list[bool] = []
+
+    def load(resolved: Any) -> _Judge:
+        loads.append(True)
+        return _Judge()
+
+    provider = ManagedJudgeProvider(ModelStore(tmp_path), _adapter(manifest, load))
+    assert classify_occurrences(provider, ()).occurrences == ()
+    contextual = _contextual_segment()
+    unconditional_match = Match(
+        "entry", "variant", 0, 4, 0, 4, (("synthetic", "category"),), False, False
+    )
+    unconditional = Occurrence(
+        SegmentKey("synthetic", "line"),
+        "blorf",
+        0,
+        4,
+        "entry",
+        "variant",
+        unconditional_match,
+    )
+    classify_occurrences(provider, (JudgeSegment("blorf", (unconditional,)),))
+    classify_occurrences(
+        provider,
+        (contextual,),
+        reuse=lambda identity, request: ModelDecision(True, 0.9, False),
+    )
+    assert loads == []
+
+
+def test_release_waits_for_in_flight_inference(tmp_path: Path) -> None:
+    manifest = _manifest()
+    _install(tmp_path, manifest)
+    entered, finish = threading.Event(), threading.Event()
+
+    class BlockingJudge(_Judge):
+        def judge(self, request: JudgeRequest, cancelled: Any) -> float:
+            entered.set()
+            assert finish.wait(2)
+            return 0.8
+
+    provider = ManagedJudgeProvider(
+        ModelStore(tmp_path), _adapter(manifest, lambda resolved: BlockingJudge())
+    )
+    infer = threading.Thread(
+        target=lambda: classify_occurrences(provider, (_contextual_segment(),))
+    )
+    infer.start()
+    assert entered.wait(2)
+    released = threading.Event()
+
+    def release() -> None:
+        provider.release()
+        released.set()
+
+    release_thread = threading.Thread(target=release)
+    release_thread.start()
+    assert not released.wait(0.05)
+    finish.set()
+    infer.join(2)
+    release_thread.join(2)
+    assert not infer.is_alive()
+    assert not release_thread.is_alive()
+    assert released.is_set()
 
 
 class _Encoding:
@@ -332,6 +451,7 @@ def test_real_phi_loader_pins_cpu_provider_and_identity(
     monkeypatch.setattr(phi4_mini, "load_onnxruntime", Runtime)
     resolved = ResolvedModel(phi4_mini.MANIFEST, tmp_path, ())
     adapter = phi4_mini.phi4_mini_adapter(0.42)
+    assert adapter.identity.model_id == phi4_mini.MANIFEST.model_id
     judge = adapter.load(resolved)
     assert isinstance(judge, Phi4MiniJudge)
     assert len(sessions) == 1

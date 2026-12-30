@@ -92,17 +92,19 @@ class ContextJudge(Protocol):
     def judge(self, request: JudgeRequest, cancelled: Cancelled) -> float:
         """Return probability in [0, 1] that the marked unit should be censored.
 
-        Raise ``JudgeInferenceError`` for failed/unavailable inference. Setup
-        blockers belong to ``require_judge``, not ``judge``.
+        Raise ``JudgeInferenceError`` for inference failures. A deferred model
+        load can raise ``JudgeSetupBlocker``; it propagates from
+        ``classify_occurrences`` without a partial result.
         """
         ...
 
 
 class JudgeProvider(Protocol):
     def require_judge(self) -> ContextJudge:
-        """Require a verified compatible judge, even when no candidate exists.
+        """Verify a compatible judge, even when no candidate exists.
 
-        Loading may be deferred, but no substitute or fallback is returned.
+        Verification need not load the model. No substitute or fallback is
+        returned.
         """
         ...
 

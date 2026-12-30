@@ -256,4 +256,4 @@ def phi4_mini_adapter(low_confidence_below: float) -> JudgeAdapter:
         DECISION_THRESHOLD,
         low_confidence_below,
     )
-    return JudgeAdapter(MANIFEST, lambda resolved: _load(resolved, identity))
+    return JudgeAdapter(MANIFEST, identity, lambda resolved: _load(resolved, identity))

@@ -29,7 +29,6 @@ from muteinous.core.audio.resample import ANALYSIS_RATE
 from muteinous.core.filtering.judgment import JudgeIdentity, JudgeRequest
 from muteinous.core.filtering.matching import Match, Occurrence
 from muteinous.core.speech.analysis import analyze_clip
-from muteinous.infrastructure.inference.context_judge import ManagedJudgeProvider
 from muteinous.infrastructure.inference.manifest import (
     PARAKEET_TDT_0_6B_V2_INT8,
     WAV2VEC2_BASE_960H_ONNX,
@@ -214,7 +213,7 @@ class _Child:
         verify_seconds = time.perf_counter() - verify_start
         load_start = time.perf_counter()
         if self.args.judge_threads is None:
-            self.judge = ManagedJudgeProvider(store, adapter).require_judge()
+            self.judge = adapter.load(store.resolve_active(adapter.manifest))
         else:
             from tokenizers import Tokenizer
 

@@ -19,7 +19,6 @@ from typing import Any
 
 from muteinous.core.filtering.judgment import JudgeRequest
 from muteinous.core.filtering.matching import Match, Occurrence
-from muteinous.infrastructure.inference.context_judge import ManagedJudgeProvider
 from muteinous.infrastructure.inference.models import (
     ActivationApproval,
     DownloadApproval,
@@ -130,7 +129,7 @@ def main() -> None:
     store.resolve_active(adapter.manifest)
     verify_seconds = time.perf_counter() - verify_started
     load_started = time.perf_counter()
-    judge = ManagedJudgeProvider(store, adapter).require_judge()
+    judge = adapter.load(store.resolve_active(adapter.manifest))
     peak_after_load = peak_working_set_bytes()
     load_seconds = time.perf_counter() - load_started
     if not isinstance(judge, Phi4MiniJudge):
