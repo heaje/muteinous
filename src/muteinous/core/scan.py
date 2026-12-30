@@ -77,6 +77,10 @@ class ScanResult:
     ) = None
     # Recognised content with nothing to inspect; not a failure and does not affect complete.
     skipped: Mapping[SourceAssetId, str] = field(default_factory=dict)
+    # Containers read completely that gave no sounds.
+    empty_containers: Mapping[SourceAssetId, SourceFingerprint] = field(
+        default_factory=dict
+    )
 
     @property
     def complete(self) -> bool:

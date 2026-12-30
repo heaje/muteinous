@@ -106,6 +106,11 @@ def scan_value(scan: ScanResult) -> dict[str, object]:
         value["skipped"] = {
             str(asset): reason for asset, reason in scan.skipped.items()
         }
+    if scan.empty_containers:
+        value["empty_containers"] = {
+            str(asset): fingerprint
+            for asset, fingerprint in scan.empty_containers.items()
+        }
     return value
 
 
@@ -185,6 +190,7 @@ def _decode_scan(value: dict[str, Any]) -> ScanResult:
             SourceAssetId(_text(key)): _text(reason)
             for key, reason in value.get("skipped", {}).items()
         },
+        _fingerprints(value.get("empty_containers", {})),
     )
 
 

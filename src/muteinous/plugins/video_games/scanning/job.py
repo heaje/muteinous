@@ -143,6 +143,7 @@ def _scan_staged_bank(
     cancelled: Callable[[], bool],
     report_sound: Callable[[], None],
     note_read: Callable[[], None],
+    note_empty: Callable[[], None] = lambda: None,
     *,
     dependencies: frozenset[SourceAssetId],
     segment_prefix: str | None = None,
@@ -223,6 +224,9 @@ def _scan_staged_bank(
                 failures[sound_asset] = ScanFailure(
                     ScanFailureKind.INACCESSIBLE, str(error)
                 )
+                continue
+            except SkippedContent:
+                note_empty()
                 continue
             except (UnsupportedFormat, MalformedFormat) as error:
                 failures[sound_asset] = _format_failure(error)
@@ -326,6 +330,7 @@ def submit_scan(
         fingerprints: dict[SourceAssetId, SourceFingerprint] = {}
         failures: dict[SourceAssetId, ScanFailure] = {}
         skipped: dict[SourceAssetId, str] = {}
+        empty_containers: dict[SourceAssetId, SourceFingerprint] = {}
         unused_chunks: dict[SourceAssetId, dict[SourceAssetId, SourceFingerprint]] = {}
         enumeration_failures: dict[str, ScanFailure] = {}
         reference_map: dict[SourceAssetId, tuple[SoundReference, ...]] = {}
@@ -370,7 +375,7 @@ def submit_scan(
             asset = SourceAssetId(relative.as_posix())
             if (
                 history is not None
-                and asset in history.fingerprints
+                and (asset in history.fingerprints or asset in history.empty_containers)
                 and asset not in previous_container_failures
             ):
                 continue
@@ -482,6 +487,12 @@ def submit_scan(
                     ] = {}
                     container_locations: list[tuple[str, tuple[int, int]]] = []
                     container_references: tuple[SoundReference, ...] = ()
+                    empty_sound_count = 0
+
+                    def note_empty() -> None:
+                        nonlocal empty_sound_count
+                        empty_sound_count += 1
+
                     with open_stable_source(path) as (stream, size):
                         evidence = fingerprint_container(
                             stream,
@@ -493,7 +504,11 @@ def submit_scan(
                         previous_sound_failures = asset in previous_container_failures
                         reuse_container = (
                             history is not None
-                            and fingerprint == history.fingerprints.get(asset)
+                            and fingerprint
+                            == (
+                                history.fingerprints.get(asset)
+                                or history.empty_containers.get(asset)
+                            )
                             and not previous_sound_failures
                             and not fmt.cross_references
                         )
@@ -522,7 +537,11 @@ def submit_scan(
                         old_segments = (
                             previous_container_segments.get(asset, ())
                             if history is not None
-                            and fingerprint == history.fingerprints.get(asset)
+                            and fingerprint
+                            == (
+                                history.fingerprints.get(asset)
+                                or history.empty_containers.get(asset)
+                            )
                             else ()
                         )
                         current_fingerprints: dict[SourceAssetId, SourceFingerprint] = {
@@ -533,6 +552,9 @@ def submit_scan(
                             old_segments,
                             failed_banks,
                             current_fingerprints,
+                            disable_staged_bank_reuse=(
+                                history is not None and asset in history.skipped
+                            ),
                         )
                         if (
                             reuse_container
@@ -593,6 +615,10 @@ def submit_scan(
                             carried = history.unused_chunks.get(asset, {})
                             if carried:
                                 unused_chunks[asset] = dict(carried)
+                            if asset in history.empty_containers:
+                                empty_containers[asset] = fingerprint
+                            if asset in history.skipped:
+                                skipped[asset] = history.skipped[asset]
                         else:
                             listing_args = (
                                 cast(
@@ -859,6 +885,7 @@ def submit_scan(
                                                     lambda: context.cancelled,
                                                     lambda: report(size),
                                                     note_read,
+                                                    note_empty,
                                                     segment_prefix=(
                                                         f"{fmt.id}:{asset}::{sound.key}"
                                                     ),
@@ -961,6 +988,7 @@ def submit_scan(
                                                 lambda: context.cancelled,
                                                 lambda: report(size),
                                                 note_read,
+                                                note_empty,
                                                 dependencies=frozenset({asset}),
                                                 reuse=reuse,
                                             )
@@ -1050,6 +1078,12 @@ def submit_scan(
                             frozenset({asset}),
                         )
                     failures.update(container_failures)
+                    if empty_sound_count:
+                        skipped[asset] = (
+                            f"{empty_sound_count} empty sound"
+                            if empty_sound_count == 1
+                            else f"{empty_sound_count} empty sounds"
+                        )
                     if fmt.cross_references:
                         reference_map[asset] = container_references
                         listed_locations[asset] = container_locations
@@ -1075,6 +1109,12 @@ def submit_scan(
                         }
                         if unused:
                             unused_chunks[asset] = unused
+                    elif (
+                        not container_failures
+                        and fmt.volume_name is None
+                        and not fmt.cross_references
+                    ):
+                        empty_containers[asset] = fingerprint
                     report(size, done=True)
                     continue
                 if (
@@ -1170,6 +1210,7 @@ def submit_scan(
             enumeration_failures,
             unused_chunks=unused_chunks,
             skipped=skipped,
+            empty_containers=empty_containers,
         )
         return with_language_evidence(
             scanned,

@@ -25,6 +25,7 @@ from muteinous.plugins.video_games.formats.audio.staged import (
 from muteinous.plugins.video_games.formats.errors import (
     MalformedFormat,
     ReadCancelled,
+    SkippedContent,
     UnsupportedFormat,
 )
 
@@ -130,7 +131,7 @@ def _listing(
     return SoundListing((Sound("0", 0, size),))
 
 
-def _check_unencrypted(
+def _check_material(
     path: Path, index: int, cancelled: Callable[[], bool] | None, max_bytes: int
 ) -> None:
     size = path.stat().st_size
@@ -142,6 +143,14 @@ def _check_unencrypted(
             raise MalformedFormat("SEAD subsong index is out of range")
         material = offsets[index - 1]
         codec = _read(stream, material + 5, 1, size)[0]
+        if codec == 0:
+            extra_size = struct.unpack("<I", _read(stream, material + 0x14, 4, size))[0]
+            stream_size = struct.unpack("<I", _read(stream, material + 0x18, 4, size))[
+                0
+            ]
+            if extra_size == 0 and stream_size == 0:
+                raise SkippedContent("SEAD codec 0 sound is empty")
+            raise UnsupportedFormat("SEAD codec 0 sound with data is not supported")
         if codec != HCA_CODEC_ID:
             return
         extra_size = struct.unpack("<I", _read(stream, material + 0x14, 4, size))[0]
@@ -202,7 +211,7 @@ def sead_format(
             None,
             cancelled,
             max_bytes=limits.max_bank_bytes,
-            before_open=lambda path, index, check_cancelled: _check_unencrypted(
+            before_open=lambda path, index, check_cancelled: _check_material(
                 path, index, check_cancelled, limits.max_bank_bytes
             ),
         )
