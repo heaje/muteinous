@@ -14,7 +14,6 @@ from typing import BinaryIO, cast
 
 import pytest
 
-from muteinous.cli import diagnose
 from muteinous.cli.diagnose import main
 from muteinous.core.archive_key import ArchiveKey
 from muteinous.core.audio.limits import DEFAULT_LIMITS, AudioLimits
@@ -53,6 +52,7 @@ from muteinous.infrastructure.persistence.performance_settings import (
 )
 from muteinous.infrastructure.platform.hardware import HardwareInfo
 from muteinous.models.speech import WordTiming
+from muteinous.workflow import service as workflow_service
 from tests.support.context_judge import FakeJudge
 from tests.support.pak import PakFixtureEntry, build_pak
 from tests.support.scanning import write_wav
@@ -85,7 +85,7 @@ def installed_fake_judge(
         manifest=manifest,
         load=lambda _resolved: FakeJudge(0.9, phi4_mini_adapter().identity),
     )
-    monkeypatch.setattr(diagnose, "phi4_mini_adapter", lambda: adapter)
+    monkeypatch.setattr(workflow_service, "phi4_mini_adapter", lambda: adapter)
 
     def fetch(
         _url: str,
@@ -133,12 +133,12 @@ def _speech_setup(
 ) -> None:
     pipe = speech_pipeline(_TranscriptRecognizer(text), aligner or FakeAligner())
     monkeypatch.setattr(
-        diagnose,
+        workflow_service,
         "plan_speech_analysis",
         lambda _store: SpeechPlan("fake", (), pipe.signature),
     )
     monkeypatch.setattr(
-        diagnose, "build_speech_pipeline", lambda *_args, **_kwargs: pipe
+        workflow_service, "build_speech_pipeline", lambda *_args, **_kwargs: pipe
     )
     folder = tmp_path / "game"
     folder.mkdir(exist_ok=True)
@@ -361,7 +361,7 @@ def test_saved_global_censorship_settings_drive_real_speech_matching(
         return FakeJudge(0.9, installed_fake_judge.identity)
 
     monkeypatch.setattr(
-        diagnose,
+        workflow_service,
         "phi4_mini_adapter",
         lambda: replace(installed_fake_judge, load=loader),
     )
@@ -393,19 +393,21 @@ def test_saved_limits_reach_scan_and_speech_submissions(
     save_limits(app, limits)
     pipe = speech_pipeline()
     monkeypatch.setattr(
-        diagnose,
+        workflow_service,
         "plan_speech_analysis",
         lambda _store: SpeechPlan("fake", (), pipe.signature),
     )
     monkeypatch.setattr(
-        diagnose, "build_speech_pipeline", lambda *_args, **_kwargs: pipe
+        workflow_service, "build_speech_pipeline", lambda *_args, **_kwargs: pipe
     )
     actual_audio_formats = cast(
-        Callable[..., object], getattr(diagnose, "audio_formats")
+        Callable[..., object], getattr(workflow_service, "audio_formats")
     )
-    actual_submit_scan = cast(Callable[..., str], getattr(diagnose, "submit_scan"))
+    actual_submit_scan = cast(
+        Callable[..., str], getattr(workflow_service, "submit_scan")
+    )
     actual_submit_speech = cast(
-        Callable[..., str], getattr(diagnose, "submit_speech_analysis")
+        Callable[..., str], getattr(workflow_service, "submit_speech_analysis")
     )
     seen: dict[str, object] = {}
 
@@ -425,9 +427,9 @@ def test_saved_limits_reach_scan_and_speech_submissions(
         seen["speech_formats"] = kwargs["formats"]
         return actual_submit_speech(*args, **kwargs)
 
-    monkeypatch.setattr(diagnose, "audio_formats", formats_spy)
-    monkeypatch.setattr(diagnose, "submit_scan", scan_spy)
-    monkeypatch.setattr(diagnose, "submit_speech_analysis", speech_spy)
+    monkeypatch.setattr(workflow_service, "audio_formats", formats_spy)
+    monkeypatch.setattr(workflow_service, "submit_scan", scan_spy)
+    monkeypatch.setattr(workflow_service, "submit_speech_analysis", speech_spy)
     assert main(_args(folder, tmp_path)) == 0
     capsys.readouterr()
     assert seen["formats_limits"] == limits
@@ -447,7 +449,7 @@ def test_saved_threads_override_reaches_factory_and_is_preserved(
     set_overrides(app, threads_per_worker=2)
     pipe = speech_pipeline()
     monkeypatch.setattr(
-        diagnose,
+        workflow_service,
         "plan_speech_analysis",
         lambda _store: SpeechPlan("fake", (), pipe.signature),
     )
@@ -457,7 +459,7 @@ def test_saved_threads_override_reaches_factory_and_is_preserved(
         seen.append(plan.threads)
         return pipe
 
-    monkeypatch.setattr(diagnose, "build_speech_pipeline", factory)
+    monkeypatch.setattr(workflow_service, "build_speech_pipeline", factory)
     assert main(_args(folder, tmp_path)) == 0
     capsys.readouterr()
     assert seen == [2]
@@ -475,11 +477,11 @@ def test_unusable_worker_override_reports_attention_and_keeps_scan(
     app = tmp_path / "app"
     set_overrides(app, workers=4)
     monkeypatch.setattr(
-        diagnose, "detect_hardware", lambda: HardwareInfo(3, 8 * 1024**3, 3)
+        workflow_service, "detect_hardware", lambda: HardwareInfo(3, 8 * 1024**3, 3)
     )
     pipe = speech_pipeline()
     monkeypatch.setattr(
-        diagnose,
+        workflow_service,
         "plan_speech_analysis",
         lambda _store: SpeechPlan("fake", (), pipe.signature),
     )
@@ -500,16 +502,16 @@ def test_worker_resolution_notes_are_reported(
     app = tmp_path / "app"
     set_overrides(app, workers=4)
     monkeypatch.setattr(
-        diagnose, "detect_hardware", lambda: HardwareInfo(8, 8 * 1024**3, 4)
+        workflow_service, "detect_hardware", lambda: HardwareInfo(8, 8 * 1024**3, 4)
     )
     pipe = speech_pipeline()
     monkeypatch.setattr(
-        diagnose,
+        workflow_service,
         "plan_speech_analysis",
         lambda _store: SpeechPlan("fake", (), pipe.signature),
     )
     monkeypatch.setattr(
-        diagnose, "build_speech_pipeline", lambda *_args, **_kwargs: pipe
+        workflow_service, "build_speech_pipeline", lambda *_args, **_kwargs: pipe
     )
     assert main(_args(folder, tmp_path)) == 0
     output = capsys.readouterr().out
@@ -537,7 +539,7 @@ def test_contextual_match_prints_real_judge_answer(
 ) -> None:
     adapter = installed_fake_judge
     monkeypatch.setattr(
-        diagnose,
+        workflow_service,
         "phi4_mini_adapter",
         lambda: replace(
             adapter, load=lambda _resolved: FakeJudge(probability, adapter.identity)
@@ -690,7 +692,7 @@ def test_unresolved_judge_answer_writes_original_only(
 ) -> None:
     adapter = installed_fake_judge
     monkeypatch.setattr(
-        diagnose,
+        workflow_service,
         "phi4_mini_adapter",
         lambda: replace(
             adapter,
@@ -720,7 +722,7 @@ def test_unconditional_and_inference_failure_are_distinct(
 ) -> None:
     adapter = installed_fake_judge
     monkeypatch.setattr(
-        diagnose,
+        workflow_service,
         "phi4_mini_adapter",
         lambda: replace(
             adapter,
@@ -762,13 +764,13 @@ def test_unavailable_judge_keeps_matches_and_returns_one(
             revision="different-revision",
         )
         monkeypatch.setattr(
-            diagnose,
+            workflow_service,
             "phi4_mini_adapter",
             lambda: replace(adapter, manifest=wrong_manifest),
         )
     elif state == "load":
         monkeypatch.setattr(
-            diagnose,
+            workflow_service,
             "phi4_mini_adapter",
             lambda: replace(
                 adapter,
@@ -813,7 +815,7 @@ def test_speech_pipeline_objects_are_dead_before_judge_loader(
     signature = speech_pipeline().signature
 
     monkeypatch.setattr(
-        diagnose,
+        workflow_service,
         "plan_speech_analysis",
         lambda _store: SpeechPlan("fake", (), signature),
     )
@@ -823,7 +825,7 @@ def test_speech_pipeline_objects_are_dead_before_judge_loader(
         return FakeJudge(0.9, adapter.identity)
 
     monkeypatch.setattr(
-        diagnose,
+        workflow_service,
         "phi4_mini_adapter",
         lambda: replace(adapter, load=load),
     )
@@ -844,7 +846,7 @@ def test_speech_pipeline_objects_are_dead_before_judge_loader(
         refs.extend((weakref.ref(recognizer), weakref.ref(aligner)))
         return speech_pipeline(recognizer, aligner)
 
-    monkeypatch.setattr(diagnose, "build_speech_pipeline", contextual_factory)
+    monkeypatch.setattr(workflow_service, "build_speech_pipeline", contextual_factory)
     assert main(_args(folder, tmp_path)) == 0
     assert checks == [True]
     assert refs
@@ -866,7 +868,7 @@ def test_language_excluded_match_is_not_judged(
         return judge
 
     monkeypatch.setattr(
-        diagnose,
+        workflow_service,
         "phi4_mini_adapter",
         lambda: replace(adapter, load=loader),
     )
@@ -888,15 +890,15 @@ def test_language_excluded_match_is_not_judged(
 
     pipe = speech_pipeline(_TranscriptRecognizer("bitch bitch"), TimedAligner())
     monkeypatch.setattr(
-        diagnose,
+        workflow_service,
         "plan_speech_analysis",
         lambda _store: SpeechPlan("fake", (), pipe.signature),
     )
     monkeypatch.setattr(
-        diagnose, "build_speech_pipeline", lambda *_args, **_kwargs: pipe
+        workflow_service, "build_speech_pipeline", lambda *_args, **_kwargs: pipe
     )
     monkeypatch.setattr(
-        diagnose,
+        workflow_service,
         "assess_language",
         lambda scan: assess_language_service(
             scan,

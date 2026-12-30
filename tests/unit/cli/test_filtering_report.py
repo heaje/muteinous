@@ -10,6 +10,7 @@ from muteinous.cli.filtering_report import (
 )
 from muteinous.core.audio.pcm import PCMFormat
 from muteinous.core.audio.wav import WaveStorage
+from muteinous.core.filtering.coverage import filtering_coverage
 from muteinous.core.filtering.effective import resolve
 from muteinous.core.filtering.judgment import (
     ClassifiedOccurrence,
@@ -21,8 +22,10 @@ from muteinous.core.filtering.matching import Matcher
 from muteinous.core.filtering.settings import GlobalSettings
 from muteinous.core.filtering.word_catalog import load_word_catalog
 from muteinous.core.preview import OpenOriginal, PreviewService
+from muteinous.core.speech.results import SpeechScanResult
 from muteinous.models.segment import SegmentKey
 from muteinous.models.source import SourceAssetId, SourceFingerprint
+from muteinous.workflow.service import Review
 from tests.unit.core.test_preview import _setup
 
 
@@ -53,6 +56,53 @@ def _provider(service: PreviewService) -> OpenOriginal:
         )
 
     return open_original
+
+
+def _review(
+    service: PreviewService,
+    speech: SpeechScanResult | None,
+    matcher: Matcher,
+    classified: tuple[ClassifiedOccurrence, ...] | None,
+    excluded_by_language: int,
+) -> Review:
+    coverage = filtering_coverage(
+        service.scan,
+        config=matcher.config,
+        language=service.language,
+        speech=speech,
+        model=classified,
+        effective=classified,
+        audio_plans=(
+            (
+                line.audio
+                for segment in service.scan.segments
+                if (line := service.line(segment.id)).audio is not None
+                and line.speech is not None
+            )
+            if classified is not None
+            else ()
+        ),
+    )
+    return Review(
+        content_id=service.scan.content_id,
+        scan=service.scan,
+        speech=speech,
+        language=service.language,
+        matcher=matcher,
+        evaluation=None,
+        application=None,
+        classified=classified,
+        model_classified=classified,
+        excluded_by_language=excluded_by_language,
+        preview=service,
+        coverage=coverage,
+        edit_report=None,
+        choices_readable=True,
+        judge_available=True,
+        filtering_failure=None,
+        saved=(),
+        problems=(),
+    )
 
 
 def test_preview_folder_refuses_equal_or_nested_destination(tmp_path: Path) -> None:
@@ -180,15 +230,7 @@ def test_coverage_reports_separate_dimensions_and_not_run(
     capsys: object,
 ) -> None:
     service, speech, _, matcher, _ = _setup()
-    result = report_filtering(
-        service.scan,
-        language=service.language,
-        matcher=matcher,
-        speech=speech,
-        classified=None,
-        excluded_by_language=0,
-    )
-    assert result is None
+    report_filtering(_review(service, speech, matcher, None, 0))
     output = capsys.readouterr().out  # type: ignore[attr-defined]
     assert "Inspection" in output
     assert "Speech coverage" in output
@@ -201,14 +243,7 @@ def test_classification_report_labels_word_counts_and_speech_denominator(
     capsys: object,
 ) -> None:
     service, speech, _, matcher, classified = _setup()
-    report_filtering(
-        service.scan,
-        language=service.language,
-        matcher=matcher,
-        speech=speech,
-        classified=classified,
-        excluded_by_language=3,
-    )
+    report_filtering(_review(service, speech, matcher, classified, 3))
     output = capsys.readouterr().out  # type: ignore[attr-defined]
     assert "Inspection: sounds inspected" in output
     assert "failed assets" in output

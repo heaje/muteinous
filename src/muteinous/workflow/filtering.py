@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import sys
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 
@@ -15,13 +14,8 @@ from muteinous.core.filtering.judgment import (
     speech_segment,
 )
 from muteinous.core.filtering.language import LanguageAssessment
-from muteinous.core.filtering.language.isolation import EditGuard
-from muteinous.core.filtering.language.outcome import (
-    Eligibility,
-    SegmentLanguageOutcome,
-    TargetDisposition,
-)
-from muteinous.core.filtering.matching import Matcher, Occurrence
+from muteinous.core.filtering.matching import Matcher
+from muteinous.core.filtering.policy import eligible_occurrences
 from muteinous.core.filtering.results import (
     FilteringEvaluation,
     FilteringResult,
@@ -31,11 +25,19 @@ from muteinous.core.filtering.results import (
 from muteinous.core.scan import ScanResult
 from muteinous.core.speech.results import SpeechScanResult
 from muteinous.infrastructure.inference.context_judge import ManagedJudgeProvider
-from muteinous.infrastructure.jobs.queue import JobContext, JobPlan, JobQueue
+from muteinous.infrastructure.jobs.queue import (
+    JobContext,
+    JobPlan,
+    JobQueue,
+    JobSnapshot,
+    Progress,
+    WorkCount,
+)
 from muteinous.infrastructure.storage._filesystem import StorageError
 from muteinous.infrastructure.storage.scan_persistence import Freshness, ScanPersistence
+from muteinous.workflow.events import Problem, ProblemKind
 
-FILTERING_BACKEND = "diagnostic-filtering"
+FILTERING_BACKEND = "filtering"
 
 
 @dataclass(frozen=True)
@@ -45,11 +47,13 @@ class FilteringJobResult:
     judge_calls: int
     publication_error: str | None = None
     failure: str | None = None
+    problems: tuple[Problem, ...] = ()
 
 
 class _CountingProvider:
-    def __init__(self, provider: ManagedJudgeProvider) -> None:
+    def __init__(self, provider: ManagedJudgeProvider, context: JobContext) -> None:
         self._provider = provider
+        self._context = context
         self.identity: JudgeIdentity = provider.identity
         self.judge_calls = 0
 
@@ -58,30 +62,14 @@ class _CountingProvider:
         return self
 
     def judge(self, request: JudgeRequest, cancelled: Callable[[], bool]) -> float:
-        if self.judge_calls == 0:
-            print("Progress: judging matched words", file=sys.stderr)
         self.judge_calls += 1
+        self._context.report(
+            Progress(
+                stage="judging matched words", stage_count=WorkCount(self.judge_calls)
+            ),
+            meaningful=True,
+        )
         return self._provider.judge(request, cancelled)
-
-
-def eligible_occurrences(
-    segment: JudgeSegment, language_outcome: SegmentLanguageOutcome
-) -> tuple[tuple[Occurrence, ...], set[Occurrence]]:
-    eligible = []
-    excluded = set()
-    for occurrence in segment.occurrences:
-        if language_outcome.audio == Eligibility.SKIPPED or (
-            occurrence.start is not None
-            and occurrence.end is not None
-            and language_outcome.classify_audio_target(
-                occurrence.start, occurrence.end, EditGuard()
-            )
-            == TargetDisposition.LANGUAGE_EXCLUDED
-        ):
-            excluded.add(occurrence)
-        else:
-            eligible.append(occurrence)
-    return tuple(eligible), excluded
 
 
 def run_filtering_job(
@@ -94,11 +82,15 @@ def run_filtering_job(
     persistence: ScanPersistence | None,
     configuration: str | None,
     is_current: Freshness,
+    queue: JobQueue,
+    wait: Callable[[str], JobSnapshot],
+    report: Callable[[Problem], None],
 ) -> FilteringJobResult:
     """Evaluate all currently assessable matches, then optionally publish."""
     signature = filtering_signature(provider.identity, matcher.config)
     expected = None
     storage_failure: str | None = None
+    problems: list[Problem] = []
     if persistence is not None:
         try:
             expected = persistence.filtering_selection()
@@ -110,7 +102,9 @@ def run_filtering_job(
         try:
             previous = persistence.load_filtering(signature)
         except (StorageError, OSError) as error:
-            print(f"Saved filtering results unreadable; recomputing: {error}")
+            problem = Problem(ProblemKind.FILTERING_UNREADABLE, str(error))
+            problems.append(problem)
+            report(problem)
     segments: list[JudgeSegment] = []
     sources = {}
     for scanned in scan.segments:
@@ -136,47 +130,43 @@ def run_filtering_job(
                 for asset in scan.dependencies[scanned.id]
             }
 
-    counted = _CountingProvider(provider)
-
     def worker(_plan: JobPlan, context: JobContext) -> FilteringJobResult:
+        counted = _CountingProvider(provider, context)
         try:
-            result = evaluate_filtering(
-                counted,
-                matcher.config,
-                scan.content_id,
-                segments,
-                sources,
-                previous=previous,
-                cancelled=lambda: context.cancelled,
-            )
-        except JudgeSetupBlocker as error:
-            return FilteringJobResult(None, error, counted.judge_calls)
-        return FilteringJobResult(result, None, counted.judge_calls)
+            try:
+                result = evaluate_filtering(
+                    counted,
+                    matcher.config,
+                    scan.content_id,
+                    segments,
+                    sources,
+                    previous=previous,
+                    cancelled=lambda: context.cancelled,
+                )
+            except JudgeSetupBlocker as error:
+                return FilteringJobResult(None, error, counted.judge_calls)
+            return FilteringJobResult(result, None, counted.judge_calls)
+        finally:
+            provider.release()
 
-    queue = JobQueue(
-        lambda plan: (
-            None if plan.backend == FILTERING_BACKEND else "Unsupported diagnostic job"
-        )
+    job_id = queue.submit(
+        JobPlan(
+            provider="video-games",
+            backend=FILTERING_BACKEND,
+            input_json=json.dumps({"content_id": scan.content_id}),
+        ),
+        worker,
     )
     try:
-        job_id = queue.submit(
-            JobPlan(
-                provider="video-games",
-                backend=FILTERING_BACKEND,
-                input_json=json.dumps({"content_id": scan.content_id}),
-            ),
-            worker,
-        )
-        while not queue.drain(0.2):
-            pass
-        snapshot = queue.snapshot(job_id)
+        snapshot = wait(job_id)
         if not isinstance(snapshot.result, FilteringJobResult):
             detail = snapshot.detail or "no filtering result was returned"
             return FilteringJobResult(
                 None,
                 None,
-                counted.judge_calls,
+                0,
                 failure=f"{snapshot.state.value}: {detail}",
+                problems=tuple(problems),
             )
         outcome = snapshot.result
         if outcome.evaluation is not None and storage_failure is not None:
@@ -185,6 +175,12 @@ def run_filtering_job(
                 None,
                 outcome.judge_calls,
                 publication_error=storage_failure,
+                problems=tuple(
+                    (
+                        *problems,
+                        Problem(ProblemKind.FILTERING_NOT_SAVED, storage_failure),
+                    )
+                ),
             )
         elif outcome.evaluation is not None and persistence is not None:
             try:
@@ -199,10 +195,27 @@ def run_filtering_job(
                     None,
                     outcome.judge_calls,
                     str(error),
+                    problems=tuple(
+                        (
+                            *problems,
+                            Problem(ProblemKind.FILTERING_NOT_SAVED, str(error)),
+                        )
+                    ),
                 )
+        elif problems:
+            outcome = FilteringJobResult(
+                outcome.evaluation,
+                outcome.blocker,
+                outcome.judge_calls,
+                outcome.publication_error,
+                outcome.failure,
+                tuple(problems),
+            )
         return outcome
     finally:
-        queue.close()
+        snapshot = queue.snapshot(job_id)
+        if snapshot.state.value not in {"Queued", "Running"}:
+            queue.discard(job_id)
 
 
 def reused_decision_count(evaluation: FilteringEvaluation, judge_calls: int) -> int:

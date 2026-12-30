@@ -7,7 +7,6 @@ from pathlib import Path
 
 import pytest
 
-from muteinous.cli import diagnose, filtering_job, saved_results
 from muteinous.cli.diagnose import main
 from muteinous.core.filtering.settings import GlobalSettings
 from muteinous.core.speech.stages import Recognition
@@ -28,6 +27,9 @@ from muteinous.infrastructure.storage.scan_persistence import (
     _context,
     _key,
 )
+from muteinous.workflow import filtering as filtering_job
+from muteinous.workflow import persistence as saved_results
+from muteinous.workflow import service as workflow_service
 from tests.integration.cli import test_diagnose as shared
 from tests.support.context_judge import FakeJudge
 from tests.support.scanning import write_wav
@@ -57,14 +59,14 @@ def _setup(
     recognizer.text = text
     pipeline = speech_pipeline(recognizer)
     monkeypatch.setattr(
-        diagnose,
+        workflow_service,
         "plan_speech_analysis",
         lambda _store: SpeechPlan("fake", (), pipeline.signature),
     )
     monkeypatch.setattr(
-        diagnose, "build_speech_pipeline", lambda *_args, **_kwargs: pipeline
+        workflow_service, "build_speech_pipeline", lambda *_args, **_kwargs: pipeline
     )
-    monkeypatch.setattr(diagnose, "supports_saved_results", lambda _root: True)
+    monkeypatch.setattr(workflow_service, "supports_saved_results", lambda _root: True)
     folder = tmp_path / "synthetic-installation"
     folder.mkdir()
     write_wav(folder / "synthetic.wav", data=bytes(32000))
@@ -148,7 +150,7 @@ def test_unsupported_filesystem_does_not_create_results(
     del installed_fake_judge
     _setup(tmp_path, monkeypatch)
     folder = tmp_path / "synthetic-installation"
-    monkeypatch.setattr(diagnose, "supports_saved_results", lambda _root: False)
+    monkeypatch.setattr(workflow_service, "supports_saved_results", lambda _root: False)
 
     assert main(_run(folder, tmp_path)) == 0
     assert not (tmp_path / "app" / "results").exists()
@@ -169,7 +171,7 @@ def test_filtering_reuses_decisions_without_loading_judge_and_edit_basis_stays_u
         return FakeJudge(0.9, adapter.identity)
 
     monkeypatch.setattr(
-        diagnose, "phi4_mini_adapter", lambda: replace(adapter, load=loader)
+        workflow_service, "phi4_mini_adapter", lambda: replace(adapter, load=loader)
     )
     _setup(tmp_path, monkeypatch, "bitch")
     folder = tmp_path / "synthetic-installation"
@@ -204,7 +206,7 @@ def test_changed_word_setting_rejudges(
         return FakeJudge(0.9, adapter.identity)
 
     monkeypatch.setattr(
-        diagnose, "phi4_mini_adapter", lambda: replace(adapter, load=loader)
+        workflow_service, "phi4_mini_adapter", lambda: replace(adapter, load=loader)
     )
     _setup(tmp_path, monkeypatch, "bitch")
     folder = tmp_path / "synthetic-installation"
@@ -235,7 +237,7 @@ def test_unreadable_saved_filtering_bundle_is_recomputed(
         return FakeJudge(0.9, adapter.identity)
 
     monkeypatch.setattr(
-        diagnose, "phi4_mini_adapter", lambda: replace(adapter, load=loader)
+        workflow_service, "phi4_mini_adapter", lambda: replace(adapter, load=loader)
     )
     _setup(tmp_path, monkeypatch, "bitch")
     folder = tmp_path / "synthetic-installation"
@@ -264,7 +266,7 @@ def test_judge_load_failure_keeps_matches_and_publishes_no_filtering(
 ) -> None:
     adapter = installed_fake_judge
     monkeypatch.setattr(
-        diagnose,
+        workflow_service,
         "phi4_mini_adapter",
         lambda: replace(
             adapter,
@@ -280,7 +282,7 @@ def test_judge_load_failure_keeps_matches_and_publishes_no_filtering(
     output = capsys.readouterr().out
     assert "Context judge unavailable (incompatible)" in output
     assert "Match " in output and "needs context decision" in output
-    assert "Saved this run: speech results." in output
+    assert "Saved this run: scan results, speech results." in output
     source_id = os.path.normcase(str(folder.resolve()))
     store = ResultStore(tmp_path / "app" / "results", atomic_rename_supported=True)
     filtering_key = _key("filtering", _context("video-games", source_id))
@@ -375,7 +377,11 @@ def test_incomplete_edit_basis_is_not_reported_as_first_saved(
 ) -> None:
     del installed_fake_judge
     _setup(tmp_path, monkeypatch, "bitch")
-    monkeypatch.setattr(saved_results, "current_assessment", lambda *_args: None)
+    monkeypatch.setattr(
+        saved_results,
+        "segments_without_complete_assessment",
+        lambda *_args: ("x",),
+    )
     folder = tmp_path / "synthetic-installation"
 
     assert main(_run(folder, tmp_path)) == 0
@@ -402,7 +408,7 @@ def test_choice_id_validation_and_conflicts_are_argparse_errors(
     monkeypatch: pytest.MonkeyPatch,
     arguments: list[str],
 ) -> None:
-    monkeypatch.setattr(diagnose, "supports_saved_results", lambda _root: True)
+    monkeypatch.setattr(workflow_service, "supports_saved_results", lambda _root: True)
     with pytest.raises(SystemExit) as raised:
         main([str(tmp_path / "game"), *arguments])
     assert raised.value.code == 2
@@ -415,7 +421,7 @@ def test_choice_option_requires_saved_results_before_work(
 ) -> None:
     folder = tmp_path / "game"
     folder.mkdir()
-    monkeypatch.setattr(diagnose, "supports_saved_results", lambda _root: False)
+    monkeypatch.setattr(workflow_service, "supports_saved_results", lambda _root: False)
 
     assert main([str(folder), "--keep", "0123456789ab"]) == 2
     assert "require saved-results support" in capsys.readouterr().out
@@ -455,7 +461,7 @@ def test_reset_choice_does_not_require_judge(
 ) -> None:
     adapter = installed_fake_judge
     monkeypatch.setattr(
-        diagnose,
+        workflow_service,
         "phi4_mini_adapter",
         lambda: replace(
             adapter,
@@ -467,7 +473,7 @@ def test_reset_choice_does_not_require_judge(
     _setup(tmp_path, monkeypatch, "bitch")
     folder = tmp_path / "synthetic-installation"
     # Seed a real choice with the working adapter before disabling the judge.
-    monkeypatch.setattr(diagnose, "phi4_mini_adapter", lambda: adapter)
+    monkeypatch.setattr(workflow_service, "phi4_mini_adapter", lambda: adapter)
     assert main(_run(folder, tmp_path)) == 0
     output = capsys.readouterr().out
     identifier = re.search(r"choice=([0-9a-f]{12})", output)
@@ -475,7 +481,7 @@ def test_reset_choice_does_not_require_judge(
     assert main([*_run(folder, tmp_path), "--keep", identifier.group(1)]) == 0
     capsys.readouterr()
     monkeypatch.setattr(
-        diagnose,
+        workflow_service,
         "phi4_mini_adapter",
         lambda: replace(
             adapter,
@@ -549,7 +555,7 @@ def test_invalid_choice_arguments_create_no_results_or_override_store(
     monkeypatch: pytest.MonkeyPatch,
     arguments: list[str],
 ) -> None:
-    monkeypatch.setattr(diagnose, "supports_saved_results", lambda _root: True)
+    monkeypatch.setattr(workflow_service, "supports_saved_results", lambda _root: True)
     with pytest.raises(SystemExit) as raised:
         main(
             [

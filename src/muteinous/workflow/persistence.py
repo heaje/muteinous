@@ -8,11 +8,11 @@ from pathlib import Path
 
 from muteinous.core.filtering.effective import EffectiveConfiguration
 from muteinous.core.filtering.language import LanguageAssessment
+from muteinous.core.filtering.policy import segments_without_complete_assessment
 from muteinous.core.filtering.reevaluation import EditBasis, edit_basis, stale_reasons
 from muteinous.core.preview import PreviewService
 from muteinous.core.scan import ScanResult
-from muteinous.core.speech.analysis import SpeechAssessmentKind
-from muteinous.core.speech.results import SpeechScanResult, current_assessment
+from muteinous.core.speech.results import SpeechScanResult
 from muteinous.infrastructure.jobs.queue import JobQueue
 from muteinous.infrastructure.platform.windows_drives import is_local_ntfs_drive
 from muteinous.infrastructure.sources.scheduled import OriginalCheck
@@ -71,6 +71,7 @@ class EditBasisReport:
     message: str
     saved: bool
     error: str | None = None
+    warning: str | None = None
 
 
 def record_edit_basis(
@@ -90,21 +91,7 @@ def record_edit_basis(
         if (line := preview.line(segment.id)).audio is not None
         and line.speech is not None
     )
-    complete_assessments = {
-        SpeechAssessmentKind.SPEECH_RECOGNIZED,
-        SpeechAssessmentKind.NO_SPEECH_RECOGNIZED,
-        SpeechAssessmentKind.SILENT,
-        SpeechAssessmentKind.GATE_SKIPPED,
-        SpeechAssessmentKind.SKIPPED_UNSUPPORTED,
-    }
-    unevaluated = tuple(
-        segment_id
-        for segment_id in scan.audio
-        if (
-            (assessment := current_assessment(scan, speech, segment_id)) is None
-            or assessment.kind not in complete_assessments
-        )
-    )
+    unevaluated = segments_without_complete_assessment(scan, speech)
     basis = edit_basis(
         config,
         language,
@@ -128,10 +115,12 @@ def record_edit_basis(
         )
 
     recorded = None
+    warning = None
     try:
         recorded = persistence.load_edit_basis()
     except (StorageError, OSError) as error:
-        print(f"Saved edit basis unreadable; replacing it: {error}")
+        recorded = None
+        warning = str(error)
 
     try:
         persistence.publish_edit_basis(
@@ -148,7 +137,7 @@ def record_edit_basis(
         )
 
     if recorded is None:
-        return EditBasisReport(basis, "first saved", True)
+        return EditBasisReport(basis, "first saved", True, warning=warning)
     reasons = stale_reasons(recorded, basis)
     message = (
         "unchanged"
@@ -156,4 +145,4 @@ def record_edit_basis(
         else "changed or not shown the same: "
         + ", ".join(reason.value for reason in reasons)
     )
-    return EditBasisReport(basis, message, True)
+    return EditBasisReport(basis, message, True, warning=warning)
