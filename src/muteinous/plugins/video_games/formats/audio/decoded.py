@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import sys
 import tempfile
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -42,11 +43,11 @@ class DecodedPCMReader:
         self._encoding = native_encoding
         self._cancelled = cancelled
         size = self._info.frames * self._info.frame_bytes
-        require_temporary_space(size)
         self._pcm: BinaryIO | None = None
         try:
             self._pcm = self._take_output(decoded.path, decoded.data_offset)
             if self._pcm is None:
+                require_temporary_space(size)
                 with temporary_writes():
                     self._pcm = cast(BinaryIO, tempfile.TemporaryFile())
                 with temporary_writes():
@@ -65,11 +66,8 @@ class DecodedPCMReader:
                 assert self._pcm is not None
                 self._pcm.seek(0)
             else:
-                self._pcm.seek(0, os.SEEK_END)
-                if self._pcm.tell() < size:
+                if os.fstat(self._pcm.fileno()).st_size < decoded.data_offset + size:
                     raise MalformedFormat("truncated decoded PCM")
-                self._pcm.seek(0)
-                self._pcm.seek(decoded.data_offset)
         except BaseException:
             if self._pcm is not None:
                 with temporary_writes():
@@ -78,23 +76,28 @@ class DecodedPCMReader:
 
     @staticmethod
     def _take_output(path: Path, offset: int) -> BinaryIO | None:
-        if not hasattr(tempfile, "mkstemp"):
-            return None
         name = None
+        moved = False
         try:
             fd, name = tempfile.mkstemp(prefix="muteinous-pcm-")
             os.close(fd)
             os.replace(path, name)
-            if os.name == "nt":
-                fd = os.open(name, os.O_RDWR | os.O_TEMPORARY | os.O_BINARY)
-                stream = os.fdopen(fd, "r+b")
+            moved = True
+            if sys.platform == "win32":
+                fd = os.open(name, os.O_RDONLY | os.O_TEMPORARY | os.O_BINARY)
+                stream = os.fdopen(fd, "rb")
                 stream.seek(offset)
                 return stream
-            stream = open(name, "r+b")
+            stream = open(name, "rb")
             os.unlink(name)
             stream.seek(offset)
             return stream
         except OSError:
+            if moved and name is not None:
+                try:
+                    os.replace(name, path)
+                except OSError:
+                    raise
             if name is not None:
                 try:
                     os.unlink(name)

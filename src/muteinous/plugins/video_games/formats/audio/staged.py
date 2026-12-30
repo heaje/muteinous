@@ -17,11 +17,14 @@ from muteinous.core.temporary_space import (
 from muteinous.infrastructure.tools import (
     ToolCancelled,
     ToolError,
-    ToolFailure,
     ToolLimitExceeded,
     ToolUnavailable,
 )
-from muteinous.infrastructure.tools.vgmstream import DecodedWave, VgmstreamDecoder
+from muteinous.infrastructure.tools.vgmstream import (
+    BATCH_OUTPUT_BUDGET,
+    DecodedWave,
+    VgmstreamDecoder,
+)
 from muteinous.plugins.video_games.formats.audio.base import (
     AudioReader,
     StageBank,
@@ -104,6 +107,7 @@ class StagedVgmstreamBank(StagedBank):
         ] = {}
         self._batch: tempfile.TemporaryDirectory[str] | None = None
         self._batch_results: dict[int, DecodedWave] = {}
+        self._batch_range: tuple[int, int] | None = None
         self._batch_disabled = False
         self._last_open: int | None = None
         self._total: int | None = None
@@ -136,38 +140,46 @@ class StagedVgmstreamBank(StagedBank):
             try:
                 if self._before_open is not None:
                     self._before_open(self.path, 1, cancelled)
-                directory = create_directory()
-                try:
-                    decoded = self._tool.decode(
-                        self.path, Path(directory.name), subsong=1, cancelled=cancelled
-                    )
-                except ToolCancelled, ToolUnavailable:
-                    remove_directory(directory)
-                    raise
-                except ToolLimitExceeded as error:
-                    first_error = error
-                    remove_directory(directory)
-                except ToolError as error:
-                    raise_if_temporary_space_exhausted()
-                    first_error = error
-                    remove_directory(directory)
-                else:
-                    self._kept[1] = (directory, decoded)
-                    if decoded.subsong_total is not None:
-                        self._total = decoded.subsong_total
-                        if self._total > MAX_BANK_SOUNDS:
-                            raise UnsupportedFormat(
-                                "subsong count exceeds supported limit"
-                            )
-                        return self._total
-                    self._kept.pop(1)
-                    remove_directory(directory)
             except ToolCancelled as error:
                 raise ReadCancelled(str(error)) from error
             except ToolUnavailable as error:
                 raise DecoderUnavailable(str(error)) from error
             except MalformedFormat, UnsupportedFormat, SkippedContent, OSError:
-                pass
+                first_needed = False
+            if first_needed:
+                directory = create_directory()
+                keep = False
+                try:
+                    try:
+                        decoded = self._tool.decode(
+                            self.path,
+                            Path(directory.name),
+                            subsong=1,
+                            cancelled=cancelled,
+                        )
+                    except ToolCancelled as error:
+                        raise ReadCancelled(str(error)) from error
+                    except ToolUnavailable as error:
+                        raise DecoderUnavailable(str(error)) from error
+                    except ToolLimitExceeded as error:
+                        first_error = error
+                    except ToolError as error:
+                        raise_if_temporary_space_exhausted()
+                        first_error = error
+                    else:
+                        if decoded.subsong_total is not None:
+                            count = decoded.subsong_total
+                            if count > MAX_BANK_SOUNDS:
+                                raise UnsupportedFormat(
+                                    "subsong count exceeds supported limit"
+                                )
+                            self._kept[1] = (directory, decoded)
+                            keep = True
+                            self._total = count
+                            return count
+                finally:
+                    if not keep:
+                        remove_directory(directory)
         with temporary_directory() as count_directory:
             try:
                 count = self._tool.subsong_count(
@@ -225,34 +237,44 @@ class StagedVgmstreamBank(StagedBank):
             and sequential
             and index < self._total
             and not self._batch_disabled
-            and temporary_space_shortfall(256 * 1024 * 1024) is None
+            and temporary_space_shortfall(BATCH_OUTPUT_BUDGET) is None
         ):
-            if self._batch is not None:
-                remove_directory(self._batch)
-                self._batch = None
-                self._batch_results.clear()
-            directory = create_directory()
-            last = min(index + 31, self._total)
-            try:
-                results = self._tool.decode_range(
-                    self.path, Path(directory.name), index, last, cancelled=cancelled
-                )
-            except ToolCancelled as error:
-                remove_directory(directory)
-                raise ReadCancelled(str(error)) from error
-            except ToolUnavailable as error:
-                remove_directory(directory)
-                raise DecoderUnavailable(str(error)) from error
-            except ToolFailure, ToolLimitExceeded, OSError, ToolError:
-                remove_directory(directory)
-                self._batch_disabled = True
-            else:
-                if not results:
+            in_attempted_range = (
+                self._batch_range is not None
+                and self._batch_range[0] <= index <= self._batch_range[1]
+            )
+            if not in_attempted_range:
+                if self._batch is not None:
+                    remove_directory(self._batch)
+                    self._batch = None
+                    self._batch_results.clear()
+                last = min(index + 31, self._total)
+                self._batch_range = (index, last)
+                directory = create_directory()
+                try:
+                    results = self._tool.decode_range(
+                        self.path,
+                        Path(directory.name),
+                        index,
+                        last,
+                        cancelled=cancelled,
+                    )
+                except ToolCancelled as error:
+                    remove_directory(directory)
+                    raise ReadCancelled(str(error)) from error
+                except ToolUnavailable as error:
+                    remove_directory(directory)
+                    raise DecoderUnavailable(str(error)) from error
+                except OSError, ToolError:
                     remove_directory(directory)
                     self._batch_disabled = True
                 else:
-                    self._batch = directory
-                    self._batch_results = results
+                    if not results:
+                        remove_directory(directory)
+                        self._batch_disabled = True
+                    else:
+                        self._batch = directory
+                        self._batch_results = results
         batch_value = self._batch_results.pop(index, None)
         if batch_value is not None and self._batch is not None:
             directory = self._batch
@@ -302,6 +324,7 @@ class StagedVgmstreamBank(StagedBank):
         if self._batch is not None:
             remove_directory(self._batch)
             self._batch = None
+        self._batch_range = None
         self._batch_results.clear()
         if self._directory is not None:
             remove_directory(self._directory)

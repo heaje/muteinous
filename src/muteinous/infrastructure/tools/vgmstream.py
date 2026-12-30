@@ -7,7 +7,6 @@ import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
-from uuid import uuid4
 
 from muteinous.core.audio.limits import DEFAULT_LIMITS, describe_limit
 from muteinous.core.audio.pcm import PCMFormat
@@ -25,6 +24,9 @@ class DecodeLimits:
     timeout_seconds: float = float(DEFAULT_LIMITS.decoder_timeout_seconds)
     max_output_bytes: int = 1 << 31
     max_report_bytes: int = 64 * 1024
+
+
+BATCH_OUTPUT_BUDGET = 256 * 1024 * 1024
 
 
 @dataclass(frozen=True, slots=True)
@@ -46,17 +48,31 @@ def _stop_child(child: subprocess.Popen[bytes]) -> None:
     child.wait()
 
 
-def _sizes(wave: Path | None, stdout: Path, stderr: Path, limits: DecodeLimits) -> None:
+def _sizes(
+    waves: Path | Sequence[Path] | None,
+    stdout: Path,
+    stderr: Path,
+    limits: DecodeLimits,
+    batch_budget: int | None = None,
+) -> None:
     try:
-        try:
-            output_size = wave.stat().st_size if wave is not None else 0
-        except FileNotFoundError:
-            output_size = 0
-        if output_size > limits.max_output_bytes:
-            raise ToolLimitExceeded(
-                "vgmstream decoded audio exceeded "
-                f"the {describe_limit(limits.max_output_bytes)} output limit"
-            )
+        outputs = (
+            () if waves is None else (waves,) if isinstance(waves, Path) else waves
+        )
+        total = 0
+        for wave in outputs:
+            try:
+                output_size = wave.stat().st_size
+            except FileNotFoundError:
+                continue
+            if output_size > limits.max_output_bytes:
+                raise ToolLimitExceeded(
+                    "vgmstream decoded audio exceeded "
+                    f"the {describe_limit(limits.max_output_bytes)} output limit"
+                )
+            total += output_size
+        if batch_budget is not None and total > batch_budget:
+            raise ToolLimitExceeded("vgmstream decoded batch exceeded its size limit")
         if (
             stdout.stat().st_size > limits.max_report_bytes
             or stderr.stat().st_size > limits.max_report_bytes
@@ -66,9 +82,9 @@ def _sizes(wave: Path | None, stdout: Path, stderr: Path, limits: DecodeLimits) 
         raise ToolFailure("vgmstream output is unavailable") from exc
 
 
-def _validated_result(wave: Path, stdout: Path) -> DecodedWave:
+def _validated_result(wave: Path, report_text: str) -> DecodedWave:
     try:
-        report = json.loads(stdout.read_text(encoding="utf-8", errors="replace"))
+        report = json.loads(report_text)
         if not isinstance(report, dict):
             raise ValueError
 
@@ -181,12 +197,6 @@ def _validated_result(wave: Path, stdout: Path) -> DecodedWave:
         raise ToolFailure("vgmstream returned an invalid decode result") from exc
 
 
-def _write_report(directory: Path, line: str) -> Path:
-    path = directory / f"report-{uuid4().hex}.json"
-    path.write_text(line, encoding="utf-8")
-    return path
-
-
 class VgmstreamDecoder:
     def __init__(
         self, command: Sequence[str], *, limits: DecodeLimits = DecodeLimits()
@@ -210,7 +220,9 @@ class VgmstreamDecoder:
             argv.extend(("-s", str(subsong)))
         argv.extend(("-w", "-o", str(wave), str(source)))
         self._run(argv, wave, directory, stdout, stderr, cancelled)
-        return _validated_result(wave, stdout)
+        return _validated_result(
+            wave, stdout.read_text(encoding="utf-8", errors="replace")
+        )
 
     def decode_range(
         self,
@@ -251,7 +263,7 @@ class VgmstreamDecoder:
             stderr,
             cancelled,
             limits=limits,
-            batch_budget=256 * 1024 * 1024,
+            batch_budget=BATCH_OUTPUT_BUDGET,
         )
         results: dict[int, DecodedWave] = {}
         try:
@@ -270,7 +282,7 @@ class VgmstreamDecoder:
                 ):
                     continue
                 wave = directory / f"range_{index}.wav"
-                result = _validated_result(wave, _write_report(directory, line))
+                result = _validated_result(wave, line)
                 results[index] = result
             except ToolError, OSError, ValueError, KeyError, TypeError:
                 continue
@@ -310,20 +322,7 @@ class VgmstreamDecoder:
                     if cancelled is not None and cancelled():
                         _stop_child(child)
                         raise ToolCancelled("vgmstream operation cancelled")
-                    if isinstance(wave, list):
-                        total = 0
-                        for output in wave:
-                            _sizes(output, stdout, stderr, limits)
-                            try:
-                                total += output.stat().st_size
-                            except FileNotFoundError:
-                                pass
-                        if batch_budget is not None and total > batch_budget:
-                            raise ToolLimitExceeded(
-                                "vgmstream decoded batch exceeded its size limit"
-                            )
-                    else:
-                        _sizes(wave, stdout, stderr, limits)
+                    _sizes(wave, stdout, stderr, limits, batch_budget)
                     if time.monotonic() - started >= limits.timeout_seconds:
                         _stop_child(child)
                         raise ToolLimitExceeded(
@@ -331,20 +330,7 @@ class VgmstreamDecoder:
                             f"{limits.timeout_seconds:g}-second time limit"
                         )
                     time.sleep(0.01)
-                if isinstance(wave, list):
-                    total = 0
-                    for output in wave:
-                        _sizes(output, stdout, stderr, limits)
-                        try:
-                            total += output.stat().st_size
-                        except FileNotFoundError:
-                            pass
-                    if batch_budget is not None and total > batch_budget:
-                        raise ToolLimitExceeded(
-                            "vgmstream decoded batch exceeded its size limit"
-                        )
-                else:
-                    _sizes(wave, stdout, stderr, limits)
+                _sizes(wave, stdout, stderr, limits, batch_budget)
                 if child.returncode == 0xC0000135 or child.returncode == -1073741515:
                     raise ToolUnavailable("vgmstream dependency is unavailable")
                 if child.returncode != 0:
