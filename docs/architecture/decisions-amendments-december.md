@@ -709,3 +709,29 @@ A recognized voice file where less than half is turned into clips is reported as
 A context judge decision is flagged for checking when the confidence in the chosen answer is below 0.5. With the Phi-4-mini censor threshold of 0.15, this flags censored words whose censor probability is from 0.15 to under 0.5. It changes flagging only, not what is censored.
 
 **Implementation (chosen by the agent session, not by the maintainer):** the limit belongs to the Phi-4-mini adapter, like its threshold, and is part of the judge identity that saved results record.
+
+## Amendment 2026-12-30: report intact pak data that is not its flagged compression as unsupported (#375)
+
+**Status: Decided by the maintainer on 2026-12-30, relayed by the supervising agent session ([#375](https://github.com/heaje/muteinous/issues/375)).** This changes no D-number; it refines reporting under D132.
+
+An Unreal pak entry flagged for compression is reported as unsupported, not malformed, when its stored data is intact but evidently is not the flagged compression. Damaged data remains malformed.
+
+**Implementation choices, not decided by the maintainer:**
+
+- Treat Gzip and Zstd like Zlib because their mandatory headers provide the same distinction. Apply this only to unencrypted entries.
+- Require every stored block to lack the expected header and require the local stored-byte SHA-1 to match before calling the entry intact. Verify only when this can change the report.
+- LZ4, Oodle, custom methods, and IoStore remain unchanged. LZ4 has no header for this test; IoStore hashes decompressed data and cannot prove the same intactness.
+
+## Amendment 2026-12-30: report a cut-off modified-engine Unreal package as damaged (#411)
+
+**Status: Decided by the maintainer on 2026-12-30, relayed by the supervising agent session ([#411](https://github.com/heaje/muteinous/issues/411)).** This changes no D-number; it refines reporting under D132.
+
+A UE3 package with a nonzero licensee version that cannot be read remains unsupported, except a file that is clearly cut off (shorter than its own tables or headers say it must be), which is malformed. Where truncation cannot be told apart from a modified layout, it remains unsupported. This uses structure only and changes no successful reading or listing (D132).
+
+**Implementation choices, not decided by the maintainer:**
+
+- **Compressed chunk range past end:** report malformed if the 16-byte chunk header at the stored offset is fully inside the file and confirms the chunk: `tag == TAG`, `1 <= block_size <= MAX_BLOCK`, `uncompressed_total == output_size`, and `16 + 8 * ceil(output_size / block_size) + compressed_total <= stored_size`. If the header is not fully inside the file, report malformed only when at least one earlier chunk was verified and `stored == stored_end`. The entry must agree exactly with the verified chunk before it in both logical and stored position; a cut at a chunk boundary leaves no header to check. Otherwise retain “compressed range is invalid.” A cut before the first chunk header is complete remains unsupported for a nonzero licensee version.
+- **Uncompressed export data past end:** negative size or offset fails immediately. Otherwise finish reading the export table. Report malformed only if there are no chunks, `depends_offset != 0`, the table ended exactly at `depends_offset`, every positive-size export starts at or after `depends_offset`, and at least one such export runs past the file. A zero-size export past the end is still refused as before and on its own is not proof of truncation. Otherwise retain “Unreal export data exceeds package.”
+- **Uncompressed header-table failure:** wrap table reading from offset-range validation through the end of the export table. Convert a `MalformedFormat` (but not an existing `_CutOff`) to malformed only when all hold: `compression_flags == 0` and no chunks; `TotalHeaderSize > file_size`; `data_start <= name_offset < import_offset`; `import_offset + 28 * import_count == export_offset`; `export_offset <= depends_offset <= TotalHeaderSize`; `name_count > 0`; and the first name entry at `name_offset` lies in the file and parses as a valid non-empty string using `_Cursor.string()`. Otherwise re-raise the original error unchanged.
+
+Everything else stays unsupported for nonzero-licensee packages, including cuts inside the summary or chunk table.

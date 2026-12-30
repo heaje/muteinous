@@ -36,14 +36,36 @@ implementing AI agent. Cross-referencing packages are listed again on every
 rescan, although individually reusable sounds are not decoded again.
 
 A nonzero licensee version in the package header marks a customized engine.
-When such a package cannot be read, it is reported as unsupported instead of
-malformed, with the reason kept in the message. The mark never changes what is
-read. Many games whose packages read normally also carry it, so a truly damaged
-package from one of them is now reported as unsupported too. Damaged packages
-with licensee version 0 are still malformed, as are files without a valid
-package header. Errors from decoding the audio itself are unchanged. The
-implementing AI agent chose how to apply the issue's rule; it is not a
-maintainer decision.
+Unreadable packages with that mark remain unsupported unless the file is clearly
+cut off; ambiguous damage/layout failures remain unsupported. The mark never
+changes successful reading or listing. This exception is a maintainer decision
+dated 2026-12-30 ([#411](https://github.com/heaje/muteinous/issues/411)); the
+following exact structural proofs are implementation choices, not maintainer
+decisions:
+
+- For a compressed chunk whose declared stored range runs past the file, report
+  malformed only if its complete 16-byte header is inside the file and has the
+  expected tag, a block size from 1 through 1 MiB, the expected uncompressed
+  total, and a header/table/compressed-size total no greater than the declared
+  stored size. If that header is not fully inside the file, report malformed
+  only when an earlier chunk was verified and this chunk starts exactly at the
+  earlier chunk's stored end.
+- For uncompressed exports whose data runs past the file, report malformed
+  only when the export table ends exactly at a nonzero depends offset, every
+  positive-size export starts at or after that offset, and at least one such
+  export runs past the file. Negative sizes or offsets remain immediate
+  malformed errors.
+- For uncompressed header-table failures, report malformed only when compression
+  flags are zero with no chunks, TotalHeaderSize exceeds file size,
+  `data_start <= name_offset < import_offset`,
+  `import_offset + 28 * import_count == export_offset`,
+  `export_offset <= depends_offset <= TotalHeaderSize`, and `name_count > 0`;
+  additionally, the first name entry at `name_offset` must lie in the file and
+  parse as a valid non-empty string.
+
+Everything else remains unsupported for nonzero-licensee packages, including a
+cut inside the summary or chunk table, or a compressed file cut before the
+first chunk header is complete.
 
 ## Limits and implementation choices
 

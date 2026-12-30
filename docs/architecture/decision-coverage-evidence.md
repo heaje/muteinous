@@ -60,6 +60,18 @@ Still open across these readers: the temporary-space checks added by [#282](http
 
 ## Unreal pak reading (#342)
 
+2026-12-30 reporting update (#375): [pak reader](../../src/muteinous/plugins/video_games/formats/containers/pak.py),
+[audio listing](../../src/muteinous/plugins/video_games/formats/audio/pak.py), [synthetic
+tests](../../tests/unit/plugins/video_games/formats/test_pak.py) and [listing
+tests](../../tests/unit/plugins/video_games/formats/test_pak_audio.py) cover intact foreign
+compression reporting; the [guide](../unreal-pak-reading.md) and
+[amendment](decisions-amendments-december.md#amendment-2026-12-30-report-intact-pak-data-that-is-not-its-flagged-compression-as-unsupported-375)
+record the rule. Committed tests are synthetic. A read-only sample check on 2026-12-30 (one
+Windows PC, one installed game with such entries, counts only) took 208 entries from its two
+paks: 11 read normally and 197 had blocks that are not Zlib; all 197 had matching stored
+hashes and are reported unsupported, as were the 21 of them also copied. No full listing or
+scan of that game was run.
+
 Implemented a bounded, read-only reader for standard Unreal pak archives,
 versions 1–11 except frozen V9, with stored, Zlib, Gzip, Zstandard and LZ4
 entries feeding existing audio readers and the installation scan. Oodle and
@@ -830,6 +842,17 @@ accuracy; other games, producers, frame sizes, or modes; peak memory near the
 limits; damaged real files; and Linux/macOS beyond CI.
 
 ## Unreal Engine 3 packages and chained Wwise streams (#255)
+
+2026-12-30 reporting update (#411): [package reader](../../src/muteinous/plugins/video_games/formats/containers/upk.py),
+[synthetic tests](../../tests/unit/plugins/video_games/formats/test_upk.py), [guide](../unreal-package-reading.md)
+and [amendment](decisions-amendments-december.md#amendment-2026-12-30-report-a-cut-off-modified-engine-unreal-package-as-damaged-411)
+record cut-off reporting. Committed tests are synthetic. A read-only check on 2026-12-30
+(one Windows PC, counts only): 609 evenly spaced packages of 19,478 from one modified-engine
+installation were unsupported both before and after. On 80 packages from two installations
+the reader handles, whole-file results were identical before and after; of 399 cuts of those
+packages made in memory, 353 were reported cut off and 46 unsupported. Not verified: a
+really damaged or truncated file from disk, a full scan, or the other modified-engine
+packages.
 
 Issue #255 adds read-only UE3 package audio for supported `SoundNodeWave` PC
 Ogg Vorbis exports, and listing of concatenated Wwise RIFF/WAVE streams as

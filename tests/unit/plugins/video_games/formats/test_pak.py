@@ -169,6 +169,81 @@ def test_pak_entry_copy_supports_legacy_compression_and_blocks(
     assert target.getvalue() == payload
 
 
+def test_intact_foreign_zlib_blocks_are_unsupported_but_damage_is_malformed() -> None:
+    def foreign(part: bytes) -> bytes:
+        return b"foreign:" + part
+
+    packed = build_pak(
+        (
+            PakFixtureEntry(
+                "entry.bin",
+                b"arbitrary synthetic payload",
+                "Zlib",
+                8,
+                compressor=foreign,
+            ),
+        ),
+        version=5,
+    )
+    stream = io.BytesIO(packed)
+    directory = read_directory(stream, len(packed))
+    with pytest.raises(UnsupportedFormat, match="intact pak entry data is not Zlib"):
+        copy_entry(stream, directory, directory.entries[0], io.BytesIO().write)
+
+    damaged = bytearray(packed)
+    payload_at = directory.entries[0].offset + pak_module._entry_header_size(
+        directory.footer, directory.entries[0]
+    )
+    damaged[payload_at] ^= 1
+    damaged_stream = io.BytesIO(damaged)
+    damaged_directory = read_directory(damaged_stream, len(damaged))
+    with pytest.raises(MalformedFormat):
+        copy_entry(
+            damaged_stream,
+            damaged_directory,
+            damaged_directory.entries[0],
+            io.BytesIO().write,
+        )
+
+
+def test_foreign_later_block_and_broken_zlib_stream_remain_malformed() -> None:
+    payload = b"synthetic data for block boundaries"
+    mixed = build_pak(
+        (
+            PakFixtureEntry(
+                "entry.bin",
+                payload,
+                "Zlib",
+                10,
+                compressor=lambda part: (
+                    zlib.compress(part) if part == payload[:10] else b"foreign:" + part
+                ),
+            ),
+        ),
+        version=5,
+    )
+    stream = io.BytesIO(mixed)
+    directory = read_directory(stream, len(mixed))
+    with pytest.raises(MalformedFormat):
+        copy_entry(stream, directory, directory.entries[0], io.BytesIO().write)
+
+    broken = build_pak(
+        (
+            PakFixtureEntry(
+                "entry.bin",
+                b"synthetic",
+                "Zlib",
+                compressor=lambda _p: b"\x78\x9cbroken",
+            ),
+        ),
+        version=5,
+    )
+    stream = io.BytesIO(broken)
+    directory = read_directory(stream, len(broken))
+    with pytest.raises(MalformedFormat):
+        copy_entry(stream, directory, directory.entries[0], io.BytesIO().write)
+
+
 @pytest.mark.parametrize(
     ("version", "four_slots"),
     (

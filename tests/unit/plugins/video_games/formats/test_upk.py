@@ -256,6 +256,114 @@ def test_malformed_package_table_is_classified_by_licensee(
 
 
 @pytest.mark.parametrize(
+    ("compression", "cut_inside_export_table"),
+    [("zlib", False), ("none", False), ("none", True)],
+)
+def test_proven_cutoffs_remain_malformed_with_modified_engine_mark(
+    compression: str, cut_inside_export_table: bool
+) -> None:
+    data = build_upk(compression=compression, licensee=7)
+    if cut_inside_export_table:
+        export_offset = struct.unpack_from("<i", data, 40)[0]
+        data = data[: export_offset + 8]
+    else:
+        data = data[:-1]
+    with pytest.raises(MalformedFormat, match="cut off"):
+        read_package(io.BytesIO(data), len(data))
+
+
+@pytest.mark.parametrize(
+    ("licensee", "error_type"),
+    [(0, MalformedFormat), (7, UnsupportedFormat)],
+)
+def test_zero_size_export_past_file_end_is_still_refused(
+    licensee: int, error_type: type[Exception]
+) -> None:
+    data = bytearray(build_upk(licensee=licensee))
+    export_offset = struct.unpack_from("<i", data, 40)[0]
+    struct.pack_into("<i", data, export_offset + 36, len(data) + 1)
+    with pytest.raises(error_type, match="export data exceeds"):
+        read_package(io.BytesIO(data), len(data))
+
+
+@pytest.mark.parametrize(
+    "mutate",
+    ["bad_chunk_tag", "export_table_not_at_depends", "export_starts_before_depends"],
+)
+def test_ambiguous_cutoffs_stay_unsupported_with_modified_engine_mark(
+    mutate: str,
+) -> None:
+    data = bytearray(
+        build_upk(
+            compression="zlib" if mutate == "bad_chunk_tag" else "none", licensee=7
+        )
+    )
+    if mutate == "bad_chunk_tag":
+        _logical, _size, stored, _stored_size = struct.unpack_from("<IIII", data, 108)
+        struct.pack_into("<I", data, stored, 0)
+        data = data[: stored + 16]
+    else:
+        export_offset = struct.unpack_from("<i", data, 40)[0]
+        export_count = struct.unpack_from("<i", data, 36)[0]
+        depends_offset = struct.unpack_from("<i", data, 52)[0]
+        record = export_offset + (export_count - 1) * 68
+        if mutate == "export_table_not_at_depends":
+            struct.pack_into("<i", data, 52, depends_offset + 4)
+            serial_offset = len(data) + 1
+        else:
+            serial_offset = depends_offset - 1
+        struct.pack_into("<i", data, record + 32, 50000)
+        struct.pack_into("<i", data, record + 36, serial_offset)
+    with pytest.raises(UnsupportedFormat):
+        read_package(io.BytesIO(data), len(data))
+
+
+def test_header_offset_past_end_without_oversized_header_stays_unsupported() -> None:
+    data = bytearray(build_upk(licensee=7))
+    struct.pack_into("<i", data, 32, len(data) + 1)
+    with pytest.raises(UnsupportedFormat):
+        read_package(io.BytesIO(data), len(data))
+
+
+def test_zero_length_first_name_does_not_prove_header_cutoff() -> None:
+    data = bytearray(build_upk(licensee=7))
+    name_offset = struct.unpack_from("<i", data, 32)[0]
+    struct.pack_into("<i", data, 8, len(data) + 1)
+    struct.pack_into("<i", data, name_offset, 0)
+    with pytest.raises(UnsupportedFormat):
+        read_package(io.BytesIO(data), len(data))
+
+
+@pytest.mark.parametrize(
+    ("gap", "error_type"),
+    [(False, MalformedFormat), (True, UnsupportedFormat)],
+)
+def test_cut_at_second_chunk_boundary_requires_exact_adjacency(
+    gap: bool, error_type: type[Exception]
+) -> None:
+    data = bytearray(build_upk(compression="zlib", licensee=7, two_chunks=True))
+    _logical, _size, first_stored, first_size = struct.unpack_from("<IIII", data, 108)
+    second_entry = 124
+    _logical, _size, second_stored, _second_size = struct.unpack_from(
+        "<IIII", data, second_entry
+    )
+    assert second_stored == first_stored + first_size
+    if gap:
+        struct.pack_into("<I", data, second_entry + 8, second_stored + 1)
+    truncated = data[:second_stored]
+    with pytest.raises(error_type, match="cut off" if not gap else None):
+        read_package(io.BytesIO(truncated), len(truncated))
+
+
+@pytest.mark.parametrize("compressed", [False, True])
+def test_cut_inside_summary_or_chunk_table_stays_unsupported(compressed: bool) -> None:
+    data = build_upk(compression="zlib" if compressed else "none", licensee=7)
+    data = data[:110] if compressed else data[:10]
+    with pytest.raises(UnsupportedFormat):
+        read_package(io.BytesIO(data), len(data))
+
+
+@pytest.mark.parametrize(
     ("licensee", "error_type"),
     [(0, MalformedFormat), (7, UnsupportedFormat)],
 )
