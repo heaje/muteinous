@@ -259,8 +259,23 @@ def reset_override(
     root: Path, binding: OccurrenceBinding
 ) -> tuple[ContextualOverride, ...]:
     """Remove even an inactive record; callers must serialize writers."""
+    return update_overrides(root, remove=(binding,))
+
+
+def update_overrides(
+    root: Path,
+    *,
+    add: tuple[ContextualOverride, ...] = (),
+    remove: tuple[OccurrenceBinding, ...] = (),
+) -> tuple[ContextualOverride, ...]:
+    """Apply additions and removals with one load and at most one atomic write."""
     current = load_overrides(root)
-    updated = tuple(item for item in current if item.binding != binding)
+    removals = set(remove)
+    updated = tuple(item for item in current if item.binding not in removals)
+    for override in add:
+        updated = tuple(
+            item for item in updated if item.binding != override.binding
+        ) + (override,)
     if updated != current:
         _write(root, updated)
     return updated

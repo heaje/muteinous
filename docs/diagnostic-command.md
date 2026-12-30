@@ -12,11 +12,33 @@ By default, settings are stored under `%LOCALAPPDATA%\Muteinous` on Windows (fal
 
 Options: `--app-root DIR` selects settings; `--models-root DIR` selects installed models; `--tools-root DIR` selects vgmstream; and `--previews DIR` writes previews only to that folder. Preview files contain original game audio. The destination must be outside the scanned folder. Both model and tool roots default to the application root. Settings/model roots inside the selected folder are refused. Job progress is written to stderr.
 
-Exit status is 0 when inspection steps complete (individual scan or speech failures and unresolved words are reported), 1 when a step cannot run (including an unavailable context judge), a job does not complete, or a requested preview fails; 2 for bad arguments, unsafe roots or preview destinations, or refused settings; and 130 on cancellation.
+Exit status is 0 when inspection steps complete (individual scan or speech failures and unresolved words are reported); 1 when a step cannot run, a job does not complete, a requested preview or result cannot be saved, a requested choice ID is unknown, or the choices file is unreadable; 2 for malformed or conflicting choice IDs, choices on an unsupported system, bad arguments, unsafe roots or preview destinations, or refused settings; and 130 on cancellation.
 
 KEY-derived names, when available, are printed as `Sound <segment id>: name=<name>`.
 
-The command does not save scan, speech, match, judge or filtering results or overrides. Loading settings can create or update files in the app root: on first run, `censorship-settings.json` is created with default settings and `performance-settings.json` with detected recommendations; loading a schema-1 censorship file migrates and rewrites it. Existing performance settings, including developer overrides, are only read, and refused files are not overwritten. A missing `limit-settings.json` uses in-memory defaults and is not created; an existing valid file is only read. The command does not apply overrides, use per-content settings, read native text, download or activate models, or set up the context model. Output contains local paths and recognized words; do not publish it. See [speech recognition](speech-recognition.md) for model and analysis details.
+## Saved results
+
+Saved results are enabled only on Windows when the app root is on a local fixed NTFS drive. Elsewhere, no results are saved and `--censor`, `--keep` and `--reset` are refused with exit status 2.
+
+The command saves speech results, judge decisions, the last complete required-edit record and contextual choices. Result bundles are under `<app root>/results`; choices are in `<app root>/contextual-overrides.json`. **Saved speech results contain recognized dialogue (transcripts), so do not publish the results folder.** To discard saved results and choices, delete both paths above; this affects every scanned folder using that app root.
+
+Each run scans afresh, so decoded-audio metadata comes from the current readers. Saved speech is reused only with a matching analysis signature, fresh metadata and re-verified source fingerprints. A decoded-sample change that leaves metadata unchanged is detected only when the speech preparation identity (`PREPARATION_IDENTITY`) is bumped. Judge decisions follow their existing filtering signature, fingerprint and input-hash rules. Required-edit records are compared and reported, but nothing marks installed content outdated because there is no installation step.
+
+The folder's provisional content ID is random and retained per normalized folder path. It is not derived from the folder's contents or path, and different folders do not share it. Moving or renaming a folder loses access to its saved results and choices. Do not run two instances with choice options against one app root at once: the choices file has a single writer.
+
+Loading settings can create or update files in the app root: on first run, `censorship-settings.json` is created with default settings and `performance-settings.json` with detected recommendations; loading a schema-1 censorship file migrates and rewrites it. Existing performance settings, including developer overrides, are only read, and refused files are not overwritten. A missing `limit-settings.json` uses in-memory defaults and is not created; an existing valid file is only read. Unreadable saved speech, filtering or edit results are reported, recomputed and replaced; an unreadable choices file is never overwritten.
+
+## Censor and keep choices
+
+Run the diagnostic once and copy the `choice=` value from the match line you want to change. Then run it again with that ID:
+
+```powershell
+.venv\Scripts\python.exe -m muteinous.cli.diagnose <folder> --censor 012345abcdef
+```
+
+Use `--keep ID` instead to keep the match, or `--reset ID` to remove a saved choice. Each option is repeatable. Malformed or conflicting IDs exit 2; an unknown ID exits 1. Reset can remove a record without speech or judge results, but the overall run still exits 1 if the required judge is unavailable. Choices whose sound, transcript or word settings changed remain stored but are listed as not applied, and can be removed with `--reset`. Applied choices affect this run's plans, previews and coverage. The command does not apply per-content censorship settings.
+
+The command does not read native text, download or activate models, or set up the context model. Output contains local paths and recognized words; do not publish it. See [speech recognition](speech-recognition.md) for model and analysis details.
 
 ## Edit plans, previews and coverage
 

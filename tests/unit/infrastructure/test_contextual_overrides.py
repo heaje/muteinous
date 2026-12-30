@@ -12,12 +12,14 @@ from muteinous.core.filtering.overrides import (
     contextual_override,
 )
 from muteinous.core.filtering.results import evaluate_filtering
+from muteinous.infrastructure.persistence import contextual_overrides as override_store
 from muteinous.infrastructure.persistence.contextual_overrides import (
     OVERRIDES_FILENAME,
     ContextualOverrideError,
     load_overrides,
     reset_override,
     set_override,
+    update_overrides,
 )
 from muteinous.models.segment import SegmentKey
 from muteinous.models.source import SourceAssetId, SourceFingerprint
@@ -46,6 +48,33 @@ def test_round_trip_and_reset_inactive_record_through_store(tmp_path: Path) -> N
     assert load_overrides(tmp_path)[0].judge == evaluation.classification.judge
     assert reset_override(tmp_path, inactive.binding) == ()
     assert load_overrides(tmp_path) == ()
+
+
+def test_batch_update_uses_one_atomic_write_and_preserves_file_on_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    original = _record()
+    replacement = replace(original, censor=True)
+    second = replace(
+        original,
+        binding=replace(original.binding, segment_id="another-segment"),
+    )
+    set_override(tmp_path, original)
+    path = tmp_path / OVERRIDES_FILENAME
+    before = path.read_bytes()
+    calls = 0
+
+    def fail_write(_root: Path, _records: tuple[ContextualOverride, ...]) -> None:
+        nonlocal calls
+        calls += 1
+        raise ContextualOverrideError("synthetic atomic write failure")
+
+    monkeypatch.setattr(override_store, "_write", fail_write)
+    with pytest.raises(ContextualOverrideError, match="synthetic atomic write failure"):
+        update_overrides(tmp_path, add=(replacement, second))
+
+    assert calls == 1
+    assert path.read_bytes() == before
 
 
 def _record() -> ContextualOverride:
