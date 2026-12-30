@@ -33,9 +33,11 @@ are refused. Detection decompresses only the start of a Zlib, Gzip or Zstandard
 block; LZ4 decodes the first block whole. Blocks that do not decode as declared
 are refused. Scan failures distinguish `key_required` from `key_incorrect`; a
 wrong key cannot be distinguished from modified data or an unsupported
-encryption scheme. Before version 8, only Zlib and Gzip compression flags are
-recognized; other flags, including custom flags used for Oodle, are
-unsupported.
+encryption scheme. Before version 8, the compression method is a flag, not a
+name: Zlib, Gzip and custom are recognized. A custom-flagged block is read as
+Oodle only when it starts with an Oodle stream header; other custom compression
+and other flag values are unsupported. A scan's summary line for unclaimed
+entries that could not be read gives their count and the first reason.
 
 A `.pak` file that is not an Unreal pak is recorded as a quiet skipped note,
 not a scan failure. Truncated, corrupt, encrypted-without-a-usable-key and
@@ -79,11 +81,20 @@ Read-only decryption with a user-supplied key confirmed that a version 4
 encrypted index decrypts and its footer SHA-1 matches the decrypted bytes.
 Encrypted uncompressed entries decrypted and passed their entry hash checks.
 Encrypted compressed entries' ciphertext matched their entry hashes, and each
-block decrypted to a valid compressed-stream header. No sound was read from a
-real archive: its legacy-pak compression is unsupported, so compressed entry
-contents were not decompressed. Handling for version 10 and later remains
-inferred, including decryption of both the primary and full-directory indexes;
-other versions remain untested on real data. Tests are synthetic.
+block decrypted to a valid compressed-stream header.
+
+A later read-only check of version 4 paks with encrypted indexes (#407) used
+the optional decoder on samples from three paks of one installed game. Every
+sampled custom-flagged block began with an Oodle Kraken stream header, 526 of
+530 sampled entry reads decompressed to the declared size with matching entry
+hashes (the other four were over 8 MB and only their start was read), and one
+pak's 19 cooked SoundWave sounds were listed and decoded. Entry hashes cover
+stored bytes, so they do not prove the decoded output is correct. Other Oodle
+decoder types and other games were not tried.
+
+Handling for version 10 and later remains inferred, including decryption of
+both the primary and full-directory indexes; other versions remain untested on
+real data. Tests are synthetic.
 
 The index is limited to 256 MiB and 1,000,000 entries; names are limited to
 1024 characters. A decoded block is limited to 16 MiB, a stored block to

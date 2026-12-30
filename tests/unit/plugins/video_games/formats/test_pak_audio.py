@@ -1,13 +1,19 @@
 from __future__ import annotations
 
 import io
+import sys
+from types import ModuleType
 
 import pytest
 
 from muteinous.core.archive_key import ArchiveKey
 from muteinous.core.audio.limits import LIMIT_RANGES, AudioLimits
 from muteinous.plugins.video_games.formats.audio.base import AudioFormat
-from muteinous.plugins.video_games.formats.audio.pak import PakSound, pak_format
+from muteinous.plugins.video_games.formats.audio.pak import (
+    PakSound,
+    check_pak_key,
+    pak_format,
+)
 from muteinous.plugins.video_games.formats.containers import pak as pak_module
 from muteinous.plugins.video_games.formats.containers.compression import decode_block
 from muteinous.plugins.video_games.formats.errors import UnsupportedFormat
@@ -172,6 +178,122 @@ def test_v11_compressed_audio_listing_and_copy_work_without_hash_on_head() -> No
     fmt.copy_entry(stream, sound, output.write)
 
     assert output.getvalue() == content
+
+
+def _oodle_block(block: bytes) -> bytes:
+    """A synthetic block: a Kraken stream header, then the bytes unchanged."""
+    return b"\x8c\x06" + block
+
+
+def _fake_oodle(monkeypatch: pytest.MonkeyPatch) -> None:
+    module = ModuleType("muteinous_oozextract")
+    module.decompress = lambda data, _expected: data[2:]  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, module.__name__, module)
+
+
+def test_custom_flag_before_version_8_reads_oodle_blocks(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _fake_oodle(monkeypatch)
+    key = bytes(range(32))
+    content = b"AUDsynthetic sound in several blocks"
+    packed = build_pak(
+        (
+            PakFixtureEntry(
+                "folder/voice.aud", content, "Oodle", 8, compressor=_oodle_block
+            ),
+        ),
+        version=4,
+        key=key,
+        encrypted_index=True,
+    )
+    stream = io.BytesIO(packed)
+    fmt = pak_format((_format(),), archive_key=ArchiveKey(key))
+    assert fmt.sounds is not None and fmt.copy_entry is not None
+
+    listing = fmt.sounds(stream, len(packed))
+
+    assert not listing.problems
+    assert [sound.key for sound in listing.sounds] == ["folder/voice.aud"]
+    output = io.BytesIO()
+    fmt.copy_entry(stream, listing.sounds[0], output.write)
+    assert output.getvalue() == content
+
+
+def test_custom_flag_without_an_oodle_header_stays_unsupported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _fake_oodle(monkeypatch)
+    packed = build_pak(
+        (
+            PakFixtureEntry(
+                "voice.aud",
+                b"AUDsound",
+                "Oodle",
+                compressor=lambda block: b"\x00\x06" + block,
+            ),
+        ),
+        version=4,
+    )
+    fmt = pak_format((_format(),))
+    assert fmt.sounds is not None
+
+    listing = fmt.sounds(io.BytesIO(packed), len(packed))
+
+    assert not listing.sounds
+    assert isinstance(listing.problems[0].error, UnsupportedFormat)
+    assert "not Oodle" in str(listing.problems[0].error)
+
+
+def test_absent_oodle_decoder_is_reported_before_version_8(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setitem(sys.modules, "muteinous_oozextract", None)
+    packed = build_pak(
+        tuple(
+            PakFixtureEntry(path, b"AUDsound", "Oodle", compressor=_oodle_block)
+            for path in ("voice.aud", "package.uasset")
+        ),
+        version=4,
+    )
+    fmt = pak_format((_format(),))
+    assert fmt.sounds is not None
+
+    listing = fmt.sounds(io.BytesIO(packed), len(packed))
+
+    reported = {problem.key: str(problem.error) for problem in listing.problems}
+    assert "muteinous-oozextract" in reported["voice.aud"]
+    assert reported[""] == (
+        "1 unclaimed pak entries had read errors; first: " + reported["voice.aud"]
+    )
+
+
+def test_custom_oodle_entries_verify_an_entry_only_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _fake_oodle(monkeypatch)
+    key = bytes(range(32))
+    packed = build_pak(
+        (
+            PakFixtureEntry(
+                "voice.aud",
+                b"AUDsound",
+                "Oodle",
+                encrypted=True,
+                compressor=_oodle_block,
+            ),
+        ),
+        version=4,
+        key=key,
+    )
+
+    def check(candidate: bytes) -> bool:
+        return check_pak_key(
+            io.BytesIO(packed), len(packed), ArchiveKey(candidate), (_format(),)
+        )
+
+    assert check(key)
+    assert not check(bytes(reversed(key)))
 
 
 def test_pak_declared_sound_size_limit_is_reported(

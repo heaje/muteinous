@@ -490,7 +490,11 @@ def pak_format(
             )
             problems.append(
                 SoundProblem(
-                    "", kind(f"{len(summary)} unclaimed pak entries had read errors")
+                    "",
+                    kind(
+                        f"{len(summary)} unclaimed pak entries had read errors; "
+                        f"first: {summary[0]}"
+                    ),
                 )
             )
         sounds, conflicts = reject_identity_conflicts(sounds, bank_names)
