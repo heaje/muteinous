@@ -32,6 +32,8 @@ MAX_BLOCK_STORED = 32 * 1024 * 1024
 MAX_TOTAL_BLOCKS = 4_000_000
 MAX_TOTAL_PATH_CHARACTERS = 128 * 1024 * 1024
 CHUNK_SIZE = 64 * 1024
+# Decoder types an Oodle stream header can name.
+_OODLE_DECODERS = frozenset({2, 5, 6, 10, 11, 12})
 _NUMBER_STRUCTS = {fmt: struct.Struct(fmt) for fmt in ("<i", "<I", "<Q", "<B")}
 
 
@@ -555,9 +557,14 @@ def _compact_entry(
     )
 
 
+class _NotOodle(UnsupportedFormat):
+    """A custom-flagged block that does not start like an Oodle stream."""
+
+
 def _method(footer: PakFooter, entry: PakEntry) -> str:
     if footer.version < 8:
-        return {1: "Zlib", 2: "Gzip"}.get(entry.selector, "Unsupported")
+        # These versions store a flag, not a name: 4 means "custom".
+        return {1: "Zlib", 2: "Gzip", 4: "Custom"}.get(entry.selector, "Unsupported")
     return next(
         (
             method
@@ -566,6 +573,22 @@ def _method(footer: PakFooter, entry: PakEntry) -> str:
         ),
         "Unsupported",
     )
+
+
+def _decode(
+    method: str, data: bytes, expected: int, prefix: int | None = None
+) -> bytes:
+    """Decode one block, confirming from its header that a custom one is Oodle."""
+    if method == "Custom":
+        # Marker nibble 0xC with two clear bits, then the decoder type.
+        if not (
+            len(data) >= 2
+            and data[0] & 0x3F == 0x0C
+            and data[1] & 0x7F in _OODLE_DECODERS
+        ):
+            raise _NotOodle("unsupported custom pak compression (not Oodle)")
+        method = "Oodle"
+    return decode_block(method, data, expected, prefix)
 
 
 def _local_header(
@@ -729,7 +752,7 @@ def _decode_entry_blocks(
                 raise KeyRequired("Encrypted pak entry requires a key")
             data = _decrypt(stored_data, archive_key)[:stored_size]
         try:
-            decoded = decode_block(method, data, decoded_size)
+            decoded = _decode(method, data, decoded_size)
         except MalformedFormat as error:
             if entry.encrypted and not footer.encrypted_index:
                 raise IncorrectKey(
@@ -763,7 +786,8 @@ def verify_first_encrypted_block(
     )
     try:
         decoded, _stored, _clear = next(blocks)
-    except StopIteration:
+    except StopIteration, _NotOodle:
+        # A wrong key also hides the header, so this counts as a failed candidate.
         return False
     expected = _block_ranges(entry, header_size, directory.footer.version)[0][2]
     return len(decoded) == expected
@@ -855,7 +879,7 @@ def read_head(
             )
             clear = _decrypt(data, archive_key)[:stored_size]
             try:
-                decoded = decode_block(method, clear, decoded_size, want)
+                decoded = _decode(method, clear, decoded_size, want)
             except MalformedFormat as error:
                 if not directory.footer.encrypted_index:
                     raise IncorrectKey(
@@ -895,7 +919,7 @@ def read_head(
         block_data = _exact(
             stream, offset, stored_size, directory.footer.index_offset, cancelled
         )
-        decoded = decode_block(method, block_data, decoded_size, want)
+        decoded = _decode(method, block_data, decoded_size, want)
         if len(decoded) < want:
             raise MalformedFormat("decoded pak block shorter than requested")
         result.extend(decoded[:want])

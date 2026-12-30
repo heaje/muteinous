@@ -90,7 +90,8 @@ def build_pak(
         selector = (
             methods.index(item.method) + 1
             if version >= 8 and item.method
-            else ({"": 0, "Zlib": 1, "Gzip": 2}.get(item.method, 0))
+            # Before version 8 the method is a flag; 4 means custom (Oodle).
+            else ({"": 0, "Zlib": 1, "Gzip": 2, "Oodle": 4}.get(item.method, 0))
         )
         block_count = len(stored_parts) if item.method else 0
         width = 1 if version == 8 and method_slots == 4 else 4
