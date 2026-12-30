@@ -612,7 +612,6 @@ class Installer:
         root: Path,
         manifest: Manifest,
         guard: Callable[[], None],
-        filesystem: _FilesystemState,
     ) -> None:
         for index, record in enumerate(manifest.files):
             temporary = self._game_temp_path(
@@ -633,7 +632,6 @@ class Installer:
                 raise InstallationError(
                     f"Unsafe installation temporary: {record.destination}"
                 )
-            filesystem.game_changes_started = True
             durable_files.remove(temporary)
 
     @staticmethod
@@ -739,7 +737,7 @@ class Installer:
         filesystem: _FilesystemState,
     ) -> RestoreReport:
         folder = self._folder(app_root, root)
-        self._remove_owned_temporaries(root, manifest, guard, filesystem)
+        self._remove_owned_temporaries(root, manifest, guard)
         statuses = self._classify(root, app_root, manifest)
         status = self._status(root, app_root, manifest, statuses)
         if manifest.state == "restored" and not any(

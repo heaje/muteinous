@@ -351,6 +351,33 @@ def test_recorded_directory_changed_to_file_is_skipped(tmp_path: Path) -> None:
     assert (game / "mods" / "new").read_bytes() == b"third-party directory replacement"
 
 
+def test_blocked_restore_after_owned_temp_cleanup_has_no_recovery_suffix(
+    tmp_path: Path,
+) -> None:
+    game = tmp_path / "game"
+    game.mkdir()
+    app = tmp_path / "app"
+    installer = Installer(app)
+    installer.apply(
+        game, make_plan(game, tmp_path / "stage", add=False), guard=lambda: None
+    )
+    manifest = load_manifest(app_folder(installer, app, game) / "manifest.json")
+    assert manifest is not None
+    temporary = installer._game_temp_path(
+        game.resolve(), manifest.token, 0, manifest.files[0].destination
+    )
+    temporary.write_bytes(b"stale owned temporary")
+    target = game / "audio" / "original.bin"
+    target.write_bytes(b"third-party update")
+
+    with pytest.raises(RestoreBlocked) as blocked:
+        installer.restore(game, guard=lambda: None)
+
+    assert "Run Restore to recover" not in str(blocked.value)
+    assert not temporary.exists()
+    assert target.read_bytes() == b"third-party update"
+
+
 def test_restore_refuses_while_installation_lock_is_held(tmp_path: Path) -> None:
     from muteinous.infrastructure.platform.file_lock import lock_exclusive
 

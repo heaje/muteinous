@@ -5,6 +5,11 @@ installation. Saved originals and a manifest are kept in the application data
 folder, under an installation-specific folder. The manifest records the files
 and directories managed by that apply operation.
 
+Close the game and anything that updates it, such as its launcher, before
+apply or restore. Each file is checked immediately before replacement, but
+another program could still write in the instant between that check and the
+replacement.
+
 Restore removes installed files and puts verified saved originals back. It
 does not overwrite files that have changed since apply. By default, changed or
 missing files block restore before any further game files are changed. Choose
@@ -17,6 +22,10 @@ installation data or its saved originals. Close the game, then run Restore
 again; the manifest keeps enough state for recovery. If Restore reports changed
 files, inspect and resolve those files before trying again. Keep the saved
 originals until restore is complete.
+
+While an installation is active, do not move or copy the game folder to manage
+it from a new location. The installation is tracked by its folder path; move
+the folder back before restoring.
 
 Restore preserves file contents, not timestamps, access-control lists, or
 other filesystem metadata.

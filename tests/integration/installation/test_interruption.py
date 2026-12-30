@@ -7,7 +7,11 @@ import pytest
 
 from muteinous.core.filtering.reevaluation import EditBasis
 from muteinous.core.filtering.settings import AudioSettings
-from muteinous.infrastructure.installation import Installer
+from muteinous.infrastructure.installation import (
+    FileState,
+    InstallationState,
+    Installer,
+)
 from muteinous.infrastructure.installation import files as installation_files
 from muteinous.infrastructure.installation.manifest import load_manifest
 from muteinous.infrastructure.installation.plan import AddFile, InstallPlan, ReplaceFile
@@ -233,11 +237,32 @@ def test_apply_then_interrupted_restore_then_retry_recovers(
         monkeypatch.undo()
         game, app, plan, start = fixture_tree(tmp_path / str(number))
         installer = Installer(app)
-        apply_injector = CrashAt(35)
-        crash_injector(monkeypatch, apply_injector)
+        calls = 0
+
+        def crash_before_third_commit() -> None:
+            nonlocal calls
+            calls += 1
+            if calls == 5:
+                raise Crash
+
         with pytest.raises(Crash):
-            installer.apply(game, plan, guard=lambda: None)
-        monkeypatch.undo()
+            installer.apply(game, plan, guard=crash_before_third_commit)
+        status = Installer(app).verify(game)
+        assert [item.state for item in status.files] == [
+            FileState.INSTALLED,
+            FileState.INSTALLED,
+            FileState.ORIGINAL,
+        ]
+        assert status.state is InstallationState.INCOMPLETE
+        manifest = status.manifest
+        assert manifest is not None
+        third_temporary = installer._game_temp_path(
+            game.resolve(),
+            manifest.token,
+            2,
+            manifest.files[2].destination,
+        )
+        assert third_temporary.is_file()
         injector = CrashAt(number)
         crash_injector(monkeypatch, injector)
         try:
