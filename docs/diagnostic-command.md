@@ -6,15 +6,26 @@ From a checkout after `task setup`, run:
 .venv\Scripts\python.exe -m muteinous.cli.diagnose <folder>
 ```
 
-This developer-only command scans one existing folder, analyzes speech, assesses language, and lists word matches using saved settings. If the scan finds sounds, both pinned speech artifacts—the Parakeet TDT 0.6B v2 int8 recognizer and wav2vec2-base-960h ONNX aligner—must be installed and active under the models root. The default speech gate is a no-op and requires no model. A folder with no sounds needs no speech models. The command does not download or activate models; there is no user-facing installation flow yet. Optionally install vgmstream r2168 at `tools/vgmstream/r2168/` under the tools root (Windows x64 only) to decode Wwise, FMOD, FSB, ISACT, and SEAD audio.
+This developer-only command scans one existing folder, analyzes speech, assesses language, lists word matches using saved settings, and asks the context judge about them. If the scan finds sounds, both pinned speech artifacts—the Parakeet TDT 0.6B v2 int8 recognizer and wav2vec2-base-960h ONNX aligner—must be installed and active under the models root. The default speech gate is a no-op and requires no model. A folder with no sounds needs no speech models. The pinned Phi-4-mini context judge ([setup states](context-judge.md#model-adapters-and-setup)) must also be installed and active there, even when there are no sounds or matches (D176). The command does not download or activate models; there is no user-facing installation flow yet. Optionally install vgmstream r2168 at `tools/vgmstream/r2168/` under the tools root (Windows x64 only) to decode Wwise, FMOD, FSB, ISACT, and SEAD audio.
 
 By default, settings are stored under `%LOCALAPPDATA%\Muteinous` on Windows (falling back to `~/AppData/Local/Muteinous`), `~/Library/Application Support/Muteinous` on macOS, or `$XDG_DATA_HOME/muteinous` (falling back to `~/.local/share/muteinous`) elsewhere. The files are `censorship-settings.json`, `performance-settings.json`, and `limit-settings.json`; user-supplied pak keys are stored in `archive-keys.json` in the same app data root.
 
 Options: `--app-root DIR` selects settings; `--models-root DIR` selects installed models; and `--tools-root DIR` selects vgmstream. Both model and tool roots default to the application root. Settings/model roots inside the selected folder are refused. Job progress is written to stderr.
 
-Exit status is 0 when inspection steps complete (individual scan or speech failures are reported), 1 when a step cannot run or a job does not complete, 2 for bad arguments, unsafe roots, or refused settings, and 130 on cancellation.
+Exit status is 0 when inspection steps complete (individual scan or speech failures and unresolved words are reported), 1 when a step cannot run (including an unavailable context judge) or a job does not complete, 2 for bad arguments, unsafe roots, or refused settings, and 130 on cancellation.
 
-The command does not save scan, speech, match, or filtering results. Loading settings can create or update files in the app root: on first run, `censorship-settings.json` is created with default settings and `performance-settings.json` with detected recommendations; loading a schema-1 censorship file migrates and rewrites it. Existing performance settings, including developer overrides, are only read, and refused files are not overwritten. A missing `limit-settings.json` uses in-memory defaults and is not created; an existing valid file is only read. The command does not perform filtering, edits, previews, overrides, coverage-service work, per-content settings, native-text reading, game writes, downloads, model activation, or context-model setup. Filtering is explicitly reported incomplete because no context model is set up (D176); results remain diagnostic only. Output contains local paths and recognized words; do not publish it. See [speech recognition](speech-recognition.md) for model and analysis details.
+The command does not save scan, speech, match, judge or filtering results. Loading settings can create or update files in the app root: on first run, `censorship-settings.json` is created with default settings and `performance-settings.json` with detected recommendations; loading a schema-1 censorship file migrates and rewrites it. Existing performance settings, including developer overrides, are only read, and refused files are not overwritten. A missing `limit-settings.json` uses in-memory defaults and is not created; an existing valid file is only read. The command does not plan or apply edits, make previews, apply overrides, run the coverage service, use per-content settings, read native text, write to the game, download or activate models, or set up the context model, so it always reports filtering as not completed. Output contains local paths and recognized words; do not publish it. See [speech recognition](speech-recognition.md) for model and analysis details.
+
+## Context judge answers
+
+Speech analysis finishes and its models are released before the judge loads; they are not held together. Each match line shows one of:
+
+- `censor, confidence N` or `keep, confidence N`: the judge's answer and its confidence in that answer. `, low confidence` marks a confidence below 0.5, for checking; it does not change the answer.
+- `censor without the judge`: the word is always censored.
+- `unresolved: reason`: the judge could not answer. No censor or keep value is given.
+- `not judged (excluded by language)`: the word is outside the English parts that may be filtered (D174).
+
+If the judge is missing, corrupt or incompatible, the command says so, shows each match with only `needs context decision` or `no context decision needed`, and exits with status 1. A model that passes verification but cannot load is reported only when a word first needs judging.
 
 ## Encrypted pak keys
 

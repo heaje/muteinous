@@ -6,7 +6,7 @@ decision is the [amendment](architecture/decisions-amendments-december.md#amendm
 this page records the exact artifacts, their provenance and what the evidence
 does and does not show.
 
-**Nothing in the application calls a context model.** [#242](https://github.com/heaje/muteinous/issues/242) implemented the model adapter and acquisition behind the [judge contract](context-judge.md) and ran the model on the CPU ([runtime qualification](#runtime-qualification-242)). This record itself authorizes no download, execution or dependency change. The user approval and hash verification of [D144](architecture/decisions-speech.md#d144--require-approved-verified-on-demand-speech-model-downloads-with-offline-reuse) still apply.
+**Only the developer diagnostic command calls the context model** (#102); there is no user-facing workflow or setup flow. [#242](https://github.com/heaje/muteinous/issues/242) implemented the model adapter and acquisition behind the [judge contract](context-judge.md) and ran the model on the CPU ([runtime qualification](#runtime-qualification-242)). This record itself authorizes no download, execution or dependency change. The user approval and hash verification of [D144](architecture/decisions-speech.md#d144--require-approved-verified-on-demand-speech-model-downloads-with-offline-reuse) still apply.
 
 ## Model
 
