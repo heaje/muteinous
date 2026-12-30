@@ -38,6 +38,7 @@ from muteinous.plugins.video_games.formats.audio.wav import WAV_FORMAT
 from muteinous.plugins.video_games.formats.audio.wavc import WAVC_FORMAT
 from muteinous.plugins.video_games.formats.audio.wem import wem_format
 from muteinous.plugins.video_games.formats.audio.wwise_chain import wwise_chain_format
+from muteinous.plugins.video_games.formats.audio.xwb import xwb_format
 
 if TYPE_CHECKING:
     from muteinous.core.archive_key import ArchiveKey
@@ -68,6 +69,7 @@ def audio_formats(
         acm_format(decoder, limits),
         OGG_FORMAT,
         MP3_FORMAT,
+        xwb_format(limits),
     )
     zipped = zip_format(inner, limits)
     return (

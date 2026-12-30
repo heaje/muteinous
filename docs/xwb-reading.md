@@ -1,0 +1,24 @@
+# Microsoft XACT wave banks
+
+Issue #400 adds support for little-endian `WBND` XACT wave banks using the
+supported tool versions 35–46 (with header versions 42–44). Entries are
+identified by their zero-based wave index; bank and XSB names are not used.
+Compact bank entries are supported. Listing reads the header, bank metadata,
+entry table and optional xWMA seek tables, not wave-data payloads. Banks can
+be scanned loose or inside supported archives.
+
+PCM 8-bit/16-bit and Microsoft ADPCM entries are presented to the existing
+WAV readers. xWMA (WMA v2 and WMA Pro) is decoded in-process with PyAV.
+No dependency is added and vgmstream is not required. XMA/XMA2, big-endian
+Xbox 360 banks, original Xbox versions 1–3 (including Xbox ADPCM), other tool
+versions, and malformed or over-limit entries are reported rather than
+silently skipped. The normal audio-size limits apply.
+
+Testing used synthetic fixtures only; no real game bank was tested. WMA v2
+decoding was checked on hand-built silent packets for framing, output format,
+and trimming, not audible content. WMA Pro was checked only through decoder
+setup; no WMA Pro audio has been decoded.
+
+Format references (facts only; no code copied):
+[DirectXTK WaveBankReader.cpp](https://github.com/microsoft/DirectXTK/blob/main/Audio/WaveBankReader.cpp)
+and [vgmstream xwb.c](https://github.com/vgmstream/vgmstream/blob/r2168/src/meta/xwb.c).
