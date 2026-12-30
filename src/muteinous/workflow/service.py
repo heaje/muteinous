@@ -244,6 +244,7 @@ class WorkflowService:
 
         self.queue = JobQueue(validate)
         self._scan_lock = threading.Lock()
+        self._latest_source_fingerprints: dict[str, AssetFingerprints] = {}
         self._closed = False
 
     def open(self, folder: Path) -> GameSession:
@@ -379,7 +380,6 @@ class GameSession:
         self.persistence = saved.persistence if saved is not None else None
         self.saved_configuration = saved.configuration if saved is not None else None
         self.problems = problems
-        self._latest_source_fingerprints: AssetFingerprints | None = None
 
     def _reload_settings(self) -> None:
         try:
@@ -817,7 +817,9 @@ class GameSession:
         self._reload_settings()
         result = self._scan_and_recognize(observer, cancelled, request_key, report)
         scan = result.scan
-        self._latest_source_fingerprints = scan.fingerprints
+        self.service._latest_source_fingerprints[scan.content_id or self.content_id] = (
+            scan.fingerprints
+        )
         speech = result.speech
         saved = list(result.saved)
         gc.collect()
@@ -1015,7 +1017,6 @@ class GameSession:
         if saved is None:
             return None
         scan, speech = saved
-        self._latest_source_fingerprints = scan.fingerprints
         self._reload_settings()
         choices_readable = True
         overrides: tuple[ContextualOverride, ...] = ()
@@ -1214,9 +1215,12 @@ class GameSession:
                 problem = Problem(ProblemKind.REVIEW_OUTDATED, "settings changed")
                 observer(problem)
                 return replace(review, saved=(), problems=(problem,))
+            latest_fingerprints = self.service._latest_source_fingerprints.get(
+                review.scan.content_id or self.content_id
+            )
             if (
-                self._latest_source_fingerprints is not None
-                and self._latest_source_fingerprints != review.scan.fingerprints
+                latest_fingerprints is not None
+                and latest_fingerprints != review.scan.fingerprints
             ):
                 problem = Problem(ProblemKind.REVIEW_OUTDATED, "game files changed")
                 observer(problem)

@@ -289,6 +289,35 @@ def test_set_choices_refuses_review_when_settings_changed(
         service.close()
 
 
+def test_set_choices_refuses_review_after_other_session_rescans_changed_sound(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    installed_fake_judge: JudgeAdapter,
+) -> None:
+    del installed_fake_judge
+    _speech(tmp_path, monkeypatch, "bitch")
+    service, first = _open(tmp_path)
+    try:
+        first.scan()
+        old_review = first.review()
+        assert old_review is not None
+        folder = tmp_path / "synthetic-installation"
+        write_wav(folder / "synthetic.wav", data=bytes([1]) * 32000)
+
+        second = service.open(folder)
+        second.scan()
+
+        result = first.set_choices(old_review, ChoiceRequest(("deadbeef",), (), ()))
+
+        assert result.problems == (
+            Problem(ProblemKind.REVIEW_OUTDATED, "game files changed"),
+        )
+        assert result.saved == ()
+        assert load_overrides(tmp_path / "app") == ()
+    finally:
+        service.close()
+
+
 def test_cancel_recognition_publishes_no_speech_then_later_scan_succeeds(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
