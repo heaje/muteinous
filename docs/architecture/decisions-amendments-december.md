@@ -762,3 +762,11 @@ Synthetic built-in-voice runs (seconds; working set/private GiB) with share → 
 **Consequences:** Held 16 kHz audio is not counted (about 115 MB for 30 minutes, 460 MB for two hours). Clips that previously counted near the limit (for example, a 30-minute clip counted 118 of 120 seconds) can now run beside another long clip. At a 16 GB sizing (240 seconds), four long clips run at once instead of three (arithmetic, not measured). Stored speech results are not invalidated and nothing reruns: the share is not part of the analysis signature and compared outputs matched.
 
 **Not verified:** Full libraries (these subsets contain more long clips than usual, so a full run should save a smaller percentage), a real 8 GB PC or memory pressure, 16 GB and larger sizings on game audio, clips longer than 330 seconds in these measurements, decoder process memory, Linux, macOS or other games.
+
+## Amendment 2026-12-30: keep short xWMA audio at its decoded length (#400)
+
+**Status: Decided by the maintainer on 2026-12-30 ([#400](https://github.com/heaje/muteinous/issues/400#issuecomment-8225657554)).** This changes no D-number and no behavior: the XACT wave bank reader already does this.
+
+When an xWMA sound in an XACT wave bank decodes shorter than the bank says, it is kept at its decoded length rather than refused.
+
+**Implementation choice, not decided by the maintainer:** a sound that decodes longer than the bank says is trimmed to the bank's length.

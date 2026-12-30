@@ -72,6 +72,18 @@ paks: 11 read normally and 197 had blocks that are not Zlib; all 197 had matchin
 hashes and are reported unsupported, as were the 21 of them also copied. No full listing or
 scan of that game was run.
 
+Later changes supersede parts of the description below: Oodle entries are read when
+the optional package is installed
+([#343](https://github.com/heaje/muteinous/issues/343), and
+[#407](https://github.com/heaje/muteinous/issues/407) / [PR
+#412](https://github.com/heaje/muteinous/pull/412) for pre-version-8 paks), encrypted
+paks are read with a user-supplied key
+([#262](https://github.com/heaje/muteinous/issues/262) / [PR
+#405](https://github.com/heaje/muteinous/pull/405)), and real pak audio has since been
+decoded ([#254](https://github.com/heaje/muteinous/issues/254) below;
+[#407](https://github.com/heaje/muteinous/issues/407) / [PR
+#412](https://github.com/heaje/muteinous/pull/412)).
+
 Implemented a bounded, read-only reader for standard Unreal pak archives,
 versions 1–11 except frozen V9, with stored, Zlib, Gzip, Zstandard and LZ4
 entries feeding existing audio readers and the installation scan. Oodle and
@@ -281,6 +293,25 @@ and `-9` headers are from public format references (CUE4Parse's
 `FPackageFileSummary`; no code copied) and synthetic fixtures only. Added
 listing time for archives with many unsplit or oversized packages was not
 measured; other games and engine versions; macOS; and Linux beyond CI.
+
+**Level files and SoundWave subclasses (#402).** [PR
+#427](https://github.com/heaje/muteinous/pull/427) makes the legacy pak reader also
+read sounds in `.umap` level files and in SoundWave subclasses whose audio is in an
+already supported layout (Ogg Vorbis or UE4 Opus), and report a subclass whose class
+name ends in `SoundWave` whose audio cannot be read. This supersedes the statement
+above that unread packages are reported only when the tables show an export of the
+engine's SoundWave class. How subclasses are identified and the counting rules are
+agent-session choices. Still not covered: a differently named subclass whose audio
+cannot be read; in a package that already has an ordinary SoundWave, differently named
+subclasses are not checked and an extra unreadable `*SoundWave` object is not
+reported; packages whose tables cannot be interpreted or lie beyond the first 1 MiB;
+IoStore is unchanged. The PR's read-only samples of installed games found no real
+example of either case, so both have run on synthetic files only. See the [audio pak
+reader](../../src/muteinous/plugins/video_games/formats/audio/pak.py), [legacy package
+parser](../../src/muteinous/plugins/video_games/formats/containers/legacy_package.py),
+[pak tests](../../tests/unit/plugins/video_games/formats/test_pak_cooked.py), and
+[legacy package
+tests](../../tests/unit/plugins/video_games/formats/test_legacy_package.py).
 
 ## Unreal quiet skips and listing cost (#352)
 
@@ -930,3 +961,14 @@ version 594 (version 832 observations had no `SoundNodeWave`); standard
 ByteProperty layout for version 633 and later on real data; full scan jobs or
 speech analysis on a real installation; Linux real-data behavior; perceived
 audio quality; peak memory; or full-scan duration.
+
+**Later reporting changes (2026-12-30).** The statement above that modified-engine
+packages may be reported as either unsupported or malformed, and the 16,259/3,219
+split, describe the reader on 2026-12-29.
+[#411](https://github.com/heaje/muteinous/issues/411) / [PR
+#415](https://github.com/heaje/muteinous/pull/415) then reported every unreadable
+package with a nonzero licensee version as unsupported (the PR reports that all 609
+sampled packages of the 19,478, including 118 previously reported malformed, were
+unsupported after it), and [PR #432](https://github.com/heaje/muteinous/pull/432) made
+clearly cut-off packages malformed again (see the reporting update at the top of this
+section). The current rule is in the [package guide](../unreal-package-reading.md).
