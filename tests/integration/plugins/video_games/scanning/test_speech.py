@@ -647,6 +647,65 @@ def test_audio_duration_limit_bounds_concurrency_and_completes_all_clips(
         assert not third_during_pair.is_set()
 
 
+def test_two_long_clips_fit_two_piece_budget_but_not_a_third(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for index in range(3):
+        (tmp_path / f"clip-{index}.fake").write_bytes(
+            b"FAKEHEAD" + bytes(16000 - len(b"FAKEHEAD"))
+        )
+    monkeypatch.setattr(FakeRecognizer, "max_clip_seconds", 0.25)
+    monkeypatch.setattr(FakeAligner, "max_clip_seconds", 0.25)
+    performance = PerformanceSettings(
+        RecommendedSettings(3, 1, 3), worker_override=3, threads_override=1
+    )
+    pair_entered = Event()
+    first_pair = Barrier(2, action=pair_entered.set)
+    third_entered = Event()
+    release_pair = Event()
+    invocation_count = 0
+    lock = Lock()
+
+    def controlled_analysis(
+        key: SegmentKey,
+        _samples: Samples,
+        _duration: float,
+        _pipeline: SpeechPipeline,
+        _cancelled: Cancelled,
+        **_kwargs: object,
+    ) -> tuple[SpeechAssessment, SpeechAnalysisResult | None]:
+        nonlocal invocation_count
+        with lock:
+            invocation_count += 1
+            invocation = invocation_count
+        if invocation <= 2:
+            first_pair.wait(timeout=5)
+            assert release_pair.wait(5)
+        else:
+            third_entered.set()
+        return SpeechAssessment(SpeechAssessmentKind.NOT_ASSESSED), None
+
+    monkeypatch.setattr(
+        "muteinous.plugins.video_games.scanning.speech.analyze_clip",
+        controlled_analysis,
+    )
+    with speech_setup(
+        tmp_path,
+        performance=performance,
+        max_in_flight_seconds=0.5,
+    ) as (queue, scan, job, *_):
+        try:
+            assert pair_entered.wait(5)
+            assert not third_entered.wait(0.5)
+        finally:
+            release_pair.set()
+        assert queue.drain(10)
+        result = queue.snapshot(job).result
+        assert isinstance(result, SpeechScanResult)
+        assert len(result.assessments) == len(scan.segments) == 3
+        assert third_entered.is_set()
+
+
 def test_clip_longer_than_in_flight_limit_runs_alone_and_completes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -796,12 +855,12 @@ def test_over_pipeline_limit_clip_counts_as_zero_toward_duration_budget(
         }
 
 
-def test_eligible_long_clip_counts_as_about_one_piece_in_flight() -> None:
+def test_eligible_long_clip_counts_exactly_one_piece_in_flight() -> None:
     accounted = in_flight_duration_seconds(180, 60, 1800)
     assert in_flight_duration_seconds(3600, 60, 1800) == 0
     assert in_flight_duration_seconds(3600, 60, 7200) > 0
 
-    assert accounted == pytest.approx(64)
+    assert accounted == 60
     assert accounted < 180
 
 

@@ -1,6 +1,6 @@
 # Speech-analysis memory at 8 GB sizing
 
-**This is measurement evidence and a recommendation. The maintainer approved the arena-off option on 2026-12-29 ("if speed holds"), and it is now applied ([amendment](architecture/decisions-amendments-december.md#amendment-2026-12-29-turn-off-the-word-aligners-cpu-memory-arena-289)); sizing is unchanged. All measurements predate the change, so "current" here means the code before it; the "arena off" rows used a replacement aligner session with the same options the application now uses.**
+**This is measurement evidence and a recommendation. The maintainer approved the arena-off option on 2026-12-29 ("if speed holds"), and it is now applied ([amendment](architecture/decisions-amendments-december.md#amendment-2026-12-29-turn-off-the-word-aligners-cpu-memory-arena-289)); sizing is unchanged. All earlier measurements predate the changes, so "current" there means the code before them; the "arena off" rows used a replacement aligner session with the same options the application now uses. All those earlier measurements used the 1/30 share.**
 
 ## Method and scope
 
@@ -68,16 +68,37 @@ Current code at simulated 8 GB sizing peaked at 3.2–3.7 GiB working set, not t
 
 **Inference about the issue's hypothesis:** before clips were split into pieces, one clip near 120 seconds was a plausible peak driver: an isolated 120-second recognizer call grew memory by 2.50 GiB working set / 4.19 GiB private, versus 1.25 / 2.10 GiB for 60 seconds. Current code analyzes long clips in pieces of at most 60 seconds.
 
-For clips within `max_speech_clip_seconds` (30 minutes by default; longer clips are not analyzed and count as zero), in-flight accounting is `min(duration, piece) + max(0, duration-piece)/30`. A clip over 60 seconds and within that limit therefore counts at least 60 seconds; with a 120-second budget, two such clips already cannot be admitted together. Both corpora's longest clips (268 and 330 seconds) are within the default limit. This helps explain why one worker or 60 seconds in flight barely helped. **Inference:** 30-second pieces allowed more long clips to fit together and likely explain their faster subset runs; that is not isolated-stage evidence.
+For clips within `max_speech_clip_seconds` (30 minutes by default; longer clips were not analyzed and counted as zero), the earlier in-flight accounting was `min(duration, piece) + max(0, duration-piece)/30`. A clip over 60 seconds and within that limit therefore counted at least 60 seconds; with a 120-second budget, two such clips already could not be admitted together. Both corpora's longest clips (268 and 330 seconds) were within the default limit. This helped explain why one worker or 60 seconds in flight barely helped. **Inference:** 30-second pieces allowed more long clips to fit together and likely explained their faster subset runs; that was not isolated-stage evidence.
+
+The current rule is `min(duration, piece)`. With a 120-second budget, two clips over 60 seconds count as two pieces and can run together.
 
 `LIMITS_IDENTITY` includes `piece_seconds`, and the analysis signature includes that limits identity. Changing piece length changes the analysis signature, so existing speech results with the previous signature would not be reused.
 
 ## Recommendation
 
-The recommendation to disable the aligner's CPU memory arena (`enable_cpu_mem_arena = False` in its ONNX Runtime `SessionOptions`) is approved and applied; the recorded sizing, in-flight limit and 60-second pieces are kept. The compared runs had identical outputs and showed savings of 0.10–0.36 GiB working set and 0.23–0.62 GiB private, with no clear time cost here. This affects every PC; evidence is only at this simulated sizing. The saving is modest, and current main working set was below half of 8 GB in these runs.
+The recommendation to disable the aligner's CPU memory arena (`enable_cpu_mem_arena = False` in its ONNX Runtime `SessionOptions`) is approved and applied; the recorded sizing, in-flight limit and 60-second pieces are kept. The compared runs had identical outputs and showed savings of 0.10–0.36 GiB working set and 0.23–0.62 GiB private, with no clear time cost here. This affects every PC; evidence is only at this simulated sizing. The saving was modest, and working set was below half of 8 GB in those runs, before #381.
 
-Do not recommend 30-second pieces for memory alone: they changed results and `piece_seconds` is part of analysis identity. On game B, they lowered working set further than arena off alone (3.04 versus 3.31 GiB), but saved no more private memory (4.48 versus 4.46 GiB). Their speed gain merits separate study.
+The earlier 30-second-piece runs lowered working set further than arena off alone on game B (3.04 versus 3.31 GiB), but saved no more private memory (4.48 versus 4.46 GiB). With the share removed, 60-second pieces took nearly the same time as the earlier 30-second-piece runs: game A 429–430 s versus 429–430 s; game B 1229–1237 s versus 1170 s (different runs on different days). Most of that speed gain came from long clips running together. 30-second pieces used less memory (game B 3.04/4.48 versus 4.53–4.57/5.50 GiB) but still change results and are not adopted; `piece_seconds` is part of analysis identity.
 
 Not measured: larger sizings (for example 11 workers), more than one thread per worker, GPU, other games, or a physical 8 GB PC. Memory is one-process job evidence, not a system-wide guarantee.
 
-Maintainer choice (2026-12-29): arena off, approved and applied. 30-second pieces are not part of this approval; their speed is tracked in [#381](https://github.com/heaje/muteinous/issues/381).
+Maintainer choice (2026-12-29): arena off, approved and applied. Maintainer choice (2026-12-30): remove the long-clip 1/30 share, approved and applied in [#381](https://github.com/heaje/muteinous/issues/381).
+
+## 2026-12-30: one-piece accounting measurements
+
+Measurements at commit `0d79f4f`, one Windows 11 PC (12 cores, 32 GB), simulated 8 GB sizing passed in (2 workers × 1 thread, 120-second limit), other sessions doing light work; two runs each. The “no share” measurement patch used the same rule now applied. Game A subset: 1,563 clips, 62 over 60 seconds. Game B subset: 407 clips, 128 over 60 seconds.
+
+| Subset | Accounting | Seconds (two runs) | CPU/wall | Peak working set / private GiB |
+| --- | --- | ---: | ---: | ---: |
+| Game A | with 1/30 | 717, 692 | 1.23 | 2.89 / 4.08–4.09 |
+| Game A | no share | 430, 429 | 2.01 | 3.13–3.16 / 4.09–4.12 |
+| Game B | with 1/30 | 2026, 1995 | 1.19 | 3.31–3.32 / 4.46–4.47 |
+| Game B | no share | 1229, 1237 | 1.97 | 4.53–4.57 / 5.50 |
+
+Every comparison had identical assessment kinds, transcripts, words and catalog matches; no word timing moved by more than 0.05 seconds (bit-identical timings were not checked). At 8 GB sizing, game B's working-set peak rises by about 1.25 GiB to about 4.55 GiB, about 58% of the 7.8 GiB reported by an 8 GB PC, exceeding 130-D01's about-half-of-RAM aim. Two concurrent 60-second recognizer calls are a likely reason, but this was not isolated.
+
+Synthetic Windows built-in voice, seconds and working set/private GiB, with share → without: 12 × 61 seconds: 89, 2.03/3.11 → 46, 2.58/3.37; 12 × 90 seconds: 139, 2.79/4.16 → 74, 3.56/4.43; 12 × 90 seconds then 150 × 3 seconds: 159, 2.25/3.17 → 99, 2.9–3.1/4.44. Twelve × 59.9 seconds already ran two at once with share: 50 seconds, 3.66/5.48. At 11 workers / 474 seconds on the mix, speed did not differ with or without a limit (36–37 seconds).
+
+Held 16 kHz audio is not counted (about 115 MB for 30 minutes, 460 MB for two hours). Clips that used to count near the limit (a 30-minute clip counted 118 of 120 seconds) can now run beside another long clip. At 16 GB sizing (240 seconds), four long clips run at once instead of three (arithmetic, not measured). Stored results are not invalidated and nothing reruns: accounting is not part of the signature and outputs matched.
+
+Not verified: full libraries (these subsets contain more long clips than usual, so a full run should save a smaller percentage), a real 8 GB PC or memory pressure, 16 GB and larger sizings on game audio, clips longer than 330 seconds in these measurements, decoder process memory, Linux, macOS and other games.

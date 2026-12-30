@@ -110,9 +110,6 @@ from muteinous.plugins.video_games.scanning.volumes import (
 )
 
 SPEECH_BACKEND = "speech-analysis"
-IN_FLIGHT_LONG_CLIP_SHARE = (
-    1 / 30
-)  # Held decoded audio is about 1 MB/s vs 30 MB/s analyzed.
 
 
 def _speech_clip_is_read(
@@ -151,7 +148,7 @@ def in_flight_duration_seconds(
 ) -> float:
     if duration > max_speech_clip_seconds:
         return 0.0
-    return min(duration, piece) + max(0.0, duration - piece) * IN_FLIGHT_LONG_CLIP_SHARE
+    return min(duration, piece)
 
 
 class _ContainerProof:

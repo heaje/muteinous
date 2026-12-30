@@ -87,6 +87,8 @@ Original approvals, status and text retained in source order. Consult all later 
 
 > **Current interpretation (2026-12-27; 286-D01):** The 120-second in-flight floor remains. The former 120-second longest-accepted-clip limit is superseded; eligible decoded clips up to the configured maximum (30-minute default; 120-minute maximum) are analyzed in pieces. See the [#286 amendment](#amendment-2026-12-27-long-clips-are-analyzed-in-pieces-286) and the [#307 amendment](#amendment-2026-12-28-the-maximum-clip-length-for-speech-analysis-is-a-limit-setting-307).
 
+> **Current interpretation (2026-12-30; #381):** Each eligible clip counts `min(duration, piece)` toward the in-flight limit; the former 1/30 share is removed. See the [#381 amendment](#amendment-2026-12-30-a-long-clip-counts-one-piece-toward-the-in-flight-limit-381).
+
 The 15-seconds-per-GiB rate and 120-second floor were chosen from the measurements below. Revising them requires a later decision informed by measurements on other hardware, consistent with 82-D02.
 
 Decision 130-D01 establishes a per-job in-flight audio-duration limit of `max(120, 15 × physical_memory_bytes // GiB)` seconds, with 120 seconds when physical RAM is unknown. The 120-second floor is the longest clip the pipeline accepts; the constant keeps measured peak memory at about half of RAM. The limit is not user-configurable, persisted, or part of `SpeechPlan` or the analysis signature. It applies on top of worker overrides: the coordinator admits clips in existing order only when both the worker count and total admitted duration remain within bounds. An individual clip longer than the limit runs alone; with the default 120-second floor and the 120-second pipeline clip maximum, this occurs only if a caller sets a lower limit or a future engine accepts longer clips. Clips rejected by the existing pipeline maximum count as zero because they are not decoded. Evidence is from one Windows machine: 113-second clips used about 8 GB peak with 240 seconds in flight, 15 GB with 480 seconds, and 24 GB with eight unlimited workers.
@@ -514,6 +516,8 @@ above must be satisfied before distribution.
 
 **Status: decided by the maintainer on 2026-12-27; 286-D01.** This updates 130-D01: its 120-second in-flight floor remains, but 120 seconds is no longer the longest accepted clip. Clips up to 30 minutes of decoded duration are analyzed; those longer than 60 seconds are split into pieces of at most 60 seconds at quiet spots. This is not a user setting. Stages retain their existing per-call maximums; pieces honor the pipeline maximum. Rejected clips over 30 minutes count as zero in-flight duration. Eligible clips count `min(duration, piece)` plus `max(0, duration - piece) / 30`, accounting for the held decoded audio during sequential piece inference. The speech qualification protocol's own 120-second eligibility limit is unchanged.
 
+> **Current interpretation (2026-12-30; #381):** The original 1/30 share is superseded by [the one-piece accounting amendment](#amendment-2026-12-30-a-long-clip-counts-one-piece-toward-the-in-flight-limit-381); all other 286-D01 provisions remain.
+
 > **Current interpretation (2026-12-28; #307):** The statements “This is not a user setting” and the fixed 30-minute maximum are amended by [#307](#amendment-2026-12-28-the-maximum-clip-length-for-speech-analysis-is-a-limit-setting-307). Splitting within this speech job covers clips up to the configured maximum (30-minute default; 120-minute maximum); it still authorizes no long-form or audiobook segmentation.
 
 120-D11's “no long-form media segmentation” concerned the NeMo aligner work, which was not adopted. This decision authorizes splitting only within this speech job up to 30 minutes, not long-form or audiobook segmentation.
@@ -735,3 +739,26 @@ A UE3 package with a nonzero licensee version that cannot be read remains unsupp
 - **Uncompressed header-table failure:** wrap table reading from offset-range validation through the end of the export table. Convert a `MalformedFormat` (but not an existing `_CutOff`) to malformed only when all hold: `compression_flags == 0` and no chunks; `TotalHeaderSize > file_size`; `data_start <= name_offset < import_offset`; `import_offset + 28 * import_count == export_offset`; `export_offset <= depends_offset <= TotalHeaderSize`; `name_count > 0`; and the first name entry at `name_offset` lies in the file and parses as a valid non-empty string using `_Cursor.string()`. Otherwise re-raise the original error unchanged.
 
 Everything else stays unsupported for nonzero-licensee packages, including cuts inside the summary or chunk table.
+
+## Amendment 2026-12-30: a long clip counts one piece toward the in-flight limit (#381)
+
+**Status: decided by the maintainer on 2026-12-30, after being told the measured numbers including the long-clip-heavy game's peak rising from 3.31 to 4.55 GiB at 8 GB sizing; relayed by the supervising agent session; amends 286-D01 only as to how an eligible clip counts toward the in-flight limit; implemented with this record.** Over-maximum clips still count zero. The limit formula, 120-second floor, worker-count rules, 60-second pieces, clip maximum and admission order are unchanged.
+
+The 1/30 share was added in #300 on 2026-12-27 when the whole source clip was held in memory. #313 later that day made conversion streaming, so only 16 kHz audio is held (about 64 kB per second). Any positive share made two clips longer than 60 seconds exceed the 120-second floor, so they ran one at a time and one of two workers waited. An eligible clip now counts `min(duration, piece)`; pieces run one at a time, and the held 16 kHz audio is not counted.
+
+**Measured cost and benefit:** On one Windows 11 PC (12 cores, 32 GB) at 8 GB sizing (2 workers × 1 thread, 120-second limit), with other sessions doing light work, two runs each at commit `0d79f4f` found:
+
+| Subset | Accounting | Seconds (two runs) | CPU/wall | Peak working set / private GiB |
+| --- | --- | ---: | ---: | ---: |
+| Game A | with 1/30 | 717, 692 | 1.23 | 2.89 / 4.08–4.09 |
+| Game A | no share | 430, 429 | 2.01 | 3.13–3.16 / 4.09–4.12 |
+| Game B | with 1/30 | 2026, 1995 | 1.19 | 3.31–3.32 / 4.46–4.47 |
+| Game B | no share | 1229, 1237 | 1.97 | 4.53–4.57 / 5.50 |
+
+The “no share” setting was used in the measurement process only and is the same rule applied here. The subsets had 1,563 clips (62 over 60 seconds) and 407 clips (128 over 60 seconds), respectively. At 8 GB sizing, the long-clip-heavy game B peak rises by about 1.25 GiB working set to about 4.55 GiB, about 58% of the 7.8 GiB reported by an 8 GB PC, exceeding 130-D01's aim of about half of RAM. Two concurrent 60-second recognizer calls are a likely reason (inference, not isolated). Every comparison had identical assessment kinds, transcripts, words and catalog matches; no word timing moved by more than 0.05 seconds (bit-identical timings were not checked).
+
+Synthetic built-in-voice runs (seconds; working set/private GiB) with share → without: 12 × 61 seconds: 89, 2.03/3.11 → 46, 2.58/3.37; 12 × 90 seconds: 139, 2.79/4.16 → 74, 3.56/4.43; 12 × 90 seconds then 150 × 3 seconds: 159, 2.25/3.17 → 99, 2.9–3.1/4.44. Twelve × 59.9 seconds already ran two at once with the share (50 seconds, 3.66/5.48). At 11 workers / 474 seconds on the mix, speed did not differ with or without a limit (36–37 seconds).
+
+**Consequences:** Held 16 kHz audio is not counted (about 115 MB for 30 minutes, 460 MB for two hours). Clips that previously counted near the limit (for example, a 30-minute clip counted 118 of 120 seconds) can now run beside another long clip. At a 16 GB sizing (240 seconds), four long clips run at once instead of three (arithmetic, not measured). Stored speech results are not invalidated and nothing reruns: the share is not part of the analysis signature and compared outputs matched.
+
+**Not verified:** Full libraries (these subsets contain more long clips than usual, so a full run should save a smaller percentage), a real 8 GB PC or memory pressure, 16 GB and larger sizings on game audio, clips longer than 330 seconds in these measurements, decoder process memory, Linux, macOS or other games.
