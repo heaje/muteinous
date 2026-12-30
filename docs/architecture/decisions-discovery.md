@@ -19,6 +19,8 @@ Reference-based navigation, not a determination of amendment scope. Read the [fu
 - [Amendment 2026-12-29: quiet skipped notes for two expected Unreal cases (#352)](decisions-amendments-december.md#amendment-2026-12-29-quiet-skipped-notes-for-two-expected-unreal-cases-352)
 - [Amendment 2026-12-29: report a voice file mostly not turned into clips (#385)](decisions-amendments-december.md#amendment-2026-12-29-report-a-voice-file-mostly-not-turned-into-clips-385)
 - [Amendment 2026-12-30: report intact pak data that is not its flagged compression as unsupported (#375)](decisions-amendments-december.md#amendment-2026-12-30-report-intact-pak-data-that-is-not-its-flagged-compression-as-unsupported-375)
+- [Amendment 2026-12-30: a long clip counts one piece toward the in-flight limit (#381)](decisions-amendments-december.md#amendment-2026-12-30-a-long-clip-counts-one-piece-toward-the-in-flight-limit-381)
+- [Amendment 2026-12-30: keep short xWMA audio at its decoded length (#400)](decisions-amendments-december.md#amendment-2026-12-30-keep-short-xwma-audio-at-its-decoded-length-400)
 - [Amendment 2026-12-30: report a cut-off modified-engine Unreal package as damaged (#411)](decisions-amendments-december.md#amendment-2026-12-30-report-a-cut-off-modified-engine-unreal-package-as-damaged-411)
 
 ## Numbered decisions

@@ -9,7 +9,11 @@ be scanned loose or inside supported archives.
 
 PCM 8-bit/16-bit and Microsoft ADPCM entries are presented to the existing
 WAV readers. xWMA (WMA v2 and WMA Pro) is decoded in-process with PyAV.
-No dependency is added and vgmstream is not required. XMA/XMA2, big-endian
+No dependency is added and vgmstream is not required. An xWMA sound
+that decodes shorter than the bank says keeps the shorter length
+([maintainer decision](architecture/decisions-amendments-december.md#amendment-2026-12-30-keep-short-xwma-audio-at-its-decoded-length-400));
+a longer one is trimmed to the bank's length.
+XMA/XMA2, big-endian
 Xbox 360 banks, original Xbox versions 1–3 (including Xbox ADPCM), other tool
 versions, and malformed or over-limit entries are reported rather than
 silently skipped. The normal audio-size limits apply.

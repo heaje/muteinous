@@ -10,7 +10,7 @@
 
 | Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
 | --- | --- | --- | --- | --- |
-| D146 | Initial | In progress | [#250](https://github.com/heaje/muteinous/issues/250) | D182 specifies bounded suggestions, independent complete previews, and original-only incomplete occurrences. The pure core preview service and synthetic tests are in [preview.py](../../src/muteinous/core/preview.py) and [test_preview.py](../../tests/unit/core/test_preview.py). No application caller, runnable demonstration (#102), UI, real provider or source-byte verification, real audio/listening, model, game data or native text reader; synthetic only. |
+| D146 | Initial | In progress | [#250](https://github.com/heaje/muteinous/issues/250); [PR #420](https://github.com/heaje/muteinous/pull/420) | D182 specifies bounded suggestions, independent complete previews, and original-only incomplete occurrences. The pure core preview service and synthetic tests are in [preview.py](../../src/muteinous/core/preview.py) and [test_preview.py](../../tests/unit/core/test_preview.py). No application caller, runnable demonstration (#102), UI, real provider or source-byte verification, real audio/listening, model, game data or native text reader; synthetic only. 2026-12-30 reconciliation: since [PR #420] the developer diagnostic command calls this preview service and, with `--previews`, writes up to five original/censored pairs and up to five original-only sounds; this supersedes "no application caller, runnable demonstration" above. User selection of examples, a UI, real game data and listening remain unimplemented or unverified. |
 
 ## D147
 
