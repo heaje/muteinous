@@ -76,7 +76,7 @@ def decoder_instance(
 
 
 class StagedVgmstreamBank(StagedBank):
-    """A staged, exact bank copy that can be queried concurrently."""
+    """A staged bank queried by one scan thread after count()."""
 
     def __init__(
         self,
