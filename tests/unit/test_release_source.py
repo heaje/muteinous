@@ -25,8 +25,6 @@ def _git(root: Path, *args: str) -> str:
         [
             "git",
             "-c",
-            "core.autocrlf=false",
-            "-c",
             "commit.gpgsign=false",
             "-c",
             "user.name=Release source test",
@@ -53,6 +51,7 @@ def test_main_builds_and_offline_verifies_requested_source(
     (binding / "src" / "lib.rs").write_bytes(b"pub fn value() -> u8 { 1 }\n")
     (root / "LICENSE").write_text("license\n", encoding="utf-8")
     _git(root, "init", "-q")
+    _git(root, "config", "core.autocrlf", "false")
     _git(root, "add", ".")
     _git(root, "commit", "-qm", "first")
     requested_sha = _git(root, "rev-parse", "HEAD")
