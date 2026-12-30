@@ -35,10 +35,35 @@ SECTION_ENTRY_SIZE = 0x10
 DEFAULT_FILENAME_SIZE = 0x0F
 TABLE_ALIGNMENT = 16
 MATERIAL_HEADER_SIZE = 0x20
+MATERIAL_READ_BUFFER_SIZE = 4096
 HCA_CODEC_ID = 7
 HCA_EXTRADATA_HEADER_SIZE = 0x10
 HCA_ENCRYPTION_FLAG_OFFSET = 0x0D
 MINIMUM_HCA_HEADER_LENGTH = 8
+COOKED_PACKAGE_TAG_SIZE = 4
+
+
+def find_embedded_bank(head: bytes, total: int) -> tuple[int, int] | None:
+    """Find a little-endian SEAD bank ending before a cooked package tag."""
+    start = 0
+    while True:
+        sabf = head.find(b"sabf", start)
+        mabf = head.find(b"mabf", start)
+        offsets = [offset for offset in (sabf, mabf) if offset >= 0]
+        if not offsets:
+            return None
+        offset = min(offsets)
+        start = offset + 1
+        if offset + HEADER_SIZE > len(head):
+            continue
+        little_probe = struct.unpack_from("<H", head, offset + 0x06)[0]
+        big_probe = struct.unpack_from(">H", head, offset + 0x06)[0]
+        if little_probe > big_probe:
+            continue
+        declared = struct.unpack_from("<I", head, offset + 0x0C)[0]
+        size = total - offset - COOKED_PACKAGE_TAG_SIZE
+        if size > 0 and declared == size:
+            return offset, size
 
 
 def _read(stream: BinaryIO, offset: int, count: int, size: int) -> bytes:
@@ -106,14 +131,13 @@ def _material_offsets(
 ) -> list[int]:
     count = struct.unpack("<H", _read(stream, section + 4, 2, size))[0]
     offsets: list[int] = []
-    for index in range(count):
+    table = _read(stream, section + 0x10, count * 4, size) if count else b""
+    for index, (stored,) in enumerate(struct.iter_unpack("<I", table)):
         _check_cancelled(cancelled)
-        stored = struct.unpack(
-            "<I", _read(stream, section + 0x10 + 4 * index, 4, size)
-        )[0]
         if stored < size:
             material = section + stored
-            _read(stream, material, MATERIAL_HEADER_SIZE, size)
+            if material + MATERIAL_HEADER_SIZE > size:
+                raise MalformedFormat("SEAD structure exceeds file")
             offsets.append(material)
     return offsets
 
@@ -127,6 +151,8 @@ def _listing(
 ) -> SoundListing:
     magic = _check_header(stream, size, max_bytes)
     section = _section_layout(stream, size, magic)
+    if struct.unpack("<H", _read(stream, section + 4, 2, size))[0] == 0:
+        return SoundListing(())
     _material_offsets(stream, size, section, cancelled)
     return SoundListing((Sound("0", 0, size),))
 
@@ -135,7 +161,8 @@ def _check_material(
     path: Path, index: int, cancelled: Callable[[], bool] | None, max_bytes: int
 ) -> None:
     size = path.stat().st_size
-    with path.open("rb") as stream:
+    # Checked once per sound; its material reads are scattered.
+    with path.open("rb", buffering=MATERIAL_READ_BUFFER_SIZE) as stream:
         magic = _check_header(stream, size, max_bytes)
         section = _section_layout(stream, size, magic)
         offsets = _material_offsets(stream, size, section, cancelled)

@@ -1,22 +1,29 @@
 from __future__ import annotations
 
+import errno
 import io
+import struct
 import sys
+import tempfile
 from types import ModuleType
+from typing import BinaryIO, cast
 
 import pytest
 
 from muteinous.core.archive_key import ArchiveKey
 from muteinous.core.audio.limits import LIMIT_RANGES, AudioLimits
+from muteinous.infrastructure.storage._filesystem import InsufficientSpace
 from muteinous.plugins.video_games.formats.audio.base import AudioFormat
 from muteinous.plugins.video_games.formats.audio.pak import (
     PakSound,
     check_pak_key,
     pak_format,
 )
+from muteinous.plugins.video_games.formats.audio.sead import sead_format
 from muteinous.plugins.video_games.formats.containers import pak as pak_module
 from muteinous.plugins.video_games.formats.containers.compression import decode_block
 from muteinous.plugins.video_games.formats.errors import UnsupportedFormat
+from tests.support.audio_banks import sead_bank
 from tests.support.pak import (
     PakFixtureEntry,
     build_pak,
@@ -311,3 +318,66 @@ def test_pak_declared_sound_size_limit_is_reported(
 
     assert not listing.sounds
     assert listing.problems
+
+
+def test_embedded_sead_bank_contributes_temporary_space_estimate() -> None:
+    bank = bytearray(sead_bank())
+    bank.extend(bytes(8 * 1024 * 1024 - len(bank)))
+    struct.pack_into("<I", bank, 0x0C, len(bank))
+    uexp = b"properties" + bank + bytes.fromhex("c1832a9e")
+    packed = build_pak(
+        (
+            PakFixtureEntry("Cooked/voice.uasset", bytes.fromhex("c1832a9e")),
+            PakFixtureEntry("Cooked/voice.uexp", uexp),
+        )
+    )
+    fmt = pak_format((sead_format(),))
+    assert fmt.minimum_temporary is not None
+    assert fmt.minimum_temporary(io.BytesIO(packed), len(packed)) == len(uexp)
+
+
+def test_embedded_sead_spool_flush_errors_raise_insufficient_space(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    original = tempfile.SpooledTemporaryFile
+
+    class FailingSpool:
+        def __init__(self, max_size: int) -> None:
+            self.file = cast(BinaryIO, original(max_size=max_size))
+
+        def __enter__(self) -> FailingSpool:
+            return self
+
+        def seek(self, offset: int, whence: int = 0) -> int:
+            if offset == 0:
+                raise OSError(errno.ENOSPC, "synthetic disk full")
+            return self.file.seek(offset, whence)
+
+        def close(self) -> None:
+            try:
+                self.file.close()
+            finally:
+                raise OSError(errno.ENOSPC, "synthetic disk full")
+
+        def __exit__(self, *_args: object) -> None:
+            self.close()
+
+        def write(self, data: bytes) -> int:
+            return self.file.write(data)
+
+        def tell(self) -> int:
+            return self.file.tell()
+
+    monkeypatch.setattr(tempfile, "SpooledTemporaryFile", FailingSpool)
+    bank = sead_bank(codec=1)
+    uexp = b"properties" + bank + bytes.fromhex("c1832a9e")
+    packed = build_pak(
+        (
+            PakFixtureEntry("Cooked/voice.uasset", bytes.fromhex("c1832a9e")),
+            PakFixtureEntry("Cooked/voice.uexp", uexp),
+        )
+    )
+    fmt = pak_format((sead_format(),))
+    assert fmt.sounds is not None
+    with pytest.raises(InsufficientSpace):
+        fmt.sounds(io.BytesIO(packed), len(packed))

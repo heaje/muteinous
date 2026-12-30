@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import tempfile
 from collections.abc import Callable, Iterator, Sequence
-from contextlib import closing, contextmanager
-from dataclasses import dataclass, field
+from contextlib import ExitStack, closing, contextmanager
+from dataclasses import dataclass, field, replace
 from typing import BinaryIO, cast
 
 from muteinous.core.archive_key import ArchiveKey
@@ -29,10 +29,12 @@ from muteinous.plugins.video_games.formats.audio.base import (
 from muteinous.plugins.video_games.formats.audio.containers import VerifiedBlockMismatch
 from muteinous.plugins.video_games.formats.audio.embedded import (
     EmbeddedSound,
+    bounded_slice,
     copied_entry,
     reject_identity_conflicts,
 )
 from muteinous.plugins.video_games.formats.audio.ogg import OGG_FORMAT
+from muteinous.plugins.video_games.formats.audio.sead import find_embedded_bank
 from muteinous.plugins.video_games.formats.audio.ue4_opus import UE4OpusReader
 from muteinous.plugins.video_games.formats.containers.legacy_package import (
     MAX_PACKAGE_BYTES,
@@ -63,6 +65,8 @@ from muteinous.plugins.video_games.formats.errors import (
     ReadCancelled,
     UnsupportedFormat,
 )
+
+EMBEDDED_UEXP_PROBE_BYTES = 16 * 1024
 
 
 @dataclass(frozen=True, slots=True)
@@ -181,6 +185,7 @@ def pak_format(
     formats = tuple(inner)
     max_head = max((fmt.head_size for fmt in formats), default=0)
     inner_suffixes = frozenset(ext for fmt in formats for ext in fmt.suffixes)
+    sead = next((fmt for fmt in formats if fmt.id == "sead"), None)
 
     def report(
         name: str,
@@ -235,11 +240,16 @@ def pak_format(
                         raise IncorrectKey(
                             "Pak key is incorrect or encryption is unverifiable"
                         )
+                uexp_pair = (
+                    suffix(entry.path) == ".uexp"
+                    and entry.path[:-5] + ".uasset" in by_path
+                    and sead is not None
+                )
                 head = read_head(
                     stream,
                     directory,
                     entry,
-                    max_head,
+                    max(max_head, EMBEDDED_UEXP_PROBE_BYTES) if uexp_pair else max_head,
                     archive_key=archive_key,
                     cancelled=cancelled,
                 )
@@ -254,7 +264,10 @@ def pak_format(
                     summary,
                 )
                 continue
-            fmt = claim(formats, entry.path, head)
+            embedded_bank = find_embedded_bank(head, entry.size) if uexp_pair else None
+            fmt = (
+                sead if embedded_bank is not None else claim(formats, entry.path, head)
+            )
             if fmt is None:
                 if suffix(entry.path) == ".uasset" and head.startswith(
                     bytes.fromhex("c1832a9e")
@@ -443,15 +456,35 @@ def pak_format(
                 continue
             bank_names.add(entry.path)
             try:
-                with copied_entry(
-                    copy_entry, stream, sound, cancelled=cancelled
-                ) as staged:
+                with ExitStack() as stack:
+                    if embedded_bank is None:
+                        staged = stack.enter_context(
+                            copied_entry(copy_entry, stream, sound, cancelled=cancelled)
+                        )
+                    else:
+                        stack.enter_context(temporary_writes())
+                        staged = cast(
+                            BinaryIO,
+                            stack.enter_context(
+                                tempfile.SpooledTemporaryFile(max_size=8 * 1024 * 1024)
+                            ),
+                        )
+                        copy_entry(stream, sound, staged.write, cancelled=cancelled)
+                        staged.seek(0)
                     staged.seek(0, 2)
                     bank_size = staged.tell()
                     staged.seek(0)
                     bank_lister = fmt.sounds
                     assert bank_lister is not None
-                    bank_listing = bank_lister(staged, bank_size, cancelled=cancelled)
+                    bank_source = staged
+                    if embedded_bank is not None:
+                        offset, bank_size = embedded_bank
+                        bank_source = bounded_slice(
+                            staged, offset, bank_size, entry.size
+                        )
+                    bank_listing = bank_lister(
+                        bank_source, bank_size, cancelled=cancelled
+                    )
                     inner_sounds, inner_problems, release = (
                         bank_listing.sounds,
                         bank_listing.problems,
@@ -476,7 +509,11 @@ def pak_format(
                     item.prefetch,
                     (),
                     format=fmt,
-                    inner=item,
+                    inner=(
+                        replace(item, offset=embedded_bank[0] + item.offset)
+                        if embedded_bank is not None
+                        else item
+                    ),
                     entry=sound,
                     release=release,
                 )
@@ -698,6 +735,7 @@ def pak_format(
             verified_entry_key = _verify_directory_key(
                 stream, directory, archive_key, formats, cancelled=cancelled
             )
+        by_path = {item.path: item for item in directory.entries}
         for entry in sorted(
             directory.entries, key=lambda item: item.size, reverse=True
         ):
@@ -709,15 +747,24 @@ def pak_format(
                 if archive_key is None or not verified_entry_key:
                     continue
             try:
+                uexp_pair = (
+                    suffix(entry.path) == ".uexp"
+                    and entry.path[:-5] + ".uasset" in by_path
+                    and sead is not None
+                )
                 head = read_head(
                     stream,
                     directory,
                     entry,
-                    max_head,
+                    max(max_head, EMBEDDED_UEXP_PROBE_BYTES) if uexp_pair else max_head,
                     archive_key=archive_key,
                     cancelled=cancelled,
                 )
             except MalformedFormat, UnsupportedFormat:
+                continue
+            if uexp_pair and find_embedded_bank(head, entry.size) is not None:
+                if entry.size <= limits.max_bank_bytes:
+                    return entry.size
                 continue
             fmt = claim(formats, entry.path, head)
             if fmt is None or nested_archive(entry.path, head):

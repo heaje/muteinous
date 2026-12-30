@@ -17,6 +17,7 @@ from muteinous.models.source import SourceAssetId
 from muteinous.plugins.video_games.formats.audio.supported import audio_formats
 from muteinous.plugins.video_games.scanning.job import submit_scan
 from muteinous.plugins.video_games.scanning.speech import submit_speech_analysis
+from tests.support.audio_banks import sead_bank
 from tests.support.iostore import IoStoreFixtureEntry, build_iostore
 from tests.support.legacy_package import (
     build_package,
@@ -335,6 +336,67 @@ def test_pak_embedded_bank_sound_has_composed_identity(tmp_path: Path) -> None:
     assert {segment.id for segment in scan.segments} == {
         "pak:banks.pak::banks/voices.bnk::17"
     }
+
+
+def test_pak_cooked_uexp_sead_scan_and_rescan(tmp_path: Path) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    bank = sead_bank()
+    uexp = b"synthetic properties" + bank + bytes.fromhex("c1832a9e")
+    (root / "cooked.pak").write_bytes(
+        build_pak(
+            (
+                PakFixtureEntry("Cooked/voice.uasset", bytes.fromhex("c1832a9e")),
+                PakFixtureEntry("Cooked/voice.uexp", uexp),
+                PakFixtureEntry(
+                    "Cooked/no-sibling.uexp",
+                    b"properties" + bank + bytes.fromhex("c1832a9e"),
+                ),
+                PakFixtureEntry("Cooked/bad.uasset", bytes.fromhex("c1832a9e")),
+                PakFixtureEntry(
+                    "Cooked/bad.uexp",
+                    b"properties" + bank[:-1] + bytes.fromhex("c1832a9e"),
+                ),
+                PakFixtureEntry("Cooked/empty.uasset", bytes.fromhex("c1832a9e")),
+                PakFixtureEntry(
+                    "Cooked/empty.uexp",
+                    b"properties" + sead_bank(codecs=[]) + bytes.fromhex("c1832a9e"),
+                ),
+            ),
+            version=5,
+        )
+    )
+    namespace = ProvisionalNamespace("video-games", "known-originals")
+    formats = audio_formats(stand_in_provider())
+    with make_queue() as queue:
+        job = submit_scan(
+            queue,
+            namespace=namespace,
+            root=root,
+            check_original=originals,
+            formats=formats,
+        )
+        assert queue.drain(10)
+        scan = queue.snapshot(job).result
+        assert isinstance(scan, ScanResult)
+        rescan_job = submit_scan(
+            queue,
+            namespace=namespace,
+            root=root,
+            check_original=originals,
+            formats=formats,
+            previous=scan,
+        )
+        assert queue.drain(10)
+        rescan = queue.snapshot(rescan_job).result
+    assert isinstance(rescan, ScanResult)
+    identity = "pak:cooked.pak::Cooked/voice.uexp::0/1"
+    assert {segment.id for segment in scan.segments} == {identity}
+    assert scan.audio[identity].pcm.channels == 1
+    assert scan.audio[identity].pcm.rate == 8000
+    assert scan.failures == {}
+    assert rescan.segments == scan.segments
+    assert rescan.failures == {}
 
 
 def test_pak_unsupported_and_damaged_entries_do_not_hide_good_entry(

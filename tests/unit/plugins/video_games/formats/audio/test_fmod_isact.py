@@ -15,7 +15,10 @@ from muteinous.plugins.video_games.formats.audio.base import (
 )
 from muteinous.plugins.video_games.formats.audio.fsb import fmod_format, fsb_format
 from muteinous.plugins.video_games.formats.audio.isb import isb_format
-from muteinous.plugins.video_games.formats.audio.sead import sead_format
+from muteinous.plugins.video_games.formats.audio.sead import (
+    _check_material,
+    sead_format,
+)
 from muteinous.plugins.video_games.formats.errors import (
     DecoderUnavailable,
     MalformedFormat,
@@ -159,6 +162,56 @@ def test_sead_codec_zero_skips_empty_and_refuses_data() -> None:
                 staged.open(1)
         finally:
             staged.close()
+
+
+@pytest.mark.parametrize("kind", [b"sabf", b"mabf"])
+def test_sead_bank_without_materials_lists_empty(kind: bytes) -> None:
+    listing = _list(sead_format(stand_in_provider()), sead_bank(kind, codecs=[]))
+    assert listing.sounds == ()
+    assert listing.problems == ()
+
+
+def test_sead_material_check_reads_constant_number_of_times() -> None:
+    class CountingStream(io.BytesIO):
+        def __init__(self, value: bytes) -> None:
+            super().__init__(value)
+            self.read_calls = 0
+
+        def read(self, size: int | None = -1) -> bytes:
+            self.read_calls += 1
+            return super().read(size)
+
+    class FakePath:
+        def __init__(self, value: bytes) -> None:
+            self.value = value
+            self.stream: CountingStream | None = None
+
+        def stat(self) -> object:
+            return type("Stat", (), {"st_size": len(self.value)})()
+
+        def open(self, *_args: object, **_kwargs: object) -> CountingStream:
+            self.stream = CountingStream(self.value)
+            return self.stream
+
+    counts = []
+    for count in (3, 400):
+        path = FakePath(sead_bank(codecs=[1] * count))
+        _check_material(path, count, None, len(path.value))  # type: ignore[arg-type]
+        assert path.stream is not None
+        counts.append(path.stream.read_calls)
+    assert counts[0] == counts[1]
+
+
+def test_find_embedded_sead_bank_requires_cooked_extent() -> None:
+    from muteinous.plugins.video_games.formats.audio.sead import find_embedded_bank
+
+    bank = sead_bank()
+    cooked = b"properties" + bank + bytes.fromhex("c1832a9e")
+    assert find_embedded_bank(cooked, len(cooked)) == (len(b"properties"), len(bank))
+    wrong_size = bytearray(cooked)
+    struct.pack_into("<I", wrong_size, len(b"properties") + 0x0C, len(bank) - 1)
+    assert find_embedded_bank(bytes(wrong_size), len(cooked)) is None
+    assert find_embedded_bank(bank, len(bank)) is None
 
 
 def test_sead_refuses_vgmstream_big_endian_probe_at_listing_and_staging() -> None:
