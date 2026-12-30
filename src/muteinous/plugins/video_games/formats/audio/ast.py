@@ -41,9 +41,12 @@ class ASTReader:
         self._size = size
         self._observe = observe
         self._cancelled = cancelled
-        header = self._read(64)
+        head = self._read(min(len(AST_SIGNATURE), self._size))
+        if head != AST_SIGNATURE:
+            raise UnsupportedFormat("not an AST audio stream: no STRM signature")
+        header = head + self._read(64 - len(head))
         (
-            magic,
+            _,
             body,
             codec,
             bits,
@@ -55,8 +58,6 @@ class ASTReader:
             end,
             first,
         ) = struct.unpack_from(">4sI4H5I", header)
-        if magic != AST_SIGNATURE:
-            raise MalformedFormat("Invalid STRM signature")
         if body != size - 64:
             raise MalformedFormat("STRM length differs from source size")
         if (codec, bits, channels) != (1, 16, 2):

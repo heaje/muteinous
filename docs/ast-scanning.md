@@ -4,6 +4,8 @@ This AST format slice follows the [approved decisions](architecture/decisions-am
 
 ## Supported native structure
 
+A file without the STRM signature is not AST audio and is reported as unsupported rather than malformed; the `.ast` suffix is also used by other files, such as plain text. A file with the signature that is truncated is still malformed.
+
 Evidence: [Issue #20 retained checkpoint](https://github.com/heaje/muteinous/tree/ccaf315096509037e3784f1d73dca0d25841fdda), [experiment finding](../.agents/findings/ast-pcm-roundtrip.md), and the corroborating independently documented [AST field layout](https://pikmintkb.com/w/index.php?title=AST_file&oldid=5281) (format facts only, no third-party implementation code). The retained synthetic fixture was looped; the field reference documents the non-loop flag and end-frame convention. No real-game or arbitrary-variant claim follows.
 
 - 64-byte STRM header, body length exactly equal to file size less the header.

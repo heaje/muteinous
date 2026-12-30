@@ -97,7 +97,7 @@ def test_native_block_larger_than_pcm_window() -> None:
 @pytest.mark.parametrize(
     ("offset", "replacement", "error"),
     [
-        (0, b"NOPE", MalformedFormat),
+        (0, b"NOPE", UnsupportedFormat),
         (4, b"\xff" * 4, MalformedFormat),
         (8, b"\x00\x00", UnsupportedFormat),
         (12, b"\x00\x01", UnsupportedFormat),
@@ -130,6 +130,12 @@ def test_truncated(cut: int) -> None:
     with pytest.raises(MalformedFormat):
         reader = ASTReader(io.BytesIO(raw[:cut]), len(raw))
         list(reader.blocks())
+
+
+@pytest.mark.parametrize("raw", [b"", b"\r\n", b"plain text" + bytes(64)])
+def test_non_ast_content_is_unsupported(raw: bytes) -> None:
+    with pytest.raises(UnsupportedFormat):
+        ASTReader(io.BytesIO(raw), len(raw))
 
 
 @pytest.mark.parametrize("cut", [65, 100, 105, 139])
