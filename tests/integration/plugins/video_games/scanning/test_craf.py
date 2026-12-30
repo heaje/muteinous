@@ -1,14 +1,22 @@
+from collections.abc import Callable, Sequence
+from dataclasses import replace
 from pathlib import Path
+from typing import Any
 
 from muteinous.core.scan import ScanResult
 from muteinous.core.speech.analysis import SpeechAssessmentKind
 from muteinous.core.speech.results import SpeechScanResult
 from muteinous.infrastructure.inference.pipeline import SpeechPlan
+from muteinous.infrastructure.jobs.queue import JobQueue
 from muteinous.infrastructure.persistence.performance_settings import (
     PerformanceSettings,
     RecommendedSettings,
 )
+from muteinous.infrastructure.storage._filesystem import canonical_json
+from muteinous.infrastructure.storage.scan_payloads import decode_scan, scan_value
 from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespace
+from muteinous.models.source import SourceAssetId
+from muteinous.plugins.video_games.formats.audio.base import AudioFormat
 from muteinous.plugins.video_games.formats.audio.supported import audio_formats
 from muteinous.plugins.video_games.scanning.job import submit_scan
 from muteinous.plugins.video_games.scanning.speech import submit_speech_analysis
@@ -17,6 +25,49 @@ from tests.support.craf import build_craf
 from tests.support.scanning import make_queue, originals
 from tests.support.speech import FakeAligner, FakeRecognizer, speech_pipeline
 from tests.support.wwise import stand_in_provider
+
+
+def _tracked_formats() -> tuple[tuple[AudioFormat, ...], Callable[[], int]]:
+    listing_calls = 0
+    formats = []
+    for fmt in audio_formats(stand_in_provider()):
+        if fmt.id == "craf":
+            assert fmt.sounds is not None
+            original = fmt.sounds
+
+            def listing(
+                *args: Any, _original: Callable[..., Any] = original, **kwargs: Any
+            ) -> Any:
+                nonlocal listing_calls
+                listing_calls += 1
+                return _original(*args, **kwargs)
+
+            fmt = replace(fmt, sounds=listing)
+        formats.append(fmt)
+    return tuple(formats), lambda: listing_calls
+
+
+def _scan(
+    queue: JobQueue,
+    namespace: ProvisionalNamespace,
+    root: Path,
+    formats: Sequence[AudioFormat],
+    previous: ScanResult | None = None,
+    on_read: Callable[[str, SourceAssetId], None] | None = None,
+) -> ScanResult:
+    job = submit_scan(
+        queue,
+        namespace=namespace,
+        root=root,
+        check_original=originals,
+        formats=formats,
+        previous=previous,
+        on_read=on_read,
+    )
+    assert queue.drain(10)
+    result = queue.snapshot(job).result
+    assert isinstance(result, ScanResult)
+    return result
 
 
 def test_craf_scan_rescan_speech_and_encrypted_bank_refusal(tmp_path: Path) -> None:
@@ -82,3 +133,130 @@ def test_craf_scan_rescan_speech_and_encrypted_bank_refusal(tmp_path: Path) -> N
         assessment.kind == SpeechAssessmentKind.SPEECH_RECOGNIZED
         for assessment in speech.assessments.values()
     )
+
+
+def test_craf_empty_sounds_count_rescan_and_speech(tmp_path: Path) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    archive, positions = build_craf(
+        [
+            (sead_bank(codecs=[7, 0]), False),
+            (sead_bank(codecs=[0, 0]), True),
+        ]
+    )
+    (root / "voice.data").write_bytes(archive)
+    namespace = ProvisionalNamespace("video-games", "known-originals")
+    formats, listing_count = _tracked_formats()
+    reads: list[tuple[str, object]] = []
+    with make_queue() as queue:
+        scan = _scan(
+            queue, namespace, root, formats, on_read=lambda *item: reads.append(item)
+        )
+        listed = listing_count()
+        reads.clear()
+        rescanned = _scan(
+            queue,
+            namespace,
+            root,
+            formats,
+            previous=scan,
+            on_read=lambda *item: reads.append(item),
+        )
+        assert listing_count() == listed
+        assert not reads
+        pipeline = speech_pipeline(FakeRecognizer(), FakeAligner())
+        speech_job = submit_speech_analysis(
+            queue,
+            namespace=namespace,
+            scan=scan,
+            root=root,
+            check_original=originals,
+            plan=SpeechPlan(engine="parakeet", models=(), signature=pipeline.signature),
+            performance=PerformanceSettings(RecommendedSettings(1, 2, 1)),
+            pipeline_factory=lambda _plan: pipeline,
+            formats=formats,
+        )
+        assert queue.drain(10)
+        speech = queue.snapshot(speech_job).result
+    real = {f"craf:voice.data::{positions[0]}::0/1"}
+    assert {segment.id for segment in scan.segments} == real
+    assert scan.failures == {}
+    assert scan.skipped == {next(iter(scan.skipped)): "3 empty sounds"}
+    assert {segment.id for segment in rescanned.segments} == real
+    assert rescanned.skipped == scan.skipped
+    assert isinstance(speech, SpeechScanResult)
+    assert set(speech.assessments) == real
+
+
+def test_craf_empty_count_survives_rescan_after_other_failure(tmp_path: Path) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    archive, positions = build_craf(
+        [
+            (sead_bank(codecs=[7, 0]), False),
+            (sead_bank(codec=0, codec_zero_has_data=True), False),
+        ]
+    )
+    (root / "voice.data").write_bytes(archive)
+    namespace = ProvisionalNamespace("video-games", "known-originals")
+    formats, listing_count = _tracked_formats()
+    with make_queue() as queue:
+        first = _scan(queue, namespace, root, formats)
+        first_listing_count = listing_count()
+        second = _scan(queue, namespace, root, formats, previous=first)
+    assert listing_count() == first_listing_count + 1
+    assert first.skipped == second.skipped
+    assert first.skipped == {next(iter(first.skipped)): "1 empty sound"}
+    assert any(
+        str(asset).startswith(f"voice.data::{positions[1]}")
+        for asset in second.failures
+    )
+
+
+def test_craf_empty_containers_reuse_change_and_persistence(tmp_path: Path) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    namespace = ProvisionalNamespace("video-games", "known-originals")
+    formats, listing_count = _tracked_formats()
+    no_banks, _ = build_craf([])
+    (root / "no-banks.data").write_bytes(no_banks)
+    empty_archive, _ = build_craf([(sead_bank(codec=0), False)])
+    (root / "empty.data").write_bytes(empty_archive)
+    with make_queue() as queue:
+        first = _scan(queue, namespace, root, formats)
+        assert set(first.empty_containers) == {
+            SourceAssetId("no-banks.data"),
+            SourceAssetId("empty.data"),
+        }
+        assert decode_scan(canonical_json(scan_value(first))) == first
+        listed = listing_count()
+        second = _scan(queue, namespace, root, formats, previous=first)
+        assert listing_count() == listed
+        assert second.empty_containers == first.empty_containers
+        changed, _ = build_craf([(sead_bank(), False)])
+        (root / "no-banks.data").write_bytes(changed)
+        third = _scan(queue, namespace, root, formats, previous=second)
+        assert listing_count() == listed + 1
+        assert SourceAssetId("no-banks.data") not in third.empty_containers
+        changed_empty, _ = build_craf([(sead_bank(codecs=[0, 0]), False)])
+        (root / "empty.data").write_bytes(changed_empty)
+        fourth = _scan(queue, namespace, root, formats, previous=third)
+        assert listing_count() == listed + 2
+        assert SourceAssetId("empty.data") in fourth.empty_containers
+
+
+def test_craf_container_with_failure_is_listed_again(tmp_path: Path) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    failed_archive, _ = build_craf(
+        [(sead_bank(codec=0, codec_zero_has_data=True), False)]
+    )
+    (root / "failed.data").write_bytes(failed_archive)
+    namespace = ProvisionalNamespace("video-games", "known-originals")
+    formats, listing_count = _tracked_formats()
+    with make_queue() as queue:
+        first = _scan(queue, namespace, root, formats)
+        listed = listing_count()
+        second = _scan(queue, namespace, root, formats, previous=first)
+    assert listing_count() == listed + 1
+    assert second.failures

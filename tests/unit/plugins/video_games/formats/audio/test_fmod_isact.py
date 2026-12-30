@@ -20,6 +20,7 @@ from muteinous.plugins.video_games.formats.errors import (
     DecoderUnavailable,
     MalformedFormat,
     ReadCancelled,
+    SkippedContent,
     UnsupportedFormat,
 )
 from tests.support.audio_banks import (
@@ -139,8 +140,23 @@ def test_sead_clean_hca_and_non_hca_decode(kind: bytes) -> None:
     for value in (sead_bank(kind), sead_bank(kind, codec=1)):
         staged = descriptor.stage(io.BytesIO(value), len(value))
         try:
-            assert staged.count() == 2
+            assert staged.count() == 1
             assert b"".join(staged.open(1).blocks()) == b"\x01\x00\x02\x00"
+        finally:
+            staged.close()
+
+
+def test_sead_codec_zero_skips_empty_and_refuses_data() -> None:
+    descriptor = sead_format(stand_in_provider())
+    assert descriptor.stage is not None
+    for value, error in (
+        (sead_bank(codec=0), SkippedContent),
+        (sead_bank(codec=0, codec_zero_has_data=True), UnsupportedFormat),
+    ):
+        staged = descriptor.stage(io.BytesIO(value), len(value))
+        try:
+            with pytest.raises(error):
+                staged.open(1)
         finally:
             staged.close()
 

@@ -62,7 +62,10 @@ def sead_bank(
     flag: int = 0,
     ciph: int | None = None,
     high_bits: bool = False,
+    codecs: list[int] | None = None,
+    codec_zero_has_data: bool = False,
 ) -> bytes:
+    material_codecs = [codec] if codecs is None else codecs
     tags = (
         (b"snd ", b"seq ", b"trk ", b"mtrl")
         if kind == b"sabf"
@@ -70,10 +73,17 @@ def sead_bank(
     )
     table = 0x20
     material_section = table + len(tags) * 0x10
-    material = material_section + 0x20
-    extra = material + 0x20
-    hca = extra + 0x10
-    data = bytearray(hca + 0x30)
+    materials: list[tuple[int, int, int]] = []
+    position = material_section + 0x20
+    for material_codec in material_codecs:
+        extra_size = (
+            0x40
+            if material_codec == 7
+            else (1 if material_codec == 0 and codec_zero_has_data else 0)
+        )
+        materials.append((position, position + 0x20, position + 0x30))
+        position += 0x20 + extra_size
+    data = bytearray(position)
     data[:4] = kind
     struct.pack_into("<H", data, 0x06, 1)
     data[9] = 0
@@ -81,18 +91,29 @@ def sead_bank(
         at = table + index * 0x10
         data[at : at + 4] = tag
         struct.pack_into("<I", data, at + 8, material_section if tag == b"mtrl" else at)
-    struct.pack_into("<H", data, material_section + 4, 1)
-    struct.pack_into("<I", data, material_section + 0x10, 0x20)
-    data[material + 5] = codec
-    struct.pack_into("<I", data, material + 0x14, 0x10 + 0x30)
-    if codec == 7:
-        data[extra + 0x0D] = flag
-        data[hca : hca + 4] = b"HCA\x00"
-        struct.pack_into(">H", data, hca + 6, 0x30)
-        if ciph is not None:
-            encoded = bytes(byte | 0x80 for byte in b"ciph") if high_bits else b"ciph"
-            data[hca + 8 : hca + 12] = encoded
-            struct.pack_into(">H", data, hca + 12, ciph)
-    data.extend(marker())
+    struct.pack_into("<H", data, material_section + 4, len(materials))
+    for index, (material, extra, hca) in enumerate(materials):
+        struct.pack_into(
+            "<I",
+            data,
+            material_section + 0x10 + 4 * index,
+            material - material_section,
+        )
+        material_codec = material_codecs[index]
+        data[material + 5] = material_codec
+        if material_codec == 7:
+            struct.pack_into("<I", data, material + 0x14, 0x40)
+            data[extra + 0x0D] = flag
+            data[hca : hca + 4] = b"HCA\x00"
+            struct.pack_into(">H", data, hca + 6, 0x30)
+            if ciph is not None:
+                encoded = (
+                    bytes(byte | 0x80 for byte in b"ciph") if high_bits else b"ciph"
+                )
+                data[hca + 8 : hca + 12] = encoded
+                struct.pack_into(">H", data, hca + 12, ciph)
+        elif material_codec == 0 and codec_zero_has_data:
+            struct.pack_into("<I", data, material + 0x14, 1)
+    data.extend(marker([PCM.hex()] * len(materials)))
     struct.pack_into("<I", data, 0x0C, len(data))
     return bytes(data)

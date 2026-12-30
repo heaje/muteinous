@@ -51,12 +51,16 @@ for larger banks.
 
 CRAF does not contribute to the minimum temporary-space figure reported by a
 scan, because estimating it would require a second search pass. Scanning also
-reads each archive once to fingerprint it. Archives with no sounds are not
-remembered, so each rescan reads and searches them again. A CRAF archive stored
+reads each archive once to fingerprint it. Unchanged archives with no sounds
+are not searched again; changed archives are searched again. A CRAF archive stored
 inside another archive is not read.
 
 The scan job, speech-analysis job, and `muteinous diagnose` use this reader; no
 app screen does yet.
+
+SEAD codec 0 materials are skipped as empty sounds only when both their stream
+and extradata sizes are zero. Codec 0 materials with data are reported as
+unsupported, not silently ignored.
 
 ## Implementation choices (made by the agent session, not by the maintainer)
 
@@ -65,8 +69,13 @@ assumption; use byte position rather than ordinal as bank identity; ignore
 uncompressed candidates that fail the SEAD structure check; cap an archive at
 100,000 banks; apply the archive audio limit to declared bank bytes; make no
 temporary-space estimate contribution; claim `.earc` as a fallback suffix; and
-not read CRAF archives nested inside other archives. No architecture decision
-or amendment was added or changed.
+not read CRAF archives nested inside other archives. Codec 0 is skipped only
+when it has no stream or extradata bytes; otherwise it is reported unsupported.
+There is one empty-sound note per file in `skipped`; coverage summaries'
+"skipped" number therefore also counts files inspected but containing empty
+sounds. A scan saved before this change keeps its silent segments while the
+file is unchanged, until a fresh scan. No architecture decision or amendment
+was added or changed.
 
 ## Cost on one installation
 
@@ -86,7 +95,12 @@ banks, matching a separate probe (38,300 zlib and 88 uncompressed). The SEAD
 encryption check passed all 84,131 materials in those banks; none were
 encrypted. Material codec IDs were 65,059 HCA, 18,809 codec ID 0 (decoded as
 silence in the sample), and 263 codec ID 3. The check was not run on the other
-approximately 89,000 banks.
+approximately 89,000 banks. A later read-only check (2026-12-29, one
+installation, one Windows PC) of the same sound-folder subset (38,388 banks)
+found all 18,809 codec 0 materials had zero stream size, zero extradata size,
+zero channels and rate, and no bytes after the material header; a random
+sample of 1,500 other archives (2,939 banks) found 56 codec 0 materials, all
+the same.
 
 A decode sample of 488 subset banks (the 88 uncompressed banks and 400 random
 compressed banks) decoded 867 sounds: 727 HCA and 140 silent. Six banks with no
