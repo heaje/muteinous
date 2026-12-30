@@ -72,7 +72,9 @@ def _submit(
     )
 
 
-def test_staged_scan_speech_reuse_failures_and_cleanup(tmp_path: Path) -> None:
+def test_staged_scan_speech_reuse_failures_and_cleanup(
+    tmp_path: Path, monkeypatch: Any
+) -> None:
     root = tmp_path / "install"
     root.mkdir()
     first = fsb5(marker(["01000200", "fail"]), count=2)
@@ -95,6 +97,25 @@ def test_staged_scan_speech_reuse_failures_and_cleanup(tmp_path: Path) -> None:
     scan_stages: list[Path] = []
     formats = _formats(scan_stages)
     namespace = ProvisionalNamespace("video-games", "known-originals")
+    count_starts: list[Path] = []
+    range_starts: list[Path] = []
+    subsong_count = VgmstreamDecoder.subsong_count
+    decode_range = VgmstreamDecoder.decode_range
+
+    def counted_count(
+        decoder: VgmstreamDecoder, source: Path, *args: Any, **kwargs: Any
+    ) -> int:
+        count_starts.append(source)
+        return subsong_count(decoder, source, *args, **kwargs)
+
+    def counted_range(
+        decoder: VgmstreamDecoder, source: Path, *args: Any, **kwargs: Any
+    ) -> Any:
+        range_starts.append(source)
+        return decode_range(decoder, source, *args, **kwargs)
+
+    monkeypatch.setattr(VgmstreamDecoder, "subsong_count", counted_count)
+    monkeypatch.setattr(VgmstreamDecoder, "decode_range", counted_range)
 
     with make_queue() as queue:
         job = _submit(queue, root, namespace, formats)
@@ -113,6 +134,8 @@ def test_staged_scan_speech_reuse_failures_and_cleanup(tmp_path: Path) -> None:
         assert SourceAssetId("voice.bank::0/2") in scan.failures
         assert SourceAssetId("bad.bank::0") in scan.failures
         assert all(not path.exists() for path in scan_stages)
+        count_starts.clear()
+        range_starts.clear()
 
         stages_before_reuse = len(scan_stages)
         reused_job = submit_scan(
@@ -129,6 +152,8 @@ def test_staged_scan_speech_reuse_failures_and_cleanup(tmp_path: Path) -> None:
         assert isinstance(reused.result, ScanResult)
         assert reused.result.segments == scan.segments
         assert len(scan_stages) == stages_before_reuse + 2
+        assert count_starts
+        assert not range_starts
 
         speech_stages: list[Path] = []
         speech_formats = _formats(speech_stages)
