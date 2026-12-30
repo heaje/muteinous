@@ -17,7 +17,7 @@ Approved files are requested over HTTPS from `huggingface.co`, which may redirec
 
 Downloaded files are checked against pinned SHA-256 digests and then reused offline. There are no automatic model updates.
 
-The `tokenizers` package, which reads the context model's tokenizer file, installs `huggingface_hub` and HTTP libraries such as `httpx2` and `hf-xet`. Muteinous does not import or call them: in a check on Windows, loading a local tokenizer file and encoding text imported none of them. Network traffic was not captured.
+The `tokenizers` package, which reads the context model's tokenizer file, installs `huggingface_hub` and HTTP libraries such as `httpx2` and `hf-xet`. Muteinous does not import or call them: in a check with tokenizers 1.0.1 on Windows, loading a local tokenizer file and encoding text imported none of them. Network traffic was not captured.
 
 ## ONNX Runtime telemetry on Windows
 

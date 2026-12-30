@@ -1,6 +1,5 @@
 import hashlib
-import sys
-import types
+import json
 from pathlib import Path
 from typing import Any
 
@@ -299,15 +298,26 @@ def test_failed_phi_inference_is_unresolved_and_other_occurrence_is_decided() ->
 def test_real_phi_loader_pins_cpu_provider_and_identity(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    class Tokenizer:
-        @staticmethod
-        def from_file(path: str) -> _Tokenizer:
-            assert path == str(tmp_path / "tokenizer.json")
-            return _Tokenizer()
-
-    tokenizers = types.ModuleType("tokenizers")
-    setattr(tokenizers, "Tokenizer", Tokenizer)
-    monkeypatch.setitem(sys.modules, "tokenizers", tokenizers)
+    (tmp_path / "tokenizer.json").write_text(
+        json.dumps(
+            {
+                "version": "1.0",
+                "truncation": None,
+                "padding": None,
+                "added_tokens": [],
+                "normalizer": None,
+                "pre_tokenizer": {"type": "Whitespace"},
+                "post_processor": None,
+                "decoder": None,
+                "model": {
+                    "type": "WordLevel",
+                    "vocab": {"[UNK]": 0, "Yes": 1, "No": 2},
+                    "unk_token": "[UNK]",
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
     sessions: list[Any] = []
 
     class Runtime:
@@ -329,6 +339,25 @@ def test_real_phi_loader_pins_cpu_provider_and_identity(
     assert judge.identity.model_revision == phi4_mini.MANIFEST.revision
     assert judge.identity.prompt_id and judge.identity.prompt_version
     assert judge.identity.low_confidence_below == 0.42
+    request = JudgeRequest(
+        Occurrence(
+            SegmentKey("synthetic", "line"),
+            "text",
+            0,
+            4,
+            "entry",
+            "variant",
+            Match("entry", "variant", 0, 4, 0, 4, (), True, False),
+        ),
+        "blorf",
+        0,
+        4,
+        ("deity",),
+        None,
+        None,
+        None,
+    )
+    assert judge.judge(request, lambda: False) > 0.8
 
     class WrongRuntime(Runtime):
         def InferenceSession(self, model: str, providers: list[str]) -> _Session:

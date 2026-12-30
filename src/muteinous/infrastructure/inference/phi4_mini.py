@@ -234,7 +234,9 @@ class Phi4MiniJudge(ContextJudge):
 def _load(resolved: ResolvedModel, identity: JudgeIdentity) -> ContextJudge:
     from tokenizers import Tokenizer
 
-    tokenizer = Tokenizer.from_file(str(resolved.directory / "tokenizer.json"))
+    tokenizer = Tokenizer.from_file(
+        str(resolved.directory / "tokenizer.json")
+    ).compile()
     runtime = load_onnxruntime()
     model = resolved.directory / "model.onnx"
     session = runtime.InferenceSession(str(model), providers=["CPUExecutionProvider"])
