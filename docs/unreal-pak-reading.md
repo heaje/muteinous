@@ -104,34 +104,46 @@ Reads are read-only and cancellable.
 
 ## Cooked SoundWave audio (#254)
 
-The reader also handles UE4 cooked packages inside pak archives. It supports
+The reader also handles UE4 cooked packages and levels inside pak archives. It supports
 legacy file version `-7` with 104-byte export records, stored as `.uasset` with
 a same-stem `.uexp` sibling in the same pak; streamed Opus may also use a
-same-stem `.ubulk`. It reads inline Ogg Vorbis and streamed UE4 Opus. For Opus,
+same-stem `.ubulk`. `.umap` levels use the same package handling as `.uasset`.
+It reads inline Ogg Vorbis and streamed UE4 Opus. For Opus,
 the first chunk is inline and later chunks are in `.ubulk`; only mono or stereo
-at 48 kHz is supported. One SoundWave is listed per package, with identity
-`pak:<archive>::<path>.uasset`; other pak identities are unchanged.
+at 48 kHz is supported. One sound is listed per package, with identity
+`pak:<archive>::<path>.uasset` or `pak:<archive>::<path>.umap`; other pak
+identities are unchanged.
 
-For the supported layout, the `.uasset` is probed while listing, then
+For the supported layout, the `.uasset` or `.umap` is probed while listing, then
 `.uexp`/`.ubulk` audio data is validated when the sound is opened. More than one
 SoundWave export, a name map containing neither `OGG` nor `OPUS`, and
-size-limit failures are reported on the `.uasset`. `.uexp` is limited to
+size-limit failures are reported on the package entry. `.uexp` is limited to
 128 MiB; `.uexp` plus `.ubulk` count toward the sound and archive audio limits.
 Damaged, truncated, or encrypted `.uexp` or `.ubulk` data fails when the sound
 is opened; encrypted cooked entries can be read with an applicable pak key. A
 damaged supported-layout package that names SoundWave is reported on its
-`.uasset`.
+package entry. A package with no SoundWave export is also checked for audio
+records in exports whose imported class is from `/Script/CoreUObject` and is a
+class; a structurally valid OGG or OPUS record is listed even when that class has
+an arbitrary name. Package tables do not record an imported class's parent, so
+the data layout, rather than the class name, identifies readable subclass
+audio. A class name ending in `SoundWave` is only a hint when its data cannot be
+read; choosing that hint is the agent session's implementation choice, not a
+maintainer decision.
 
 An unread package (#393) is reported as an unsupported scan failure only when its
-tables show an export of the engine's SoundWave class: for another layout, a
-missing `.uexp`, or a `.uasset` over 1 MiB (only its first 1 MiB is inspected).
+tables show an export of the engine's SoundWave class or a possible subclass:
+for another layout, a missing `.uexp`, or a package over 1 MiB (only its first
+1 MiB is inspected).
 A mere mention or reference is not reported. The table check understands
 package header forms `-6` through `-9`, but does not list new sounds. Packages
-with uninterpretable tables or tables beyond the first 1 MiB, `.umap` entries,
-and subclasses of SoundWave are not reported. A saved scan reusing an unchanged
-archive does not list it again, so no new report appears until a fresh scan.
-These report choices are implementation choices by the agent session, not
-maintainer decisions.
+with uninterpretable tables or tables beyond the first 1 MiB are not
+reported. A subclass with another name whose data cannot be read is not
+reported. An extra `*SoundWave` export next to a SoundWave whose data cannot be
+read is not reported. A saved scan reusing an unchanged archive does not list
+it again or produce a new report until a fresh scan. No real game with sounds
+in levels or SoundWave subclasses has been seen. These reporting choices are
+implementation choices by the agent session, not maintainer decisions.
 
 UE4 Opus uses FFmpeg's `libopus` decoder through PyAV. The reader drops the
 first eighth of the first packet's decoded frames, following vgmstream r2168.

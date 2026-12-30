@@ -21,6 +21,7 @@ class LegacyPackage:
     header_size: int
     names: tuple[str, ...]
     soundwave_exports: tuple[tuple[int, int], ...]
+    class_exports: tuple[tuple[str, int, int], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -203,16 +204,16 @@ def _name_map(
     return tuple(names)
 
 
-def exports_soundwave(
+def soundwave_export_classes(
     data: bytes, *, cancelled: Callable[[], bool] | None = None
-) -> bool:
-    """Identify a SoundWave class export from bounded package tables."""
+) -> tuple[str, ...]:
+    """Return imported SoundWave-like class names used by exports."""
     try:
         if len(data) < 16 or struct.unpack_from("<I", data)[0] != TAG:
-            return False
+            return ()
         legacy = struct.unpack_from("<i", data, 4)[0]
         if legacy not in (-6, -7, -8, -9):
-            return False
+            return ()
         at = 8
 
         def take() -> int:
@@ -234,21 +235,21 @@ def exports_soundwave(
             take()  # TotalHeaderSize
         custom = take()
         if custom < 0 or custom > MAX_RECORDS:
-            return False
+            return ()
         at += custom * 20
         if not has_saved_hash:
             take()  # TotalHeaderSize
         folder_length = take()
         if folder_length == -(1 << 31) or abs(folder_length) > 1024:
-            return False
+            return ()
         at += abs(folder_length) * (2 if folder_length < 0 else 1)
         flags = struct.unpack_from("<I", data, at)[0]
         at += 4
         if not flags & 0x80000000:
-            return False
+            return ()
         name_count, name_offset = take(), take()
         if name_count < 0 or name_count > MAX_RECORDS:
-            return False
+            return ()
 
         def candidate() -> tuple[int, int, int, int, int, int] | None:
             for soft_fields in (0, 2):
@@ -308,7 +309,7 @@ def exports_soundwave(
 
         layout = candidate()
         if layout is None:
-            return False
+            return ()
         (
             import_count,
             import_offset,
@@ -322,7 +323,7 @@ def exports_soundwave(
                 data, name_offset, name_count, import_offset, cancelled=cancelled
             )
         except MalformedFormat:
-            return False
+            return ()
         imports = []
         for index in range(import_count):
             if cancelled is not None and cancelled():
@@ -341,6 +342,7 @@ def exports_soundwave(
                 and max(package_index, class_index, object_index) < len(names)
                 else ("", "", "")
             )
+        found: list[str] = []
         for index in range(export_count):
             if cancelled is not None and cancelled():
                 raise ReadCancelled("Legacy package parsing cancelled")
@@ -350,13 +352,14 @@ def exports_soundwave(
             if (
                 class_index < 0
                 and -class_index - 1 < len(imports)
-                and imports[-class_index - 1]
-                == ("/Script/CoreUObject", "Class", "SoundWave")
+                and imports[-class_index - 1][:2] == ("/Script/CoreUObject", "Class")
             ):
-                return True
-        return False
+                class_name = imports[-class_index - 1][2]
+                if class_name == "SoundWave" or class_name.endswith("SoundWave"):
+                    found.append(class_name)
+        return tuple(found)
     except MalformedFormat, struct.error, IndexError:
-        return False
+        return ()
 
 
 def parse_package(
@@ -446,6 +449,7 @@ def parse_package(
                     (names[package_index], names[class_index], names[object_index])
                 )
         exports: list[tuple[int, int]] = []
+        class_exports: list[tuple[str, int, int]] = []
         for index in range(export_count):
             if cancelled and cancelled():
                 raise ReadCancelled("Legacy package parsing cancelled")
@@ -458,12 +462,16 @@ def parse_package(
                 raise MalformedFormat("legacy export starts inside package header")
             if class_index < 0:
                 ref = -class_index - 1
-                if ref < len(imports) and imports[ref] == (
+                if ref < len(imports) and imports[ref][:2] == (
                     "/Script/CoreUObject",
                     "Class",
-                    "SoundWave",
                 ):
-                    exports.append((serial_offset, serial_size))
-        return LegacyPackage(header_size, tuple(names), tuple(exports))
+                    class_name = imports[ref][2]
+                    class_exports.append((class_name, serial_offset, serial_size))
+                    if class_name == "SoundWave":
+                        exports.append((serial_offset, serial_size))
+        return LegacyPackage(
+            header_size, tuple(names), tuple(exports), tuple(class_exports)
+        )
     except (struct.error, IndexError, UnicodeError) as error:
         raise MalformedFormat("invalid legacy package") from error

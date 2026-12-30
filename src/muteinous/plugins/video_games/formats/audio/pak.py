@@ -37,7 +37,8 @@ from muteinous.plugins.video_games.formats.audio.sead import find_embedded_bank
 from muteinous.plugins.video_games.formats.audio.ue4_opus import UE4OpusReader
 from muteinous.plugins.video_games.formats.containers.legacy_package import (
     MAX_PACKAGE_BYTES,
-    exports_soundwave,
+    LegacyPackage,
+    soundwave_export_classes,
     validate_audio_records,
 )
 from muteinous.plugins.video_games.formats.containers.legacy_package import (
@@ -80,6 +81,7 @@ class CookedPakSound(Sound):
     export: PakEntry = field(kw_only=True)
     bulk: PakEntry | None = field(kw_only=True)
     directory: PakDirectory = field(kw_only=True)
+    serial_range: tuple[int, int] = field(kw_only=True)
 
 
 def check_pak_key(
@@ -197,6 +199,75 @@ def pak_format(
         else:
             summary.append(error)
 
+    def subclass_ranges(
+        package: LegacyPackage,
+        export_entry: PakEntry,
+        bulk_entry: PakEntry | None,
+        *,
+        stream: BinaryIO,
+        directory: PakDirectory,
+        cancelled: Callable[[], bool] | None,
+        candidate_exports: tuple[tuple[str, int, int], ...] | None = None,
+    ) -> tuple[tuple[tuple[int, int], ...], tuple[str, ...], Exception | None]:
+        candidates = candidate_exports or tuple(
+            (name, start, length)
+            for name, start, length in package.class_exports
+            if name != "SoundWave"
+        )
+        possible = tuple(
+            name for name, _start, _length in candidates if name.endswith("SoundWave")
+        )
+        amount = export_entry.size + (bulk_entry.size if bulk_entry else 0)
+        if export_entry.size > 128 * 1024 * 1024 or amount > limits.max_sound_bytes:
+            return (), possible, None
+        try:
+            with tempfile.SpooledTemporaryFile(max_size=8 * 1024 * 1024) as staged:
+                if export_entry.size > 8 * 1024 * 1024:
+                    require_temporary_space(export_entry.size)
+                with temporary_writes():
+                    copy_pak_entry(
+                        stream,
+                        directory,
+                        export_entry,
+                        staged.write,
+                        archive_key=archive_key,
+                        cancelled=cancelled,
+                    )
+                staged.seek(0)
+                raw_export = staged.read()
+        except (MalformedFormat, UnsupportedFormat) as error:
+            return (), possible, error
+        if len(raw_export) < 4 or raw_export[-4:] != bytes.fromhex("c1832a9e"):
+            return (
+                (),
+                possible,
+                MalformedFormat("invalid legacy SoundWave export range"),
+            )
+        ranges: list[tuple[int, int]] = []
+        unreadable: list[str] = []
+        for class_name, serial_offset, serial_size in candidates:
+            rel = serial_offset - package.header_size
+            if rel < 0 or serial_size > len(raw_export) - 4 - rel:
+                if class_name.endswith("SoundWave"):
+                    unreadable.append(class_name)
+                continue
+            try:
+                validate_audio_records(
+                    raw_export[rel : rel + serial_size],
+                    package.names,
+                    package.header_size,
+                    rel,
+                    len(raw_export),
+                    bulk_entry.size if bulk_entry else 0,
+                    cancelled=cancelled,
+                )
+            except MalformedFormat, UnsupportedFormat:
+                if class_name.endswith("SoundWave"):
+                    unreadable.append(class_name)
+                continue
+            ranges.append((serial_offset, serial_size))
+        return tuple(ranges), tuple(unreadable), None
+
     def listing(
         stream: BinaryIO,
         size: int,
@@ -268,10 +339,12 @@ def pak_format(
                 sead if embedded_bank is not None else claim(formats, entry.path, head)
             )
             if fmt is None:
-                if suffix(entry.path) == ".uasset" and head.startswith(
+                package_suffix = suffix(entry.path)
+                if package_suffix in {".uasset", ".umap"} and head.startswith(
                     bytes.fromhex("c1832a9e")
                 ):
-                    export_entry = by_path.get(entry.path[:-7] + ".uexp")
+                    stem = entry.path[: -len(package_suffix)]
+                    export_entry = by_path.get(stem + ".uexp")
                     if export_entry is not None and export_entry.encrypted:
                         if archive_key is None:
                             problems.append(
@@ -318,7 +391,11 @@ def pak_format(
                     except (MalformedFormat, UnsupportedFormat) as error:
                         report(entry.path, error, problems, summary)
                         continue
-                    if b"SoundWave\0" not in package_data:
+                    has_soundwave_name = b"SoundWave\0" in package_data
+                    has_codec_name = (
+                        b"OGG\0" in package_data or b"OPUS\0" in package_data
+                    )
+                    if not has_soundwave_name and not has_codec_name:
                         continue
                     package = None
                     if export_entry is not None and entry.size <= MAX_PACKAGE_BYTES:
@@ -327,30 +404,97 @@ def pak_format(
                                 bytes(package_data), cancelled=cancelled
                             )
                         except (MalformedFormat, UnsupportedFormat) as error:
-                            problems.append(SoundProblem(entry.path, error))
+                            if has_soundwave_name:
+                                problems.append(SoundProblem(entry.path, error))
                             continue
                     if package is None:
-                        if exports_soundwave(bytes(package_data), cancelled=cancelled):
+                        class_names = soundwave_export_classes(
+                            bytes(package_data), cancelled=cancelled
+                        )
+                        if class_names:
+                            kind = (
+                                "cooked SoundWave"
+                                if "SoundWave" in class_names
+                                else "possible SoundWave subclass"
+                            )
                             reason = (
-                                "cooked SoundWave .uexp entry is missing"
+                                f"{kind} .uexp entry is missing"
                                 if export_entry is None
-                                else "cooked SoundWave .uasset exceeds the 1 MiB inspection limit"
+                                else f"{kind} .uasset exceeds the 1 MiB inspection limit"
                                 if entry.size > MAX_PACKAGE_BYTES
-                                else "cooked SoundWave package layout is unsupported"
+                                else f"{kind} package layout is unsupported"
                             )
                             problems.append(
                                 SoundProblem(entry.path, UnsupportedFormat(reason))
                             )
                         continue
-                    if not package.soundwave_exports:
+                    bulk_entry = by_path.get(stem + ".ubulk")
+                    unreadable_subclasses: tuple[str, ...] = ()
+                    if package.soundwave_exports:
+                        sound_ranges = list(package.soundwave_exports)
+                        possible_extras = tuple(
+                            export
+                            for export in package.class_exports
+                            if export[0] != "SoundWave"
+                            and export[0].endswith("SoundWave")
+                        )
+                        if (
+                            possible_extras
+                            and has_codec_name
+                            and export_entry is not None
+                        ):
+                            valid_ranges, _, _ = subclass_ranges(
+                                package,
+                                export_entry,
+                                bulk_entry,
+                                stream=stream,
+                                directory=directory,
+                                cancelled=cancelled,
+                                candidate_exports=possible_extras,
+                            )
+                            sound_ranges.extend(valid_ranges)
+                    else:
+                        sound_ranges = []
+                        if has_codec_name and export_entry is not None:
+                            valid_ranges, unreadable_subclasses, staging_error = (
+                                subclass_ranges(
+                                    package,
+                                    export_entry,
+                                    bulk_entry,
+                                    stream=stream,
+                                    directory=directory,
+                                    cancelled=cancelled,
+                                )
+                            )
+                            sound_ranges.extend(valid_ranges)
+                            if staging_error is not None:
+                                problems.append(SoundProblem(entry.path, staging_error))
+                                continue
+                        else:
+                            unreadable_subclasses = tuple(
+                                name
+                                for name, _start, _length in package.class_exports
+                                if name != "SoundWave" and name.endswith("SoundWave")
+                            )
+                    if not sound_ranges and not unreadable_subclasses:
                         continue
                     assert export_entry is not None
-                    if len(package.soundwave_exports) != 1:
+                    if len(sound_ranges) + len(unreadable_subclasses) > 1:
                         problems.append(
                             SoundProblem(
                                 entry.path,
                                 UnsupportedFormat(
                                     "multiple SoundWave exports are unsupported"
+                                ),
+                            )
+                        )
+                        continue
+                    if not sound_ranges:
+                        problems.append(
+                            SoundProblem(
+                                entry.path,
+                                UnsupportedFormat(
+                                    f"possible SoundWave subclass {unreadable_subclasses[0]} cannot be read"
                                 ),
                             )
                         )
@@ -363,7 +507,6 @@ def pak_format(
                             )
                         )
                         continue
-                    bulk_entry = by_path.get(entry.path[:-7] + ".ubulk")
                     if bulk_entry is not None and bulk_entry.encrypted:
                         if archive_key is None:
                             problems.append(
@@ -419,6 +562,7 @@ def pak_format(
                             export=export_entry,
                             bulk=bulk_entry,
                             directory=directory,
+                            serial_range=sound_ranges[0],
                         )
                     )
                 continue
@@ -514,7 +658,7 @@ def pak_format(
                 for item in inner_sounds
             )
         if summary:
-            kind = (
+            problem_type = (
                 UnsupportedFormat
                 if any(isinstance(error, UnsupportedFormat) for error in summary)
                 else MalformedFormat
@@ -522,7 +666,7 @@ def pak_format(
             problems.append(
                 SoundProblem(
                     "",
-                    kind(
+                    problem_type(
                         f"{len(summary)} unclaimed pak entries had read errors; "
                         f"first: {summary[0]}"
                     ),
@@ -590,12 +734,18 @@ def pak_format(
                         )
                     target.seek(0)
                 package = parse_legacy_package(package_file.read(), cancelled=cancelled)
-                if package is None or len(package.soundwave_exports) != 1:
+                if package is None or sound.serial_range not in (
+                    package.soundwave_exports
+                    + tuple(
+                        (start, length)
+                        for _name, start, length in package.class_exports
+                    )
+                ):
                     raise MalformedFormat("legacy SoundWave package changed")
                 raw_export = export_file.read()
                 if len(raw_export) < 4 or raw_export[-4:] != bytes.fromhex("c1832a9e"):
                     raise MalformedFormat("invalid legacy SoundWave export range")
-                serial_offset, serial_size = package.soundwave_exports[0]
+                serial_offset, serial_size = sound.serial_range
                 rel = serial_offset - package.header_size
                 if rel < 0 or serial_size > len(raw_export) - 4 - rel:
                     raise MalformedFormat("invalid legacy SoundWave export range")

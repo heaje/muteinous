@@ -76,16 +76,23 @@ def build_package(
     import_stride: int = 28,
     soft_object_paths: bool = False,
     holds_soundwave: bool = True,
+    class_name: str = "SoundWave",
+    extra_class_name: str | None = None,
+    extra_export_valid_audio: bool = False,
 ) -> LegacyFixture:
-    names = ["/Script/CoreUObject", "Class", "SoundWave", codec_name or codec]
+    names = ["/Script/CoreUObject", "Class", class_name, codec_name or codec]
+    if extra_class_name is not None:
+        names.append(extra_class_name)
     name_data = b"".join(
         struct.pack("<i", len(raw) + 1) + raw + b"\0" + bytes(4)
         for raw in (name.encode() for name in names)
     )
     name_offset = 96
     import_offset = name_offset + len(name_data)
-    export_offset = import_offset + import_stride
-    depends_offset = export_offset + export_stride * soundwave_exports
+    import_count = 1 + (extra_class_name is not None)
+    export_count = soundwave_exports + (extra_class_name is not None)
+    export_offset = import_offset + import_stride * import_count
+    depends_offset = export_offset + export_stride * export_count
     header_size = depends_offset
     summary = struct.pack("<Iiii", TAG, legacy_version, 0, 517)
     if legacy_version <= -8:
@@ -105,17 +112,30 @@ def build_package(
     if soft_object_paths:
         summary += struct.pack("<ii", 0, 0)
     summary += struct.pack(
-        "<7i", 0, 0, soundwave_exports, export_offset, 1, import_offset, depends_offset
+        "<7i",
+        0,
+        0,
+        export_count,
+        export_offset,
+        import_count,
+        import_offset,
+        depends_offset,
     )
     if len(summary) > name_offset:
         raise ValueError("legacy fixture summary is too large")
     summary += bytes(name_offset - len(summary))
     import_record = struct.pack("<7i", 0, 0, 1, 0, 0, 2, 0) + bytes(import_stride - 28)
-    export_record = bytearray(export_stride * soundwave_exports)
+    if extra_class_name is not None:
+        import_record += struct.pack("<7i", 0, 0, 1, 0, 0, 4, 0) + bytes(
+            import_stride - 28
+        )
+    export_record = bytearray(export_stride * export_count)
     for index in range(soundwave_exports):
         struct.pack_into(
             "<i", export_record, index * export_stride, -1 if holds_soundwave else 0
         )
+    if extra_class_name is not None:
+        struct.pack_into("<i", export_record, soundwave_exports * export_stride, -2)
     rel = 0
     body: bytes
     if codec == "OGG":
@@ -186,6 +206,24 @@ def build_package(
             "<qq",
             export_record,
             index * export_stride + 28,
+            len(body),
+            header_size + rel,
+        )
+    if extra_class_name is not None and not extra_export_valid_audio:
+        extra_body = b"not cooked audio"
+        struct.pack_into(
+            "<qq",
+            export_record,
+            soundwave_exports * export_stride + 28,
+            len(extra_body),
+            header_size + len(body),
+        )
+        body += extra_body
+    elif extra_class_name is not None:
+        struct.pack_into(
+            "<qq",
+            export_record,
+            soundwave_exports * export_stride + 28,
             len(body),
             header_size + rel,
         )
