@@ -64,7 +64,9 @@ def build_pak(
         )
         if not item.content:
             pieces = ()
-        if item.method == "Zlib":
+        if item.compressor is not None:
+            stored_parts = tuple(item.compressor(part) for part in pieces)
+        elif item.method == "Zlib":
             stored_parts = tuple(zlib.compress(part) for part in pieces)
         elif item.method == "Gzip":
             stored_parts = tuple(gzip.compress(part, mtime=0) for part in pieces)
@@ -78,8 +80,6 @@ def build_pak(
             import compression.zstd
 
             stored_parts = tuple(compression.zstd.compress(part) for part in pieces)
-        elif item.method == "Oodle" and item.compressor is not None:
-            stored_parts = tuple(item.compressor(part) for part in pieces)
         else:
             stored_parts = pieces
         encrypted = item.encrypted and key is not None
@@ -268,7 +268,9 @@ def build_v11_pak_many(
         )
         if not item.content:
             pieces = ()
-        if item.method == "Zlib":
+        if item.compressor is not None:
+            clear_parts = tuple(item.compressor(part) for part in pieces)
+        elif item.method == "Zlib":
             clear_parts = tuple(zlib.compress(part) for part in pieces)
         elif item.method == "Gzip":
             clear_parts = tuple(gzip.compress(part, mtime=0) for part in pieces)
@@ -282,8 +284,6 @@ def build_v11_pak_many(
             import compression.zstd
 
             clear_parts = tuple(compression.zstd.compress(part) for part in pieces)
-        elif item.method == "Oodle" and item.compressor is not None:
-            clear_parts = tuple(item.compressor(part) for part in pieces)
         else:
             clear_parts = pieces
         encrypted = item.encrypted and key is not None

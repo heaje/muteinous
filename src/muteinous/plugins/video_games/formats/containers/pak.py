@@ -561,6 +561,28 @@ class _NotOodle(UnsupportedFormat):
     """A custom-flagged block that does not start like an Oodle stream."""
 
 
+class _ForeignBlock(MalformedFormat):
+    """Intactness must be checked before classifying this block as unsupported."""
+
+
+def _has_method_header(method: str, data: bytes) -> bool:
+    if method == "Zlib":
+        return len(data) >= 2 and (
+            data[0] & 0x0F == 8
+            and data[0] >> 4 <= 7
+            and int.from_bytes(data[:2], "big") % 31 == 0
+        )
+    if method == "Gzip":
+        return len(data) >= 2 and data[:2] == b"\x1f\x8b"
+    if method == "Zstd":
+        if len(data) >= 4 and data[:4] == b"\x28\xb5\x2f\xfd":
+            return True
+        return (
+            len(data) >= 8 and 0x50 <= data[0] <= 0x5F and data[1:4] == b"\x2a\x4d\x18"
+        )
+    return True
+
+
 def _method(footer: PakFooter, entry: PakEntry) -> str:
     if footer.version < 8:
         # These versions store a flag, not a name: 4 means "custom".
@@ -588,7 +610,50 @@ def _decode(
         ):
             raise _NotOodle("unsupported custom pak compression (not Oodle)")
         method = "Oodle"
-    return decode_block(method, data, expected, prefix)
+    try:
+        return decode_block(method, data, expected, prefix)
+    except MalformedFormat as error:
+        if method in {"Zlib", "Gzip", "Zstd"} and not _has_method_header(method, data):
+            raise _ForeignBlock(str(error)) from error
+        raise
+
+
+def explain_block_error(
+    stream: BinaryIO,
+    directory: PakDirectory,
+    entry: PakEntry,
+    error: Exception,
+    *,
+    cancelled: Callable[[], bool] | None = None,
+) -> Exception:
+    """Return unsupported only for intact, unencrypted data in another format.
+
+    Otherwise return the given error unchanged.
+    """
+    if not isinstance(error, _ForeignBlock) or entry.encrypted:
+        return error
+    method = _method(directory.footer, entry)
+    if method not in {"Zlib", "Gzip", "Zstd"}:
+        return error
+    try:
+        header_size, local = _local_header(stream, directory, entry, cancelled)
+        digest = hashlib.sha1()
+        for offset, stored_size, _decoded_size in _block_ranges(
+            entry, header_size, directory.footer.version
+        ):
+            data = _exact(
+                stream, offset, stored_size, directory.footer.index_offset, cancelled
+            )
+            if _has_method_header(method, data):
+                return error
+            digest.update(data)
+        if digest.digest() == local.digest:
+            return UnsupportedFormat(
+                f"intact pak entry data is not {method}, the compression it is flagged with"
+            )
+    except MalformedFormat:
+        return error
+    return error
 
 
 def _local_header(
@@ -809,22 +874,30 @@ def copy_entry(
     clear_digest = hashlib.sha1()
     hashed = 0
     total = 0
-    for decoded in _decode_entry_blocks(
-        stream,
-        directory.footer,
-        entry,
-        header_size,
-        archive_key=archive_key,
-        cancelled=cancelled,
-    ):
-        _check(cancelled)
-        output, stored, decrypted = decoded
-        write(output)
-        hashed_bytes = min(len(stored), max(0, entry.stored_size - hashed))
-        digest.update(stored[:hashed_bytes])
-        clear_digest.update(decrypted[:hashed_bytes])
-        hashed += hashed_bytes
-        total += len(output)
+    try:
+        for decoded in _decode_entry_blocks(
+            stream,
+            directory.footer,
+            entry,
+            header_size,
+            archive_key=archive_key,
+            cancelled=cancelled,
+        ):
+            _check(cancelled)
+            output, stored, decrypted = decoded
+            write(output)
+            hashed_bytes = min(len(stored), max(0, entry.stored_size - hashed))
+            digest.update(stored[:hashed_bytes])
+            clear_digest.update(decrypted[:hashed_bytes])
+            hashed += hashed_bytes
+            total += len(output)
+    except _ForeignBlock as error:
+        explained = explain_block_error(
+            stream, directory, entry, error, cancelled=cancelled
+        )
+        if explained is error:
+            raise
+        raise explained from error
     if total != entry.size:
         raise MalformedFormat("decoded pak entry size mismatch")
     if digest.digest() != local.digest and (

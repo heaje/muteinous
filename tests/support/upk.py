@@ -44,6 +44,7 @@ def build_upk(
     *,
     compression: str = "none",
     block_size: int = 1024,
+    two_chunks: bool = False,
     include_sound: bool = True,
     inline_name: str = "Wave",
     duplicate: bool = False,
@@ -86,13 +87,15 @@ def build_upk(
     if compression not in {"none", "zlib", "LZO"}:
         raise ValueError("unsupported synthetic compression")
     compressed = compression != "none"
+    if two_chunks and not compressed:
+        raise ValueError("two synthetic chunks require compression")
     summary_size = 108 - (12 if version < 623 else 0)
     name_offset = summary_size
     export_offset = name_offset + len(names)
     depends_offset = export_offset + export_count * 68
     filler = bytes(64 * 1024) if compressed else b""
     data_offset = depends_offset + len(filler)
-    header_size = depends_offset if compressed else summary_size
+    header_size = depends_offset
 
     def export_record(
         class_index: int,
@@ -170,48 +173,65 @@ def build_upk(
         export_count,
         export_offset,
         0,
-        export_offset + len(exports),
+        export_offset,
     )
     header += struct.pack("<i", depends_offset)
     header += bytes(12 if version >= 623 else 0)
     header += bytes(4 if version >= 584 else 0) + bytes(16) + struct.pack("<i", 0)
     method = {"none": 0, "zlib": 1, "LZO": 2}[compression]
-    header += bytes(8) + struct.pack("<Ii", method, int(compressed))
+    header += bytes(8) + struct.pack(
+        "<Ii", method, 2 if two_chunks else int(compressed)
+    )
     logical = names + exports + filler + b"".join(serials)
     body = b""
     if compressed:
-        encoded_blocks = [
-            zlib.compress(block) if compression == "zlib" else _lzo_literal(block)
-            for block in (
-                logical[offset : offset + block_size]
-                for offset in range(0, len(logical), block_size)
+        pieces = [logical]
+        if two_chunks:
+            split = len(logical) // 2
+            pieces = [logical[:split], logical[split:]]
+        chunk_bodies: list[bytes] = []
+        descriptors: list[tuple[int, int, int, int]] = []
+        physical_chunk = summary_size + 16 * len(pieces)
+        logical_chunk = name_offset
+        for piece in pieces:
+            encoded_blocks = [
+                zlib.compress(block) if compression == "zlib" else _lzo_literal(block)
+                for block in (
+                    piece[offset : offset + block_size]
+                    for offset in range(0, len(piece), block_size)
+                )
+            ]
+            block_entries = b"".join(
+                struct.pack(
+                    "<II",
+                    len(encoded),
+                    min(block_size, len(piece) - index * block_size),
+                )
+                for index, encoded in enumerate(encoded_blocks)
             )
-        ]
-        block_entries = b"".join(
-            struct.pack(
-                "<II",
-                len(encoded),
-                min(block_size, len(logical) - index * block_size),
+            encoded = b"".join(encoded_blocks)
+            chunk_body = (
+                struct.pack(
+                    "<IIII",
+                    0x9E2A83C1,
+                    block_size,
+                    len(encoded),
+                    len(piece),
+                )
+                + block_entries
+                + encoded
             )
-            for index, encoded in enumerate(encoded_blocks)
-        )
-        encoded = b"".join(encoded_blocks)
-        physical_chunk = summary_size + 16
-        body = (
-            struct.pack(
-                "<IIII",
-                0x9E2A83C1,
-                block_size,
-                len(encoded),
-                len(logical),
+            descriptors.append(
+                (logical_chunk, len(piece), physical_chunk, len(chunk_body))
             )
-            + block_entries
-            + encoded
-        )
-        header += struct.pack(
-            "<IIII", name_offset, len(logical), physical_chunk, len(body)
-        )
-    if len(header) != summary_size + (16 if compressed else 0):
+            chunk_bodies.append(chunk_body)
+            logical_chunk += len(piece)
+            physical_chunk += len(chunk_body)
+        body = b"".join(chunk_bodies)
+        header += b"".join(struct.pack("<IIII", *item) for item in descriptors)
+    if len(header) != summary_size + (
+        16 * (2 if two_chunks else 1) if compressed else 0
+    ):
         raise AssertionError(f"fixture header is {len(header)} bytes")
     return bytes(header) + (body if compressed else logical)
 

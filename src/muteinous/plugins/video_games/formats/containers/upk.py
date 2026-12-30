@@ -24,6 +24,10 @@ MAX_CHUNKS = 65536
 _ALLOWED_FLAGS = 0x3F
 
 
+class _CutOff(MalformedFormat):
+    """The file itself proves that declared package data is missing."""
+
+
 @dataclass(frozen=True, slots=True)
 class Chunk:
     logical: int
@@ -190,7 +194,7 @@ def _read_package_body(
         raise UnsupportedFormat("Fully compressed Unreal packages are not supported")
     if version < 491 or version > 900:
         raise UnsupportedFormat("Unsupported Unreal package version")
-    _i32(stream)  # TotalHeaderSize is logical, not a physical chunk boundary.
+    total_header_size = _i32(stream)
     folder_length = _i32(stream)
     if abs(folder_length) > 1024 or folder_length == -(1 << 31):
         raise MalformedFormat("Invalid Unreal package folder name")
@@ -231,7 +235,7 @@ def _read_package_body(
     ]
     data_start = stream.tell()
     method = {1: "Zlib", 2: "LZO"}.get(method_id, "")
-    chunks = []
+    chunks: list[Chunk] = []
     logical_end: int | None = None
     stored_end = data_start
     total_block_entries = 0
@@ -239,11 +243,33 @@ def _read_package_body(
         check()
         if output_size <= 0 or (logical_end is not None and logical != logical_end):
             raise MalformedFormat("Unreal package chunks are not contiguous")
-        if (
-            stored < stored_end
-            or stored > file_size
-            or stored_size > file_size - stored
-        ):
+        if stored < stored_end:
+            raise MalformedFormat("Unreal package compressed range is invalid")
+        if stored > file_size or stored_size > file_size - stored:
+            if stored <= file_size and file_size - stored >= 16:
+                stream.seek(stored)
+                chunk_header = stream.read(16)
+                tag, declared_block, compressed_total, uncompressed_total = (
+                    struct.unpack("<IIII", chunk_header)
+                )
+                count = (
+                    (output_size + declared_block - 1) // declared_block
+                    if declared_block
+                    else 0
+                )
+                if (
+                    tag == TAG
+                    and 1 <= declared_block <= MAX_BLOCK
+                    and uncompressed_total == output_size
+                    and 16 + 8 * count + compressed_total <= stored_size
+                ):
+                    raise _CutOff(
+                        "Unreal package is cut off: shorter than its chunk table says"
+                    )
+            elif chunks and stored == stored_end:
+                raise _CutOff(
+                    "Unreal package is cut off: shorter than its chunk table says"
+                )
             raise MalformedFormat("Unreal package compressed range is invalid")
         stream.seek(stored)
         tag, block_size, compressed_total, uncompressed_total = struct.unpack(
@@ -289,74 +315,125 @@ def _read_package_body(
         or import_count > MAX_TABLE
     ):
         raise UnsupportedFormat("Unreal package table exceeds supported limit")
-    if (
-        name_offset < 0
-        or name_offset > logical_size
-        or export_offset < 0
-        or export_offset > logical_size
-        or import_offset < 0
-        or import_offset > logical_size
-    ):
-        raise MalformedFormat("Unreal package table offset exceeds logical size")
-    names_cursor = _Cursor(temporary, stream, name_offset)
-    names = []
-    total_name_chars = 0
-    for _ in range(name_count):
-        check()
-        name = names_cursor.string()
-        total_name_chars += len(name)
-        if total_name_chars > MAX_NAME_CHARS:
-            raise UnsupportedFormat("Unreal package name table exceeds supported limit")
-        names.append(name)
-        names_cursor.take(8)
-    imports_cursor = _Cursor(temporary, stream, import_offset)
-    imports = []
-    for _ in range(import_count):
-        check()
-        class_package, package_number, class_name, class_number, outer, name, number = (
-            struct.unpack("<7i", imports_cursor.take(28))
-        )
-        del package_number, class_number
-        imports.append(Import(class_package, class_name, outer, name, number))
-    exports_cursor = _Cursor(temporary, stream, export_offset)
-    exports = []
-    for _ in range(export_count):
-        check()
-        start = exports_cursor.pos
-        class_index, _super, outer, name, number = struct.unpack(
-            "<5i", exports_cursor.take(20)
-        )
-        exports_cursor.take(4)  # archetype
-        exports_cursor.take(8)  # object flags
-        serial_size, serial_offset = struct.unpack("<ii", exports_cursor.take(8))
-        if version < 543:
-            components = exports_cursor.i32()
-            if components < 0 or components > MAX_TABLE:
-                raise MalformedFormat("Invalid Unreal component count")
-            exports_cursor.take(components * 12)
-        exports_cursor.take(4)
-        generation_count = exports_cursor.i32()
-        if generation_count < 0 or generation_count > 1024:
-            raise MalformedFormat("Invalid Unreal export generation count")
-        exports_cursor.take(generation_count * 4 + 16)
-        if version >= 475:
-            exports_cursor.take(4)
+    try:
         if (
-            serial_size < 0
-            or serial_offset < 0
-            or serial_offset > logical_size
-            or serial_size > logical_size - serial_offset
+            name_offset < 0
+            or name_offset > logical_size
+            or export_offset < 0
+            or export_offset > logical_size
+            or import_offset < 0
+            or import_offset > logical_size
         ):
-            raise MalformedFormat("Unreal export data exceeds package")
-        exports.append(
-            Export(class_index, outer, name, number, serial_size, serial_offset)
+            raise MalformedFormat("Unreal package table offset exceeds logical size")
+        names_cursor = _Cursor(temporary, stream, name_offset)
+        names = []
+        total_name_chars = 0
+        for _ in range(name_count):
+            check()
+            name = names_cursor.string()
+            total_name_chars += len(name)
+            if total_name_chars > MAX_NAME_CHARS:
+                raise UnsupportedFormat(
+                    "Unreal package name table exceeds supported limit"
+                )
+            names.append(name)
+            names_cursor.take(8)
+        imports_cursor = _Cursor(temporary, stream, import_offset)
+        imports = []
+        for _ in range(import_count):
+            check()
+            (
+                class_package,
+                package_number,
+                class_name,
+                class_number,
+                outer,
+                name,
+                number,
+            ) = struct.unpack("<7i", imports_cursor.take(28))
+            del package_number, class_number
+            imports.append(Import(class_package, class_name, outer, name, number))
+        exports_cursor = _Cursor(temporary, stream, export_offset)
+        exports = []
+        for _ in range(export_count):
+            check()
+            start = exports_cursor.pos
+            class_index, _super, outer, name, number = struct.unpack(
+                "<5i", exports_cursor.take(20)
+            )
+            exports_cursor.take(4)  # archetype
+            exports_cursor.take(8)  # object flags
+            serial_size, serial_offset = struct.unpack("<ii", exports_cursor.take(8))
+            if version < 543:
+                components = exports_cursor.i32()
+                if components < 0 or components > MAX_TABLE:
+                    raise MalformedFormat("Invalid Unreal component count")
+                exports_cursor.take(components * 12)
+            exports_cursor.take(4)
+            generation_count = exports_cursor.i32()
+            if generation_count < 0 or generation_count > 1024:
+                raise MalformedFormat("Invalid Unreal export generation count")
+            exports_cursor.take(generation_count * 4 + 16)
+            if version >= 475:
+                exports_cursor.take(4)
+            if serial_size < 0 or serial_offset < 0:
+                raise MalformedFormat("Unreal export data exceeds package")
+            exports.append(
+                Export(class_index, outer, name, number, serial_size, serial_offset)
+            )
+            if (
+                version >= 415
+                and exports_cursor.pos > depends_offset
+                and depends_offset
+            ):
+                raise MalformedFormat("Unreal export table exceeds depends offset")
+            if exports_cursor.pos <= start:
+                raise MalformedFormat("Invalid Unreal export table")
+        if version >= 415 and exports_cursor.pos != depends_offset:
+            raise MalformedFormat("Unreal export table does not end at depends offset")
+    except _CutOff:
+        raise
+    except MalformedFormat as error:
+        if (
+            compression_flags == 0
+            and not chunks
+            and total_header_size > file_size
+            and data_start <= name_offset < import_offset
+            and import_offset + 28 * import_count == export_offset
+            and export_offset <= depends_offset <= total_header_size
+            and name_count > 0
+        ):
+            try:
+                first_name = _Cursor(temporary, stream, name_offset).string()
+            except MalformedFormat:
+                pass
+            else:
+                if first_name:
+                    raise _CutOff(
+                        "Unreal package is cut off: shorter than its header says"
+                    ) from error
+        raise
+    beyond = any(
+        export.serial_size > 0
+        and (
+            export.serial_offset > logical_size
+            or export.serial_size > logical_size - export.serial_offset
         )
-        if version >= 415 and exports_cursor.pos > depends_offset and depends_offset:
-            raise MalformedFormat("Unreal export table exceeds depends offset")
-        if exports_cursor.pos <= start:
-            raise MalformedFormat("Invalid Unreal export table")
-    if version >= 415 and exports_cursor.pos != depends_offset:
-        raise MalformedFormat("Unreal export table does not end at depends offset")
+        for export in exports
+    )
+    if beyond:
+        if (
+            not chunks
+            and depends_offset != 0
+            and all(
+                export.serial_size <= 0 or export.serial_offset >= depends_offset
+                for export in exports
+            )
+        ):
+            raise _CutOff(
+                "Unreal package is cut off: shorter than its export table says"
+            )
+        raise MalformedFormat("Unreal export data exceeds package")
     return Package(
         file_size,
         method,
@@ -372,6 +449,8 @@ def _read_package_body(
 
 def classify_failure(error: Exception, licensee: int) -> Exception:
     """Classify malformed package data as unsupported for customized engines."""
+    if isinstance(error, _CutOff):
+        return error
     if licensee and isinstance(error, MalformedFormat):
         return UnsupportedFormat(
             f"Unreal package from a modified engine could not be read: {error}"

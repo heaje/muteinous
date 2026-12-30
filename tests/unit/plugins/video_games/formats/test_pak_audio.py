@@ -101,6 +101,33 @@ def test_unsupported_encrypted_entry_does_not_hide_plain_audio() -> None:
     assert [sound.key for sound in listing.sounds] == ["folder/voice.aud"]
 
 
+@pytest.mark.parametrize(
+    ("path", "problem_key"),
+    (("voice.aud", "voice.aud"), ("opaque.bin", "")),
+)
+def test_intact_foreign_zlib_is_reported_unsupported(
+    path: str, problem_key: str
+) -> None:
+    packed = build_pak(
+        (
+            PakFixtureEntry(
+                path,
+                b"synthetic unrelated bytes",
+                "Zlib",
+                compressor=lambda _part: b"foreign synthetic block",
+            ),
+        )
+    )
+    fmt = pak_format((_format(),))
+    assert fmt.sounds is not None
+
+    listing = fmt.sounds(io.BytesIO(packed), len(packed))
+
+    problem = next(item for item in listing.problems if item.key == problem_key)
+    assert isinstance(problem.error, UnsupportedFormat)
+    assert "intact pak entry data is not Zlib" in str(problem.error)
+
+
 def test_key_verification_prioritizes_recognizable_entry_over_many_opaque_entries() -> (
     None
 ):

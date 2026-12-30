@@ -48,6 +48,7 @@ from muteinous.plugins.video_games.formats.containers.pak import (
     PakDirectory,
     PakEntry,
     _method,
+    explain_block_error,
     matches_tail,
     read_directory,
     read_footer,
@@ -188,13 +189,20 @@ def pak_format(
     inner_suffixes = frozenset(ext for fmt in formats for ext in fmt.suffixes)
     sead = next((fmt for fmt in formats if fmt.id == "sead"), None)
 
+    def own_problem(name: str) -> bool:
+        return suffix(name) in inner_suffixes or suffix(name) in {
+            ".zip",
+            ".vpk",
+            ".pak",
+        }
+
     def report(
         name: str,
         error: Exception,
         problems: list[SoundProblem],
         summary: list[Exception],
     ) -> None:
-        if suffix(name) in inner_suffixes or suffix(name) in {".zip", ".vpk", ".pak"}:
+        if own_problem(name):
             problems.append(SoundProblem(name, error))
         else:
             summary.append(error)
@@ -324,7 +332,17 @@ def pak_format(
                     cancelled=cancelled,
                 )
             except (MalformedFormat, UnsupportedFormat) as error:
-                report(entry.path, error, problems, summary)
+                # Intactness verification reads every stored block, so avoid it
+                # for unclaimed errors once the summary is already unsupported.
+                if own_problem(entry.path) or not any(
+                    isinstance(item, UnsupportedFormat) for item in summary
+                ):
+                    explained: Exception = explain_block_error(
+                        stream, directory, entry, error, cancelled=cancelled
+                    )
+                else:
+                    explained = error
+                report(entry.path, explained, problems, summary)
                 continue
             if suffix(entry.path) == ".pak" or nested_archive(entry.path, head):
                 report(

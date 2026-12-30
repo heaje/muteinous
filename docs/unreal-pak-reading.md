@@ -52,6 +52,17 @@ both its start and its footer, is noted as skipped. See the [#352
 amendment](architecture/decisions-amendments-december.md#amendment-2026-12-29-quiet-skipped-notes-for-two-expected-unreal-cases-352).
 Entry SHA-1 is checked when an entry is copied or opened, not when it is only
 listed.
+
+For an unencrypted entry flagged Zlib, Gzip, or Zstd, intact stored bytes that
+lack that format's required header are reported as unsupported rather than
+malformed. The reader first confirms that every stored block lacks the header
+and that the entry's stored-byte SHA-1 matches its local header. A stored-hash
+mismatch, truncation, or a block with the expected header that fails decoding
+remains malformed. Encrypted entries keep the existing classification because
+incorrect keys can produce bytes without the expected header. LZ4 has no
+required header for this check; Oodle and custom methods are unchanged. IoStore
+is unchanged because its stored hash covers decoded data, so intactness cannot
+be established for an undecodable block in the same way.
 Index and entry SHA-1 values are integrity checks, not authenticity guarantees.
 An entry hash covers its stored (compressed) bytes, so intact stored data with
 incorrect decoder output is not detected by that hash. IoStore's hash covers
