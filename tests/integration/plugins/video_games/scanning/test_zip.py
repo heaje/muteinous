@@ -56,6 +56,7 @@ from tests.support.audio_banks import (
     sead_bank,
 )
 from tests.support.scanning import (
+    JOB_HANG_SECONDS,
     make_queue,
     originals,
     write_wav,
@@ -104,7 +105,7 @@ def test_zip_scan_lists_entries_and_reuses_ids(tmp_path: Path) -> None:
             check_original=originals,
             formats=audio_formats(),
         )
-        assert queue.drain(5)
+        assert queue.drain(JOB_HANG_SECONDS)
         first = queue.snapshot(first_job).result
         assert isinstance(first, ScanResult)
         repeated_job = submit_scan(
@@ -115,7 +116,7 @@ def test_zip_scan_lists_entries_and_reuses_ids(tmp_path: Path) -> None:
             formats=audio_formats(),
             previous=first,
         )
-        assert queue.drain(5)
+        assert queue.drain(JOB_HANG_SECONDS)
         repeated = queue.snapshot(repeated_job).result
     assert isinstance(repeated, ScanResult)
     assert {item.id for item in first.segments} == {
@@ -154,7 +155,7 @@ def test_zip_entry_space_shortfall_preserves_other_sound(
             check_original=originals,
             formats=audio_formats(stand_in_provider()),
         )
-        assert queue.drain(5)
+        assert queue.drain(JOB_HANG_SECONDS)
         result = queue.snapshot(job).result
     assert isinstance(result, ScanResult)
     assert "zip:voices.zip::normal.wav" in {segment.id for segment in result.segments}
@@ -193,7 +194,7 @@ def test_speech_reports_container_listing_shortfall_and_estimate_warning(
             check_original=originals,
             formats=formats,
         )
-        assert queue.drain(5)
+        assert queue.drain(JOB_HANG_SECONDS)
         scan = queue.snapshot(scan_job).result
         assert isinstance(scan, ScanResult)
         usage.free = 1
@@ -208,7 +209,7 @@ def test_speech_reports_container_listing_shortfall_and_estimate_warning(
             pipeline_factory=lambda _plan: pipeline,
             formats=formats,
         )
-        assert queue.drain(10)
+        assert queue.drain(JOB_HANG_SECONDS)
         snapshot = queue.snapshot(speech_job)
         speech = snapshot.result
     assert isinstance(speech, SpeechScanResult)
@@ -244,7 +245,7 @@ def test_speech_reports_minimum_and_worker_estimate_with_space_available(
             check_original=originals,
             formats=formats,
         )
-        assert queue.drain(5)
+        assert queue.drain(JOB_HANG_SECONDS)
         scan = queue.snapshot(scan_job).result
         assert isinstance(scan, ScanResult)
         speech_job = submit_speech_analysis(
@@ -258,7 +259,7 @@ def test_speech_reports_minimum_and_worker_estimate_with_space_available(
             pipeline_factory=lambda _plan: pipeline,
             formats=formats,
         )
-        assert queue.drain(10)
+        assert queue.drain(JOB_HANG_SECONDS)
         snapshot = queue.snapshot(speech_job)
         speech = snapshot.result
     assert isinstance(speech, SpeechScanResult)
@@ -293,7 +294,7 @@ def test_speech_warns_about_estimate_but_completes_when_short(
             check_original=originals,
             formats=formats,
         )
-        assert queue.drain(5)
+        assert queue.drain(JOB_HANG_SECONDS)
         scan = queue.snapshot(scan_job).result
         assert isinstance(scan, ScanResult)
         pcm = scan.audio["zip:voices.zip::nested.bnk::17"].pcm
@@ -310,7 +311,7 @@ def test_speech_warns_about_estimate_but_completes_when_short(
             pipeline_factory=lambda _plan: pipeline,
             formats=formats,
         )
-        assert queue.drain(10)
+        assert queue.drain(JOB_HANG_SECONDS)
         snapshot = queue.snapshot(speech_job)
     assert snapshot.state is JobState.COMPLETED
     assert snapshot.progress.stage is not None
@@ -345,7 +346,7 @@ def test_speech_loose_wav_copy_is_in_minimum_and_floor(
             check_original=originals,
             formats=audio_formats(stand_in_provider()),
         )
-        assert queue.drain(5)
+        assert queue.drain(JOB_HANG_SECONDS)
         scan = queue.snapshot(scan_job).result
         assert isinstance(scan, ScanResult)
         speech_job = submit_speech_analysis(
@@ -358,7 +359,7 @@ def test_speech_loose_wav_copy_is_in_minimum_and_floor(
             performance=PerformanceSettings(RecommendedSettings(2, 2, 1)),
             pipeline_factory=lambda _plan: pipeline,
         )
-        assert queue.drain(10)
+        assert queue.drain(JOB_HANG_SECONDS)
         snapshot = queue.snapshot(speech_job)
     assert snapshot.progress.stage is not None
     assert "at least 4.0 MiB" in snapshot.progress.stage
@@ -386,7 +387,7 @@ def test_speech_without_temporary_space_need_shows_no_space_text(
             check_original=originals,
             formats=audio_formats(stand_in_provider()),
         )
-        assert queue.drain(5)
+        assert queue.drain(JOB_HANG_SECONDS)
         scan = queue.snapshot(scan_job).result
         assert isinstance(scan, ScanResult)
         speech_job = submit_speech_analysis(
@@ -399,7 +400,7 @@ def test_speech_without_temporary_space_need_shows_no_space_text(
             performance=PerformanceSettings(RecommendedSettings(2, 2, 1)),
             pipeline_factory=lambda _plan: pipeline,
         )
-        assert queue.drain(10)
+        assert queue.drain(JOB_HANG_SECONDS)
         snapshot = queue.snapshot(speech_job)
     assert snapshot.progress.stage is not None
     assert "Temporary disk space" not in snapshot.progress.stage
@@ -422,7 +423,7 @@ def test_overlong_loose_wav_has_no_space_text_and_is_not_assessed(
             check_original=originals,
             formats=audio_formats(stand_in_provider()),
         )
-        assert queue.drain(5)
+        assert queue.drain(JOB_HANG_SECONDS)
         scan = queue.snapshot(scan_job).result
         assert isinstance(scan, ScanResult)
         speech_job = submit_speech_analysis(
@@ -436,7 +437,7 @@ def test_overlong_loose_wav_has_no_space_text_and_is_not_assessed(
             pipeline_factory=lambda _plan: pipeline,
             limits=AudioLimits(max_speech_clip_seconds=1),
         )
-        assert queue.drain(10)
+        assert queue.drain(JOB_HANG_SECONDS)
         snapshot = queue.snapshot(speech_job)
         speech = snapshot.result
     assert isinstance(speech, SpeechScanResult)
@@ -466,7 +467,7 @@ def test_scan_disk_full_during_archive_copy_fails_without_result(
             check_original=originals,
             formats=audio_formats(stand_in_provider()),
         )
-        assert queue.drain(5)
+        assert queue.drain(JOB_HANG_SECONDS)
         snapshot = queue.snapshot(job)
     assert snapshot.state is JobState.FAILED
     assert snapshot.result is None
@@ -492,7 +493,7 @@ def test_speech_disk_full_during_archive_copy_fails_without_result(
             check_original=originals,
             formats=formats,
         )
-        assert queue.drain(5)
+        assert queue.drain(JOB_HANG_SECONDS)
         scan = queue.snapshot(scan_job).result
         assert isinstance(scan, ScanResult)
 
@@ -511,7 +512,7 @@ def test_speech_disk_full_during_archive_copy_fails_without_result(
             pipeline_factory=lambda _plan: pipeline,
             formats=formats,
         )
-        assert queue.drain(10)
+        assert queue.drain(JOB_HANG_SECONDS)
         snapshot = queue.snapshot(speech_job)
     assert snapshot.state is JobState.FAILED
     assert snapshot.result is None
@@ -540,7 +541,7 @@ def test_scan_minimum_is_visible_before_zip_reader_opens(tmp_path: Path) -> None
             formats=audio_formats(stand_in_provider()),
             on_read=on_read,
         )
-        assert queue.drain(5)
+        assert queue.drain(JOB_HANG_SECONDS)
         snapshot = queue.snapshot(job_id)
     assert snapshot.state is JobState.COMPLETED
     assert observed
@@ -569,7 +570,7 @@ def test_scan_without_known_minimum_keeps_plain_progress_stage(tmp_path: Path) -
             formats=audio_formats(stand_in_provider()),
             on_read=on_read,
         )
-        assert queue.drain(5)
+        assert queue.drain(JOB_HANG_SECONDS)
         snapshot = queue.snapshot(job_id)
     assert snapshot.state is JobState.COMPLETED
     assert observed == ["Scanning candidates"]
@@ -612,7 +613,7 @@ def test_scan_minimum_progress_uses_stage_count_only(tmp_path: Path) -> None:
         assert second_candidate.wait(5)
         progress = queue.snapshot(job).progress
         continue_pass.set()
-        assert queue.drain(10)
+        assert queue.drain(JOB_HANG_SECONDS)
     assert progress.stage == "Checking temporary disk space"
     assert progress.stage_count is not None
     assert progress.stage_count.completed == 1
@@ -638,7 +639,7 @@ def test_scan_above_free_minimum_is_advisory(
             check_original=originals,
             formats=audio_formats(stand_in_provider()),
         )
-        assert queue.drain(10)
+        assert queue.drain(JOB_HANG_SECONDS)
         snapshot = queue.snapshot(job)
     assert snapshot.state is JobState.COMPLETED
     assert isinstance(snapshot.result, ScanResult)
@@ -682,7 +683,7 @@ def test_zip_bank_entries_are_scanned_and_analyzed(tmp_path: Path, method: int) 
             check_original=originals,
             formats=formats,
         )
-        assert queue.drain(5)
+        assert queue.drain(JOB_HANG_SECONDS)
         snapshot = queue.snapshot(job)
         scan = snapshot.result
         assert isinstance(scan, ScanResult)
@@ -710,7 +711,7 @@ def test_zip_bank_entries_are_scanned_and_analyzed(tmp_path: Path, method: int) 
             pipeline_factory=lambda _plan: pipeline,
             formats=formats,
         )
-        assert queue.drain(10)
+        assert queue.drain(JOB_HANG_SECONDS)
         speech = queue.snapshot(speech_job).result
     assert isinstance(speech, SpeechScanResult)
     assert set(speech.assessments) == expected
@@ -742,7 +743,7 @@ def test_zip_corrupt_bank_entry_fails_alone_beside_good_sounds(tmp_path: Path) -
             check_original=originals,
             formats=audio_formats(stand_in_provider()),
         )
-        assert queue.drain(10)
+        assert queue.drain(JOB_HANG_SECONDS)
         scan = queue.snapshot(job).result
     assert isinstance(scan, ScanResult)
     assert {segment.id for segment in scan.segments} == {
@@ -784,7 +785,7 @@ def test_zip_missing_bank_decoder_fails_only_bank(
             check_original=originals,
             formats=audio_formats(unavailable),  # type: ignore[arg-type]
         )
-        assert queue.drain(10)
+        assert queue.drain(JOB_HANG_SECONDS)
         scan = queue.snapshot(job).result
     assert isinstance(scan, ScanResult)
     bank_failures = {
@@ -829,7 +830,7 @@ def test_zip_decoder_unavailable_during_speech_fails_only_bank_sounds(
             check_original=originals,
             formats=formats,
         )
-        assert queue.drain(10)
+        assert queue.drain(JOB_HANG_SECONDS)
         scan = queue.snapshot(scan_job).result
         assert isinstance(scan, ScanResult)
         provider[0] = None
@@ -844,7 +845,7 @@ def test_zip_decoder_unavailable_during_speech_fails_only_bank_sounds(
             pipeline_factory=lambda _plan: pipeline,
             formats=formats,
         )
-        assert queue.drain(10)
+        assert queue.drain(JOB_HANG_SECONDS)
         speech = queue.snapshot(speech_job).result
     assert isinstance(speech, SpeechScanResult)
     assert speech.assessments["zip:voices.zip::voice.bnk::17"].kind == (
@@ -873,7 +874,7 @@ def test_zip_rescan_retains_failure_inside_bank(tmp_path: Path) -> None:
             check_original=originals,
             formats=formats,
         )
-        assert queue.drain(10)
+        assert queue.drain(JOB_HANG_SECONDS)
         first = queue.snapshot(first_job).result
         assert isinstance(first, ScanResult)
         second_job = submit_scan(
@@ -884,7 +885,7 @@ def test_zip_rescan_retains_failure_inside_bank(tmp_path: Path) -> None:
             formats=formats,
             previous=first,
         )
-        assert queue.drain(10)
+        assert queue.drain(JOB_HANG_SECONDS)
         second = queue.snapshot(second_job).result
     assert isinstance(second, ScanResult)
     failure_key = SourceAssetId("partial.zip::bad.bnk::17")
@@ -915,7 +916,7 @@ def test_zip_refuses_entry_identity_conflict_with_embedded_bank(
             check_original=originals,
             formats=audio_formats(stand_in_provider()),
         )
-        assert queue.drain(10)
+        assert queue.drain(JOB_HANG_SECONDS)
         scan = queue.snapshot(job).result
     assert isinstance(scan, ScanResult)
     assert {segment.id for segment in scan.segments} == {
@@ -946,7 +947,7 @@ def test_zip_fmod_and_chained_fsb_stage_each_inner_bank_slice(tmp_path: Path) ->
             check_original=originals,
             formats=audio_formats(stand_in_provider()),
         )
-        assert queue.drain(10)
+        assert queue.drain(JOB_HANG_SECONDS)
         scan = queue.snapshot(job).result
     assert isinstance(scan, ScanResult)
     assert {
@@ -991,7 +992,7 @@ def test_zip_separate_staged_banks_keep_distinct_speech_cache_entries(
             check_original=originals,
             formats=formats,
         )
-        assert queue.drain(10)
+        assert queue.drain(JOB_HANG_SECONDS)
         scan = queue.snapshot(job).result
         assert isinstance(scan, ScanResult)
         assert {
@@ -1013,7 +1014,7 @@ def test_zip_separate_staged_banks_keep_distinct_speech_cache_entries(
             pipeline_factory=lambda _plan: pipeline,
             formats=formats,
         )
-        assert queue.drain(10)
+        assert queue.drain(JOB_HANG_SECONDS)
         speech = queue.snapshot(speech_job).result
     assert isinstance(speech, SpeechScanResult)
     assert set(speech.assessments) == {segment.id for segment in scan.segments}
@@ -1075,7 +1076,7 @@ def test_zip_releases_each_embedded_stage_after_its_sounds(
             check_original=originals,
             formats=formats,
         )
-        assert queue.drain(10)
+        assert queue.drain(JOB_HANG_SECONDS)
         scan = queue.snapshot(scan_job).result
         assert isinstance(scan, ScanResult)
         speech_job = submit_speech_analysis(
@@ -1091,7 +1092,7 @@ def test_zip_releases_each_embedded_stage_after_its_sounds(
             logical_cpu_count=4,
             max_in_flight_seconds=120,
         )
-        assert queue.drain(10)
+        assert queue.drain(JOB_HANG_SECONDS)
         speech = queue.snapshot(speech_job).result
     assert isinstance(speech, SpeechScanResult)
     assert paths
@@ -1183,7 +1184,7 @@ def test_zip_keeps_shared_embedded_stage_until_all_workers_finish(
             check_original=originals,
             formats=formats,
         )
-        assert queue.drain(10)
+        assert queue.drain(JOB_HANG_SECONDS)
         scan = queue.snapshot(scan_job).result
         assert isinstance(scan, ScanResult)
         speech_job = submit_speech_analysis(
@@ -1199,7 +1200,7 @@ def test_zip_keeps_shared_embedded_stage_until_all_workers_finish(
             logical_cpu_count=4,
             max_in_flight_seconds=120,
         )
-        assert queue.drain(10)
+        assert queue.drain(JOB_HANG_SECONDS)
         speech = queue.snapshot(speech_job).result
     assert first_open.is_set()
     assert observations == [True]
@@ -1235,7 +1236,7 @@ def test_embedded_copy_format_failure_is_scoped_to_that_sound(
             check_original=originals,
             formats=audio_formats(stand_in_provider()),
         )
-        assert queue.drain(10)
+        assert queue.drain(JOB_HANG_SECONDS)
         snapshot = queue.snapshot(job)
         scan = snapshot.result
     assert isinstance(scan, ScanResult), (snapshot.state, snapshot.detail)
@@ -1303,7 +1304,7 @@ def test_zip_embedded_copy_oserror_is_scoped_to_bank_entry(
             check_original=originals,
             formats=audio_formats(stand_in_provider()),
         )
-        assert queue.drain(10)
+        assert queue.drain(JOB_HANG_SECONDS)
         scan = queue.snapshot(job).result
     assert isinstance(scan, ScanResult)
     assert failed_attempts == 1
@@ -1351,7 +1352,7 @@ def test_zip_embedded_stage_oserror_is_scoped_to_bank(
             check_original=originals,
             formats=audio_formats(stand_in_provider()),
         )
-        assert queue.drain(10)
+        assert queue.drain(JOB_HANG_SECONDS)
         scan = queue.snapshot(job).result
     assert isinstance(scan, ScanResult)
     assert {segment.id for segment in scan.segments} == {
@@ -1395,7 +1396,7 @@ def test_zip_embedded_copy_unstable_source_marks_archive_unstable_in_scan(
             check_original=originals,
             formats=audio_formats(stand_in_provider()),
         )
-        assert queue.drain(10)
+        assert queue.drain(JOB_HANG_SECONDS)
         scan = queue.snapshot(job).result
     assert isinstance(scan, ScanResult)
     assert scan.failures[SourceAssetId("changing.zip")].kind == ScanFailureKind.UNSTABLE
@@ -1424,7 +1425,7 @@ def test_zip_changed_bank_entries_before_speech_are_stale(tmp_path: Path) -> Non
             check_original=originals,
             formats=formats,
         )
-        assert queue.drain(10)
+        assert queue.drain(JOB_HANG_SECONDS)
         scan = queue.snapshot(scan_job).result
         assert isinstance(scan, ScanResult)
         _archive(
@@ -1449,7 +1450,7 @@ def test_zip_changed_bank_entries_before_speech_are_stale(tmp_path: Path) -> Non
             pipeline_factory=lambda _plan: pipeline,
             formats=formats,
         )
-        assert queue.drain(10)
+        assert queue.drain(JOB_HANG_SECONDS)
         speech = queue.snapshot(speech_job).result
     assert isinstance(speech, SpeechScanResult)
     bank_ids = {segment.id for segment in scan.segments}
@@ -1499,7 +1500,7 @@ def test_zip_cancel_during_embedded_bank_copy_cancels_scan(
         assert entered_copy.wait(5)
         assert queue.cancel(job)
         allow_copy.set()
-        assert queue.drain(10)
+        assert queue.drain(JOB_HANG_SECONDS)
         snapshot = queue.snapshot(job)
     assert snapshot.state == JobState.CANCELLED
     assert copy_stopped.is_set()
@@ -1549,7 +1550,7 @@ def test_zip_cancel_during_speech_embedded_bank_copy_cleans_temporary_directorie
             check_original=originals,
             formats=formats,
         )
-        assert queue.drain(10)
+        assert queue.drain(JOB_HANG_SECONDS)
         scan = queue.snapshot(scan_job).result
         assert isinstance(scan, ScanResult)
 
@@ -1607,7 +1608,7 @@ def test_zip_cancel_during_speech_embedded_bank_copy_cleans_temporary_directorie
         job_id.append(speech_job)
         job_ready.set()
         assert entered_read_copy.wait(5)
-        assert queue.drain(10)
+        assert queue.drain(JOB_HANG_SECONDS)
         snapshot = queue.snapshot(speech_job)
 
     assert snapshot.state == JobState.CANCELLED
@@ -1680,7 +1681,7 @@ def test_zip_bank_temporary_directories_are_cleaned_for_all_outcomes(
             assert entered_copy.wait(5)
             assert queue.cancel(job)
             allow_copy.set()
-        assert queue.drain(10)
+        assert queue.drain(JOB_HANG_SECONDS)
         snapshot = queue.snapshot(job)
         if outcome == "success":
             assert isinstance(snapshot.result, ScanResult)
@@ -1697,7 +1698,7 @@ def test_zip_bank_temporary_directories_are_cleaned_for_all_outcomes(
                 pipeline_factory=lambda _plan: pipeline,
                 formats=formats,
             )
-            assert queue.drain(10)
+            assert queue.drain(JOB_HANG_SECONDS)
             assert isinstance(queue.snapshot(speech_job).result, SpeechScanResult)
     assert created
     assert all(path.parent == temp_root for path in created)
@@ -1743,7 +1744,7 @@ def test_one_zipfile_per_scan_and_speech_archive_run(
             check_original=originals,
             formats=formats,
         )
-        assert queue.drain(10)
+        assert queue.drain(JOB_HANG_SECONDS)
         scan = queue.snapshot(scan_job).result
         assert isinstance(scan, ScanResult)
         assert calls == 2
@@ -1759,7 +1760,7 @@ def test_one_zipfile_per_scan_and_speech_archive_run(
             pipeline_factory=lambda _plan: pipeline,
             formats=formats,
         )
-        assert queue.drain(10)
+        assert queue.drain(JOB_HANG_SECONDS)
         speech = queue.snapshot(speech_job).result
     assert isinstance(speech, SpeechScanResult)
     assert len(speech.analyses) == 3
@@ -1804,7 +1805,7 @@ def test_zip_mp3_and_compressed_wav_match_loose_readers_and_speech(
             check_original=originals,
             formats=formats,
         )
-        assert queue.drain(10)
+        assert queue.drain(JOB_HANG_SECONDS)
         scan = queue.snapshot(scan_job).result
         assert isinstance(scan, ScanResult)
         expected = {
@@ -1836,7 +1837,7 @@ def test_zip_mp3_and_compressed_wav_match_loose_readers_and_speech(
             pipeline_factory=lambda _plan: pipeline,
             formats=formats,
         )
-        assert queue.drain(10)
+        assert queue.drain(JOB_HANG_SECONDS)
         speech = queue.snapshot(speech_job).result
     assert isinstance(speech, SpeechScanResult)
     assert set(speech.analyses) == set(expected) | {"mp3:loose.mp3", "wav:loose.wav"}
@@ -1871,7 +1872,7 @@ def test_zip_speech_reads_sound_and_detects_changed_archive(tmp_path: Path) -> N
             check_original=originals,
             formats=formats,
         )
-        assert queue.drain(5)
+        assert queue.drain(JOB_HANG_SECONDS)
         scan = queue.snapshot(scan_job).result
         assert isinstance(scan, ScanResult)
         speech_job = submit_speech_analysis(
@@ -1885,7 +1886,7 @@ def test_zip_speech_reads_sound_and_detects_changed_archive(tmp_path: Path) -> N
             pipeline_factory=lambda _plan: pipeline,
             formats=formats,
         )
-        assert queue.drain(5)
+        assert queue.drain(JOB_HANG_SECONDS)
         speech = queue.snapshot(speech_job).result
     assert isinstance(speech, SpeechScanResult)
     assert "zip:voices.zip::part::voice.wav" in speech.analyses
@@ -1902,7 +1903,7 @@ def test_zip_speech_reads_sound_and_detects_changed_archive(tmp_path: Path) -> N
             pipeline_factory=lambda _plan: pipeline,
             formats=formats,
         )
-        assert queue.drain(5)
+        assert queue.drain(JOB_HANG_SECONDS)
         stale = queue.snapshot(stale_job).result
     assert isinstance(stale, SpeechScanResult)
     assert (
@@ -1952,7 +1953,7 @@ def test_zip_reports_unreadable_entries_but_keeps_other_sounds(tmp_path: Path) -
             check_original=originals,
             formats=audio_formats(),
         )
-        assert queue.drain(5)
+        assert queue.drain(JOB_HANG_SECONDS)
         scan = queue.snapshot(job).result
     assert isinstance(scan, ScanResult)
     assert {segment.id for segment in scan.segments} == {"zip:voices.zip::good.wav"}
@@ -1978,7 +1979,7 @@ def test_corrupt_zip_is_reported_as_archive_failure(tmp_path: Path) -> None:
             check_original=originals,
             formats=audio_formats(),
         )
-        assert queue.drain(5)
+        assert queue.drain(JOB_HANG_SECONDS)
         scan = queue.snapshot(job).result
     assert isinstance(scan, ScanResult)
     assert SourceAssetId("broken.zip") in scan.failures
@@ -2018,7 +2019,7 @@ def test_zip_changed_after_fingerprint_is_unstable(
             check_original=originals,
             formats=audio_formats(),
         )
-        assert queue.drain(5)
+        assert queue.drain(JOB_HANG_SECONDS)
         scan = queue.snapshot(job).result
     assert isinstance(scan, ScanResult)
     assert scan.failures[SourceAssetId("voices.zip")].kind == ScanFailureKind.UNSTABLE
@@ -2043,7 +2044,7 @@ def test_zip_change_after_speech_proof_is_stale(
             check_original=originals,
             formats=formats,
         )
-        assert queue.drain(5)
+        assert queue.drain(JOB_HANG_SECONDS)
         scan = queue.snapshot(job).result
     assert isinstance(scan, ScanResult)
     prove = cast(Callable[..., object], getattr(speech_module, "_prove_container"))
@@ -2070,7 +2071,7 @@ def test_zip_change_after_speech_proof_is_stale(
             pipeline_factory=lambda _plan: pipeline,
             formats=formats,
         )
-        assert queue.drain(5)
+        assert queue.drain(JOB_HANG_SECONDS)
         speech = queue.snapshot(job).result
     assert isinstance(speech, SpeechScanResult)
     assert speech.assessments["zip:voices.zip::voice.wav"].kind.value == "stale-source"
@@ -2109,7 +2110,7 @@ def test_zip_entry_past_eof_fails_only_that_entry(tmp_path: Path) -> None:
             check_original=originals,
             formats=audio_formats(),
         )
-        assert queue.drain(5)
+        assert queue.drain(JOB_HANG_SECONDS)
         scan = queue.snapshot(job).result
     assert isinstance(scan, ScanResult)
     assert {segment.id for segment in scan.segments} == {"zip:voices.zip::good.wav"}
@@ -2129,7 +2130,7 @@ def test_empty_zip_scans_without_failure(tmp_path: Path) -> None:
             check_original=originals,
             formats=audio_formats(),
         )
-        assert queue.drain(5)
+        assert queue.drain(JOB_HANG_SECONDS)
         scan = queue.snapshot(job).result
     assert isinstance(scan, ScanResult)
     assert not scan.failures

@@ -20,6 +20,10 @@ from muteinous.plugins.video_games.scanning.job import (
     validate_scan_plan,
 )
 
+# Bounds hung jobs; scans and speech start a decoder per read, so machine load
+# can increase their run time.
+JOB_HANG_SECONDS = 60
+
 
 def write_ast(path: Path, left: int = -123, *, codec: int = 1) -> bytes:
     body = (
