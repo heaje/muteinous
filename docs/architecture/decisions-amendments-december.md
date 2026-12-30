@@ -706,4 +706,4 @@ A recognized voice file where less than half is turned into clips is reported as
 
 A context judge decision is flagged for checking when the confidence in the chosen answer is below 0.5. With the Phi-4-mini censor threshold of 0.15, this flags censored words whose censor probability is from 0.15 to under 0.5. It changes flagging only, not what is censored.
 
-The limit belongs to the Phi-4-mini adapter, like its threshold, and is part of the judge identity that saved results record.
+**Implementation (chosen by the agent session, not by the maintainer):** the limit belongs to the Phi-4-mini adapter, like its threshold, and is part of the judge identity that saved results record.
