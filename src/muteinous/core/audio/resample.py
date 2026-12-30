@@ -18,7 +18,13 @@ KAISER_BETA = 8.6
 OUTPUT_SAMPLES_PER_STEP = 16_384
 MINIMUM_KERNEL_WEIGHT_TOTAL = 1e-12
 
-PREPARATION_IDENTITY = {"method": "numpy-kaiser-polyphase", "version": 2}
+# source_decode is bumped when a source audio decoder change alters decoded samples;
+# 2: Ogg Opus uses libopus (#394).
+PREPARATION_IDENTITY = {
+    "method": "numpy-kaiser-polyphase",
+    "version": 2,
+    "source_decode": 2,
+}
 
 
 def _decode(data: bytes, representation: str) -> NDArray[np.float64]:

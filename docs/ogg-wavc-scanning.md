@@ -6,7 +6,7 @@ This format slice follows the [Issue #228 amendment](architecture/decisions-amen
 
 Audio is identified by content first and suffix second. The WAVC reader validates the 28-byte wrapper and ACM header, including matching fields and lengths, and accepts mono or stereo. PyAV's `av` 19.1.0 decodes ACM in process to 16-bit PCM, whose output length must match the header. One zero byte followed by `0xFF` filler is appended for the decoder; most real files decode, while truncated data is refused. Raw ACM is described in the [Infinity Engine reading guide](infinity-engine-reading.md); the limitations below still apply.
 
-The Ogg reader checks every page, including CRC, sequence, single-stream structure, first/last-page flags and exact end-of-file. PyAV decodes Vorbis or Opus packets in process to mono or stereo 32-bit float PCM. Output length is the final granule, minus Opus pre-skip. An excess shorter than one packet is trimmed; short output is refused. Chained or multiplexed streams and other codecs are unsupported.
+The Ogg reader checks every page, including CRC, sequence, single-stream structure, first/last-page flags and exact end-of-file. PyAV decodes the packets in process, Vorbis with FFmpeg's decoder and Opus with libopus, to mono or stereo 32-bit float PCM. Output length is the final granule, minus Opus pre-skip. An excess shorter than one packet is trimmed; short output is refused. Chained or multiplexed streams and other codecs are unsupported.
 
 These readers do not use FFmpeg's file readers, which lose or mistrim the end of some files.
 
@@ -16,4 +16,15 @@ ACM has no checksum, so corrupted data can still decode to the expected length. 
 
 Ogg files whose final-page granule claims more samples than their packets decode to are refused; FFmpeg's experimental native Vorbis encoder can produce such files. The reader assumes the stream starts at sample position zero. If it instead requests start trimming, the reader applies that trim at the end (less than one packet), shifting timing by that amount.
 
-Synthetic fixtures verify the readers. WAVC output was compared with an earlier project decoder on installed files. Ogg output was compared sample for sample with FFmpeg's own Ogg reader when that reader produced the expected length; this is not an independent-decoder comparison.
+Synthetic fixtures verify the readers. WAVC output was compared with an earlier project decoder on installed files. When the reader was added (#228), Ogg output was compared sample for sample with FFmpeg's own Ogg reader when that reader produced the expected length; this is not an independent-decoder comparison, and for Opus both sides then used FFmpeg's decoder.
+
+## Opus decoder comparison (#394)
+
+Method: one Windows PC, PyAV 19.1.0; the reader was run once with FFmpeg's `opus` decoder and once with libopus float output. One-off local scripts are not in the repository.
+
+- Synthetic libopus-encoded streams had identical frame counts in every case. Pre-skip values 0 to 3840 and output gain of +6/-6 dB were handled alike. CELT-only mono matched to float rounding; CELT stereo differed slightly (at least 33 dB SNR between decoders). SILK and hybrid streams differed much more (12 to 20 dB SNR); for pure SILK, levels below the top of the coded band matched within 0.02 dB and the difference there was a small delay/phase shift (up to about 3 samples at 48 kHz).
+- DTX: in 60 SILK/hybrid cases with one second of silence, FFmpeg's decoder was more than 6 dB louder than libopus in the first 50 ms of resumed audio in 11 cases (up to 20 dB) and went above full scale in 7; libopus did not go above full scale in any. CELT with DTX matched.
+- Installed files: 480 sampled Ogg Opus files from three installations (loose files and archive entries, about 5.4 hours, 968,534 packets) were all CELT fullband 20 ms with no DTX packets; largest sample difference 0.0055; frame counts equal. So no measurable change is expected for these.
+- libopus decoded about 7 to 11 percent slower on the two long sample sets; negligible next to speech analysis.
+- Stored results: frame counts and sample positions are unchanged, so scan results stay valid. The speech-analysis preparation identity gained `source_decode` 2, so stored speech results no longer match and speech analysis reruns once in full, for every format. No app screen or command reuses stored speech results yet, so this costs little now (implementation choice).
+- Not verified: speech recognition or word timings with either decoder; real SILK or hybrid files; Linux/macOS comparison. The headerless Opus packet reader still uses FFmpeg's decoder and was not compared; its packets are at least 2 bytes, so 1-byte DTX packets cannot be part of its clips.

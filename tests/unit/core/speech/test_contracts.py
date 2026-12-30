@@ -57,6 +57,7 @@ def test_signature_deterministic_and_identity_sensitive() -> None:
     assert PREPARATION_IDENTITY == {
         "method": "numpy-kaiser-polyphase",
         "version": 2,
+        "source_decode": 2,
     }
     current_preparation_signature = analysis_signature(
         rec, align, gate, limits={"v": 1}, audio_preparation=PREPARATION_IDENTITY
