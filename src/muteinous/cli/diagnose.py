@@ -5,41 +5,54 @@ from __future__ import annotations
 import argparse
 import gc
 import getpass
+import os
 import sys
 import tempfile
 import time
 from collections import Counter
 from collections.abc import Sequence
-from dataclasses import replace
 from pathlib import Path
 from typing import TypeAlias
 
+from muteinous.cli.choices import (
+    add_choice_arguments,
+    apply_and_report,
+    choice_request,
+    load_and_reset,
+    save_requested,
+)
+from muteinous.cli.filtering_job import (
+    eligible_occurrences,
+    reused_decision_count,
+    run_filtering_job,
+)
 from muteinous.cli.filtering_report import (
     check_preview_folder,
     report_filtering,
     write_previews,
+)
+from muteinous.cli.saved_results import (
+    SavedResults,
+    record_edit_basis,
+    supports_saved_results,
 )
 from muteinous.core.archive_key import ArchiveKey
 from muteinous.core.audio.limits import AudioLimits
 from muteinous.core.filtering.effective import resolve
 from muteinous.core.filtering.judgment import (
     ClassifiedOccurrence,
-    JudgeSegment,
     JudgeSetupBlocker,
     ModelDecision,
     Unconditional,
     Unresolved,
-    classify_occurrences,
     speech_segment,
 )
 from muteinous.core.filtering.language import LanguageAssessment, assess_language
-from muteinous.core.filtering.language.isolation import EditGuard
-from muteinous.core.filtering.language.outcome import (
-    Eligibility,
-    SegmentLanguageOutcome,
-    TargetDisposition,
+from muteinous.core.filtering.matching import Matcher, speech_text
+from muteinous.core.filtering.overrides import (
+    ContextualOverride,
+    OverrideApplication,
 )
-from muteinous.core.filtering.matching import Matcher, Occurrence, speech_text
 from muteinous.core.filtering.word_catalog import load_word_catalog
 from muteinous.core.scan import ScanFailureKind, ScanResult
 from muteinous.core.speech.results import SpeechScanResult
@@ -63,6 +76,10 @@ from muteinous.infrastructure.persistence.censorship_settings import (
     UserConfiguration,
     load_configuration,
 )
+from muteinous.infrastructure.persistence.contextual_overrides import (
+    ContextualOverrideError,
+    load_overrides,
+)
 from muteinous.infrastructure.persistence.limit_settings import (
     LimitSettingsError,
     load_limits,
@@ -76,7 +93,10 @@ from muteinous.infrastructure.persistence.performance_settings import (
 from muteinous.infrastructure.platform.app_root import default_app_root
 from muteinous.infrastructure.platform.hardware import detect_hardware
 from muteinous.infrastructure.storage._filesystem import StorageError
-from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespace
+from muteinous.infrastructure.storage.scan_persistence import (
+    ProvisionalNamespace,
+    ScanPersistence,
+)
 from muteinous.infrastructure.tools import ToolUnavailable
 from muteinous.infrastructure.tools.vgmstream import managed_decoder
 from muteinous.infrastructure.tools.vgmstream_store import VgmstreamStore
@@ -163,26 +183,6 @@ def _settings(root: Path) -> Settings | None:
     return limits, configuration, performance, matcher
 
 
-def _eligible_occurrences(
-    segment: JudgeSegment, language_outcome: SegmentLanguageOutcome
-) -> tuple[tuple[Occurrence, ...], set[Occurrence]]:
-    eligible: list[Occurrence] = []
-    excluded: set[Occurrence] = set()
-    for occurrence in segment.occurrences:
-        if language_outcome.audio == Eligibility.SKIPPED or (
-            occurrence.start is not None
-            and occurrence.end is not None
-            and language_outcome.classify_audio_target(
-                occurrence.start, occurrence.end, EditGuard()
-            )
-            == TargetDisposition.LANGUAGE_EXCLUDED
-        ):
-            excluded.add(occurrence)
-        else:
-            eligible.append(occurrence)
-    return tuple(eligible), excluded
-
-
 def _format_answer(outcome: Unconditional | ModelDecision | Unresolved) -> str:
     if isinstance(outcome, Unconditional):
         return "censor without the judge"
@@ -197,9 +197,10 @@ def _print_assessment(
     scan: ScanResult,
     speech: SpeechScanResult,
     matcher: Matcher,
-    provider: ManagedJudgeProvider | None,
     language: LanguageAssessment,
-) -> tuple[bool, Counter[str], tuple[ClassifiedOccurrence, ...] | None]:
+    classified: tuple[ClassifiedOccurrence, ...] | None,
+    application: OverrideApplication | None = None,
+) -> Counter[str]:
     for segment_id, assessment in speech.assessments.items():
         if assessment.kind.value in {"failed", "stale-source"}:
             print(f"Assessment failure {segment_id}: {assessment.detail}")
@@ -208,9 +209,11 @@ def _print_assessment(
     )
     total = 0
     counts: Counter[str] = Counter()
-    usable = provider is not None
-    progress_printed = False
-    classified_items: list[ClassifiedOccurrence] = []
+    outcomes = {item.occurrence: item.outcome for item in (classified or ())}
+    applications = {
+        item.effective.occurrence: item
+        for item in (application.occurrences if application else ())
+    }
     for scan_segment in scan.segments:
         analysis = speech.analyses.get(scan_segment.id)
         if analysis is None:
@@ -219,26 +222,7 @@ def _print_assessment(
         verdict = language_outcome.verdict.value
         text = speech_text(analysis)
         segment = speech_segment(matcher, analysis)
-        eligible, excluded = _eligible_occurrences(segment, language_outcome)
-        outcomes = {}
-        if usable and provider is not None:
-            if not progress_printed and any(
-                occurrence.match.contextual for occurrence in eligible
-            ):
-                print("Progress: judging matched words", file=sys.stderr)
-                progress_printed = True
-            try:
-                result = classify_occurrences(
-                    provider, [replace(segment, occurrences=eligible)]
-                )
-            except JudgeSetupBlocker as error:
-                print(f"Context judge unavailable ({error.reason.value}): {error}")
-                usable = False
-            else:
-                classified_items.extend(result.occurrences)
-                outcomes = {
-                    item.occurrence: item.outcome for item in result.occurrences
-                }
+        eligible, excluded = eligible_occurrences(segment, language_outcome)
         for occurrence in segment.occurrences:
             match = occurrence.match
             timing = (
@@ -248,19 +232,43 @@ def _print_assessment(
             )
             words = text[match.target_start : match.target_end]
             categories = ", ".join(match.judge_categories) or "none"
-            outcome = outcomes.get(occurrence)
-            if usable and occurrence in excluded:
+            applied = applications.get(occurrence)
+            outcome = (
+                applied.effective.outcome
+                if applied is not None
+                else outcomes.get(occurrence)
+            )
+            choice_id = (
+                applied.saved.input_sha256[:12]
+                if applied is not None and applied.saved.input_sha256 is not None
+                else None
+            )
+            judge_outcome = applied.original.outcome if applied is not None else outcome
+            if occurrence in excluded:
                 decision = "not judged (excluded by language)"
                 counts["excluded by language"] += 1
-            elif usable and isinstance(outcome, ModelDecision):
-                decision = _format_answer(outcome)
+            elif classified is not None and isinstance(outcome, ModelDecision):
+                if not isinstance(judge_outcome, ModelDecision):
+                    judge_outcome = outcome
+                decision = _format_answer(judge_outcome)
+                if applied is not None and applied.override is not None:
+                    decision += (
+                        f"; user choice={'censor' if outcome.censor else 'keep'}"
+                    )
+                    if (
+                        applied.provenance is not None
+                        and applied.provenance.value != "current"
+                    ):
+                        decision += (
+                            "; judge answer from an earlier/unrecorded model or prompt"
+                        )
                 if outcome.low_confidence:
                     counts["low confidence"] += 1
-                counts["censor" if outcome.censor else "keep"] += 1
-            elif usable and isinstance(outcome, Unconditional):
+                counts["censor" if judge_outcome.censor else "keep"] += 1
+            elif classified is not None and isinstance(outcome, Unconditional):
                 decision = _format_answer(outcome)
                 counts["censored without the judge"] += 1
-            elif usable and isinstance(outcome, Unresolved):
+            elif classified is not None and isinstance(outcome, Unresolved):
                 decision = _format_answer(outcome)
                 counts["unresolved"] += 1
             else:
@@ -270,12 +278,13 @@ def _print_assessment(
                     else "no context decision needed"
                 )
             print(
-                f"Match {scan_segment.id} {timing}: {occurrence.entry_id}; {words!r}; {categories}; {decision}; language={verdict}"
+                f"Match {scan_segment.id} {timing}: {occurrence.entry_id}; {words!r}; {categories}; "
+                f"{decision}{f'; choice={choice_id}' if choice_id is not None and (isinstance(judge_outcome, ModelDecision) or (applied is not None and applied.override is not None)) else ''}; language={verdict}"
             )
             total += 1
     print(f"Total word matches: {total}")
     print("Only speech is matched; no native text reader exists.")
-    return usable, counts, tuple(classified_items) if usable else None
+    return counts
 
 
 def _run_jobs(
@@ -286,7 +295,18 @@ def _run_jobs(
     limits: AudioLimits,
     performance: PerformanceSettings,
     archive_key: ArchiveKey | None,
-) -> tuple[ScanResult, SpeechScanResult | None, int, tuple[AudioFormat, ...]] | int:
+) -> (
+    tuple[
+        ScanResult,
+        SpeechScanResult | None,
+        int,
+        tuple[AudioFormat, ...],
+        bool,
+        ScanPersistence | None,
+        str | None,
+    ]
+    | int
+):
     decoder_store = VgmstreamStore(tools_root)
     try:
         decoder_store.resolve()
@@ -306,7 +326,33 @@ def _run_jobs(
 
     queue = JobQueue(validate)
     try:
-        namespace = ProvisionalNamespace("video-games", "diagnostic")
+        saved: SavedResults | None = None
+        persistence: ScanPersistence | None = None
+        saved_configuration: str | None = None
+        durable = supports_saved_results(app_root)
+        storage_failed = False
+        if durable:
+            try:
+                saved = SavedResults(
+                    app_root,
+                    queue,
+                    source_id=os.path.normcase(str(folder)),
+                    root=folder,
+                    check_original=check_original,
+                    formats=formats,
+                )
+                persistence = saved.persistence
+                saved_configuration = saved.configuration
+            except (StorageError, OSError) as error:
+                storage_failed = True
+                print(
+                    f"Saved results unavailable; running without saved results: {error}"
+                )
+        namespace = (
+            saved.namespace
+            if saved is not None
+            else ProvisionalNamespace("video-games", "diagnostic")
+        )
 
         def run_scan(selected_formats: tuple[AudioFormat, ...]) -> JobSnapshot:
             return _wait(
@@ -396,7 +442,9 @@ def _run_jobs(
                         return 1
                     scan = scan_snapshot.result
                     break
-        print(f"Sounds: {len(scan.segments)}; complete: {scan.complete}")
+        print(
+            f"Sounds: {len(scan.segments)}; source read again; complete: {scan.complete}"
+        )
         for asset, failure in scan.failures.items():
             print(f"Asset failure {asset}: {failure.kind.value}: {failure.detail}")
         for enumeration_asset, failure in scan.enumeration_failures.items():
@@ -408,8 +456,10 @@ def _run_jobs(
         for segment in scan.segments:
             if segment.id in scan.resource_names:
                 print(f"Sound {segment.id}: name={scan.resource_names[segment.id]}")
-        code = 0
+        code = int(storage_failed)
         speech: SpeechScanResult | None = None
+        old_speech: SpeechScanResult | None = None
+        speech_saved = False
         if not scan.segments:
             print("No sounds found; speech analysis skipped.")
         else:
@@ -427,6 +477,25 @@ def _run_jobs(
                 for note in workers.notes:
                     print(f"Worker note: {note}")
                 try:
+                    expected_speech = (
+                        persistence.speech_selection()
+                        if persistence is not None
+                        else None
+                    )
+                    previous_speech = None
+                    if persistence is not None:
+                        assert saved_configuration is not None
+                        try:
+                            previous_speech = persistence.load_speech(
+                                plan.signature, saved_configuration
+                            )
+                        except (StorageError, OSError) as error:
+                            print(
+                                f"Saved speech results unreadable; recomputing: {error}"
+                            )
+                    old_speech = (
+                        previous_speech[1] if previous_speech is not None else None
+                    )
                     job_id = submit_speech_analysis(
                         queue,
                         namespace=namespace,
@@ -443,6 +512,7 @@ def _run_jobs(
                             model_store,
                             threads=pinned.threads or workers.threads_per_worker,
                         ),
+                        previous=previous_speech,
                     )
                     result = _wait(queue, job_id)
                     if result.state is not JobState.COMPLETED or not isinstance(
@@ -452,10 +522,52 @@ def _run_jobs(
                         code = 1
                     else:
                         speech = result.result
+                        reused = (
+                            sum(
+                                speech.analyses.get(segment_id)
+                                is old_speech.analyses.get(segment_id)
+                                for segment_id in speech.analyses
+                            )
+                            if old_speech is not None
+                            else 0
+                        )
+                        recognized = len(speech.analyses) - reused
+                        assessed_without_transcript = sum(
+                            segment_id not in speech.analyses
+                            for segment_id in speech.assessments
+                        )
+                        print(
+                            "Speech results: "
+                            f"reused transcripts {reused}; newly recognized {recognized}; "
+                            f"assessed without transcript {assessed_without_transcript}"
+                        )
+                        if persistence is not None:
+                            assert saved_configuration is not None
+                            try:
+                                persistence.publish_speech(
+                                    result,
+                                    scan,
+                                    plan.signature,
+                                    saved_configuration,
+                                    expected=expected_speech,
+                                    is_current=lambda: folder.is_dir(),
+                                )
+                                speech_saved = True
+                            except (StorageError, OSError) as error:
+                                print(f"Could not save speech results: {error}")
+                                code = 1
                 except (ModelStoreError, OSError, StorageError, ValueError) as error:
                     print(f"speech analysis not run: {error}")
                     code = 1
-        return scan, speech, code, formats
+        return (
+            scan,
+            speech,
+            code,
+            formats,
+            speech_saved,
+            persistence,
+            saved_configuration,
+        )
     finally:
         queue.close()
 
@@ -470,6 +582,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--app-root", type=Path)
     parser.add_argument("--models-root", type=Path)
     parser.add_argument("--tools-root", type=Path)
+    add_choice_arguments(parser)
     parser.add_argument(
         "--previews",
         type=Path,
@@ -477,6 +590,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="write previews only to DIR; they contain original game audio",
     )
     args = parser.parse_args(argv)
+    choices = choice_request(args, parser)
     folder = args.folder.expanduser().resolve()
     if not folder.is_dir():
         print(f"Not an existing directory: {folder}")
@@ -495,6 +609,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     ):
         print("Refusing settings/model root inside the chosen folder.")
         return 2
+    durable_supported = supports_saved_results(app_root)
+    if choices.changes and not durable_supported:
+        print("Contextual choices require saved-results support on this system.")
+        return 2
+    if durable_supported:
+        print(f"Saved results: {app_root / 'results'}")
+    else:
+        print("Results are not saved on this system.")
     settings = _settings(app_root)
     if settings is None:
         return 2
@@ -516,9 +638,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"Performance recommendation: {performance.recommended.reason}")
     print(f"Clip limit: {limits.max_speech_clip_seconds}")
     if configuration.content:
-        print(
-            "Per-content censorship settings cannot apply because this run has no durable content identity."
-        )
+        print("This command does not apply per-content censorship settings.")
 
     try:
         job_result = _run_jobs(
@@ -526,10 +646,51 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         if isinstance(job_result, int):
             return job_result
-        scan, speech, code, formats = job_result
+        (
+            scan,
+            speech,
+            code,
+            formats,
+            speech_saved,
+            persistence,
+            saved_configuration,
+        ) = job_result
         gc.collect()
         language = assess_language(scan)
+        choices_saved = False
+        overrides: tuple[ContextualOverride, ...] = ()
+        application: OverrideApplication | None = None
+        choice_error = False
+        choice_store_unavailable = (
+            choices.changes and durable_supported and persistence is None
+        )
+        if choice_store_unavailable:
+            print("Saved-results store unavailable; no contextual choice was changed.")
+            code = 1
+        elif durable_supported and persistence is not None:
+            try:
+                overrides = load_overrides(app_root)
+            except ContextualOverrideError as error:
+                print(f"Contextual choices unreadable; no choice was changed: {error}")
+                code = 1
+                choice_error = True
+        if not choice_error and not choice_store_unavailable and choices.reset:
+            if scan.content_id is None:
+                print("No content ID is available; reset choices were not changed.")
+                code = 1
+            else:
+                try:
+                    overrides, reset_saved, reset_missing = load_and_reset(
+                        app_root, scan.content_id, choices
+                    )
+                    choices_saved |= reset_saved
+                    if reset_missing:
+                        code = 1
+                except ContextualOverrideError as error:
+                    print(f"No reset was made: {error}")
+                    code = 1
         judge_available = True
+        provider: ManagedJudgeProvider | None = None
         try:
             provider = ManagedJudgeProvider(
                 ModelStore(models_root), phi4_mini_adapter()
@@ -549,9 +710,81 @@ def main(argv: Sequence[str] | None = None) -> int:
                 print(f"Context judge unavailable (store error): {error}")
         counts: Counter[str] = Counter()
         classified: tuple[ClassifiedOccurrence, ...] | None = None
+        model_classified: tuple[ClassifiedOccurrence, ...] | None = None
+        filtering_saved = False
+        edit_basis_saved = False
+        filtering_failure: str | None = None
+        if speech is not None and judge_available and provider is not None:
+            filtering = run_filtering_job(
+                provider=provider,
+                scan=scan,
+                speech=speech,
+                matcher=matcher,
+                language=language,
+                persistence=persistence,
+                configuration=saved_configuration,
+                is_current=folder.is_dir,
+            )
+            if filtering.blocker is not None:
+                blocker = filtering.blocker
+                print(f"Context judge unavailable ({blocker.reason.value}): {blocker}")
+                judge_available = False
+                code = 1
+            elif filtering.evaluation is not None:
+                evaluation = filtering.evaluation
+                model_classified = evaluation.classification.occurrences
+                if choices.censor or choices.keep:
+                    if choice_error:
+                        pass
+                    elif choice_store_unavailable:
+                        pass
+                    elif persistence is None:
+                        print(
+                            "Saved-results store unavailable; no contextual choice was changed."
+                        )
+                        code = 1
+                    else:
+                        try:
+                            overrides, choice_saved, choice_missing = save_requested(
+                                app_root, evaluation, choices, overrides
+                            )
+                            choices_saved |= choice_saved
+                            if choice_missing:
+                                code = 1
+                        except ContextualOverrideError as error:
+                            print(f"No censor/keep choice was saved: {error}")
+                            code = 1
+                classified = model_classified
+                if not choice_error:
+                    application = apply_and_report(evaluation, overrides)
+                    classified = application.classified
+                print(
+                    "Filtering results: "
+                    f"reused decisions {reused_decision_count(evaluation, filtering.judge_calls)}; "
+                    f"judged now {filtering.judge_calls}; "
+                    f"choices applied={sum(item.override is not None for item in application.occurrences) if application else 0}; "
+                    f"not applied={len(application.inactive) if application else 0}"
+                )
+                if filtering.publication_error is not None:
+                    print(
+                        f"Could not save filtering results: {filtering.publication_error}"
+                    )
+                    code = 1
+                elif persistence is not None:
+                    filtering_saved = True
+            else:
+                filtering_failure = filtering.failure or "no job result was returned"
+                print(f"Filtering job failed or was cancelled: {filtering_failure}")
+                code = 1
+        elif choices.needs_evaluation:
+            for identifier in (*choices.censor, *choices.keep):
+                print(
+                    f"Choice ID {identifier} was not changed: speech or judge unavailable."
+                )
+            code = 1
         if speech is not None:
-            judge_available, counts, classified = _print_assessment(
-                scan, speech, matcher, provider if judge_available else None, language
+            counts = _print_assessment(
+                scan, speech, matcher, language, classified, application
             )
         elif scan.segments:
             print("No words were judged because speech analysis did not run.")
@@ -574,8 +807,28 @@ def main(argv: Sequence[str] | None = None) -> int:
             matcher=matcher,
             speech=speech,
             classified=classified,
+            model_classified=model_classified,
             excluded_by_language=counts["excluded by language"],
         )
+        if choice_error:
+            print(
+                "Required edits: not compared because contextual choices were unavailable."
+            )
+        elif speech is not None and classified is not None and service is not None:
+            edit_report = record_edit_basis(
+                config=matcher.config,
+                language=language,
+                scan=scan,
+                speech=speech,
+                preview=service,
+                persistence=persistence,
+                is_current=folder.is_dir,
+            )
+            print(f"Required edits: {edit_report.message}")
+            edit_basis_saved = edit_report.saved
+            if edit_report.error is not None:
+                print(f"Could not save edit basis: {edit_report.error}")
+                code = 1
         if destination is not None:
             if service is None:
                 if not scan.segments:
@@ -594,15 +847,37 @@ def main(argv: Sequence[str] | None = None) -> int:
                         destination,
                     ):
                         code = 1
-        if judge_available:
+        saved_items = [
+            label
+            for label, is_saved in (
+                ("speech results", speech_saved),
+                ("judge decisions", filtering_saved),
+                ("required-edit record", edit_basis_saved),
+                ("contextual choices", choices_saved),
+            )
+            if is_saved
+        ]
+        saved_message = (
+            "Saved this run: " + ", ".join(saved_items) + "."
+            if saved_items
+            else "Nothing was saved this run."
+        )
+        if not judge_available:
             print(
-                "Filtering was not completed: nothing in the game is changed; no results or overrides are saved; plans and coverage describe this run only."
+                "Filtering was not completed: the context judge is not available and filtering requires it (D176). "
+                f"{saved_message} The scan and speech output above are not affected."
+            )
+            code = 1
+        elif filtering_failure is not None:
+            print(
+                "Filtering was not completed because the filtering job failed; "
+                f"{saved_message}"
             )
         else:
             print(
-                "Filtering was not completed: the context judge is not available and filtering requires it (D176). The scan, speech and word-match results above are not affected."
+                "Filtering was not completed: game files are unchanged; "
+                f"{saved_message}"
             )
-            code = 1
         return code
     except KeyboardInterrupt:
         return 130

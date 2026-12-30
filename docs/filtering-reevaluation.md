@@ -1,9 +1,9 @@
 # Filtering edit-outcome reevaluation
 
-The developer diagnostic reports current-run audio plans and coverage through
-the shared preview/reporting services; it does not call this reevaluation
-service or save results (#101, #102, M4). This remains distinct from an
-installed-content workflow.
+The developer diagnostic compares and saves the last complete required-edit
+basis using this contract, in addition to reporting current-run audio plans and
+coverage through shared preview/reporting services. It does not perform an
+installed-content workflow or mark installed content outdated (#101, #102, M4).
 
 The core entry points are [`edit_basis`](../src/muteinous/core/filtering/reevaluation.py),
 [`stale_reasons`](../src/muteinous/core/filtering/reevaluation.py),

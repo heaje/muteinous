@@ -6,9 +6,9 @@
 
 This slice implements the durable user settings and effective configuration foundations in [D172](architecture/decisions-filtering.md#d172--data-driven-word-catalog-and-effective-preferences), [D179](architecture/decisions-filtering.md#d179--censorship-styles-defaults-and-independent-modalities), and [D181](architecture/decisions-filtering.md#d181--durable-user-decisions-and-selective-reevaluation). It relates to the edit-padding and fidelity requirements in [D34–D41](architecture/decisions.md) and the distinct filtering-input identity in [D180](architecture/decisions-filtering.md#d180--immutable-filtering-results-and-distinct-validityoutcome-fingerprints).
 
-This is not a catalog or word-data release, matcher, application reevaluation/outdated-marking service, edit planner, style implementation beyond silence/asterisks, named-preset feature, Apply flow, or UI. The #248 core edit-outcome basis is documented in the [reevaluation guide](filtering-reevaluation.md); it has no application caller.
+This is not a catalog or word-data release, installed-content outdated-marking service, edit planner, style implementation beyond silence/asterisks, named-preset feature, Apply flow, or UI. The #248 core edit-outcome basis is documented in the [reevaluation guide](filtering-reevaluation.md); the developer diagnostic compares and saves a required-edit record, but does not mark installed content outdated.
 
-The developer diagnostic command loads global settings for matching, not per-content settings, because each run uses a provisional identity.
+The developer diagnostic command loads global settings for matching and does not apply per-content censorship settings.
 
 ## Module map
 
@@ -51,7 +51,7 @@ Pending M3.8 qualification in [issue #99](https://github.com/heaje/muteinous/iss
 
 The effective snapshot contains catalog identity, selected preset, effective region IDs (sorted, supported regions only), enabled catalog entry IDs (and, separately, those enabled by an explicit preference), custom entries, modality enablement, and effective audio/text values. Its audio fingerprint covers audio enablement and every audio value, even while audio is disabled; this can report a change that does not affect current output, but will not miss an audio-setting change. The text fingerprint covers text enablement and style. The policy fingerprint covers catalog ID/version, preset, effective region IDs, effective enabled IDs, explicitly enabled IDs, and custom entries. Regions and explicit enablement count even when the enabled IDs are unchanged, because both can change which forms matching applies (F1b). The combined fingerprint combines those three component fingerprints. These identities compare effective values rather than their source, consistent with [D42–D44](architecture/decisions.md).
 
-The policy fingerprint is a D180 filtering-input identity ingredient, **not** the actual effective-edit-outcome fingerprint. #248 implements a separate core edit-basis comparison with no application caller; its audio-settings comparison considers settings only while audio censorship is enabled. Installed-output comparison, including the D19 manifest record, is not implemented (M4).
+The policy fingerprint is a D180 filtering-input identity ingredient, **not** the actual effective-edit-outcome fingerprint. #248 implements a separate core edit-basis comparison used by the developer diagnostic; its audio-settings comparison considers settings only while audio censorship is enabled. Installed-output comparison, including the D19 manifest record, is not implemented (M4).
 
 ## Persistence
 

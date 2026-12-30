@@ -6,6 +6,12 @@ This describes the internal implementation of [Issue #22](https://github.com/hea
 
 [ResultStore](../src/muteinous/infrastructure/storage/bundles.py) accepts an existing, private, application-controlled local root. Do not use a game directory, a user-selected data directory, or an installation staging directory. The caller owns root creation and OS permissions. Logical result keys are bounded lowercase identifiers; job and validity identities are opaque strings. The caller is responsible for deriving actual source/configuration identities, supplying a read-only domain validator that raises on failure, and coordinating authoritative generation changes with publication. No plugin interface is required.
 
+The developer diagnostic is the first production caller of `ResultStore` with
+`atomic_rename_supported=True`: it uses `<app root>/results` only on a local
+fixed NTFS Windows drive. This caller-specific capability choice does not
+establish support on other filesystems. See the [diagnostic command guide](diagnostic-command.md)
+for its result identity and reuse rules.
+
 - Call `cleanup_abandoned()` on startup and inspect its retained entries and reasons. It is safe to call at any time: live owners are protected by their OS-held lease. Callers may also run it after jobs finish to reclaim abandoned staging space; no startup hashing of all results is performed.
 - Capture `selection(result)` before producing a result. Use `with store.stage(job_id, minimum_bytes=..., estimate_bytes=...) as area` to obtain a private payload directory on the destination filesystem. **Before calling `publish()`, stop every writer/worker using the payload and close its files.** Finish all remaining staging access before leaving the owning context. Do not hand the path to independently surviving external readers/processes or write bundle metadata yourself.
 - Write only into the private payload. Use `area.space_assessments` for advisory uncertainty warnings. Include any additional simultaneous temporary/destination requirements in `other_requirements`. A known minimum shortage refuses work; unknown upper estimates are allowed cautiously. A failed free-space measurement refuses rather than guessing. No reservation, background monitoring or cache deletion occurs. ENOSPC/EDQUOT and Windows disk-full errors during the staging context or publication are reported as insufficient space; other I/O failures propagate.

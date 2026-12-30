@@ -54,6 +54,7 @@ def report_filtering(
     speech: SpeechScanResult | None,
     classified: tuple[ClassifiedOccurrence, ...] | None,
     excluded_by_language: int,
+    model_classified: tuple[ClassifiedOccurrence, ...] | None = None,
 ) -> PreviewService | None:
     """Print grounded edit plans and separate coverage dimensions."""
     service = (
@@ -90,7 +91,8 @@ def report_filtering(
         config=matcher.config,
         language=language,
         speech=speech,
-        model=classified,
+        model=model_classified if model_classified is not None else classified,
+        effective=classified,
         audio_plans=(
             (
                 line.audio
