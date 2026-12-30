@@ -1,0 +1,26 @@
+# Installation and restore
+
+Apply saves a verified copy of each file it replaces before writing the
+installation. Saved originals and a manifest are kept in the application data
+folder, under an installation-specific folder. The manifest records the files
+and directories managed by that apply operation.
+
+Restore removes installed files and puts verified saved originals back. It
+does not overwrite files that have changed since apply. By default, changed or
+missing files block restore before any further game files are changed. Choose
+to leave changed files alone only when that is intentional; restore then
+handles other files and reports what it left untouched. A missing or invalid
+saved original is never replaced with guessed data.
+
+If apply or restore is interrupted or reports a failure, do not delete the
+installation data or its saved originals. Close the game, then run Restore
+again; the manifest keeps enough state for recovery. If Restore reports changed
+files, inspect and resolve those files before trying again. Keep the saved
+originals until restore is complete.
+
+Restore preserves file contents, not timestamps, access-control lists, or
+other filesystem metadata.
+
+Running-game, game-update, and anti-cheat checks are not yet covered; they are
+tracked in #453. No user-facing command is available yet; that is tracked in
+#456.
