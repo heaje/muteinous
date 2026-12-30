@@ -254,6 +254,20 @@ def test_iostore_audio_listing_and_copy_verify_chunk() -> None:
     assert bytes(copied) == audio
 
 
+def test_iostore_unclaimed_read_error_summary_includes_first_reason() -> None:
+    toc, _volumes = build_iostore((IoStoreFixtureEntry("unclaimed.bin", b"payload"),))
+    fmt = iostore_format((WAV_FORMAT,))
+    assert fmt.sounds is not None
+
+    listing = fmt.sounds(io.BytesIO(toc), len(toc))
+
+    assert len(listing.problems) == 1
+    assert str(listing.problems[0].error) == (
+        "1 unclaimed IoStore entries had read errors; first: "
+        "IoStore volume reader is unavailable"
+    )
+
+
 def test_iostore_mid_block_zlib_head_is_chunk_bounded() -> None:
     fmt_chunk = struct.pack("<HHIIHH", 1, 1, 8000, 8000, 1, 8)
     body = b"WAVEfmt " + struct.pack("<I", len(fmt_chunk)) + fmt_chunk
