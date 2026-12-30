@@ -9,13 +9,11 @@ from dataclasses import dataclass, replace
 from muteinous.core.filtering.judgment import (
     JudgeIdentity,
     JudgeRequest,
-    JudgeSegment,
     JudgeSetupBlocker,
-    speech_segment,
 )
 from muteinous.core.filtering.language import LanguageAssessment
 from muteinous.core.filtering.matching import Matcher
-from muteinous.core.filtering.policy import eligible_occurrences
+from muteinous.core.filtering.policy import judge_inputs
 from muteinous.core.filtering.results import (
     FilteringEvaluation,
     FilteringResult,
@@ -105,30 +103,7 @@ def run_filtering_job(
             problem = Problem(ProblemKind.FILTERING_UNREADABLE, str(error))
             problems.append(problem)
             report(problem)
-    segments: list[JudgeSegment] = []
-    sources = {}
-    for scanned in scan.segments:
-        analysis = speech.analyses.get(scanned.id)
-        if analysis is None:
-            continue
-        segment = speech_segment(matcher, analysis)
-        eligible, _excluded = eligible_occurrences(
-            segment, language.outcome(scanned.id)
-        )
-        segments.append(
-            JudgeSegment(
-                segment.text,
-                eligible,
-                segment.speaker,
-                segment.preceding,
-                segment.following,
-            )
-        )
-        if eligible:
-            sources[scanned.id] = {
-                asset: scan.fingerprints[asset]
-                for asset in scan.dependencies[scanned.id]
-            }
+    segments, sources = judge_inputs(scan, speech, matcher, language)
 
     def worker(_plan: JobPlan, context: JobContext) -> FilteringJobResult:
         counted = _CountingProvider(provider, context)

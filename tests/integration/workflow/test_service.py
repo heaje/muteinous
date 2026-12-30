@@ -1,0 +1,493 @@
+"""Workflow-service saved-evidence contract checks."""
+
+import gc
+import threading
+import time
+import weakref
+from collections.abc import Callable
+from dataclasses import replace
+from pathlib import Path
+from typing import cast
+
+import pytest
+
+from muteinous.core.filtering.judgment import (
+    ContextJudge,
+    JudgeRequest,
+    JudgmentCancelled,
+)
+from muteinous.core.filtering.settings import ContentSettings
+from muteinous.core.scan import ScanResult
+from muteinous.core.speech.results import SpeechScanResult
+from muteinous.core.speech.signature import AnalysisSignature
+from muteinous.core.speech.stages import Recognition
+from muteinous.infrastructure.inference.context_judge import (
+    JudgeAdapter,
+)
+from muteinous.infrastructure.inference.models import (
+    ModelStore,
+    ResolvedModel,
+    SetupBlocker,
+)
+from muteinous.infrastructure.inference.pipeline import SpeechPlan
+from muteinous.infrastructure.persistence.censorship_settings import (
+    set_content_settings,
+)
+from muteinous.infrastructure.storage._filesystem import StorageError
+from muteinous.workflow import service as workflow_service
+from muteinous.workflow.choices import ChoiceRequest
+from muteinous.workflow.events import (
+    FilteringFinished,
+    Problem,
+    ProblemKind,
+    SpeechFinished,
+)
+from muteinous.workflow.service import GameSession, WorkflowCancelled, WorkflowService
+from tests.integration.cli import test_diagnose as shared
+from tests.integration.cli import test_diagnose_saved as saved_shared
+from tests.support.context_judge import FakeJudge
+from tests.support.scanning import write_wav
+from tests.support.speech import FakeRecognizer, speech_pipeline
+
+pytestmark = pytest.mark.portable
+
+
+@pytest.fixture
+def installed_fake_judge(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> JudgeAdapter:
+    factory = cast(
+        Callable[[Path, pytest.MonkeyPatch], JudgeAdapter],
+        getattr(shared.installed_fake_judge, "__wrapped__"),
+    )
+    return factory(tmp_path, monkeypatch)
+
+
+def _open(tmp_path: Path) -> tuple[WorkflowService, GameSession]:
+    service = WorkflowService(tmp_path / "app", tmp_path / "models", tmp_path / "tools")
+    return service, service.open(tmp_path / "synthetic-installation")
+
+
+def _speech(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, text: str = "synthetic words"
+) -> object:
+    recognizer = saved_shared._setup(tmp_path, monkeypatch, text)
+    pipe = speech_pipeline(recognizer)
+    monkeypatch.setattr(
+        workflow_service,
+        "speech_analysis_signature",
+        lambda *_args, **_kwargs: pipe.signature,
+    )
+    return recognizer
+
+
+def _install_speech(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    recognizer: FakeRecognizer,
+) -> None:
+    pipe = speech_pipeline(recognizer)
+    monkeypatch.setattr(
+        workflow_service,
+        "plan_speech_analysis",
+        lambda _store: SpeechPlan("fake", (), pipe.signature),
+    )
+    monkeypatch.setattr(
+        workflow_service, "build_speech_pipeline", lambda *_args, **_kwargs: pipe
+    )
+    monkeypatch.setattr(
+        workflow_service,
+        "speech_analysis_signature",
+        lambda *_args, **_kwargs: pipe.signature,
+    )
+    monkeypatch.setattr(workflow_service, "supports_saved_results", lambda _root: True)
+    folder = tmp_path / "synthetic-installation"
+    folder.mkdir(exist_ok=True)
+    write_wav(folder / "synthetic.wav", data=bytes(32000))
+
+
+def test_review_reuses_scan_results_and_does_not_load_models(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    installed_fake_judge: JudgeAdapter,
+) -> None:
+    _speech(tmp_path, monkeypatch, "bitch")
+    build = getattr(workflow_service, "build_speech_pipeline")
+    builds = 0
+
+    def counted_build(plan: SpeechPlan, store: ModelStore, threads: int = 1) -> object:
+        nonlocal builds
+        builds += 1
+        return build(plan, store, threads=threads)
+
+    monkeypatch.setattr(
+        workflow_service,
+        "build_speech_pipeline",
+        counted_build,
+    )
+    service, session = _open(tmp_path)
+    try:
+        first = session.scan()
+        build_count = builds
+        adapter = installed_fake_judge
+        monkeypatch.setattr(
+            workflow_service,
+            "phi4_mini_adapter",
+            lambda: replace(
+                adapter, load=lambda *_args: pytest.fail("review loaded judge")
+            ),
+        )
+        view = session.review()
+        assert view is not None
+        assert view.from_saved and view.pending == ()
+        assert view.model_classified == first.model_classified
+        assert builds == build_count
+        events: list[object] = []
+        second = session.scan(observer=events.append)
+        assert second.speech is not None
+        assert next(e for e in events if isinstance(e, SpeechFinished)).recognized == 0
+        assert next(e for e in events if isinstance(e, FilteringFinished)).judged == 0
+    finally:
+        service.close()
+
+
+def test_review_rejects_stale_reader_results(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _speech(tmp_path, monkeypatch, "bitch")
+    service, session = _open(tmp_path)
+    try:
+        session.scan()
+        monkeypatch.setattr(workflow_service, "READER_REVISION", "different-reader")
+        events: list[object] = []
+        assert session.review(observer=events.append) is None
+        assert any(
+            isinstance(e, Problem) and e.kind is ProblemKind.SAVED_RESULTS_OUTDATED
+            for e in events
+        )
+    finally:
+        service.close()
+
+
+def test_review_rejects_old_scan_embedded_in_saved_speech(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _speech(tmp_path, monkeypatch)
+    service, session = _open(tmp_path)
+    try:
+        session.scan()
+        persistence = session.persistence
+        assert persistence is not None
+        load_speech = persistence.load_speech
+
+        def old_embedded_scan(
+            signature: AnalysisSignature, scan_configuration: str
+        ) -> tuple[ScanResult, SpeechScanResult] | None:
+            result = load_speech(signature, scan_configuration)
+            assert result is not None
+            speech_scan, speech = result
+            return replace(speech_scan, reader_revision=-1), speech
+
+        monkeypatch.setattr(persistence, "load_speech", old_embedded_scan)
+        view = session.review()
+        assert view is not None and view.speech is None
+    finally:
+        service.close()
+
+
+def test_changed_source_does_not_show_old_transcript_after_failed_planning(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _speech(tmp_path, monkeypatch)
+    service, session = _open(tmp_path)
+    try:
+        session.scan()
+        write_wav(
+            tmp_path / "synthetic-installation" / "synthetic.wav",
+            data=bytes([1]) * 32000,
+        )
+        monkeypatch.setattr(
+            workflow_service,
+            "plan_speech_analysis",
+            lambda *_args, **_kwargs: (_ for _ in ()).throw(
+                SetupBlocker("planning failed")
+            ),
+        )
+        session.scan()
+        view = session.review()
+        assert view is not None
+        assert view.speech is not None
+        assert view.scan.segments
+        segment_id = view.scan.segments[0].id
+        assert segment_id not in view.speech.analyses
+    finally:
+        service.close()
+
+
+def test_per_content_settings_recalculate_and_judge_saved_speech(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    installed_fake_judge: JudgeAdapter,
+) -> None:
+    _speech(tmp_path, monkeypatch, "bitch")
+    service, session = _open(tmp_path)
+    try:
+        session.scan()
+        set_content_settings(
+            tmp_path / "app",
+            session.content_id,
+            ContentSettings(regions=frozenset({"us", "ca"})),
+        )
+        pending = session.review()
+        assert pending is not None and pending.pending
+        monkeypatch.setattr(
+            workflow_service,
+            "build_speech_pipeline",
+            lambda *_args, **_kwargs: pytest.fail("judge rebuilt speech pipeline"),
+        )
+        events: list[object] = []
+        judged = session.judge(observer=events.append)
+        assert judged is not None and judged.speech is not None
+        filtering = next(e for e in events if isinstance(e, FilteringFinished))
+        assert filtering.judged > 0
+        current = session.review()
+        assert current is not None and not current.pending
+    finally:
+        service.close()
+
+
+def test_cancel_recognition_publishes_no_speech_then_later_scan_succeeds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    started = threading.Event()
+    cancelled = threading.Event()
+
+    class WaitingRecognizer(FakeRecognizer):
+        def recognize(self, samples: object, _cancelled: object) -> Recognition:
+            del samples
+            started.set()
+            if not cancelled.wait(5):
+                raise AssertionError("recognition was not cancelled")
+            return Recognition("bitch", ("bitch",))
+
+    _install_speech(tmp_path, monkeypatch, WaitingRecognizer())
+    service, session = _open(tmp_path)
+    try:
+        errors: list[BaseException] = []
+
+        def scan() -> None:
+            try:
+                session.scan(cancelled=cancelled.is_set)
+            except BaseException as error:
+                errors.append(error)
+
+        worker = threading.Thread(target=scan)
+        worker.start()
+        assert started.wait(5)
+        cancelled.set()
+        worker.join(5)
+        assert not worker.is_alive()
+        assert len(errors) == 1 and isinstance(errors[0], WorkflowCancelled)
+        view = session.review()
+        assert view is not None and view.speech is None
+        assert session.scan().speech is not None
+    finally:
+        service.close()
+
+
+def test_cancel_judging_keeps_speech_without_filtering_publication(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    installed_fake_judge: JudgeAdapter,
+) -> None:
+    _speech(tmp_path, monkeypatch, "bitch")
+    started = threading.Event()
+    cancelled = threading.Event()
+
+    class WaitingJudge(FakeJudge):
+        def judge(
+            self, request: JudgeRequest, is_cancelled: Callable[[], bool]
+        ) -> float:
+            del request
+            started.set()
+            end = time.monotonic() + 5
+            while not is_cancelled() and time.monotonic() < end:
+                time.sleep(0.005)
+            if not is_cancelled():
+                raise AssertionError("judging was not cancelled")
+            raise JudgmentCancelled()
+
+    adapter = installed_fake_judge
+    monkeypatch.setattr(
+        workflow_service,
+        "phi4_mini_adapter",
+        lambda: replace(
+            adapter,
+            load=lambda _resolved: WaitingJudge(0.9, adapter.identity),
+        ),
+    )
+    service, session = _open(tmp_path)
+    try:
+        errors: list[BaseException] = []
+
+        def scan() -> None:
+            try:
+                session.scan(cancelled=cancelled.is_set)
+            except BaseException as error:
+                errors.append(error)
+
+        worker = threading.Thread(target=scan)
+        worker.start()
+        assert started.wait(5)
+        cancelled.set()
+        worker.join(5)
+        assert not worker.is_alive()
+        assert len(errors) == 1 and isinstance(errors[0], WorkflowCancelled)
+        view = session.review()
+        assert started.is_set()
+        assert view is not None and view.speech is not None and view.pending
+    finally:
+        service.close()
+
+
+def test_missing_speech_model_reports_not_run_and_saves_scan(
+    tmp_path: Path,
+) -> None:
+    folder = tmp_path / "synthetic-installation"
+    folder.mkdir()
+    write_wav(folder / "synthetic.wav", data=bytes(32000))
+    service, session = _open(tmp_path)
+    try:
+        events: list[object] = []
+        view = session.scan(observer=events.append)
+        assert view.speech is None
+        assert any(
+            isinstance(e, Problem) and e.kind is ProblemKind.SPEECH_NOT_RUN
+            for e in events
+        )
+        assert "scan results" in view.saved
+    finally:
+        service.close()
+
+
+def test_missing_judge_keeps_speech_and_reports_unavailable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _speech(tmp_path, monkeypatch, "bitch")
+    service, session = _open(tmp_path)
+    try:
+        view = session.scan()
+        assert view.judge_available is False
+        assert "speech results" in view.saved
+        assert "judge decisions" not in view.saved
+        current = session.review()
+        assert current is not None and current.pending
+    finally:
+        service.close()
+
+
+def test_previous_judge_is_released_before_next_pipeline_build(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    installed_fake_judge: JudgeAdapter,
+) -> None:
+    _speech(tmp_path, monkeypatch, "bitch")
+    folder = tmp_path / "synthetic-installation"
+    refs: list[weakref.ReferenceType[object]] = []
+    builds = 0
+    adapter = installed_fake_judge
+    original_pipeline = getattr(workflow_service, "build_speech_pipeline")
+    signature = speech_pipeline().signature
+
+    def load(_resolved: ResolvedModel) -> ContextJudge:
+        from tests.support.context_judge import FakeJudge
+
+        judge = FakeJudge(0.9, adapter.identity)
+        refs.append(weakref.ref(judge))
+        return judge
+
+    monkeypatch.setattr(
+        workflow_service, "phi4_mini_adapter", lambda: replace(adapter, load=load)
+    )
+
+    def build(plan: SpeechPlan, store: ModelStore, threads: int = 1) -> object:
+        nonlocal builds
+        builds += 1
+        if refs:
+            gc.collect()
+            assert refs[-1]() is None
+        return original_pipeline(plan, store, threads=threads)
+
+    monkeypatch.setattr(workflow_service, "build_speech_pipeline", build)
+    monkeypatch.setattr(
+        workflow_service,
+        "speech_analysis_signature",
+        lambda *_args, **_kwargs: signature,
+    )
+    service, session = _open(tmp_path)
+    try:
+        first = session.scan()
+        assert first.evaluation is not None
+        del first
+        first_builds = builds
+        write_wav(folder / "synthetic.wav", data=bytes([1]) * 32000)
+        session.scan()
+        assert builds > first_builds
+        assert refs
+        assert refs[-1]() is None
+    finally:
+        service.close()
+
+
+def test_set_choices_keep_and_reset_model_answer(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    installed_fake_judge: JudgeAdapter,
+) -> None:
+    _speech(tmp_path, monkeypatch, "bitch")
+    service, session = _open(tmp_path)
+    try:
+        view = session.scan()
+        assert (
+            view.evaluation is not None and view.evaluation.classification.occurrences
+        )
+        input_sha = view.evaluation.result.occurrences[0].input_sha256
+        assert input_sha is not None
+        identifier = input_sha[:12]
+        kept = session.set_choices(view, ChoiceRequest((), (identifier,), ()))
+        assert kept.application is not None
+        current = session.review()
+        assert current is not None and current.application == kept.application
+        reset = session.set_choices(kept, ChoiceRequest((), (), (identifier,)))
+        assert reset.application is not None
+        assert reset.application.classified == reset.model_classified
+    finally:
+        service.close()
+
+
+def test_judge_reports_filtering_publication_failure(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    installed_fake_judge: JudgeAdapter,
+) -> None:
+    _speech(tmp_path, monkeypatch)
+    service, session = _open(tmp_path)
+    try:
+        session.scan()
+        persistence = session.persistence
+        assert persistence is not None
+        monkeypatch.setattr(
+            persistence,
+            "publish_filtering",
+            lambda *_args, **_kwargs: (_ for _ in ()).throw(
+                StorageError("synthetic publication failure")
+            ),
+        )
+        events: list[object] = []
+        session.judge(observer=events.append)
+        assert any(
+            isinstance(event, Problem) and event.kind is ProblemKind.FILTERING_NOT_SAVED
+            for event in events
+        )
+    finally:
+        service.close()

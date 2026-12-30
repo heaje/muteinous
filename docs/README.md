@@ -24,6 +24,7 @@ The [decision coverage index](architecture/decision-coverage.md) records impleme
 | Source identity, validity and persistence | [Source validity](source-validity.md), [storage foundation](storage-foundation.md), [audio storage](audio-storage.md) |
 | Speech and job execution | [Speech recognition](speech-recognition.md), [job infrastructure](../src/muteinous/infrastructure/jobs/README.md) |
 | Speech memory evidence | [8 GB sizing measurement and recommendation](speech-memory-8gb.md), [combined speech and context-judge measurement and lifecycle decision](context-judge-memory.md) |
+| Application workflow composition | [Workflow service](workflow-service.md) |
 | Developer diagnostics | [Diagnostic command](diagnostic-command.md) |
 | Language and filtering configuration | [Language assessment](language-assessment.md), [filtering coverage counts](filtering-coverage.md), [safe preview and suggestions](preview-service.md), [context-judge contract](context-judge.md), [contextual overrides](contextual-overrides.md), [text edit planning](text-edit-planning.md), [audio edit planning](audio-edit-planning.md), [filtering reevaluation](filtering-reevaluation.md), [censorship configuration](censorship-configuration.md), [word catalog requirements](word-catalog-requirements.md), [filtering result bundles](filtering-results.md) |
 | Environment and compatibility | [Python compatibility](python-compatibility.md), [development](development.md) |

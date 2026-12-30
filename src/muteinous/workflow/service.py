@@ -6,7 +6,7 @@ import gc
 import os
 import threading
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import cast
 
@@ -17,31 +17,38 @@ from muteinous.core.filtering.effective import resolve
 from muteinous.core.filtering.judgment import (
     ClassifiedOccurrence,
     JudgeSetupBlocker,
+    Unresolved,
     speech_segment,
 )
 from muteinous.core.filtering.language import (
     LanguageAssessment,
     assess_language,
 )
-from muteinous.core.filtering.matching import Matcher
+from muteinous.core.filtering.matching import Matcher, Occurrence
 from muteinous.core.filtering.overrides import (
     ContextualOverride,
     OverrideApplication,
     apply_overrides,
 )
-from muteinous.core.filtering.policy import eligible_occurrences
-from muteinous.core.filtering.results import FilteringEvaluation
+from muteinous.core.filtering.policy import eligible_occurrences, judge_inputs
+from muteinous.core.filtering.reevaluation import (
+    StaleReason,
+    recalculate_filtering,
+    stale_reasons,
+)
+from muteinous.core.filtering.results import FilteringEvaluation, filtering_signature
 from muteinous.core.filtering.settings import ConfigurationError
 from muteinous.core.filtering.word_catalog import load_word_catalog
 from muteinous.core.preview import OpenOriginal, PreviewService
 from muteinous.core.scan import ScanResult
-from muteinous.core.speech.results import SpeechScanResult
+from muteinous.core.speech.results import SpeechScanResult, current_results
 from muteinous.infrastructure.inference.context_judge import ManagedJudgeProvider
 from muteinous.infrastructure.inference.models import ModelStore, ModelStoreError
 from muteinous.infrastructure.inference.phi4_mini import phi4_mini_adapter
 from muteinous.infrastructure.inference.pipeline import (
     build_speech_pipeline,
     plan_speech_analysis,
+    speech_analysis_signature,
 )
 from muteinous.infrastructure.jobs.queue import JobPlan, JobQueue, JobSnapshot, JobState
 from muteinous.infrastructure.persistence.archive_keys import (
@@ -76,7 +83,10 @@ from muteinous.infrastructure.tools.vgmstream import managed_decoder
 from muteinous.infrastructure.tools.vgmstream_store import VgmstreamStore
 from muteinous.plugins.video_games.formats.audio.base import AudioFormat
 from muteinous.plugins.video_games.formats.audio.pak import check_pak_key
-from muteinous.plugins.video_games.formats.audio.supported import audio_formats
+from muteinous.plugins.video_games.formats.audio.supported import (
+    READER_REVISION,
+    audio_formats,
+)
 from muteinous.plugins.video_games.originals import SourceOriginals
 from muteinous.plugins.video_games.scanning.job import (
     SCAN_BACKEND,
@@ -110,6 +120,7 @@ from muteinous.workflow.filtering import reused_decision_count, run_filtering_jo
 from muteinous.workflow.persistence import (
     EditBasisReport,
     SavedResults,
+    compute_edit_basis,
     record_edit_basis,
     supports_saved_results,
 )
@@ -163,6 +174,8 @@ def _wait(
                 queue.cancel(job_id)
                 queue.drain()
                 raise WorkflowCancelled()
+        if cancelled():
+            raise WorkflowCancelled()
         snapshot = queue.snapshot(job_id)
         observer(JobProgress(snapshot, final=True))
         return snapshot
@@ -197,10 +210,13 @@ class Review:
     coverage: FilteringCoverage
     edit_report: EditBasisReport | None
     choices_readable: bool
-    judge_available: bool
+    judge_available: bool | None
     filtering_failure: str | None
     saved: tuple[str, ...]
     problems: tuple[Problem, ...]
+    from_saved: bool = False
+    pending: tuple[Occurrence, ...] = ()
+    stale: tuple[StaleReason, ...] | None = None
 
 
 class WorkflowService:
@@ -357,6 +373,181 @@ class GameSession:
         self.persistence = saved.persistence if saved is not None else None
         self.saved_configuration = saved.configuration if saved is not None else None
         self.problems = problems
+
+    def _reload_settings(self) -> None:
+        try:
+            configuration = load_configuration(self.service.app_root)
+        except (CensorshipSettingsError, ValueError, OSError, StorageError) as error:
+            raise SettingsRefused(
+                (f"{self.service.app_root / 'censorship-settings.json'}: {error}",)
+            ) from error
+        catalog = load_word_catalog()
+        try:
+            effective = resolve(
+                catalog.as_catalog(),
+                configuration.global_settings,
+                configuration.content.get(self.content_id),
+            )
+        except (ConfigurationError, ValueError) as error:
+            raise SettingsRefused(
+                (f"{self.service.app_root / 'censorship-settings.json'}: {error}",)
+            ) from error
+        self.configuration = configuration
+        self.matcher = Matcher(catalog, effective)
+
+    def _load_saved(
+        self, report: Callable[[Problem], None]
+    ) -> tuple[ScanResult, SpeechScanResult | None] | None:
+        persistence = self.persistence
+        if persistence is None:
+            return None
+        try:
+            scan = persistence.load_scan(self.saved_configuration or "")
+        except (StorageError, OSError) as error:
+            report(Problem(ProblemKind.SCAN_RESULTS_UNREADABLE, str(error)))
+            return None
+        if scan is None:
+            return None
+        if scan.reader_revision != READER_REVISION:
+            report(
+                Problem(
+                    ProblemKind.SAVED_RESULTS_OUTDATED,
+                    f"scan reader revision {scan.reader_revision!r} differs from "
+                    f"current {READER_REVISION!r}",
+                )
+            )
+            return None
+        try:
+            stored = persistence.load_speech(
+                speech_analysis_signature(), self.saved_configuration or ""
+            )
+        except (StorageError, OSError) as error:
+            report(Problem(ProblemKind.SPEECH_RESULTS_UNREADABLE, str(error)))
+            stored = None
+        speech: SpeechScanResult | None = None
+        if stored is not None:
+            speech_scan, stored_speech = stored
+            if speech_scan.reader_revision != READER_REVISION:
+                report(
+                    Problem(
+                        ProblemKind.SAVED_RESULTS_OUTDATED,
+                        f"speech scan reader revision {speech_scan.reader_revision!r} "
+                        f"differs from current {READER_REVISION!r}",
+                    )
+                )
+            else:
+                speech = current_results(scan, stored_speech)
+        return scan, speech
+
+    def _build_review(
+        self,
+        scan: ScanResult,
+        speech: SpeechScanResult | None,
+        *,
+        matcher: Matcher,
+        evaluation: FilteringEvaluation | None,
+        application: OverrideApplication | None,
+        model_classified: tuple[ClassifiedOccurrence, ...] | None,
+        choices_readable: bool,
+        judge_available: bool | None,
+        filtering_failure: str | None,
+        saved: tuple[str, ...],
+        problems: tuple[Problem, ...],
+        from_saved: bool,
+        edit_report: EditBasisReport | None,
+        report: Callable[[Problem], None],
+        compute_stale: bool = True,
+    ) -> Review:
+        language = assess_language(scan)
+        classified = (
+            application.classified if application is not None else model_classified
+        )
+        excluded_by_language = 0
+        if speech is not None:
+            for scanned in scan.segments:
+                analysis = speech.analyses.get(scanned.id)
+                if analysis is None:
+                    continue
+                segment = speech_segment(matcher, analysis)
+                _eligible, excluded = eligible_occurrences(
+                    segment, language.outcome(scanned.id)
+                )
+                excluded_by_language += len(excluded)
+        preview = (
+            PreviewService(
+                scan, language, matcher, speech=speech, classified=classified
+            )
+            if speech is not None and classified is not None
+            else None
+        )
+        coverage = filtering_coverage(
+            scan,
+            config=matcher.config,
+            language=language,
+            speech=speech,
+            model=(model_classified if model_classified is not None else classified),
+            effective=classified,
+            audio_plans=(
+                (
+                    line.audio
+                    for segment in scan.segments
+                    if (line := preview.line(segment.id)).audio is not None
+                    and line.speech is not None
+                )
+                if preview is not None
+                else ()
+            ),
+        )
+        stale: tuple[StaleReason, ...] | None = None
+        if (
+            compute_stale
+            and choices_readable
+            and preview is not None
+            and speech is not None
+            and self.persistence is not None
+        ):
+            try:
+                recorded = self.persistence.load_edit_basis()
+            except (StorageError, OSError) as error:
+                report(Problem(ProblemKind.EDIT_BASIS_UNREADABLE, str(error)))
+            else:
+                if recorded is not None:
+                    current = compute_edit_basis(
+                        config=matcher.config,
+                        language=language,
+                        scan=scan,
+                        speech=speech,
+                        preview=preview,
+                    )
+                    stale = stale_reasons(recorded, current)
+        pending = tuple(
+            item.occurrence
+            for item in (classified or ())
+            if isinstance(item.outcome, Unresolved) and item.occurrence.match.contextual
+        )
+        return Review(
+            scan.content_id or self.content_id,
+            scan,
+            speech,
+            language,
+            matcher,
+            evaluation,
+            application,
+            classified,
+            model_classified,
+            excluded_by_language,
+            preview,
+            coverage,
+            edit_report,
+            choices_readable,
+            judge_available,
+            filtering_failure,
+            saved,
+            problems,
+            from_saved,
+            pending,
+            stale,
+        )
 
     def _scan_and_recognize(
         self,
@@ -611,25 +802,7 @@ class GameSession:
 
         for problem in self.problems:
             report(problem)
-        try:
-            configuration = load_configuration(self.service.app_root)
-        except (CensorshipSettingsError, ValueError, OSError, StorageError) as error:
-            raise SettingsRefused(
-                (f"{self.service.app_root / 'censorship-settings.json'}: {error}",)
-            ) from error
-        catalog = load_word_catalog()
-        try:
-            effective = resolve(
-                catalog.as_catalog(),
-                configuration.global_settings,
-                configuration.content.get(self.content_id),
-            )
-        except (ConfigurationError, ValueError) as error:
-            raise SettingsRefused(
-                (f"{self.service.app_root / 'censorship-settings.json'}: {error}",)
-            ) from error
-        self.configuration = configuration
-        self.matcher = Matcher(catalog, effective)
+        self._reload_settings()
         result = self._scan_and_recognize(observer, cancelled, request_key, report)
         scan = result.scan
         speech = result.speech
@@ -765,55 +938,39 @@ class GameSession:
             ):
                 report(problem)
 
-        excluded_by_language = 0
-        if speech is not None:
-            for scanned in scan.segments:
-                analysis = speech.analyses.get(scanned.id)
-                if analysis is None:
-                    continue
-                segment = speech_segment(self.matcher, analysis)
-                _eligible, excluded = eligible_occurrences(
-                    segment, language.outcome(scanned.id)
-                )
-                excluded_by_language += len(excluded)
-
-        preview = (
-            PreviewService(
-                scan, language, self.matcher, speech=speech, classified=classified
-            )
-            if speech is not None and classified is not None
-            else None
-        )
-        coverage = filtering_coverage(
+        provisional = self._build_review(
             scan,
-            config=self.matcher.config,
-            language=language,
-            speech=speech,
-            model=(model_classified if model_classified is not None else classified),
-            effective=classified,
-            audio_plans=(
-                (
-                    line.audio
-                    for segment in scan.segments
-                    if (line := preview.line(segment.id)).audio is not None
-                    and line.speech is not None
-                )
-                if preview is not None
-                else ()
-            ),
+            speech,
+            matcher=self.matcher,
+            evaluation=evaluation,
+            application=application,
+            model_classified=model_classified,
+            choices_readable=choices_readable,
+            judge_available=judge_available,
+            filtering_failure=filtering_failure,
+            saved=(),
+            problems=(),
+            from_saved=False,
+            edit_report=None,
+            report=report,
+            compute_stale=False,
         )
         edit_report: EditBasisReport | None = None
         if choice_error:
             pass
-        elif speech is not None and classified is not None and preview is not None:
+        elif (
+            speech is not None
+            and classified is not None
+            and provisional.preview is not None
+        ):
             if cancelled():
                 raise WorkflowCancelled()
             edit_report = record_edit_basis(
                 config=self.matcher.config,
-                language=language,
+                language=provisional.language,
                 scan=scan,
                 speech=speech,
-                preview=preview,
+                preview=provisional.preview,
                 persistence=self.persistence,
                 is_current=self.folder.is_dir,
             )
@@ -825,26 +982,289 @@ class GameSession:
                 report(Problem(ProblemKind.EDIT_BASIS_NOT_SAVED, edit_report.error))
         if choices_saved:
             saved.append("contextual choices")
-        return Review(
-            scan.content_id or self.content_id,
+        return replace(
+            provisional,
+            edit_report=edit_report,
+            saved=tuple(dict.fromkeys(saved)),
+            problems=tuple(problems),
+        )
+
+    def _review_locked(self, observer: Observer) -> Review | None:
+        problems: list[Problem] = []
+
+        def report(problem: Problem) -> None:
+            problems.append(problem)
+            observer(problem)
+
+        for problem in self.problems:
+            report(problem)
+        saved = self._load_saved(report)
+        if saved is None:
+            return None
+        scan, speech = saved
+        self._reload_settings()
+        choices_readable = True
+        overrides: tuple[ContextualOverride, ...] = ()
+        if self.service.durable:
+            try:
+                overrides = load_overrides(self.service.app_root)
+            except ContextualOverrideError as error:
+                report(Problem(ProblemKind.CHOICES_UNREADABLE, str(error)))
+                choices_readable = False
+        adapter = phi4_mini_adapter()
+        previous = None
+        if self.persistence is not None:
+            try:
+                previous = self.persistence.load_filtering(
+                    filtering_signature(adapter.identity, self.matcher.config)
+                )
+            except (StorageError, OSError) as error:
+                report(Problem(ProblemKind.FILTERING_UNREADABLE, str(error)))
+        language = assess_language(scan)
+        segments, sources = (
+            judge_inputs(scan, speech, self.matcher, language)
+            if speech is not None
+            else ([], {})
+        )
+        evaluation = None
+        application = None
+        model_classified = None
+        if speech is not None:
+            recalculation = recalculate_filtering(
+                adapter.identity,
+                self.matcher.config,
+                scan.content_id,
+                segments,
+                sources,
+                previous=previous,
+                overrides=overrides,
+            )
+            evaluation = recalculation.evaluation
+            application = recalculation.applied if choices_readable else None
+            model_classified = evaluation.classification.occurrences
+        return self._build_review(
             scan,
             speech,
-            language,
-            self.matcher,
-            evaluation,
-            application,
-            classified,
-            model_classified,
-            excluded_by_language,
-            preview,
-            coverage,
-            edit_report,
-            choices_readable,
-            judge_available,
-            filtering_failure,
-            tuple(dict.fromkeys(saved)),
-            tuple(problems),
+            matcher=self.matcher,
+            evaluation=evaluation,
+            application=application,
+            model_classified=model_classified,
+            choices_readable=choices_readable,
+            judge_available=None,
+            filtering_failure=None,
+            saved=(),
+            problems=tuple(problems),
+            from_saved=True,
+            edit_report=None,
+            report=report,
         )
+
+    def review(self, *, observer: Observer = lambda _e: None) -> Review | None:
+        """Recalculate a read-only view from saved evidence without inference."""
+        with self.service._scan_lock:
+            return self._review_locked(observer)
+
+    def judge(
+        self,
+        *,
+        observer: Observer = lambda _e: None,
+        cancelled: Callable[[], bool] = lambda: False,
+    ) -> Review | None:
+        """Run the context judge over previously saved scan and speech evidence."""
+        with self.service._scan_lock:
+            view = self._review_locked(observer)
+            if view is None or view.speech is None:
+                return view
+            problems: list[Problem] = []
+
+            def report(problem: Problem) -> None:
+                problems.append(problem)
+                observer(problem)
+
+            if cancelled():
+                raise WorkflowCancelled()
+            adapter = phi4_mini_adapter()
+            provider = ManagedJudgeProvider(
+                ModelStore(self.service.models_root), adapter
+            )
+            try:
+                provider.require_judge()
+            except (JudgeSetupBlocker, ModelStoreError, OSError, StorageError) as error:
+                blocker = error if isinstance(error, JudgeSetupBlocker) else None
+                observer(JudgeUnavailable(blocker, str(error)))
+                return replace(
+                    view,
+                    judge_available=False,
+                    problems=tuple((*view.problems, *problems)),
+                )
+            observer(JudgeReady(provider.identity))
+            filtering = run_filtering_job(
+                provider=provider,
+                scan=view.scan,
+                speech=view.speech,
+                matcher=view.matcher,
+                language=view.language,
+                persistence=self.persistence,
+                configuration=self.saved_configuration,
+                is_current=self.folder.is_dir,
+                queue=self.service.queue,
+                wait=lambda job_id: _wait(
+                    self.service.queue, job_id, observer, cancelled
+                ),
+                report=report,
+            )
+            for problem in filtering.problems:
+                if problem.kind is not ProblemKind.FILTERING_UNREADABLE:
+                    report(problem)
+            if filtering.blocker is not None or filtering.evaluation is None:
+                if filtering.blocker is not None:
+                    observer(
+                        JudgeUnavailable(filtering.blocker, str(filtering.blocker))
+                    )
+                failure = (
+                    filtering.failure or str(filtering.blocker)
+                    if filtering.blocker is not None
+                    else filtering.failure or "no job result was returned"
+                )
+                if filtering.blocker is None:
+                    report(Problem(ProblemKind.FILTERING_JOB_FAILED, failure))
+                return replace(
+                    view,
+                    judge_available=False if filtering.blocker is not None else True,
+                    filtering_failure=failure,
+                    problems=tuple((*view.problems, *problems)),
+                )
+            evaluation = filtering.evaluation
+            application = None
+            choices_readable = view.choices_readable
+            if choices_readable:
+                try:
+                    overrides = load_overrides(self.service.app_root)
+                except ContextualOverrideError as error:
+                    report(Problem(ProblemKind.CHOICES_UNREADABLE, str(error)))
+                    choices_readable = False
+                else:
+                    application = apply_overrides(evaluation, overrides)
+                    observer(ChoicesApplied(application))
+                    observer(
+                        FilteringFinished(
+                            reused_decision_count(evaluation, filtering.judge_calls),
+                            filtering.judge_calls,
+                            sum(
+                                item.override is not None
+                                for item in application.occurrences
+                            ),
+                            len(application.inactive),
+                        )
+                    )
+            else:
+                observer(
+                    FilteringFinished(
+                        reused_decision_count(evaluation, filtering.judge_calls),
+                        filtering.judge_calls,
+                        0,
+                        0,
+                    )
+                )
+            published = (
+                self.persistence is not None and filtering.publication_error is None
+            )
+            return self._build_review(
+                view.scan,
+                view.speech,
+                matcher=view.matcher,
+                evaluation=evaluation,
+                application=application,
+                model_classified=evaluation.classification.occurrences,
+                choices_readable=choices_readable,
+                judge_available=True,
+                filtering_failure=None,
+                saved=("judge decisions",) if published else (),
+                problems=tuple((*view.problems, *problems)),
+                from_saved=True,
+                edit_report=None,
+                report=report,
+            )
+
+    def set_choices(
+        self,
+        review: Review,
+        choices: ChoiceRequest,
+        *,
+        observer: Observer = lambda _e: None,
+    ) -> Review:
+        """Apply contextual choices to saved evaluations without inference."""
+        with self.service._scan_lock:
+            if not self.service.durable or self.persistence is None:
+                problem = Problem(ProblemKind.CHOICE_STORE_UNAVAILABLE)
+                observer(problem)
+                return replace(review, saved=(), problems=(problem,))
+            problems: list[Problem] = []
+
+            def report(problem: Problem) -> None:
+                problems.append(problem)
+                observer(problem)
+
+            try:
+                overrides = load_overrides(self.service.app_root)
+            except ContextualOverrideError as error:
+                problem = Problem(ProblemKind.CHOICES_UNREADABLE, str(error))
+                observer(problem)
+                return replace(
+                    review,
+                    choices_readable=False,
+                    saved=(),
+                    problems=(problem,),
+                )
+            changed = False
+            try:
+                if choices.reset:
+                    overrides, reset_changed = load_and_reset(
+                        self.service.app_root,
+                        review.scan.content_id or self.content_id,
+                        choices,
+                        report=report,
+                    )
+                    changed |= reset_changed
+                if choices.censor or choices.keep:
+                    if review.evaluation is None:
+                        for identifier in (*choices.censor, *choices.keep):
+                            report(
+                                Problem(ProblemKind.CHOICE_NOT_EVALUATED, identifier)
+                            )
+                    else:
+                        overrides, choices_changed = save_requested(
+                            self.service.app_root,
+                            review.evaluation,
+                            choices,
+                            overrides,
+                            report=report,
+                        )
+                        changed |= choices_changed
+            except ContextualOverrideError as error:
+                report(Problem(ProblemKind.CHOICE_NOT_SAVED, str(error)))
+            application = (
+                apply_overrides(review.evaluation, overrides)
+                if review.evaluation is not None
+                else None
+            )
+            rebuilt = self._build_review(
+                review.scan,
+                review.speech,
+                matcher=review.matcher,
+                evaluation=review.evaluation,
+                application=application,
+                model_classified=review.model_classified,
+                choices_readable=review.choices_readable,
+                judge_available=review.judge_available,
+                filtering_failure=review.filtering_failure,
+                saved=("contextual choices",) if changed else (),
+                problems=tuple(problems),
+                from_saved=review.from_saved,
+                edit_report=None,
+                report=report,
+            )
+            return rebuilt
 
     def originals(self, review: Review, scratch_root: Path) -> OpenOriginal:
         return SourceOriginals(

@@ -22,6 +22,7 @@ class ProblemKind(StrEnum):
     SPEECH_NOT_RUN = "speech-not-run"
     SPEECH_JOB_FAILED = "speech-job-failed"
     SPEECH_RESULTS_UNREADABLE = "speech-results-unreadable"
+    SAVED_RESULTS_OUTDATED = "saved-results-outdated"
     SPEECH_NOT_SAVED = "speech-not-saved"
     CHOICE_STORE_UNAVAILABLE = "choice-store-unavailable"
     CHOICES_UNREADABLE = "choices-unreadable"
@@ -49,6 +50,7 @@ class Problem:
             ProblemKind.KEY_NOT_SAVED,
             ProblemKind.SCAN_RESULTS_UNREADABLE,
             ProblemKind.SPEECH_RESULTS_UNREADABLE,
+            ProblemKind.SAVED_RESULTS_OUTDATED,
             ProblemKind.FILTERING_UNREADABLE,
             ProblemKind.EDIT_BASIS_UNREADABLE,
         }

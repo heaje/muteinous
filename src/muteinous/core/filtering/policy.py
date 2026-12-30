@@ -2,17 +2,56 @@
 
 from __future__ import annotations
 
-from muteinous.core.filtering.judgment import JudgeSegment
+from muteinous.core.filtering.judgment import JudgeSegment, speech_segment
+from muteinous.core.filtering.language import LanguageAssessment
 from muteinous.core.filtering.language.isolation import EditGuard
 from muteinous.core.filtering.language.outcome import (
     Eligibility,
     SegmentLanguageOutcome,
     TargetDisposition,
 )
-from muteinous.core.filtering.matching import Occurrence
+from muteinous.core.filtering.matching import Matcher, Occurrence
 from muteinous.core.scan import ScanResult
 from muteinous.core.speech.analysis import SpeechAssessmentKind
 from muteinous.core.speech.results import SpeechScanResult, current_assessment
+from muteinous.models.source import SourceAssetId, SourceFingerprint
+
+
+def judge_inputs(
+    scan: ScanResult,
+    speech: SpeechScanResult,
+    matcher: Matcher,
+    language: LanguageAssessment,
+) -> tuple[
+    list[JudgeSegment],
+    dict[str, dict[SourceAssetId, SourceFingerprint]],
+]:
+    """Build current judge segments and their source evidence."""
+    segments: list[JudgeSegment] = []
+    sources: dict[str, dict[SourceAssetId, SourceFingerprint]] = {}
+    for scanned in scan.segments:
+        analysis = speech.analyses.get(scanned.id)
+        if analysis is None:
+            continue
+        segment = speech_segment(matcher, analysis)
+        eligible, _excluded = eligible_occurrences(
+            segment, language.outcome(scanned.id)
+        )
+        segments.append(
+            JudgeSegment(
+                segment.text,
+                eligible,
+                segment.speaker,
+                segment.preceding,
+                segment.following,
+            )
+        )
+        if eligible:
+            sources[scanned.id] = {
+                asset: scan.fingerprints[asset]
+                for asset in scan.dependencies[scanned.id]
+            }
+    return segments, sources
 
 
 def eligible_occurrences(

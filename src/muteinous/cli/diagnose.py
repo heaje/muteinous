@@ -175,6 +175,9 @@ def _problem(problem: Problem) -> None:
         ProblemKind.SPEECH_RESULTS_UNREADABLE: (
             f"Saved speech results unreadable; recomputing: {detail}"
         ),
+        ProblemKind.SAVED_RESULTS_OUTDATED: (
+            f"Saved results are out of date; scan again: {detail}"
+        ),
         ProblemKind.SPEECH_NOT_SAVED: f"Could not save speech results: {detail}",
         ProblemKind.CHOICE_STORE_UNAVAILABLE: (
             "Saved-results store unavailable; no contextual choice was changed."
@@ -315,8 +318,6 @@ def main(argv: Sequence[str] | None = None) -> int:
                         last_time,
                         previous_counts,
                     )
-                    if event.final and stage and stage != previous_stage:
-                        print(f"Progress: {stage}", file=sys.stderr)
                 elif isinstance(event, ScanFinished):
                     scan = event.scan
                     print(

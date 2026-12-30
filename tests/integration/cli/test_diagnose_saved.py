@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from muteinous.cli.diagnose import main
-from muteinous.core.filtering.settings import GlobalSettings
+from muteinous.core.filtering.settings import ContentSettings, GlobalSettings
 from muteinous.core.speech.stages import Recognition
 from muteinous.infrastructure.inference.context_judge import JudgeAdapter
 from muteinous.infrastructure.inference.pipeline import SpeechPlan
@@ -16,6 +16,7 @@ from muteinous.infrastructure.persistence import contextual_overrides as overrid
 from muteinous.infrastructure.persistence.censorship_settings import (
     UserConfiguration,
     save_configuration,
+    set_content_settings,
 )
 from muteinous.infrastructure.persistence.contextual_overrides import (
     OVERRIDES_FILENAME,
@@ -221,6 +222,37 @@ def test_changed_word_setting_rejudges(
     output = capsys.readouterr().out
     assert len(loads) == 2
     assert "judged now" in output
+
+
+def test_per_game_settings_are_reported_and_used(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    installed_fake_judge: JudgeAdapter,
+) -> None:
+    del installed_fake_judge
+    _setup(tmp_path, monkeypatch, "bitch")
+    folder = tmp_path / "synthetic-installation"
+    service = workflow_service.WorkflowService(
+        tmp_path / "app", tmp_path / "models", tmp_path / "tools"
+    )
+    try:
+        session = service.open(folder)
+        set_content_settings(
+            tmp_path / "app",
+            session.content_id,
+            ContentSettings(audio_enabled=False),
+        )
+    finally:
+        service.close()
+
+    assert main(_run(folder, tmp_path)) == 0
+    output = capsys.readouterr().out
+    game_line = next(
+        line for line in output.splitlines() if line.startswith("Per-game settings:")
+    )
+    assert "audio=False" in game_line
+    assert output.index(game_line) < output.index("Audio censorship is disabled")
 
 
 def test_unreadable_saved_filtering_bundle_is_recomputed(

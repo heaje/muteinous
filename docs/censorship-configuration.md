@@ -8,7 +8,7 @@ This slice implements the durable user settings and effective configuration foun
 
 This is not a catalog or word-data release, installed-content outdated-marking service, edit planner, style implementation beyond silence/asterisks, named-preset feature, Apply flow, or UI. The #248 core edit-outcome basis is documented in the [reevaluation guide](filtering-reevaluation.md); the developer diagnostic compares and saves a required-edit record, but does not mark installed content outdated.
 
-The developer diagnostic command loads global settings for matching and does not apply per-content censorship settings.
+The developer diagnostic command applies effective per-content settings when configured and prints a `Per-game settings:` line.
 
 ## Module map
 

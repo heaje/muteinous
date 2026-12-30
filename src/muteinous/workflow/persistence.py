@@ -85,19 +85,12 @@ def record_edit_basis(
     is_current: Freshness,
 ) -> EditBasisReport:
     """Compare and, when complete, save the current required-edit basis."""
-    analyzed_audio = tuple(
-        line.audio
-        for segment in scan.segments
-        if (line := preview.line(segment.id)).audio is not None
-        and line.speech is not None
-    )
-    unevaluated = segments_without_complete_assessment(scan, speech)
-    basis = edit_basis(
-        config,
-        language,
-        scan.fingerprints,
-        audio=analyzed_audio,
-        unevaluated=unevaluated,
+    basis = compute_edit_basis(
+        config=config,
+        language=language,
+        scan=scan,
+        speech=speech,
+        preview=preview,
     )
     if basis.edits is None:
         return EditBasisReport(basis, "incomplete; not saved", False)
@@ -146,3 +139,28 @@ def record_edit_basis(
         + ", ".join(reason.value for reason in reasons)
     )
     return EditBasisReport(basis, message, True, warning=warning)
+
+
+def compute_edit_basis(
+    *,
+    config: EffectiveConfiguration,
+    language: LanguageAssessment,
+    scan: ScanResult,
+    speech: SpeechScanResult,
+    preview: PreviewService,
+) -> EditBasis:
+    """Compute the edit comparison basis without persistence side effects."""
+    analyzed_audio = tuple(
+        line.audio
+        for segment in scan.segments
+        if (line := preview.line(segment.id)).audio is not None
+        and line.speech is not None
+    )
+    unevaluated = segments_without_complete_assessment(scan, speech)
+    return edit_basis(
+        config,
+        language,
+        scan.fingerprints,
+        audio=analyzed_audio,
+        unevaluated=unevaluated,
+    )
