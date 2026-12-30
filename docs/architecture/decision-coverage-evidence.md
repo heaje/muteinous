@@ -354,8 +354,8 @@ content-based audio classification, and raw ACM decoding with PyAV first and a
 structurally checked vgmstream fallback. Synthetic tests cover parsing, entry
 identity, decoder fallback and rejection.
 
-KEY files are not read, so resource names are not shown. Whether #258 needs KEY
-reading is an open maintainer decision; #258 stays open.
+KEY V1 display-name behavior is tracked separately in
+[#387](#infinity-engine-key-resource-names-387).
 
 Implementation choices in this change, not decided by the maintainer: raw ACM
 output follows the header channel count, and streams that end before their
@@ -422,6 +422,24 @@ releases of the same game; the other 189 BIF archives and therefore any raw ACM
 inside them; mod or user-added files; anything past the measured start of each
 file; listening to the audio; Fallout or other non-Infinity Engine games whose
 loose `.acm` files the scanner would also read.
+
+## Infinity Engine KEY resource names (#387)
+
+KEY V1 tables provide display-only names for matching BIF file indices; segment
+identity and source dependencies are unchanged. Matching checks nearby KEY files
+using exact relative paths and then the longest component-boundary path suffix.
+These are implementation choices not decided by the maintainer. A damaged KEY
+V1 is recorded as a scan failure, making the scan incomplete. Tests use
+synthetic fixtures only and cover parsing, path matching, type agreement,
+conflicting and damaged KEY files, rescans, saved results and the diagnostic
+line. The coordinator ran only the name lookup (not a scan, speech or
+diagnostic run) read-only on one installation of one Infinity Engine game, on
+Windows (aggregates only): all 33,548 WAV entries of its 216 BIF archives got
+a name with no failures, 17,877 in archives at the paths its KEY lists and
+15,671 in localized copies under another folder, matched by path suffix. Not
+verified: that the names are the ones dialogue text refers to, other games or
+releases, per-disc layouts, compressed BIF variants, and real installations on
+Linux or macOS.
 
 ## P3A archive reading (#259)
 

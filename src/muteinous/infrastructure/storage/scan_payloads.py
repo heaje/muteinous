@@ -111,6 +111,8 @@ def scan_value(scan: ScanResult) -> dict[str, object]:
             str(asset): fingerprint
             for asset, fingerprint in scan.empty_containers.items()
         }
+    if scan.resource_names:
+        value["resource_names"] = dict(scan.resource_names)
     return value
 
 
@@ -164,6 +166,11 @@ def _decode_scan(value: dict[str, Any]) -> ScanResult:
         _text(key): tuple(_portion(item) for item in items)
         for key, items in value.get("language_portions", {}).items()
     }
+    resource_names = {
+        _text(key): _text(item) for key, item in value.get("resource_names", {}).items()
+    }
+    if not resource_names.keys() <= ids:
+        raise ValueError("Resource name refers to an unknown segment")
     unused_value = value.get("unused_chunks")
     unused_chunks = (
         None
@@ -191,6 +198,7 @@ def _decode_scan(value: dict[str, Any]) -> ScanResult:
             for key, reason in value.get("skipped", {}).items()
         },
         _fingerprints(value.get("empty_containers", {})),
+        resource_names,
     )
 
 

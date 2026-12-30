@@ -29,7 +29,8 @@ UE4 cooked SoundWaves in legacy pak archives are also scanned under their
 the [legacy pak cooked-audio limits](unreal-pak-reading.md#cooked-soundwave-audio-254).
 
 Infinity Engine BIF archives are read directly from their file tables. Audio
-segment IDs are `bif:<archive path>::<file index>`; KEY files are not read.
+segment IDs are `bif:<archive path>::<file index>`; nearby KEY V1 files may
+provide display-only resource names without changing identity.
 Compressed BIF variants are refused. See the
 [Infinity Engine reading guide](infinity-engine-reading.md).
 

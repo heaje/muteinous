@@ -63,6 +63,7 @@ from muteinous.plugins.video_games.formats.errors import (
     UnsupportedFormat,
 )
 from muteinous.plugins.video_games.scanning.inventory import enumerate_candidates
+from muteinous.plugins.video_games.scanning.names import read_resource_names
 from muteinous.plugins.video_games.scanning.readers import (
     copy_bank_entry,
     read_bank_sound,
@@ -1199,6 +1200,12 @@ def submit_scan(
         reason = validate_scan_plan(submitted, check_original)
         if reason is not None:
             raise ValueError(reason)
+        resource_names, name_failures = read_resource_names(
+            root,
+            [segment.id for segment in segments],
+            cancelled=lambda: context.cancelled,
+        )
+        failures.update(name_failures)
         scanned = ScanResult(
             namespace.content_id,
             namespace.source_id,
@@ -1211,6 +1218,7 @@ def submit_scan(
             unused_chunks=unused_chunks,
             skipped=skipped,
             empty_containers=empty_containers,
+            resource_names=resource_names,
         )
         return with_language_evidence(
             scanned,

@@ -401,6 +401,9 @@ def _run_jobs(
             )
         for asset, reason in scan.skipped.items():
             print(f"Skipped (not a failure) {asset}: {reason}")
+        for segment in scan.segments:
+            if segment.id in scan.resource_names:
+                print(f"Sound {segment.id}: name={scan.resource_names[segment.id]}")
         code = 0
         speech: SpeechScanResult | None = None
         if not scan.segments:
