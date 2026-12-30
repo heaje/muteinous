@@ -33,7 +33,9 @@ are refused. Detection decompresses only the start of a Zlib, Gzip or Zstandard
 block; LZ4 decodes the first block whole. Blocks that do not decode as declared
 are refused. Scan failures distinguish `key_required` from `key_incorrect`; a
 wrong key cannot be distinguished from modified data or an unsupported
-encryption scheme.
+encryption scheme. Before version 8, only Zlib and Gzip compression flags are
+recognized; other flags, including custom flags used for Oodle, are
+unsupported.
 
 A `.pak` file that is not an Unreal pak is recorded as a quiet skipped note,
 not a scan failure. Truncated, corrupt, encrypted-without-a-usable-key and
@@ -56,27 +58,32 @@ decompressed data; see the [IoStore reading guide](unreal-iostore-reading.md).
 ## Encrypted pak keys and format evidence
 
 Encrypted indexes and entries use AES-256 ECB. An encrypted index is verified
-by its footer SHA-1 after decryption. Index padding is included in that digest
-as inferred from the reader's check; this has not been verified against a
-decrypted real archive. For entry-only encryption, verification tries up to 32
-compressed encrypted entries, then up to 32 uncompressed encrypted entries
-selected for likely content (`.uasset`, `.umap`, or a supported audio/container
-suffix). A compressed candidate proves the key when its first complete block
-decompresses to its declared size. An uncompressed candidate proves it when
-decrypted bytes have a recognized content signature. A key is accepted only
-when one of these checks succeeds; if no candidate proves it, the key is
-reported as unverifiable. An encrypted uncompressed entry whose stored size
-differs from its declared size is refused.
+by its footer SHA-1 after decryption. For entry-only encryption, verification
+tries up to 32 compressed encrypted entries, then up to 32 uncompressed
+encrypted entries selected for likely content (`.uasset`, `.umap`, or a
+supported audio/container suffix). A compressed candidate proves the key when
+its first complete block decompresses to its declared size. An uncompressed
+candidate proves it when decrypted bytes have a recognized content signature.
+A key is accepted only when one of these checks succeeds; if no candidate
+proves it, the key is reported as unverifiable. An encrypted uncompressed
+entry whose stored size differs from its declared size is refused.
 
-Read-only inspection without keys established these facts only for encrypted-
-index paks of versions 4–6 and entry hashes: footer index hashes do not match
-the stored encrypted index bytes; entry hashes match encrypted entry bytes,
-with a few unexplained uncompressed-entry exceptions; and encrypted compressed
-entries record padded size. A decrypted-byte hash match is also accepted for
-encrypted uncompressed entries as an unverified compatibility fallback. It is
-inferred, not verified, that the index hash covers decrypted padded bytes and
-that v10+ handling decrypts both the primary and full-directory indexes. No
-real archive has been decrypted; tests are synthetic.
+Read-only inspection without keys established that encrypted-index paks of
+versions 4–6 have footer hashes that do not match the stored encrypted index
+bytes, that encrypted compressed entries record padded size, and that entry
+hashes match encrypted bytes except for a few unexplained uncompressed-entry
+exceptions. A decrypted-byte hash match is also accepted for encrypted
+uncompressed entries as an unverified compatibility fallback.
+
+Read-only decryption with a user-supplied key confirmed that a version 4
+encrypted index decrypts and its footer SHA-1 matches the decrypted bytes.
+Encrypted uncompressed entries decrypted and passed their entry hash checks.
+Encrypted compressed entries' ciphertext matched their entry hashes, and each
+block decrypted to a valid compressed-stream header. No sound was read from a
+real archive: its legacy-pak compression is unsupported, so compressed entry
+contents were not decompressed. Handling for version 10 and later remains
+inferred, including decryption of both the primary and full-directory indexes;
+other versions remain untested on real data. Tests are synthetic.
 
 The index is limited to 256 MiB and 1,000,000 entries; names are limited to
 1024 characters. A decoded block is limited to 16 MiB, a stored block to

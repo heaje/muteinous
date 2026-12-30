@@ -26,7 +26,7 @@
 
 | Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
 | --- | --- | --- | --- | --- |
-| D134 | Initial / as applicable | In progress | [#262](https://github.com/heaje/muteinous/issues/262) | User-supplied keys support encrypted pak indexes and entries in all supported pak versions; key storage and hidden terminal prompt are described in the [diagnostic guide](../diagnostic-command.md#encrypted-pak-keys). IoStore encryption remains unsupported. Synthetic tests only; no real archive has been decrypted, so real-key decryption is unverified. |
+| D134 | Initial / as applicable | In progress | [#262](https://github.com/heaje/muteinous/issues/262) | User-supplied keys support encrypted pak indexes and entries in all supported pak versions; key storage and hidden terminal prompt are described in the [diagnostic guide](../diagnostic-command.md#encrypted-pak-keys). IoStore encryption remains unsupported. Synthetic tests plus read-only real-key decryption evidence for v4: the encrypted index footer hash matched decrypted bytes, uncompressed entries decrypted and passed entry hashes, and compressed-entry ciphertext matched its hash with blocks decrypting to valid compressed-stream headers. No sound or compressed entry contents were decoded in real data; v10+ handling is inferred and untested on real data, as are other versions. |
 
 ## D135
 
