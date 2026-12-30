@@ -146,7 +146,7 @@
 
 | Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
 | --- | --- | --- | --- | --- |
-| D18 | Initial / as applicable | No implementation evidence | — | — |
+| D18 | Initial / as applicable | No implementation evidence | [#449](https://github.com/heaje/muteinous/issues/449) | 2026-12-30: [amendment](decisions-amendments-december.md#amendment-2026-12-30-experimental-installation-may-replace-a-loose-game-file-d135-449) adds one D135 replacement case; documentation only, not implemented. |
 
 ## D19
 

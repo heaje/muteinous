@@ -43,7 +43,7 @@ Reference-based navigation, not a determination of amendment scope. Read the [fu
 >
 > **Later amendment:** The [2026-12-26 amendment](decisions-amendments-december.md#amendment-2026-12-26-native-windows-and-containerised-linux-builds-and-the-optional-oozextract-package-277-276) permits only the optional compiled `oozextract` package alongside the pure-Python `muteinous` package.
 >
-> **Later amendment:** The [2026-12-30 amendment](decisions-amendments-december.md#amendment-2026-12-30-first-usable-version-choices-449) chooses PySide6 as the desktop toolkit and requires the app to work on Windows, Linux and macOS.
+> **Later amendment:** The [2026-12-30 amendment](decisions-amendments-december.md#amendment-2026-12-30-first-usable-version-choices-449) chooses PySide6 as the desktop toolkit, which the text below leaves open, and requires the app to work on Windows, Linux and macOS.
 
 **Status: Agreed (implementation-organization baseline; illustrative module names, not frozen signatures).** Use one installable Python application package in a standard `src/muteinous/` layout with `pyproject.toml`, not multiple distributable packages, microservices, or a speculative framework. The main package groups are **`models/`**, **`core/`**, **`plugins/`**, **`infrastructure/`**, **`ui/`**, and an optional, small **`cli/`**. Prefer simple modules and add subpackages only when real implementation complexity requires them. Keep the chosen module names and file splits flexible during implementation while preserving the ownership and dependency boundaries below.
 

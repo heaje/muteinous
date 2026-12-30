@@ -181,6 +181,8 @@ Related records: [11-28 external-tool architecture](decisions-governance.md#appr
 
 Coverage: [D18](decision-coverage-native-boundaries.md#d18).
 
+Later amendment: [2026-12-30 loose-file replacement in an experimental installation (#449)](decisions-amendments-december.md#amendment-2026-12-30-experimental-installation-may-replace-a-loose-game-file-d135-449).
+
 Related records: [11-28 external-tool architecture](decisions-governance.md#approved-external-tool-architecture-2026-11-28).
 
 ## [D19 — Small per-installation manifest for ownership and recovery](decisions-native-boundaries.md#d19--small-per-installation-manifest-for-ownership-and-recovery)
