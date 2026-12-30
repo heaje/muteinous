@@ -23,7 +23,9 @@ is zero; if only one condition holds, the container is reported as unsupported.
 Encrypted containers, newer versions, unsupported compression, and chunks
 spanning partitions are reported unsupported. Malformed or truncated
 indexes, unsafe or duplicate paths, overlapping blocks, and failed chunk
-integrity checks are reported. Signature blocks are skipped, not verified.
+integrity checks are reported. A scan's summary line for unclaimed entries
+that could not be read gives their count and the first reason. Signature blocks
+are skipped, not verified.
 
 ## Cooked SoundWave audio (#254)
 
