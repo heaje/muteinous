@@ -220,9 +220,14 @@ class VgmstreamDecoder:
             argv.extend(("-s", str(subsong)))
         argv.extend(("-w", "-o", str(wave), str(source)))
         self._run(argv, wave, directory, stdout, stderr, cancelled)
-        return _validated_result(
-            wave, stdout.read_text(encoding="utf-8", errors="replace")
-        )
+        try:
+            return _validated_result(
+                wave, stdout.read_text(encoding="utf-8", errors="replace")
+            )
+        except ToolError:
+            raise
+        except OSError as error:
+            raise ToolFailure("vgmstream returned an invalid decode result") from error
 
     def decode_range(
         self,

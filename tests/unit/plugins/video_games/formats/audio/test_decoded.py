@@ -95,6 +95,7 @@ def test_decoded_reader_restores_output_when_reopen_fails(
         nonlocal fail_once
         if (
             fail_once
+            and not decoded.path.exists()
             and isinstance(file, (str, Path))
             and Path(file).name.startswith("muteinous-pcm-")
         ):
@@ -109,6 +110,7 @@ def test_decoded_reader_restores_output_when_reopen_fails(
         nonlocal fail_once
         if (
             fail_once
+            and not decoded.path.exists()
             and isinstance(file, (str, Path))
             and Path(file).name.startswith("muteinous-pcm-")
         ):
@@ -118,7 +120,7 @@ def test_decoded_reader_restores_output_when_reopen_fails(
 
     monkeypatch.setattr(os, "open", fail_os_reopen)
     reader = DecodedPCMReader(decoded, "synthetic")
-    assert decoded.path.exists()
+    assert not decoded.path.exists()
     assert tuple(reader.blocks()) == (struct.pack("<hh", 1, -1),)
     reader.close()
 

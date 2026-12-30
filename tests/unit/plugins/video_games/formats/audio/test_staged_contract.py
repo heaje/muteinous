@@ -201,23 +201,24 @@ def test_range_rejection_uses_single_path_without_starting_another_range(
     tmp_path: Path,
 ) -> None:
     def reject(_path: Path, index: int, _cancelled: object) -> None:
-        if index == 4:
+        if index in {4, 8}:
             raise MalformedFormat("synthetic protected sound")
 
     decoder = _Decoder(40)
     bank = _bank(tmp_path, decoder, reject)
     assert bank.count(first_needed=True) == 40
-    for index in range(1, 10):
-        if index == 4:
+    for index in range(1, 41):
+        if index in {4, 8}:
             with pytest.raises(MalformedFormat, match="synthetic protected sound"):
                 bank.open(index)
         else:
             _blocks(bank.open(index))
     bank.close()
-    assert decoder.starts.count(("range", 2, 33)) == 1
-    assert not any(
-        kind == "range" and first > 2 for kind, first, _last in decoder.starts
-    )
+    assert decoder.starts == [
+        ("single", 1, 1),
+        ("range", 2, 33),
+        ("range", 34, 40),
+    ]
     assert not bank.path.parent.exists()
 
 

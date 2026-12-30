@@ -210,6 +210,37 @@ def test_nonzero_exit_is_not_a_limit_failure(tmp_path: Path) -> None:
     assert not isinstance(caught.value, ToolLimitExceeded)
 
 
+def test_range_nonzero_exit_is_a_tool_failure(tmp_path: Path) -> None:
+    with pytest.raises(ToolFailure, match="exited unsuccessfully"):
+        _decoder(tmp_path, "nonzero").decode_range(tmp_path / "source", tmp_path, 1, 3)
+
+
+def test_range_timeout_is_a_tool_limit(tmp_path: Path) -> None:
+    decoder = _decoder(tmp_path, "hang", DecodeLimits(timeout_seconds=0.05))
+    with pytest.raises(ToolLimitExceeded, match="0.05-second time limit"):
+        decoder.decode_range(tmp_path / "source", tmp_path, 1, 3)
+
+
+def test_decode_report_read_errors_become_tool_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real_read_text = Path.read_text
+
+    def fail_report_read(
+        path: Path,
+        encoding: str | None = None,
+        errors: str | None = None,
+        newline: str | None = None,
+    ) -> str:
+        if path.name == "vgmstream.stdout":
+            raise OSError("synthetic report read failure")
+        return real_read_text(path, encoding, errors, newline)
+
+    monkeypatch.setattr(Path, "read_text", fail_report_read)
+    with pytest.raises(ToolFailure, match="invalid decode result"):
+        _decoder(tmp_path, "success").decode(tmp_path / "source", tmp_path)
+
+
 def test_missing_executable_is_unavailable(tmp_path: Path) -> None:
     with pytest.raises(ToolUnavailable):
         VgmstreamDecoder((str(tmp_path / "missing.exe"),)).decode(

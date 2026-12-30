@@ -45,29 +45,37 @@ class DecodedPCMReader:
         size = self._info.frames * self._info.frame_bytes
         self._pcm: BinaryIO | None = None
         try:
-            self._pcm = self._take_output(decoded.path, decoded.data_offset)
+            self._pcm, source_path, moved_path = self._take_output(decoded.path)
             if self._pcm is None:
-                require_temporary_space(size)
-                with temporary_writes():
-                    self._pcm = cast(BinaryIO, tempfile.TemporaryFile())
-                with temporary_writes():
-                    with decoded.path.open("rb") as source:
-                        source.seek(decoded.data_offset)
-                        remaining = size
-                        while remaining:
-                            if cancelled is not None and cancelled():
-                                raise ReadCancelled("decoded PCM read cancelled")
-                            block = source.read(min(64 * 1024, remaining))
-                            if not block:
-                                raise MalformedFormat("truncated decoded PCM")
-                            assert self._pcm is not None
-                            self._pcm.write(block)
-                            remaining -= len(block)
+                try:
+                    require_temporary_space(size)
+                    with temporary_writes():
+                        self._pcm = cast(BinaryIO, tempfile.TemporaryFile())
+                    with temporary_writes():
+                        with source_path.open("rb") as source:
+                            source.seek(decoded.data_offset)
+                            remaining = size
+                            while remaining:
+                                if cancelled is not None and cancelled():
+                                    raise ReadCancelled("decoded PCM read cancelled")
+                                block = source.read(min(64 * 1024, remaining))
+                                if not block:
+                                    raise MalformedFormat("truncated decoded PCM")
+                                assert self._pcm is not None
+                                self._pcm.write(block)
+                                remaining -= len(block)
+                finally:
+                    if moved_path is not None:
+                        try:
+                            moved_path.unlink()
+                        except OSError:
+                            pass
                 assert self._pcm is not None
                 self._pcm.seek(0)
             else:
                 if os.fstat(self._pcm.fileno()).st_size < decoded.data_offset + size:
                     raise MalformedFormat("truncated decoded PCM")
+                self._pcm.seek(decoded.data_offset)
         except BaseException:
             if self._pcm is not None:
                 with temporary_writes():
@@ -75,35 +83,38 @@ class DecodedPCMReader:
             raise
 
     @staticmethod
-    def _take_output(path: Path, offset: int) -> BinaryIO | None:
-        name = None
-        moved = False
+    def _take_output(path: Path) -> tuple[BinaryIO | None, Path, Path | None]:
+        name: str | None = None
+        current_path = path
+        moved_path: Path | None = None
+        stream: BinaryIO | None = None
         try:
             fd, name = tempfile.mkstemp(prefix="muteinous-pcm-")
             os.close(fd)
-            os.replace(path, name)
-            moved = True
+            try:
+                os.replace(path, name)
+            except OSError:
+                os.unlink(name)
+                return None, path, None
+            current_path = Path(name)
+            moved_path = current_path
             if sys.platform == "win32":
-                fd = os.open(name, os.O_RDONLY | os.O_TEMPORARY | os.O_BINARY)
-                stream = os.fdopen(fd, "rb")
-                stream.seek(offset)
-                return stream
-            stream = open(name, "rb")
-            os.unlink(name)
-            stream.seek(offset)
-            return stream
+                fd = os.open(
+                    str(current_path), os.O_RDONLY | os.O_TEMPORARY | os.O_BINARY
+                )
+                return os.fdopen(fd, "rb"), current_path, moved_path
+            stream = open(current_path, "rb")
+            current_path.unlink()
+            return stream, current_path, None
         except OSError:
-            if moved and name is not None:
-                try:
-                    os.replace(name, path)
-                except OSError:
-                    raise
-            if name is not None:
+            if stream is not None:
+                stream.close()
+            if name is not None and moved_path is None:
                 try:
                     os.unlink(name)
                 except OSError:
                     pass
-            return None
+            return None, current_path, moved_path
 
     @property
     def info(self) -> PCMFormat:
