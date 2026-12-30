@@ -778,3 +778,38 @@ When an xWMA sound in an XACT wave bank decodes shorter than the bank says, it i
 - Requirement as read by the supervising agent session: an empty SEAD placeholder sound (codec 0 with no data) is not listed and is not a failure; it is no longer a scan skipped note or part of skipped totals; the file and count are logged at DEBUG. The two #352 skipped notes are unchanged.
 - **Implementation choices, not decided by the maintainer:** logger `muteinous.plugins.video_games.scanning.job`; one line per file in which this scan read empty sounds, with the file's path relative to the scanned folder; sounds reused from an earlier scan are not reread, so an unchanged file logs nothing and a file listed again can log fewer than it holds; a scan saved with the old note still loads and keeps it until that installation is rescanned, and a rescan drops it; banks are no longer staged again only to recount.
 - The application configures no logging output, so the DEBUG line is not shown anywhere unless a caller enables it.
+
+## Amendment 2026-12-30: first usable version choices (#449)
+
+**Status: Decided by the maintainer on 2026-12-30 ([#448](https://github.com/heaje/muteinous/issues/448), [#449](https://github.com/heaje/muteinous/issues/449)); not implemented.** These choices refine [D17](decisions-native-boundaries.md#d17--plugins-propose-destinations-shared-installation-infrastructure-validates-and-writes), [D19](decisions-native-boundaries.md#d19--small-per-installation-manifest-for-ownership-and-recovery), [D159](decisions-governance.md#d159--phase-initial-release-around-automated-censorship-and-basic-review) and [D160](decisions-governance.md#d160--organize-the-python-implementation-around-models-core-plugins-infrastructure-and-presentation) where noted; the rest are new requirements. The related change to D135 is recorded [separately](#amendment-2026-12-30-experimental-installation-may-replace-a-loose-game-file-d135-449). Safeguards not named here are unchanged.
+
+1. **Mod files first (refines D17).** Use a separate mod file wherever the engine loads one. Replace the game's own files only when that is the only way, with the original saved first.
+2. **Second format to write.** Ogg Opus is the second audio format to write, after PCM WAV. This orders writing; it does not change which formats are read.
+3. **First real-game test.** It uses an installed game the maintainer chose, with no separate copy. The tested lines must come as early in the game as possible. The test is tracked in [#462](https://github.com/heaje/muteinous/issues/462). Each test installation still needs explicit approval ([D135](decisions-discovery.md#d135--allow-explicitly-approved-reversible-experiments-for-unverified-mod-loader-acceptance)).
+4. **Desktop toolkit (settles what D160 left open).** The desktop toolkit is PySide6: `PySide6-Essentials` for windows and `PySide6-Addons` for sound playback. Both are approved as dependencies. Neither is in the project's dependencies yet; the first work that uses each adds it. The app must work on Windows, Linux and macOS. See the [licensing inventory](../licensing-inventory.md#runtime-dependencies).
+5. **First version (refines D159).** The first version is for the maintainer's own Windows PC. An installer comes later. This does not drop the requirement in item 4 that the app work on Windows, Linux and macOS.
+6. **Audio first (refines D159).** The first version censors audio only; subtitles come later. The native-text decisions are kept for later, not rescinded. Content left unchanged must not be presented as censored ([D143](decisions-discovery.md#d143--allow-user-selected-partial-censorship-coverage-without-weakening-required-edit-completeness)).
+7. **Anti-cheat.** For a game with anti-cheat, warn and let the player decide. The warning is in addition to the other safeguards. How anti-cheat is detected and how the warning is worded are not decided here; [D132](decisions-discovery.md#d132--prohibit-maintained-game-specific-knowledge-in-the-codebase) still forbids a per-title list.
+8. **Saved originals (refines D19).** Saved originals are kept in the app's own folder. The layout inside it, and what uninstalling does with them, are not decided here.
+
+## Amendment 2026-12-30: experimental installation may replace a loose game file (D135, #449)
+
+**Status: Decided by the maintainer on 2026-12-30 ([#449](https://github.com/heaje/muteinous/issues/449)); not implemented. An agent session drafted the wording for the maintainer's review.** Amends [D135](decisions-discovery.md#d135--allow-explicitly-approved-reversible-experiments-for-unverified-mod-loader-acceptance).
+
+D135 requires an experimental installation to use a standalone mod placement and never to replace original game archives or files in place. As the only exception, an experimental installation may replace a loose game file (an individual file in the game's folder, not an archive and not an entry inside one) when all of these hold:
+
+- replacing is the only way to deliver the change: where the engine loads a separate mod file, that is used instead;
+- the replacement has the same name and format as the file it replaces; it may be larger or smaller in bytes; and
+- before the file is replaced, the original is saved and can be restored.
+
+Here the unverified part is whether the game accepts the changed file. For this exception only, replacement backed by the saved original stands in for the non-destructive standalone placement that D135, [D17](decisions-native-boundaries.md#d17--plugins-propose-destinations-shared-installation-infrastructure-validates-and-writes) and [D18](decisions-native-boundaries.md#d18--plugin-returns-small-declarative-installation-plan) otherwise require. The change must still be reversible, and original game archives are still never replaced in an experimental installation.
+
+Every other D135 safeguard stays, including:
+
+- all requested native outputs first pass D05/D24 validation (format, engine structure, fidelity, completeness and freshness);
+- the installation is clearly labelled experimental;
+- before each test installation, the user is told that game acceptance and playback are unverified, is shown the proposed change and how to undo it, and gives a fresh, explicit approval separate from routine Apply; approval waives no validation or safety check;
+- the shared installer rechecks destination identity, ownership and conflicts, path safety, installation state including D141's game-not-running check, and a safe restore plan; absence or uncertainty of any of these blocks the test;
+- experimental status and managed-file hashes are recorded in the installation manifest, with normal verify, removal and restore;
+- unowned or ambiguous third-party files are never overwritten or deleted, no path is guessed, and no game-specific knowledge is added (D132-D133);
+- writing the file does not show that the game accepts it; only explicit, user-confirmed in-game evidence marks acceptance verified, and only for that local installation.

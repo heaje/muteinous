@@ -42,6 +42,8 @@ These maintainer-approved amendments settle outstanding M2 planning questions. T
 
 ### Amendment 2026-11-26: Scan contract and first native format
 
+> **Later amendment:** The [2026-12-30 amendment](decisions-amendments-december.md#amendment-2026-12-30-first-usable-version-choices-449) makes Ogg Opus the second format to write, after PCM WAV. The order below was for scanning.
+
 **Status: Approved by the maintainer.** Refines D03, D16 and D132.
 
 - Define the scan contract **together with the first real format reader**, growing it from demonstrated needs of actual consumers. Do not create a standalone up-front contract issue or speculative interfaces. Keep the common plugin-facing contract minimal; add optional capabilities only for demonstrated variation, reaffirming D03 and D16.

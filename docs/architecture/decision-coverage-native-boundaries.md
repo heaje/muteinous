@@ -138,7 +138,7 @@
 
 | Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
 | --- | --- | --- | --- | --- |
-| D17 | Initial / as applicable | No implementation evidence | — | — |
+| D17 | Initial / as applicable | No implementation evidence | [#449](https://github.com/heaje/muteinous/issues/449) | 2026-12-30: [amendment](decisions-amendments-december.md#amendment-2026-12-30-first-usable-version-choices-449) (mod files first) recorded; documentation only, not implemented. |
 
 ## D18
 
@@ -154,7 +154,7 @@
 
 | Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
 | --- | --- | --- | --- | --- |
-| D19 | Initial / as applicable | No implementation evidence | — | D180 distinguishes actual required edit outcomes from filtering-input identities; independent manifest checks remain required. |
+| D19 | Initial / as applicable | No implementation evidence | [#449](https://github.com/heaje/muteinous/issues/449) | D180 distinguishes actual required edit outcomes from filtering-input identities; independent manifest checks remain required. 2026-12-30: [amendment](decisions-amendments-december.md#amendment-2026-12-30-first-usable-version-choices-449) places saved originals in the app's own folder; documentation only, not implemented. |
 
 ## D20
 

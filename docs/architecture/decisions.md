@@ -34,6 +34,8 @@ The [2026-12-29 context judge low-confidence amendment (#102)](decisions-amendme
 
 The [2026-12-30 long-clip in-flight amendment (#381)](decisions-amendments-december.md#amendment-2026-12-30-a-long-clip-counts-one-piece-toward-the-in-flight-limit-381) amends 286-D01 accounting only; 130-D01's limit formula is unchanged.
 
+The [2026-12-30 first usable version amendment (#449)](decisions-amendments-december.md#amendment-2026-12-30-first-usable-version-choices-449) refines D17, D19, D159 and D160 and adds requirements without new D-numbers. The [2026-12-30 loose-file replacement amendment (#449)](decisions-amendments-december.md#amendment-2026-12-30-experimental-installation-may-replace-a-loose-game-file-d135-449) amends D135.
+
 The [2026-12-23 format-code reuse amendment](decisions-amendments-december.md#amendment-2026-12-23-reuse-general-format-code-from-hushpatch-under-apache-20-64) grants permission only and does not adopt a dependency or change a D-number.
 
 The [2026-12-23 vgmstream r2168 amendment](decisions-amendments-december.md#amendment-2026-12-23-use-the-official-vgmstream-r2168-release-for-wwise-reading-64), as widened by the [2026-12-24 amendment](decisions-amendments-december.md#amendment-2026-12-24-extend-vgmstream-r2168-decoder-approval-236), provisionally approves the pinned binary on demand for Wwise reading and, more widely, formats PyAV cannot read; accepted rights questions remain unresolved.
@@ -171,6 +173,8 @@ Related records: [11-26 Scan contract and first native format](decisions-amendme
 
 Coverage: [D17](decision-coverage-native-boundaries.md#d17).
 
+Later amendment: [2026-12-30 first usable version choices (#449)](decisions-amendments-december.md#amendment-2026-12-30-first-usable-version-choices-449).
+
 Related records: [11-28 external-tool architecture](decisions-governance.md#approved-external-tool-architecture-2026-11-28).
 
 ## [D18 — Plugin returns small declarative installation plan](decisions-native-boundaries.md#d18--plugin-returns-small-declarative-installation-plan)
@@ -182,6 +186,8 @@ Related records: [11-28 external-tool architecture](decisions-governance.md#appr
 ## [D19 — Small per-installation manifest for ownership and recovery](decisions-native-boundaries.md#d19--small-per-installation-manifest-for-ownership-and-recovery)
 
 Coverage: [D19](decision-coverage-native-boundaries.md#d19).
+
+Later amendment: [2026-12-30 first usable version choices (#449)](decisions-amendments-december.md#amendment-2026-12-30-first-usable-version-choices-449).
 
 Related records: [11-27 Supporting models and replaceability](decisions-amendments-m1-m2.md#amendment-2026-11-27-supporting-models-and-replaceability) · [11-28 external-tool architecture](decisions-governance.md#approved-external-tool-architecture-2026-11-28) · [12-02 D180](decisions-filtering.md#d180--immutable-filtering-results-and-distinct-validityoutcome-fingerprints).
 
@@ -871,6 +877,8 @@ Related records: [11-25 Native reconstruction fidelity](decisions-amendments-m1-
 
 Coverage: [D135](decision-coverage-discovery.md#d135).
 
+Later amendment: [2026-12-30 loose-file replacement in an experimental installation (#449)](decisions-amendments-december.md#amendment-2026-12-30-experimental-installation-may-replace-a-loose-game-file-d135-449).
+
 Related records: [11-25 Native reconstruction fidelity](decisions-amendments-m1-m2.md#amendment-2026-11-25-native-reconstruction-fidelity) · [11-29 Issue #53](decisions-amendments-m1-m2.md#approved-issue-53-implementation-decisions-2026-11-29).
 
 ## [D136 — Permit locally confirmed speech roles for uncertain scanned audio](decisions-discovery.md#d136--permit-locally-confirmed-speech-roles-for-uncertain-scanned-audio)
@@ -1009,11 +1017,15 @@ Related records: [12-02 D176](decisions-filtering.md#d176--required-context-mode
 
 Coverage: [D159](decision-coverage-governance.md#d159).
 
+Later amendment: [2026-12-30 first usable version choices (#449)](decisions-amendments-december.md#amendment-2026-12-30-first-usable-version-choices-449).
+
 Related records: [12-02 D176](decisions-filtering.md#d176--required-context-model-and-narrow-initial-contextual-review).
 
 ## [D160 — Organize the Python implementation around models, core, plugins, infrastructure, and presentation](decisions-governance.md#d160--organize-the-python-implementation-around-models-core-plugins-infrastructure-and-presentation)
 
 Coverage: [D160](decision-coverage-governance.md#d160).
+
+Later amendment: [2026-12-30 first usable version choices (#449)](decisions-amendments-december.md#amendment-2026-12-30-first-usable-version-choices-449).
 
 Related records: [11-24 replaceable lossless intermediate encoding](decisions-native-boundaries.md#amendment-2026-11-24-replaceable-lossless-intermediate-encoding) · [11-28 external-tool architecture](decisions-governance.md#approved-external-tool-architecture-2026-11-28) · [11-29 video-game plugin format and scanning layout](decisions-amendments-m1-m2.md#amendment-2026-11-29-video-game-plugin-format-and-scanning-layout).
 
@@ -1088,6 +1100,8 @@ Related record: [12-23 general format-code reuse permission](decisions-amendment
 ## [Approved M2 planning decisions (2026-11-26)](decisions-amendments-m1-m2.md#approved-m2-planning-decisions-2026-11-26)
 
 ### [Amendment 2026-11-26: Scan contract and first native format](decisions-amendments-m1-m2.md#amendment-2026-11-26-scan-contract-and-first-native-format)
+
+Later amendment: [2026-12-30 first usable version choices (#449)](decisions-amendments-december.md#amendment-2026-12-30-first-usable-version-choices-449).
 
 ### [Amendment 2026-11-26: Speech model/runtime comparison remains open](decisions-amendments-m1-m2.md#amendment-2026-11-26-speech-modelruntime-comparison-remains-open)
 
@@ -1257,6 +1271,10 @@ Coverage: [D183](decision-coverage-filtering.md#d183).
 Current v1 benign-set interpretation: [2026-12-17 clarification](decisions-amendments-december.md#amendment-2026-12-17-clarify-catalog-v1-benign-set-gate-and-tracking-status-92).
 
 Related amendments: [2026-12-11 word-catalog amendment](decisions-amendments-december.md#amendment-2026-12-11-project-owned-regional-word-catalog-and-qualification-92) · [2026-12-12 catalog policy amendment](decisions-amendments-december.md#amendment-2026-12-12-catalog-policy-and-staged-qualification-92) · [2026-12-15 bounded catalog status](decisions-amendments-december.md#amendment-2026-12-15-bounded-status-for-the-regional-word-catalog-92) · [2026-12-16 v1 scope (WC-D20)](decisions-amendments-december.md#amendment-2026-12-16-ship-catalog-v1-scope-wc-d20).
+
+#### [Amendment 2026-12-30: first usable version choices (#449)](decisions-amendments-december.md#amendment-2026-12-30-first-usable-version-choices-449)
+
+#### [Amendment 2026-12-30: experimental installation may replace a loose game file (D135, #449)](decisions-amendments-december.md#amendment-2026-12-30-experimental-installation-may-replace-a-loose-game-file-d135-449)
 
 ## [Amendment 2026-12-05: speech-analysis throughput resource declaration and preparation identity](decisions-amendments-december.md#amendment-2026-12-05-speech-analysis-throughput-resource-declaration-and-preparation-identity)
 
