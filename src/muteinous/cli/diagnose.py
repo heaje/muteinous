@@ -3,22 +3,44 @@
 from __future__ import annotations
 
 import argparse
+import gc
 import getpass
 import sys
 import time
+from collections import Counter
 from collections.abc import Sequence
+from dataclasses import replace
 from pathlib import Path
 from typing import TypeAlias
 
 from muteinous.core.archive_key import ArchiveKey
 from muteinous.core.audio.limits import AudioLimits
 from muteinous.core.filtering.effective import resolve
+from muteinous.core.filtering.judgment import (
+    JudgeSegment,
+    JudgeSetupBlocker,
+    ModelDecision,
+    Unconditional,
+    Unresolved,
+    classify_occurrences,
+    speech_segment,
+)
 from muteinous.core.filtering.language import assess_language
-from muteinous.core.filtering.matching import Matcher, speech_occurrences, speech_text
+from muteinous.core.filtering.language.isolation import EditGuard
+from muteinous.core.filtering.language.outcome import (
+    Eligibility,
+    SegmentLanguageOutcome,
+    TargetDisposition,
+)
+from muteinous.core.filtering.matching import Matcher, Occurrence, speech_text
 from muteinous.core.filtering.word_catalog import load_word_catalog
 from muteinous.core.scan import ScanFailureKind, ScanResult
 from muteinous.core.speech.results import SpeechScanResult, speech_coverage
+from muteinous.infrastructure.inference.context_judge import ManagedJudgeProvider
 from muteinous.infrastructure.inference.models import ModelStore, ModelStoreError
+from muteinous.infrastructure.inference.phi4_mini import (
+    phi4_mini_adapter,
+)
 from muteinous.infrastructure.inference.pipeline import (
     build_speech_pipeline,
     plan_speech_analysis,
@@ -133,9 +155,42 @@ def _settings(root: Path) -> Settings | None:
     return limits, configuration, performance, matcher
 
 
+def _eligible_occurrences(
+    segment: JudgeSegment, language_outcome: SegmentLanguageOutcome
+) -> tuple[tuple[Occurrence, ...], set[Occurrence]]:
+    eligible: list[Occurrence] = []
+    excluded: set[Occurrence] = set()
+    for occurrence in segment.occurrences:
+        if language_outcome.audio == Eligibility.SKIPPED or (
+            occurrence.start is not None
+            and occurrence.end is not None
+            and language_outcome.classify_audio_target(
+                occurrence.start, occurrence.end, EditGuard()
+            )
+            == TargetDisposition.LANGUAGE_EXCLUDED
+        ):
+            excluded.add(occurrence)
+        else:
+            eligible.append(occurrence)
+    return tuple(eligible), excluded
+
+
+def _format_answer(outcome: Unconditional | ModelDecision | Unresolved) -> str:
+    if isinstance(outcome, Unconditional):
+        return "censor without the judge"
+    if isinstance(outcome, Unresolved):
+        return f"unresolved: {outcome.detail}"
+    answer = "censor" if outcome.censor else "keep"
+    flag = ", low confidence" if outcome.low_confidence else ""
+    return f"{answer}, confidence {outcome.confidence:.3f}{flag}"
+
+
 def _print_assessment(
-    scan: ScanResult, speech: SpeechScanResult, matcher: Matcher
-) -> None:
+    scan: ScanResult,
+    speech: SpeechScanResult,
+    matcher: Matcher,
+    provider: ManagedJudgeProvider | None,
+) -> tuple[bool, Counter[str]]:
     language = assess_language(scan)
     print("Speech coverage:")
     for kind, count in speech_coverage(scan, speech).items():
@@ -150,13 +205,37 @@ def _print_assessment(
         "Only English filtering is supported; unknown-language sounds were attempted with unverified coverage."
     )
     total = 0
+    counts: Counter[str] = Counter()
+    usable = provider is not None
+    progress_printed = False
     for scan_segment in scan.segments:
         analysis = speech.analyses.get(scan_segment.id)
         if analysis is None:
             continue
-        verdict = language.outcome(scan_segment.id).verdict.value
+        language_outcome = language.outcome(scan_segment.id)
+        verdict = language_outcome.verdict.value
         text = speech_text(analysis)
-        for occurrence in speech_occurrences(matcher, analysis):
+        segment = speech_segment(matcher, analysis)
+        eligible, excluded = _eligible_occurrences(segment, language_outcome)
+        outcomes = {}
+        if usable and provider is not None:
+            if not progress_printed and any(
+                occurrence.match.contextual for occurrence in eligible
+            ):
+                print("Progress: judging matched words", file=sys.stderr)
+                progress_printed = True
+            try:
+                result = classify_occurrences(
+                    provider, [replace(segment, occurrences=eligible)]
+                )
+            except JudgeSetupBlocker as error:
+                print(f"Context judge unavailable ({error.reason.value}): {error}")
+                usable = False
+            else:
+                outcomes = {
+                    item.occurrence: item.outcome for item in result.occurrences
+                }
+        for occurrence in segment.occurrences:
             match = occurrence.match
             timing = (
                 "no word timing"
@@ -165,67 +244,45 @@ def _print_assessment(
             )
             words = text[match.target_start : match.target_end]
             categories = ", ".join(match.judge_categories) or "none"
-            decision = (
-                "needs context decision"
-                if match.contextual
-                else "no context decision needed"
-            )
+            outcome = outcomes.get(occurrence)
+            if usable and occurrence in excluded:
+                decision = "not judged (excluded by language)"
+                counts["excluded by language"] += 1
+            elif usable and isinstance(outcome, ModelDecision):
+                decision = _format_answer(outcome)
+                if outcome.low_confidence:
+                    counts["low confidence"] += 1
+                counts["censor" if outcome.censor else "keep"] += 1
+            elif usable and isinstance(outcome, Unconditional):
+                decision = _format_answer(outcome)
+                counts["censored without the judge"] += 1
+            elif usable and isinstance(outcome, Unresolved):
+                decision = _format_answer(outcome)
+                counts["unresolved"] += 1
+            else:
+                decision = (
+                    "needs context decision"
+                    if match.contextual
+                    else "no context decision needed"
+                )
             print(
                 f"Match {scan_segment.id} {timing}: {occurrence.entry_id}; {words!r}; {categories}; {decision}; language={verdict}"
             )
             total += 1
     print(f"Total word matches: {total}")
     print("Only speech is matched; no native text reader exists.")
+    return usable, counts
 
 
-def main(argv: Sequence[str] | None = None) -> int:
-    """Run diagnostics and return the documented command exit status."""
-    for stream in (sys.stdout, sys.stderr):
-        if hasattr(stream, "reconfigure"):
-            stream.reconfigure(errors="backslashreplace")
-    parser = argparse.ArgumentParser()
-    parser.add_argument("folder", type=Path)
-    parser.add_argument("--app-root", type=Path)
-    parser.add_argument("--models-root", type=Path)
-    parser.add_argument("--tools-root", type=Path)
-    args = parser.parse_args(argv)
-    folder = args.folder.expanduser().resolve()
-    if not folder.is_dir():
-        print(f"Not an existing directory: {folder}")
-        return 2
-    app_root = (args.app_root or default_app_root()).expanduser().resolve()
-    models_root = (args.models_root or app_root).expanduser().resolve()
-    tools_root = (args.tools_root or app_root).expanduser().resolve()
-    if any(
-        root == folder or folder in root.parents for root in (app_root, models_root)
-    ):
-        print("Refusing settings/model root inside the chosen folder.")
-        return 2
-    settings = _settings(app_root)
-    if settings is None:
-        return 2
-    limits, configuration, performance, matcher = settings
-    try:
-        archive_key = load_archive_key(app_root, folder)
-    except ArchiveKeyError, OSError:
-        print(f"Refused settings file {app_root / 'archive-keys.json'}")
-        return 2
-    global_settings = configuration.global_settings
-    print(f"App root: {app_root}")
-    print(
-        f"Censorship: preset={global_settings.preset_id}; regions={', '.join(sorted(global_settings.regions))}; audio={global_settings.audio_enabled}; text={global_settings.text_enabled}; custom entries={len(global_settings.custom_entries)}"
-    )
-    print(
-        f"Performance: recommended workers={performance.recommended.workers}, threads={performance.recommended.threads_per_worker}; overrides workers={performance.worker_override}, threads={performance.threads_override}"
-    )
-    if performance.recommended.reason:
-        print(f"Performance recommendation: {performance.recommended.reason}")
-    print(f"Clip limit: {limits.max_speech_clip_seconds}")
-    if configuration.content:
-        print(
-            "Per-content censorship settings cannot apply because this run has no durable content identity."
-        )
-
+def _run_jobs(
+    folder: Path,
+    app_root: Path,
+    models_root: Path,
+    tools_root: Path,
+    limits: AudioLimits,
+    performance: PerformanceSettings,
+    archive_key: ArchiveKey | None,
+) -> tuple[ScanResult, SpeechScanResult | None, int] | int:
     decoder_store = VgmstreamStore(tools_root)
     try:
         decoder_store.resolve()
@@ -391,19 +448,120 @@ def main(argv: Sequence[str] | None = None) -> int:
                 except (ModelStoreError, OSError, StorageError, ValueError) as error:
                     print(f"speech analysis not run: {error}")
                     code = 1
-        if speech is not None:
-            _print_assessment(scan, speech, matcher)
-        if not global_settings.audio_enabled:
-            if speech is not None:
-                print("Audio censorship is disabled; matches above are still listed.")
+        return scan, speech, code
+    finally:
+        queue.close()
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Run diagnostics and return the documented command exit status."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="backslashreplace")
+    parser = argparse.ArgumentParser()
+    parser.add_argument("folder", type=Path)
+    parser.add_argument("--app-root", type=Path)
+    parser.add_argument("--models-root", type=Path)
+    parser.add_argument("--tools-root", type=Path)
+    args = parser.parse_args(argv)
+    folder = args.folder.expanduser().resolve()
+    if not folder.is_dir():
+        print(f"Not an existing directory: {folder}")
+        return 2
+    app_root = (args.app_root or default_app_root()).expanduser().resolve()
+    models_root = (args.models_root or app_root).expanduser().resolve()
+    tools_root = (args.tools_root or app_root).expanduser().resolve()
+    if any(
+        root == folder or folder in root.parents for root in (app_root, models_root)
+    ):
+        print("Refusing settings/model root inside the chosen folder.")
+        return 2
+    settings = _settings(app_root)
+    if settings is None:
+        return 2
+    limits, configuration, performance, matcher = settings
+    try:
+        archive_key = load_archive_key(app_root, folder)
+    except ArchiveKeyError, OSError:
+        print(f"Refused settings file {app_root / 'archive-keys.json'}")
+        return 2
+    global_settings = configuration.global_settings
+    print(f"App root: {app_root}")
+    print(
+        f"Censorship: preset={global_settings.preset_id}; regions={', '.join(sorted(global_settings.regions))}; audio={global_settings.audio_enabled}; text={global_settings.text_enabled}; custom entries={len(global_settings.custom_entries)}"
+    )
+    print(
+        f"Performance: recommended workers={performance.recommended.workers}, threads={performance.recommended.threads_per_worker}; overrides workers={performance.worker_override}, threads={performance.threads_override}"
+    )
+    if performance.recommended.reason:
+        print(f"Performance recommendation: {performance.recommended.reason}")
+    print(f"Clip limit: {limits.max_speech_clip_seconds}")
+    if configuration.content:
         print(
-            "Filtering was not completed: no context model is set up (D176). This version cannot set one up yet (#242). The scan, speech and word-match results above are not affected."
+            "Per-content censorship settings cannot apply because this run has no durable content identity."
         )
+
+    try:
+        job_result = _run_jobs(
+            folder, app_root, models_root, tools_root, limits, performance, archive_key
+        )
+        if isinstance(job_result, int):
+            return job_result
+        scan, speech, code = job_result
+        gc.collect()
+        judge_available = True
+        try:
+            provider = ManagedJudgeProvider(
+                ModelStore(models_root), phi4_mini_adapter()
+            )
+            provider.require_judge()
+            identity = provider.identity
+            print(
+                f"Context judge: {identity.model_id}; revision={identity.model_revision}; "
+                f"prompt={identity.prompt_id} {identity.prompt_version}; "
+                f"low-confidence limit={identity.low_confidence_below:.2f}"
+            )
+        except (JudgeSetupBlocker, ModelStoreError, OSError, StorageError) as error:
+            judge_available = False
+            if isinstance(error, JudgeSetupBlocker):
+                print(f"Context judge unavailable ({error.reason.value}): {error}")
+            else:
+                print(f"Context judge unavailable (store error): {error}")
+        counts: Counter[str] = Counter()
+        if speech is not None:
+            judge_available, counts = _print_assessment(
+                scan,
+                speech,
+                matcher,
+                provider if judge_available else None,
+            )
+        elif scan.segments:
+            print("No words were judged because speech analysis did not run.")
+        if speech is not None and judge_available:
+            print(
+                "Judge summary: "
+                f"censor={counts['censor']}; keep={counts['keep']}; "
+                f"low confidence={counts['low confidence']}; "
+                f"censored without the judge={counts['censored without the judge']}; "
+                f"unresolved={counts['unresolved']}; "
+                f"excluded by language={counts['excluded by language']}"
+            )
+        if not global_settings.audio_enabled:
+            print(
+                "Audio censorship is disabled; matches and judge answers are still shown and would lead to no audio edits."
+            )
+        if judge_available:
+            print(
+                "Filtering was not completed: this command does not plan or make edits, previews, coverage or overrides, and saves no results."
+            )
+        else:
+            print(
+                "Filtering was not completed: the context judge is not available and filtering requires it (D176). The scan, speech and word-match results above are not affected."
+            )
+            code = 1
         return code
     except KeyboardInterrupt:
         return 130
-    finally:
-        queue.close()
 
 
 if __name__ == "__main__":

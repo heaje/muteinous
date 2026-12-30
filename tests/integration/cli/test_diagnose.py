@@ -1,11 +1,15 @@
 """Contract checks for the developer diagnostic command."""
 
 import getpass
+import hashlib
+import shutil
 import sys
+import weakref
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
-from typing import cast
+from typing import BinaryIO, cast
 
 import pytest
 
@@ -13,7 +17,24 @@ from muteinous.cli import diagnose
 from muteinous.cli.diagnose import main
 from muteinous.core.archive_key import ArchiveKey
 from muteinous.core.audio.limits import DEFAULT_LIMITS, AudioLimits
+from muteinous.core.filtering.judgment import JudgeInferenceError
+from muteinous.core.filtering.language import assess_language as assess_language_service
+from muteinous.core.filtering.language.evidence import LanguagePortion
 from muteinous.core.filtering.settings import CustomEntry, GlobalSettings
+from muteinous.core.speech.analysis import SpeechPipeline
+from muteinous.core.speech.stages import Recognition
+from muteinous.infrastructure.inference.context_judge import JudgeAdapter
+from muteinous.infrastructure.inference.manifest import (
+    ModelFile,
+    ModelManifest,
+    ModelSettings,
+)
+from muteinous.infrastructure.inference.models import (
+    ActivationApproval,
+    DownloadApproval,
+    ModelStore,
+)
+from muteinous.infrastructure.inference.phi4_mini import phi4_mini_adapter
 from muteinous.infrastructure.inference.pipeline import SpeechPlan
 from muteinous.infrastructure.persistence.archive_keys import (
     load_archive_key,
@@ -29,11 +50,53 @@ from muteinous.infrastructure.persistence.performance_settings import (
     set_overrides,
 )
 from muteinous.infrastructure.platform.hardware import HardwareInfo
+from muteinous.models.speech import WordTiming
+from tests.support.context_judge import FakeJudge
 from tests.support.pak import PakFixtureEntry, build_pak
 from tests.support.scanning import write_wav
-from tests.support.speech import speech_pipeline
+from tests.support.speech import FakeAligner, FakeRecognizer, speech_pipeline
 
 pytestmark = pytest.mark.portable
+
+
+@pytest.fixture(autouse=True)
+def installed_fake_judge(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> JudgeAdapter:
+    data = b"synthetic diagnostic judge"
+    manifest = ModelManifest(
+        "synthetic-diagnostic-judge",
+        "context-judge",
+        "fake",
+        "synthetic/judge",
+        "r1",
+        (
+            ModelFile(
+                "model.bin", "model.bin", len(data), hashlib.sha256(data).hexdigest()
+            ),
+        ),
+        "MIT",
+        ModelSettings("fp32"),
+    )
+    adapter = replace(
+        phi4_mini_adapter(),
+        manifest=manifest,
+        load=lambda _resolved: FakeJudge(0.9, phi4_mini_adapter().identity),
+    )
+    monkeypatch.setattr(diagnose, "phi4_mini_adapter", lambda: adapter)
+
+    def fetch(
+        _url: str,
+        output: BinaryIO,
+        _cancelled: Callable[[], bool],
+        _progress: Callable[[int, int], None] | None,
+    ) -> None:
+        output.write(data)
+
+    store = ModelStore(tmp_path / "models", fetch)
+    store.download(manifest, DownloadApproval(store.request(manifest).artifact_key))
+    store.activate(manifest, ActivationApproval(manifest.model_id, manifest.revision))
+    return adapter
 
 
 def _args(folder: Path, tmp_path: Path) -> list[str]:
@@ -48,7 +111,45 @@ def _args(folder: Path, tmp_path: Path) -> list[str]:
     ]
 
 
-def test_empty_folder_runs_scan_without_models_and_reports_context_gap(
+class _TranscriptRecognizer(FakeRecognizer):
+    def __init__(self, text: str) -> None:
+        super().__init__()
+        self.text = text
+
+    def recognize(self, samples: object, cancelled: object) -> Recognition:
+        del samples, cancelled
+        return Recognition(self.text, tuple(self.text.split()))
+
+
+def _speech_setup(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    text: str,
+) -> None:
+    pipe = speech_pipeline(_TranscriptRecognizer(text), FakeAligner())
+    monkeypatch.setattr(
+        diagnose,
+        "plan_speech_analysis",
+        lambda _store: SpeechPlan("fake", (), pipe.signature),
+    )
+    monkeypatch.setattr(
+        diagnose, "build_speech_pipeline", lambda *_args, **_kwargs: pipe
+    )
+    folder = tmp_path / "game"
+    folder.mkdir(exist_ok=True)
+    write_wav(folder / "sample.wav", data=bytes(32000))
+
+
+def _set_custom_entry(tmp_path: Path) -> None:
+    save_configuration(
+        tmp_path / "app",
+        UserConfiguration(
+            GlobalSettings(custom_entries=(CustomEntry("custom.hello", "hello"),))
+        ),
+    )
+
+
+def test_empty_folder_requires_context_judge_even_without_sounds(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     folder = tmp_path / "game"
@@ -236,6 +337,7 @@ def test_saved_global_censorship_settings_drive_real_speech_matching(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
+    installed_fake_judge: JudgeAdapter,
 ) -> None:
     folder = tmp_path / "game"
     folder.mkdir()
@@ -247,19 +349,23 @@ def test_saved_global_censorship_settings_drive_real_speech_matching(
             GlobalSettings(custom_entries=(CustomEntry("custom.hello", "hello"),))
         ),
     )
-    pipe = speech_pipeline()
+    loader_calls: list[object] = []
+
+    def loader(resolved: object) -> FakeJudge:
+        loader_calls.append(resolved)
+        return FakeJudge(0.9, installed_fake_judge.identity)
+
     monkeypatch.setattr(
         diagnose,
-        "plan_speech_analysis",
-        lambda _store: SpeechPlan("fake", (), pipe.signature),
+        "phi4_mini_adapter",
+        lambda: replace(installed_fake_judge, load=loader),
     )
-    monkeypatch.setattr(
-        diagnose, "build_speech_pipeline", lambda *_args, **_kwargs: pipe
-    )
+    _speech_setup(tmp_path, monkeypatch, "hello")
     assert main(_args(folder, tmp_path)) == 0
     output = capsys.readouterr().out
     assert "custom.hello" in output
-    assert "custom.hello; 'hello'; none; no context decision needed" in output
+    assert "custom.hello; 'hello'; none; censor without the judge" in output
+    assert loader_calls == []
     assert "Sounds: 1" in output
     assert "Speech coverage" in output
     assert "Filtering was not completed" in output
@@ -406,6 +512,246 @@ def test_worker_resolution_notes_are_reported(
         "Worker note: Worker count reduced from 4 to 1 for the available clips."
         in output
     )
+
+
+@pytest.mark.parametrize(
+    ("probability", "answer"),
+    [
+        (0.9, "censor, confidence 0.900"),
+        (0.05, "keep, confidence 0.950"),
+        (0.3, "censor, confidence 0.300, low confidence"),
+    ],
+)
+def test_contextual_match_prints_real_judge_answer(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    installed_fake_judge: JudgeAdapter,
+    probability: float,
+    answer: str,
+) -> None:
+    adapter = installed_fake_judge
+    monkeypatch.setattr(
+        diagnose,
+        "phi4_mini_adapter",
+        lambda: replace(
+            adapter, load=lambda _resolved: FakeJudge(probability, adapter.identity)
+        ),
+    )
+    folder = tmp_path / "game"
+    _speech_setup(tmp_path, monkeypatch, "bitch")
+    code = main(_args(folder, tmp_path))
+    output = capsys.readouterr().out
+    assert code == 0
+    assert "Match " in output and answer in output
+    assert "Judge summary:" in output
+    assert "low-confidence limit=0.50" in output
+
+
+def test_unconditional_and_inference_failure_are_distinct(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    installed_fake_judge: JudgeAdapter,
+) -> None:
+    adapter = installed_fake_judge
+    monkeypatch.setattr(
+        diagnose,
+        "phi4_mini_adapter",
+        lambda: replace(
+            adapter,
+            load=lambda _resolved: FakeJudge(
+                lambda _request: (_ for _ in ()).throw(
+                    JudgeInferenceError("synthetic inference failure")
+                ),
+                adapter.identity,
+            ),
+        ),
+    )
+    _set_custom_entry(tmp_path)
+    folder = tmp_path / "game"
+    _speech_setup(tmp_path, monkeypatch, "hello bitch")
+    assert main(_args(folder, tmp_path)) == 0
+    output = capsys.readouterr().out
+    assert "custom.hello; 'hello'; none; censor without the judge" in output
+    assert "unresolved: synthetic inference failure" in output
+    assert "Judge summary:" in output, output
+
+
+@pytest.mark.parametrize("state", ["missing", "corrupt", "incompatible", "load"])
+def test_unavailable_judge_keeps_matches_and_returns_one(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    installed_fake_judge: JudgeAdapter,
+    state: str,
+) -> None:
+    adapter = installed_fake_judge
+    model_root = tmp_path / "models" / "models" / adapter.manifest.model_id
+    if state == "missing":
+        shutil.rmtree(model_root)
+    elif state == "corrupt":
+        (model_root / adapter.manifest.revision / "model.bin").write_bytes(b"wrong")
+    elif state == "incompatible":
+        wrong_manifest = replace(
+            adapter.manifest,
+            revision="different-revision",
+        )
+        monkeypatch.setattr(
+            diagnose,
+            "phi4_mini_adapter",
+            lambda: replace(adapter, manifest=wrong_manifest),
+        )
+    elif state == "load":
+        monkeypatch.setattr(
+            diagnose,
+            "phi4_mini_adapter",
+            lambda: replace(
+                adapter,
+                load=lambda _resolved: (_ for _ in ()).throw(
+                    RuntimeError("synthetic incompatible graph")
+                ),
+            ),
+        )
+    folder = tmp_path / "game"
+    _speech_setup(tmp_path, monkeypatch, "bitch")
+    assert main(_args(folder, tmp_path)) == 1
+    output = capsys.readouterr().out
+    assert "Match " in output and "needs context decision" in output
+    assert f"({state if state != 'load' else 'incompatible'})" in output
+    assert "Filtering was not completed: the context judge is not available" in output
+
+
+def test_judge_is_required_with_no_matches_and_empty_folder(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    installed_fake_judge: JudgeAdapter,
+) -> None:
+    adapter = installed_fake_judge
+    shutil.rmtree(tmp_path / "models" / "models" / adapter.manifest.model_id)
+    folder = tmp_path / "game"
+    folder.mkdir()
+    assert main(_args(folder, tmp_path)) == 1
+    output = capsys.readouterr().out
+    assert "Sounds: 0" in output
+    assert "Context judge unavailable (missing)" in output
+
+
+def test_speech_pipeline_objects_are_dead_before_judge_loader(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    installed_fake_judge: JudgeAdapter,
+) -> None:
+    adapter = installed_fake_judge
+    refs: list[weakref.ReferenceType[object]] = []
+    checks: list[bool] = []
+    signature = speech_pipeline().signature
+
+    monkeypatch.setattr(
+        diagnose,
+        "plan_speech_analysis",
+        lambda _store: SpeechPlan("fake", (), signature),
+    )
+
+    def load(_resolved: object) -> FakeJudge:
+        checks.append(all(reference() is None for reference in refs))
+        return FakeJudge(0.9, adapter.identity)
+
+    monkeypatch.setattr(
+        diagnose,
+        "phi4_mini_adapter",
+        lambda: replace(adapter, load=load),
+    )
+    folder = tmp_path / "game"
+    folder.mkdir()
+    write_wav(folder / "sample.wav", data=bytes(32000))
+    app = tmp_path / "app"
+    save_configuration(
+        app,
+        UserConfiguration(
+            GlobalSettings(custom_entries=(CustomEntry("custom.hello", "hello"),))
+        ),
+    )
+
+    def contextual_factory(*_args: object, **_kwargs: object) -> SpeechPipeline:
+        recognizer = _TranscriptRecognizer("bitch")
+        aligner = FakeAligner()
+        refs.extend((weakref.ref(recognizer), weakref.ref(aligner)))
+        return speech_pipeline(recognizer, aligner)
+
+    monkeypatch.setattr(diagnose, "build_speech_pipeline", contextual_factory)
+    assert main(_args(folder, tmp_path)) == 0
+    assert checks == [True]
+    assert refs
+    assert all(reference() is None for reference in refs)
+
+
+def test_language_excluded_match_is_not_judged(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    installed_fake_judge: JudgeAdapter,
+) -> None:
+    adapter = installed_fake_judge
+    judges: list[FakeJudge] = []
+
+    def loader(_resolved: object) -> FakeJudge:
+        judge = FakeJudge(0.9, adapter.identity)
+        judges.append(judge)
+        return judge
+
+    monkeypatch.setattr(
+        diagnose,
+        "phi4_mini_adapter",
+        lambda: replace(adapter, load=loader),
+    )
+    folder = tmp_path / "game"
+    folder.mkdir()
+    write_wav(folder / "sample.wav", data=bytes(32000))
+
+    class TimedAligner(FakeAligner):
+        max_clip_seconds = 10.0
+
+        def align(
+            self, samples: object, words: tuple[str, ...], cancelled: object
+        ) -> tuple[WordTiming, ...]:
+            del samples, cancelled, words
+            return (
+                WordTiming("bitch", 0.1, 0.3),
+                WordTiming("bitch", 0.6, 0.8),
+            )
+
+    pipe = speech_pipeline(_TranscriptRecognizer("bitch bitch"), TimedAligner())
+    monkeypatch.setattr(
+        diagnose,
+        "plan_speech_analysis",
+        lambda _store: SpeechPlan("fake", (), pipe.signature),
+    )
+    monkeypatch.setattr(
+        diagnose, "build_speech_pipeline", lambda *_args, **_kwargs: pipe
+    )
+    monkeypatch.setattr(
+        diagnose,
+        "assess_language",
+        lambda scan: assess_language_service(
+            scan,
+            portions={
+                segment.id: (
+                    LanguagePortion("en", audio=(0.0, 0.5)),
+                    LanguagePortion("fr", audio=(0.5, 1.0)),
+                )
+                for segment in scan.segments
+            },
+        ),
+    )
+    assert main(_args(folder, tmp_path)) == 0
+    output = capsys.readouterr().out
+    assert "not judged (excluded by language)" in output, output
+    assert "censor, confidence 0.900" in output, output
+    assert len(judges) == 1
+    assert judges[0].requests
+    assert all(request.occurrence.start is not None for request in judges[0].requests)
 
 
 @pytest.mark.parametrize(

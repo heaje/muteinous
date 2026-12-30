@@ -30,6 +30,8 @@ The [2026-12-29 aligner memory-arena amendment](decisions-amendments-december.md
 
 The [2026-12-29 speech and judge lifecycle amendment (#110)](decisions-amendments-december.md#amendment-2026-12-29-do-not-hold-speech-and-judge-models-together-110) adds a requirement without changing a D-number.
 
+The [2026-12-29 context judge low-confidence amendment (#102)](decisions-amendments-december.md#amendment-2026-12-29-context-judge-low-confidence-limit-is-05-102) refines D175 by setting when a judge decision is flagged.
+
 The [2026-12-23 format-code reuse amendment](decisions-amendments-december.md#amendment-2026-12-23-reuse-general-format-code-from-hushpatch-under-apache-20-64) grants permission only and does not adopt a dependency or change a D-number.
 
 The [2026-12-23 vgmstream r2168 amendment](decisions-amendments-december.md#amendment-2026-12-23-use-the-official-vgmstream-r2168-release-for-wwise-reading-64), as widened by the [2026-12-24 amendment](decisions-amendments-december.md#amendment-2026-12-24-extend-vgmstream-r2168-decoder-approval-236), provisionally approves the pinned binary on demand for Wwise reading and, more widely, formats PyAV cannot read; accepted rights questions remain unresolved.
@@ -1180,7 +1182,7 @@ Related records: [12-10 language evidence precedence and tag classification (#96
 
 Coverage: [D175](decision-coverage-filtering.md#d175).
 
-Related records: [12-08 CPU-only](decisions-amendments-december.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu) · [2026-12-23 phrase-level censoring unit (#108)](decisions-amendments-december.md#amendment-2026-12-23-phrase-level-censoring-unit-108) · [12-28 provisional context model (#241)](decisions-amendments-december.md#amendment-2026-12-28-provisionally-adopt-phi-4-mini-as-the-context-judge-model-241).
+Related records: [12-08 CPU-only](decisions-amendments-december.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu) · [2026-12-23 phrase-level censoring unit (#108)](decisions-amendments-december.md#amendment-2026-12-23-phrase-level-censoring-unit-108) · [12-28 provisional context model (#241)](decisions-amendments-december.md#amendment-2026-12-28-provisionally-adopt-phi-4-mini-as-the-context-judge-model-241) · [12-29 low-confidence limit (#102)](decisions-amendments-december.md#amendment-2026-12-29-context-judge-low-confidence-limit-is-05-102).
 
 ### [D176 — Required context model and narrow initial contextual review](decisions-filtering.md#d176--required-context-model-and-narrow-initial-contextual-review)
 
@@ -1330,3 +1332,5 @@ Later amendment: [2026-12-27 long clips are analyzed in pieces (#286)](decisions
 #### [Amendment 2026-12-29: listed phrases containing a possessive match a further possessive (#382)](decisions-amendments-december.md#amendment-2026-12-29-listed-phrases-containing-a-possessive-match-a-further-possessive-382)
 
 #### [Amendment 2026-12-29: do not hold speech and judge models together (#110)](decisions-amendments-december.md#amendment-2026-12-29-do-not-hold-speech-and-judge-models-together-110)
+
+#### [Amendment 2026-12-29: context judge low-confidence limit is 0.5 (#102)](decisions-amendments-december.md#amendment-2026-12-29-context-judge-low-confidence-limit-is-05-102)

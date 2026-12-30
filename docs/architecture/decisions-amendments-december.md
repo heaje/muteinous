@@ -685,6 +685,8 @@ In chat on 2026-12-29, the supervising agent session relayed the maintainer's re
 
 **Not implemented:** the judge is not wired into the application (#102). The [#110 measurement](../context-judge-memory.md) is a Windows sizing simulation, not a physical 8 GB PC.
 
+**Note (2026-12-29, #102):** the developer diagnostic command now runs speech analysis first and releases the speech models before the judge loads. No other application path runs the judge.
+
 ## Amendment 2026-12-29: report a voice file mostly not turned into clips (#385)
 
 **Status: Decided by the maintainer on 2026-12-29 in chat, relayed by the supervising agent session ([#385](https://github.com/heaje/muteinous/issues/385)).** This is a new requirement and changes no D-number.
@@ -697,3 +699,11 @@ A recognized voice file where less than half is turned into clips is reported as
 - The message states the whole-percent share not turned into clips, rounded down; because the failure is raised only below half coverage, the displayed percentage never reads below 50%. It says what that part holds is not known and does not claim or imply speech is missing.
 - The 256 MiB floor for deeper confirmation and ignoring identical-packet runs are implementation choices.
 - A file with a report is listed again on every rescan. A scan saved before this change reuses an unchanged file and shows no report until a fresh scan.
+
+## Amendment 2026-12-29: context judge low-confidence limit is 0.5 (#102)
+
+**Status: Decided by the maintainer on 2026-12-29 ([#102](https://github.com/heaje/muteinous/issues/102)); used by the developer diagnostic command, not qualified.** Refines [D175](decisions-filtering.md#d175--qualify-contextual-inference-and-retain-valid-uncertainty).
+
+A context judge decision is flagged for checking when the confidence in the chosen answer is below 0.5. With the Phi-4-mini censor threshold of 0.15, this flags censored words whose censor probability is from 0.15 to under 0.5. It changes flagging only, not what is censored.
+
+The limit belongs to the Phi-4-mini adapter, like its threshold, and is part of the judge identity that saved results record.

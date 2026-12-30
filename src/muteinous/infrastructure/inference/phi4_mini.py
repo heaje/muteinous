@@ -62,6 +62,7 @@ SYSTEM = (
 )
 # Research value used with this prompt, selected on DEV; not qualified.
 DECISION_THRESHOLD = 0.15
+LOW_CONFIDENCE_BELOW = 0.5
 _EXAMPLES = (
     (
         "Category: deity\nContext: [[God]], grant us patience.\nTarget occurrence: God\n"
@@ -245,8 +246,10 @@ def _load(resolved: ResolvedModel, identity: JudgeIdentity) -> ContextJudge:
     return Phi4MiniJudge(tokenizer, session, identity)
 
 
-def phi4_mini_adapter(low_confidence_below: float) -> JudgeAdapter:
-    """Build the Phi adapter; no decision has chosen a low-confidence limit."""
+def phi4_mini_adapter(
+    low_confidence_below: float = LOW_CONFIDENCE_BELOW,
+) -> JudgeAdapter:
+    """Build the Phi adapter with its model-specific low-confidence limit."""
     identity = JudgeIdentity(
         MANIFEST.model_id,
         MANIFEST.revision,
