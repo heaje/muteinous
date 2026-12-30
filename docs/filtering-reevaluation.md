@@ -1,7 +1,9 @@
 # Filtering edit-outcome reevaluation
 
-Nothing in the application calls this yet (#101, #102, M4); this is not
-user-facing behaviour.
+The developer diagnostic reports current-run audio plans and coverage through
+the shared preview/reporting services; it does not call this reevaluation
+service or save results (#101, #102, M4). This remains distinct from an
+installed-content workflow.
 
 The core entry points are [`edit_basis`](../src/muteinous/core/filtering/reevaluation.py),
 [`stale_reasons`](../src/muteinous/core/filtering/reevaluation.py),
@@ -38,6 +40,6 @@ and returns unresolved contextual occurrences as pending. A word, preset, or
 region change leaves contextual occurrences pending because of the #247
 signature. Callers must provide `unevaluated` segment IDs, filter disabled
 modalities through the planners, and serialize writers. D43's value snapshot
-is not implemented. No installed filtering or prepared-plan service exists. A pure preview service is implemented in core, but nothing in the application calls it (#102); it has no UI or verified-original provider.
+is not implemented. No installed filtering or prepared-plan service exists. The developer diagnostic calls the pure core preview service with the [verified-original provider](../src/muteinous/plugins/video_games/originals.py) (#102); there is no UI.
 Tests are synthetic only. The persisted edit-basis record is not the D19
 installation manifest; M4's manifest record is not implemented.

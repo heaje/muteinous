@@ -4,6 +4,7 @@ import getpass
 import hashlib
 import shutil
 import sys
+import wave
 import weakref
 from collections.abc import Callable
 from dataclasses import replace
@@ -17,10 +18,11 @@ from muteinous.cli import diagnose
 from muteinous.cli.diagnose import main
 from muteinous.core.archive_key import ArchiveKey
 from muteinous.core.audio.limits import DEFAULT_LIMITS, AudioLimits
+from muteinous.core.audio.wav import WaveStorage
 from muteinous.core.filtering.judgment import JudgeInferenceError
 from muteinous.core.filtering.language import assess_language as assess_language_service
 from muteinous.core.filtering.language.evidence import LanguagePortion
-from muteinous.core.filtering.settings import CustomEntry, GlobalSettings
+from muteinous.core.filtering.settings import AudioSettings, CustomEntry, GlobalSettings
 from muteinous.core.speech.analysis import SpeechPipeline
 from muteinous.core.speech.stages import Recognition
 from muteinous.infrastructure.inference.context_judge import JudgeAdapter
@@ -125,8 +127,11 @@ def _speech_setup(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     text: str,
+    *,
+    aligner: FakeAligner | None = None,
+    audio_data: bytes = bytes(32000),
 ) -> None:
-    pipe = speech_pipeline(_TranscriptRecognizer(text), FakeAligner())
+    pipe = speech_pipeline(_TranscriptRecognizer(text), aligner or FakeAligner())
     monkeypatch.setattr(
         diagnose,
         "plan_speech_analysis",
@@ -137,7 +142,7 @@ def _speech_setup(
     )
     folder = tmp_path / "game"
     folder.mkdir(exist_ok=True)
-    write_wav(folder / "sample.wav", data=bytes(32000))
+    write_wav(folder / "sample.wav", data=audio_data)
 
 
 def _set_custom_entry(tmp_path: Path) -> None:
@@ -546,6 +551,165 @@ def test_contextual_match_prints_real_judge_answer(
     assert "Match " in output and answer in output
     assert "Judge summary:" in output
     assert "low-confidence limit=0.50" in output
+
+
+def test_previews_are_opt_in_and_do_not_change_installation(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    installed_fake_judge: JudgeAdapter,
+) -> None:
+    folder = tmp_path / "game"
+    _speech_setup(tmp_path, monkeypatch, "bitch")
+    before = {
+        path.relative_to(tmp_path): path.read_bytes()
+        for path in tmp_path.rglob("*")
+        if path.is_file() and tmp_path / "app" not in path.parents
+    }
+    assert main(_args(folder, tmp_path)) == 0
+    after = {
+        path.relative_to(tmp_path): path.read_bytes()
+        for path in tmp_path.rglob("*")
+        if path.is_file() and tmp_path / "app" not in path.parents
+    }
+    assert after == before
+
+
+def test_judged_censor_preview_is_opt_in_and_keeps_installation_unchanged(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    installed_fake_judge: JudgeAdapter,
+) -> None:
+    class PartialAligner(FakeAligner):
+        def align(
+            self, samples: object, words: tuple[str, ...], cancelled: object
+        ) -> tuple[WordTiming, ...]:
+            del samples, cancelled
+            return tuple(WordTiming(word, 0.2, 0.4) for word in words)
+
+    folder = tmp_path / "game"
+    _speech_setup(
+        tmp_path,
+        monkeypatch,
+        "bitch",
+        aligner=PartialAligner(),
+    )
+    with wave.open(str(folder / "sample.wav"), "wb") as source:
+        source.setnchannels(1)
+        source.setsampwidth(2)
+        source.setframerate(16000)
+        source.writeframes(b"\x64\x00" * 64000)
+    save_configuration(
+        tmp_path / "app",
+        UserConfiguration(GlobalSettings(audio=AudioSettings(fade_ms=0))),
+    )
+    before = {
+        path.relative_to(folder): path.read_bytes()
+        for path in folder.rglob("*")
+        if path.is_file()
+    }
+    destination = tmp_path / "outside-previews"
+
+    assert main(_args(folder, tmp_path) + ["--previews", str(destination)]) == 0
+
+    after = {
+        path.relative_to(folder): path.read_bytes()
+        for path in folder.rglob("*")
+        if path.is_file()
+    }
+    assert after == before
+    original = destination / "preview-01-original.wav"
+    censored = destination / "preview-01-censored.wav"
+    storage = WaveStorage()
+    with (
+        storage.open(original) as original_reader,
+        storage.open(censored) as censored_reader,
+    ):
+        original_pcm = b"".join(original_reader.blocks())
+        censored_pcm = b"".join(censored_reader.blocks())
+    changed = [
+        index
+        for index, (left, right) in enumerate(zip(original_pcm, censored_pcm))
+        if left != right
+    ]
+    assert changed
+    assert len(censored_pcm) == len(original_pcm)
+    assert all(censored_pcm[index] == 0 for index in changed), [
+        (index, original_pcm[index], censored_pcm[index])
+        for index in changed
+        if censored_pcm[index] != 0
+    ][:10]
+    assert any(
+        original_pcm[index] == censored_pcm[index] != 0
+        for index in range(len(original_pcm))
+    )
+
+
+@pytest.mark.parametrize("destination_kind", ["inside", "equal"])
+def test_preview_destination_in_scanned_folder_is_refused_before_settings(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    destination_kind: str,
+) -> None:
+    folder = tmp_path / "game"
+    folder.mkdir()
+    marker = folder / "untouched.bin"
+    marker.write_bytes(b"untouched")
+    destination = folder / "previews" if destination_kind == "inside" else folder
+
+    assert main(_args(folder, tmp_path) + ["--previews", str(destination)]) == 2
+    assert marker.read_bytes() == b"untouched"
+    assert not (tmp_path / "app").exists()
+    assert not (folder / "previews").exists()
+    assert "Preview destination must be outside" in capsys.readouterr().out
+
+
+def test_unavailable_judge_with_previews_creates_no_folder(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    installed_fake_judge: JudgeAdapter,
+) -> None:
+    shutil.rmtree(
+        tmp_path / "models" / "models" / installed_fake_judge.manifest.model_id
+    )
+    folder = tmp_path / "game"
+    _speech_setup(tmp_path, monkeypatch, "bitch")
+    destination = tmp_path / "no-previews"
+
+    assert main(_args(folder, tmp_path) + ["--previews", str(destination)]) == 1
+    output = capsys.readouterr().out
+    assert "No previews were written because edits are planned only" in output
+    assert not destination.exists()
+
+
+def test_unresolved_judge_answer_writes_original_only(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    installed_fake_judge: JudgeAdapter,
+) -> None:
+    adapter = installed_fake_judge
+    monkeypatch.setattr(
+        diagnose,
+        "phi4_mini_adapter",
+        lambda: replace(
+            adapter,
+            load=lambda _resolved: FakeJudge(
+                lambda _request: (_ for _ in ()).throw(
+                    JudgeInferenceError("synthetic unresolved answer")
+                ),
+                adapter.identity,
+            ),
+        ),
+    )
+    folder = tmp_path / "game"
+    _speech_setup(tmp_path, monkeypatch, "bitch")
+    destination = tmp_path / "unresolved-previews"
+
+    assert main(_args(folder, tmp_path) + ["--previews", str(destination)]) == 0
+    assert "unresolved: synthetic unresolved answer" in capsys.readouterr().out
+    assert (destination / "preview-01-original.wav").is_file()
+    assert not (destination / "preview-01-censored.wav").exists()
 
 
 def test_unconditional_and_inference_failure_are_distinct(

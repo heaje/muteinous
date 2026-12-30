@@ -6,6 +6,7 @@ import argparse
 import gc
 import getpass
 import sys
+import tempfile
 import time
 from collections import Counter
 from collections.abc import Sequence
@@ -13,10 +14,16 @@ from dataclasses import replace
 from pathlib import Path
 from typing import TypeAlias
 
+from muteinous.cli.filtering_report import (
+    check_preview_folder,
+    report_filtering,
+    write_previews,
+)
 from muteinous.core.archive_key import ArchiveKey
 from muteinous.core.audio.limits import AudioLimits
 from muteinous.core.filtering.effective import resolve
 from muteinous.core.filtering.judgment import (
+    ClassifiedOccurrence,
     JudgeSegment,
     JudgeSetupBlocker,
     ModelDecision,
@@ -25,7 +32,7 @@ from muteinous.core.filtering.judgment import (
     classify_occurrences,
     speech_segment,
 )
-from muteinous.core.filtering.language import assess_language
+from muteinous.core.filtering.language import LanguageAssessment, assess_language
 from muteinous.core.filtering.language.isolation import EditGuard
 from muteinous.core.filtering.language.outcome import (
     Eligibility,
@@ -35,7 +42,7 @@ from muteinous.core.filtering.language.outcome import (
 from muteinous.core.filtering.matching import Matcher, Occurrence, speech_text
 from muteinous.core.filtering.word_catalog import load_word_catalog
 from muteinous.core.scan import ScanFailureKind, ScanResult
-from muteinous.core.speech.results import SpeechScanResult, speech_coverage
+from muteinous.core.speech.results import SpeechScanResult
 from muteinous.infrastructure.inference.context_judge import ManagedJudgeProvider
 from muteinous.infrastructure.inference.models import ModelStore, ModelStoreError
 from muteinous.infrastructure.inference.phi4_mini import (
@@ -75,6 +82,7 @@ from muteinous.infrastructure.tools.vgmstream import managed_decoder
 from muteinous.infrastructure.tools.vgmstream_store import VgmstreamStore
 from muteinous.plugins.video_games.formats.audio.base import AudioFormat
 from muteinous.plugins.video_games.formats.audio.supported import audio_formats
+from muteinous.plugins.video_games.originals import SourceOriginals
 from muteinous.plugins.video_games.scanning.job import (
     SCAN_BACKEND,
     submit_scan,
@@ -190,17 +198,11 @@ def _print_assessment(
     speech: SpeechScanResult,
     matcher: Matcher,
     provider: ManagedJudgeProvider | None,
-) -> tuple[bool, Counter[str]]:
-    language = assess_language(scan)
-    print("Speech coverage:")
-    for kind, count in speech_coverage(scan, speech).items():
-        print(f"  {kind}: {count}")
+    language: LanguageAssessment,
+) -> tuple[bool, Counter[str], tuple[ClassifiedOccurrence, ...] | None]:
     for segment_id, assessment in speech.assessments.items():
         if assessment.kind.value in {"failed", "stale-source"}:
             print(f"Assessment failure {segment_id}: {assessment.detail}")
-    print("Language coverage:")
-    for status, count in language.coverage.counts.items():
-        print(f"  {status.value}: {count}")
     print(
         "Only English filtering is supported; unknown-language sounds were attempted with unverified coverage."
     )
@@ -208,6 +210,7 @@ def _print_assessment(
     counts: Counter[str] = Counter()
     usable = provider is not None
     progress_printed = False
+    classified_items: list[ClassifiedOccurrence] = []
     for scan_segment in scan.segments:
         analysis = speech.analyses.get(scan_segment.id)
         if analysis is None:
@@ -232,6 +235,7 @@ def _print_assessment(
                 print(f"Context judge unavailable ({error.reason.value}): {error}")
                 usable = False
             else:
+                classified_items.extend(result.occurrences)
                 outcomes = {
                     item.occurrence: item.outcome for item in result.occurrences
                 }
@@ -271,7 +275,7 @@ def _print_assessment(
             total += 1
     print(f"Total word matches: {total}")
     print("Only speech is matched; no native text reader exists.")
-    return usable, counts
+    return usable, counts, tuple(classified_items) if usable else None
 
 
 def _run_jobs(
@@ -282,7 +286,7 @@ def _run_jobs(
     limits: AudioLimits,
     performance: PerformanceSettings,
     archive_key: ArchiveKey | None,
-) -> tuple[ScanResult, SpeechScanResult | None, int] | int:
+) -> tuple[ScanResult, SpeechScanResult | None, int, tuple[AudioFormat, ...]] | int:
     decoder_store = VgmstreamStore(tools_root)
     try:
         decoder_store.resolve()
@@ -451,7 +455,7 @@ def _run_jobs(
                 except (ModelStoreError, OSError, StorageError, ValueError) as error:
                     print(f"speech analysis not run: {error}")
                     code = 1
-        return scan, speech, code
+        return scan, speech, code, formats
     finally:
         queue.close()
 
@@ -466,11 +470,23 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--app-root", type=Path)
     parser.add_argument("--models-root", type=Path)
     parser.add_argument("--tools-root", type=Path)
+    parser.add_argument(
+        "--previews",
+        type=Path,
+        metavar="DIR",
+        help="write previews only to DIR; they contain original game audio",
+    )
     args = parser.parse_args(argv)
     folder = args.folder.expanduser().resolve()
     if not folder.is_dir():
         print(f"Not an existing directory: {folder}")
         return 2
+    destination = args.previews.expanduser() if args.previews is not None else None
+    if destination is not None:
+        message = check_preview_folder(destination, folder)
+        if message is not None:
+            print(message)
+            return 2
     app_root = (args.app_root or default_app_root()).expanduser().resolve()
     models_root = (args.models_root or app_root).expanduser().resolve()
     tools_root = (args.tools_root or app_root).expanduser().resolve()
@@ -510,8 +526,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         if isinstance(job_result, int):
             return job_result
-        scan, speech, code = job_result
+        scan, speech, code, formats = job_result
         gc.collect()
+        language = assess_language(scan)
         judge_available = True
         try:
             provider = ManagedJudgeProvider(
@@ -531,12 +548,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             else:
                 print(f"Context judge unavailable (store error): {error}")
         counts: Counter[str] = Counter()
+        classified: tuple[ClassifiedOccurrence, ...] | None = None
         if speech is not None:
-            judge_available, counts = _print_assessment(
-                scan,
-                speech,
-                matcher,
-                provider if judge_available else None,
+            judge_available, counts, classified = _print_assessment(
+                scan, speech, matcher, provider if judge_available else None, language
             )
         elif scan.segments:
             print("No words were judged because speech analysis did not run.")
@@ -553,9 +568,35 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(
                 "Audio censorship is disabled; matches and judge answers are still shown and would lead to no audio edits."
             )
+        service = report_filtering(
+            scan,
+            language=language,
+            matcher=matcher,
+            speech=speech,
+            classified=classified,
+            excluded_by_language=counts["excluded by language"],
+        )
+        if destination is not None:
+            if service is None:
+                if not scan.segments:
+                    print("No previews were written because no sounds were found.")
+                else:
+                    print(
+                        "No previews were written because edits are planned only when speech analysis ran and the context judge answered."
+                    )
+            else:
+                with tempfile.TemporaryDirectory(
+                    prefix="muteinous-preview-"
+                ) as scratch:
+                    if not write_previews(
+                        service,
+                        SourceOriginals(scan, folder, formats, Path(scratch)).open,
+                        destination,
+                    ):
+                        code = 1
         if judge_available:
             print(
-                "Filtering was not completed: this command does not plan or make edits, previews, coverage or overrides, and saves no results."
+                "Filtering was not completed: nothing in the game is changed; no results or overrides are saved; plans and coverage describe this run only."
             )
         else:
             print(
