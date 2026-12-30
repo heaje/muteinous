@@ -86,7 +86,10 @@ from muteinous.plugins.video_games.formats.audio.embedded import (
     EmbeddedEntryCopy,
     EmbeddedSound,
 )
-from muteinous.plugins.video_games.formats.audio.supported import AUDIO_FORMATS
+from muteinous.plugins.video_games.formats.audio.supported import (
+    AUDIO_FORMATS,
+    READER_REVISION,
+)
 from muteinous.plugins.video_games.formats.errors import (
     DecoderUnavailable,
     IncorrectKey,
@@ -418,6 +421,7 @@ def submit_speech_analysis(
             if (
                 old_scan.content_id == scan.content_id
                 and old_scan.source_id == scan.source_id
+                and old_scan.reader_revision == READER_REVISION
                 and old_speech.content_id == scan.content_id
                 and old_speech.source_id == scan.source_id
                 and old_speech.signature == pipeline.signature

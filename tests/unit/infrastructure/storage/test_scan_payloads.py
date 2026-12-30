@@ -44,6 +44,22 @@ def test_scan_payload_retains_decoded_source_evidence() -> None:
     assert decode_scan(canonical_json(scan_value(scan))) == scan
 
 
+def test_reader_revision_round_trips_and_legacy_value_is_omitted() -> None:
+    scan = replace(_scan(), reader_revision=3)
+    value = scan_value(scan)
+    assert value["reader_revision"] == 3
+    assert decode_scan(canonical_json(value)) == scan
+    assert "reader_revision" not in scan_value(_scan())
+
+
+@pytest.mark.parametrize("invalid", [None, True, 1.0, "1"])
+def test_reader_revision_rejects_non_integer_persisted_values(invalid: object) -> None:
+    value = scan_value(_scan())
+    value["reader_revision"] = invalid
+    with pytest.raises(StorageError):
+        decode_scan(canonical_json(value))
+
+
 def test_resource_names_round_trip_as_optional_display_metadata() -> None:
     named = replace(_scan(), resource_names={"clip": "VOICE"})
     raw = canonical_json(scan_value(named))

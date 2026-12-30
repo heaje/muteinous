@@ -113,6 +113,8 @@ def scan_value(scan: ScanResult) -> dict[str, object]:
         }
     if scan.resource_names:
         value["resource_names"] = dict(scan.resource_names)
+    if scan.reader_revision is not None:
+        value["reader_revision"] = scan.reader_revision
     return value
 
 
@@ -169,6 +171,9 @@ def _decode_scan(value: dict[str, Any]) -> ScanResult:
     resource_names = {
         _text(key): _text(item) for key, item in value.get("resource_names", {}).items()
     }
+    reader_revision = value.get("reader_revision")
+    if "reader_revision" in value and type(reader_revision) is not int:
+        raise ValueError("Invalid reader revision")
     if not resource_names.keys() <= ids:
         raise ValueError("Resource name refers to an unknown segment")
     unused_value = value.get("unused_chunks")
@@ -199,6 +204,7 @@ def _decode_scan(value: dict[str, Any]) -> ScanResult:
         },
         _fingerprints(value.get("empty_containers", {})),
         resource_names,
+        reader_revision,
     )
 
 

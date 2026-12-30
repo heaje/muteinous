@@ -83,6 +83,8 @@ class ScanResult:
     )
     # Display metadata only; it is not identity or a source dependency.
     resource_names: Mapping[str, str] = field(default_factory=dict)
+    # None means the persisted scan predates reader revision tracking.
+    reader_revision: int | None = None
 
     @property
     def complete(self) -> bool:
