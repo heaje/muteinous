@@ -70,8 +70,8 @@ In general, models must not import infrastructure, UI or game adapters; core mus
 ## M3 filtering responsibilities
 
 Filtering reuse and saved outcomes are defined in [`core/filtering/results.py`](../../src/muteinous/core/filtering/results.py) and the [filtering result bundle guide](../filtering-results.md).
-Core audio edit planning is documented in the [audio edit planning guide](../audio-edit-planning.md); it has no application caller yet.
-The pure [filtering coverage service](../filtering-coverage.md) summarizes supplied evidence; it has no application caller.
+Core audio edit planning is documented in the [audio edit planning guide](../audio-edit-planning.md); the developer diagnostic uses it for current-run plans and previews, not durable outcomes.
+The pure [filtering coverage service](../filtering-coverage.md) summarizes supplied evidence; the developer diagnostic reports its current-run result.
 
 Shared language assessment lives in `core/filtering/language/` ([guide](../language-assessment.md)).
 The context-judge boundary and its input/outcome contract live in [`core/filtering/judgment.py`](../../src/muteinous/core/filtering/judgment.py) ([guide](../context-judge.md)). Under the [2026-12-28 amendment (#241)](decisions-amendments-december.md#amendment-2026-12-28-provisionally-adopt-phi-4-mini-as-the-context-judge-model-241), everything specific to one model belongs in that model's adapter, so that adding or swapping a model does not change filtering code. The model-independent provider is [`infrastructure/inference/context_judge.py`](../../src/muteinous/infrastructure/inference/context_judge.py) and Phi-4-mini's adapter is [`infrastructure/inference/phi4_mini.py`](../../src/muteinous/infrastructure/inference/phi4_mini.py); nothing in the application calls them yet.

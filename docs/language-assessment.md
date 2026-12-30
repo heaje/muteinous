@@ -107,7 +107,7 @@ The following are cross-work-unit integration boundaries, not implemented applic
 - **#95 (M3.4):** supply matched targets as segment-relative seconds for audio and D23 code-point ranges for text, then pass them to `resolve_targets` / `classify_*`.
 - **#94 (M3.3) / #99 (M3.8):** the merged effective configuration (`EffectiveConfiguration.audio` in [`effective.py`](../src/muteinous/core/filtering/effective.py), an `AudioSettings` from [`settings.py`](../src/muteinous/core/filtering/settings.py); see the [censorship configuration guide](censorship-configuration.md)) exposes `before_seconds`, `after_seconds` and `fade_seconds`. The EditGuard wiring and final planned-extent check now exist in [audio planning](audio-edit-planning.md), with no application caller; final integration remains deferred.
 - **#100 (M3.9):** #248 implements a core edit-basis record and effective-language fingerprint comparison; no application caller, prepared-plan integration, or M4 installation-manifest record exists. Rules signatures signal reassessment but are not themselves stale reasons.
-- **#101 / #102:** intended callers should use the [#249 coverage service](filtering-coverage.md), which passes `LanguageCoverage` through unchanged. Neither the service nor the #248 comparison is wired into an application caller.
+- **#101 / #102:** the diagnostic reports the [#249 coverage service](filtering-coverage.md), which passes `LanguageCoverage` through unchanged. The #248 comparison is not wired into the diagnostic or another application caller.
 
 Plugin-supplied hints are not implemented; callers pass the mappings to the scan.
 

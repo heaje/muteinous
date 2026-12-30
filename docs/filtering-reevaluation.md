@@ -1,7 +1,9 @@
 # Filtering edit-outcome reevaluation
 
-Nothing in the application calls this yet (#101, #102, M4); this is not
-user-facing behaviour.
+The developer diagnostic reports current-run audio plans and coverage through
+the shared preview/reporting services; it does not call this reevaluation
+service or save results (#101, #102, M4). This remains distinct from an
+installed-content workflow.
 
 The core entry points are [`edit_basis`](../src/muteinous/core/filtering/reevaluation.py),
 [`stale_reasons`](../src/muteinous/core/filtering/reevaluation.py),

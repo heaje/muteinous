@@ -14,4 +14,4 @@ Audio settings are recorded only on lines that have an audio plan, so an audio s
 
 Suggestions default to five lines. A candidate must contribute a ready censored-audio plan or complete native-text edits; a blocked or `RATE_TOO_LOW_FOR_BEEP` audio plan or unresolved/unmaskable required text plan excludes the line. Greedy selection orders candidates by most new feature diversity (contributing side, censoring word, category), then text not already shown, then censored audio available, then segment ID. It fills up to the limit even when no new feature remains.
 
-Nothing in the application calls this service (#102). Tests are synthetic only: no runnable demonstration, UI, real provider/source-byte verification, real audio/listening, model, game data, or native text reader.
+The developer diagnostic uses this service to plan audio edits whenever speech analysis ran and the context judge answered; it writes previews only with `--previews` (#102). Its tests use synthetic data and fake providers; they do not qualify real model behavior, audio fidelity/listening, or broader game data. There is no desktop UI or native text reader.
