@@ -16,8 +16,6 @@ class ReusableSounds:
         segments: Iterable[Segment],
         failed_banks: set[str],
         current_fingerprints: dict[SourceAssetId, SourceFingerprint],
-        *,
-        disable_staged_bank_reuse: bool = False,
     ) -> None:
         self.previous = previous
         self.segments = {segment.id: segment for segment in segments}
@@ -28,7 +26,6 @@ class ReusableSounds:
                 self.banks.setdefault(prefix, {})[int(index_text)] = segment_id
         self.failed_banks = failed_banks
         self.current_fingerprints = current_fingerprints
-        self.disable_staged_bank_reuse = disable_staged_bank_reuse
 
     def find(
         self,
@@ -39,8 +36,6 @@ class ReusableSounds:
         staged: bool,
     ) -> list[tuple[Segment, AudioMetadata]] | None:
         if staged:
-            if self.disable_staged_bank_reuse:
-                return None
             if str(failure_key) in self.failed_banks:
                 return None
             old_by_index = self.banks.get(sound_id, {})

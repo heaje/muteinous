@@ -45,8 +45,11 @@ limited to 2 GiB by default and a bank to 200,000 sounds;
 see [size and time limits](scanning.md#size-and-time-limits) for configurable
 limits.
 
-SEAD codec 0 sounds are skipped only when both stream and extradata sizes are
-zero. Codec 0 with either region present is reported unsupported.
+SEAD codec 0 sounds with zero stream and extradata sizes are left out, not
+listed or treated as failures; their count is logged at DEBUG, with no
+application logging output configured. Codec 0 with either region present is
+reported unsupported. See the
+[#374 amendment](architecture/decisions-amendments-december.md#amendment-2026-12-30-log-empty-sead-placeholder-sounds-at-debug-level-374).
 
 FSB5 data embedded inside other engine data, rather than starting a file, is
 not located by these readers; the separate [Unity reader](unity-reading.md)

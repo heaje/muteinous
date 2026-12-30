@@ -770,3 +770,11 @@ Synthetic built-in-voice runs (seconds; working set/private GiB) with share → 
 When an xWMA sound in an XACT wave bank decodes shorter than the bank says, it is kept at its decoded length rather than refused.
 
 **Implementation choice, not decided by the maintainer:** a sound that decodes longer than the bank says is trimmed to the bank's length.
+
+## Amendment 2026-12-30: log empty SEAD placeholder sounds at debug level (#374)
+
+- **Status: Decided by the maintainer on 2026-12-30, relayed by the supervising agent session ([#374](https://github.com/heaje/muteinous/issues/374)).** This changes no D-number.
+- Asked whether to keep the quiet note counting a file's empty placeholder sounds (added in [#414](https://github.com/heaje/muteinous/pull/414)), the maintainer answered "yes, but put it at debug level logging".
+- Requirement as read by the supervising agent session: an empty SEAD placeholder sound (codec 0 with no data) is not listed and is not a failure; it is no longer a scan skipped note or part of skipped totals; the file and count are logged at DEBUG. The two #352 skipped notes are unchanged.
+- **Implementation choices, not decided by the maintainer:** logger `muteinous.plugins.video_games.scanning.job`; one line per file in which this scan read empty sounds, with the file's path relative to the scanned folder; sounds reused from an earlier scan are not reread, so an unchanged file logs nothing and a file listed again can log fewer than it holds; a scan saved with the old note still loads and keeps it until that installation is rescanned, and a rescan drops it; banks are no longer staged again only to recount.
+- The application configures no logging output, so the DEBUG line is not shown anywhere unless a caller enables it.

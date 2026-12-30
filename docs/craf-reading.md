@@ -58,8 +58,8 @@ inside another archive is not read.
 The scan job, speech-analysis job, and `muteinous diagnose` use this reader; no
 app screen does yet.
 
-SEAD codec 0 materials are skipped as empty sounds only when both their stream
-and extradata sizes are zero. Codec 0 materials with data are reported as
+SEAD codec 0 materials with zero stream and extradata sizes are left out, not
+listed or treated as failures. Codec 0 materials with data are reported as
 unsupported, not silently ignored.
 
 ## Implementation choices (made by the agent session, not by the maintainer)
@@ -69,13 +69,14 @@ assumption; use byte position rather than ordinal as bank identity; ignore
 uncompressed candidates that fail the SEAD structure check; cap an archive at
 100,000 banks; apply the archive audio limit to declared bank bytes; make no
 temporary-space estimate contribution; claim `.earc` as a fallback suffix; and
-not read CRAF archives nested inside other archives. Codec 0 is skipped only
-when it has no stream or extradata bytes; otherwise it is reported unsupported.
-There is one empty-sound note per file in `skipped`; coverage summaries'
-"skipped" number therefore also counts files inspected but containing empty
-sounds. A scan saved before this change keeps its silent segments while the
-file is unchanged, until a fresh scan. No architecture decision or amendment
-was added or changed.
+not read CRAF archives nested inside other archives. Codec 0 is left out and is
+not a failure only when it has no stream or extradata bytes; otherwise it is
+reported unsupported. Empty sounds are counted only in a DEBUG log line, not a
+scan skipped note; the application configures no logging output. The
+[#374 amendment](architecture/decisions-amendments-december.md#amendment-2026-12-30-log-empty-sead-placeholder-sounds-at-debug-level-374)
+records this logging behavior. A scan saved before empty sounds were left out
+keeps its silent segments while the file is unchanged, until a fresh scan. The
+original CRAF change added no architecture decision or amendment.
 
 ## Cost on one installation
 

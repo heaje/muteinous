@@ -622,6 +622,17 @@ real damaged archives; peak memory; temporary-space behavior on a full disk;
 `muteinous diagnose` on real archives; and Linux/macOS behavior beyond CI.
 The #266 survey's remark that CRAF was not checked refers to that survey.
 
+## Empty SEAD placeholder sounds logged, not noted (#374)
+
+Empty codec-0 SEAD placeholders remain unlisted and are not failures, but no
+longer enter scan skipped notes or skipped totals; files and counts are logged
+at DEBUG without configured application output. See the
+[#374 amendment](decisions-amendments-december.md#amendment-2026-12-30-log-empty-sead-placeholder-sounds-at-debug-level-374),
+[scan job](../../src/muteinous/plugins/video_games/scanning/job.py), and
+[integration tests](../../tests/integration/plugins/video_games/scanning/test_craf.py).
+Tests are synthetic only; this was not run on a real installation. No D-number
+status changed.
+
 ## SEAD banks in cooked pak assets (#408)
 
 The pak adapter probes `.uexp` entries only when a same-pak, same-stem

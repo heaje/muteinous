@@ -22,6 +22,7 @@ Reference-based navigation, not a determination of amendment scope. Read the [fu
 - [Amendment 2026-12-30: a long clip counts one piece toward the in-flight limit (#381)](decisions-amendments-december.md#amendment-2026-12-30-a-long-clip-counts-one-piece-toward-the-in-flight-limit-381)
 - [Amendment 2026-12-30: keep short xWMA audio at its decoded length (#400)](decisions-amendments-december.md#amendment-2026-12-30-keep-short-xwma-audio-at-its-decoded-length-400)
 - [Amendment 2026-12-30: report a cut-off modified-engine Unreal package as damaged (#411)](decisions-amendments-december.md#amendment-2026-12-30-report-a-cut-off-modified-engine-unreal-package-as-damaged-411)
+- [Amendment 2026-12-30: log empty SEAD placeholder sounds at debug level (#374)](decisions-amendments-december.md#amendment-2026-12-30-log-empty-sead-placeholder-sounds-at-debug-level-374)
 
 ## Numbered decisions
 
