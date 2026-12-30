@@ -12,8 +12,9 @@ index is not used. Stored entries and Zlib, Gzip, Zstandard and LZ4 compression
 are supported. Oodle entries are supported through the optional
 `muteinous-oozextract` package, which is built from source and is not a project
 dependency; without it they are unsupported. Other compression methods are
-unsupported. Encrypted indexes and entries are unsupported because no keys are
-available.
+unsupported. Encrypted IoStore remains unsupported. For encrypted pak indexes
+or entries, Muteinous can use a locally supplied AES-256 key with AES-256 ECB;
+see [key entry and storage](diagnostic-command.md#encrypted-pak-keys).
 
 Each contained file is claimed like a loose file: content first, then suffix.
 Unclaimed entries are ignored. An entry's identity is
@@ -24,17 +25,58 @@ archives. Nested ZIP, VPK and pak entries are unsupported.
 
 ## Reported problems and limits
 
-Unsupported versions, frozen V9, missing full-directory indexes, encrypted
-content, malformed or truncated indexes and entries, unsafe or duplicate names,
-invalid text names, unsupported compression, corrupt blocks and failed
+Unsupported versions, frozen V9, missing full-directory indexes, missing or
+invalid keys, malformed or truncated indexes and entries, unsafe or duplicate
+names, invalid text names, unsupported compression, corrupt blocks and failed
 integrity checks are reported. Entries whose data overlaps another entry's data
 are refused. Detection decompresses only the start of a Zlib, Gzip or Zstandard
 block; LZ4 decodes the first block whole. Blocks that do not decode as declared
-are refused. A `.pak` file that is not an Unreal pak is recorded as a quiet skipped note, not a scan failure. Truncated, corrupt, encrypted and unsupported-version Unreal paks are still reported as failures. A file without pak footer magic still counts as an Unreal pak when it begins like one: with eight zero bytes (or is empty or shorter and all zero), or with a length-prefixed mount point starting `/` or `../` (an archive without files). The test has limits: another program's `.pak` that begins with eight zero bytes is reported as a failure, while a truncated archive without files whose index is encrypted or whose mount point is stored as UTF-16, or an archive damaged at both its start and its footer, is noted as skipped. See the [#352 amendment](architecture/decisions-amendments-december.md#amendment-2026-12-29-quiet-skipped-notes-for-two-expected-unreal-cases-352). Entry SHA-1 is checked when an entry is copied or opened, not when it is only listed.
+are refused. Scan failures distinguish `key_required` from `key_incorrect`; a
+wrong key cannot be distinguished from modified data or an unsupported
+encryption scheme.
+
+A `.pak` file that is not an Unreal pak is recorded as a quiet skipped note,
+not a scan failure. Truncated, corrupt, encrypted-without-a-usable-key and
+unsupported-version Unreal paks are still reported as failures. A file without
+pak footer magic still counts as an Unreal pak when it begins like one: with
+eight zero bytes (or is empty or shorter and all zero), or with a
+length-prefixed mount point starting `/` or `../` (an archive without files).
+The test has limits: another program's `.pak` that begins with eight zero bytes
+is reported as a failure, while a truncated archive without files whose index
+is encrypted or whose mount point is stored as UTF-16, or an archive damaged at
+both its start and its footer, is noted as skipped. See the [#352
+amendment](architecture/decisions-amendments-december.md#amendment-2026-12-29-quiet-skipped-notes-for-two-expected-unreal-cases-352).
+Entry SHA-1 is checked when an entry is copied or opened, not when it is only
+listed.
 Index and entry SHA-1 values are integrity checks, not authenticity guarantees.
 An entry hash covers its stored (compressed) bytes, so intact stored data with
 incorrect decoder output is not detected by that hash. IoStore's hash covers
 decompressed data; see the [IoStore reading guide](unreal-iostore-reading.md).
+
+## Encrypted pak keys and format evidence
+
+Encrypted indexes and entries use AES-256 ECB. An encrypted index is verified
+by its footer SHA-1 after decryption. Index padding is included in that digest
+as inferred from the reader's check; this has not been verified against a
+decrypted real archive. For entry-only encryption, verification tries up to 32
+compressed encrypted entries, then up to 32 uncompressed encrypted entries
+selected for likely content (`.uasset`, `.umap`, or a supported audio/container
+suffix). A compressed candidate proves the key when its first complete block
+decompresses to its declared size. An uncompressed candidate proves it when
+decrypted bytes have a recognized content signature. A key is accepted only
+when one of these checks succeeds; if no candidate proves it, the key is
+reported as unverifiable. An encrypted uncompressed entry whose stored size
+differs from its declared size is refused.
+
+Read-only inspection without keys established these facts only for encrypted-
+index paks of versions 4–6 and entry hashes: footer index hashes do not match
+the stored encrypted index bytes; entry hashes match encrypted entry bytes,
+with a few unexplained uncompressed-entry exceptions; and encrypted compressed
+entries record padded size. A decrypted-byte hash match is also accepted for
+encrypted uncompressed entries as an unverified compatibility fallback. It is
+inferred, not verified, that the index hash covers decrypted padded bytes and
+that v10+ handling decrypts both the primary and full-directory indexes. No
+real archive has been decrypted; tests are synthetic.
 
 The index is limited to 256 MiB and 1,000,000 entries; names are limited to
 1024 characters. A decoded block is limited to 16 MiB, a stored block to
@@ -58,8 +100,9 @@ SoundWave export, a name map containing neither `OGG` nor `OPUS`, and
 size-limit failures are reported on the `.uasset`. `.uexp` is limited to
 128 MiB; `.uexp` plus `.ubulk` count toward the sound and archive audio limits.
 Damaged, truncated, or encrypted `.uexp` or `.ubulk` data fails when the sound
-is opened. A damaged supported-layout package that names SoundWave is reported
-on its `.uasset`.
+is opened; encrypted cooked entries can be read with an applicable pak key. A
+damaged supported-layout package that names SoundWave is reported on its
+`.uasset`.
 
 An unread package (#393) is reported as an unsupported scan failure only when its
 tables show an export of the engine's SoundWave class: for another layout, a

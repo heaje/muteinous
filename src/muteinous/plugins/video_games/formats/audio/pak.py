@@ -8,6 +8,7 @@ from contextlib import closing, contextmanager
 from dataclasses import dataclass, field
 from typing import BinaryIO, cast
 
+from muteinous.core.archive_key import ArchiveKey
 from muteinous.core.audio.limits import DEFAULT_LIMITS, AudioLimits, describe_limit
 from muteinous.core.temporary_space import require_temporary_space, temporary_writes
 from muteinous.infrastructure.sources.fingerprints import UnstableSourceError
@@ -44,15 +45,20 @@ from muteinous.plugins.video_games.formats.containers.legacy_package import (
 from muteinous.plugins.video_games.formats.containers.pak import (
     PakDirectory,
     PakEntry,
+    _method,
     matches_tail,
     read_directory,
+    read_footer,
     read_head,
+    verify_first_encrypted_block,
 )
 from muteinous.plugins.video_games.formats.containers.pak import (
     copy_entry as copy_pak_entry,
 )
 from muteinous.plugins.video_games.formats.errors import (
     DecoderUnavailable,
+    IncorrectKey,
+    KeyRequired,
     MalformedFormat,
     ReadCancelled,
     UnsupportedFormat,
@@ -73,8 +79,104 @@ class CookedPakSound(Sound):
     directory: PakDirectory = field(kw_only=True)
 
 
+def check_pak_key(
+    stream: BinaryIO,
+    size: int,
+    archive_key: ArchiveKey,
+    formats: Sequence[AudioFormat],
+    *,
+    cancelled: Callable[[], bool] | None = None,
+) -> bool:
+    """Return whether supplied key has evidence of decrypting this pak."""
+    try:
+        directory = read_directory(
+            stream, size, archive_key=archive_key, cancelled=cancelled
+        )
+    except IncorrectKey:
+        return False
+    return _verify_directory_key(
+        stream, directory, archive_key, formats, cancelled=cancelled
+    )
+
+
+def _verify_directory_key(
+    stream: BinaryIO,
+    directory: PakDirectory,
+    archive_key: ArchiveKey,
+    formats: Sequence[AudioFormat],
+    *,
+    cancelled: Callable[[], bool] | None = None,
+) -> bool:
+    if directory.footer.encrypted_index:
+        return True
+    encrypted_entries = [entry for entry in directory.entries if entry.encrypted]
+    compressed = [entry for entry in encrypted_entries if entry.selector]
+    likely_plain = [
+        entry
+        for entry in encrypted_entries
+        if not entry.selector
+        and (
+            suffix(entry.path) in {".uasset", ".umap"}
+            or any(suffix(entry.path) in fmt.suffixes for fmt in formats)
+        )
+    ][:32]
+    tested_compressed = 0
+    for entry in compressed:
+        if tested_compressed >= 32:
+            break
+        if _method(directory.footer, entry) == "Unsupported":
+            continue
+        if cancelled is not None and cancelled():
+            raise ReadCancelled("Pak read cancelled")
+        try:
+            if verify_first_encrypted_block(
+                stream,
+                directory,
+                entry,
+                archive_key,
+                cancelled=cancelled,
+            ):
+                return True
+            tested_compressed += 1
+        except UnsupportedFormat:
+            continue
+        except IncorrectKey, MalformedFormat:
+            tested_compressed += 1
+            continue
+
+    tested_plain = 0
+    for entry in likely_plain:
+        if tested_plain >= 32:
+            break
+        if cancelled is not None and cancelled():
+            raise ReadCancelled("Pak read cancelled")
+        try:
+            head = read_head(
+                stream,
+                directory,
+                entry,
+                max(4, max((fmt.head_size for fmt in formats), default=0)),
+                archive_key=archive_key,
+                cancelled=cancelled,
+            )
+            if head.startswith(bytes.fromhex("c1832a9e")) or any(
+                fmt.matches_head(head) for fmt in formats
+            ):
+                return True
+            tested_plain += 1
+        except UnsupportedFormat:
+            continue
+        except IncorrectKey, MalformedFormat:
+            tested_plain += 1
+            continue
+    return False
+
+
 def pak_format(
-    inner: Sequence[AudioFormat], limits: AudioLimits = DEFAULT_LIMITS
+    inner: Sequence[AudioFormat],
+    limits: AudioLimits = DEFAULT_LIMITS,
+    *,
+    archive_key: ArchiveKey | None = None,
 ) -> AudioFormat:
     formats = tuple(inner)
     max_head = max((fmt.head_size for fmt in formats), default=0)
@@ -99,7 +201,21 @@ def pak_format(
         volumes: OpenVolume | None = None,
     ) -> SoundListing:
         del volumes
-        directory = read_directory(stream, size, cancelled=cancelled)
+        directory = read_directory(
+            stream, size, archive_key=archive_key, cancelled=cancelled
+        )
+        verified_entry_key = False
+        if not directory.footer.encrypted_index and any(
+            entry.encrypted for entry in directory.entries
+        ):
+            if archive_key is not None:
+                verified_entry_key = _verify_directory_key(
+                    stream,
+                    directory,
+                    archive_key,
+                    formats,
+                    cancelled=cancelled,
+                )
         sounds: list[Sound] = []
         problems: list[SoundProblem] = []
         summary: list[Exception] = []
@@ -112,8 +228,20 @@ def pak_format(
             if cancelled is not None and cancelled():
                 raise ReadCancelled("Pak read cancelled")
             try:
+                if entry.encrypted and not directory.footer.encrypted_index:
+                    if archive_key is None:
+                        raise KeyRequired("Encrypted pak entry requires a key")
+                    if not verified_entry_key:
+                        raise IncorrectKey(
+                            "Pak key is incorrect or encryption is unverifiable"
+                        )
                 head = read_head(
-                    stream, directory, entry, max_head, cancelled=cancelled
+                    stream,
+                    directory,
+                    entry,
+                    max_head,
+                    archive_key=archive_key,
+                    cancelled=cancelled,
                 )
             except (MalformedFormat, UnsupportedFormat) as error:
                 report(entry.path, error, problems, summary)
@@ -132,6 +260,27 @@ def pak_format(
                     bytes.fromhex("c1832a9e")
                 ):
                     export_entry = by_path.get(entry.path[:-7] + ".uexp")
+                    if export_entry is not None and export_entry.encrypted:
+                        if archive_key is None:
+                            problems.append(
+                                SoundProblem(
+                                    entry.path,
+                                    KeyRequired(
+                                        "Encrypted pak companion requires a key"
+                                    ),
+                                )
+                            )
+                            continue
+                        if not verified_entry_key:
+                            problems.append(
+                                SoundProblem(
+                                    entry.path,
+                                    IncorrectKey(
+                                        "Pak key is incorrect or encryption is unverifiable"
+                                    ),
+                                )
+                            )
+                            continue
                     package_data = bytearray()
                     try:
                         if entry.size <= MAX_PACKAGE_BYTES:
@@ -140,6 +289,7 @@ def pak_format(
                                 directory,
                                 entry,
                                 package_data.extend,
+                                archive_key=archive_key,
                                 cancelled=cancelled,
                             )
                         else:
@@ -149,6 +299,7 @@ def pak_format(
                                     directory,
                                     entry,
                                     MAX_PACKAGE_BYTES,
+                                    archive_key=archive_key,
                                     cancelled=cancelled,
                                 )
                             )
@@ -201,6 +352,27 @@ def pak_format(
                         )
                         continue
                     bulk_entry = by_path.get(entry.path[:-7] + ".ubulk")
+                    if bulk_entry is not None and bulk_entry.encrypted:
+                        if archive_key is None:
+                            problems.append(
+                                SoundProblem(
+                                    entry.path,
+                                    KeyRequired(
+                                        "Encrypted pak companion requires a key"
+                                    ),
+                                )
+                            )
+                            continue
+                        if not verified_entry_key:
+                            problems.append(
+                                SoundProblem(
+                                    entry.path,
+                                    IncorrectKey(
+                                        "Pak key is incorrect or encryption is unverifiable"
+                                    ),
+                                )
+                            )
+                            continue
                     amount = export_entry.size + (bulk_entry.size if bulk_entry else 0)
                     if (
                         export_entry.size > 128 * 1024 * 1024
@@ -344,6 +516,7 @@ def pak_format(
                 entry_sound.directory,
                 entry_sound.entry,
                 write,
+                archive_key=archive_key,
                 cancelled=cancelled,
             )
 
@@ -377,6 +550,7 @@ def pak_format(
                             sound.directory,
                             entry,
                             target.write,
+                            archive_key=archive_key,
                             cancelled=cancelled,
                         )
                     target.seek(0)
@@ -414,6 +588,7 @@ def pak_format(
                             sound.directory,
                             sound.bulk,
                             bulk_file.write,
+                            archive_key=archive_key,
                             cancelled=cancelled,
                         )
                 if record.codec == "OGG":
@@ -479,6 +654,7 @@ def pak_format(
                     sound.directory,
                     sound.entry,
                     staged.write,
+                    archive_key=archive_key,
                     cancelled=cancelled,
                 )
                 staged.seek(0)
@@ -506,7 +682,18 @@ def pak_format(
         volumes: OpenVolume | None = None,
     ) -> int:
         del volumes
-        directory = read_directory(stream, size, cancelled=cancelled)
+        directory = read_directory(
+            stream, size, archive_key=archive_key, cancelled=cancelled
+        )
+        verified_entry_key = False
+        if (
+            archive_key is not None
+            and not directory.footer.encrypted_index
+            and any(entry.encrypted for entry in directory.entries)
+        ):
+            verified_entry_key = _verify_directory_key(
+                stream, directory, archive_key, formats, cancelled=cancelled
+            )
         for entry in sorted(
             directory.entries, key=lambda item: item.size, reverse=True
         ):
@@ -514,9 +701,17 @@ def pak_format(
                 return 0
             if cancelled is not None and cancelled():
                 raise ReadCancelled("Pak read cancelled")
+            if entry.encrypted and not directory.footer.encrypted_index:
+                if archive_key is None or not verified_entry_key:
+                    continue
             try:
                 head = read_head(
-                    stream, directory, entry, max_head, cancelled=cancelled
+                    stream,
+                    directory,
+                    entry,
+                    max_head,
+                    archive_key=archive_key,
+                    cancelled=cancelled,
                 )
             except MalformedFormat, UnsupportedFormat:
                 continue
@@ -534,6 +729,31 @@ def pak_format(
                 return entry.size
         return 0
 
+    def reusable(
+        stream: BinaryIO,
+        size: int,
+        *,
+        cancelled: Callable[[], bool] | None = None,
+    ) -> bool:
+        footer = read_footer(stream, size)
+        if footer.encrypted_index and archive_key is None:
+            return False
+        try:
+            directory = read_directory(
+                stream, size, archive_key=archive_key, cancelled=cancelled
+            )
+        except IncorrectKey:
+            return False
+        if footer.encrypted_index:
+            return True
+        if not any(entry.encrypted for entry in directory.entries):
+            return True
+        if archive_key is None:
+            return False
+        return _verify_directory_key(
+            stream, directory, archive_key, formats, cancelled=cancelled
+        )
+
     return AudioFormat(
         "pak",
         frozenset({".pak"}),
@@ -546,4 +766,5 @@ def pak_format(
         minimum_temporary=minimum_temporary,
         tail_size=205,
         matches_tail=matches_tail,
+        reusable=reusable,
     )

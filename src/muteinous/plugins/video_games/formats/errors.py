@@ -5,6 +5,14 @@ class UnsupportedFormat(ValueError):
     """The file uses a native variant not established by available evidence."""
 
 
+class KeyRequired(UnsupportedFormat):
+    """Encrypted content requires a user-supplied key."""
+
+
+class IncorrectKey(UnsupportedFormat):
+    """The supplied key is incorrect or cannot verify supported decryption."""
+
+
 class SkippedContent(UnsupportedFormat):
     """Recognised content with nothing to inspect: noted, not a failure."""
 

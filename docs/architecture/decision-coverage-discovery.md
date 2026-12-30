@@ -26,7 +26,7 @@
 
 | Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
 | --- | --- | --- | --- | --- |
-| D134 | Initial / as applicable | No implementation evidence | — | Encrypted pak and IoStore content are reported unsupported; no key handling exists (#342, #343). |
+| D134 | Initial / as applicable | In progress | [#262](https://github.com/heaje/muteinous/issues/262) | User-supplied keys support encrypted pak indexes and entries in all supported pak versions; key storage and hidden terminal prompt are described in the [diagnostic guide](../diagnostic-command.md#encrypted-pak-keys). IoStore encryption remains unsupported. Synthetic tests only; no real archive has been decrypted, so real-key decryption is unverified. |
 
 ## D135
 

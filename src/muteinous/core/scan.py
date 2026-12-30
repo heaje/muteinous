@@ -21,6 +21,8 @@ if TYPE_CHECKING:
 
 class ScanFailureKind(StrEnum):
     UNSUPPORTED = "unsupported"
+    KEY_REQUIRED = "key_required"
+    KEY_INCORRECT = "key_incorrect"
     MALFORMED = "malformed"
     INACCESSIBLE = "inaccessible"
     UNSTABLE = "unstable"

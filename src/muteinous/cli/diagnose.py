@@ -3,18 +3,20 @@
 from __future__ import annotations
 
 import argparse
+import getpass
 import sys
 import time
 from collections.abc import Sequence
 from pathlib import Path
 from typing import TypeAlias
 
+from muteinous.core.archive_key import ArchiveKey
 from muteinous.core.audio.limits import AudioLimits
 from muteinous.core.filtering.effective import resolve
 from muteinous.core.filtering.language import assess_language
 from muteinous.core.filtering.matching import Matcher, speech_occurrences, speech_text
 from muteinous.core.filtering.word_catalog import load_word_catalog
-from muteinous.core.scan import ScanResult
+from muteinous.core.scan import ScanFailureKind, ScanResult
 from muteinous.core.speech.results import SpeechScanResult, speech_coverage
 from muteinous.infrastructure.inference.models import ModelStore, ModelStoreError
 from muteinous.infrastructure.inference.pipeline import (
@@ -22,6 +24,11 @@ from muteinous.infrastructure.inference.pipeline import (
     plan_speech_analysis,
 )
 from muteinous.infrastructure.jobs.queue import JobPlan, JobQueue, JobSnapshot, JobState
+from muteinous.infrastructure.persistence.archive_keys import (
+    ArchiveKeyError,
+    load_archive_key,
+    save_archive_key,
+)
 from muteinous.infrastructure.persistence.censorship_settings import (
     CensorshipSettingsError,
     UserConfiguration,
@@ -44,6 +51,7 @@ from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespa
 from muteinous.infrastructure.tools import ToolUnavailable
 from muteinous.infrastructure.tools.vgmstream import managed_decoder
 from muteinous.infrastructure.tools.vgmstream_store import VgmstreamStore
+from muteinous.plugins.video_games.formats.audio.base import AudioFormat
 from muteinous.plugins.video_games.formats.audio.supported import audio_formats
 from muteinous.plugins.video_games.scanning.job import (
     SCAN_BACKEND,
@@ -197,6 +205,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     if settings is None:
         return 2
     limits, configuration, performance, matcher = settings
+    try:
+        archive_key = load_archive_key(app_root, folder)
+    except ArchiveKeyError, OSError:
+        print(f"Refused settings file {app_root / 'archive-keys.json'}")
+        return 2
     global_settings = configuration.global_settings
     print(f"App root: {app_root}")
     print(
@@ -218,7 +231,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         decoder_store.resolve()
     except ToolUnavailable as error:
         print(f"Sounds needing the decoder will be reported as failures: {error}")
-    formats = audio_formats(managed_decoder(decoder_store.resolve), limits)
+    formats = audio_formats(managed_decoder(decoder_store.resolve), limits, archive_key)
 
     def check_original(_provider: str, _source_id: str, root: Path) -> str | None:
         return None if root.is_dir() else "Chosen folder is unavailable"
@@ -233,16 +246,20 @@ def main(argv: Sequence[str] | None = None) -> int:
     queue = JobQueue(validate)
     try:
         namespace = ProvisionalNamespace("video-games", "diagnostic")
-        scan_snapshot = _wait(
-            queue,
-            submit_scan(
+
+        def run_scan(selected_formats: tuple[AudioFormat, ...]) -> JobSnapshot:
+            return _wait(
                 queue,
-                namespace=namespace,
-                root=folder,
-                check_original=check_original,
-                formats=formats,
-            ),
-        )
+                submit_scan(
+                    queue,
+                    namespace=namespace,
+                    root=folder,
+                    check_original=check_original,
+                    formats=selected_formats,
+                ),
+            )
+
+        scan_snapshot = run_scan(formats)
         if scan_snapshot.state is not JobState.COMPLETED or not isinstance(
             scan_snapshot.result, ScanResult
         ):
@@ -251,6 +268,73 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
             return 1
         scan = scan_snapshot.result
+        key_failures = [
+            (asset, failure)
+            for asset, failure in (
+                *scan.failures.items(),
+                *scan.enumeration_failures.items(),
+            )
+            if failure.kind
+            in {ScanFailureKind.KEY_REQUIRED, ScanFailureKind.KEY_INCORRECT}
+        ]
+        if key_failures:
+            if not sys.stdin.isatty():
+                print(
+                    "An archive key is needed; run diagnose interactively to provide one."
+                )
+            else:
+                from muteinous.plugins.video_games.formats.audio.pak import (
+                    check_pak_key,
+                )
+
+                for _attempt in range(3):
+                    try:
+                        entered = getpass.getpass("Archive key (Enter to skip): ")
+                    except EOFError, KeyboardInterrupt:
+                        entered = ""
+                    if not entered:
+                        break
+                    try:
+                        candidate = ArchiveKey.parse(entered)
+                    except ValueError:
+                        print("That entry is not a valid archive key.")
+                        continue
+                    verified = False
+                    archive_paths = dict.fromkeys(
+                        str(asset).split("::", 1)[0] for asset, _failure in key_failures
+                    )
+                    for archive_path in archive_paths:
+                        archive = folder / archive_path
+                        try:
+                            size = archive.stat().st_size
+                            with archive.open("rb") as stream:
+                                if check_pak_key(stream, size, candidate, formats):
+                                    verified = True
+                                    break
+                        except OSError, ValueError:
+                            continue
+                    if not verified:
+                        print(
+                            "This key decrypted none of the archives; encryption may be unsupported or unverifiable."
+                        )
+                        continue
+                    try:
+                        save_archive_key(app_root, folder, candidate)
+                    except ArchiveKeyError, OSError:
+                        print("The verified archive key could not be saved.")
+                    formats = audio_formats(
+                        managed_decoder(decoder_store.resolve), limits, candidate
+                    )
+                    scan_snapshot = run_scan(formats)
+                    if scan_snapshot.state is not JobState.COMPLETED or not isinstance(
+                        scan_snapshot.result, ScanResult
+                    ):
+                        print(
+                            f"Scan did not complete: {scan_snapshot.state.value}: {scan_snapshot.detail}"
+                        )
+                        return 1
+                    scan = scan_snapshot.result
+                    break
         print(f"Sounds: {len(scan.segments)}; complete: {scan.complete}")
         for asset, failure in scan.failures.items():
             print(f"Asset failure {asset}: {failure.kind.value}: {failure.detail}")
