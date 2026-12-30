@@ -3,9 +3,11 @@
 This general reader searches fixed-size IMA ADPCM blocks. A mono block is 36
 bytes: a signed 16-bit predictor, an index and reserved byte, then 32 bytes of
 nibbles. Stereo uses 72-byte blocks with a four-byte header per channel and
-interleaved four-byte channel payload groups. The sample rate is absent; the
-reader assumes 44.1 kHz, an implementation choice not verified against the
-source format. Four-channel ADPCM and raw PCM are not read.
+interleaved four-byte channel payload groups. The audio data carries no sample
+rate; the reader assumes 44.1 kHz, an implementation choice. For the seven
+inspected files, the source's index gives 44.1 kHz for every ADPCM entry (see
+[evidence](opus-packet-reading.md#adpcm-integration-evidence)); elsewhere it
+remains unverified. Four-channel ADPCM and raw PCM are not read.
 
 The finder starts only at the configured alignment (128 bytes for the current
 caller), measured from stream offset zero. Successive block headers must carry

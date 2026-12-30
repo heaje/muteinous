@@ -642,7 +642,9 @@ On one Windows PC, Opus offsets and sizes matched the prior listing in all
 seven inspected files. ADPCM coverage rose to 96.4–96.9% in language files,
 99.2% in the 926 MB file and 29.1% in the 1.55 GB file, which remains mostly
 unread; all 4,197 sounds in the 926 MB file decoded without error. The bounded
-speech check had zero failures. Detailed coverage, index comparison, timing,
+speech check had zero failures. A later read-only check of the source index gave
+44.1 kHz for every ADPCM entry in these files; the rate remains an assumption
+elsewhere. Detailed coverage, index comparison, timing,
 false-detection and speech counts, plus remaining limits, are in the
 [Opus/ADPCM reading evidence](../opus-packet-reading.md#adpcm-integration-evidence).
 
