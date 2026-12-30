@@ -296,3 +296,141 @@ def test_uninterpretable_soundwave_header_is_ignored_beside_good_sound() -> None
     listing = fmt.sounds(io.BytesIO(archive), len(archive))
     assert not any(problem.key == "bad/sound.uasset" for problem in listing.problems)
     assert "good/sound.uasset" in {sound.key for sound in listing.sounds}
+
+
+@pytest.mark.parametrize(
+    ("path", "class_name"),
+    (
+        ("level.umap", "SoundWave"),
+        ("custom.uasset", "RuntimeVoice"),
+        ("subclass.uasset", "CustomSoundWave"),
+    ),
+)
+def test_level_and_layout_detected_subclass_are_listed_and_opened(
+    path: str, class_name: str
+) -> None:
+    cooked = build_package("OGG", encoded_ogg("vorbis", 4800), class_name=class_name)
+    archive = build_pak(
+        (
+            PakFixtureEntry(path, cooked.uasset),
+            PakFixtureEntry(path.rsplit(".", 1)[0] + ".uexp", cooked.uexp),
+        ),
+        version=5,
+    )
+    fmt = pak_format((OGG_FORMAT,))
+    assert fmt.sounds is not None and fmt.open_sound is not None
+    listing = fmt.sounds(io.BytesIO(archive), len(archive))
+    sound = next(item for item in listing.sounds if item.key == path)
+    with fmt.open_sound(io.BytesIO(archive), sound) as reader:
+        assert reader.info.channels == 2
+        assert sum(len(block) for block in reader.blocks()) > 0
+
+
+def test_reference_only_level_is_silent() -> None:
+    fixture = build_package("OGG", encoded_ogg("vorbis", 4800), holds_soundwave=False)
+    archive = build_pak((PakFixtureEntry("level.umap", fixture.uasset),), version=5)
+    fmt = pak_format((OGG_FORMAT,))
+    assert fmt.sounds is not None
+    listing = fmt.sounds(io.BytesIO(archive), len(archive))
+    assert not listing.sounds
+    assert not listing.problems
+
+
+def test_unreadable_subclass_is_reported_but_unreferenced_subclass_is_silent() -> None:
+    cooked = build_package(
+        "OGG", encoded_ogg("vorbis", 4800), class_name="DerivedSoundWave"
+    )
+    missing = build_pak((PakFixtureEntry("missing.uasset", cooked.uasset),), version=5)
+    reference = build_package(
+        "OGG",
+        encoded_ogg("vorbis", 4800),
+        class_name="DerivedSoundWave",
+        holds_soundwave=False,
+    )
+    silent = build_pak(
+        (PakFixtureEntry("reference.uasset", reference.uasset),), version=5
+    )
+    fmt = pak_format((OGG_FORMAT,))
+    assert fmt.sounds is not None
+    missing_listing = fmt.sounds(io.BytesIO(missing), len(missing))
+    assert not missing_listing.sounds
+    assert any(
+        problem.key == "missing.uasset" and isinstance(problem.error, UnsupportedFormat)
+        for problem in missing_listing.problems
+    )
+    reference_listing = fmt.sounds(io.BytesIO(silent), len(silent))
+    assert not reference_listing.sounds
+    assert not reference_listing.problems
+
+
+def test_non_sound_export_with_codec_name_is_silent() -> None:
+    fixture = build_package(
+        "OGG", encoded_ogg("vorbis", 4800), class_name="RuntimeVoice"
+    )
+    archive = build_pak(
+        (
+            PakFixtureEntry("not-a-sound.uasset", fixture.uasset),
+            PakFixtureEntry(
+                "not-a-sound.uexp", b"not cooked audio" + bytes.fromhex("c1832a9e")
+            ),
+        ),
+        version=5,
+    )
+    fmt = pak_format((OGG_FORMAT,))
+    assert fmt.sounds is not None
+    listing = fmt.sounds(io.BytesIO(archive), len(archive))
+    assert not listing.sounds
+    assert not listing.problems
+
+
+def test_unreadable_non_sound_class_export_is_reported() -> None:
+    fixture = build_package(
+        "OGG", encoded_ogg("vorbis", 4800), class_name="RuntimeVoice"
+    )
+    damaged_export = fixture.uexp[:-4] + bytes(4)
+    archive = build_pak(
+        (
+            PakFixtureEntry("damaged.uasset", fixture.uasset),
+            PakFixtureEntry("damaged.uexp", damaged_export),
+        ),
+        version=5,
+    )
+    fmt = pak_format((OGG_FORMAT,))
+    assert fmt.sounds is not None
+    listing = fmt.sounds(io.BytesIO(archive), len(archive))
+    assert any(
+        problem.key == "damaged.uasset" and isinstance(problem.error, MalformedFormat)
+        for problem in listing.problems
+    )
+
+
+def test_other_layout_subclass_and_unreadable_level_are_reported() -> None:
+    subclass = build_package(
+        "OGG",
+        encoded_ogg("vorbis", 4800),
+        class_name="CustomSoundWave",
+        legacy_version=-6,
+        export_stride=100,
+    )
+    level = build_package("OGG", encoded_ogg("vorbis", 4800))
+    archive = build_pak(
+        (
+            PakFixtureEntry("other-layout.uasset", subclass.uasset),
+            PakFixtureEntry("other-layout.uexp", subclass.uexp),
+            PakFixtureEntry("broken.umap", level.uasset),
+        ),
+        version=5,
+    )
+    fmt = pak_format((OGG_FORMAT,))
+    assert fmt.sounds is not None
+    listing = fmt.sounds(io.BytesIO(archive), len(archive))
+    assert any(
+        problem.key == "other-layout.uasset"
+        and isinstance(problem.error, UnsupportedFormat)
+        and "possible SoundWave subclass" in str(problem.error)
+        for problem in listing.problems
+    )
+    assert any(
+        problem.key == "broken.umap" and isinstance(problem.error, UnsupportedFormat)
+        for problem in listing.problems
+    )

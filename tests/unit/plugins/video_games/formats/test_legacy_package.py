@@ -3,8 +3,8 @@ from __future__ import annotations
 import pytest
 
 from muteinous.plugins.video_games.formats.containers.legacy_package import (
-    exports_soundwave,
     parse_package,
+    soundwave_export_classes,
     validate_audio_records,
 )
 from muteinous.plugins.video_games.formats.errors import MalformedFormat, ReadCancelled
@@ -69,9 +69,9 @@ def test_audio_record_rejects_inconsistent_bulk_size() -> None:
 
 def test_soundwave_export_probe_is_cancellable_and_ignores_unreadable_tables() -> None:
     fixture = build_package("OGG", b"\x00\x00")
-    assert exports_soundwave(fixture.uasset)
+    assert soundwave_export_classes(fixture.uasset) == ("SoundWave",)
     with pytest.raises(ReadCancelled):
-        exports_soundwave(fixture.uasset, cancelled=lambda: True)
+        soundwave_export_classes(fixture.uasset, cancelled=lambda: True)
     damaged = bytearray(fixture.uasset)
     damaged[60:64] = (len(damaged) + 10).to_bytes(4, "little", signed=True)
-    assert not exports_soundwave(bytes(damaged))
+    assert not soundwave_export_classes(bytes(damaged))

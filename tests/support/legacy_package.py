@@ -76,8 +76,9 @@ def build_package(
     import_stride: int = 28,
     soft_object_paths: bool = False,
     holds_soundwave: bool = True,
+    class_name: str = "SoundWave",
 ) -> LegacyFixture:
-    names = ["/Script/CoreUObject", "Class", "SoundWave", codec_name or codec]
+    names = ["/Script/CoreUObject", "Class", class_name, codec_name or codec]
     name_data = b"".join(
         struct.pack("<i", len(raw) + 1) + raw + b"\0" + bytes(4)
         for raw in (name.encode() for name in names)
