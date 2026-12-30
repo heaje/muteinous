@@ -17,7 +17,7 @@ dependencies = [
     "pycryptodome==4.8.1",
     "onnxruntime>=1.23,<2",
     "sherpa-onnx>=2,<3",
-    "tokenizers==0.23.3",
+    "tokenizers==1.0.1",
 ]
 
 [dependency-groups]

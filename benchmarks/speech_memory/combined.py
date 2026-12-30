@@ -221,7 +221,9 @@ class _Child:
             from muteinous.infrastructure.inference.runtime import load_onnxruntime
 
             resolved = store.resolve_active(adapter.manifest)
-            tokenizer = Tokenizer.from_file(str(resolved.directory / "tokenizer.json"))
+            tokenizer = Tokenizer.from_file(
+                str(resolved.directory / "tokenizer.json")
+            ).compile()
             ort = load_onnxruntime()
             options = ort.SessionOptions()
             options.intra_op_num_threads = self.args.judge_threads

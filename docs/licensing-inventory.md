@@ -23,7 +23,7 @@ use. The wheel ships the BSD-3-Clause text but not BSD-2-Clause notices for
 liblz4/xxHash; frozen or bundled distributions must add them (#140). This is
 not legal clearance.
 
-**Dated update (2026-12-29):** `tokenizers` 0.23.3 is also a direct runtime dependency; see [context-judge runtime dependencies](#context-judge-runtime-dependencies-242), including MPL-2.0 code the maintainer approved on 2026-12-29.
+**Dated update (2026-12-29):** `tokenizers` 1.0.1 is also a direct runtime dependency. The maintainer separately approved `colored` in the `tokenizers` 1.0.1 wheel only; the earlier MPL-2.0 approval covers `tqdm` and `hf-xet`. See [context-judge runtime dependencies](#context-judge-runtime-dependencies-242).
 
 **Dated update (2026-12-29; #262):** `pycryptodome` 4.8.1 is a direct runtime
 dependency for AES-256 pak decryption. The installed wheel metadata declares
@@ -223,9 +223,9 @@ items: [context model decision record](context-model-decision.md).
 
 ### Context-judge runtime dependencies (#242)
 
-**The maintainer approved the MPL-2.0 code in `tqdm` and `hf-xet`, with its compiled-in `colored` and `option-ext`, on 2026-12-29.** The approval covers these packages only, under the [licensing policy](licensing.md). It does not choose a low-confidence limit, qualify the model or clear any release artifact; the obligations below still apply.
+**The maintainer approved the MPL-2.0 code in `tqdm` and `hf-xet`, with its compiled-in `colored` and `option-ext`, on 2026-12-29.** This approval covers these packages only, under the [licensing policy](licensing.md). Separately, the maintainer approved the `colored` component in the `tokenizers` 1.0.1 wheel only on 2026-12-29, under the [licensing policy](licensing.md). This is not release clearance; distribution obligations below still apply.
 
-`tokenizers==0.23.3` is a direct runtime dependency, used to read the context model's `tokenizer.json`. Adding it added the packages below to [`uv.lock`](../uv.lock); `colorama`, `pyyaml` and `typing-extensions`, previously locked for development, are now runtime dependencies too. `tokenizers` requires `huggingface-hub`, which requires `tqdm` and `hf-xet`. On Windows, loading a local tokenizer file and encoding text imported none of `huggingface_hub`, `hf_xet`, `tqdm`, `httpx2`, `httpcore2`, `anyio`, `click`, `filelock` or `fsspec`.
+`tokenizers==1.0.1` is a direct runtime dependency, used to read the context model's `tokenizer.json`. Adding it added the packages below to [`uv.lock`](../uv.lock); `colorama`, `pyyaml` and `typing-extensions`, previously locked for development, are now runtime dependencies too. `tokenizers` requires `huggingface-hub`, which requires `tqdm` and `hf-xet`. On Windows, loading a local tokenizer file and encoding text with tokenizers 1.0.1 imported none of `huggingface_hub`, `hf_xet`, `tqdm`, `httpx2`, `httpcore2`, `anyio`, `click`, `filelock` or `fsspec`.
 
 Evidence is installed metadata, licence files and wheel SBOMs from the Windows x64 CPython 3.14 environment; other platforms' wheels were not inspected. Hashes are the `uv.lock` wheel hashes. This is not legal clearance or a complete native-binary audit.
 
@@ -244,9 +244,19 @@ Evidence is installed metadata, licence files and wheel SBOMs from the Windows x
 | huggingface-hub | 2.8.0 | metadata Apache-2.0; licenses/LICENSE | e70940e7dda7b2c49d5bfe521d380501322ba9b96c33745318ffd902793c5ad6 | |
 | idna | 3.22 | metadata BSD-3-Clause; licenses/LICENSE.md | 31a31af1332d71003834bba75d6ace36b5c68932a27e803d745d3fb0e78988e4 | |
 | pyyaml | 6.0.4 | metadata MIT; licenses/LICENSE | 1d2f08c122727c86f8303bb1dd45159ca1de1f2d68798e671ec46974e321008e | previously development only |
-| tokenizers | 0.23.3 | Apache Software License classifier; no licence file in the wheel; its SBOM's 130 components declare no copyleft licence | 1f0823bb00c5fdc98e487354d54dd55a03848d61a1a0bf29a68c77f24f3b26c3 | |
+| tokenizers | 1.0.1 | metadata `License-Expression: Apache-2.0`; `licenses/LICENSE`; SBOM lists 120 components: 18 ICU4X-related crates declare Unicode-3.0 only and `unicode-ident` declares (MIT OR Apache-2.0) AND Unicode-3.0 (permissive; notice required); `colored` 3.1.1 declares MPL-2.0 (file-level copyleft) | 5cd2d899126eb8d1beca378da8d8788ab77b8a1e30d7a00034e987a5aa7066c9 | `colored` approved by maintainer 2026-12-29 (this wheel only) |
 | tqdm | 4.70.2 | metadata MPL-2.0 AND MIT; licenses/LICENCE | 5420da0446299e28e4ffacbf567e78f76c304202c830ce2d8333284137ec592e | MPL-2.0 code approved by the maintainer 2026-12-29 |
 | truststore | 0.10.5 | metadata MIT; licenses/LICENSE | 9aaaedaefaf06d8b206278cf8b5012bc897f485a874503501e12d776df78951c | |
 | typing-extensions | 4.16.0 | metadata PSF-2.0; licenses/LICENSE | 481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8 | previously development only |
 
-MPL-2.0 is file-level copyleft. If Muteinous distributes these files, for example in a frozen application or installer, it must keep their licence notices, make the source of the MPL-covered files available or say where to get it, and not restrict recipients' rights to that source; changes to those files stay under MPL-2.0. Muteinous uses them unmodified, and its wheel and sdist only declare the dependencies. Sources: [tqdm](https://github.com/tqdm/tqdm), [hf-xet](https://github.com/huggingface/xet-core), [colored 3.1.1](https://crates.io/crates/colored/3.1.1), [option-ext 0.2.0](https://crates.io/crates/option-ext/0.2.0). A bundled distribution must also add the Apache-2.0 text the `tokenizers` wheel does not ship and any notices its compiled components require (#140).
+The 1.0.1 wheel's SBOM declares permissive MIT, Apache-2.0, BSD-2-Clause
+options, BSL-1.0, Zlib, Unlicense options and Apache-2.0 WITH
+LLVM-exception licenses apart from the Unicode-3.0 and MPL-2.0 entries above.
+`onig`/`onig_sys` (bundled Oniguruma) and `numpy` are no longer listed. `colored`
+comes through non-optional `ptr_hash` 2.1.5, used by `tk-encode` 0.1.1. The
+Windows `tokenizers.pyd` contains `ptr_hash` source paths but no `colored`
+source paths or its `CLICOLOR`/`NO_COLOR` environment variable names; this does
+not show that none of its code is linked. Other platforms' wheels were not
+inspected.
+
+MPL-2.0 is file-level copyleft. If Muteinous distributes these files, for example in a frozen application or installer, it must keep their licence notices, make the source of the MPL-covered files available or say where to get it, and not restrict recipients' rights to that source; changes to those files stay under MPL-2.0. Muteinous uses them unmodified, and its wheel and sdist only declare the dependencies. Sources: [tqdm](https://github.com/tqdm/tqdm), [hf-xet](https://github.com/huggingface/xet-core), [colored 3.1.1](https://crates.io/crates/colored/3.1.1), [option-ext 0.2.0](https://crates.io/crates/option-ext/0.2.0). The `tokenizers` wheel ships only its own Apache-2.0 text and no notices for its compiled components; its `colored` MPL-2.0 component was approved by the maintainer on 2026-12-29 for this wheel only. A bundled distribution must add notices for compiled components, including Unicode-3.0 (#140).
