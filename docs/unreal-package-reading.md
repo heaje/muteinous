@@ -35,6 +35,16 @@ on 2026-12-29 was “add the check next”; this matching rule is the choice of 
 implementing AI agent. Cross-referencing packages are listed again on every
 rescan, although individually reusable sounds are not decoded again.
 
+A nonzero licensee version in the package header marks a customized engine.
+When such a package cannot be read, it is reported as unsupported instead of
+malformed, with the reason kept in the message. The mark never changes what is
+read. Many games whose packages read normally also carry it, so a truly damaged
+package from one of them is now reported as unsupported too. Damaged packages
+with licensee version 0 are still malformed, as are files without a valid
+package header. Errors from decoding the audio itself are unchanged. The
+implementing AI agent chose how to apply the issue's rule; it is not a
+maintainer decision.
+
 ## Limits and implementation choices
 
 Each sound is limited by `max_sound_bytes`; accepted sounds in one package
@@ -87,12 +97,17 @@ from one installation only; pointers are not followed. On one Windows machine,
 a read-only scan job over this installation took 338 seconds, listed 159,437
 UE3 package sounds plus 5 MP3 files, and completed with no failures. Its
 read-only rescan took 86 seconds, decoded no sounds again, completed with no
-failures, and had the same segment IDs. A modified-engine
-installation with versions 684 and 685 had
-all 19,478 packages refused: 16,259 as unsupported and 3,219 as malformed.
-Modified-engine layouts are unsupported and may be reported as either
-unsupported or malformed. Following references and supporting modified-engine
-layouts remain Issue #255 work.
+failures, and had the same segment IDs. Before this change, a modified-engine
+installation with versions 684 and 685 had all 19,478 packages refused:
+16,259 as unsupported and 3,219 as malformed. In an evenly spaced sample of
+609 of those 19,478 packages, all 609 had a nonzero licensee version,
+including all 118 reported as malformed (all failing on the package generation
+count). This observation does not establish the state of the other packages
+or that any sampled package was undamaged. With this change, the same 609
+packages were all reported as unsupported. In evenly spaced samples of 252 and
+290 packages from two installations the reader already handles, all carrying a
+nonzero licensee version, listing results were identical before and after this
+change. Modified-engine layouts remain unsupported and remain Issue #255 work.
 
 Not verified: real zlib-compressed packages; real packages with sounds other
 than version 594; standard ByteProperty layout for version 633 and later on

@@ -56,6 +56,7 @@ def build_upk(
     outer_chain: tuple[str, ...] = (),
     broken_non_sound_outer: bool = False,
     version: int = 700,
+    licensee: int = 0,
 ) -> bytes:
     """Build a package containing zero or more synthetic waves."""
     audio = ogg if ogg is not None else b"OggS"
@@ -158,7 +159,7 @@ def build_upk(
             )
         )
     exports = class_record + b"".join(outer_records + unrelated_records + sound_records)
-    header = bytearray(struct.pack("<IHH", 0x9E2A83C1, version, 0))
+    header = bytearray(struct.pack("<IHH", 0x9E2A83C1, version, licensee))
     header += struct.pack("<i", header_size)
     folder = b"Package\0"
     header += struct.pack("<i", len(folder)) + folder + struct.pack("<I", 0)

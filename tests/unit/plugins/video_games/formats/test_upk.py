@@ -240,3 +240,67 @@ def test_duplicate_sound_paths_are_reported_not_listed() -> None:
 def test_invalid_package_is_refused(data: bytes) -> None:
     with pytest.raises(MalformedFormat):
         read_package(io.BytesIO(data), len(data))
+
+
+@pytest.mark.parametrize(
+    ("licensee", "error_type"),
+    [(0, MalformedFormat), (7, UnsupportedFormat)],
+)
+def test_malformed_package_table_is_classified_by_licensee(
+    licensee: int, error_type: type[Exception]
+) -> None:
+    data = bytearray(build_upk(licensee=licensee))
+    struct.pack_into("<i", data, 32, len(data) + 1)
+    with pytest.raises(error_type):
+        read_package(io.BytesIO(data), len(data))
+
+
+@pytest.mark.parametrize(
+    ("licensee", "error_type"),
+    [(0, MalformedFormat), (7, UnsupportedFormat)],
+)
+def test_duplicate_sound_problem_is_classified_by_licensee(
+    licensee: int, error_type: type[Exception]
+) -> None:
+    data = build_upk(duplicate=True, licensee=licensee)
+    sound_format = upk_format()
+    assert sound_format.sounds is not None
+    listing = sound_format.sounds(io.BytesIO(data), len(data))
+    assert listing.sounds == ()
+    assert any(isinstance(problem.error, error_type) for problem in listing.problems)
+
+
+@pytest.mark.parametrize(
+    ("licensee", "error_type"),
+    [(0, MalformedFormat), (7, UnsupportedFormat)],
+)
+def test_package_read_failure_while_staging_is_classified_by_licensee(
+    licensee: int, error_type: type[Exception], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    data = build_upk(synthetic_ogg(12000), licensee=licensee)
+    sound_format = upk_format()
+    assert sound_format.sounds is not None
+    listing = sound_format.sounds(io.BytesIO(data), len(data))
+    sound = listing.sounds[0]
+    assert isinstance(sound, UPKSound)
+
+    def fail_read(*_args: object) -> bytes:
+        raise MalformedFormat("package block failed")
+
+    monkeypatch.setattr(sound.package, "read", fail_read)
+    assert sound_format.open_sound is not None
+    with pytest.raises(error_type):
+        with sound_format.open_sound(io.BytesIO(data), sound):
+            pass
+
+
+def test_nonzero_licensee_package_still_reads_sound() -> None:
+    data = build_upk(synthetic_ogg(12000), licensee=7)
+    sound_format = upk_format()
+    assert sound_format.sounds is not None
+    listing = sound_format.sounds(io.BytesIO(data), len(data))
+    assert [sound.key for sound in listing.sounds] == ["Wave"]
+    assert listing.problems == ()
+    assert sound_format.open_sound is not None
+    with sound_format.open_sound(io.BytesIO(data), listing.sounds[0]) as reader:
+        assert tuple(reader.blocks())

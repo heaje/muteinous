@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import struct
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import BinaryIO, cast
 
@@ -63,12 +64,14 @@ class Package:
         names: tuple[str, ...],
         imports: tuple[Import, ...],
         exports: tuple[Export, ...],
+        licensee: int,
     ) -> None:
         self.file_size = file_size
         self.method = method
         self.chunks = chunks
         self.logical_size = logical_size
         self.version = version
+        self.licensee = licensee
         self.names = names
         self.imports = imports
         self.exports = exports
@@ -171,9 +174,11 @@ def _i32(stream: BinaryIO) -> int:
     return cast(int, struct.unpack("<i", _exact(stream, 4))[0])
 
 
-def read_package(
+def _read_package_body(
     stream: BinaryIO,
     file_size: int,
+    version: int,
+    licensee: int,
     *,
     cancelled: Callable[[], bool] | None = None,
 ) -> Package:
@@ -181,12 +186,6 @@ def read_package(
         if cancelled is not None and cancelled():
             raise ReadCancelled("Unreal package read cancelled")
 
-    if file_size < 8:
-        raise MalformedFormat("Truncated Unreal package")
-    stream.seek(0)
-    if struct.unpack("<I", _exact(stream, 4))[0] != TAG:
-        raise MalformedFormat("Invalid Unreal package tag")
-    version, _licensee = struct.unpack("<HH", _exact(stream, 4))
     if version == 0:
         raise UnsupportedFormat("Fully compressed Unreal packages are not supported")
     if version < 491 or version > 900:
@@ -279,7 +278,7 @@ def read_package(
         stored_end = stored + stored_size
     logical_size = chunks[-1].logical + chunks[-1].size if chunks else file_size
     temporary = Package(
-        file_size, method, tuple(chunks), logical_size, version, (), (), ()
+        file_size, method, tuple(chunks), logical_size, version, (), (), (), licensee
     )
     if (
         name_count < 0
@@ -367,4 +366,44 @@ def read_package(
         tuple(names),
         tuple(imports),
         tuple(exports),
+        licensee,
     )
+
+
+def classify_failure(error: Exception, licensee: int) -> Exception:
+    """Classify malformed package data as unsupported for customized engines."""
+    if licensee and isinstance(error, MalformedFormat):
+        return UnsupportedFormat(
+            f"Unreal package from a modified engine could not be read: {error}"
+        )
+    return error
+
+
+@contextmanager
+def package_reading(licensee: int) -> Iterator[None]:
+    try:
+        yield
+    except Exception as error:
+        classified = classify_failure(error, licensee)
+        if classified is error:
+            raise
+        raise classified from error
+
+
+def read_package(
+    stream: BinaryIO,
+    file_size: int,
+    *,
+    cancelled: Callable[[], bool] | None = None,
+) -> Package:
+    # Classify only errors after the complete header's licensee field is known.
+    if file_size < 8:
+        raise MalformedFormat("Truncated Unreal package")
+    stream.seek(0)
+    if struct.unpack("<I", _exact(stream, 4))[0] != TAG:
+        raise MalformedFormat("Invalid Unreal package tag")
+    version, licensee = struct.unpack("<HH", _exact(stream, 4))
+    with package_reading(licensee):
+        return _read_package_body(
+            stream, file_size, version, licensee, cancelled=cancelled
+        )
