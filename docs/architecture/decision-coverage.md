@@ -252,6 +252,8 @@ Navigate to the detailed coverage row; canonical decision text and amendments re
 
 ## [CRAF SEAD reading (#270)](decision-coverage-evidence.md#craf-sead-reading-270)
 
+## [Empty SEAD placeholder sounds logged, not noted (#374)](decision-coverage-evidence.md#empty-sead-placeholder-sounds-logged-not-noted-374)
+
 ## [SEAD banks in cooked pak assets (#408)](decision-coverage-evidence.md#sead-banks-in-cooked-pak-assets-408)
 
 ## [SEAD banks in IoStore assets (#408)](decision-coverage-evidence.md#sead-banks-in-iostore-assets-408)

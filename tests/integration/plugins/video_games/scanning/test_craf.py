@@ -1,3 +1,4 @@
+import logging
 from collections.abc import Callable, Sequence
 from dataclasses import replace
 from pathlib import Path
@@ -135,7 +136,7 @@ def test_craf_scan_rescan_speech_and_encrypted_bank_refusal(tmp_path: Path) -> N
     )
 
 
-def test_craf_empty_sounds_count_rescan_and_speech(tmp_path: Path) -> None:
+def test_craf_empty_sounds_rescan_and_speech(tmp_path: Path, caplog: Any) -> None:
     root = tmp_path / "install"
     root.mkdir()
     archive, positions = build_craf(
@@ -148,6 +149,7 @@ def test_craf_empty_sounds_count_rescan_and_speech(tmp_path: Path) -> None:
     namespace = ProvisionalNamespace("video-games", "known-originals")
     formats, listing_count = _tracked_formats()
     reads: list[tuple[str, object]] = []
+    caplog.set_level(logging.DEBUG, logger="muteinous.plugins.video_games.scanning.job")
     with make_queue() as queue:
         scan = _scan(
             queue, namespace, root, formats, on_read=lambda *item: reads.append(item)
@@ -181,36 +183,17 @@ def test_craf_empty_sounds_count_rescan_and_speech(tmp_path: Path) -> None:
     real = {f"craf:voice.data::{positions[0]}::0/1"}
     assert {segment.id for segment in scan.segments} == real
     assert scan.failures == {}
-    assert scan.skipped == {next(iter(scan.skipped)): "3 empty sounds"}
+    assert scan.skipped == {}
     assert {segment.id for segment in rescanned.segments} == real
-    assert rescanned.skipped == scan.skipped
+    assert rescanned.skipped == {}
+    assert [
+        record.getMessage()
+        for record in caplog.records
+        if record.name == "muteinous.plugins.video_games.scanning.job"
+        and record.levelno == logging.DEBUG
+    ] == ["voice.data: 3 empty sounds"]
     assert isinstance(speech, SpeechScanResult)
     assert set(speech.assessments) == real
-
-
-def test_craf_empty_count_survives_rescan_after_other_failure(tmp_path: Path) -> None:
-    root = tmp_path / "install"
-    root.mkdir()
-    archive, positions = build_craf(
-        [
-            (sead_bank(codecs=[7, 0]), False),
-            (sead_bank(codec=0, codec_zero_has_data=True), False),
-        ]
-    )
-    (root / "voice.data").write_bytes(archive)
-    namespace = ProvisionalNamespace("video-games", "known-originals")
-    formats, listing_count = _tracked_formats()
-    with make_queue() as queue:
-        first = _scan(queue, namespace, root, formats)
-        first_listing_count = listing_count()
-        second = _scan(queue, namespace, root, formats, previous=first)
-    assert listing_count() == first_listing_count + 1
-    assert first.skipped == second.skipped
-    assert first.skipped == {next(iter(first.skipped)): "1 empty sound"}
-    assert any(
-        str(asset).startswith(f"voice.data::{positions[1]}")
-        for asset in second.failures
-    )
 
 
 def test_craf_empty_containers_reuse_change_and_persistence(tmp_path: Path) -> None:
@@ -262,7 +245,7 @@ def test_craf_container_with_failure_is_listed_again(tmp_path: Path) -> None:
     assert second.failures
 
 
-def test_loose_sead_empty_sounds_rescan(tmp_path: Path) -> None:
+def test_loose_sead_empty_sounds_rescan(tmp_path: Path, caplog: Any) -> None:
     root = tmp_path / "install"
     root.mkdir()
     (root / "music.mab").write_bytes(sead_bank(codecs=[7, 0, 0]))
@@ -270,6 +253,7 @@ def test_loose_sead_empty_sounds_rescan(tmp_path: Path) -> None:
     namespace = ProvisionalNamespace("video-games", "known-originals")
     formats = audio_formats(stand_in_provider())
     reads: list[tuple[str, SourceAssetId]] = []
+    caplog.set_level(logging.DEBUG, logger="muteinous.plugins.video_games.scanning.job")
     with make_queue() as queue:
         first = _scan(
             queue,
@@ -279,24 +263,35 @@ def test_loose_sead_empty_sounds_rescan(tmp_path: Path) -> None:
             on_read=lambda format_id, asset: reads.append((format_id, asset)),
         )
         reads.clear()
+        older = replace(
+            first,
+            skipped={
+                SourceAssetId("music.mab"): "2 empty sounds",
+                SourceAssetId("effects.sab"): "2 empty sounds",
+            },
+        )
+        assert decode_scan(canonical_json(scan_value(older))) == older
         second = _scan(
             queue,
             namespace,
             root,
             formats,
-            previous=first,
+            previous=older,
             on_read=lambda format_id, asset: reads.append((format_id, asset)),
         )
     assert {segment.id for segment in first.segments} == {"sead:music.mab::0/1"}
     assert first.failures == {}
-    assert first.skipped == {
-        SourceAssetId("music.mab"): "2 empty sounds",
-        SourceAssetId("effects.sab"): "2 empty sounds",
-    }
+    assert first.skipped == {}
+    assert [
+        record.getMessage()
+        for record in caplog.records
+        if record.name == "muteinous.plugins.video_games.scanning.job"
+        and record.levelno == logging.DEBUG
+    ] == ["effects.sab: 2 empty sounds", "music.mab: 2 empty sounds"]
     assert SourceAssetId("effects.sab") in first.empty_containers
     assert {segment.id for segment in second.segments} == {
         segment.id for segment in first.segments
     }
-    assert second.skipped == first.skipped
+    assert second.skipped == {}
     assert second.empty_containers == first.empty_containers
     assert not reads

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import time
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import ExitStack
@@ -79,6 +80,8 @@ from muteinous.plugins.video_games.scanning.volumes import (
     open_volume_asset,
     volume_provider,
 )
+
+_LOG = logging.getLogger(__name__)
 
 SCAN_BACKEND = "installation-scan"
 
@@ -562,9 +565,6 @@ def submit_scan(
                             old_segments,
                             failed_banks,
                             current_fingerprints,
-                            disable_staged_bank_reuse=(
-                                history is not None and asset in history.skipped
-                            ),
                         )
                         if (
                             reuse_container
@@ -627,8 +627,6 @@ def submit_scan(
                                 unused_chunks[asset] = dict(carried)
                             if asset in history.empty_containers:
                                 empty_containers[asset] = fingerprint
-                            if asset in history.skipped:
-                                skipped[asset] = history.skipped[asset]
                         else:
                             listing_args = (
                                 cast(
@@ -1089,10 +1087,11 @@ def submit_scan(
                         )
                     failures.update(container_failures)
                     if empty_sound_count:
-                        skipped[asset] = (
-                            f"{empty_sound_count} empty sound"
-                            if empty_sound_count == 1
-                            else f"{empty_sound_count} empty sounds"
+                        _LOG.debug(
+                            "%s: %d empty sound%s",
+                            asset,
+                            empty_sound_count,
+                            "" if empty_sound_count == 1 else "s",
                         )
                     if fmt.cross_references:
                         reference_map[asset] = container_references
