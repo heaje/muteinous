@@ -168,13 +168,14 @@ def _read_head(
         if not method:
             decoded = stored
         elif method in {"Oodle", "LZ4"}:
-            decoded = decode_block(method, stored, uncompressed, uncompressed)
+            output = decode_block(method, stored, uncompressed, uncompressed)
             if (
                 uncompressed > 0
-                and len(decoded) == uncompressed
+                and len(output) == uncompressed
                 and decoded_blocks is not None
             ):
-                decoded_blocks[position] = decoded
+                decoded_blocks[position] = output
+            decoded = output[:needed]
         else:
             decoded = decode_block(
                 method, stored, uncompressed, min(needed, uncompressed)
