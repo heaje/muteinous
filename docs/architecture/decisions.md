@@ -34,7 +34,7 @@ The [2026-12-29 context judge low-confidence amendment (#102)](decisions-amendme
 
 The [2026-12-30 long-clip in-flight amendment (#381)](decisions-amendments-december.md#amendment-2026-12-30-a-long-clip-counts-one-piece-toward-the-in-flight-limit-381) amends 286-D01 accounting only; 130-D01's limit formula is unchanged.
 
-The [2026-12-30 first usable version amendment (#449)](decisions-amendments-december.md#amendment-2026-12-30-first-usable-version-choices-449) refines D17, D19, D159 and D160 and adds requirements without new D-numbers. The [2026-12-30 loose-file replacement amendment (#449)](decisions-amendments-december.md#amendment-2026-12-30-experimental-installation-may-replace-a-loose-game-file-d135-449) amends D135.
+The [2026-12-30 first usable version amendment (#449)](decisions-amendments-december.md#amendment-2026-12-30-first-usable-version-choices-449) refines D17, D19, D159 and D160 and adds requirements without new D-numbers. The [2026-12-30 game-file replacement amendment (#449)](decisions-amendments-december.md#amendment-2026-12-30-experimental-installation-may-replace-a-game-file-d135-449) amends D135.
 
 The [2026-12-23 format-code reuse amendment](decisions-amendments-december.md#amendment-2026-12-23-reuse-general-format-code-from-hushpatch-under-apache-20-64) grants permission only and does not adopt a dependency or change a D-number.
 
@@ -181,7 +181,7 @@ Related records: [11-28 external-tool architecture](decisions-governance.md#appr
 
 Coverage: [D18](decision-coverage-native-boundaries.md#d18).
 
-Later amendment: [2026-12-30 loose-file replacement in an experimental installation (#449)](decisions-amendments-december.md#amendment-2026-12-30-experimental-installation-may-replace-a-loose-game-file-d135-449).
+Later amendment: [2026-12-30 game-file replacement in an experimental installation (#449)](decisions-amendments-december.md#amendment-2026-12-30-experimental-installation-may-replace-a-game-file-d135-449).
 
 Related records: [11-28 external-tool architecture](decisions-governance.md#approved-external-tool-architecture-2026-11-28).
 
@@ -879,7 +879,7 @@ Related records: [11-25 Native reconstruction fidelity](decisions-amendments-m1-
 
 Coverage: [D135](decision-coverage-discovery.md#d135).
 
-Later amendment: [2026-12-30 loose-file replacement in an experimental installation (#449)](decisions-amendments-december.md#amendment-2026-12-30-experimental-installation-may-replace-a-loose-game-file-d135-449).
+Later amendment: [2026-12-30 game-file replacement in an experimental installation (#449)](decisions-amendments-december.md#amendment-2026-12-30-experimental-installation-may-replace-a-game-file-d135-449).
 
 Related records: [11-25 Native reconstruction fidelity](decisions-amendments-m1-m2.md#amendment-2026-11-25-native-reconstruction-fidelity) · [11-29 Issue #53](decisions-amendments-m1-m2.md#approved-issue-53-implementation-decisions-2026-11-29).
 
@@ -1276,7 +1276,7 @@ Related amendments: [2026-12-11 word-catalog amendment](decisions-amendments-dec
 
 #### [Amendment 2026-12-30: first usable version choices (#449)](decisions-amendments-december.md#amendment-2026-12-30-first-usable-version-choices-449)
 
-#### [Amendment 2026-12-30: experimental installation may replace a loose game file (D135, #449)](decisions-amendments-december.md#amendment-2026-12-30-experimental-installation-may-replace-a-loose-game-file-d135-449)
+#### [Amendment 2026-12-30: experimental installation may replace a game file (D135, #449)](decisions-amendments-december.md#amendment-2026-12-30-experimental-installation-may-replace-a-game-file-d135-449)
 
 ## [Amendment 2026-12-05: speech-analysis throughput resource declaration and preparation identity](decisions-amendments-december.md#amendment-2026-12-05-speech-analysis-throughput-resource-declaration-and-preparation-identity)
 

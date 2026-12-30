@@ -781,7 +781,7 @@ When an xWMA sound in an XACT wave bank decodes shorter than the bank says, it i
 
 ## Amendment 2026-12-30: first usable version choices (#449)
 
-**Status: Decided by the maintainer on 2026-12-30 ([#448](https://github.com/heaje/muteinous/issues/448), [#449](https://github.com/heaje/muteinous/issues/449)); not implemented.** These choices refine [D17](decisions-native-boundaries.md#d17--plugins-propose-destinations-shared-installation-infrastructure-validates-and-writes), [D19](decisions-native-boundaries.md#d19--small-per-installation-manifest-for-ownership-and-recovery), [D159](decisions-governance.md#d159--phase-initial-release-around-automated-censorship-and-basic-review) and [D160](decisions-governance.md#d160--organize-the-python-implementation-around-models-core-plugins-infrastructure-and-presentation) where noted; the rest are new requirements. The related change to D135 is recorded [separately](#amendment-2026-12-30-experimental-installation-may-replace-a-loose-game-file-d135-449). Safeguards not named here are unchanged.
+**Status: Decided by the maintainer on 2026-12-30 ([#448](https://github.com/heaje/muteinous/issues/448), [#449](https://github.com/heaje/muteinous/issues/449)); not implemented.** These choices refine [D17](decisions-native-boundaries.md#d17--plugins-propose-destinations-shared-installation-infrastructure-validates-and-writes), [D19](decisions-native-boundaries.md#d19--small-per-installation-manifest-for-ownership-and-recovery), [D159](decisions-governance.md#d159--phase-initial-release-around-automated-censorship-and-basic-review) and [D160](decisions-governance.md#d160--organize-the-python-implementation-around-models-core-plugins-infrastructure-and-presentation) where noted; the rest are new requirements. The related change to D135 is recorded [separately](#amendment-2026-12-30-experimental-installation-may-replace-a-game-file-d135-449). Safeguards not named here are unchanged.
 
 1. **Mod files first (refines D17).** Use a separate mod file wherever the engine loads one. Replace the game's own files only when that is the only way, with the original saved first.
 2. **Second format to write.** Ogg Opus is the second audio format to write, after PCM WAV. This orders writing; it does not change which formats are read.
@@ -792,17 +792,19 @@ When an xWMA sound in an XACT wave bank decodes shorter than the bank says, it i
 7. **Anti-cheat.** For a game with anti-cheat, warn and let the player decide. The warning is in addition to the other safeguards. How anti-cheat is detected and how the warning is worded are not decided here; [D132](decisions-discovery.md#d132--prohibit-maintained-game-specific-knowledge-in-the-codebase) still forbids a per-title list.
 8. **Saved originals (refines D19).** Saved originals are kept in the app's own folder. The layout inside it, and what uninstalling does with them, are not decided here.
 
-## Amendment 2026-12-30: experimental installation may replace a loose game file (D135, #449)
+## Amendment 2026-12-30: experimental installation may replace a game file (D135, #449)
 
 **Status: Decided by the maintainer on 2026-12-30 ([#449](https://github.com/heaje/muteinous/issues/449)); not implemented. An agent session drafted the wording for the maintainer's review.** Amends [D135](decisions-discovery.md#d135--allow-explicitly-approved-reversible-experiments-for-unverified-mod-loader-acceptance).
 
-D135 requires an experimental installation to use a standalone mod placement and never to replace original game archives or files in place. As the only exception, an experimental installation may replace a loose game file (an individual file in the game's folder, not an archive and not an entry inside one) when all of these hold:
+D135 requires an experimental installation to use a standalone mod placement and never to replace original game archives or files in place. As the only exception, an experimental installation may replace a game file, including an archive or bundle that holds many sounds (so also changing entries inside one), when all of these hold:
 
 - replacing is the only way to deliver the change: where the engine loads a separate mod file, that is used instead;
 - the replacement has the same name and format as the file it replaces; it may be larger or smaller in bytes; and
 - before the file is replaced, the original is saved and can be restored.
 
-Here the unverified part is whether the game accepts the changed file. For this exception only, replacement backed by the saved original stands in for the non-destructive standalone placement that D135, [D17](decisions-native-boundaries.md#d17--plugins-propose-destinations-shared-installation-infrastructure-validates-and-writes) and [D18](decisions-native-boundaries.md#d18--plugin-returns-small-declarative-installation-plan) otherwise require. The change must still be reversible, and original game archives are still never replaced in an experimental installation.
+Without this exception, a game whose audio is only inside bundles and that has no mod route could never get the first test that proves acceptance.
+
+Here the unverified part is whether the game accepts the changed file. For this exception only, replacement backed by the saved original stands in for the non-destructive standalone placement that D135, [D17](decisions-native-boundaries.md#d17--plugins-propose-destinations-shared-installation-infrastructure-validates-and-writes) and [D18](decisions-native-boundaries.md#d18--plugin-returns-small-declarative-installation-plan) otherwise require. The change must still be reversible.
 
 Every other D135 safeguard stays, including:
 
