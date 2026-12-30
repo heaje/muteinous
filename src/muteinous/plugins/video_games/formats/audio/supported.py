@@ -88,4 +88,8 @@ def audio_formats(
     )
 
 
+# Raise this whenever a reader change could alter a scan report or decoded samples
+# for unchanged files; saved scans and speech from other revisions are not reused.
+READER_REVISION = 1
+
 AUDIO_FORMATS: tuple[AudioFormat, ...] = audio_formats()
