@@ -165,3 +165,5 @@ Architecture decisions and coverage now use indexed topic pages. Edit the one de
 ## Agent continuity
 
 Follow [`AGENTS.md`](../AGENTS.md) and [temporary-knowledge instructions](../.agents/README.md): unfinished branch handoffs in Issues/PRs (with a committed branch-local note for repo-only agents), cross-task verified findings under [`.agents/findings/`](../.agents/findings/README.md), and enduring knowledge in permanent docs. Reconcile [`.agents/current-state.md`](../.agents/current-state.md) periodically, not per commit. Never commit proprietary game assets, keys, or unreviewed game-specific compatibility assumptions.
+
+Game names are fine in GitHub Issues, PRs, comments and project notes when they clarify what to test or work against; never include local file paths or other details identifying a contributor's computer or account. This does not permit game-specific code, data, fixtures or scripts in the repository ([D132](architecture/decisions-discovery.md#d132--prohibit-maintained-game-specific-knowledge-in-the-codebase)).
