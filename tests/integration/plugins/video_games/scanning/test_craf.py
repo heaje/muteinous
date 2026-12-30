@@ -260,3 +260,43 @@ def test_craf_container_with_failure_is_listed_again(tmp_path: Path) -> None:
         second = _scan(queue, namespace, root, formats, previous=first)
     assert listing_count() == listed + 1
     assert second.failures
+
+
+def test_loose_sead_empty_sounds_rescan(tmp_path: Path) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    (root / "music.mab").write_bytes(sead_bank(codecs=[7, 0, 0]))
+    (root / "effects.sab").write_bytes(sead_bank(codecs=[0, 0]))
+    namespace = ProvisionalNamespace("video-games", "known-originals")
+    formats = audio_formats(stand_in_provider())
+    reads: list[tuple[str, SourceAssetId]] = []
+    with make_queue() as queue:
+        first = _scan(
+            queue,
+            namespace,
+            root,
+            formats,
+            on_read=lambda format_id, asset: reads.append((format_id, asset)),
+        )
+        reads.clear()
+        second = _scan(
+            queue,
+            namespace,
+            root,
+            formats,
+            previous=first,
+            on_read=lambda format_id, asset: reads.append((format_id, asset)),
+        )
+    assert {segment.id for segment in first.segments} == {"sead:music.mab::0/1"}
+    assert first.failures == {}
+    assert first.skipped == {
+        SourceAssetId("music.mab"): "2 empty sounds",
+        SourceAssetId("effects.sab"): "2 empty sounds",
+    }
+    assert SourceAssetId("effects.sab") in first.empty_containers
+    assert {segment.id for segment in second.segments} == {
+        segment.id for segment in first.segments
+    }
+    assert second.skipped == first.skipped
+    assert second.empty_containers == first.empty_containers
+    assert not reads
