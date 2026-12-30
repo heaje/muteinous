@@ -267,10 +267,14 @@ class OGGReader:
         else:
             extradata = headers[0]
             audio_start = 2
-            decoder_name = "opus"
+            decoder_name = "libopus"
         decoder = create_decoder(
             decoder_name, extradata, self.info.rate, self.info.channels
         )
+        if self._codec == "opus":
+            # libopus is the reference decoder; FFmpeg's opus decoder can burst
+            # after DTX (#394). Request float because libopus defaults to s16.
+            decoder.options = {"request_sample_fmt": "flt"}
         total_decoded = 0
         emitted = 0
         self._stream.seek(0)

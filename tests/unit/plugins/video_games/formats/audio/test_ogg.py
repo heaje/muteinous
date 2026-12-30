@@ -62,6 +62,44 @@ def encoded_ogg(codec: str, frames: int = 48000) -> bytes:
     return output.getvalue()
 
 
+def encoded_dtx_ogg() -> bytes:
+    output = io.BytesIO()
+    container = av.open(output, mode="w", format="ogg")
+    stream: Any = container.add_stream("libopus", rate=48000)
+    stream.codec_context.layout = "mono"
+    stream.codec_context.bit_rate = 12000
+    stream.codec_context.options = {
+        "application": "voip",
+        "cutoff": "8000",
+        "frame_duration": "20",
+        "dtx": "1",
+    }
+    time = np.arange(48000 * 4, dtype=np.float64) / 48000
+    fundamental = 110 + 40 * np.sin(2 * np.pi * 1.3 * time)
+    phase = 2 * np.pi * np.cumsum(fundamental) / 48000
+    signal = np.zeros(len(time), dtype=np.float64)
+    for harmonic in range(1, 60):
+        signal += 0.1 * np.sin(harmonic * phase) / harmonic
+    signal *= np.sin(2 * np.pi * 3.1 * time) > -0.2
+    signal[::7000] += 0.6
+    signal[48000:96000] = 0
+    for start in range(0, len(signal), 960):
+        frame = av.AudioFrame.from_ndarray(
+            signal[start : start + 960].astype(np.float32)[None, :],
+            format="flt",
+            layout="mono",
+        )
+        frame.sample_rate = 48000
+        frame.pts = start
+        frame.time_base = Fraction(1, 48000)
+        for packet in stream.encode(frame):
+            container.mux(packet)
+    for packet in stream.encode(None):
+        container.mux(packet)
+    container.close()
+    return output.getvalue()
+
+
 def page_ranges(data: bytes) -> list[tuple[int, int]]:
     ranges = []
     offset = 0
@@ -194,6 +232,14 @@ def test_decodes_encoded_audio_with_exact_length_and_signal(
     samples = np.frombuffer(pcm, dtype="<f4")
     assert len(samples) == reader.info.frames * reader.info.channels
     assert float(np.sqrt(np.mean(samples**2))) > 0.01
+
+
+def test_opus_dtx_resume_has_no_decode_burst() -> None:
+    data = encoded_dtx_ogg()
+    reader = OGG_FORMAT.open(io.BytesIO(data), len(data))
+    samples = np.frombuffer(b"".join(reader.blocks()), dtype="<f4")
+    resumed = samples[2 * 48000 : 2 * 48000 + 2400]
+    assert float(np.max(np.abs(resumed))) < 0.8
 
 
 def test_rejects_lowered_final_granule_after_counting_all_decoded_frames() -> None:
