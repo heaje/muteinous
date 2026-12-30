@@ -52,11 +52,12 @@ supports its documented in-bundle streamed FSB5 layout.
 
 Each bank is staged once as a private copy, requiring temporary disk space up
 to the bank size for that staged copy; decoded audio needs additional space.
-Speech analysis may stage several banks at once. Each sound
-uses one decoder process, so banks with tens of thousands of sounds can take a
-long time. Damage inside a codec payload may decode to silence or noise without
-an error. These readers are supported on Windows x64 only. There is no approval
-UI.
+When the first sound is needed, its decode supplies the bank count and is reused
+for that sound. Sequential reads may decode a bounded range in one process;
+nonsequential reads and any missing or failed range result use the single-sound
+path. Speech analysis may stage several banks at once. Damage inside a codec
+payload may decode to silence or noise without an error. These readers are
+supported on Windows x64 only. There is no approval UI.
 
 ZIP and VPK bank entries use these same bank readers and preserve each reader's
 sound key after the stored entry name (for example,

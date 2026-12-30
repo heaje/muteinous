@@ -219,6 +219,10 @@ def test_decoder_failure_with_exhausted_space_fails_scan(
     )
 
     class Decoder:
+        def decode(self, *_args: object, **_kwargs: object) -> object:
+            usage.free = 0
+            raise ToolFailure("synthetic decoder failure")
+
         def subsong_count(self, *_args: object, **_kwargs: object) -> int:
             usage.free = 0
             raise ToolFailure("synthetic decoder failure")

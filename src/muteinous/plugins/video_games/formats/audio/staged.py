@@ -11,15 +11,17 @@ from muteinous.core.audio.limits import DEFAULT_LIMITS, describe_limit
 from muteinous.core.temporary_space import (
     raise_if_temporary_space_exhausted,
     require_temporary_space,
+    temporary_space_shortfall,
     temporary_writes,
 )
 from muteinous.infrastructure.tools import (
     ToolCancelled,
     ToolError,
+    ToolFailure,
     ToolLimitExceeded,
     ToolUnavailable,
 )
-from muteinous.infrastructure.tools.vgmstream import VgmstreamDecoder
+from muteinous.infrastructure.tools.vgmstream import DecodedWave, VgmstreamDecoder
 from muteinous.plugins.video_games.formats.audio.base import (
     AudioReader,
     StageBank,
@@ -39,6 +41,7 @@ from muteinous.plugins.video_games.formats.errors import (
     DecoderUnavailable,
     MalformedFormat,
     ReadCancelled,
+    SkippedContent,
     UnsupportedFormat,
 )
 
@@ -96,6 +99,14 @@ class StagedVgmstreamBank(StagedBank):
         self.path = Path(self._directory.name) / f"media{extension}"
         self.format_id = format_id
         self._before_open = before_open
+        self._kept: dict[
+            int, tuple[tempfile.TemporaryDirectory[str] | None, DecodedWave | ToolError]
+        ] = {}
+        self._batch: tempfile.TemporaryDirectory[str] | None = None
+        self._batch_results: dict[int, DecodedWave] = {}
+        self._batch_disabled = False
+        self._last_open: int | None = None
+        self._total: int | None = None
         try:
 
             def check() -> None:
@@ -117,11 +128,50 @@ class StagedVgmstreamBank(StagedBank):
             self.close()
             raise
 
-    def count(self, *, cancelled: Callable[[], bool] | None = None) -> int:
-        with temporary_directory() as directory:
+    def count(
+        self, *, cancelled: Callable[[], bool] | None = None, first_needed: bool = False
+    ) -> int:
+        first_error: ToolError | None = None
+        if first_needed:
+            try:
+                if self._before_open is not None:
+                    self._before_open(self.path, 1, cancelled)
+                directory = create_directory()
+                try:
+                    decoded = self._tool.decode(
+                        self.path, Path(directory.name), subsong=1, cancelled=cancelled
+                    )
+                except ToolCancelled, ToolUnavailable:
+                    remove_directory(directory)
+                    raise
+                except ToolLimitExceeded as error:
+                    first_error = error
+                    remove_directory(directory)
+                except ToolError as error:
+                    raise_if_temporary_space_exhausted()
+                    first_error = error
+                    remove_directory(directory)
+                else:
+                    self._kept[1] = (directory, decoded)
+                    if decoded.subsong_total is not None:
+                        self._total = decoded.subsong_total
+                        if self._total > MAX_BANK_SOUNDS:
+                            raise UnsupportedFormat(
+                                "subsong count exceeds supported limit"
+                            )
+                        return self._total
+                    self._kept.pop(1)
+                    remove_directory(directory)
+            except ToolCancelled as error:
+                raise ReadCancelled(str(error)) from error
+            except ToolUnavailable as error:
+                raise DecoderUnavailable(str(error)) from error
+            except MalformedFormat, UnsupportedFormat, SkippedContent, OSError:
+                pass
+        with temporary_directory() as count_directory:
             try:
                 count = self._tool.subsong_count(
-                    self.path, Path(directory), cancelled=cancelled
+                    self.path, Path(count_directory), cancelled=cancelled
                 )
             except ToolCancelled as error:
                 raise ReadCancelled(str(error)) from error
@@ -134,6 +184,9 @@ class StagedVgmstreamBank(StagedBank):
                 raise MalformedFormat(str(error)) from error
         if count > MAX_BANK_SOUNDS:
             raise UnsupportedFormat("subsong count exceeds supported limit")
+        self._total = count
+        if first_error is not None:
+            self._kept[1] = (None, first_error)
         return count
 
     def open(
@@ -145,10 +198,86 @@ class StagedVgmstreamBank(StagedBank):
             raise ReadCancelled("bank decoding cancelled")
         if self._before_open is not None:
             self._before_open(self.path, index, cancelled)
-        with temporary_directory() as directory:
+        sequential = self._last_open == index - 1
+        self._last_open = index
+        kept = self._kept.pop(index, None)
+        if kept is not None:
+            directory, value = kept
+            if directory is None:
+                error = value
+                if isinstance(error, ToolLimitExceeded):
+                    raise UnsupportedFormat(str(error)) from error
+                if isinstance(error, ToolError):
+                    raise_if_temporary_space_exhausted()
+                    raise MalformedFormat(str(error)) from error
+            else:
+                assert isinstance(value, DecodedWave)
+                try:
+                    return DecodedPCMReader(
+                        value,
+                        f"{self.format_id}-{encoding_slug(value.encoding)}",
+                        cancelled,
+                    )
+                finally:
+                    remove_directory(directory)
+        if (
+            self._total is not None
+            and sequential
+            and index < self._total
+            and not self._batch_disabled
+            and temporary_space_shortfall(256 * 1024 * 1024) is None
+        ):
+            if self._batch is not None:
+                remove_directory(self._batch)
+                self._batch = None
+                self._batch_results.clear()
+            directory = create_directory()
+            last = min(index + 31, self._total)
+            try:
+                results = self._tool.decode_range(
+                    self.path, Path(directory.name), index, last, cancelled=cancelled
+                )
+            except ToolCancelled as error:
+                remove_directory(directory)
+                raise ReadCancelled(str(error)) from error
+            except ToolUnavailable as error:
+                remove_directory(directory)
+                raise DecoderUnavailable(str(error)) from error
+            except ToolFailure, ToolLimitExceeded, OSError, ToolError:
+                remove_directory(directory)
+                self._batch_disabled = True
+            else:
+                if not results:
+                    remove_directory(directory)
+                    self._batch_disabled = True
+                else:
+                    self._batch = directory
+                    self._batch_results = results
+        batch_value = self._batch_results.pop(index, None)
+        if batch_value is not None and self._batch is not None:
+            directory = self._batch
+            try:
+                reader = DecodedPCMReader(
+                    batch_value,
+                    f"{self.format_id}-{encoding_slug(batch_value.encoding)}",
+                    cancelled,
+                )
+            finally:
+                try:
+                    batch_value.path.unlink()
+                except OSError:
+                    pass
+            if not self._batch_results:
+                remove_directory(directory)
+                self._batch = None
+            return reader
+        with temporary_directory() as decode_directory:
             try:
                 decoded = self._tool.decode(
-                    self.path, Path(directory), subsong=index, cancelled=cancelled
+                    self.path,
+                    Path(decode_directory),
+                    subsong=index,
+                    cancelled=cancelled,
                 )
                 return DecodedPCMReader(
                     decoded,
@@ -166,6 +295,14 @@ class StagedVgmstreamBank(StagedBank):
                 raise MalformedFormat(str(error)) from error
 
     def close(self) -> None:
+        for directory, _ in self._kept.values():
+            if directory is not None:
+                remove_directory(directory)
+        self._kept.clear()
+        if self._batch is not None:
+            remove_directory(self._batch)
+            self._batch = None
+        self._batch_results.clear()
         if self._directory is not None:
             remove_directory(self._directory)
             self._directory = None

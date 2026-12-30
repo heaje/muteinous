@@ -30,7 +30,6 @@ from muteinous.plugins.video_games.formats.audio.containers import VerifiedBlock
 from muteinous.plugins.video_games.formats.audio.embedded import (
     EmbeddedSound,
     bounded_slice,
-    copied_entry,
     reject_identity_conflicts,
 )
 from muteinous.plugins.video_games.formats.audio.ogg import OGG_FORMAT
@@ -457,10 +456,17 @@ def pak_format(
             bank_names.add(entry.path)
             try:
                 with ExitStack() as stack:
+                    staged: BinaryIO
                     if embedded_bank is None:
-                        staged = stack.enter_context(
-                            copied_entry(copy_entry, stream, sound, cancelled=cancelled)
+                        staged = cast(
+                            BinaryIO,
+                            stack.enter_context(
+                                tempfile.SpooledTemporaryFile(max_size=8 * 1024 * 1024)
+                            ),
                         )
+                        with temporary_writes():
+                            copy_entry(stream, sound, staged.write, cancelled=cancelled)
+                        staged.seek(0)
                     else:
                         stack.enter_context(temporary_writes())
                         staged = cast(
