@@ -81,6 +81,7 @@ from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespa
 from muteinous.infrastructure.tools import ToolUnavailable
 from muteinous.infrastructure.tools.vgmstream import managed_decoder
 from muteinous.infrastructure.tools.vgmstream_store import VgmstreamStore
+from muteinous.models.source import AssetFingerprints
 from muteinous.plugins.video_games.formats.audio.base import AudioFormat
 from muteinous.plugins.video_games.formats.audio.pak import check_pak_key
 from muteinous.plugins.video_games.formats.audio.supported import (
@@ -378,6 +379,7 @@ class GameSession:
         self.persistence = saved.persistence if saved is not None else None
         self.saved_configuration = saved.configuration if saved is not None else None
         self.problems = problems
+        self._latest_source_fingerprints: AssetFingerprints | None = None
 
     def _reload_settings(self) -> None:
         try:
@@ -815,6 +817,7 @@ class GameSession:
         self._reload_settings()
         result = self._scan_and_recognize(observer, cancelled, request_key, report)
         scan = result.scan
+        self._latest_source_fingerprints = scan.fingerprints
         speech = result.speech
         saved = list(result.saved)
         gc.collect()
@@ -1012,6 +1015,7 @@ class GameSession:
         if saved is None:
             return None
         scan, speech = saved
+        self._latest_source_fingerprints = scan.fingerprints
         self._reload_settings()
         choices_readable = True
         overrides: tuple[ContextualOverride, ...] = ()
@@ -1205,6 +1209,18 @@ class GameSession:
     ) -> Review:
         """Apply contextual choices to saved evaluations without inference."""
         with self.service._scan_lock:
+            self._reload_settings()
+            if self.matcher.config.fingerprint != review.matcher.config.fingerprint:
+                problem = Problem(ProblemKind.REVIEW_OUTDATED, "settings changed")
+                observer(problem)
+                return replace(review, saved=(), problems=(problem,))
+            if (
+                self._latest_source_fingerprints is not None
+                and self._latest_source_fingerprints != review.scan.fingerprints
+            ):
+                problem = Problem(ProblemKind.REVIEW_OUTDATED, "game files changed")
+                observer(problem)
+                return replace(review, saved=(), problems=(problem,))
             if not self.service.durable or self.persistence is None:
                 problem = Problem(ProblemKind.CHOICE_STORE_UNAVAILABLE)
                 observer(problem)

@@ -205,6 +205,9 @@ def _problem(problem: Problem) -> None:
         ProblemKind.CHOICE_NOT_EVALUATED: (
             f"Choice ID {detail} was not changed: speech or judge unavailable."
         ),
+        ProblemKind.REVIEW_OUTDATED: (
+            f"This review is out of date; review the results again: {detail}"
+        ),
         ProblemKind.EDIT_BASIS_UNREADABLE: (
             f"Saved edit basis unreadable; replacing it: {detail}"
         ),

@@ -33,6 +33,7 @@ from muteinous.infrastructure.inference.pipeline import SpeechPlan
 from muteinous.infrastructure.persistence.censorship_settings import (
     set_content_settings,
 )
+from muteinous.infrastructure.persistence.contextual_overrides import load_overrides
 from muteinous.infrastructure.storage._filesystem import StorageError
 from muteinous.workflow import service as workflow_service
 from muteinous.workflow.choices import ChoiceRequest
@@ -252,6 +253,38 @@ def test_per_content_settings_recalculate_and_judge_saved_speech(
         assert filtering.judged > 0
         current = session.review()
         assert current is not None and not current.pending
+    finally:
+        service.close()
+
+
+def test_set_choices_refuses_review_when_settings_changed(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    installed_fake_judge: JudgeAdapter,
+) -> None:
+    del installed_fake_judge
+    _speech(tmp_path, monkeypatch, "bitch")
+    service, session = _open(tmp_path)
+    try:
+        session.scan()
+        view = session.review()
+        assert view is not None
+        set_content_settings(
+            tmp_path / "app",
+            session.content_id,
+            ContentSettings(regions=frozenset({"us", "ca"})),
+        )
+
+        result = session.set_choices(view, ChoiceRequest(("deadbeef",), (), ()))
+
+        assert result.problems == (
+            Problem(ProblemKind.REVIEW_OUTDATED, "settings changed"),
+        )
+        assert result.saved == ()
+        fresh = session.review()
+        assert fresh is not None
+        assert load_overrides(tmp_path / "app") == ()
+        assert not fresh.saved
     finally:
         service.close()
 

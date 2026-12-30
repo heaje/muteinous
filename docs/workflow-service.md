@@ -32,7 +32,7 @@ A session exposes these operations:
   record.
 - `set_choices(review, choices)` applies contextual choices to a review without
   inference. It keeps the reviewed configuration and requires durable saved
-  results.
+  results; an outdated review is refused.
 - `originals(review, scratch_root)` opens verified original audio for preview
   consumers.
 

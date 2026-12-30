@@ -34,6 +34,7 @@ class ProblemKind(StrEnum):
     CHOICE_ID_MISSING = "choice-id-missing"
     CHOICE_NOT_SAVED = "choice-not-saved"
     CHOICE_NOT_EVALUATED = "choice-not-evaluated"
+    REVIEW_OUTDATED = "review-outdated"
     EDIT_BASIS_UNREADABLE = "edit-basis-unreadable"
     EDIT_BASIS_NOT_SAVED = "edit-basis-not-saved"
 
@@ -53,6 +54,7 @@ class Problem:
             ProblemKind.SAVED_RESULTS_OUTDATED,
             ProblemKind.FILTERING_UNREADABLE,
             ProblemKind.EDIT_BASIS_UNREADABLE,
+            ProblemKind.REVIEW_OUTDATED,
         }
 
 
