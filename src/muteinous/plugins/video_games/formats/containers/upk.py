@@ -414,17 +414,22 @@ def _read_package_body(
                     ) from error
         raise
     beyond = any(
-        export.serial_size > 0
-        and (
-            export.serial_offset > logical_size
-            or export.serial_size > logical_size - export.serial_offset
-        )
+        export.serial_offset > logical_size
+        or export.serial_size > logical_size - export.serial_offset
         for export in exports
     )
     if beyond:
         if (
             not chunks
             and depends_offset != 0
+            and any(
+                export.serial_size > 0
+                and (
+                    export.serial_offset > logical_size
+                    or export.serial_size > logical_size - export.serial_offset
+                )
+                for export in exports
+            )
             and all(
                 export.serial_size <= 0 or export.serial_offset >= depends_offset
                 for export in exports

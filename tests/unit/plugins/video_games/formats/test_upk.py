@@ -273,6 +273,20 @@ def test_proven_cutoffs_remain_malformed_with_modified_engine_mark(
 
 
 @pytest.mark.parametrize(
+    ("licensee", "error_type"),
+    [(0, MalformedFormat), (7, UnsupportedFormat)],
+)
+def test_zero_size_export_past_file_end_is_still_refused(
+    licensee: int, error_type: type[Exception]
+) -> None:
+    data = bytearray(build_upk(licensee=licensee))
+    export_offset = struct.unpack_from("<i", data, 40)[0]
+    struct.pack_into("<i", data, export_offset + 36, len(data) + 1)
+    with pytest.raises(error_type, match="export data exceeds"):
+        read_package(io.BytesIO(data), len(data))
+
+
+@pytest.mark.parametrize(
     "mutate",
     ["bad_chunk_tag", "export_table_not_at_depends", "export_starts_before_depends"],
 )
