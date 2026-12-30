@@ -159,12 +159,13 @@ checked against installed games; no Unreal Engine source was copied.
 
 The pak reader also recognizes a SEAD bank (`sabf` or `mabf`) inside a `.uexp`
 entry when a same-stem `.uasset` is present in that pak. Recognition requires a
-little-endian bank beginning within the first 16 KiB of `.uexp` and declaring
-that it ends exactly four bytes before the entry ends. The cooked package tag
-occupies those final four bytes. The identity is
+little-endian bank whose complete 16-byte header lies within the first 16 KiB
+of `.uexp` and which declares that it ends exactly four bytes before the entry
+ends. The cooked package tag occupies those final four bytes. The identity is
 `pak:<archive>::<path>.uexp::0/<n>`. A bank that does not meet these structural
 conditions is silently not listed; assets that only reference audio stored
-elsewhere list nothing. IoStore is not covered. The whole `.uexp` is copied
+elsewhere list nothing. IoStore behavior is covered in the [SEAD cooked-assets
+section](unreal-iostore-reading.md#sead-banks-in-cooked-assets-408). The whole `.uexp` is copied
 once to list and copied again when its sound is read.
 
 No user interface uses this scan yet; `muteinous diagnose` is a diagnostic

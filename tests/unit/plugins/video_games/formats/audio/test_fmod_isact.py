@@ -212,6 +212,11 @@ def test_find_embedded_sead_bank_requires_cooked_extent() -> None:
     struct.pack_into("<I", wrong_size, len(b"properties") + 0x0C, len(bank) - 1)
     assert find_embedded_bank(bytes(wrong_size), len(cooked)) is None
     assert find_embedded_bank(bank, len(bank)) is None
+    trailing_asset = b"properties" + bank + bytes(48)
+    assert find_embedded_bank(trailing_asset, len(trailing_asset)) is None
+    assert find_embedded_bank(
+        trailing_asset, len(trailing_asset), cooked_tag=False
+    ) == (len(b"properties"), len(bank))
 
 
 def test_sead_refuses_vgmstream_big_endian_probe_at_listing_and_staging() -> None:

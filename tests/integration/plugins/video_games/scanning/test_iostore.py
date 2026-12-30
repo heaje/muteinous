@@ -26,6 +26,7 @@ from muteinous.plugins.video_games.formats.containers.cooked import parse_packag
 from muteinous.plugins.video_games.formats.errors import MalformedFormat
 from muteinous.plugins.video_games.scanning.job import submit_scan
 from muteinous.plugins.video_games.scanning.speech import submit_speech_analysis
+from tests.support.audio_banks import sead_bank
 from tests.support.iostore import (
     IoStoreFixtureEntry,
     build_cooked_soundwave,
@@ -511,3 +512,54 @@ def test_iostore_oodle_optional_decode_is_retried_and_hash_checked(
     assert "iostore:oodle.utoc::Sound/oodle.wav" in {
         segment.id for segment in second.segments
     }
+
+
+def test_iostore_cooked_uasset_sead_scan_and_rescan(tmp_path: Path) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    bank = sead_bank()
+    asset = bytes(20 * 1024) + bank + bytes(48)
+    toc, volumes = build_iostore(
+        (
+            IoStoreFixtureEntry("Cooked/voice.uasset", asset, "Zlib"),
+            IoStoreFixtureEntry("Cooked/reference.uasset", b"sound reference"),
+        ),
+        block_size=64 * 1024,
+        method="Zlib",
+    )
+    (root / "assets.utoc").write_bytes(toc)
+    (root / "assets.ucas").write_bytes(volumes[0])
+    namespace = ProvisionalNamespace("video-games", "known-originals")
+    formats = audio_formats(stand_in_provider())
+    reads: list[str] = []
+    with make_queue() as queue:
+        job = submit_scan(
+            queue,
+            namespace=namespace,
+            root=root,
+            check_original=originals,
+            formats=formats,
+            on_read=lambda fmt, sound: reads.append(f"{fmt}:{sound}"),
+        )
+        assert queue.drain(10)
+        scan = queue.snapshot(job).result
+        assert isinstance(scan, ScanResult)
+        identity = "iostore:assets.utoc::Cooked/voice.uasset::0/1"
+        assert {segment.id for segment in scan.segments} == {identity}
+        assert scan.audio[identity].pcm.channels == 1
+        assert scan.failures == {}
+        reads.clear()
+        again_job = submit_scan(
+            queue,
+            namespace=namespace,
+            root=root,
+            check_original=originals,
+            formats=formats,
+            previous=scan,
+            on_read=lambda fmt, sound: reads.append(f"{fmt}:{sound}"),
+        )
+        assert queue.drain(10)
+        again = queue.snapshot(again_job).result
+    assert isinstance(again, ScanResult)
+    assert again.segments == scan.segments
+    assert not reads

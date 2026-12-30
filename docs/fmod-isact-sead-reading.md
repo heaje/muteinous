@@ -20,6 +20,8 @@ banks inside CRAF archives are also read; see the
 [CRAF reading guide](craf-reading.md).
 SEAD banks inside cooked Unreal pak assets are also supported; see the
 [cooked-asset section](unreal-pak-reading.md#sead-banks-in-cooked-assets-408).
+SEAD banks in IoStore `.uasset` chunks are supported as well; see the
+[IoStore cooked-assets section](unreal-iostore-reading.md#sead-banks-in-cooked-assets-408).
 A SEAD bank with no materials lists no sounds and no problems.
 
 The [approved decoder order](architecture/decisions-amendments-december.md#amendment-2026-12-24-extend-vgmstream-r2168-decoder-approval-236)

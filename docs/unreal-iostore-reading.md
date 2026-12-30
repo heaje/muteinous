@@ -51,6 +51,22 @@ their scope, results, and limits are recorded in the
 The [#352 amendment](architecture/decisions-amendments-december.md#amendment-2026-12-29-quiet-skipped-notes-for-two-expected-unreal-cases-352)
 records the reporting contract and its limits.
 
+## SEAD banks in cooked assets (#408)
+
+The reader recognizes a complete little-endian SEAD bank (`sabf` or `mabf`)
+inside an IoStore `.uasset` chunk when its start is within the first 64 KiB
+and its complete 16-byte header lies within that probe, and its declared size
+fits inside the chunk. Trailing serialized asset data is allowed; the bank need
+not end at the chunk boundary. A bank whose header begins later is not listed.
+A `.uasset` that only references a sound and contains no complete
+bank lists nothing. Sound identities append the bank sound key to the asset
+identity, for example `iostore:<archive>::<path>.uasset::0/1`.
+
+Listing copies and verifies the whole chunk once per bank-holding asset, and
+the whole chunk is copied and verified again when a sound is read. Oodle
+containers require the optional Oodle package described below; unread entries
+are reported. Tests are synthetic.
+
 The `.utoc` index is limited to 256 MiB. Entry, block, name, and total path
 limits are shared with the pak reader: 1,000,000 entries; names up to 1024
 characters; decoded blocks up to 16 MiB, stored blocks up to 32 MiB; 4,000,000
