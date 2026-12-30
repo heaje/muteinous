@@ -517,7 +517,24 @@ survey; the issue is referenced, not closed.
 Not verified: contents of archives that could not be listed or that the app does
 not read; big-endian banks; codecs other than HCA and Ogg Vorbis on real data;
 speech recognition on SEAD; listening to decoded audio; other PCs or platforms;
-refusal of real encrypted files (none were seen); or what the other 958 files are.
+refusal of real encrypted files (none were seen); or what the other 958 files are
+(examined later under #384, below).
+
+## Non-SEAD `.sab` files (#384)
+
+Docs-only; no code, behavior or decision status change. One-off local read-only
+scripts, not in the repository, examined 958 files / 699 distinct contents /
+four installed games on one Windows PC on 2026-12-30. They are not SEAD banks;
+their structure and readable fields show fixed-size behaviour-rule tables, not
+sound banks. No dialogue was found in readable text. Two files carry part of a
+voice clip name list and three files hold unreadable bytes, so the current
+report is kept (agent judgment against the maintainer's condition). See the
+[reading guide](../fmod-isact-sead-reading.md#other-files-with-a-sab-suffix).
+
+Not verified: what the unreadable bytes are; the meaning of the individual
+record fields; how the games use the files (no program code was examined); other
+games, PCs or releases; files inside archives that could not be listed or that
+the app does not read.
 
 ## CRAF SEAD reading (#270)
 
