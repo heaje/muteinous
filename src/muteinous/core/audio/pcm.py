@@ -100,6 +100,13 @@ def _span_regions(info: PCMFormat, spans: Iterable[CensorSpan]) -> list[_Region]
     return _rounded_regions(info, raw)
 
 
+def span_frames(
+    info: PCMFormat, spans: Iterable[CensorSpan]
+) -> tuple[tuple[int, int], ...]:
+    """Return the merged, frame-rounded ranges a span edit may change."""
+    return tuple((region.start, region.end) for region in _span_regions(info, spans))
+
+
 def _rounded_regions(
     info: PCMFormat, padded: list[tuple[float, float, float, float]]
 ) -> list[_Region]:

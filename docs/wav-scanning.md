@@ -12,6 +12,12 @@ The current uncompressed WAV contract is the [2026-12-25 PyAV amendment](archite
 
 Standard compressed WAV routing and checks are unchanged except that the compressed reader no longer refuses a RIFF extent differing from the source size; see [compressed WAV reading](mp3-adpcm-reading.md).
 
+## Writing censored audio (#450)
+
+[`write_censored_wav`](../src/muteinous/plugins/video_games/formats/audio/wav_writer.py) stages a planned edit for loose uncompressed PCM WAV files, then re-reads and verifies the staged result before returning its fingerprint. It changes only merged, frame-rounded edit ranges; headers, other chunks and their order, padding, trailing bytes, and audio outside those ranges are preserved. The source is never overwritten, and an existing staged path is refused.
+
+Compressed encodings, ambiguous multiple `fmt ` or `data` chunks, padded sample frames, incomplete declared PCM data, stale scan evidence, or sample bytes that do not match the reader's decoded PCM are refused. With multiple `data` chunks the reader decodes the last one, so a writer cannot establish which one should receive the edit and refuses the file. Reader failures propagate; failed staging is removed. Faded samples use the full container width even when a file declares fewer valid bits. There is no application caller yet, and acceptance by any game is unproven; installation remains the shared installer's responsibility.
+
 ## Historical evidence
 
 The 2026-11-30 installation census documented producer padding variants. The later #269 read-only local census found 5,912 of 21,175 archived sounds refused by the strict reader, with none missing audio. This evidence motivates the decoder change; it is not a broad game-compatibility claim.
