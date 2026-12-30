@@ -21,6 +21,7 @@ from muteinous.infrastructure.persistence.performance_settings import (
 )
 from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespace
 from muteinous.models.source import SourceAssetId
+from muteinous.plugins.video_games.formats.audio.base import SoundListing
 from muteinous.plugins.video_games.formats.audio.supported import audio_formats
 from muteinous.plugins.video_games.formats.containers.cooked import parse_package
 from muteinous.plugins.video_games.formats.errors import MalformedFormat
@@ -231,15 +232,18 @@ def test_iostore_cooked_listing_does_not_decode(
     assert not listing.problems
 
 
+@pytest.mark.parametrize("method", ("", "LZ4"))
 def test_iostore_cooked_listing_skips_temporary_space_preflight(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, method: str
 ) -> None:
     package, bulk = build_cooked_soundwave()
     toc, volumes = build_iostore(
         (
             IoStoreFixtureEntry("Sound/voice.uasset", package),
             IoStoreFixtureEntry("Sound/voice.ubulk", bulk),
-        )
+        ),
+        block_size=64,
+        method=method,
     )
     iostore = next(fmt for fmt in audio_formats() if fmt.id == "iostore")
     assert iostore.sounds is not None
@@ -259,6 +263,67 @@ def test_iostore_cooked_listing_skips_temporary_space_preflight(
         ),
     )
     assert [sound.key for sound in listing.sounds] == ["Sound/voice.uasset"]
+    assert not listing.problems
+
+
+def test_iostore_lz4_embedded_bank_listing_and_later_block_damage() -> None:
+    embedded = b"asset-prefix" + sead_bank() + bytes(256)
+    entries = (IoStoreFixtureEntry("Sound/embedded.uasset", embedded),)
+    stored_toc, stored_volumes = build_iostore(entries, block_size=32)
+    lz4_toc, lz4_volumes = build_iostore(entries, block_size=32, method="LZ4")
+    iostore = next(fmt for fmt in audio_formats() if fmt.id == "iostore")
+    sound_listing = iostore.sounds
+    assert sound_listing is not None
+
+    def listing(toc: bytes, volume: bytes) -> SoundListing:
+        return sound_listing(
+            io.BytesIO(toc),
+            len(toc),
+            volumes=lambda _index: nullcontext((io.BytesIO(volume), len(volume))),
+        )
+
+    stored = listing(stored_toc, stored_volumes[0])
+    compressed = listing(lz4_toc, lz4_volumes[0])
+    assert [sound.key for sound in compressed.sounds] == [
+        sound.key for sound in stored.sounds
+    ]
+    assert not stored.problems
+    assert not compressed.problems
+
+    damaged = bytearray(lz4_volumes[0])
+    damaged[-1] ^= 1
+    damaged_listing = listing(lz4_toc, bytes(damaged))
+    assert not damaged_listing.sounds
+    assert [problem.key for problem in damaged_listing.problems] == [
+        "Sound/embedded.uasset"
+    ]
+
+
+def test_iostore_embedded_bank_listing_skips_temporary_space_preflight(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    embedded = b"asset-prefix" + sead_bank() + bytes(256)
+    toc, volumes = build_iostore(
+        (IoStoreFixtureEntry("Sound/embedded.uasset", embedded),), block_size=32
+    )
+    iostore = next(fmt for fmt in audio_formats() if fmt.id == "iostore")
+    assert iostore.sounds is not None
+
+    def no_temporary_space(_size: int) -> None:
+        raise TemporarySpaceShortfall("synthetic no-space condition")
+
+    monkeypatch.setattr(
+        "muteinous.plugins.video_games.formats.audio.iostore.require_temporary_space",
+        no_temporary_space,
+    )
+    listing = iostore.sounds(
+        io.BytesIO(toc),
+        len(toc),
+        volumes=lambda index: nullcontext(
+            (io.BytesIO(volumes[index]), len(volumes[index]))
+        ),
+    )
+    assert listing.sounds
     assert not listing.problems
 
 

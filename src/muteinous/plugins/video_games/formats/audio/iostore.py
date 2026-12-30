@@ -61,6 +61,7 @@ from muteinous.plugins.video_games.formats.errors import (
 )
 
 EMBEDDED_UASSET_PROBE_BYTES = 64 * 1024
+SPOOL_MAX_SIZE = 8 * 1024 * 1024
 
 
 @dataclass(frozen=True, slots=True)
@@ -112,18 +113,23 @@ def _decoded(
     sound: IoStoreSound,
     *,
     cancelled: Callable[[], bool] | None,
+    decoded_blocks: dict[int, bytes] | None = None,
 ) -> Iterator[bytes]:
-    for relative, compressed, uncompressed, method in sound.blocks:
+    for position, (relative, compressed, uncompressed, method) in enumerate(
+        sound.blocks
+    ):
         if cancelled is not None and cancelled():
             raise ReadCancelled("IoStore read cancelled")
-        source.seek(relative)
-        data = source.read(compressed)
-        if len(data) != compressed:
-            raise MalformedFormat("truncated IoStore block")
-        if not method:
-            output = data
-        else:
-            output = decode_block(method, data, uncompressed)
+        output = decoded_blocks.get(position) if decoded_blocks is not None else None
+        if output is None:
+            source.seek(relative)
+            data = source.read(compressed)
+            if len(data) != compressed:
+                raise MalformedFormat("truncated IoStore block")
+            if not method:
+                output = data
+            else:
+                output = decode_block(method, data, uncompressed)
         if len(output) != uncompressed:
             raise MalformedFormat("decoded IoStore block length mismatch")
         yield output
@@ -139,12 +145,14 @@ def _read_head(
     logical_size: int,
     *,
     cancelled: Callable[[], bool] | None,
+    decoded_blocks: dict[int, bytes] | None = None,
 ) -> bytes:
-    head = bytearray()
+    parts: list[bytes] = []
+    head_size = 0
     maximum = min(maximum, logical_size)
     logical_at = 0
-    for relative, compressed, uncompressed, method in blocks:
-        if len(head) >= maximum:
+    for position, (relative, compressed, uncompressed, method) in enumerate(blocks):
+        if head_size >= maximum:
             break
         if cancelled is not None and cancelled():
             raise ReadCancelled("IoStore read cancelled")
@@ -157,15 +165,27 @@ def _read_head(
         needed = maximum + skip - logical_at
         if needed <= 0:
             break
-        decoded = (
-            stored
-            if not method
-            else decode_block(method, stored, uncompressed, min(needed, uncompressed))
-        )
+        if not method:
+            decoded = stored
+        elif method in {"Oodle", "LZ4"}:
+            output = decode_block(method, stored, uncompressed, uncompressed)
+            if (
+                uncompressed > 0
+                and len(output) == uncompressed
+                and decoded_blocks is not None
+            ):
+                decoded_blocks[position] = output
+            decoded = output[:needed]
+        else:
+            decoded = decode_block(
+                method, stored, uncompressed, min(needed, uncompressed)
+            )
         begin = max(0, skip - logical_at)
-        head.extend(decoded[begin : begin + maximum - len(head)])
+        part = decoded[begin : begin + maximum - head_size]
+        parts.append(part)
+        head_size += len(part)
         logical_at += uncompressed
-    return bytes(head[:maximum])
+    return b"".join(parts)
 
 
 def _copy_verified(
@@ -175,6 +195,7 @@ def _copy_verified(
     *,
     cancelled: Callable[[], bool] | None,
     check_temporary_space: bool = True,
+    decoded_blocks: dict[int, bytes] | None = None,
 ) -> None:
     if check_temporary_space:
         require_temporary_space(sound.size)
@@ -182,7 +203,9 @@ def _copy_verified(
     blake = blake3()
     total = 0
     copied = 0
-    for block in _decoded(source, sound, cancelled=cancelled):
+    for block in _decoded(
+        source, sound, cancelled=cancelled, decoded_blocks=decoded_blocks
+    ):
         left = max(0, sound.skip - total)
         right = min(len(block), sound.skip + sound.size - total)
         if right > left:
@@ -280,6 +303,7 @@ def iostore_format(
                     skip=entry.offset % directory.block_size,
                 )
                 head = b""
+                decoded_blocks: dict[int, bytes] = {}
                 if opened is None:
                     read_error = open_error or MalformedFormat(
                         "IoStore volume is unavailable"
@@ -299,6 +323,7 @@ def iostore_format(
                             else max_head,
                             sound.size,
                             cancelled=cancelled,
+                            decoded_blocks=decoded_blocks,
                         )
                     except MalformedFormat as error:
                         read_error = error
@@ -362,6 +387,7 @@ def iostore_format(
                                 package_data.extend,
                                 cancelled=cancelled,
                                 check_temporary_space=False,
+                                decoded_blocks=decoded_blocks,
                             )
                         except (MalformedFormat, UnsupportedFormat, OSError) as error:
                             report(entry.path, error, problems, summary)
@@ -509,15 +535,17 @@ def iostore_format(
                                 BinaryIO,
                                 stack.enter_context(
                                     tempfile.SpooledTemporaryFile(
-                                        max_size=8 * 1024 * 1024
+                                        max_size=SPOOL_MAX_SIZE
                                     )
                                 ),
                             )
-                            copy_entry(
+                            _copy_verified(
                                 span_source,
                                 sound,
                                 staged.write,
                                 cancelled=cancelled,
+                                check_temporary_space=entry.size > SPOOL_MAX_SIZE,
+                                decoded_blocks=decoded_blocks,
                             )
                         else:
                             staged = stack.enter_context(
@@ -669,7 +697,7 @@ def iostore_format(
                 "Embedded IoStore bank sounds require staged bank reading"
             )
         if isinstance(sound, CookedIoStoreSound):
-            with tempfile.SpooledTemporaryFile(max_size=8 * 1024 * 1024) as staged:
+            with tempfile.SpooledTemporaryFile(max_size=SPOOL_MAX_SIZE) as staged:
                 package_span = sound.package.extents[0].size
                 bulk_span = sound.bulk.extents[0].size
                 total_span = package_span + bulk_span
