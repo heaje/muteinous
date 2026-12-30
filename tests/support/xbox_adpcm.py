@@ -149,6 +149,23 @@ def xbox_sound(
     return bytes(output)
 
 
+def xbox_sound_with_zero_fill_tail(zero_blocks: int = 20) -> bytes:
+    """Return an informative chain followed by an indexed drain and zero fill."""
+    sound = xbox_sound()
+    index = 12
+    for offset in range(0, len(sound), 36):
+        payload = sound[offset + 4 : offset + 36]
+        values = [nibble for byte in payload for nibble in (byte & 15, byte >> 4)]
+        index = _advance(index, values)
+    draining_blocks = bytearray()
+    while index:
+        draining_blocks.extend(struct.pack("<hBB", 1, index, 0) + bytes(32))
+        index = max(0, index - 63)
+    if not draining_blocks:
+        draining_blocks.extend(struct.pack("<hBB", 1, 0, 0) + bytes(32))
+    return sound + bytes(draining_blocks) + bytes(36 * zero_blocks)
+
+
 def aligned_sound(data: bytes) -> bytes:
     return bytes((-len(data)) % 128) + data
 

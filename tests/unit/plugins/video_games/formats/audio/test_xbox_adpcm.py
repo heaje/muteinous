@@ -12,7 +12,11 @@ from muteinous.plugins.video_games.formats.audio.xbox_adpcm import (
 )
 from muteinous.plugins.video_games.formats.errors import ReadCancelled
 from tests.support.opus_packets import aligned_file, clip, opus_packets
-from tests.support.xbox_adpcm import encode_xbox_samples, xbox_sound
+from tests.support.xbox_adpcm import (
+    encode_xbox_samples,
+    xbox_sound,
+    xbox_sound_with_zero_fill_tail,
+)
 
 
 @pytest.mark.parametrize("channels", [1, 2])
@@ -43,6 +47,14 @@ def test_finder_skips_large_zero_region() -> None:
     found = find_sounds(io.BytesIO(raw), 0, len(raw))
     assert [(item.offset, item.size, item.channels) for item in found] == [
         (len(prefix), len(sound), 1)
+    ]
+
+
+def test_finder_trims_all_zero_blocks_after_indexed_chain() -> None:
+    sound = xbox_sound_with_zero_fill_tail()
+    found = find_sounds(io.BytesIO(sound), 0, len(sound))
+    assert [(item.offset, item.size, item.channels) for item in found] == [
+        (0, len(sound) - 20 * 36, 1)
     ]
 
 

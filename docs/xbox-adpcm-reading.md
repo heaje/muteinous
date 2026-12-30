@@ -22,10 +22,10 @@ files recognized by that reader.
 These boundaries are conservative heuristics, not an index recovered from the
 source. Neighbouring sounds with no gap and the same block phase can merge.
 A damaged block splits a chain. The rest is found again only where a block
-starts on a 128-byte boundary; the phase repeats every 576 bytes for mono and
-1,152 bytes for stereo. Thus up to about 1 KB after the damage is lost. The
-remainder must itself meet the thresholds. Detected boundaries do not always
-match the source's own index. Other alignments have not been tried.
+starts on a 128-byte boundary; the phase repeats every 1,152 bytes for both
+mono and stereo. Thus up to about 1 KB after the damage is lost. The remainder
+must itself meet the thresholds. Detected boundaries do not always match the
+source's own index. Other alignments have not been tried.
 
 The decision to read these ADPCM sounds was made by the maintainer in chat on
 2026-12-29. The boundary rule, thresholds, assumed rate, offset-based IDs and
