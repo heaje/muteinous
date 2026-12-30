@@ -413,8 +413,9 @@ def test_cancel_judging_keeps_speech_without_filtering_publication(
 
 
 def test_missing_speech_model_reports_not_run_and_saves_scan(
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(workflow_service, "supports_saved_results", lambda _root: True)
     folder = tmp_path / "synthetic-installation"
     folder.mkdir()
     write_wav(folder / "synthetic.wav", data=bytes(32000))
