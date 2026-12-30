@@ -22,15 +22,20 @@ stream, head, tail, and suffix claims take precedence; archive entries are not
 included.
 
 The reader searches aligned offsets throughout the file and lists only complete
-strict clips. For recognized files it reports, at most once per kind, complete
-aligned variant clips (multi-frame or changing TOC) as unsupported, unread
-strict packet runs of at least 32 packets at any offset as malformed, and files
-where less than half of the bytes (including clip padding) became clips as
-unsupported. The latter reports the share not turned into clips and says that
-part's contents are not known; it does not claim speech is missing. Messages
-give no file name. The percentage is rounded down to a whole number, so a
-reported value is still at least 50%. Runs whose packets are all byte-identical
-are ignored. It does not read archive entries.
+strict clips. It then searches uncovered gaps for mono/stereo IMA ADPCM; see
+the [ADPCM reading guide](xbox-adpcm-reading.md) for block structure and limits.
+ADPCM sounds count as read coverage, including when deciding whether to report
+`mostly-unread`. Later searches for unread Opus variants and packet runs skip
+both Opus clips and detected ADPCM sounds. For recognized files it reports, at
+most once per kind, complete aligned variant clips (multi-frame or changing
+TOC) as unsupported, unread strict packet runs of at least 32 packets at any
+offset as malformed, and files where less than half of the bytes (including
+clip padding) became recognized clips as unsupported. The latter reports the
+share not turned into clips and says that part's contents are not known; it
+does not claim speech is missing. Messages give no file name. The percentage is
+rounded down to a whole number, so a reported value is still at least 50%.
+Runs whose packets are all byte-identical are ignored. It does not read archive
+entries.
 
 Each clip has 8 to 400,000 packets. Each packet is 2 to 1,276 bytes, contains
 one frame, and has the same TOC byte as every other packet in the clip. The
@@ -43,9 +48,12 @@ beginning with other data whose head passes neither check is not selected unless
 it is an otherwise unclaimed loose file at least 256 MiB and passes the same
 confirmation.
 
-Segment IDs are `opus-packets:<file path>::<byte offset>`. The data has no IDs;
-offsets do not depend on discovery order (D13). A rebuilt file that moves clips
-changes their IDs.
+Segment IDs for both Opus clips and ADPCM sounds are
+`opus-packets:<file path>::<byte offset>`. Opus IDs are unchanged. The data has
+no IDs; offsets do not depend on discovery order (D13). A rebuilt file that
+moves clips or sounds changes their IDs. A saved scan reuses an unchanged file
+without listing it: files with no earlier report show new sounds only after a
+fresh scan, while files with a report are listed again.
 
 ## Decoding and limits
 
@@ -67,15 +75,17 @@ packet. Clips shorter than eight packets are skipped: that is under 40 ms at
 The installation scan job, speech-analysis job, and `muteinous diagnose` use
 this reader. No app screen does.
 
-The recognition and packet-run thresholds, byte-offset identity and channel
-rule are implementation choices made by the agent session, not maintainer
-decisions. The below-half coverage failure is a maintainer decision recorded in
-the [#385 amendment](architecture/decisions-amendments-december.md#amendment-2026-12-29-report-a-voice-file-mostly-not-turned-into-clips-385);
+The maintainer decided in chat on 2026-12-29 to read detected ADPCM sounds. The
+ADPCM boundary rule, thresholds, assumed rate and use of byte-offset IDs are
+implementation choices, as is reusing the existing scan reports. The Opus
+recognition and packet-run thresholds, byte-offset identity and channel rule
+are also implementation choices. The below-half coverage failure is a
+maintainer decision recorded in the [#385 amendment](architecture/decisions-amendments-december.md#amendment-2026-12-29-report-a-voice-file-mostly-not-turned-into-clips-385);
 its application to this format, coverage calculation, message wording, 256 MiB
 floor and ignoring identical-packet runs remain implementation choices. No
 other architecture decision or D-number changed.
 
-## Format evidence
+## Earlier Opus-only evidence (superseded for current coverage)
 
 Aggregate read-only evidence was measured by the coordinating agent on one
 Windows PC on 2026-12-29. A prototype checked every byte offset in the other
@@ -88,13 +98,14 @@ or changing-TOC clip lay wholly in unread data. Packets were 3 to 99 bytes,
 with one TOC per clip. Almost all clips were mono CELT fullband 5 ms; seven
 clips in each file had the stereo bit set.
 
-The finished reader listed all seven related files: the five language files
+Before ADPCM integration, the Opus-only reader listed all seven related files: the five language files
 had 14,279 to 14,615 clips each and no problem. The two larger files had 9,130
 clips (86% not turned into clips) and 5,537 clips (95% not turned into clips);
 each had only the mostly-unread failure. Listing took about 3 seconds per
 language file, 19 seconds for one larger file, and 38 seconds for the other.
 Clips and their padding covered 95.0% to 95.6% of the five language files and 4.1% and 13.7% of the two larger files; no measured file lay between 14% and 95%.
-These files are listed again on every rescan because they have a report.
+Those Opus-only measurements predate ADPCM coverage and do not describe the
+current read percentages.
 
 The coordinating agent measured the confirmation function on main, not the
 finished implementation, on 2,855 installed files of at least 32 MiB. Of these,
@@ -133,6 +144,63 @@ In 572 sampled clips of at least 0.5 seconds, the first and last 20 ms were
 below one tenth of the clip's RMS level in 95% and 98% of clips, respectively.
 A window from the middle met that threshold in 16%. This supports the split
 points; it does not prove that each clip is one utterance.
+
+## ADPCM integration evidence
+
+Aggregate, read-only measurements were made on one Windows PC on 2026-12-29.
+The seven inspected files comprised five language files, one 926 MB related
+file and one 1.55 GB related file. Opus clip offsets and sizes were identical
+to the pre-change listing in all seven.
+
+Each language file listed 22 ADPCM sounds, totaling 0.034 hours. The 926 MB file
+listed 4,197 sounds (5.47 hours), and the 1.55 GB file listed 1,771 (2.71
+hours). Coverage was 96.4–96.9% for language files, 99.2% for the 926 MB file
+(previously 14%), and 29.1% for the 1.55 GB file (previously 4%); the last
+remains `mostly-unread`. Listing times were 2.6–3.1 seconds to 2.8–3.3 seconds
+for language files, 18.7 to 14.4 seconds for the 926 MB file, and 37.9 to 37.4
+seconds for the 1.55 GB file. Decoding all 4,197 sounds in the 926 MB file took
+63 seconds with no errors. Cold-cache time and peak memory were not measured.
+
+Compared with the source's own index as a reference, after trimming all-zero
+header tails, 25/25 indexed sounds in one language file were at least 99%
+covered. In the 926 MB file, 4,016/4,082 were covered, 3,003 were exact matches
+and 263 detections each covered multiple indexed sounds. Four were under half
+covered: three chains ended before 32 blocks and one had too little index
+variation. In the 1.55 GB file, 1,897/1,915 were covered, with 1,513 exact
+matches and 183 detections covering multiple indexed sounds. Some reference
+entries are shorter than continuous audio.
+
+In one language file, 4.3 MB outside Opus clips was neither zero fill nor
+mono/stereo ADPCM by structure. About 2 KB formed long header-valid runs, none
+continued as a sound; the data's identity is unknown. No false detections
+occurred in 565 MB of texture data, 1.56 GB of decompressed map data, or 262 MB
+of program binaries.
+
+Speech analysis was limited to detected sounds at least one second long and
+used the application's local CPU models:
+
+| Set | Channels | Analyzed | Returned words | At least 3 words | No words | Failed |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| en | mono | 22 | 187 | 19 | 1 | 0 |
+| en | stereo | 0 | 0 | 0 | 0 | 0 |
+| neutral | mono | 47 | 5 | 1 | 45 | 0 |
+| neutral | stereo | 53 | 0 | 0 | 53 | 0 |
+
+The neutral set was a seeded sample of up to 100; all eligible sounds in the
+English set were analyzed. No transcripts or words were printed, saved or
+returned.
+
+Across a sample of 100 mono and 100 stereo sounds in the 926 MB file, the jump
+from a block's last decoded sample to the next block's header predictor was
+about one normal sample step: median ratio 1.0 for both channel counts, with
+90th percentiles 1.13 mono and 1.03 stereo. Almost no samples were clipped.
+These measurements are consistent with decoding across block boundaries. That
+sounds returning no words were not speech is an inference, not checked by
+listening.
+
+Not verified: listening; the actual sample rate; other games; a full scan job or
+`muteinous diagnose` on real files; cold-cache timing or peak memory; and
+Linux/macOS beyond CI.
 
 ## False recognition
 

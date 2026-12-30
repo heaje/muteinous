@@ -1,7 +1,9 @@
+import io
 from pathlib import Path
 from types import SimpleNamespace
 from typing import cast
 
+import numpy as np
 import pytest
 
 from muteinous.core.scan import ScanFailure, ScanResult
@@ -26,6 +28,7 @@ from tests.support.opus_packets import aligned_file, clip, opus_packets
 from tests.support.scanning import make_queue, originals
 from tests.support.speech import FakeAligner, FakeRecognizer, speech_pipeline
 from tests.support.wwise import stand_in_provider
+from tests.support.xbox_adpcm import encode_xbox_samples, xbox_sound
 
 
 def test_opus_selection_requires_complete_first_clip(tmp_path: Path) -> None:
@@ -256,6 +259,83 @@ def test_headerless_opus_loose_file_scan_rescan_and_speech(tmp_path: Path) -> No
     assert ids == {item.id for item in repeated.segments}
     assert isinstance(speech, SpeechScanResult)
     assert set(speech.assessments) == ids
+    assert all(
+        item.kind == SpeechAssessmentKind.SPEECH_RECOGNIZED
+        for item in speech.assessments.values()
+    )
+
+
+def test_mixed_opus_and_xbox_scan_rescan_speech_and_selection(tmp_path: Path) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    opus = aligned_file(clip(opus_packets()), clip(opus_packets(channels=2)))
+    sample_time = np.arange(56_448) / 44_100
+    adpcm = encode_xbox_samples(
+        (12_000 * np.sin(2 * np.pi * 440 * sample_time)).astype(np.int16).reshape(-1, 1)
+    )
+    raw = opus + bytes((-len(opus)) % 128) + adpcm
+    (root / "mixed.dat").write_bytes(raw)
+    (root / "adpcm-only.dat").write_bytes(xbox_sound(2))
+    namespace = ProvisionalNamespace("video-games", "known-originals")
+    formats = audio_formats(stand_in_provider())
+    pipeline = speech_pipeline(FakeRecognizer(), FakeAligner())
+    context = cast(
+        JobContext,
+        SimpleNamespace(cancelled=False, report=lambda *_args, **_kwargs: None),
+    )
+    selected = enumerate_candidates(root, context, {}, kinds=formats)
+    assert [(path.name, fmt.id) for path, fmt in selected] == [
+        ("mixed.dat", "opus-packets")
+    ]
+    with make_queue() as queue:
+        scan_job = submit_scan(
+            queue,
+            namespace=namespace,
+            root=root,
+            check_original=originals,
+            formats=formats,
+        )
+        assert queue.drain(10)
+        scan = queue.snapshot(scan_job).result
+        assert isinstance(scan, ScanResult)
+        rescan_job = submit_scan(
+            queue,
+            namespace=namespace,
+            root=root,
+            check_original=originals,
+            formats=formats,
+            previous=scan,
+        )
+        assert queue.drain(10)
+        repeated = queue.snapshot(rescan_job).result
+        speech_job = submit_speech_analysis(
+            queue,
+            namespace=namespace,
+            scan=scan,
+            root=root,
+            check_original=originals,
+            plan=SpeechPlan(engine="parakeet", models=(), signature=pipeline.signature),
+            performance=PerformanceSettings(RecommendedSettings(1, 2, 1)),
+            pipeline_factory=lambda _plan: pipeline,
+            formats=formats,
+        )
+        assert queue.drain(10)
+        speech = queue.snapshot(speech_job).result
+    assert isinstance(repeated, ScanResult)
+    assert isinstance(speech, SpeechScanResult)
+    assert len(scan.segments) == 3
+    assert {item.id for item in scan.segments} == {
+        item.id for item in repeated.segments
+    }
+    assert OPUS_PACKETS_FORMAT.sounds is not None
+    opus_listing = OPUS_PACKETS_FORMAT.sounds(io.BytesIO(opus), len(opus))
+    assert opus_listing is not None
+    expected_opus_ids = {
+        f"opus-packets:mixed.dat::{sound.offset}" for sound in opus_listing.sounds
+    }
+    assert expected_opus_ids <= {segment.id for segment in scan.segments}
+    assert "xbox-adpcm" in {item.native_encoding for item in scan.audio.values()}
+    assert set(speech.assessments) == {item.id for item in scan.segments}
     assert all(
         item.kind == SpeechAssessmentKind.SPEECH_RECOGNIZED
         for item in speech.assessments.values()

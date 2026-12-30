@@ -594,15 +594,18 @@ Linux/macOS beyond CI.
 
 ## Headerless Opus packet reading (#271)
 
-Issue #271, updated by #385, provides bounded reading of headerless Opus clips
-in loose files. Recognition uses eight loose packets at offset zero or a
+Issue #271, updated by #385, provides
+bounded reading of headerless Opus clips and detected mono/stereo IMA ADPCM in
+loose files recognized by the Opus reader. Recognition uses eight loose packets at offset zero or a
 32-packet strict run at any head offset; confirmation requires a complete strict
 clip at zero or two aligned complete clips in the first MiB. Otherwise-unclaimed
 loose files at least 256 MiB also receive that confirmation when the head check
-fails. Only strict, complete aligned clips are listed. Recognized files report
+fails. Only strict, complete aligned clips are listed. Recognized files also
+search uncovered gaps for ADPCM; both types count toward coverage. Later not-read
+searches skip both. Recognized files report
 complete aligned variant clips and unread strict runs of at least 32 packets;
 identical-packet runs are ignored. A recognized file with less than half of its
-bytes covered by clips and padding is also reported as a scan failure. Shorter
+bytes covered by Opus clips, ADPCM sounds and padding is also reported as a scan failure. Shorter
 pieces and damaged/unaligned variants remain unreported. A scan saved before
 this change reuses an unchanged file without listing it again. See the
 [reading guide](../opus-packet-reading.md),
@@ -611,24 +614,39 @@ this change reuses an unchanged file without listing it again. See the
 tests](../../tests/unit/plugins/video_games/formats/audio/test_opus_packets.py),
 and [scan integration tests](../../tests/integration/plugins/video_games/scanning/test_opus_packets.py).
 
-Segment IDs use the file path and byte offset. The data has no IDs, and offsets
-do not depend on discovery order. A rebuilt file that moves clips changes
-their IDs. Decoding uses PyAV at 48 kHz to float32. The TOC stereo bit selects
+Segment IDs for both formats are `opus-packets:<path>::<offset>`; Opus IDs are
+unchanged. The data has no IDs, and offsets do not depend on discovery order. A
+rebuilt file that moves clips changes their IDs. Decoding uses PyAV at 48 kHz
+to float32. The TOC stereo bit selects
 one or two output channels, but it is not a declared channel layout. Multistream
 surround packets cannot be identified reliably from the packet data. The
 original source rate, pre-skip, and end padding are not stored. The scan job,
 speech-analysis job, and `muteinous diagnose` use the reader; no app screen does.
 
-Implementation choices made by the agent session, not maintainer decisions,
-include the recognition rules and limits, byte-offset identity, channel rule,
-coverage calculation and message wording. The displayed percentage is rounded
-down to a whole number and remains at least 50% when reported. The 256 MiB floor and ignoring
-identical-packet runs are also implementation choices. The below-half failure
-is decided in the [#385 amendment](decisions-amendments-december.md#amendment-2026-12-29-report-a-voice-file-mostly-not-turned-into-clips-385);
-only that scan-failure requirement is a maintainer decision. The only maintainer
-approval for real-file inspection was on 2026-12-29 to inspect installed games
-on one PC read-only. No D-number changed. D13 and D28 are touched for segment
-identity; no decision rows changed.
+The maintainer decided in chat on 2026-12-29 to read detected ADPCM sounds.
+Their boundary rule, thresholds, assumed 44.1 kHz rate, byte-offset IDs and
+reuse of scan reports are implementation choices. The Opus recognition rules
+and limits, offset identity, channel rule, coverage calculation and message
+wording are also implementation choices. The displayed percentage is rounded
+down to a whole number and remains at least 50% when reported. The 256 MiB
+floor and ignoring identical-packet runs are implementation choices. The
+below-half failure is decided in the [#385 amendment](decisions-amendments-december.md#amendment-2026-12-29-report-a-voice-file-mostly-not-turned-into-clips-385).
+The only maintainer approval for real-file inspection was on 2026-12-29, for
+installed games on one PC, read-only.
+No D-number changed. D13 and D28 are touched for segment identity; no decision
+rows changed.
+
+**ADPCM evidence (2026-12-29).**
+
+On one Windows PC, Opus offsets and sizes matched the prior listing in all
+seven inspected files. ADPCM coverage rose to 96.4–96.9% in language files,
+99.2% in the 926 MB file and 29.1% in the 1.55 GB file, which remains mostly
+unread; all 4,197 sounds in the 926 MB file decoded without error. The bounded
+speech check had zero failures. Detailed coverage, index comparison, timing,
+false-detection and speech counts, plus remaining limits, are in the
+[Opus/ADPCM reading evidence](../opus-packet-reading.md#adpcm-integration-evidence).
+
+**Earlier Opus-only measurements (superseded for coverage).**
 
 Aggregate read-only evidence was measured by the coordinating agent on one
 Windows PC on 2026-12-29. A prototype checked every byte offset in the other

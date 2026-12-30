@@ -2,6 +2,7 @@
 
 import struct
 from collections.abc import Callable, Iterator
+from contextlib import closing, contextmanager
 from io import BytesIO
 from typing import BinaryIO
 
@@ -10,6 +11,7 @@ import numpy as np
 from muteinous.core.audio.pcm import BLOCK_FRAMES, PCMFormat, checked_blocks
 from muteinous.plugins.video_games.formats.audio.base import (
     AudioFormat,
+    AudioReader,
     Sound,
     SoundListing,
     SoundProblem,
@@ -18,6 +20,14 @@ from muteinous.plugins.video_games.formats.audio.decode import (
     create_decoder,
     decode_packet,
     interleaved,
+)
+from muteinous.plugins.video_games.formats.audio.xbox_adpcm import (
+    XBOX_ADPCM_RATE,
+    XboxAdpcmReader,
+    XboxAdpcmSound,
+)
+from muteinous.plugins.video_games.formats.audio.xbox_adpcm import (
+    find_sounds as find_xbox_adpcm,
 )
 from muteinous.plugins.video_games.formats.errors import (
     MalformedFormat,
@@ -294,8 +304,31 @@ def _listing(
                 (pos, min(size, (end + ALIGNMENT - 1) // ALIGNMENT * ALIGNMENT))
             )
             if len(sounds) > MAX_CLIPS:
-                raise UnsupportedFormat("Too many Opus packet clips")
-    regions = _gaps(0, size, covered)
+                raise UnsupportedFormat("Too many audio clips")
+    adpcm_sounds: list[XboxAdpcmSound] = []
+    for left, right in _gaps(0, size, covered):
+        adpcm_sounds.extend(
+            find_xbox_adpcm(
+                stream, left, right, alignment=ALIGNMENT, cancelled=cancelled
+            )
+        )
+    sounds.extend(adpcm_sounds)
+    for sound in adpcm_sounds:
+        covered.append(
+            (
+                sound.offset,
+                min(
+                    size,
+                    (sound.offset + sound.size + ALIGNMENT - 1)
+                    // ALIGNMENT
+                    * ALIGNMENT,
+                ),
+            )
+        )
+    sounds.sort(key=lambda item: item.offset)
+    if len(sounds) > MAX_CLIPS:
+        raise UnsupportedFormat("Too many audio clips")
+    regions = _gaps(0, size, sorted(covered))
 
     variants_by_region: list[list[tuple[int, int]]] = []
     variant_count = 0
@@ -506,6 +539,25 @@ def _open(
     return OpusPacketsReader(stream, size, observe=observe, cancelled=cancelled)
 
 
+@contextmanager
+def _open_sound(
+    source: BinaryIO,
+    sound: Sound,
+    *,
+    cancelled: Callable[[], bool] | None = None,
+) -> Iterator[AudioReader]:
+    if isinstance(sound, XboxAdpcmSound):
+        reader = XboxAdpcmReader(
+            source, sound.size, sound.channels, XBOX_ADPCM_RATE, cancelled=cancelled
+        )
+        with closing(reader):
+            yield reader
+        return
+    opus_reader = OpusPacketsReader(source, sound.size, cancelled=cancelled)
+    with closing(opus_reader):
+        yield opus_reader
+
+
 OPUS_PACKETS_FORMAT = AudioFormat(
     "opus-packets",
     frozenset(),
@@ -513,6 +565,7 @@ OPUS_PACKETS_FORMAT = AudioFormat(
     _matches_head,
     _open,
     sounds=_listing,
+    open_sound=_open_sound,
     confirms_head=_confirms_head,
     unclaimed_confirm_size=UNCLAIMED_CONFIRM_SIZE,
 )
