@@ -562,6 +562,31 @@ real damaged archives; peak memory; temporary-space behavior on a full disk;
 `muteinous diagnose` on real archives; and Linux/macOS behavior beyond CI.
 The #266 survey's remark that CRAF was not checked refers to that survey.
 
+## SEAD banks in cooked pak assets (#408)
+
+The pak adapter probes `.uexp` entries only when a same-pak, same-stem
+`.uasset` exists and SEAD is enabled. It recognizes `sabf`/`mabf` from structure:
+the little-endian declaration at bank offset `0x0C` must equal the `.uexp`
+length minus the bank offset and the four-byte cooked package tag. Identity is
+`pak:<archive>::<path>.uexp::0/<n>`. A zero material count produces no sounds
+and no listing problem. Synthetic scan/rescan tests cover a nonzero bank offset,
+decoded metadata, structural non-matches, and empty banks. No architecture
+decision or status changed.
+
+The implementing session reports a read-only check of one installed game on
+one Windows PC on 2026-12-29, using throwaway scripts that are not in the
+repository. In one sound pak of 36,107 `.uexp` files, it found 1,503 banks
+(1,129 `sabf`, 374 `mabf`), all little-endian, starting at most 4,087 bytes in
+and ending exactly four bytes before the entry end. The banks contained 68,084
+materials: 39,172 HCA with the encryption flag clear and 28,912 codec value 0,
+each with no stream and no extradata (empty). Ninety `sabf` banks had no
+materials. A sample of 600 `.uexp` files in a voice pak had 574 banks, all HCA.
+
+The 16 KiB probe window, strict end position, same-pak `.uasset` sibling
+requirement, and `.uexp` identity are implementation choices made by the agent
+session, not the maintainer. Not verified: listening, speech recognition,
+IoStore, other games, big-endian banks, or a full scan.
+
 ## FBQ archive reading (#260)
 
 Issue #260 adds bounded, read-only FBQ archive reading for versions 2 and 3.

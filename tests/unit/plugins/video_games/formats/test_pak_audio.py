@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import io
+import struct
 import sys
 from types import ModuleType
 
@@ -14,9 +15,11 @@ from muteinous.plugins.video_games.formats.audio.pak import (
     check_pak_key,
     pak_format,
 )
+from muteinous.plugins.video_games.formats.audio.sead import sead_format
 from muteinous.plugins.video_games.formats.containers import pak as pak_module
 from muteinous.plugins.video_games.formats.containers.compression import decode_block
 from muteinous.plugins.video_games.formats.errors import UnsupportedFormat
+from tests.support.audio_banks import sead_bank
 from tests.support.pak import (
     PakFixtureEntry,
     build_pak,
@@ -311,3 +314,19 @@ def test_pak_declared_sound_size_limit_is_reported(
 
     assert not listing.sounds
     assert listing.problems
+
+
+def test_embedded_sead_bank_contributes_temporary_space_estimate() -> None:
+    bank = bytearray(sead_bank())
+    bank.extend(bytes(8 * 1024 * 1024 - len(bank)))
+    struct.pack_into("<I", bank, 0x0C, len(bank))
+    uexp = b"properties" + bank + bytes.fromhex("c1832a9e")
+    packed = build_pak(
+        (
+            PakFixtureEntry("Cooked/voice.uasset", bytes.fromhex("c1832a9e")),
+            PakFixtureEntry("Cooked/voice.uexp", uexp),
+        )
+    )
+    fmt = pak_format((sead_format(),))
+    assert fmt.minimum_temporary is not None
+    assert fmt.minimum_temporary(io.BytesIO(packed), len(packed)) == len(uexp)

@@ -143,6 +143,18 @@ against vgmstream r2168's ISC-licensed `ue4opus.c` and
 `ffmpeg_decoder_custom_opus.c`; no code was copied. The package layout was
 checked against installed games; no Unreal Engine source was copied.
 
+## SEAD banks in cooked assets (#408)
+
+The pak reader also recognizes a SEAD bank (`sabf` or `mabf`) inside a `.uexp`
+entry when a same-stem `.uasset` is present in that pak. Recognition requires a
+little-endian bank beginning within the first 16 KiB of `.uexp` and declaring
+that it ends exactly four bytes before the entry ends. The cooked package tag
+occupies those final four bytes. The identity is
+`pak:<archive>::<path>.uexp::0/<n>`. A bank that does not meet these structural
+conditions is silently not listed; assets that only reference audio stored
+elsewhere list nothing. IoStore is not covered. The whole `.uexp` is copied
+once to list and copied again when its sound is read.
+
 No user interface uses this scan yet; `muteinous diagnose` is a diagnostic
 command that prints skipped notes. Tests use synthetic archives and do not
 establish behavior on every real archive.

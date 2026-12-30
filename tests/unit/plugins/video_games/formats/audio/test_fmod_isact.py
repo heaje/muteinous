@@ -161,6 +161,25 @@ def test_sead_codec_zero_skips_empty_and_refuses_data() -> None:
             staged.close()
 
 
+@pytest.mark.parametrize("kind", [b"sabf", b"mabf"])
+def test_sead_bank_without_materials_lists_empty(kind: bytes) -> None:
+    listing = _list(sead_format(stand_in_provider()), sead_bank(kind, codecs=[]))
+    assert listing.sounds == ()
+    assert listing.problems == ()
+
+
+def test_find_embedded_sead_bank_requires_cooked_extent() -> None:
+    from muteinous.plugins.video_games.formats.audio.sead import find_embedded_bank
+
+    bank = sead_bank()
+    cooked = b"properties" + bank + bytes.fromhex("c1832a9e")
+    assert find_embedded_bank(cooked, len(cooked)) == (len(b"properties"), len(bank))
+    wrong_size = bytearray(cooked)
+    struct.pack_into("<I", wrong_size, len(b"properties") + 0x0C, len(bank) - 1)
+    assert find_embedded_bank(bytes(wrong_size), len(cooked)) is None
+    assert find_embedded_bank(bank, len(bank)) is None
+
+
 def test_sead_refuses_vgmstream_big_endian_probe_at_listing_and_staging() -> None:
     # 0x06 selects big-endian (LE > BE); the file-size bytes are palindromic,
     # so the old size-only probe would incorrectly accept the listing.

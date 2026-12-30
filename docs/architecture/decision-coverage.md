@@ -250,6 +250,8 @@ Navigate to the detailed coverage row; canonical decision text and amendments re
 
 ## [CRAF SEAD reading (#270)](decision-coverage-evidence.md#craf-sead-reading-270)
 
+## [SEAD banks in cooked pak assets (#408)](decision-coverage-evidence.md#sead-banks-in-cooked-pak-assets-408)
+
 ## [FBQ archive reading (#260)](decision-coverage-evidence.md#fbq-archive-reading-260)
 
 ## [Headerless Opus packet reading (#271)](decision-coverage-evidence.md#headerless-opus-packet-reading-271)
