@@ -54,7 +54,6 @@ class Problem:
             ProblemKind.SAVED_RESULTS_OUTDATED,
             ProblemKind.FILTERING_UNREADABLE,
             ProblemKind.EDIT_BASIS_UNREADABLE,
-            ProblemKind.REVIEW_OUTDATED,
         }
 
 
