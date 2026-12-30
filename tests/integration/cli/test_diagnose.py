@@ -14,6 +14,7 @@ from typing import BinaryIO, cast
 
 import pytest
 
+from muteinous.cli import diagnose as diagnose_cli
 from muteinous.cli.diagnose import main
 from muteinous.core.archive_key import ArchiveKey
 from muteinous.core.audio.limits import DEFAULT_LIMITS, AudioLimits
@@ -574,6 +575,24 @@ def test_previews_are_opt_in_and_do_not_change_installation(
         if path.is_file() and tmp_path / "app" not in path.parents
     }
     assert after == before
+
+
+def test_keyboard_interrupt_while_writing_previews_returns_130(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    installed_fake_judge: JudgeAdapter,
+) -> None:
+    folder = tmp_path / "game"
+    _speech_setup(tmp_path, monkeypatch, "bitch")
+
+    def interrupt(*_args: object, **_kwargs: object) -> bool:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(diagnose_cli, "write_previews", interrupt)
+    assert (
+        main(_args(folder, tmp_path) + ["--previews", str(tmp_path / "previews")])
+        == 130
+    )
 
 
 def test_judged_censor_preview_is_opt_in_and_keeps_installation_unchanged(

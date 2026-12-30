@@ -304,7 +304,12 @@ class WorkflowService:
             if saved is not None
             else ProvisionalNamespace("video-games", "diagnostic")
         )
-        catalog = load_word_catalog()
+        try:
+            catalog = load_word_catalog()
+        except (OSError, ValueError) as error:
+            raise SettingsRefused(
+                (f"{self.app_root / 'censorship-settings.json'}: {error}",)
+            ) from error
         content_id = namespace.content_id
         try:
             effective = resolve(
@@ -381,7 +386,12 @@ class GameSession:
             raise SettingsRefused(
                 (f"{self.service.app_root / 'censorship-settings.json'}: {error}",)
             ) from error
-        catalog = load_word_catalog()
+        try:
+            catalog = load_word_catalog()
+        except (OSError, ValueError) as error:
+            raise SettingsRefused(
+                (f"{self.service.app_root / 'censorship-settings.json'}: {error}",)
+            ) from error
         try:
             effective = resolve(
                 catalog.as_catalog(),

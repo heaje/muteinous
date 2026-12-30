@@ -432,91 +432,94 @@ def main(argv: Sequence[str] | None = None) -> int:
         except KeyboardInterrupt:
             return 130
 
-        counts: Counter[str] = Counter()
-        if review.speech is not None:
-            counts = _print_assessment(
-                review.scan,
-                review.speech,
-                review.matcher,
-                review.language,
-                review.classified,
-                review.application,
-            )
-        elif review.scan.segments:
-            print("No words were judged because speech analysis did not run.")
-        if review.speech is not None and review.judge_available:
-            print(
-                "Judge summary: "
-                f"censor={counts['censor']}; keep={counts['keep']}; "
-                f"low confidence={counts['low confidence']}; "
-                f"censored without the judge={counts['censored without the judge']}; "
-                f"unresolved={counts['unresolved']}; "
-                f"excluded by language={counts['excluded by language']}"
-            )
-        if not review.matcher.config.audio_enabled:
-            print(
-                "Audio censorship is disabled; matches and judge answers are still shown and would lead to no audio edits."
-            )
-        report_filtering(review)
-        if not review.choices_readable:
-            print(
-                "Required edits: not compared because contextual choices were unavailable."
-            )
-        elif review.edit_report is not None:
-            print(f"Required edits: {review.edit_report.message}")
-            if review.edit_report.error is not None:
-                print(f"Could not save edit basis: {review.edit_report.error}")
-        preview_failed = False
-        if destination is not None:
-            if review.preview is None:
-                if not review.scan.segments:
-                    print("No previews were written because no sounds were found.")
+        try:
+            counts: Counter[str] = Counter()
+            if review.speech is not None:
+                counts = _print_assessment(
+                    review.scan,
+                    review.speech,
+                    review.matcher,
+                    review.language,
+                    review.classified,
+                    review.application,
+                )
+            elif review.scan.segments:
+                print("No words were judged because speech analysis did not run.")
+            if review.speech is not None and review.judge_available:
+                print(
+                    "Judge summary: "
+                    f"censor={counts['censor']}; keep={counts['keep']}; "
+                    f"low confidence={counts['low confidence']}; "
+                    f"censored without the judge={counts['censored without the judge']}; "
+                    f"unresolved={counts['unresolved']}; "
+                    f"excluded by language={counts['excluded by language']}"
+                )
+            if not review.matcher.config.audio_enabled:
+                print(
+                    "Audio censorship is disabled; matches and judge answers are still shown and would lead to no audio edits."
+                )
+            report_filtering(review)
+            if not review.choices_readable:
+                print(
+                    "Required edits: not compared because contextual choices were unavailable."
+                )
+            elif review.edit_report is not None:
+                print(f"Required edits: {review.edit_report.message}")
+                if review.edit_report.error is not None:
+                    print(f"Could not save edit basis: {review.edit_report.error}")
+            preview_failed = False
+            if destination is not None:
+                if review.preview is None:
+                    if not review.scan.segments:
+                        print("No previews were written because no sounds were found.")
+                    else:
+                        print(
+                            "No previews were written because edits are planned only when speech analysis ran and the context judge answered."
+                        )
                 else:
-                    print(
-                        "No previews were written because edits are planned only when speech analysis ran and the context judge answered."
-                    )
+                    with tempfile.TemporaryDirectory(
+                        prefix="muteinous-preview-"
+                    ) as scratch:
+                        preview_failed = not write_previews(
+                            review.preview,
+                            session.originals(review, Path(scratch)),
+                            destination,
+                        )
+            ordered_labels = (
+                "scan results",
+                "speech results",
+                "judge decisions",
+                "required-edit record",
+                "contextual choices",
+            )
+            saved_items = [label for label in ordered_labels if label in review.saved]
+            saved_message = (
+                "Saved this run: " + ", ".join(saved_items) + "."
+                if saved_items
+                else "Nothing was saved this run."
+            )
+            if not review.judge_available:
+                print(
+                    "Filtering was not completed: the context judge is not available and filtering requires it (D176). "
+                    f"{saved_message} The scan and speech output above are not affected."
+                )
+            elif review.filtering_failure is not None:
+                print(
+                    "Filtering was not completed because the filtering job failed; "
+                    f"{saved_message}"
+                )
             else:
-                with tempfile.TemporaryDirectory(
-                    prefix="muteinous-preview-"
-                ) as scratch:
-                    preview_failed = not write_previews(
-                        review.preview,
-                        session.originals(review, Path(scratch)),
-                        destination,
-                    )
-        ordered_labels = (
-            "scan results",
-            "speech results",
-            "judge decisions",
-            "required-edit record",
-            "contextual choices",
-        )
-        saved_items = [label for label in ordered_labels if label in review.saved]
-        saved_message = (
-            "Saved this run: " + ", ".join(saved_items) + "."
-            if saved_items
-            else "Nothing was saved this run."
-        )
-        if not review.judge_available:
-            print(
-                "Filtering was not completed: the context judge is not available and filtering requires it (D176). "
-                f"{saved_message} The scan and speech output above are not affected."
+                print(
+                    "Filtering was not completed: game files are unchanged; "
+                    f"{saved_message}"
+                )
+            return int(
+                any(problem.failed for problem in review.problems)
+                or not review.judge_available
+                or preview_failed
             )
-        elif review.filtering_failure is not None:
-            print(
-                "Filtering was not completed because the filtering job failed; "
-                f"{saved_message}"
-            )
-        else:
-            print(
-                "Filtering was not completed: game files are unchanged; "
-                f"{saved_message}"
-            )
-        return int(
-            any(problem.failed for problem in review.problems)
-            or not review.judge_available
-            or preview_failed
-        )
+        except KeyboardInterrupt:
+            return 130
 
 
 if __name__ == "__main__":
