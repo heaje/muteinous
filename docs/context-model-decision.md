@@ -92,9 +92,13 @@ the fixed prompt prefix**. It was also the
   `a3c19ef4c526f9d5f9275a6598ecac810189863c8503964ffaf2692c3be207c1`.
   No binary hashes were recorded for the Phi-4-mini runs themselves.
 - The research environment also used Python 3.14.10, NumPy 2.5.5 and
-  `tokenizers` 0.23.3. #242 added `tokenizers` 0.23.3 as a dependency; it brings
-  in packages with MPL-2.0 code that the maintainer approved on 2026-12-29, for those packages only
+  `tokenizers` 0.23.3. #242 added `tokenizers` 0.23.3, which brought in
+  packages with MPL-2.0 code that the maintainer approved on 2026-12-29 for
+  those packages only
   ([licensing inventory](licensing-inventory.md#context-judge-runtime-dependencies-242)).
+  It was upgraded to 1.0.1 on 2026-12-29; the 1.0.1 wheel lists a further
+  MPL-2.0 crate, `colored`, not covered by that approval and awaiting the
+  maintainer's decision.
 - **ONNX Runtime GenAI 0.20.0 is not adopted.** The research used it for some of
   the figures below.
 
@@ -181,6 +185,21 @@ Timing and memory were taken while other processes were using the machine, so th
 | Peak working set of the whole run | 3.87 GiB | 4.18 GiB |
 
 Limits: one PC and Windows only; the real model was not run on Linux or macOS (CI uses controlled inference); loading from a cold disk and on a machine with less memory was not measured; this run did not measure memory together with speech recognition and alignment (#110); the corpus is synthetic and author-drafted, so matching the research figures shows the adapter reproduces the research configuration, not that its decisions are good enough; speaker and neighbouring dialogue were not exercised. Dated note (2026-12-29, #110): the later Windows sizing simulation and the maintainer's lifecycle decision are recorded in the [memory evidence](context-judge-memory.md); a physical 8 GB PC remains unmeasured.
+
+## Tokenizer upgrade to 1.0.1
+
+On 2026-12-29, tokenizers 0.23.3 and 1.0.1 (using `compile()`) were compared on
+Windows x64 CPython 3.14.11 against the pinned Phi-4-mini `tokenizer.json`
+(SHA-256 `382cc235b56c725945e149cc25f191da667c836655efd0857b004320e90e91ea`,
+verified), with `add_special_tokens=False`. Across 2,265,657 synthetic inputs
+(Yes/No answers, few-shot prefix, 704 judge suffixes plus their 704 full
+prompts from the 590+4 research corpus items, edge cases and one long input;
+contractions/apostrophes,
+non-English and unusual characters, added-token strings, long text, random
+strings, and every Unicode scalar value), there were 0 differences in token
+IDs (18,626,491 tokens), 0 differences decoding them, and 0 differences
+decoding each single token ID. `Yes`=13022, `No`=3160 and the prefix was 322
+tokens in both. The model was not loaded or run; this comparison was Windows-only.
 
 ## Changing or adding a model
 
