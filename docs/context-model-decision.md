@@ -97,8 +97,9 @@ the fixed prompt prefix**. It was also the
   those packages only
   ([licensing inventory](licensing-inventory.md#context-judge-runtime-dependencies-242)).
   It was upgraded to 1.0.1 on 2026-12-29; the 1.0.1 wheel lists a further
-  MPL-2.0 crate, `colored`, not covered by that approval and awaiting the
-  maintainer's decision.
+  MPL-2.0 crate, `colored`, approved separately by the maintainer on
+  2026-12-29 for that component in the 1.0.1 wheel only; this is not release
+  clearance.
 - **ONNX Runtime GenAI 0.20.0 is not adopted.** The research used it for some of
   the figures below.
 
