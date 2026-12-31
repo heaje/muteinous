@@ -1,4 +1,4 @@
-# Reading Wwise media — Issue #232
+# Reading and writing Wwise media — Issues #232, #469
 
 This guide covers loose Wwise `.wem` media and media indexed by Wwise sound
 banks (`.bnk`) and packages (`.pck`). The [installation scanning guide](scanning.md)
@@ -141,8 +141,7 @@ Temporary-space checks and their advisory limits are described in
 on success, error, and cancellation.
 
 Synthetic tests use a stand-in decoder; they do not show that real Wwise audio
-decodes correctly. CI never downloads vgmstream. This reader does not write or
-install Wwise audio.
+decodes correctly. CI never downloads vgmstream.
 
 ## Chained streams
 
@@ -156,6 +155,51 @@ fill the file exactly; otherwise the whole chain is refused. Big-endian RIFX
 streams are unsupported. Chains in a context that expects one sound, such as
 an archive entry, are refused rather than read as only their first stream.
 Each stream is subject to the WEM `max_sound_bytes` limit.
+
+## Writing censored audio back
+
+The developer install CLI can prepare and apply silence censorship to Wwise
+sounds that are already uncompressed 16-bit PCM: loose `.wem` files,
+back-to-back Wwise stream files, sound-bank media, and streamed, external, or
+bank media in `.pck` packages. Accepted WAVE format tags are `1` and `0xFFFE`,
+with `fmt ` chunk sizes `0x10`, `0x12`, `0x18`, or `0x28`. Wwise Vorbis, ADPCM,
+Opus, and every other encoding remain refused; no codec is changed. D05 and the
+[2026-11-25 native reconstruction fidelity amendment](architecture/decisions-amendments-m1-m2.md)
+allow a different codec only when native and engine compatibility are
+established. That is not established here; the earlier narrow in-game test in
+[the decoder comparison](audio-decoder-comparison.md) is not enough. Wwise
+sounds in ZIP, VPK, or other archives, and big-endian media, are also refused.
+
+The change is in place: file size stays the same and only censored sample bytes
+change. Bank indexes, object data, package tables, loop information, and other
+metadata are untouched; rate, channel count, and sample count are unchanged.
+Staged output is checked against the original before installation. The shared
+installer replaces the file and saves the original; no Wwise mod-file route is
+established from any engine file.
+
+Before preparation, the game folder is searched using file headers and sample
+data from same-sized candidates; no whole large file is held in memory.
+Identical full recordings must all be among the lines being censored, or the
+line is blocked as `other-copy`; identical recordings receive the combined
+cuts. A short `prefetch` copy in a bank or package that is a byte-for-byte start
+of a recording is censored too. A prefetch matching no full recording, or
+matching both a censored sound and a different sound where the result would
+differ, blocks. Anything that could hide a copy blocks Wwise lines as
+`unchecked-copies`: unreadable files or folders, symbolic links or junctions,
+unparseable banks or packages (including big-endian banks and unknown package
+versions), `.wem`/`.bnk`/`.pck` files with unrecognised contents, and recognised
+archives or bundles (ZIP, VPK, BIF, P3A, FBQ, CRAF, Unreal pak/IoStore/packages,
+and Unity), which are not searched. Games with such archives beside loose Wwise
+files are therefore often refused for now. Copies inside unrecognised file
+kinds, and re-encoded or resampled versions of the same words, are not found.
+Blocked lines can be left out with `--leave-out` or `--leave-out-blocked`.
+
+Evidence is synthetic tests only with a stand-in decoder: no real Wwise file,
+listening test, or game was used, and no game has been confirmed to accept the
+result. This is CLI-only; there is no desktop UI. Remaining work in #469
+includes Vorbis and other codecs (requiring a maintainer decision or encoder),
+copies inside archives, Wwise sounds stored in archives, big-endian media, and
+real-game confirmation.
 
 The maintainer decided on 2026-12-29, in chat relayed by the supervising
 session, to keep numbered identities for chained-stream (`.afc`) clips.

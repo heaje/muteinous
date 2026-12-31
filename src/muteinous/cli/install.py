@@ -57,7 +57,11 @@ def _line_reason(reason: LineBlock) -> str:
         case LineBlock.NOT_ANALYZED:
             return "speech analysis is incomplete"
         case LineBlock.UNSUPPORTED_FORMAT:
-            return "the audio is not a supported loose PCM/ADPCM WAV, Ogg Opus or MP3 file, or supported audio directly inside a ZIP, P3A or VPK archive"
+            return "the audio is not a supported loose PCM/ADPCM WAV, Ogg Opus or MP3 file, supported audio directly inside a ZIP, P3A or VPK archive, or a Wwise sound already stored as uncompressed 16-bit PCM"
+        case LineBlock.OTHER_COPY:
+            return "another copy of this sound in the game folder would keep the old words, or a short copy of it in a sound bank cannot be matched to one sound"
+        case LineBlock.UNCHECKED_COPIES:
+            return "some files in the game folder could not be checked for other copies of this sound"
         case LineBlock.NO_MOD_ROUTE:
             return "the audio is inside a P3A archive and the game folder does not show a usable mod route for it"
         case LineBlock.MOD_CONFLICT:
@@ -120,6 +124,8 @@ def _refusal(refusal: PrepareRefusal) -> None:
                 print(
                     f"  {line.segment_id}: {', '.join(_line_reason(reason) for reason in line.reasons)}"
                 )
+            if refusal.paths:
+                print("Could not check: " + ", ".join(refusal.paths[:10]))
             print(
                 "Resolve them, use --leave-out ID or FILE, or use --leave-out-blocked."
             )
@@ -168,6 +174,13 @@ def _scope(review: Review, scope: PrepareScope, complete: PrepareScope) -> None:
         print(
             "Censored sounds stored in a VPK archive go into an added mod folder when the game's own search-path file shows one; otherwise the archive is rewritten with only those entries changed and its original is saved. No game has been confirmed to accept either result."
         )
+    if any(
+        sid.startswith(("wem:", "bnk:", "pck:", "wwise-chain:"))
+        for sid in scope.changing
+    ):
+        print(
+            "Censored Wwise sounds already stored as uncompressed PCM are changed in place, and every copy found in the game folder is changed with them; each changed file's original is saved. Copies inside files of a kind Muteinous does not recognise are not found. No game has been confirmed to accept the result."
+        )
     for sid in scope.changing:
         audio = review.preview.line(sid).audio
         assert audio is not None and audio.instruction is not None
@@ -197,6 +210,10 @@ def _scope(review: Review, scope: PrepareScope, complete: PrepareScope) -> None:
                 )
             case WarningKind.UNREADABLE_FILES:
                 print(f"Warning: unreadable files: {', '.join(warning.ids)}")
+            case WarningKind.UNCHECKED_FOR_COPIES:
+                print(
+                    f"Warning: could not check for other copies of Wwise sounds in: {', '.join(warning.ids)}"
+                )
             case _:
                 assert_never(warning.kind)
     if recorded.partial:

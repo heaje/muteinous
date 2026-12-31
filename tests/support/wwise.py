@@ -21,6 +21,8 @@ def build_wem(
     fmt = struct.pack(
         "<HHIIHH", tag, channels, rate, rate * channels * 2, channels * 2, 16
     )
+    if tag == 0xFFFE:
+        fmt += struct.pack("<HHI", 8, 16, 0)
     chunks = b"fmt " + struct.pack("<I", len(fmt)) + fmt
     if loop is not None:
         smpl = struct.pack("<7I", 0, 0, 0, 0, 0, 0, 1) + struct.pack(
