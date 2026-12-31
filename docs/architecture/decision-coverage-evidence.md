@@ -586,7 +586,8 @@ are implementation choices under D133/D135 and #449, not new decisions. No game
 has been confirmed to accept a rewritten archive or a Muteinous mod file. Real
 archive alignment/packing, very-large-archive speed and memory are unverified.
 Copies under another name, in other container kinds, or outside the game folder
-are not checked; the mod-route conflict check still omits subfolder archives.
+are not checked. Issue #503 aligns both routes' copy checks; evidence is
+synthetic only.
 Installation is Windows-only. The format author's [P3A format
 project](https://github.com/ph3at/p3a-format) describes shipped tooling and
 overlay replacement support, but does not document this folder, filename, or

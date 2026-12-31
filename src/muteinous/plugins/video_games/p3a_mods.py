@@ -113,7 +113,6 @@ def check_mod_route(
         item for item in game_items if item.name.casefold() == MOD_FOLDER.casefold()
     ]
     folder_name: str | None = None
-    mod_items: list[Path] = []
     folder_usable = False
     if not folders:
         folder_usable = True
@@ -126,33 +125,19 @@ def check_mod_route(
                 getattr(info, "st_file_attributes", 0)
                 & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
             ):
-                mod_items = list(folder.iterdir())
+                list(folder.iterdir())  # Ensure the existing folder is listable.
                 folder_usable = True
                 folder_name = folder.name
         except OSError:
             pass
     destination = f"{folder_name}/{MOD_FILE}" if tool_found and folder_usable else None
 
-    def archive_files(items: list[Path]) -> list[tuple[str, Path]]:
-        result = []
-        for item in items:
-            try:
-                if (
-                    stat.S_ISREG(item.stat().st_mode)
-                    and item.suffix.casefold() == ".p3a"
-                ):
-                    relative = item.relative_to(game).as_posix()
-                    if not managed(relative):
-                        result.append((relative, item))
-            except OSError:
-                continue
-        return result
-
-    base_archives = archive_files(game_items)
-    mod_archives = archive_files(mod_items)
-    all_archives = base_archives + mod_archives
+    files, complete = _walk_files(game)
+    folded_files = {relative.casefold() for relative in files}
     directories: dict[str, P3ADirectory | None] = {
-        relative.casefold(): _read_archive(path) for relative, path in all_archives
+        relative: _read_archive(path)
+        for relative, path in files.items()
+        if not managed(relative) and Path(relative).suffix.casefold() == ".p3a"
     }
     counts = {
         key: _entry_counts(directory)
@@ -160,101 +145,47 @@ def check_mod_route(
         if directory is not None
     }
     mod_file_exists = any(
-        Path(relative).name.casefold() == MOD_FILE for relative, _ in mod_archives
+        relative.casefold() == f"{MOD_FOLDER}/{MOD_FILE}" for relative in directories
     )
 
     problems: dict[str, ModProblem] = {}
     rewrites: set[str] = set()
-    candidates: list[tuple[str, str, str]] = []
     for line_id, (archive, entry_name) in lines.items():
-        matching = next(
-            (
-                relative
-                for relative, _ in base_archives
-                if Path(relative).name.casefold() == archive.casefold()
-            ),
-            None,
-        )
-        directory = (
-            directories.get(matching.casefold()) if matching is not None else None
-        )
-        usable = (
+        source_dir = directories.get(archive)
+        if source_dir is None:
+            problems[line_id] = ModProblem.UNUSABLE
+            continue
+        mod_route = (
             destination is not None
             and "/" not in archive
-            and "\\" not in archive
-            and matching is not None
-            and directory is not None
-            and directory.version == 1200
+            and source_dir.version == 1200
         )
-        if not usable:
-            candidates.append((line_id, archive, entry_name))
-            continue
-        assert matching is not None
-        source = matching.casefold()
-        if (
-            mod_file_exists
-            or counts[source][entry_name.replace("\\", "/").casefold()] > 1
-        ):
-            problems[line_id] = ModProblem.CONFLICT
-            continue
         name = entry_name.replace("\\", "/").casefold()
-        if any(
-            key != source
-            and (other_directory is None or name in counts.get(key, Counter()))
-            for key, other_directory in directories.items()
-        ):
+        parent = str(Path(archive).parent).replace("\\", "/").casefold()
+        if parent == ".":
+            parent = ""
+        loose = (
+            name in folded_files
+            or f"mods/{name}" in folded_files
+            or (f"{parent}/{name}" if parent else name) in folded_files
+        )
+        conflict = (
+            not complete
+            or any(
+                value is None for key, value in directories.items() if key != archive
+            )
+            or counts[archive][name] > 1
+            or any(
+                key != archive and counts.get(key, Counter())[name]
+                for key in directories
+            )
+            or loose
+            or (mod_route and mod_file_exists)
+        )
+        if conflict:
             problems[line_id] = ModProblem.CONFLICT
-
-    if candidates:
-        files, complete = _walk_files(game)
-        folded_files = {relative.casefold() for relative in files}
-        archive_data: dict[str, P3ADirectory | None] = {}
-        for relative in files:
-            if managed(relative) or Path(relative).suffix.casefold() != ".p3a":
-                continue
-            archive_data[relative] = _read_archive(files[relative])
-        archive_counts = {
-            key: _entry_counts(value)
-            for key, value in archive_data.items()
-            if value is not None
-        }
-        for line_id, archive, entry_name in candidates:
-            source = archive
-            source_dir = archive_data.get(source)
-            if (
-                Path(source).suffix.casefold() != ".p3a"
-                or source not in files
-                or source_dir is None
-            ):
-                problems[line_id] = ModProblem.UNUSABLE
-                continue
-            name = entry_name.replace("\\", "/").casefold()
-            parent = str(Path(source).parent).replace("\\", "/").casefold()
-            if parent == ".":
-                parent = ""
-            loose = (
-                name in folded_files
-                or f"mods/{name}" in folded_files
-                or (f"{parent}/{name}" if parent else name) in folded_files
-            )
-            conflict = (
-                not complete
-                or any(
-                    value is None
-                    for key, value in archive_data.items()
-                    if key != source
-                )
-                or archive_counts[source][name] > 1
-                or any(
-                    key != source and archive_counts.get(key, Counter())[name]
-                    for key in archive_data
-                )
-                or loose
-            )
-            if conflict:
-                problems[line_id] = ModProblem.CONFLICT
-            else:
-                rewrites.add(line_id)
+        elif not mod_route:
+            rewrites.add(line_id)
 
     return ModCheck(destination, problems, frozenset(rewrites))
 

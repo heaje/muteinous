@@ -103,6 +103,31 @@ def test_existing_mod_archive_conflicts_unless_managed(tmp_path: Path) -> None:
     assert managed_result.problems == {}
 
 
+@pytest.mark.parametrize("where", ["root", "mods"])
+def test_mod_route_conflicts_with_loose_file(tmp_path: Path, where: str) -> None:
+    setup_game(tmp_path)
+    archive(tmp_path / "base.p3a", [("sound", b"x", 0)])
+    loose = tmp_path / "sound" if where == "root" else tmp_path / "mods" / "sound"
+    loose.write_bytes(b"x")
+
+    result = check_mod_route(tmp_path, {"line": ("base.p3a", "sound")})
+
+    assert result.destination == "mods/muteinous.p3a"
+    assert result.problems == {"line": ModProblem.CONFLICT}
+
+
+def test_mod_route_conflicts_with_subfolder_archive(tmp_path: Path) -> None:
+    setup_game(tmp_path)
+    archive(tmp_path / "base.p3a", [("sound", b"x", 0)])
+    (tmp_path / "nested").mkdir()
+    archive(tmp_path / "nested" / "other.p3a", [("sound", b"x", 0)])
+
+    result = check_mod_route(tmp_path, {"line": ("base.p3a", "sound")})
+
+    assert result.destination == "mods/muteinous.p3a"
+    assert result.problems == {"line": ModProblem.CONFLICT}
+
+
 def test_rewrite_conflicts_with_duplicate_and_other_archive(tmp_path: Path) -> None:
     (tmp_path / "nested").mkdir()
     archive(tmp_path / "nested" / "base.p3a", [("sound", b"x", 0), ("SOUND", b"x", 0)])
