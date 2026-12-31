@@ -6,7 +6,6 @@ from muteinous.plugins.video_games.formats.containers.bif import read_bif
 from muteinous.plugins.video_games.formats.errors import (
     MalformedFormat,
     ReadCancelled,
-    UnsupportedFormat,
 )
 from tests.support.bif import build_bif
 
@@ -20,8 +19,8 @@ def test_reads_file_records_and_masks_locator() -> None:
 
 
 @pytest.mark.parametrize("signature", [b"BIF V1.0", b"BIFCV1.0"])
-def test_compressed_variants_are_unsupported(signature: bytes) -> None:
-    with pytest.raises(UnsupportedFormat):
+def test_plain_reader_rejects_compressed_variants_as_unknown(signature: bytes) -> None:
+    with pytest.raises(MalformedFormat, match="Unknown BIF signature"):
         read_bif(io.BytesIO(signature + b"\0" * 12), 20)
 
 

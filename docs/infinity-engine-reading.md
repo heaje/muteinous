@@ -2,8 +2,35 @@
 
 The scanner reads `BIFFV1  ` archives without extraction and classifies each
 file-table entry by content using the existing generic audio readers. Identity
-is `bif:<archive path>::<file index>`. Compressed `BIF V1.0` and `BIFCV1.0`
-variants are refused.
+is `bif:<archive path>::<file index>`. Compressed `BIF V1.0` (one zlib stream
+containing a BIFF V1 file) and `BIFCV1.0` (zlib blocks) are recognized by
+content, read with the standard library, and listed, scanned, and speech-analyzed
+like plain BIF sounds. The archive path is the on-disk path, so a `.cbf` retains
+that suffix.
+
+Compressed archives are decompressed in full to temporary storage (in memory up
+to 8 MiB, then on disk), verified and read; temporary data is removed when the
+scan or speech job finishes. Nothing is extracted into the installation. An
+unchanged archive is not decompressed again on rescan unless it is listed again;
+speech analysis decompresses it again. Display-name lookup decompresses only as
+far as the file table. A `.cbf` also tries the KEY's `.bif` name for display-name
+lookup.
+
+The declared decompressed size must not exceed `max_bank_bytes` (2 GiB by
+default, 4 GiB maximum); otherwise the archive is unsupported. Decompression
+does not produce more than the declared size. Existing per-sound and
+per-archive audio limits apply to entries. Truncated input, invalid zlib data,
+or a size mismatch makes the whole archive malformed, so none of its sounds
+are listed. Insufficient temporary space is reported as a failure. See
+[scanning limits](scanning.md#size-and-time-limits).
+
+Implementation choices not decided by the maintainer: using `max_bank_bytes`
+for the decompressed limit, failing the whole archive on damaged input,
+ignoring bytes after the declared compressed data; unused bytes inside a
+declared compressed length make the archive malformed; and trying `.bif` as a
+fallback name for `.cbf`.
+The reader revision rose from 2 to 3, so saved scans and speech from revision 2
+are not reused.
 
 Nearby `.key` files whose first eight bytes are `KEY V1  ` are read: first in
 the BIF's folder, then in each parent folder up to the installation root. The
@@ -15,8 +42,8 @@ incomplete (an implementation choice). Names are display metadata: identity
 does not change, and names are saved with the scan and printed by
 `muteinous diagnose`.
 
-No app screen displays names. Dialogue-text matching is not done, compressed
-BIF remains refused, and `dialog.tlk` is not read.
+No app screen displays names. Dialogue text is not linked to clips, and the
+dialogue text file is not read.
 
 Raw ACM files use PyAV first. When PyAV cannot decode a stream, the reader checks
 that the declared ACM blocks are structurally complete before trying
@@ -55,3 +82,7 @@ WAVC in the [Ogg and WAVC guide](ogg-wavc-scanning.md#limits-and-verification).
 The scan job and diagnostic command use these readers; no app screen does yet.
 Reads are bounded, read-only and cancellable. Synthetic fixtures do not establish
 behavior on every real archive or ACM stream; no game assets are used in tests.
+Compressed BIF tests are synthetic, based on the public format description; real
+compressed archives, real installations, Linux/macOS beyond CI, and audio
+listening have not been verified. See the
+[compressed BIF evidence](architecture/decision-coverage-evidence.md#infinity-engine-compressed-bif-reading-387).

@@ -418,7 +418,9 @@ were Ogg and decoded, 376 were raw ACM decoded by PyAV, 58 were raw ACM decoded
 by vgmstream (level 7, 22050 Hz), and 33 were refused because they end before
 their declared sample count. All 467 raw ACM files declare two channels.
 
-Not verified: compressed BIF variants (refused), BIF files from other games,
+Not verified: compressed BIF variants (superseded by
+the [compressed BIF evidence](#infinity-engine-compressed-bif-reading-387)),
+BIF files from other games,
 speech analysis of these real sounds, listening to the decoded audio, and
 vgmstream on Linux or macOS. No game assets are committed.
 
@@ -481,8 +483,26 @@ Windows (aggregates only): all 33,548 WAV entries of its 216 BIF archives got
 a name with no failures, 17,877 in archives at the paths its KEY lists and
 15,671 in localized copies under another folder, matched by path suffix. Not
 verified: that the names are the ones dialogue text refers to, other games or
-releases, per-disc layouts, compressed BIF variants, and real installations on
-Linux or macOS.
+releases, per-disc layouts, and real installations on Linux or macOS.
+Compressed BIF name lookup is superseded by the
+[compressed BIF evidence](#infinity-engine-compressed-bif-reading-387).
+
+## Infinity Engine compressed BIF reading (#387)
+
+This change reads compressed `BIF V1.0` and `BIFCV1.0` archives with the
+standard library, preserving ordinary BIF sound listing, scanning, speech
+analysis, and identity. Synthetic tests built from the public format
+description cover the compressed readers; no real compressed BIF file was
+tested.
+
+Implementation choices not decided by the maintainer: use `max_bank_bytes` as
+the decompressed archive limit; report damaged input as malformed for the whole
+archive; ignore bytes after the declared compressed data, but reject unused
+bytes inside a declared compressed length; and try the KEY's `.bif` name for
+a `.cbf` archive.
+
+Not verified: real compressed BIF files, real installations, Linux/macOS beyond
+CI, or listening to audio. Dialogue text is not read or linked to clips.
 
 ## P3A archive reading (#259)
 

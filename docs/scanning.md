@@ -36,7 +36,8 @@ the [legacy pak cooked-audio limits](unreal-pak-reading.md#cooked-soundwave-audi
 Infinity Engine BIF archives are read directly from their file tables. Audio
 segment IDs are `bif:<archive path>::<file index>`; nearby KEY V1 files may
 provide display-only resource names without changing identity.
-Compressed BIF variants are refused. See the
+Compressed `BIF V1.0` and `BIFCV1.0` variants are read like plain BIF archives;
+their on-disk path and identity are retained. See the
 [Infinity Engine reading guide](infinity-engine-reading.md).
 
 P3A archives are read in place, and supported entries are classified by content
@@ -114,7 +115,7 @@ and never overwritten.
 | Limit | Key in settings file | Default (= minimum) | Maximum | Applies to |
 | --- | --- | --- | --- | --- |
 | Largest single sound | `max_sound_bytes` | 512 MiB | 2 GiB | Wwise WEM media (loose and inside `.bnk`/`.pck`), each chained Wwise stream, raw ACM, UE3 package audio, plain (non-bank) audio entries inside ZIP/VPK/BIF/Unreal pak/IoStore archives, and every compressed P3A or FBQ entry, including banks. Other loose audio files have no such limit. |
-| Largest sound bank | `max_bank_bytes` | 2 GiB | 4 GiB | Each FSB bank (loose `.fsb`, inside FMOD `.bank` files, and Unity clip data), each ISACT `.isb` and SEAD `.sab`/`.mab` bank including CRAF banks, and non-Unity bank entries inside ZIP/VPK/Unreal pak/IoStore archives and stored P3A or FBQ entries. |
+| Largest sound bank | `max_bank_bytes` | 2 GiB | 4 GiB | Each FSB bank (loose `.fsb`, inside FMOD `.bank` files, and Unity clip data), each ISACT `.isb` and SEAD `.sab`/`.mab` bank including CRAF banks, non-Unity bank entries inside ZIP/VPK/Unreal pak/IoStore archives and stored P3A or FBQ entries, and the declared decompressed size of compressed Infinity Engine BIF archives. |
 | Largest Unity bundle inside an archive | `max_bundle_bytes` | 8 GiB | 32 GiB | Unity bundle entries inside ZIP/VPK/P3A/FBQ/Unreal pak/IoStore archives when stored. A VPK entry cannot exceed about 4 GiB by its format. Loose bundles have no such limit. |
 | Total audio per archive | `max_archive_audio_bytes` | 32 GiB | 256 GiB | Claimed audio entries, banks included, of one ZIP, VPK, BIF, P3A, FBQ, CRAF, Unreal pak, IoStore container, or UE3 package. |
 | Decoder time limit per vgmstream run | `decoder_timeout_seconds` | 300 s | 3600 s | Each vgmstream run. |
