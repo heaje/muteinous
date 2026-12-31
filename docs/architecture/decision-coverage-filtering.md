@@ -46,6 +46,8 @@
 
 2026-12-30 (#102): for this diagnostic only, saved judge decisions and contextual choices are now connected to the required-judge caller. This supersedes the earlier statements that overrides were not connected; the judge remains required on every run and is loaded only when a word needs judging. Synthetic tests only; real-model behavior, game data and listening remain unverified, and no desktop workflow or setup flow exists.
 
+2026-12-30 (#479): [desktop UI design amendment](decisions-amendments-december.md#amendment-2026-12-30-desktop-ui-design-479) settles presentation only; per-line Censor/Keep/reset remains limited as defined, documentation only.
+
 ## D177
 
 [Canonical definition](decisions-filtering.md#d177--separate-matching-evidence-and-concrete-censorship-targets)

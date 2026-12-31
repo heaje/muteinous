@@ -815,3 +815,11 @@ Every other D135 safeguard stays, including:
 - experimental status and managed-file hashes are recorded in the installation manifest, with normal verify, removal and restore;
 - unowned or ambiguous third-party files are never overwritten or deleted, no path is guessed, and no game-specific knowledge is added (D132-D133);
 - writing the file does not show that the game accepts it; only explicit, user-confirmed in-game evidence marks acceptance verified, and only for that local installation.
+
+## Amendment 2026-12-30: desktop UI design (#479)
+
+**Status: Decided by the maintainer on 2026-12-30 ([#479](https://github.com/heaje/muteinous/issues/479)), relayed by the supervising agent session; documentation and prototype only, not implemented.** This records a limited reuse permission and settles presentation choices without changing any D-number text.
+
+1. **Prototype and written design permission (refines D167).** The maintainer permits publishing the `phase_1` UI prototype and a written design only in Muteinous under this project's Apache-2.0 licence. The permission does not cover other Hushpatch material, application code, game adapters, per-title knowledge, or game data; D132–D133 remain unchanged. Third-party material remains subject to its own terms. The prototype was first committed with a privacy scrub only and then changed to match Muteinous. The [written design](../ui-design/README.md) and [prototype](../ui-design/prototype.html) are design references; where they differ from Muteinous decisions, the decisions govern.
+2. **Review presentation (D146, D159, D176).** Keep the short Close calls step, with playback of original and censored audio, and also offer a list of all found lines. The full list is not shown by default; users must navigate to it, as it is expected to be used rarely. This settles presentation only and adds no review abilities. Per-line Censor/Keep/reset remains limited to context-model decisions under D176; D159's deferrals stand.
+3. **Failed Apply.** No rule changes: D18 and the other current installation rules stand. A failed Apply does not automatically put back the previous state. The earlier app's put-back requirement is not adopted.
