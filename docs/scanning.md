@@ -2,6 +2,10 @@
 
 This guide describes the explicit scheduled installation scan approved in the [Issue #53 decisions](architecture/decisions-amendments-m1-m2.md#approved-issue-53-implementation-decisions-2026-11-29). Supported audio formats include standalone AST, PCM and compressed WAV, standalone MP3, WAVC-wrapped and raw Interplay ACM, Ogg Vorbis/Opus, headerless Opus packet clips and detected mono/stereo IMA ADPCM in files recognized by that reader, Wwise WEM in loose files, banks, and packages, supported audio entries inside ZIP, VPK, Infinity Engine BIF, P3A, FBQ, CRAF, Unreal `.pak` and IoStore containers, plus XACT, FSB, FMOD, ISACT and SEAD banks and streamed clips from supported UnityFS bundles. For native format structure and reader evidence, see [native AST format](ast-scanning.md), [standalone PCM WAV format](wav-scanning.md), [Ogg and WAVC](ogg-wavc-scanning.md), [headerless Opus packets](opus-packet-reading.md), [IMA ADPCM reading](xbox-adpcm-reading.md), [MP3 and compressed WAV](mp3-adpcm-reading.md), [Wwise reading](wwise-reading.md), [XACT wave bank reading](xwb-reading.md), [ZIP reading](zip-reading.md), [VPK reading](vpk-reading.md), [Infinity Engine BIF and ACM](infinity-engine-reading.md), [P3A reading](p3a-reading.md), [FBQ reading](fbq-reading.md), [CRAF reading](craf-reading.md), [Unreal pak reading](unreal-pak-reading.md), [Unreal IoStore reading](unreal-iostore-reading.md), [FMOD, FSB, ISACT and SEAD reading](fmod-isact-sead-reading.md), and [Unity audio reading](unity-reading.md).
 
+After Apply, scan reads use the shared verified-original view and ignore files
+added by Muteinous; missing or unverifiable originals refuse the job. See
+[installation and restore](installation.md#scanning-and-preview-after-apply).
+
 Before heavy work, scanning reports the largest known minimum temporary copy
 from candidate listings. This is a floor, not a total-use estimate, and never
 blocks the scan; unknown requirements proceed. A known per-item shortfall is
