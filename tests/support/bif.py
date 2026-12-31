@@ -1,6 +1,7 @@
 """Synthetic BIFF V1 archive builder."""
 
 import struct
+import zlib
 
 
 def build_bif(entries: list[tuple[int, bytes, int]]) -> bytes:
@@ -21,3 +22,29 @@ def build_bif(entries: list[tuple[int, bytes, int]]) -> bytes:
         + table
         + payload
     )
+
+
+def build_compressed_bif(entries: list[tuple[int, bytes, int]]) -> bytes:
+    plain = build_bif(entries)
+    name = b"synthetic.bif"
+    compressed = zlib.compress(plain)
+    return (
+        b"BIF V1.0"
+        + struct.pack("<I", len(name))
+        + name
+        + struct.pack("<II", len(plain), len(compressed))
+        + compressed
+    )
+
+
+def build_block_compressed_bif(
+    entries: list[tuple[int, bytes, int]], block_size: int = 13
+) -> bytes:
+    plain = build_bif(entries)
+    blocks = bytearray()
+    for offset in range(0, len(plain), block_size):
+        block = plain[offset : offset + block_size]
+        compressed = zlib.compress(block)
+        blocks.extend(struct.pack("<II", len(block), len(compressed)))
+        blocks.extend(compressed)
+    return b"BIFCV1.0" + struct.pack("<I", len(plain)) + blocks

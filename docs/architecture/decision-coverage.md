@@ -244,6 +244,8 @@ Navigate to the detailed coverage row; canonical decision text and amendments re
 
 ## [Infinity Engine KEY resource names (#387)](decision-coverage-evidence.md#infinity-engine-key-resource-names-387)
 
+## [Infinity Engine compressed BIF reading (#387)](decision-coverage-evidence.md#infinity-engine-compressed-bif-reading-387)
+
 ## [P3A archive reading (#259)](decision-coverage-evidence.md#p3a-archive-reading-259)
 
 ## [SEAD header variant survey (#266)](decision-coverage-evidence.md#sead-header-variant-survey-266)

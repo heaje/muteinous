@@ -6,6 +6,7 @@ import os
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
+from muteinous.core.audio.limits import LIMIT_RANGES
 from muteinous.core.scan import ScanFailure, ScanFailureKind
 from muteinous.infrastructure.installation.originals import OriginalView
 from muteinous.infrastructure.sources.fingerprints import (
@@ -15,6 +16,9 @@ from muteinous.infrastructure.sources.fingerprints import (
 from muteinous.infrastructure.sources.paths import ScanCancelled
 from muteinous.models.source import SourceAssetId
 from muteinous.plugins.video_games.formats.containers.bif import read_bif
+from muteinous.plugins.video_games.formats.containers.bif_compressed import (
+    bif_data_view,
+)
 from muteinous.plugins.video_games.formats.containers.key import SIGNATURE, read_key
 from muteinous.plugins.video_games.formats.errors import (
     MalformedFormat,
@@ -118,19 +122,24 @@ def read_resource_names(
                 table = parsed_key(key_path)
                 if table is None:
                     continue
-                exact = table.get(rel)
-                suffixes = [
-                    (len(name), entries)
-                    for name, entries in table.items()
-                    if "/" in name and rel.endswith("/" + name)
-                ]
-                chosen = (
-                    exact
-                    if exact is not None
-                    else (
+                alternatives = [rel]
+                if rel.endswith(".cbf"):
+                    alternatives.append(rel[:-4] + ".bif")
+                chosen = next(
+                    (table[name] for name in alternatives if name in table), None
+                )
+                if chosen is None:
+                    suffixes = [
+                        (len(name), entries)
+                        for name, entries in table.items()
+                        if "/" in name
+                        and any(
+                            candidate.endswith("/" + name) for candidate in alternatives
+                        )
+                    ]
+                    chosen = (
                         max(suffixes, key=lambda item: item[0])[1] if suffixes else None
                     )
-                )
                 if chosen is not None:
                     listed = True
                     for index, value in chosen.items():
@@ -151,10 +160,16 @@ def read_resource_names(
         try:
             path_to_read = view.path(relative)
             with open_stable_source(path_to_read) as (stream, size):
-                entries = {
-                    entry.index: entry.resource_type
-                    for entry in read_bif(stream, size, cancelled=cancelled)
-                }
+                with bif_data_view(
+                    stream,
+                    size,
+                    LIMIT_RANGES["max_bank_bytes"][1],
+                    cancelled=cancelled,
+                ) as (bif_stream, bif_size):
+                    entries = {
+                        entry.index: entry.resource_type
+                        for entry in read_bif(bif_stream, bif_size, cancelled=cancelled)
+                    }
         except ReadCancelled as error:
             raise ScanCancelled("Scan cancelled") from error
         except OSError, MalformedFormat, UnsupportedFormat:
