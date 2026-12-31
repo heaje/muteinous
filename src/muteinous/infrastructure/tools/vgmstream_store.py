@@ -17,7 +17,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import IO, BinaryIO, cast
 
-from muteinous.infrastructure.downloads import BoundedOutput, fetch_https, hash_file
+from muteinous.infrastructure.downloads import (
+    BoundedOutput,
+    InstallState,
+    fetch_https,
+    hash_file,
+)
 from muteinous.infrastructure.storage._filesystem import (
     StorageError,
     checked_stat,
@@ -25,7 +30,7 @@ from muteinous.infrastructure.storage._filesystem import (
 )
 from muteinous.infrastructure.storage.space import SpaceRequirement, preflight
 
-from . import ToolCancelled, ToolUnavailable
+from . import ToolCancelled, ToolRejected, ToolUnavailable
 
 _LOG = logging.getLogger(__name__)
 
@@ -126,7 +131,7 @@ def _default_fetch(
         cancelled,
         None if progress is None else lambda received, _headers: progress(received, 0),
         cancelled_error=lambda: ToolCancelled("vgmstream download cancelled"),
-        non_https_error=lambda: ToolUnavailable(
+        non_https_error=lambda: ToolRejected(
             "vgmstream download redirected to a non-HTTPS URL"
         ),
     )
@@ -167,6 +172,21 @@ class VgmstreamStore:
             "Windows x64",
             key,
         )
+
+    def location(self) -> Path:
+        return self._install_path()
+
+    def state(self) -> InstallState:
+        if not _platform_supported():
+            return InstallState.UNSUPPORTED
+        destination = self._install_path()
+        if not destination.exists():
+            return InstallState.ABSENT
+        try:
+            self._installed_executable(destination)
+            return InstallState.READY
+        except ToolUnavailable:
+            return InstallState.DAMAGED
 
     def download(
         self,
@@ -214,7 +234,7 @@ class VgmstreamStore:
                                 BoundedOutput(
                                     output,
                                     self.artifact.size,
-                                    lambda: ToolUnavailable(
+                                    lambda: ToolRejected(
                                         "vgmstream download exceeded its pinned size"
                                     ),
                                 ),
@@ -230,7 +250,7 @@ class VgmstreamStore:
                     self._extract(archive, extracted, cancelled)
                     executable = extracted / self.artifact.executable
                     if not executable.is_file():
-                        raise ToolUnavailable("vgmstream archive lacks its executable")
+                        raise ToolRejected("vgmstream archive lacks its executable")
                     archive.unlink()
                     if destination.exists():
                         raise ToolUnavailable(
@@ -288,16 +308,14 @@ class VgmstreamStore:
             entries = bundle.infolist()
             names = [entry.filename for entry in entries]
             if len(names) != len(expected) or set(names) != expected:
-                raise ToolUnavailable(
-                    "vgmstream archive member names do not match pins"
-                )
+                raise ToolRejected("vgmstream archive member names do not match pins")
             for entry in entries:
                 if cancelled():
                     raise ToolCancelled("vgmstream extraction cancelled")
                 name = entry.filename
                 safe_name(name)
                 if entry.is_dir() or name not in expected:
-                    raise ToolUnavailable(
+                    raise ToolRejected(
                         f"vgmstream archive member failed verification: {name}"
                     )
                 target = destination / name
@@ -309,7 +327,7 @@ class VgmstreamStore:
         info = checked_stat(path, directory=False)
         size, digest = hash_file(path)
         if size != artifact.size or info.st_size != size or digest != artifact.sha256:
-            raise ToolUnavailable("vgmstream archive failed pinned verification")
+            raise ToolRejected("vgmstream archive failed pinned verification")
 
     @staticmethod
     def _copy_bounded(
@@ -324,7 +342,7 @@ class VgmstreamStore:
                 break
             size += len(chunk)
             if size > limit:
-                raise ToolUnavailable("vgmstream data exceeded its pinned size")
+                raise ToolRejected("vgmstream data exceeded its pinned size")
             target.write(chunk)
 
     def _install_path(self) -> Path:

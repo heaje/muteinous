@@ -103,10 +103,15 @@ def preflight(
 
 def translate_write_error(exc: OSError) -> Never:
     """Preserve ordinary I/O errors; classify actual insufficient-space failures."""
-    if exc.errno in {errno.ENOSPC, getattr(errno, "EDQUOT", -1)} or getattr(
-        exc, "winerror", None
-    ) in {39, 112, 1295}:
+    if is_out_of_space(exc):
         raise InsufficientSpace(
             "Storage ran out of space; affected work stopped"
         ) from exc
     raise exc
+
+
+def is_out_of_space(exc: OSError) -> bool:
+    """Whether an OS write error denotes a full volume or exhausted quota."""
+    return exc.errno in {errno.ENOSPC, getattr(errno, "EDQUOT", -1)} or getattr(
+        exc, "winerror", None
+    ) in {39, 112, 1295}

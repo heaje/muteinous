@@ -138,7 +138,7 @@ On Windows, prepare a temporary model root and work directory, then run from the
 .venv\Scripts\python.exe scripts\qualify_speech.py --models-root <temp models root> --work <temp work dir>
 ```
 
-The script synthesizes its corpus with Windows SAPI. If pinned Parakeet or wav2vec2 assets are absent, it prints the requested artifacts and stops; add `--approve-download` only to explicitly authorize their download. The qualification script exercises the CPU pipeline and synthetic AST scan/job, reports word error and timing-reference comparisons, speed, memory, providers and thread determinism, and writes `evidence.json` in the work directory. Its reported metrics are observations, not pass/fail quality gates.
+The script synthesizes its corpus with Windows SAPI. If pinned Parakeet or wav2vec2 assets are absent, it prints the requested artifacts and stops; add `--approve-download` only to explicitly authorize their download. For ordinary installation and selection, use the [download command](download-command.md). The qualification script exercises the CPU pipeline and synthetic AST scan/job, reports word error and timing-reference comparisons, speed, memory, providers and thread determinism, and writes `evidence.json` in the work directory. Its reported metrics are observations, not pass/fail quality gates.
 
 ## Real-audio evaluation procedure
 

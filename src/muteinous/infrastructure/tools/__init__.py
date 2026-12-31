@@ -9,6 +9,10 @@ class ToolUnavailable(ToolError):
     """A tool is missing, unverifiable, unsupported or cannot start."""
 
 
+class ToolRejected(ToolUnavailable):
+    """Downloaded tool bytes failed pinned verification."""
+
+
 class ToolFailure(ToolError):
     """A tool rejected input, failed or exceeded a bound."""
 

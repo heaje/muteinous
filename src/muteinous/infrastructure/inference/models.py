@@ -15,7 +15,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO, cast
 
-from muteinous.infrastructure.downloads import BoundedOutput, fetch_https, hash_file
+from muteinous.infrastructure.downloads import (
+    BoundedOutput,
+    InstallState,
+    fetch_https,
+    hash_file,
+)
 from muteinous.infrastructure.storage._filesystem import (
     StorageError,
     checked_stat,
@@ -54,6 +59,10 @@ class ModelNotSupported(SetupBlocker):
 
 class DownloadCancelled(ModelStoreError):
     """A cooperative model download was cancelled before publication."""
+
+
+class ModelRejected(ModelStoreError):
+    """Downloaded or installed model bytes failed pinned verification."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -125,7 +134,7 @@ def _default_fetch(
             received, int(headers.get("Content-Length", "0"))
         ),
         cancelled_error=lambda: DownloadCancelled("Model download cancelled"),
-        non_https_error=lambda: ModelStoreError(
+        non_https_error=lambda: ModelRejected(
             "Model download redirected to a non-HTTPS URL"
         ),
     )
@@ -146,6 +155,31 @@ class ModelStore:
 
     def request(self, manifest: ModelManifest) -> DownloadRequest:
         return describe_download(manifest)
+
+    def location(self, manifest: ModelManifest) -> Path:
+        return self._install_path(manifest)
+
+    def selected(self, manifest: ModelManifest) -> tuple[str, str] | None:
+        try:
+            selection = self._read_active().get(manifest.role)
+        except SetupBlocker:
+            return None
+        if selection is None or selection == [manifest.model_id, manifest.revision]:
+            return None
+        return selection[0], selection[1]
+
+    def state(self, manifest: ModelManifest) -> InstallState:
+        location = self.location(manifest)
+        if not location.exists():
+            return InstallState.ABSENT
+        try:
+            if self.check_active(manifest) is None:
+                return InstallState.READY
+            self._check_directory(location)
+            self._check_inventory(manifest, location)
+            return InstallState.UNSELECTED
+        except OSError, StorageError, ModelStoreError:
+            return InstallState.DAMAGED
 
     def download(
         self,
@@ -200,7 +234,7 @@ class ModelStore:
                                 BoundedOutput(
                                     output,
                                     entry.size,
-                                    lambda: ModelStoreError(
+                                    lambda: ModelRejected(
                                         "Model download exceeded its pinned size: "
                                         f"{entry.local_filename}"
                                     ),
@@ -342,7 +376,7 @@ class ModelStore:
         checked_stat(path, directory=False)
         size, digest = hash_file(path)
         if size != entry.size or digest != entry.sha256:
-            raise ModelStoreError(
+            raise ModelRejected(
                 f"Model artifact failed verification: {entry.local_filename}"
             )
 
