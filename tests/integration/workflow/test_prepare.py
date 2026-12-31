@@ -70,7 +70,7 @@ from tests.integration.installation.helpers import make_installer, make_plan, sn
 from tests.integration.workflow import test_service as helpers
 from tests.support.scanning import write_wav
 from tests.support.speech import FakeAligner, FakeRecognizer, speech_pipeline
-from tests.support.upk import synthetic_ogg
+from tests.support.upk import build_upk, synthetic_ogg
 
 pytestmark = pytest.mark.portable
 
@@ -708,6 +708,94 @@ def test_prepared_vorbis_install_is_quiet_and_restore_returns_original(
             assert source.read_bytes() == original
         finally:
             prepared.close()
+    finally:
+        service.close()
+
+
+def _open_upk_session(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, package: bytes
+) -> tuple[WorkflowService, GameSession, Path]:
+    pipe = speech_pipeline(_LongBitchRecognizer(), _FixedRangeAligner())
+    monkeypatch.setattr(
+        workflow_service,
+        "plan_speech_analysis",
+        lambda _store: SpeechPlan("fake", (), pipe.signature),
+    )
+    monkeypatch.setattr(
+        workflow_service, "build_speech_pipeline", lambda *_args, **_kwargs: pipe
+    )
+    monkeypatch.setattr(
+        workflow_service,
+        "speech_analysis_signature",
+        lambda *_args, **_kwargs: pipe.signature,
+    )
+    folder = tmp_path / "synthetic-installation"
+    folder.mkdir()
+    (folder / "synthetic.exe").write_bytes(b"synthetic program")
+    source = folder / "synthetic.upk"
+    source.write_bytes(package)
+    factory = cast(
+        Callable[[Path, pytest.MonkeyPatch], JudgeAdapter],
+        getattr(shared.installed_fake_judge, "__wrapped__"),
+    )
+    monkeypatch.setattr(
+        workflow_service, "phi4_mini_adapter", lambda: factory(tmp_path, monkeypatch)
+    )
+    service, session = helpers._open(tmp_path)
+    return service, session, source
+
+
+def test_prepared_upk_install_is_quiet_and_restore_returns_original(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    original = build_upk(synthetic_ogg(frames=48000 * 2))
+    service, session, source = _open_upk_session(tmp_path, monkeypatch, original)
+    try:
+        review = session.scan()
+        assert review.preview is not None and review.stamp is not None
+        assert review.speech is not None
+        segment = review.scan.segments[0]
+        assert segment.id.startswith("upk:synthetic.upk::")
+        assert review.scan.audio[segment.id].native_encoding == "vorbis"
+        prepared = session.prepare(review)
+        assert isinstance(prepared, PreparedInstall)
+        try:
+            installer = make_installer(service.app_root)
+            installer.apply(
+                session.folder,
+                prepared.plan,
+                confirmed=(ConfirmationKind.UNPROVEN_LOADING,),
+            )
+            installed = source.read_bytes()
+            assert len(installed) == len(original)
+            assert installed != original
+            offset = original.index(b"OggS")
+            decoded = _decode_ogg(
+                installed[offset : offset + len(synthetic_ogg(frames=96000))]
+            ).reshape(-1, 2)
+            for start, end in prepared.lines[0].ranges:
+                assert np.all(decoded[start:end] == 0)
+            report = installer.restore(session.folder)
+            assert report.complete
+            assert source.read_bytes() == original
+        finally:
+            prepared.close()
+    finally:
+        service.close()
+
+
+def test_compressed_upk_sound_is_blocked(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    package = build_upk(synthetic_ogg(frames=48000 * 2), compression="zlib")
+    service, session, _source = _open_upk_session(tmp_path, monkeypatch, package)
+    try:
+        review = session.scan()
+        scope = session.scope(review)
+        assert not isinstance(scope, PrepareRefusal)
+        assert scope.changing == ()
+        assert len(scope.blocked) == 1
+        assert scope.blocked[0].reasons == (LineBlock.COMPRESSED_PACKAGE,)
     finally:
         service.close()
 
