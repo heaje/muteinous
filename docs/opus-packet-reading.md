@@ -36,7 +36,7 @@ most once per kind, complete aligned variant clips (multi-frame or changing
 TOC) as unsupported; varied constant-TOC chains of at least 32 single-frame
 packets at any offset as malformed; varied chains of at least eight packets
 whose configuration is used by a read clip, including multi-frame chains, as
-malformed; and complete, varied, aligned clips of three to seven packets whose
+malformed; and complete, aligned clips of three to seven packets whose
 exact TOC is used by a read clip as unsupported. A short clip must end with a
 negative length and zero padding to the next 128-byte boundary or EOF. Overlapping
 packet chains count as one place. Files where less than half of the bytes

@@ -828,8 +828,8 @@ fails. Only strict, complete aligned clips are listed. Recognized files also
 search uncovered gaps for ADPCM; both types count toward coverage. Later not-read
 searches skip both. Recognized files report complete aligned variant clips,
 varied single-frame chains of at least 32 packets, varied chains of at least
-eight packets in a configuration used by a read clip, and complete varied
-aligned clips of three to seven packets with an exact TOC byte used by a read
+eight packets in a configuration used by a read clip, and complete aligned
+clips of three to seven packets with an exact TOC byte used by a read
 clip. Short clips whose TOC byte changes within the clip, or whose exact TOC
 byte is not used by a read clip, remain unreported.
 Packet-chain intervals are merged. Identical-packet runs are ignored. A
