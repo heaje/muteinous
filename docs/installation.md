@@ -65,9 +65,9 @@ game stamp taken when the scan ran, so Apply compares the game with that scan-ti
 stamp rather than with a fresh one.
 
 Silence censorship can be prepared for loose PCM/ADPCM WAV, loose Ogg Vorbis,
-loose Ogg Opus and MP3,
-supported direct ZIP/VPK audio entries, eligible direct P3A Ogg Opus entries,
-already-uncompressed 16-bit PCM Wwise media, and loose XACT wave-bank entries
+loose Ogg Opus and MP3; inline Ogg Vorbis in uncompressed UE3 packages; supported direct
+ZIP/VPK audio entries; eligible direct P3A Ogg Opus entries; already-uncompressed
+16-bit PCM Wwise media; and loose XACT wave-bank entries
 stored as PCM 8/16-bit or Microsoft ADPCM. XWB writing changes selected wave
 bytes in place at the same bank size; other bank data is preserved and staged
 output is checked. XWB lines are blocked if identical stored-format copies in
@@ -79,6 +79,12 @@ by its stored format, length, and bytes whether or not it can be decoded. Partly
 overlapping entries are refused. See the [XWB writing guide](xwb-reading.md#writing-censored-audio-back)
 for its limits. The shared installer saves the original before replacement;
 these plans remain experimental because game acceptance is unverified.
+UE3 package writing replaces the package with its original saved for Restore;
+the whole package is staged, so disk space follows package size. A compressed
+package, an identical sound copy that cannot be changed with it, or any
+unreadable or potentially audio-bearing unreadable Unreal package blocks every
+UE3 line in the folder. See the
+[UE3 writing guide](unreal-package-reading.md#writing-censored-audio-back).
 
 Apply also blocks when files changed since the scan. It asks for confirmation
 when it finds anti-cheat components or cannot prove that the game loads changed

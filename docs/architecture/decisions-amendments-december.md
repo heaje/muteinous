@@ -838,10 +838,12 @@ The maintainer's decision, relayed by the supervising agent session and also rec
 
 **Implementation choices, not decided by the maintainer:**
 
-- Writing applies only to loose mono or stereo Ogg Vorbis files and only to silence censorship. Ogg Vorbis inside ZIP, VPK, P3A, or Unreal assets remains unwritable.
+- Writing applies only to silence censorship. Loose mono or stereo Ogg Vorbis files can be written. Inline Ogg Vorbis sounds in uncompressed UE3 packages can also be written; UE4 `.pak` files, IoStore, and ZIP, VPK, or P3A archive entries remain unwritable. UE4 package writing is planned under #470, not implemented here.
 - No audio packet is re-encoded. Each selected packet keeps its length and header bits, and its remaining bits are set to zero, which Vorbis I decodes as “channel unused.” Only those packet payload bytes and the CRCs of their pages change. File size, page layout, granule positions, header packets (including comments and loop tags), rate, channels, and sample count stay unchanged.
 - Silence may extend beyond each requested span by less than half a long block on either side. Every decoded sample farther than one long block (the larger stream block size) from every censored span is identical to the source. No additional maximum is imposed on large block sizes.
 - The staged copy is reread and decoded. It is refused unless format and length match, censored frames decode to exactly zero, frames outside the margin are identical, and headers and page layout remain unchanged. Chained and multiplexed streams and other unusual layouts are refused.
 - Replacement is in place after saving a restorable original, through the shared installer.
+- **UE3 delivery:** the package itself is replaced after saving the original, because the engine loads no separate mod file. The censored Ogg keeps the same byte length and is written at the same package offset; all other package bytes remain unchanged. The staged package is reread and checked. Whole package files are staged, so required disk space follows package size.
+- A UE3 sound in a compressed package is refused because recompressing could move contents. An identical sound copy elsewhere that cannot be changed with it is refused. If any Unreal package in the folder cannot be read or may hold audio the app cannot read, every UE3 line is refused; this can make a whole game's UE3 lines unwritable. The refusal reason is shown.
 
-**Not verified:** game acceptance; files produced by libvorbis; or silence behavior with a decoder other than FFmpeg's. Tests use synthetic streams and FFmpeg's decoder only.
+**Not verified:** game acceptance; a game that checks package content hashes may reject or ignore a changed package, and the app cannot know whether it does; files produced by libvorbis; or silence behavior with a decoder other than FFmpeg's. Tests use synthetic streams and FFmpeg's decoder only; UE3 package tests are synthetic.

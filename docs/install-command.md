@@ -50,11 +50,11 @@ were changed by another program or have no saved original, the default is to
 refuse. `--leave-changed` restores the other files and leaves those files
 untouched. Scan again before the next apply: restore does not keep file times.
 
-Only silence in loose PCM/ADPCM WAV, loose Ogg Vorbis, loose Ogg Opus, and MP3,
-supported direct ZIP/VPK
-audio entries, eligible P3A Ogg Opus entries using the recognized added-mod
-route or safe archive-rewrite fallback, and already-uncompressed 16-bit PCM
-Wwise media can be installed. P3A rewrite saves the original before replacement
+Only silence in loose PCM/ADPCM WAV, loose Ogg Vorbis, loose Ogg Opus, and MP3; inline
+Vorbis in uncompressed UE3 packages; supported direct ZIP/VPK audio entries;
+eligible P3A Ogg Opus entries using the recognized added-mod route or safe
+archive-rewrite fallback; and already-uncompressed 16-bit PCM Wwise media can
+be installed. P3A rewrite saves the original before replacement
 and Restore returns it byte for byte. See the
 [P3A writing guide](p3a-reading.md#writing-censored-sounds) for routing,
 conflicts, rewrite limits, and unverified behavior. See
@@ -69,6 +69,12 @@ and other bytes are preserved. The MP3 LAME tag's music checksum is recomputed w
 source checksum is valid; otherwise, the tag is left unchanged.
 Unsupported WAV encodings, MP3 inside WAV, subsounds, and styles other than
 silence are refused.
+UE3 writing replaces the package with its original saved for Restore; the
+whole package is staged, so required disk space follows package size. A
+compressed package, an identical sound copy that cannot be changed with it, or
+any unreadable or potentially audio-bearing unreadable Unreal package blocks
+every UE3 line. See the
+[UE3 writing guide](unreal-package-reading.md#writing-censored-audio-back).
 Scanning and speech analysis always cover the whole folder; selection does not
 limit scanning to chosen files. This command has only been tested with
 synthetic files. No real game audio, listening test, or game acceptance has

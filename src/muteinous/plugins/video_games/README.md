@@ -20,10 +20,15 @@ route is available and clean, the affected VPK is rewritten. See the
 No real archive has been tested or game acceptance confirmed.
 
 CLI preparation can censor silence in loose mono or stereo Ogg Vorbis files
-without re-encoding. The staged file is decoded and checked; Vorbis inside ZIP,
-VPK, P3A, and Unreal assets remains unwritable. Synthetic streams and FFmpeg's
-decoder only; libvorbis-produced files and game acceptance are unverified. See
-the [Ogg writing guide](../../../../docs/ogg-wavc-scanning.md#writing-censored-ogg-vorbis).
+without re-encoding. Inline Vorbis in uncompressed UE3 packages can also be
+censored: same-offset, same-length sound replacements are checked in a staged
+package, and the original package is saved for Restore. Compressed packages,
+uncoupled identical sound copies, or any unreadable or potentially
+audio-bearing unreadable Unreal package block all UE3 lines. UE4 `.pak`,
+IoStore, ZIP, VPK, and P3A Vorbis remain unwritable. Synthetic tests only; no
+game acceptance, including package-hash behavior, is verified. See the
+[Ogg writing guide](../../../../docs/ogg-wavc-scanning.md#writing-censored-ogg-vorbis)
+and [UE3 writing guide](../../../../docs/unreal-package-reading.md#writing-censored-audio-back).
 
 P3A archives are read in place and supported audio entries, including banks,
 are passed to existing readers; nested archives are refused. See the
