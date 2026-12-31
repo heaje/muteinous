@@ -6,8 +6,17 @@ import hashlib
 import urllib.parse
 import urllib.request
 from collections.abc import Callable
+from enum import Enum
 from pathlib import Path
 from typing import Any, BinaryIO
+
+
+class InstallState(Enum):
+    READY = "ready"
+    UNSELECTED = "unselected"
+    ABSENT = "absent"
+    DAMAGED = "damaged"
+    UNSUPPORTED = "unsupported"
 
 
 def fetch_https(

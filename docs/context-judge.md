@@ -20,7 +20,7 @@ excluded occurrences before classification.
 
 `ManagedJudgeProvider` ([`context_judge.py`](../src/muteinous/infrastructure/inference/context_judge.py)) implements both `JudgeProvider` and the `ContextJudge` it hands out. It takes a `ModelStore` and a `JudgeAdapter`, which is a pinned `ModelManifest`, a `JudgeIdentity` known without loading, and a loader returning a `ContextJudge`. Everything specific to one model (files, prompt, threshold, answer rule and runtime code) is in that model's adapter; [`phi4_mini.py`](../src/muteinous/infrastructure/inference/phi4_mini.py) is the only one. Adding or swapping a model means adding an adapter and giving it to the provider; filtering code does not change. There is no registry or user choice of model, and one model is active per role.
 
-Acquisition uses the existing `ModelStore`: exact-set download approval, pinned size and SHA-256 verification, separate activation approval and offline reuse. `require_judge` never downloads or activates. For Phi-4-mini the files are `model.onnx`, `model.onnx.data` and `tokenizer.json` (4,924,216,277 bytes).
+Acquisition uses the existing `ModelStore`: exact-set download approval, pinned size and SHA-256 verification, separate activation approval and offline reuse. Use the [download command](download-command.md) to install and select models. `require_judge` never downloads or activates. For Phi-4-mini the files are `model.onnx`, `model.onnx.data` and `tokenizer.json` (4,924,216,277 bytes).
 
 `require_judge` raises a setup blocker:
 
