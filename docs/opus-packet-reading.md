@@ -59,9 +59,12 @@ reported short clip; two-packet clips are not reported. Fewer than eight
 packets remains unreadable by the decoder. Pieces under eight packets that are
 not complete aligned short clips are not reported. Short aligned clips whose
 exact TOC byte is not used by a read clip, or whose TOC byte changes within the
-clip, are not reported. Single-packet clips, two-packet clips, pieces with
-TOCs/configurations no read clip uses and fewer than 32 packets, short clips at unaligned offsets, and
-packets outside the 2-to-1,276-byte range are not reported. Complete
+clip, are not reported. Single-packet clips, two-packet clips, and short clips
+or runs whose packets are all byte-identical are not reported: one repeated
+frame carries no speech, and repeated-value tables can resemble packet data.
+Pieces with TOCs/configurations no read clip uses and fewer than 32 packets,
+short clips at unaligned offsets, and packets outside the 2-to-1,276-byte range
+are not reported. Complete
 multi-frame/changing-TOC variants are reported only when aligned; damaged or
 misaligned variants are reported only if they meet the packet-chain rules. A
 file whose only clips are damaged or variant, a file with fewer

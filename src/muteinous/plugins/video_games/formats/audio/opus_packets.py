@@ -1,8 +1,10 @@
 """Headerless aligned clips of bare Opus packets."""
 
 import struct
+from bisect import bisect_right
 from collections.abc import Callable, Iterator
 from contextlib import closing, contextmanager
+from heapq import merge
 from io import BytesIO
 from typing import BinaryIO
 
@@ -479,29 +481,26 @@ def _listing(
         for a, b in _gaps(left, right, exclusions):
             _check(cancelled)
             next_available = a
-            candidate_offsets = set(
-                _chain_offsets(
+            first_candidates = _chain_offsets(
+                stream,
+                a,
+                b,
+                MIN_RUN_PACKETS,
+                strict=True,
+                cancelled=cancelled,
+            )
+            second_candidates: Iterator[int] = iter(())
+            if known_configs:
+                second_candidates = _chain_offsets(
                     stream,
                     a,
                     b,
-                    MIN_RUN_PACKETS,
-                    strict=True,
+                    MIN_PACKETS,
+                    strict=False,
+                    toc_lookup=config_lookup,
                     cancelled=cancelled,
                 )
-            )
-            if known_configs:
-                candidate_offsets.update(
-                    _chain_offsets(
-                        stream,
-                        a,
-                        b,
-                        MIN_PACKETS,
-                        strict=False,
-                        toc_lookup=config_lookup,
-                        cancelled=cancelled,
-                    )
-                )
-            for offset in sorted(candidate_offsets):
+            for offset in merge(first_candidates, second_candidates):
                 if offset < next_available:
                     continue
                 packet_pos, count, varied, toc, _ = _walk_chain(
@@ -523,6 +522,7 @@ def _listing(
             merged_runs[-1] = (merged_runs[-1][0], max(right, merged_runs[-1][1]))
         else:
             merged_runs.append((left, right))
+    merged_run_starts = [left for left, _ in merged_runs]
     if merged_runs:
         problems.append(
             SoundProblem(
@@ -559,16 +559,20 @@ def _listing(
                         packet_limit=MIN_PACKETS,
                     )
                     pad_end = min((end + ALIGNMENT - 1) // ALIGNMENT * ALIGNMENT, b)
+                    run_index = bisect_right(merged_run_starts, aligned) - 1
+                    overlaps_run = (
+                        run_index >= 0 and merged_runs[run_index][1] > aligned
+                    ) or (
+                        run_index + 1 < len(merged_runs)
+                        and merged_runs[run_index + 1][0] < end
+                    )
                     if (
                         MIN_SHORT_PACKETS <= count < MIN_PACKETS
                         and terminated
                         and varied
                         and toc is not None
                         and toc in known_tocs
-                        and not any(
-                            aligned < run_end and end > run_start
-                            for run_start, run_end in merged_runs
-                        )
+                        and not overlaps_run
                         and not any(window.get(end, pad_end - end))
                     ):
                         short_count += 1

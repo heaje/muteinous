@@ -837,9 +837,12 @@ recognized file with less than half of its bytes covered by Opus clips, ADPCM
 sounds and padding is also reported as a scan failure. Fragments under eight
 packets that are not complete aligned short clips, single- and two-packet
 clips, short clips with a changing TOC byte or an exact TOC not used by a read
-clip, unaligned short clips, unknown configurations under 32 packets, and
-invalid packet lengths remain unreported. `READER_REVISION` was raised to 6,
-so saved scans are not reused and unchanged files are listed again. See the
+clip, all-byte-identical short clips or runs, unaligned short clips, unknown
+configurations under 32 packets, and invalid packet lengths remain unreported.
+All-byte-identical packet sequences are excluded because one repeated frame
+carries no speech and repeated-value tables can resemble packet data.
+`READER_REVISION` was raised to 6, so saved scans are not reused and unchanged
+files are listed again. See the
 [reading guide](../opus-packet-reading.md),
 [reader](../../src/muteinous/plugins/video_games/formats/audio/opus_packets.py),
 [synthetic packet builder](../../tests/support/opus_packets.py), [unit
