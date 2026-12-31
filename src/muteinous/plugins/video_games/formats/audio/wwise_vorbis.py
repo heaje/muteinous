@@ -286,8 +286,9 @@ def censored_vorbis_blocks(
     """Yield a Wwise Vorbis region with selected audio packets silenced."""
     layout = read_vorbis_layout(stream, offset, size, cancelled=cancelled)
     selected = _selection(layout, instruction)
-    packets = {int(layout.offsets[i]): int(layout.sizes[i]) for i in selected}
+    packets = sorted((int(layout.offsets[i]), int(layout.sizes[i])) for i in selected)
     cursor = 0
+    first = 0
     while cursor < size:
         _check(cancelled)
         amount = min(_WINDOW, size - cursor)
@@ -296,7 +297,11 @@ def censored_vorbis_blocks(
         if len(block) != amount:
             raise MalformedFormat("Wwise Vorbis region ended during copy")
         end = cursor + amount
-        for packet, length in packets.items():
+        while first < len(packets) and packets[first][0] + packets[first][1] <= cursor:
+            first += 1
+        packet_index = first
+        while packet_index < len(packets) and packets[packet_index][0] < end:
+            packet, length = packets[packet_index]
             lo, hi = max(cursor, packet), min(end, packet + length)
             if lo < hi:
                 if lo == packet:
@@ -305,6 +310,7 @@ def censored_vorbis_blocks(
                     block[max(lo, packet + 1) - cursor : hi - cursor] = bytes(
                         hi - max(lo, packet + 1)
                     )
+            packet_index += 1
         yield bytes(block)
         cursor = end
 
@@ -324,8 +330,9 @@ def verify_silenced_bytes(
     if length < 0:
         raise MalformedFormat("Invalid staged Wwise Vorbis length")
     selected = _selection(layout, instruction)
-    permitted = [(int(layout.offsets[i]), int(layout.sizes[i])) for i in selected]
+    permitted = sorted((int(layout.offsets[i]), int(layout.sizes[i])) for i in selected)
     pos = 0
+    first = 0
     while pos < length:
         _check(cancelled)
         amount = min(_WINDOW, length - pos)
@@ -335,7 +342,14 @@ def verify_silenced_bytes(
         if len(left) != amount or len(right) != amount:
             raise MalformedFormat("Short staged Wwise Vorbis region")
         expected = bytearray(left)
-        for packet, packet_size in permitted:
+        end = pos + amount
+        while (
+            first < len(permitted) and permitted[first][0] + permitted[first][1] <= pos
+        ):
+            first += 1
+        packet_index = first
+        while packet_index < len(permitted) and permitted[packet_index][0] < end:
+            packet, packet_size = permitted[packet_index]
             lo, hi = max(pos, packet), min(pos + amount, packet + packet_size)
             if lo < hi:
                 if lo == packet:
@@ -344,6 +358,7 @@ def verify_silenced_bytes(
                     expected[max(lo, packet + 1) - pos : hi - pos] = bytes(
                         hi - max(lo, packet + 1)
                     )
+            packet_index += 1
         if right != expected:
             raise MalformedFormat("Staged Wwise Vorbis bytes are invalid")
         pos += amount

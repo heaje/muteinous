@@ -264,7 +264,10 @@ def _patch_info(
 
 
 def _render_patch(
-    stream: BinaryIO, patch: MediaPatch, media: WwiseMedia
+    stream: BinaryIO,
+    patch: MediaPatch,
+    media: WwiseMedia,
+    cancelled: Callable[[], bool] | None,
 ) -> Iterator[bytes]:
     yield from censored_blocks(
         stream,
@@ -272,6 +275,7 @@ def _render_patch(
         patch.source_size if media.format_tag == 0xFFFF else patch.length,
         media,
         patch.instruction,
+        cancelled=cancelled,
     )
 
 
@@ -371,7 +375,7 @@ def _verify_staged(
                     < patch.offset + patch.length
                 )
                 rendered_bytes = 0
-                for block in _render_patch(media_stream, patch, media):
+                for block in _render_patch(media_stream, patch, media, cancelled):
                     for start in range(0, len(block), _COPY_WINDOW):
                         _check_cancelled(cancelled)
                         piece = block[start : start + _COPY_WINDOW]
@@ -509,7 +513,10 @@ def write_patched_file(
                             remaining -= amount
                         _copy_step(source, output, position, patch.offset, cancelled)
                         remaining_patch = patch.length
-                        for block in _render_patch(media_stream, patch, media):
+                        for block in _render_patch(
+                            media_stream, patch, media, cancelled
+                        ):
+                            _check_cancelled(cancelled)
                             if not remaining_patch:
                                 break
                             write = block[:remaining_patch]

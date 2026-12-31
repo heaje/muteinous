@@ -241,10 +241,8 @@ def _setup(
     return service, session, review, source_path
 
 
-def test_prepare_vorbis_enabled_and_disabled(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    service, session, review, source = _setup(tmp_path, monkeypatch, vorbis=True)
+def test_vorbis_off(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    service, session, review, _source = _setup(tmp_path, monkeypatch, vorbis=True)
     sid = "wem:voice.wem"
     try:
         scope = session.scope(review)
@@ -253,13 +251,14 @@ def test_prepare_vorbis_enabled_and_disabled(
     finally:
         service.close()
 
+
+def test_vorbis_apply(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    sid = "wem:voice.wem"
     monkeypatch.setattr(
         workflow_service, "managed_decoder", lambda _resolve: stand_in_provider()
     )
-    enabled_root = tmp_path / "enabled"
-    enabled_root.mkdir()
     service, session, review, source = _setup(
-        enabled_root,
+        tmp_path,
         monkeypatch,
         vorbis=True,
         wwise_options=WwiseOptions(vorbis=True),
@@ -285,9 +284,7 @@ def test_prepare_vorbis_enabled_and_disabled(
         service.close()
 
 
-def test_prepare_vorbis_refuses_when_decoder_is_unavailable(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_vorbis_unavailable(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from muteinous.infrastructure.tools import ToolUnavailable
 
     def unavailable() -> object:

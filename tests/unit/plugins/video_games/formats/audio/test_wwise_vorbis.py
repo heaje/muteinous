@@ -10,6 +10,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+import muteinous.plugins.video_games.formats.audio.wwise_vorbis as vorbis
 from muteinous.core.audio.pcm import CensorSpan
 from muteinous.core.filtering.audio_edits import AudioInstruction
 from muteinous.core.filtering.settings import AudioStyle
@@ -111,6 +112,44 @@ def test_layout_and_silencing_changes_only_selected_payloads() -> None:
     assert changed
     assert all(
         any(start <= index < start + size for start, size in pairs) for index in changed
+    )
+
+
+def test_packet_crossing_64k_window_is_silenced_and_verified(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    modes = (0, 1, 0, 1, 0, 1, 0, 1) * 200
+    base = build_vorbis_wem(modes=modes)
+    base_layout = read_vorbis_layout(io.BytesIO(base), 0, len(base))
+    first_packet = int(base_layout.offsets[0])
+    shift = next(
+        amount
+        for amount in range(42)
+        if 0 < (65536 - first_packet - 8 - amount) % 42 < 40
+    )
+    data = build_vorbis_wem(modes=modes, extra_chunks=((b"JUNK", bytes(shift)),))
+    layout = read_vorbis_layout(io.BytesIO(data), 0, len(data))
+    packet_index, packet_start = next(
+        (index, int(start))
+        for index, start in enumerate(layout.offsets)
+        if int(start) < 65536 < int(start) + int(layout.sizes[index])
+    )
+    monkeypatch.setattr(vorbis, "_selection", lambda *_args: {packet_index})
+    instruction = _instruction()
+    original = io.BytesIO(data)
+    result = b"".join(censored_vorbis_blocks(original, 0, len(data), instruction))
+    assert (
+        result[packet_start : packet_start + layout.sizes[packet_index]]
+        != data[packet_start : packet_start + layout.sizes[packet_index]]
+    )
+    verify_silenced_bytes(
+        io.BytesIO(data),
+        0,
+        io.BytesIO(result),
+        0,
+        len(data),
+        layout,
+        instruction,
     )
 
 

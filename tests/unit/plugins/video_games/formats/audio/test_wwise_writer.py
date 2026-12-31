@@ -28,6 +28,7 @@ from muteinous.plugins.video_games.formats.audio.wwise_writer import (
 )
 from muteinous.plugins.video_games.formats.errors import (
     MalformedFormat,
+    ReadCancelled,
     UnsupportedFormat,
 )
 from tests.support.wwise import stand_in_provider
@@ -338,3 +339,39 @@ def test_vorbis_writer_checks_bytes_and_decoded_audio(
             decoder=decoder,
         )
     assert not corrupted.exists()
+
+
+def test_vorbis_writer_cancels_while_rendered_blocks_are_written(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import muteinous.plugins.video_games.formats.audio.wwise_writer as writer
+
+    raw = build_vorbis_wem()
+    original, staged = tmp_path / "original.wem", tmp_path / "cancelled.wem"
+    original.write_bytes(raw)
+    patch = MediaPatch(0, len(raw), "media", 0, len(raw), _instruction())
+    rendering = False
+
+    def cancelled() -> bool:
+        return rendering
+
+    render = writer.censored_blocks
+
+    def cancel_after_render(*args: object, **kwargs: object) -> Iterator[bytes]:
+        nonlocal rendering
+        assert kwargs["cancelled"] is cancelled
+        for block in render(*args, **kwargs):  # type: ignore[arg-type]
+            rendering = True
+            yield block
+
+    monkeypatch.setattr(writer, "censored_blocks", cancel_after_render)
+    with pytest.raises(ReadCancelled):
+        write_patched_file(
+            original,
+            staged,
+            [patch],
+            lambda _name: original,
+            expected=None,
+            cancelled=cancelled,
+        )
+    assert not staged.exists()
