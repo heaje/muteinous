@@ -123,6 +123,7 @@ def _audio_packet(
     short: int,
     long: int,
     rng: random.Random,
+    silence: bool,
 ) -> bytes:
     is_long = blocks[index]
     bits = _Bits()
@@ -131,6 +132,10 @@ def _audio_packet(
     if is_long:
         bits.put(int(index > 0 and blocks[index - 1]), 1)
         bits.put(int(index + 1 < len(blocks) and blocks[index + 1]), 1)
+    if silence:
+        for _ in range(channels):
+            bits.put(0, 1)
+        return bits.bytes()
     for _ in range(channels):
         bits.put(1, 1)
         bits.put(68 + rng.randrange(8), 7)
@@ -173,6 +178,7 @@ def synthetic_vorbis(
     max_segments_per_page: int = 255,
     seed: int = 0,
     packed_books: bool = False,
+    silent_packets: Sequence[int] = (),
 ) -> bytes:
     """Return a pure-Python mono/stereo Ogg Vorbis stream with stable payloads."""
     if (
@@ -215,7 +221,7 @@ def synthetic_vorbis(
     rng = random.Random(seed)
     packets = [ident, comment, _setup(channels, short, long, packed_books)]
     packets.extend(
-        _audio_packet(i, selected, channels, short, long, rng)
+        _audio_packet(i, selected, channels, short, long, rng, i in silent_packets)
         for i in range(len(selected))
     )
     samples = [0]

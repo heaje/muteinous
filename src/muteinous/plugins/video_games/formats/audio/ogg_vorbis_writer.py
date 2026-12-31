@@ -307,7 +307,6 @@ def write_censored_vorbis(
                 modeflags = _setup(headers[2], channels)
                 mode_count = len(modeflags)
                 lengths = array("I")
-                prefixes = bytearray()
                 header_bits_list = array("B")
                 positions = array("q")
                 previous_block = 0
@@ -338,7 +337,6 @@ def write_censored_vorbis(
                         else positions[-1] + (previous_block + current_block) // 4
                     )
                     lengths.append(length)
-                    prefixes.extend(packet[:2])
                     header_bits_list.append(header_bits)
                     previous_block = current_block
                     try:
@@ -361,11 +359,7 @@ def write_censored_vorbis(
                                 if packet_offset == 0:
                                     replacement = _silent_packet(
                                         lengths[audio_index],
-                                        bytes(
-                                            prefixes[
-                                                audio_index * 2 : audio_index * 2 + 2
-                                            ]
-                                        ),
+                                        page_payload[offset : offset + amount][:2],
                                         header_bits_list[audio_index],
                                     )
                                 payload[offset : offset + amount] = replacement[

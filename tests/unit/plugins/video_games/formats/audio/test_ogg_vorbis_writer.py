@@ -102,6 +102,22 @@ def _header_packets(data: bytes) -> list[bytes]:
     return packets
 
 
+def _packet_lengths(data: bytes) -> list[int]:
+    lengths: list[int] = []
+    packet_length = 0
+    position = 0
+    while position < len(data):
+        count = data[position + 26]
+        lacing = data[position + 27 : position + 27 + count]
+        position += 27 + count + sum(lacing)
+        for amount in lacing:
+            packet_length += amount
+            if amount < 255:
+                lengths.append(packet_length)
+                packet_length = 0
+    return lengths
+
+
 def _pages(data: bytes) -> list[bytes]:
     result = []
     position = 0
@@ -125,16 +141,34 @@ def _relabel(data: bytes, serial: int) -> bytes:
 
 
 @pytest.mark.parametrize(
-    ("channels", "packed_books"), [(1, False), (2, False), (1, True)]
+    ("channels", "packed_books", "silent_packets"),
+    [
+        (1, False, ()),
+        (2, False, ()),
+        (1, True, ()),
+        (1, False, (4, 5, 30, 31)),
+        (2, False, (4, 5, 30, 31)),
+    ],
 )
 def test_censors_mixed_block_fixture_and_preserves_outside_audio(
-    tmp_path: Path, channels: int, packed_books: bool
+    tmp_path: Path,
+    channels: int,
+    packed_books: bool,
+    silent_packets: tuple[int, ...],
 ) -> None:
-    data = synthetic_vorbis(channels=channels, packed_books=packed_books)
+    data = synthetic_vorbis(
+        channels=channels,
+        packed_books=packed_books,
+        silent_packets=silent_packets,
+    )
+    source_decoded = _decode(data)
+    assert len(source_decoded) == _info(data).frames
+    packet_lengths = _packet_lengths(data)
+    assert all(packet_lengths[index + 3] == 1 for index in silent_packets)
     duration = _info(data).frames / _info(data).rate
     cut = CensorSpan(0.35, 0.4, min(0.55, duration - 0.2), min(0.65, duration - 0.1))
     source, staged, info, fingerprint = _run(tmp_path, data, (cut,))
-    original, edited = _decode(data), _decode(staged.read_bytes())
+    original, edited = source_decoded, _decode(staged.read_bytes())
     start, end = span_frames(info, (cut,))[0]
     assert np.any(original[start:end] != 0)
     assert np.all(edited[start:end] == 0)
