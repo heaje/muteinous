@@ -154,7 +154,7 @@
 
 | Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
 | --- | --- | --- | --- | --- |
-| D19 | Initial / as applicable | In progress | [#449](https://github.com/heaje/muteinous/issues/449); [#452](https://github.com/heaje/muteinous/pull/480) | Versioned per-installation manifest records ownership, saved originals, replacements/additions and program-file stamps in [manifest.py](../../src/muteinous/infrastructure/installation/manifest.py); synthetic [manifest](../../tests/integration/installation/test_manifest.py), [apply](../../tests/integration/installation/test_apply.py), and [restore](../../tests/integration/installation/test_restore.py) tests cover it. Manifests/originals are retained (not deleted); no real install or power-loss test. |
+| D19 | Initial / as applicable | In progress | [#449](https://github.com/heaje/muteinous/issues/449); [#452](https://github.com/heaje/muteinous/issues/452) / [PR #480](https://github.com/heaje/muteinous/pull/480) | Versioned per-installation manifest records ownership, saved originals, replacements/additions and program-file stamps in [manifest.py](../../src/muteinous/infrastructure/installation/manifest.py); synthetic [manifest](../../tests/integration/installation/test_manifest.py), [apply](../../tests/integration/installation/test_apply.py), and [restore](../../tests/integration/installation/test_restore.py) tests cover it. Manifests/originals are retained (not deleted); no real install or power-loss test. |
 
 ## D20
 
