@@ -52,17 +52,18 @@ results.
 ## Prepare step
 
 `GameSession.prepare(review, exclude=..., cancelled=...)` turns a reviewed scope
-into staged censored WAV files and an install plan. Every plan is marked
-experimental because game loading is unproven. The developer install command
-applies it only after its explicit confirmations and final freshness check.
+into staged censored loose PCM WAV or loose Ogg Opus files and an install plan.
+Every plan is marked experimental because game loading is unproven. The
+developer install command applies it only after its explicit confirmations and
+final freshness check.
 
 - Scope: `GameSession.scope(review, exclude)` exposes the lines that would
   change, lines that block, and warnings from `scope_of`. An unreadable game
   folder is reported as `FOLDER_UNREADABLE` with paths; scanning again cannot
   fix it. A line blocks when it has not been analyzed,
   is unaligned or undecided, or would change and is not a loose, uncompressed
-  PCM WAV. Any blocking line refuses preparation (`LINES_BLOCKED`) until it is
-  resolved or left out.
+  PCM WAV or loose Ogg Opus. Any blocking line refuses preparation
+  (`LINES_BLOCKED`) until it is resolved or left out.
   Language that is unverified, or that language rules leave out, is a warning
   and does not block.
 - Leaving lines out: pass their segment IDs as `exclude` before preparing. An
@@ -93,7 +94,9 @@ applies it only after its explicit confirmations and final freshness check.
   files by size and modification time; `Installer.apply` additionally verifies
   the content of every file the plan replaces.
 
-Limits: only loose, uncompressed PCM WAV files and silence censorship are
-prepared. Scanning and speech analysis cover the whole folder, without a file
-filter. There is a developer command but no user interface; real-game
-acceptance and playback remain unverified.
+Limits: only loose PCM WAV or Ogg Opus files and silence censorship are
+prepared. For Opus, only packets near the cuts are re-encoded; see the
+[Ogg/Opus writing limits](ogg-wavc-scanning.md#writing-censored-ogg-opus).
+Scanning and speech analysis cover the whole folder, without a file filter.
+There is a developer command but no user interface; real-game acceptance and
+playback remain unverified.

@@ -18,6 +18,21 @@ Ogg files whose final-page granule claims more samples than their packets decode
 
 Synthetic fixtures verify the readers. WAVC output was compared with an earlier project decoder on installed files. When the reader was added (#228), Ogg output was compared sample for sample with FFmpeg's own Ogg reader when that reader produced the expected length; this is not an independent-decoder comparison, and for Opus both sides then used FFmpeg's decoder.
 
+## Writing censored Ogg Opus
+
+[`write_censored_opus`](../src/muteinous/plugins/video_games/formats/audio/ogg_opus_writer.py)
+stages edits only for loose Ogg Opus files. It keeps the headers, tags, packet
+timings, page granules and identifiers, sample count and pre-skip, plus every
+audio packet outside the edit windows byte for byte. It re-encodes packets
+within about 10 ms before and 50 ms after each cut, rounded outward to whole
+packets. Decoded audio before a cut is bit-identical; the re-encoded portions
+and a short stretch after them differ slightly because Opus is lossy.
+
+Vorbis, Opus files inside containers, unsupported layouts, mixed packet
+durations in a window, and styles other than silence are refused. The staged
+file is verified before it is returned. Synthetic tests do not verify
+acceptance or playback by any game.
+
 ## Opus decoder comparison (#394)
 
 Method: one Windows PC, PyAV 19.1.0; the reader was run once with FFmpeg's `opus` decoder and once with libopus float output. One-off local scripts are not in the repository.
