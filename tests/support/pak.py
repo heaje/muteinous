@@ -27,6 +27,7 @@ class PakFixtureEntry:
     block_size: int = 0
     encrypted: bool = False
     compressor: Callable[[bytes], bytes] | None = None
+    deleted: bool = False
 
 
 def _string(value: str) -> bytes:
@@ -128,7 +129,7 @@ def build_pak(
         else:
             stored_size = len(stored) if item.method else len(item.content)
         digest = hashlib.sha1(stored if item.method else stored[:stored_size]).digest()
-        flags = int(item.encrypted)
+        flags = int(item.encrypted) | (int(item.deleted) << 1)
         block_table = (
             struct.pack("<I", block_count)
             + b"".join(struct.pack("<QQ", start, end) for start, end in block_ranges)
@@ -256,6 +257,12 @@ def build_v11_pak_many(
     directories: dict[str, list[tuple[str, int]]] = {}
     compact_sizes: list[int] = []
     for item in entries:
+        if item.deleted:
+            directory, basename = (
+                item.path.rsplit("/", 1) if "/" in item.path else ("", item.path)
+            )
+            directories.setdefault(directory, []).append((basename, -(1 << 31)))
+            continue
         entry_offset = len(data)
         block_size = item.block_size
         pieces = (

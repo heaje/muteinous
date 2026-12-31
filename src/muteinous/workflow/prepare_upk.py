@@ -128,22 +128,22 @@ def write_upk_files(
                 for patch in patches
                 if patch.sound == digest
             )
-            extracted = payload / f"upk-source-{index:06d}.ogg"
-            staged_sound = payload / f"upk-sound-{index:06d}.ogg"
-            temporary.extend((extracted, staged_sound))
-            source = view.path(Path(relative))
-            with source.open("rb") as stream, extracted.open("wb") as output:
-                stream.seek(patch.offset)
-                remaining = patch.size
-                while remaining:
-                    if cancelled():
-                        raise ReadCancelled("Preparation cancelled")
-                    block = stream.read(min(64 * 1024, remaining))
-                    if not block:
-                        raise OSError("short Unreal sound read")
-                    output.write(block)
-                    remaining -= len(block)
             try:
+                extracted = payload / f"upk-source-{index:06d}.ogg"
+                staged_sound = payload / f"upk-sound-{index:06d}.ogg"
+                temporary.extend((extracted, staged_sound))
+                source = view.path(Path(relative))
+                with source.open("rb") as stream, extracted.open("wb") as output:
+                    stream.seek(patch.offset)
+                    remaining = patch.size
+                    while remaining:
+                        if cancelled():
+                            raise ReadCancelled("Preparation cancelled")
+                        block = stream.read(min(64 * 1024, remaining))
+                        if not block:
+                            raise OSError("short Unreal sound read")
+                        output.write(block)
+                        remaining -= len(block)
                 write_censored_vorbis(
                     extracted,
                     staged_sound,

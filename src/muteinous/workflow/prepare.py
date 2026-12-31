@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 from uuid import uuid4
 
+from muteinous.core.archive_key import ArchiveKey
 from muteinous.core.audio.pcm import PCMFormat, span_frames
 from muteinous.core.filtering.audio_edits import AudioPlanStatus, BlockReason
 from muteinous.core.filtering.language import CoverageStatus, LanguageVerdict
@@ -50,6 +51,7 @@ from muteinous.plugins.video_games.formats.audio.ogg_opus_writer import (
 from muteinous.plugins.video_games.formats.audio.ogg_vorbis_writer import (
     write_censored_vorbis,
 )
+from muteinous.plugins.video_games.formats.audio.pak_copies import PakTarget
 from muteinous.plugins.video_games.formats.audio.supported import READER_REVISION
 from muteinous.plugins.video_games.formats.audio.upk_copies import UpkTarget
 from muteinous.plugins.video_games.formats.audio.wav_writer import write_censored_wav
@@ -85,6 +87,13 @@ from muteinous.plugins.video_games.formats.errors import (
 from muteinous.plugins.video_games.p3a_mods import ModCheck, ModProblem
 from muteinous.plugins.video_games.vpk_mods import VPKProblem, VPKRoute
 from muteinous.workflow.prepare_p3a import P3ASources, build_mod, p3a_parts
+from muteinous.workflow.prepare_pak import (
+    PakCheck,
+    PakWriteError,
+    pak_parts,
+    write_pak_files,
+)
+from muteinous.workflow.prepare_pak import target_map as pak_target_map
 from muteinous.workflow.prepare_upk import (
     UpkCheck,
     UpkWriteError,
@@ -143,6 +152,8 @@ class LineBlock(StrEnum):
     OTHER_COPY = "other-copy"
     UNCHECKED_COPIES = "unchecked-copies"
     COMPRESSED_PACKAGE = "compressed-package"
+    ENCRYPTED_PAK = "encrypted-pak"
+    SIGNED_PAK = "signed-pak"
 
 
 _VPK_BLOCKS = {
@@ -163,6 +174,8 @@ def _wwise_problem_block(problem: CopyProblem) -> LineBlock:
         CopyProblem.OTHER_COPY: LineBlock.OTHER_COPY,
         CopyProblem.LAYOUT: LineBlock.UNSUPPORTED_FORMAT,
         CopyProblem.COMPRESSED: LineBlock.COMPRESSED_PACKAGE,
+        CopyProblem.SIGNED: LineBlock.SIGNED_PAK,
+        CopyProblem.ENCRYPTED: LineBlock.ENCRYPTED_PAK,
     }[problem]
 
 
@@ -308,6 +321,7 @@ def scope_of(
     wwise_check: Callable[[Mapping[str, CopyTarget]], WwiseCheck] | None = None,
     xwb_check: Callable[[Mapping[str, XwbTarget]], XwbCheck] | None = None,
     upk_check: Callable[[Mapping[str, UpkTarget]], UpkCheck] | None = None,
+    pak_check: Callable[[Mapping[str, PakTarget]], PakCheck] | None = None,
 ) -> PrepareScope | PrepareRefusal:
     """List changed, blocked, excluded, and language-limited scan lines."""
     scan = review.scan
@@ -336,6 +350,7 @@ def scope_of(
     wwise_candidate_ids: set[str] = set()
     xwb_candidate_ids: set[str] = set()
     upk_candidate_ids: set[str] = set()
+    pak_candidate_ids: set[str] = set()
     for segment in scan.segments:
         sid = segment.id
         if sid in exclude or sid in incomplete:
@@ -360,12 +375,23 @@ def scope_of(
             xwb_candidate_ids.add(sid)
         if upk_parts(sid, metadata.native_encoding if metadata else "") is not None:
             upk_candidate_ids.add(sid)
+        if pak_parts(sid, metadata.native_encoding if metadata else "") is not None:
+            pak_candidate_ids.add(sid)
     wwise_candidates = wwise_target_map(review, wwise_candidate_ids)
     try:
         checked_wwise = (
             wwise_check(wwise_candidates)
             if wwise_candidates and wwise_check is not None
             else None
+        )
+    except OriginalUnavailable as error:
+        return PrepareRefusal(RefusalKind.RESTORE_FIRST, detail=str(error))
+    except (InstallationError, OSError) as error:
+        return PrepareRefusal(RefusalKind.STORAGE_UNAVAILABLE, detail=str(error))
+    pak_candidates = pak_target_map(review, pak_candidate_ids)
+    try:
+        checked_pak = (
+            pak_check(pak_candidates) if pak_candidates and pak_check else None
         )
     except OriginalUnavailable as error:
         return PrepareRefusal(RefusalKind.RESTORE_FIRST, detail=str(error))
@@ -442,6 +468,7 @@ def scope_of(
             wwise_line = sid in wwise_candidates
             xwb_line = sid in xwb_candidates
             upk_line = sid in upk_candidates
+            pak_line = sid in pak_candidates
             stored = zipped or vpk_line
             is_wav = (sid.startswith("wav:") or stored) and (
                 encoding.startswith("wav-pcm-")
@@ -509,6 +536,16 @@ def scope_of(
             if upk_line and upk_problem is not None:
                 blocked.append(BlockedLine(sid, (_wwise_problem_block(upk_problem),)))
                 continue
+            pak_problem = (
+                checked_pak.problems.get(sid)
+                if checked_pak is not None
+                else CopyProblem.UNCHECKED
+                if pak_line
+                else None
+            )
+            if pak_line and pak_problem is not None:
+                blocked.append(BlockedLine(sid, (_wwise_problem_block(pak_problem),)))
+                continue
             if not (
                 is_wav
                 or is_opus
@@ -520,10 +557,17 @@ def scope_of(
                 or wwise_line
                 or xwb_line
                 or upk_line
+                or pak_line
             ) or (
                 "::" in sid
                 and not (
-                    p3a or zipped or vpk_line or wwise_line or xwb_line or upk_line
+                    p3a
+                    or zipped
+                    or vpk_line
+                    or wwise_line
+                    or xwb_line
+                    or upk_line
+                    or pak_line
                 )
             ):
                 blocked.append(BlockedLine(sid, (LineBlock.UNSUPPORTED_FORMAT,)))
@@ -569,6 +613,7 @@ def scope_of(
             (checked_wwise.unchecked if checked_wwise is not None else ())
             + (checked_xwb.unchecked if checked_xwb is not None else ())
             + (checked_upk.unchecked if checked_upk is not None else ())
+            + (checked_pak.unchecked if checked_pak is not None else ())
         )
     )
     if unchecked:
@@ -653,6 +698,8 @@ def write_prepared(
     wwise_check: Callable[[Mapping[str, CopyTarget]], WwiseCheck] | None = None,
     xwb_check: Callable[[Mapping[str, XwbTarget]], XwbCheck] | None = None,
     upk_check: Callable[[Mapping[str, UpkTarget]], UpkCheck] | None = None,
+    pak_check: Callable[[Mapping[str, PakTarget]], PakCheck] | None = None,
+    pak_archive_key: ArchiveKey | None = None,
 ) -> PreparedInstall | PrepareRefusal:
     """Write verified censored replacements into private staging, or refuse.
 
@@ -798,18 +845,52 @@ def write_prepared(
             2 * checked_upk.sizes.get(path, 0) + sum(patch.size for patch in patches)
             for path, patches in checked_upk.patches.items()
         )
+    pak_sids = {
+        sid
+        for sid in scope.changing
+        if pak_parts(sid, review.scan.audio[sid].native_encoding) is not None
+    }
+    pak_targets = pak_target_map(review, pak_sids)
+    try:
+        checked_pak = pak_check(pak_targets) if pak_targets and pak_check else None
+    except OriginalUnavailable as error:
+        return PrepareRefusal(RefusalKind.RESTORE_FIRST, detail=str(error))
+    except (InstallationError, OSError) as error:
+        return PrepareRefusal(RefusalKind.STORAGE_UNAVAILABLE, detail=str(error))
+    pak_blocked = (
+        {sid: CopyProblem.UNCHECKED for sid in pak_targets}
+        if checked_pak is None and pak_targets
+        else checked_pak.problems
+        if checked_pak is not None
+        else {}
+    )
+    if pak_blocked:
+        return PrepareRefusal(
+            RefusalKind.LINES_BLOCKED,
+            lines=tuple(
+                BlockedLine(sid, (_wwise_problem_block(problem),))
+                for sid, problem in pak_blocked.items()
+            ),
+            paths=checked_pak.unchecked if checked_pak is not None else (),
+        )
+    if checked_pak is not None:
+        needed += sum(
+            2 * sum(item.size for item in mod.files)
+            + sum(item.size for item in mod.files if item.sound is not None)
+            for mod in checked_pak.mods
+        )
     vpk_archives: set[str] = set()
     vpk_chunks: dict[str, set[int]] = {}
     vpk_targets: dict[str, set[str]] = {}
     for sid in scope.changing:
-        if sid in wwise_sids or sid in xwb_sids or sid in upk_sids:
+        if sid in wwise_sids or sid in xwb_sids or sid in upk_sids or sid in pak_sids:
             continue
         item = vpk_parts(sid, review.scan.audio[sid].native_encoding)
         if item is not None:
             archive, entry = item
             vpk_targets.setdefault(archive, set()).add(entry)
     for sid in scope.changing:
-        if sid in wwise_sids or sid in xwb_sids or sid in upk_sids:
+        if sid in wwise_sids or sid in xwb_sids or sid in upk_sids or sid in pak_sids:
             continue
         zip_entry = zip_parts(sid, review.scan.audio[sid].native_encoding)
         if zip_entry is not None:
@@ -937,7 +1018,12 @@ def write_prepared(
             )
 
         for index, sid in enumerate(scope.changing):
-            if sid in wwise_sids or sid in xwb_sids or sid in upk_sids:
+            if (
+                sid in wwise_sids
+                or sid in xwb_sids
+                or sid in upk_sids
+                or sid in pak_sids
+            ):
                 continue
             if cancelled():
                 raise ReadCancelled("Preparation cancelled")
@@ -1442,6 +1528,48 @@ def write_prepared(
                             span_frames(pcm, instruction.cuts),
                         )
                     )
+        if checked_pak is not None and checked_pak.mods:
+            try:
+                written_paks = write_pak_files(
+                    review,
+                    checked_pak,
+                    view,
+                    payload,
+                    work=payload / "pak-work",
+                    archive_key=pak_archive_key,
+                    cancelled=cancelled,
+                )
+            except ReadCancelled:
+                raise
+            except PakWriteError as failure:
+                failed_sid = next(
+                    (
+                        sid
+                        for sid, target in pak_targets.items()
+                        if target.path == failure.relative
+                    ),
+                    next(iter(pak_targets)),
+                )
+                if not isinstance(failure.error, _WRITER_ERRORS):
+                    raise failure.error
+                return _writer_refusal(failed_sid, failure.error)
+            for destination, staged_path, staged_fp in written_paks:
+                operations.append(AddFile(destination, staged_path, staged_fp))
+                for sid, pak_target in pak_targets.items():
+                    if checked_pak.destinations.get(sid) != destination:
+                        continue
+                    pcm = review.scan.audio[sid].pcm
+                    instruction = checked_pak.instructions[sid]
+                    lines.append(
+                        PreparedLine(
+                            sid,
+                            destination,
+                            review.scan.fingerprints[SourceAssetId(pak_target.path)],
+                            staged_fp,
+                            pcm,
+                            span_frames(pcm, instruction.cuts),
+                        )
+                    )
         if not operations:
             return PrepareRefusal(RefusalKind.NOTHING_TO_CHANGE)
         refusal = game_refusal()
@@ -1454,6 +1582,7 @@ def write_prepared(
             wwise_check=wwise_check,
             xwb_check=xwb_check,
             upk_check=upk_check,
+            pak_check=pak_check,
         )
         assert not isinstance(complete_scope, PrepareRefusal)
         plan = InstallPlan(

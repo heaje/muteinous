@@ -53,14 +53,15 @@ If the volume is refused, the service can run without saving results.
 
 `GameSession.prepare(review, exclude=..., cancelled=...)` turns a reviewed scope
 into staged censored loose PCM/ADPCM WAV, loose Ogg Vorbis or Ogg Opus, loose
-MP3, inline Ogg Vorbis in uncompressed UE3 packages, supported
+MP3, inline Ogg Vorbis in uncompressed UE3 packages or UE4 `.pak` files, supported
 direct audio entries in ZIP and VPK archives, eligible Ogg Opus entries in
 P3A archives, or already-uncompressed 16-bit PCM Wwise media, and an install
 plan. See [ZIP writing](zip-reading.md#writing-censored-audio-back),
 [VPK writing](vpk-reading.md#writing-censored-audio-back), and
 [Wwise writing](wwise-reading.md#writing-censored-audio-back).
-Vorbis writing also supports inline sounds in uncompressed UE3 packages; UE4
-`.pak`, IoStore, ZIP, VPK and P3A entries remain unsupported for writing.
+Vorbis writing also supports inline sounds in uncompressed UE3 packages and
+loose `.ogg` entries or cooked inline-Ogg `SoundWave` files in UE4 `.pak`.
+Other `.pak` audio, IoStore, ZIP, VPK and P3A entries remain unsupported.
 Every plan is marked experimental because game loading is unproven. The
 developer install command applies it only after its explicit confirmations and
 final freshness check.
@@ -70,8 +71,9 @@ final freshness check.
   folder is reported as `FOLDER_UNREADABLE` with paths; scanning again cannot
   fix it. A line blocks when it has not been analyzed,
   is unaligned or undecided, or would change and is not a supported loose
-  encoding, supported direct ZIP/VPK audio entry, eligible P3A Ogg Opus entry,
-  or supported Wwise PCM. P3A bank sounds and other encodings are refused. P3A
+  encoding, supported UE3/UE4 Vorbis sound, supported direct ZIP/VPK audio entry,
+  eligible P3A Ogg Opus entry, or supported Wwise PCM. P3A bank sounds and other
+  encodings are refused. P3A
   entries use the added mod archive when its recognized route is usable;
   otherwise a safe archive rewrite is attempted. P3A route and conflict rules
   are described in the [P3A writing guide](p3a-reading.md#writing-censored-sounds).
@@ -85,6 +87,11 @@ final freshness check.
   cannot be changed with it, or any Unreal package in the folder is unreadable
   or may contain audio the app cannot read. That last condition can make every
   UE3 line in a game unwritable; the refusal reason is shown.
+  UE4 pak lines are blocked for signed paks, encrypted paks or entries, identical
+  copies that cannot all be changed, another pak's different version of a file
+  (including delete records), any unreadable pak or possibly-audio entry, and
+  IoStore containers. Any of these folder-wide conditions can make every pak
+  line unwritable; the refusal reason is shown.
   Any blocking line refuses preparation
   (`LINES_BLOCKED`) until it is resolved or left out.
   Language that is unverified, or that language rules leave out, is a warning
@@ -133,7 +140,8 @@ final freshness check.
   the content of every file the plan replaces.
 
 Limits: only loose PCM/ADPCM WAV, loose Ogg Vorbis, loose Ogg Opus, or MP3
-files, inline Ogg Vorbis in uncompressed UE3 packages, supported direct audio
+files, inline Ogg Vorbis in uncompressed UE3 packages, loose `.ogg` entries or
+cooked inline-Ogg `SoundWave` files in UE4 `.pak`, supported direct audio
 entries in ZIP or VPK archives, eligible P3A Ogg Opus entries using the mod
 route or safe rewrite fallback, and already-uncompressed 16-bit PCM Wwise media are prepared, and only
 for silence censorship. ZIP entries use the same
