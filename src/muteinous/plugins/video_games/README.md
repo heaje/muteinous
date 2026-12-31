@@ -19,6 +19,12 @@ route is available and clean, the affected VPK is rewritten. See the
 [VPK writing guide](../../../../docs/vpk-reading.md#writing-censored-audio-back).
 No real archive has been tested or game acceptance confirmed.
 
+CLI preparation can censor silence in loose mono or stereo Ogg Vorbis files
+without re-encoding. The staged file is decoded and checked; Vorbis inside ZIP,
+VPK, P3A, and Unreal assets remains unwritable. Synthetic streams and FFmpeg's
+decoder only; libvorbis-produced files and game acceptance are unverified. See
+the [Ogg writing guide](../../../../docs/ogg-wavc-scanning.md#writing-censored-ogg-vorbis).
+
 P3A archives are read in place and supported audio entries, including banks,
 are passed to existing readers; nested archives are refused. See the
 [P3A reading guide](../../../../docs/p3a-reading.md). No app screen uses this

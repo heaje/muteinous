@@ -50,7 +50,8 @@ were changed by another program or have no saved original, the default is to
 refuse. `--leave-changed` restores the other files and leaves those files
 untouched. Scan again before the next apply: restore does not keep file times.
 
-Only silence in loose PCM/ADPCM WAV, Ogg Opus, and MP3, supported direct ZIP/VPK
+Only silence in loose PCM/ADPCM WAV, loose Ogg Vorbis, loose Ogg Opus, and MP3,
+supported direct ZIP/VPK
 audio entries, eligible P3A Ogg Opus entries using the recognized added-mod
 route or safe archive-rewrite fallback, and already-uncompressed 16-bit PCM
 Wwise media can be installed. P3A rewrite saves the original before replacement

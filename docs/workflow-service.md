@@ -52,12 +52,15 @@ If the volume is refused, the service can run without saving results.
 ## Prepare step
 
 `GameSession.prepare(review, exclude=..., cancelled=...)` turns a reviewed scope
-into staged censored loose PCM/ADPCM WAV, loose Ogg Opus, loose MP3, supported
+into staged censored loose PCM/ADPCM WAV, loose Ogg Vorbis or Ogg Opus, loose
+MP3, supported
 direct audio entries in ZIP and VPK archives, eligible Ogg Opus entries in
 P3A archives, or already-uncompressed 16-bit PCM Wwise media, and an install
 plan. See [ZIP writing](zip-reading.md#writing-censored-audio-back),
 [VPK writing](vpk-reading.md#writing-censored-audio-back), and
 [Wwise writing](wwise-reading.md#writing-censored-audio-back).
+Vorbis writing is limited to loose files; Vorbis entries inside containers
+remain unsupported for writing.
 Every plan is marked experimental because game loading is unproven. The
 developer install command applies it only after its explicit confirmations and
 final freshness check.
@@ -125,7 +128,7 @@ final freshness check.
   files by size and modification time; `Installer.apply` additionally verifies
   the content of every file the plan replaces.
 
-Limits: only loose PCM/ADPCM WAV, Ogg Opus, or MP3 files, supported direct audio
+Limits: only loose PCM/ADPCM WAV, Ogg Vorbis, Ogg Opus, or MP3 files, supported direct audio
 entries in ZIP or VPK archives, eligible P3A Ogg Opus entries using the mod
 route or safe rewrite fallback, and already-uncompressed 16-bit PCM Wwise media are prepared, and only
 for silence censorship. ZIP entries use the same

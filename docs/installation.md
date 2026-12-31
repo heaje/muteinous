@@ -64,7 +64,8 @@ An install plan is produced by the workflow's prepare step (see
 game stamp taken when the scan ran, so Apply compares the game with that scan-time
 stamp rather than with a fresh one.
 
-Silence censorship can be prepared for loose PCM/ADPCM WAV, Ogg Opus and MP3,
+Silence censorship can be prepared for loose PCM/ADPCM WAV, loose Ogg Vorbis,
+loose Ogg Opus and MP3,
 supported direct ZIP/VPK audio entries, eligible direct P3A Ogg Opus entries,
 already-uncompressed 16-bit PCM Wwise media, and loose XACT wave-bank entries
 stored as PCM 8/16-bit or Microsoft ADPCM. XWB writing changes selected wave

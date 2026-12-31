@@ -57,7 +57,7 @@ def _line_reason(reason: LineBlock) -> str:
         case LineBlock.NOT_ANALYZED:
             return "speech analysis is incomplete"
         case LineBlock.UNSUPPORTED_FORMAT:
-            return "the audio is not a supported loose PCM/ADPCM WAV, Ogg Opus or MP3 file, supported audio directly inside a ZIP, P3A or VPK archive, a Wwise sound already stored as uncompressed 16-bit PCM, or a PCM/MS ADPCM sound in a loose XACT wave bank"
+            return "the audio is not a supported loose PCM/ADPCM WAV, Ogg Vorbis, Ogg Opus or MP3 file, supported audio directly inside a ZIP, P3A or VPK archive, a Wwise sound already stored as uncompressed 16-bit PCM, or a PCM/MS ADPCM sound in a loose XACT wave bank"
         case LineBlock.OTHER_COPY:
             return "another copy of this sound in the game folder would keep the old words, or a short copy of it in a sound bank cannot be matched to one sound"
         case LineBlock.UNCHECKED_COPIES:
