@@ -2,8 +2,12 @@
 
 Apply saves a verified copy of each file it replaces before writing the
 installation. Saved originals and a manifest are kept in the application data
-folder, under an installation-specific folder. The manifest records the files
-and directories managed by that apply operation.
+folder, under an installation-specific folder. The version-2 manifest records
+managed files and directories and the install scope: excluded line IDs, lines
+scanned and changed, excluded lines that would have changed, excluded blocking
+counts by reason, language coverage counts, and unreadable-file counts. It
+stores no words or dialogue. Partial coverage is derived from the scope.
+Version 1 is not supported; no released command wrote that version.
 
 Close the game and anything that updates it, such as its launcher, before
 apply or restore. Each file is checked immediately before replacement, but
@@ -69,4 +73,8 @@ file sizes and times, and content fingerprints for replaced files. The first
 version supports Windows games on local NTFS drives only; Linux and macOS
 running checks are a later issue.
 
-No user-facing command is available yet; tracked in #456.
+The developer-only plan, apply, verify and restore commands are documented in
+the [install command guide](install-command.md). Every prepared plan is
+experimental because game loading has not been proven; Apply requires its
+separate confirmation. This is not a UI, and real-game acceptance and playback
+remain unverified.

@@ -52,11 +52,14 @@ results.
 ## Prepare step
 
 `GameSession.prepare(review, exclude=..., cancelled=...)` turns a reviewed scope
-into staged censored WAV files and an install plan. It does not install
-anything; the plan is applied with `Installer.apply`.
+into staged censored WAV files and an install plan. Every plan is marked
+experimental because game loading is unproven. The developer install command
+applies it only after its explicit confirmations and final freshness check.
 
-- Scope: `scope_of(review, exclude)` lists the lines that would change, the
-  lines that block, and warnings. A line blocks when it has not been analyzed,
+- Scope: `GameSession.scope(review, exclude)` exposes the lines that would
+  change, lines that block, and warnings from `scope_of`. An unreadable game
+  folder is reported as `FOLDER_UNREADABLE` with paths; scanning again cannot
+  fix it. A line blocks when it has not been analyzed,
   is unaligned or undecided, or would change and is not a loose, uncompressed
   PCM WAV. Any blocking line refuses preparation (`LINES_BLOCKED`) until it is
   resolved or left out.
@@ -76,6 +79,14 @@ anything; the plan is applied with `Installer.apply`.
 - Staged files: a successful call returns a `PreparedInstall`. Its staged files
   live under the application data folder until it is closed (`close()` or a
   `with` block). Abandoned staging is removed by the next preparation.
+- Recorded scope: the applied version-2 manifest records excluded line IDs,
+  scanned/changed counts, excluded matching and blocked counts, language
+  coverage counts, and unreadable-file counts. It stores no words or dialogue;
+  `partial` is derived.
+- Outdated installation: `session.installed_outdated(manifest)` compares its
+  recorded edit basis with current saved evidence and settings. `None` means
+  the comparison cannot be made; otherwise it returns stale reasons. This is
+  an explicit verify operation, not automatic marking.
 - Before Apply: call `session.check_prepared(prepared)` immediately before
   `Installer.apply`. An empty tuple means the plan is still current; otherwise it
   returns the stale reasons or a `PrepareRefusal`. `check_prepared` compares game
@@ -83,4 +94,6 @@ anything; the plan is applied with `Installer.apply`.
   the content of every file the plan replaces.
 
 Limits: only loose, uncompressed PCM WAV files and silence censorship are
-prepared. There is no command or user interface for this step yet.
+prepared. Scanning and speech analysis cover the whole folder, without a file
+filter. There is a developer command but no user interface; real-game
+acceptance and playback remain unverified.
