@@ -134,21 +134,19 @@ def wwise_checker(
             cancelled=cancelled,
         )
         target_offsets = {(ref.path, ref.key): ref.offset for ref in index.media}
+        patch_instructions = {
+            (path, patch.offset): patch.instruction
+            for path, patches in plan.patches.items()
+            for patch in patches
+        }
         instructions = {}
         for sid, target in targets.items():
             offset = target_offsets.get((target.path, target.key))
             if offset is None:
                 continue
-            patch = next(
-                (
-                    item
-                    for item in plan.patches.get(target.path, ())
-                    if item.offset == offset
-                ),
-                None,
-            )
-            if patch is not None:
-                instructions[sid] = patch.instruction
+            instruction = patch_instructions.get((target.path, offset))
+            if instruction is not None:
+                instructions[sid] = instruction
         return WwiseCheck(
             plan.problems, plan.patches, instructions, dict(sizes), unchecked
         )

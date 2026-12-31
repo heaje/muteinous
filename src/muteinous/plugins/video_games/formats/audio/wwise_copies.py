@@ -286,24 +286,55 @@ def plan_copies(
         else:
             target_refs[target_id] = ref
 
+    digest_cache: dict[tuple[str, int], bytes] = {}
+
+    def sample_digest(ref: MediaRef) -> bytes:
+        location = (ref.path, ref.offset)
+        if location not in digest_cache:
+            assert ref.media.data_offset is not None and ref.media.data_size is not None
+            with paths(ref.path).open("rb") as stream:
+                digest_cache[location] = _digest(
+                    stream, ref.offset + ref.media.data_offset, ref.media.data_size
+                )
+        return digest_cache[location]
+
+    complete_by_shape: dict[tuple[int, int, int], list[MediaRef]] = {}
+    for ref in index.media:
+        if (
+            ref.media.complete
+            and ref.media.pcm16
+            and ref.media.channels is not None
+            and ref.media.rate is not None
+            and ref.media.data_size is not None
+        ):
+            complete_by_shape.setdefault(
+                (ref.media.channels, ref.media.rate, ref.media.data_size), []
+            ).append(ref)
+
     identity: dict[str, tuple[int, int, int, bytes]] = {}
     groups: dict[tuple[int, int, int, bytes], list[str]] = {}
     for target_id, ref in target_refs.items():
         _check(cancelled)
         assert ref.media.channels is not None and ref.media.rate is not None
         assert ref.media.data_size is not None and ref.media.data_offset is not None
-        with paths(ref.path).open("rb") as stream:
-            ident = (
-                ref.media.channels,
-                ref.media.rate,
-                ref.media.data_size,
-                _digest(
-                    stream, ref.offset + ref.media.data_offset, ref.media.data_size
-                ),
-            )
+        ident = (
+            ref.media.channels,
+            ref.media.rate,
+            ref.media.data_size,
+            sample_digest(ref),
+        )
         identity[target_id] = ident
         groups.setdefault(ident, []).append(target_id)
     instructions: dict[str, AudioInstruction] = {}
+    recordings: dict[tuple[int, int, int, bytes], list[MediaRef]] = {}
+    target_shapes = {(ident[0], ident[1], ident[2]) for ident in groups}
+    for shape in target_shapes:
+        for ref in complete_by_shape.get(shape, ()):
+            _check(cancelled)
+            assert ref.media.channels is not None
+            assert ref.media.rate is not None and ref.media.data_size is not None
+            recording = (*shape, sample_digest(ref))
+            recordings.setdefault(recording, []).append(ref)
     for ident, group in groups.items():
         first = targets[group[0]].instruction
         cuts = tuple(
@@ -320,31 +351,11 @@ def plan_copies(
         for target_id in group:
             instructions[target_id] = instruction
         locations = {(target_refs[key].path, target_refs[key].key) for key in group}
-        for ref in index.media:
-            _check(cancelled)
-            if (
-                ref.media.complete
-                and ref.media.pcm16
-                and ref.media.channels == ident[0]
-                and ref.media.rate == ident[1]
-                and ref.media.data_size == ident[2]
-            ):
-                assert (
-                    ref.media.data_offset is not None
-                    and ref.media.data_size is not None
-                )
-                with paths(ref.path).open("rb") as stream:
-                    if (
-                        _digest(
-                            stream,
-                            ref.offset + ref.media.data_offset,
-                            ref.media.data_size,
-                        )
-                        == ident[3]
-                        and (ref.path, ref.key) not in locations
-                    ):
-                        for target_id in group:
-                            problems[target_id] = CopyProblem.OTHER_COPY
+        if any(
+            (ref.path, ref.key) not in locations for ref in recordings.get(ident, ())
+        ):
+            for target_id in group:
+                problems[target_id] = CopyProblem.OTHER_COPY
     return _evaluate_prefetch(
         index, targets, target_refs, identity, instructions, problems, paths, cancelled
     )
@@ -363,107 +374,155 @@ def _evaluate_prefetch(
     prefetch_patches: dict[str, list[MediaPatch]] = {}
     prefix_index: dict[bytes, list[MediaRef]] = {}
     prefix_index_built = False
+    targets_by_format: dict[tuple[int | None, int | None, int | None], list[str]] = {}
+    targets_by_media_id: dict[int, list[str]] = {}
+    active_by_format: dict[tuple[int | None, int | None, int | None], set[str]] = {}
+    active_by_media_id: dict[int, set[str]] = {}
+    target_ids_by_ref: dict[tuple[str, str | None], list[str]] = {}
+    target_groups = _target_groups(target_refs, identity)
+    for key, ref in target_refs.items():
+        fmt = (ref.media.format_tag, ref.media.channels, ref.media.rate)
+        targets_by_format.setdefault(fmt, []).append(key)
+        if key not in problems:
+            active_by_format.setdefault(fmt, set()).add(key)
+        if ref.media_id is not None:
+            targets_by_media_id.setdefault(ref.media_id, []).append(key)
+            if key not in problems:
+                active_by_media_id.setdefault(ref.media_id, set()).add(key)
+        target_ids_by_ref.setdefault((ref.path, ref.key), []).append(key)
+
+    def mark(key: str, problem: CopyProblem = CopyProblem.OTHER_COPY) -> None:
+        if key in problems:
+            return
+        problems[key] = problem
+        ref = target_refs[key]
+        active_by_format[
+            (ref.media.format_tag, ref.media.channels, ref.media.rate)
+        ].discard(key)
+        if ref.media_id is not None:
+            active_by_media_id[ref.media_id].discard(key)
+
+    explanations_by_prefetch: list[tuple[MediaRef, tuple[MediaRef, ...]]] = []
+    for pref in index.media:
+        _check(cancelled)
+        media = pref.media
+        if (
+            media.complete
+            or media.data_offset is None
+            or pref.size <= media.data_offset
+        ):
+            continue
+        fmt = (media.format_tag, media.channels, media.rate)
+        if not (
+            active_by_format.get(fmt)
+            or (pref.media_id is not None and active_by_media_id.get(pref.media_id))
+        ):
+            continue
+        if not prefix_index_built:
+            for full in index.media:
+                _check(cancelled)
+                if full.media.complete:
+                    with paths(full.path).open("rb") as stream:
+                        stream.seek(full.offset)
+                        prefix_index.setdefault(stream.read(16), []).append(full)
+            prefix_index_built = True
+        with paths(pref.path).open("rb") as stream:
+            stream.seek(pref.offset)
+            prefix = stream.read(16)
+        explanations: list[MediaRef] = []
+        with paths(pref.path).open("rb") as pstream:
+            for full in prefix_index.get(prefix, ()):
+                _check(cancelled)
+                if full.size < pref.size:
+                    continue
+                with paths(full.path).open("rb") as qstream:
+                    if _prefix_equal(
+                        pstream, pref.offset, qstream, full.offset, pref.size
+                    ):
+                        explanations.append(full)
+        explanations_by_prefetch.append((pref, tuple(explanations)))
+
+    render_digests: dict[tuple[str, str | None, int, int, int], bytes] = {}
+    own_digests: dict[tuple[str, int, int], bytes] = {}
+
     while True:
         changed = False
         prefetch_patches = {}
-        for pref in index.media:
+        for pref, matched_refs in explanations_by_prefetch:
             _check(cancelled)
-            media = pref.media
-            if (
-                media.complete
-                or media.data_offset is None
-                or pref.size <= media.data_offset
-            ):
-                continue
-            amount = pref.size
-            concerned = [
-                key
-                for key, ref in target_refs.items()
-                if (media.format_tag, media.channels, media.rate)
-                == (ref.media.format_tag, ref.media.channels, ref.media.rate)
-                or (pref.media_id is not None and pref.media_id == ref.media_id)
-            ]
-            if not concerned:
-                continue
-            if not prefix_index_built:
-                for full in index.media:
-                    _check(cancelled)
-                    if full.media.complete:
-                        with paths(full.path).open("rb") as stream:
-                            stream.seek(full.offset)
-                            prefix_index.setdefault(stream.read(16), []).append(full)
-                prefix_index_built = True
-            with paths(pref.path).open("rb") as stream:
-                stream.seek(pref.offset)
-                prefix = stream.read(16)
-            candidates = []
-            for full in prefix_index.get(prefix, []):
-                _check(cancelled)
-                if full.size >= amount:
-                    candidates.append(full)
-            explanations: list[tuple[MediaRef, str | None]] = []
-            with paths(pref.path).open("rb") as pstream:
-                for full in candidates:
-                    with paths(full.path).open("rb") as qstream:
-                        if _prefix_equal(
-                            pstream, pref.offset, qstream, full.offset, amount
-                        ):
-                            key = next(
-                                (
-                                    k
-                                    for k, r in target_refs.items()
-                                    if r == full and k not in problems
-                                ),
-                                None,
-                            )
-                            explanations.append((full, key))
-            if not explanations:
-                for key in concerned:
-                    if key not in problems:
-                        problems[key] = CopyProblem.OTHER_COPY
+            if not matched_refs:
+                fmt = (pref.media.format_tag, pref.media.channels, pref.media.rate)
+                if active_by_format.get(fmt):
+                    for key in targets_by_format.get(fmt, ()):
+                        mark(key)
+                        changed = True
+                if pref.media_id is not None and active_by_media_id.get(pref.media_id):
+                    for key in targets_by_media_id.get(pref.media_id, ()):
+                        mark(key)
                         changed = True
                 continue
-            active = [
-                (ref, key)
-                for ref, key in explanations
-                if key is not None and key not in problems
-            ]
+            active: list[tuple[MediaRef, str]] = []
+            rendered: set[bytes] = set()
+            render_failed = False
+            for ref in matched_refs:
+                ids = target_ids_by_ref.get((ref.path, ref.key), ())
+                target_id = next((item for item in ids if item not in problems), None)
+                if target_id is None:
+                    own_key = (pref.path, pref.offset, pref.size)
+                    if own_key not in own_digests:
+                        with paths(pref.path).open("rb") as stream:
+                            own_digests[own_key] = _digest(
+                                stream, pref.offset, pref.size
+                            )
+                    rendered.add(own_digests[own_key])
+                    continue
+                active.append((ref, target_id))
+                instruction = instructions[target_id]
+                digest_key = (ref.path, ref.key, ref.offset, id(instruction), pref.size)
+                if digest_key not in render_digests:
+                    with paths(ref.path).open("rb") as stream:
+                        try:
+                            render_digests[digest_key] = _render_digest(
+                                stream, ref, instruction, pref.size
+                            )
+                        except ValueError:
+                            mark(target_id, CopyProblem.LAYOUT)
+                            changed = True
+                            render_failed = True
+                            break
+                rendered.add(render_digests[digest_key])
+            if render_failed:
+                continue
             if not active:
                 continue
-            rendered: set[bytes] = set()
-            for ref, key in explanations:
-                with paths(pref.path if key is None else ref.path).open("rb") as stream:
-                    rendered.add(
-                        _render_digest(stream, ref, instructions[key], amount)
-                        if key is not None
-                        else _digest(stream, pref.offset, amount)
-                    )
+            own_key = (pref.path, pref.offset, pref.size)
+            if own_key not in own_digests:
+                with paths(pref.path).open("rb") as stream:
+                    own_digests[own_key] = _digest(stream, pref.offset, pref.size)
+            own = own_digests[own_key]
             if len(rendered) != 1:
                 for _, key in active:
-                    if key is not None and key not in problems:
-                        problems[key] = CopyProblem.OTHER_COPY
+                    if key not in problems:
+                        mark(key)
                         changed = True
             else:
-                with paths(pref.path).open("rb") as own_stream:
-                    own = _digest(own_stream, pref.offset, amount)
                 if next(iter(rendered)) != own:
                     ref, key = active[0]
-                    if key is not None:
-                        prefetch_patches.setdefault(pref.path, []).append(
-                            MediaPatch(
-                                pref.offset,
-                                pref.size,
-                                ref.path,
-                                ref.offset,
-                                ref.size,
-                                instructions[key],
-                            )
+                    prefetch_patches.setdefault(pref.path, []).append(
+                        MediaPatch(
+                            pref.offset,
+                            pref.size,
+                            ref.path,
+                            ref.offset,
+                            ref.size,
+                            instructions[key],
                         )
-        for group in _target_groups(target_refs, identity):
+                    )
+        for group in target_groups:
             if any(key in problems for key in group):
                 for key in group:
                     if key not in problems:
-                        problems[key] = CopyProblem.OTHER_COPY
+                        mark(key)
                         changed = True
         if not changed:
             break

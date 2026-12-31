@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+import muteinous.plugins.video_games.formats.audio.wwise_copies as copies
 from muteinous.core.audio.pcm import CensorSpan, PCMFormat
 from muteinous.core.filtering.audio_edits import AudioInstruction
 from muteinous.core.filtering.settings import AudioStyle
@@ -260,6 +261,78 @@ def test_package_stream_and_nested_bank_prefetch_are_patched(tmp_path: Path) -> 
     assert {patch.offset for patch in plan.patches["copy.pck"]} == {
         ref.offset for ref in package_refs
     }
+
+
+def test_many_distinct_sounds_bound_digest_and_render_calls(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    count = 50
+    sounds = {
+        f"target-{number}.wem": _wem(
+            samples=tuple(range(number * 16 + 1, number * 16 + 17))
+        )
+        for number in range(count)
+    }
+    for name, data in sounds.items():
+        (tmp_path / name).write_bytes(data)
+    bank = build_bank(
+        [(number + 1, data[:-8]) for number, data in enumerate(sounds.values())]
+    )
+    (tmp_path / "prefetch.bnk").write_bytes(bank)
+    paths = {name: tmp_path / name for name in (*sounds, "prefetch.bnk")}
+    index = index_wwise((name, path) for name, path in paths.items())
+    targets = {
+        f"target-{number}": CopyTarget(
+            f"target-{number}.wem",
+            None,
+            PCMFormat(8000, 1, "s16", 16),
+            _instruction(),
+        )
+        for number in range(count)
+    }
+    calls = {"digest": 0, "render": 0}
+    original_digest = copies._digest
+    original_render = copies._render_digest
+
+    def counted_digest(*args: object, **kwargs: object) -> bytes:
+        calls["digest"] += 1
+        return original_digest(*args, **kwargs)  # type: ignore[arg-type]
+
+    def counted_render(*args: object, **kwargs: object) -> bytes:
+        calls["render"] += 1
+        return original_render(*args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(copies, "_digest", counted_digest)
+    monkeypatch.setattr(copies, "_render_digest", counted_render)
+    plan = plan_copies(index, targets, paths.__getitem__)
+    assert plan.problems == {}
+    assert len(plan.patches["prefetch.bnk"]) == count
+    assert calls["digest"] <= 4 * count
+    assert calls["render"] <= 2 * count
+
+
+def test_unrenderable_prefetch_target_is_reported_as_layout(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    full = _wem()
+    parsed = parse_media(io.BytesIO(full), 0, len(full))
+    assert parsed is not None and parsed.data_offset is not None
+    bank = build_bank([(4, full[: parsed.data_offset + 8])])
+    sources = {}
+    for name, data in {"target.wem": full, "prefetch.bnk": bank}.items():
+        sources[name] = tmp_path / name
+        sources[name].write_bytes(data)
+    index = index_wwise((name, path) for name, path in sources.items())
+    target = CopyTarget(
+        "target.wem", None, PCMFormat(8000, 1, "s16", 16), _instruction()
+    )
+
+    def invalid_render(*_args: object, **_kwargs: object) -> bytes:
+        raise ValueError("invalid censor span")
+
+    monkeypatch.setattr(copies, "_render_digest", invalid_render)
+    plan = plan_copies(index, {"target": target}, sources.__getitem__)
+    assert plan.problems == {"target": CopyProblem.LAYOUT}
 
 
 def test_unknown_candidates_and_unreadable_paths_are_unchecked(tmp_path: Path) -> None:
