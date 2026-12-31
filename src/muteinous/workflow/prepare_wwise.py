@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 
 from muteinous.core.filtering.audio_edits import AudioInstruction
 from muteinous.infrastructure.installation.originals import OriginalView
+from muteinous.infrastructure.tools.vgmstream import VgmstreamDecoder
 from muteinous.models.source import SourceAssetId, SourceFingerprint
 from muteinous.plugins.video_games.formats.audio.wwise_copies import (
     CopyProblem,
@@ -30,12 +31,19 @@ if TYPE_CHECKING:
 
 
 @dataclass(frozen=True, slots=True)
+class WwiseOptions:
+    vorbis: bool = False
+    ignore_archives: bool = False
+
+
+@dataclass(frozen=True, slots=True)
 class WwiseCheck:
     problems: Mapping[str, CopyProblem]
     patches: Mapping[str, tuple[MediaPatch, ...]]
     instructions: Mapping[str, AudioInstruction]
     sizes: Mapping[str, int]
     unchecked: tuple[str, ...]
+    decoder: Callable[[], VgmstreamDecoder] | None = None
 
 
 def target_map(review: Review, segment_ids: Iterable[str]) -> dict[str, CopyTarget]:
@@ -47,13 +55,19 @@ def target_map(review: Review, segment_ids: Iterable[str]) -> dict[str, CopyTarg
         audio = review.preview.line(sid).audio if review.preview is not None else None
         if parts is None or audio is None or audio.instruction is None:
             continue
-        targets[sid] = CopyTarget(parts[0], parts[1], metadata.pcm, audio.instruction)
+        targets[sid] = CopyTarget(
+            parts[0],
+            parts[1],
+            metadata.pcm,
+            audio.instruction,
+            metadata.native_encoding == "wwise-vorbis",
+        )
     return targets
 
 
 def wwise_parts(sid: str, native_encoding: str) -> tuple[str, str | None] | None:
-    """Return a loose WEM or Wwise container location when PCM-writable."""
-    if native_encoding != "wwise-pcm":
+    """Return a loose WEM or Wwise container location for supported media."""
+    if native_encoding not in {"wwise-pcm", "wwise-vorbis"}:
         return None
     if sid.startswith("wem:"):
         path = sid[4:]
@@ -100,25 +114,38 @@ def installation_files(
 
 
 def wwise_checker(
-    game: Path, app_root: Path, cancelled: Callable[[], bool] | None = None
+    game: Path,
+    app_root: Path,
+    cancelled: Callable[[], bool] | None = None,
+    *,
+    options: WwiseOptions = WwiseOptions(),
+    decoder: Callable[[], VgmstreamDecoder] | None = None,
 ) -> Callable[[Mapping[str, CopyTarget]], WwiseCheck]:
     """Build a reusable lazy index and assess requested Wwise targets."""
     view: OriginalView | None = None
     indexed = False
     cached_index: WwiseIndex | None = None
     indexed_files: tuple[tuple[str, Path], ...] = ()
-    unchecked: tuple[str, ...] = ()
     sizes: dict[str, int] = {}
 
     def check(targets: Mapping[str, CopyTarget]) -> WwiseCheck:
-        nonlocal view, indexed, indexed_files, unchecked, cached_index
+        nonlocal view, indexed, indexed_files, cached_index
+        disabled = {
+            key: CopyProblem.NOT_ENABLED
+            for key, target in targets.items()
+            if target.vorbis and not options.vorbis
+        }
+        targets = {
+            key: target for key, target in targets.items() if key not in disabled
+        }
+        if not targets:
+            return WwiseCheck(disabled, {}, {}, {}, (), decoder)
         if not indexed:
             view = OriginalView(game, app_root)
             indexed_files, unreadable = installation_files(game, view)
             index = index_wwise(
                 indexed_files, unreadable=unreadable, cancelled=cancelled
             )
-            unchecked = index.unchecked
             sizes.update(
                 (relative, path.stat().st_size) for relative, path in indexed_files
             )
@@ -131,6 +158,7 @@ def wwise_checker(
             index,
             targets,
             lambda relative: view.path(Path(relative)),
+            ignore_archives=options.ignore_archives,
             cancelled=cancelled,
         )
         target_offsets = {(ref.path, ref.key): ref.offset for ref in index.media}
@@ -148,7 +176,12 @@ def wwise_checker(
             if instruction is not None:
                 instructions[sid] = instruction
         return WwiseCheck(
-            plan.problems, plan.patches, instructions, dict(sizes), unchecked
+            {**disabled, **plan.problems},
+            plan.patches,
+            instructions,
+            dict(sizes),
+            tuple(sorted(set(index.unchecked) | set(index.archives))),
+            decoder,
         )
 
     return check
@@ -182,6 +215,7 @@ def write_wwise_files(
                 lambda source: view.path(Path(source)),
                 expected=review.scan.fingerprints.get(SourceAssetId(relative)),
                 cancelled=cancelled,
+                decoder=check.decoder,
             )
         except ReadCancelled:
             raise

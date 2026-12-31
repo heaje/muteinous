@@ -22,6 +22,7 @@ Reference-based navigation, not a determination of amendment scope. Read the [fu
 - [Amendment 2026-11-30: standalone PCM WAV as the next native audio format](decisions-amendments-m1-m2.md#amendment-2026-11-30-standalone-pcm-wav-as-the-next-native-audio-format)
 - [Approved Issue #55 implementation decisions (2026-12-01)](decisions-amendments-m1-m2.md#approved-issue-55-implementation-decisions-2026-12-01)
 - [Approved M2 exit and M3 filtering decisions (2026-12-02)](decisions-filtering.md#approved-m2-exit-and-m3-filtering-decisions-2026-12-02)
+- [Amendment 2026-12-31: silence compressed Wwise Vorbis in place (#469)](decisions-amendments-december.md#amendment-2026-12-31-silence-compressed-wwise-vorbis-in-place-469)
 
 
 ## Numbered decisions

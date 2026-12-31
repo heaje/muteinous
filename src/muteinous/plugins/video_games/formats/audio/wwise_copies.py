@@ -23,6 +23,7 @@ from muteinous.plugins.video_games.formats.audio.wwise_chain import (
     _matches_chain,
     list_wwise_chain,
 )
+from muteinous.plugins.video_games.formats.audio.wwise_vorbis import read_vorbis_layout
 from muteinous.plugins.video_games.formats.audio.wwise_writer import (
     MediaPatch,
     WwiseMedia,
@@ -64,6 +65,7 @@ class MediaRef:
 class WwiseIndex:
     media: tuple[MediaRef, ...]
     unchecked: tuple[str, ...]
+    archives: tuple[str, ...] = ()
 
 
 def _check(cancelled: Callable[[], bool] | None) -> None:
@@ -110,6 +112,7 @@ def index_wwise(
 ) -> WwiseIndex:
     refs: list[MediaRef] = []
     unchecked = set(unreadable)
+    archives: set[str] = set()
     formats = audio_formats()
     for path, source in files:
         _check(cancelled)
@@ -191,13 +194,14 @@ def index_wwise(
                 if suffix in {".wem", ".bnk", ".pck"}:
                     unchecked.add(path)
                 elif archive_candidate(stream, path, size, head, formats):
-                    unchecked.add(path)
+                    archives.add(path)
         except OSError:
             unchecked.add(path)
-    return WwiseIndex(tuple(refs), tuple(sorted(unchecked)))
+    return WwiseIndex(tuple(refs), tuple(sorted(unchecked)), tuple(sorted(archives)))
 
 
 class CopyProblem(StrEnum):
+    NOT_ENABLED = "not-enabled"
     UNCHECKED = "unchecked"
     OTHER_COPY = "other-copy"
     LAYOUT = "layout"
@@ -212,6 +216,7 @@ class CopyTarget:
     key: str | None
     pcm: PCMFormat
     instruction: AudioInstruction
+    vorbis: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -254,27 +259,44 @@ def plan_copies(
     targets: Mapping[str, CopyTarget],
     paths: Callable[[str], Path],
     *,
+    ignore_archives: bool = False,
     cancelled: Callable[[], bool] | None = None,
 ) -> CopyPlan:
-    if index.unchecked:
+    if index.unchecked or (index.archives and not ignore_archives):
         return CopyPlan({}, {key: CopyProblem.UNCHECKED for key in targets})
     problems: dict[str, CopyProblem] = {}
     refs_by_location = {(ref.path, ref.key): ref for ref in index.media}
     target_refs: dict[str, MediaRef] = {}
+    target_kinds: dict[str, str] = {}
     for target_id, target in targets.items():
         _check(cancelled)
         ref = refs_by_location.get((target.path, target.key))
-        if (
-            ref is None
-            or not ref.media.pcm16
-            or ref.media.channels != target.pcm.channels
-            or ref.media.rate != target.pcm.rate
-            or ref.media.data_size is None
-            or ref.media.data_size // (2 * target.pcm.channels) != target.pcm.frames
-        ):
+        valid = False
+        if ref is not None and ref.media.complete:
+            if target.vorbis and ref.media.format_tag == 0xFFFF:
+                try:
+                    with paths(ref.path).open("rb") as stream:
+                        layout = read_vorbis_layout(stream, ref.offset, ref.size)
+                    valid = (layout.channels, layout.rate, layout.frames) == (
+                        target.pcm.channels,
+                        target.pcm.rate,
+                        target.pcm.frames,
+                    )
+                except MalformedFormat, UnsupportedFormat, OSError:
+                    valid = False
+            elif not target.vorbis and ref.media.pcm16:
+                valid = (
+                    ref.media.channels == target.pcm.channels
+                    and ref.media.rate == target.pcm.rate
+                    and ref.media.data_size is not None
+                    and ref.media.data_size // (2 * target.pcm.channels)
+                    == target.pcm.frames
+                )
+        if not valid or ref is None:
             problems[target_id] = CopyProblem.LAYOUT
         else:
             target_refs[target_id] = ref
+            target_kinds[target_id] = "vorbis" if target.vorbis else "pcm"
 
     digest_cache: dict[tuple[str, int], bytes] = {}
 
@@ -288,26 +310,33 @@ def plan_copies(
                 )
         return digest_cache[location]
 
-    complete_by_shape: dict[tuple[int, int, int], list[MediaRef]] = {}
+    complete_by_shape: dict[tuple[str, int, int, int], list[MediaRef]] = {}
     for ref in index.media:
         if (
             ref.media.complete
-            and ref.media.pcm16
+            and (ref.media.pcm16 or ref.media.format_tag == 0xFFFF)
             and ref.media.channels is not None
             and ref.media.rate is not None
             and ref.media.data_size is not None
         ):
             complete_by_shape.setdefault(
-                (ref.media.channels, ref.media.rate, ref.media.data_size), []
+                (
+                    "vorbis" if ref.media.format_tag == 0xFFFF else "pcm",
+                    ref.media.channels,
+                    ref.media.rate,
+                    ref.media.data_size,
+                ),
+                [],
             ).append(ref)
 
-    identity: dict[str, tuple[int, int, int, bytes]] = {}
-    groups: dict[tuple[int, int, int, bytes], list[str]] = {}
+    identity: dict[str, tuple[str, int, int, int, bytes]] = {}
+    groups: dict[tuple[str, int, int, int, bytes], list[str]] = {}
     for target_id, ref in target_refs.items():
         _check(cancelled)
         assert ref.media.channels is not None and ref.media.rate is not None
         assert ref.media.data_size is not None and ref.media.data_offset is not None
         ident = (
+            target_kinds[target_id],
             ref.media.channels,
             ref.media.rate,
             ref.media.data_size,
@@ -316,8 +345,8 @@ def plan_copies(
         identity[target_id] = ident
         groups.setdefault(ident, []).append(target_id)
     instructions: dict[str, AudioInstruction] = {}
-    recordings: dict[tuple[int, int, int, bytes], list[MediaRef]] = {}
-    target_shapes = {(ident[0], ident[1], ident[2]) for ident in groups}
+    recordings: dict[tuple[str, int, int, int, bytes], list[MediaRef]] = {}
+    target_shapes = {(ident[0], ident[1], ident[2], ident[3]) for ident in groups}
     for shape in target_shapes:
         for ref in complete_by_shape.get(shape, ()):
             _check(cancelled)
@@ -355,7 +384,7 @@ def _evaluate_prefetch(
     index: WwiseIndex,
     targets: Mapping[str, CopyTarget],
     target_refs: Mapping[str, MediaRef],
-    identity: Mapping[str, tuple[int, int, int, bytes]],
+    identity: Mapping[str, tuple[str, int, int, int, bytes]],
     instructions: Mapping[str, AudioInstruction],
     problems: dict[str, CopyProblem],
     paths: Callable[[str], Path],
@@ -584,9 +613,9 @@ def _evaluate_prefetch(
 
 def _target_groups(
     target_refs: Mapping[str, MediaRef],
-    identity: Mapping[str, tuple[int, int, int, bytes]],
+    identity: Mapping[str, tuple[str, int, int, int, bytes]],
 ) -> tuple[tuple[str, ...], ...]:
-    groups: dict[tuple[int, int, int, bytes], list[str]] = {}
+    groups: dict[tuple[str, int, int, int, bytes], list[str]] = {}
     for key in target_refs:
         groups.setdefault(identity[key], []).append(key)
     return tuple(tuple(group) for group in groups.values())

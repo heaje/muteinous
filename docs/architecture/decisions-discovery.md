@@ -27,6 +27,8 @@ Reference-based navigation, not a determination of amendment scope. Read the [fu
 - [Amendment 2026-12-31: read raw ACM sounds that end early as far as they go (#446)](decisions-amendments-december.md#amendment-2026-12-31-read-raw-acm-sounds-that-end-early-as-far-as-they-go-446)
 - [Amendment 2026-12-31: report skipped clips in headerless Opus files (#385)](decisions-amendments-december.md#amendment-2026-12-31-report-skipped-clips-in-headerless-opus-files-385)
 
+- [Amendment 2026-12-31: silence compressed Wwise Vorbis in place (#469)](decisions-amendments-december.md#amendment-2026-12-31-silence-compressed-wwise-vorbis-in-place-469)
+
 ## Numbered decisions
 
 ## D132 — Prohibit maintained game-specific knowledge in the codebase

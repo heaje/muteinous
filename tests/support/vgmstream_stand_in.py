@@ -41,6 +41,79 @@ def main(args: list[str]) -> None:
                 target.setframerate(rate)
                 target.writeframes(data)
         return
+    if len(raw) >= 0x42 and raw[:4] == b"RIFF" and raw[8:12] == b"WAVE":
+        position = 12
+        wwise_vorbis = None
+        while position + 8 <= len(raw):
+            kind, size = struct.unpack_from("<4sI", raw, position)
+            body = position + 8
+            if body + size > len(raw):
+                _fail("invalid synthetic Wwise Vorbis")
+            if kind == b"fmt " and size == 0x42:
+                tag, count, sample_rate = struct.unpack_from("<HHI", raw, body)
+                if tag == 0xFFFF:
+                    frames = struct.unpack_from("<I", raw, body + 0x18)[0]
+                    short_exp, long_exp = raw[body + 0x40 : body + 0x42]
+                    seek = struct.unpack_from("<I", raw, body + 0x28)[0]
+                    first = struct.unpack_from("<I", raw, body + 0x2C)[0]
+                    wwise_vorbis = (
+                        count,
+                        sample_rate,
+                        frames,
+                        short_exp,
+                        long_exp,
+                        seek,
+                        first,
+                    )
+            elif kind == b"data":
+                data_body, data_size = body, size
+            position = body + size
+        if wwise_vorbis is not None:
+            count, sample_rate, frames, short_exp, long_exp, seek, first = wwise_vorbis
+            cursor = first
+            packets = []
+            while cursor < data_size:
+                packet_size = struct.unpack_from("<H", raw, data_body + cursor)[0]
+                payload = raw[
+                    data_body + cursor + 2 : data_body + cursor + 2 + packet_size
+                ]
+                if not payload:
+                    _fail("invalid synthetic Wwise Vorbis packet")
+                packets.append(payload)
+                cursor += packet_size + 2
+            samples = [0] * (frames * count)
+            previous, prior_position = 0, 0
+            for index, payload in enumerate(packets):
+                mode = payload[0] & 1
+                block = 1 << (long_exp if mode else short_exp)
+                current_position = (
+                    0 if index == 0 else prior_position + (previous + block) // 4
+                )
+                if index and (
+                    any(value & 0xFE for value in packets[index - 1])
+                    or any(value & 0xFE for value in payload)
+                ):
+                    value = 400 + ((sum(payload) + sum(packets[index - 1])) % 500)
+                    for frame in range(
+                        max(0, prior_position), min(frames, current_position)
+                    ):
+                        for channel in range(count):
+                            samples[frame * count + channel] = value
+                prior_position, previous = current_position, block
+            data = struct.pack(f"<{len(samples)}h", *samples)
+            metadata, encoding = "Wwise", "Wwise Vorbis"
+            _emit(
+                1,
+                1,
+                count,
+                sample_rate,
+                data,
+                metadata,
+                encoding,
+                None,
+                Path(args[args.index("-o") + 1]) if "-m" not in args else None,
+            )
+            return
     data = b""
     channels = rate = 0
     loop = None
