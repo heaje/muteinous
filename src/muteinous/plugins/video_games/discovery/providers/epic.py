@@ -77,10 +77,13 @@ class EpicProvider(InstallationProvider):
 
         folders = self._data_folders
         if folders is None:
-            if state.os != OperatingSystem.WINDOWS:
+            if state.os == OperatingSystem.MACOS:
+                folders = self._macos_data_folders
+            elif state.os == OperatingSystem.WINDOWS:
+                folders = self._windows_data_folders
+            else:
                 state.issue("Epic", f"automatic discovery unavailable on {state.os}")
                 return
-            folders = self._windows_data_folders
         for folder in folders(state):
             state.step()
             sources = self._ordinary_data_folder(state, folder)
@@ -204,6 +207,23 @@ class EpicProvider(InstallationProvider):
         return sources[0], sources[1]
 
     @staticmethod
+    def _usable_default_folder(state: context.DiscoveryContext, folder: Path) -> bool:
+        if not context._valid_path(folder) or not state.allows_location(folder):
+            return False
+        try:
+            info = folder.lstat()
+        except FileNotFoundError, NotADirectoryError:
+            return False
+        except OSError as error:
+            state.issue(folder, str(error))
+            return False
+        return (
+            context._ordinary(info)
+            and stat.S_ISDIR(info.st_mode)
+            and any(EpicProvider._data_sources(folder))
+        )
+
+    @staticmethod
     def _windows_data_folders(state: context.DiscoveryContext) -> Iterator[Path]:
         values = _windows_registry_values(state)
         found = False
@@ -221,20 +241,17 @@ class EpicProvider(InstallationProvider):
         default_folder = (
             Path(program_data) / "Epic/EpicGamesLauncher/Data" if program_data else None
         )
-        if (
-            default_folder is not None
-            and context._valid_path(default_folder)
-            and state.allows_location(default_folder)
-        ):
+        if default_folder is not None:
             # Missing legacy default is expected when the launcher is absent.
-            try:
-                info = default_folder.lstat()
-            except FileNotFoundError, NotADirectoryError:
-                return
-            except OSError as error:
-                state.issue(default_folder, str(error))
-                return
-            if not context._ordinary(info) or not stat.S_ISDIR(info.st_mode):
-                return
-            if any(EpicProvider._data_sources(default_folder)):
+            if EpicProvider._usable_default_folder(state, default_folder):
                 yield default_folder
+
+    @staticmethod
+    def _macos_data_folders(state: context.DiscoveryContext) -> Iterator[Path]:
+        home = Path.home()
+        for folder in (
+            home / "Library/Application Support/Epic/EpicGamesLauncher/Data",
+            home / "Library/Application Support/com.epicgames.eglv2",
+        ):
+            if EpicProvider._usable_default_folder(state, folder):
+                yield folder

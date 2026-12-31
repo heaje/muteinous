@@ -97,10 +97,22 @@ class SteamProvider(InstallationProvider):
     def discover(self, state: context.DiscoveryContext) -> None:
         roots = self._roots
         if roots is None:
-            if state.os != OperatingSystem.WINDOWS:
+            if state.os == OperatingSystem.WINDOWS:
+                roots = self._windows_roots
+            elif state.os == OperatingSystem.LINUX:
+                roots = self._linux_roots
+            elif state.os == OperatingSystem.MACOS:
+                roots = self._macos_roots
+            else:
                 state.issue("Steam", f"automatic discovery unavailable on {state.os}")
                 return
-            roots = self._windows_roots
+        home = Path.home() if state.os == OperatingSystem.LINUX else None
+        flatpak_root = (
+            (home / ".var/app/com.valvesoftware.Steam/.local/share/Steam").resolve()
+            if home is not None
+            else None
+        )
+        flatpak_library = home / ".local/share/Steam" if home is not None else None
         libraries: dict[str, Path] = {}
         seen_roots: set[str] = set()
         for root in roots(state):
@@ -143,6 +155,12 @@ class SteamProvider(InstallationProvider):
                         Path(location)
                     ):
                         library = Path(location)
+                        if (
+                            flatpak_root is not None
+                            and root == flatpak_root
+                            and library == flatpak_library
+                        ):
+                            library = root
                         if not state.allows_location(library):
                             continue
                         libraries[_directory_key(library)] = library
@@ -181,3 +199,40 @@ class SteamProvider(InstallationProvider):
                 path = Path(program_files) / "Steam"
                 if context._valid_path(path):
                     yield path
+
+    @staticmethod
+    def _linux_roots(state: context.DiscoveryContext) -> Iterator[Path]:
+        home = Path.home()
+        for relative in (
+            ".local/share/Steam",
+            ".steam/steam",
+            ".steam/root",
+            ".steam/debian-installation",
+            "snap/steam/common/.local/share/Steam",
+            ".snap/data/steam/common/.local/share/Steam",
+            ".var/app/com.valvesoftware.Steam/.local/share/Steam",
+        ):
+            root = SteamProvider._portable_root(home / relative)
+            if root is not None:
+                yield root
+
+    @staticmethod
+    def _macos_roots(state: context.DiscoveryContext) -> Iterator[Path]:
+        root = SteamProvider._portable_root(
+            Path.home() / "Library/Application Support/Steam"
+        )
+        if root is not None:
+            yield root
+
+    @staticmethod
+    def _portable_root(root: Path) -> Path | None:
+        try:
+            (root / "steamapps").lstat()
+        except FileNotFoundError, NotADirectoryError:
+            return None
+        except OSError:
+            pass
+        try:
+            return root.resolve()
+        except OSError, RuntimeError, ValueError:
+            return root
