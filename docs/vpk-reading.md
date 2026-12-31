@@ -75,8 +75,11 @@ Preparation can write supported direct audio entries using the existing audio
 writers. It first checks whether the game's `gameinfo.txt` search paths show a
 `*/custom/*` wildcard for the relevant game path ID before the archive. When
 that route is established, the censored file is added at
-`custom/muteinous/<entry path>` and the VPK is left untouched. If no such route
-is found, the archive is rewritten instead.
+`custom/muteinous/<entry path>` and the VPK is left untouched. If no shared
+custom wildcard route exists, an earlier ordinary directory mount can be used
+when its loose-file destination is clean; the censored file is added directly
+at `<directory>/<entry path>`. If neither route is available and clean, the
+archive is rewritten.
 
 Rewriting changes only censored entries. Single-file and multi-part archives
 are supported; offsets, CRCs, and version-2 checksums are rebuilt, while other

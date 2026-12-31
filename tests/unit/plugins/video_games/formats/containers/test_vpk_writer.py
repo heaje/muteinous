@@ -342,6 +342,32 @@ def test_preload_chunk_and_preload_only_replacements(tmp_path: Path) -> None:
     assert list(rejected.iterdir()) == []
 
 
+def test_numbered_chunk_preload_only_entry_can_be_rewritten(tmp_path: Path) -> None:
+    original_content = b"preload-only"
+    raw, chunks = build_vpk_set(
+        [("preload.bin", original_content, len(original_content), 7)],
+        version=1,
+    )
+    directory = tmp_path / "origin.vpk"
+    directory.write_bytes(raw)
+    chunk = tmp_path / "origin-7.vpk"
+    chunk.write_bytes(chunks[7])
+    replacement = tmp_path / "replacement"
+    replacement.write_bytes(b"changed-data")
+    staging = tmp_path / "stage"
+    staging.mkdir()
+
+    result = _rewrite(directory, {7: chunk}, {"preload.bin": replacement}, staging)
+
+    assert len(result) == 1
+    layout = read_layout(result[0].path)
+    assert layout.records[0].archive_index == 7
+    assert layout.records[0].data_size == 0
+    output = tmp_path / "entry"
+    extract_entry(result[0].path, layout, "preload.bin", output, volume=None)
+    assert output.read_bytes() == replacement.read_bytes()
+
+
 @pytest.mark.parametrize(
     "new_data", [b"abcdefghijklmnopqrstuvw", b"abc", b"ABCDEFGHIJKLMNOP"]
 )

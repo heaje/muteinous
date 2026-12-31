@@ -625,6 +625,10 @@ def _read_equal(
 def _hash_region(
     paths: Mapping[int | None, Path], layout: VPKLayout, rec: _Record
 ) -> SourceFingerprint:
+    if not rec.data_size:
+        hasher = SourceHasher()
+        hasher.update(rec.preload)
+        return hasher.fingerprint()
     path = (
         paths[None]
         if rec.archive_index == EMBEDDED_ARCHIVE_INDEX

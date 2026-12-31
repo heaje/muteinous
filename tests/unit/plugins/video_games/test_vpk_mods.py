@@ -392,3 +392,115 @@ def test_signature_tree_is_walked_once_for_same_archive(
     )
     assert result["a"] == result["b"] == VPKRoute()
     assert calls == 1
+
+
+def direct_game(root: Path, lines: str, *, version: int = 1) -> None:
+    config(root / "modx", lines)
+    make_archive(root / "modx/modx_voice_dir.vpk", version=version)
+
+
+def test_earlier_plain_directory_route(tmp_path: Path) -> None:
+    (tmp_path / "modx/update").mkdir(parents=True)
+    direct_game(
+        tmp_path,
+        '"game" "modx/update" "game" "modx/modx_voice.vpk"',
+    )
+    assert route(tmp_path).destination == "modx/update/sound/vo/a.wav"
+
+
+def test_gameinfo_folder_dot_routes_to_game_root(tmp_path: Path) -> None:
+    config(
+        tmp_path,
+        '"game+mod" "|gameinfo_path|." "game" "|gameinfo_path|modx/modx_voice.vpk"',
+    )
+    make_archive(tmp_path / "modx/modx_voice_dir.vpk")
+    assert route(tmp_path).destination == "sound/vo/a.wav"
+
+
+def test_missing_plain_directory_rewrites(tmp_path: Path) -> None:
+    direct_game(
+        tmp_path,
+        '"game" "modx/missing" "game" "modx/modx_voice.vpk"',
+    )
+    assert route(tmp_path) == VPKRoute()
+
+
+def test_plain_directory_pak_containing_entry_rewrites(tmp_path: Path) -> None:
+    (tmp_path / "modx/update").mkdir(parents=True)
+    direct_game(
+        tmp_path,
+        '"game" "modx/update" "game" "modx/modx_voice.vpk"',
+    )
+    containing(tmp_path / "modx/update/pak01_dir.vpk")
+    assert route(tmp_path) == VPKRoute()
+
+
+def test_plain_destination_managed_or_unmanaged(tmp_path: Path) -> None:
+    (tmp_path / "modx/update/sound/vo").mkdir(parents=True)
+    direct_game(
+        tmp_path,
+        '"game" "modx/update" "game" "modx/modx_voice.vpk"',
+    )
+    destination = tmp_path / "modx/update/sound/vo/a.wav"
+    destination.write_bytes(b"existing")
+    assert route(tmp_path) == VPKRoute()
+    assert (
+        route(
+            tmp_path,
+            managed=lambda relative: (
+                relative.casefold() == "modx/update/sound/vo/a.wav"
+            ),
+        ).destination
+        == "modx/update/sound/vo/a.wav"
+    )
+
+
+def test_distinct_archives_sharing_direct_destination_rewrite(tmp_path: Path) -> None:
+    (tmp_path / "modx/update").mkdir(parents=True)
+    direct_game(
+        tmp_path,
+        '"game" "modx/update" "game" "modx/modx_voice.vpk" "game" "modx/second.vpk"',
+    )
+    containing(tmp_path / "modx/modx_voice_dir.vpk", "sound/vo/other.wav")
+    containing(tmp_path / "modx/second_dir.vpk")
+    result = check_vpk_routes(
+        tmp_path,
+        {
+            "a": ("modx/modx_voice_dir.vpk", "sound/vo/a.wav"),
+            "b": ("modx/second_dir.vpk", "sound/vo/a.wav"),
+        },
+    )
+    assert result == {"a": VPKRoute(), "b": VPKRoute()}, result
+
+
+def test_wildcard_is_preferred_to_earlier_plain_directory(tmp_path: Path) -> None:
+    (tmp_path / "modx/update").mkdir(parents=True)
+    direct_game(
+        tmp_path,
+        '"game" "modx/update" "game+mod" "modx/custom/*" "game" "modx/modx_voice.vpk"',
+    )
+    assert route(tmp_path).destination == "modx/custom/muteinous/sound/vo/a.wav"
+
+
+def test_plain_directory_after_archive_is_not_candidate(tmp_path: Path) -> None:
+    (tmp_path / "modx/update").mkdir(parents=True)
+    direct_game(
+        tmp_path,
+        '"game" "modx/modx_voice.vpk" "game" "modx/update"',
+    )
+    assert route(tmp_path) == VPKRoute()
+
+
+def test_unclean_direct_route_still_checks_signed_archive(tmp_path: Path) -> None:
+    (tmp_path / "modx/update").mkdir(parents=True)
+    direct_game(
+        tmp_path,
+        '"game" "modx/update" "game" "modx/modx_voice.vpk"',
+        version=2,
+    )
+    archive = tmp_path / "modx/modx_voice_dir.vpk"
+    content = bytearray(archive.read_bytes())
+    content[24:28] = (1).to_bytes(4, "little")
+    archive.write_bytes(content)
+    containing(tmp_path / "modx/update/pak01_dir.vpk")
+    assert route(tmp_path).problem == VPKProblem.SIGNED

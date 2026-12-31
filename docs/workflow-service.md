@@ -67,8 +67,9 @@ final freshness check.
   is unaligned or undecided, or would change and is not a supported loose
   encoding, supported direct ZIP/VPK audio entry, or eligible direct P3A Ogg
   Opus entry. P3A bank sounds and other encodings are refused. P3A entries
-  without a recognized mod route block as `no-mod-route`; VPK entries use an
-  established custom-file route when available and otherwise rewrite the VPK.
+  without a recognized mod route block as `no-mod-route`; VPK entries use a
+  shared `custom/*` route first, otherwise a clean earlier plain-folder route,
+  and rewrite the VPK when neither loose-file route is available.
   Unclear VPK load order or a possible competing mod source blocks preparation.
   Any blocking line refuses preparation
   (`LINES_BLOCKED`) until it is resolved or left out.
@@ -95,8 +96,9 @@ final freshness check.
   removes it and any `mods` folder created by Muteinous. Existing destination
   files are never overwritten.
 - VPK changes: a detected custom-file route adds censored files under
-  `custom/muteinous/`; otherwise affected archives and required numbered
-  volumes are rewritten. Each staged VPK is checked before install. For any
+  `custom/muteinous/`; absent that route, a clean earlier plain-folder route
+  adds files directly under that folder. Otherwise affected archives and
+  required numbered volumes are rewritten. Each staged VPK is checked before install. For any
   multi-file installation, all files are prepared and checked before
   installation starts. A failure partway through installation leaves it
   marked incomplete; Restore returns every file, with no automatic rollback.

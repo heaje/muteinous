@@ -461,12 +461,91 @@ def check_vpk_routes(
                         return True
         return False
 
+    def direct_clean(
+        folder: Path,
+        entry: str,
+        contexts: list[tuple[_Config, list[tuple[int, _Search, Path, bool]], int]],
+    ) -> str | None:
+        folder_parts = _parts(folder, game)
+        if folder_parts is None:
+            return None
+        parent = game
+        for part in folder_parts:
+            parent, state = resolve(parent, (part,))
+            if state != "found" or not _ordinary_dir(parent):
+                return None
+        parts = tuple(entry.replace("\\", "/").split("/"))
+        current = folder
+        output_parts = list(folder.relative_to(game).parts)
+        missing = False
+        for index, part in enumerate(parts):
+            current, state = resolve(current, (part,))
+            if state == "ambiguous":
+                return None
+            if state == "missing":
+                output_parts.extend(parts[index:])
+                missing = True
+                break
+            output_parts.append(current.name)
+            if index < len(parts) - 1 and not _ordinary_dir(current):
+                return None
+        if not missing:
+            try:
+                if not stat.S_ISREG(current.lstat().st_mode):
+                    return None
+                destination = current
+                if not managed(destination.relative_to(game).as_posix()):
+                    return None
+            except OSError, ValueError:
+                return None
+        try:
+            for child in folder.iterdir():
+                if _PAK.fullmatch(child.name) and contains(child, entry):
+                    return None
+        except OSError:
+            return None
+        for conf, _refs, candidate_index in contexts:
+            for search in conf.searches[:candidate_index]:
+                if "game" not in search.ids:
+                    continue
+                if search.conditional:
+                    return None
+                try:
+                    mounted = mount_path(conf, search.value)
+                except ValueError:
+                    return None
+                if mounted is None:
+                    continue
+                path, wildcard = mounted
+                actual = locate(path)
+                if actual is None and path.suffix.casefold() == ".vpk":
+                    actual = locate(path.with_name(path.stem + "_dir.vpk"))
+                if actual is None:
+                    continue
+                if wildcard:
+                    if child_conflicts(actual, entry, include_muteinous=True):
+                        return None
+                elif path.suffix.casefold() == ".vpk":
+                    if contains(actual, entry):
+                        return None
+                else:
+                    if loose(actual, entry):
+                        return None
+                    try:
+                        for pak in actual.iterdir():
+                            if _PAK.fullmatch(pak.name) and contains(pak, entry):
+                                return None
+                    except OSError:
+                        return None
+        return "/".join(output_parts)
+
     route_context: dict[
         str,
         tuple[
             Path, str, list[tuple[_Config, list[tuple[int, _Search, Path, bool]], int]]
         ],
     ] = {}
+    direct_route_ids: set[str] = set()
     candidate_sets: list[dict[tuple[str, ...], tuple[int, _Search, Path]]] = []
     for line_id, (archive_rel, entry) in lines.items():
         archive_parts = tuple(archive_rel.replace("\\", "/").split("/"))
@@ -511,6 +590,7 @@ def check_vpk_routes(
         if any(any(wild for _, _, _, wild in refs) for _, refs in refs_by_config):
             continue
         candidate_sets = []
+        direct_sets: list[dict[tuple[str, ...], tuple[int, _Search, Path]]] = []
         context = []
         for conf, refs in refs_by_config:
             first_idx, mount_search, _, _ = min(refs, key=lambda ref: ref[0])
@@ -521,20 +601,31 @@ def check_vpk_routes(
                 result[line_id] = VPKRoute(problem=VPKProblem.LOAD_ORDER_UNCLEAR)
                 break
             candidates = []
+            direct_candidates: list[tuple[int, _Search, Path]] = []
             for idx, search in enumerate(conf.searches[:first_idx]):
                 normalized_value = search.value.replace("\\", "/")
-                if (
-                    not normalized_value.endswith("/*")
-                    or "game" not in search.ids
-                    or "game" not in mount_search.ids
-                ):
+                if "game" not in search.ids or "game" not in mount_search.ids:
                     continue
+                if normalized_value.endswith("/*"):
+                    is_wildcard = True
+                else:
+                    is_wildcard = False
                 try:
                     mp = mount_path(conf, search.value)
                 except ValueError:
                     continue
                 assert mp is not None
                 candidate, wild = mp
+                if (
+                    not wild
+                    and not search.conditional
+                    and candidate.suffix.casefold() != ".vpk"
+                ):
+                    located_direct = locate(candidate)
+                    if located_direct is not None and _ordinary_dir(located_direct):
+                        direct_candidates.append((idx, search, located_direct))
+                if not is_wildcard:
+                    continue
                 parts = _parts(candidate, game)
                 if wild and parts is not None:
                     located = locate(candidate)
@@ -563,18 +654,45 @@ def check_vpk_routes(
                     for x in candidates
                 }
             )
+            direct_sets.append(
+                {
+                    tuple(p.casefold() for p in (_parts(x[2], game) or ())): x
+                    for x in direct_candidates
+                }
+            )
             context.append((conf, refs, first_idx))
         if result[line_id].problem:
             continue
-        if not candidate_sets or any(not x for x in candidate_sets):
+        wildcard_shared: set[tuple[str, ...]] = set()
+        if candidate_sets and all(candidate_sets):
+            wildcard_shared = set(candidate_sets[0])
+            for candidate_map in candidate_sets[1:]:
+                wildcard_shared &= set(candidate_map)
+        if wildcard_shared:
+            key = next(key for key in candidate_sets[0] if key in wildcard_shared)
+            chosen = candidate_sets[0][key][2]
+        else:
+            if not direct_sets or any(not candidates for candidates in direct_sets):
+                continue
+            direct_shared = set(direct_sets[0])
+            for candidate_map in direct_sets[1:]:
+                direct_shared &= set(candidate_map)
+            if not direct_shared:
+                continue
+            key = next(key for key in direct_sets[0] if key in direct_shared)
+            chosen = direct_sets[0][key][2]
+            destination = direct_clean(chosen, entry, context)
+            if destination is None:
+                continue
+            if "\\" in entry:
+                continue
+            try:
+                validate_destination(destination)
+            except InstallationError:
+                continue
+            result[line_id] = VPKRoute(destination)
+            direct_route_ids.add(line_id)
             continue
-        shared = set(candidate_sets[0])
-        for candidate_map in candidate_sets[1:]:
-            shared &= set(candidate_map)
-        if not shared:
-            continue
-        key = next(key for key in candidate_sets[0] if key in shared)
-        chosen = candidate_sets[0][key][2]
         if chosen.exists() and not _ordinary_dir(chosen):
             result[line_id] = VPKRoute(problem=VPKProblem.LOAD_ORDER_UNCLEAR)
             continue
@@ -603,7 +721,10 @@ def check_vpk_routes(
         if len(pairs) > 1:
             for line_ids in pairs.values():
                 for line_id in line_ids:
-                    result[line_id] = VPKRoute(problem=VPKProblem.CONFLICT)
+                    if line_id in direct_route_ids:
+                        result[line_id] = VPKRoute()
+                    else:
+                        result[line_id] = VPKRoute(problem=VPKProblem.CONFLICT)
     for line_id, (folder, entry, context) in route_context.items():
         if result[line_id].destination is not None and conflicts(
             folder, entry, context
