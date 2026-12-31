@@ -1,18 +1,109 @@
+import io
 from pathlib import Path
 
 import pytest
 
-from muteinous.plugins.video_games.formats.audio.pak_copies import PakMod, PakModFile
+from muteinous.core.audio.pcm import CensorSpan, PCMFormat
+from muteinous.core.filtering.audio_edits import AudioInstruction
+from muteinous.core.filtering.settings import AudioStyle
+from muteinous.infrastructure.sources.fingerprints import fingerprint_file
+from muteinous.models.segment import SegmentKey
+from muteinous.plugins.video_games.formats.audio.ogg import OGG_FORMAT
+from muteinous.plugins.video_games.formats.audio.ogg_vorbis_writer import (
+    write_censored_vorbis,
+)
+from muteinous.plugins.video_games.formats.audio.pak_copies import (
+    PakMod,
+    PakModFile,
+    PakTarget,
+    index_pak,
+    plan_pak_copies,
+)
 from muteinous.plugins.video_games.formats.audio.pak_mod import write_pak_mod
+from muteinous.plugins.video_games.formats.containers.pak import (
+    copy_entry,
+    read_directory,
+)
 from muteinous.plugins.video_games.formats.errors import MalformedFormat
+from tests.support.legacy_package import build_package
 from tests.support.pak import PakFixtureEntry, build_pak
+from tests.support.vorbis import synthetic_vorbis
+
+
+def _instruction(info: PCMFormat) -> AudioInstruction:
+    return AudioInstruction(
+        SegmentKey("content", "segment"),
+        AudioStyle.SILENCE,
+        0.0,
+        "cosine",
+        (CensorSpan(0.1, 0.2, 0.3, 0.4),),
+    )
+
+
+def _exercise(
+    tmp_path: Path, entries: tuple[PakFixtureEntry, ...], key: str, patched: str
+) -> None:
+    source = tmp_path / "source.pak"
+    source.write_bytes(build_pak(entries, version=5))
+    index = index_pak(((source.name, source),))
+    ogg = synthetic_vorbis()
+    info_reader = OGG_FORMAT.open(io.BytesIO(ogg), len(ogg))
+    try:
+        info = info_reader.info
+    finally:
+        info_reader.close()
+    target = PakTarget(source.name, key, info, _instruction(info))
+    plan = plan_pak_copies(index, {"target": target}, lambda _name: source)
+    assert not plan.problems
+    original = tmp_path / "original.ogg"
+    censored = tmp_path / "censored.ogg"
+    original.write_bytes(ogg)
+    write_censored_vorbis(
+        original,
+        censored,
+        plan.instructions["target"],
+        fingerprint=fingerprint_file(original),
+        pcm=info,
+    )
+    mod_path = tmp_path / "mod.pak"
+    write_pak_mod(
+        plan.mods[0],
+        lambda _name: source,
+        {next(iter(plan.edits)): censored},
+        mod_path,
+        work=tmp_path / "work",
+    )
+    with source.open("rb") as stream:
+        source_dir = read_directory(stream, source.stat().st_size)
+        source_entries = {item.path: item for item in source_dir.entries}
+    with mod_path.open("rb") as stream:
+        directory = read_directory(stream, mod_path.stat().st_size)
+        for entry in directory.entries:
+            output = bytearray()
+            copy_entry(stream, directory, entry, output.extend)
+            source_content = bytearray()
+            with source.open("rb") as source_stream:
+                copy_entry(
+                    source_stream,
+                    source_dir,
+                    source_entries[entry.path],
+                    source_content.extend,
+                )
+            if entry.path == patched:
+                item = next(file for file in plan.mods[0].files if file.name == patched)
+                replacement = censored.read_bytes()
+                assert (
+                    bytes(output[item.offset : item.offset + item.size]) == replacement
+                )
+                source_content[item.offset : item.offset + item.size] = replacement
+            assert bytes(output) == bytes(source_content)
 
 
 def test_patch_range_hash_mismatch_removes_staged_file(tmp_path: Path) -> None:
     source = tmp_path / "source.pak"
     source.write_bytes(build_pak((PakFixtureEntry("voice.ogg", b"OggS-original"),)))
     replacement = tmp_path / "replacement.ogg"
-    replacement.write_bytes(b"OggS-replaced")
+    replacement.write_bytes(b"OggS-replace")
     staged = tmp_path / "staged.pak"
     mod = PakMod(
         "source.pak",
@@ -32,3 +123,119 @@ def test_patch_range_hash_mismatch_removes_staged_file(tmp_path: Path) -> None:
         )
 
     assert not staged.exists()
+
+
+def test_loose_ogg_is_censored_in_built_mod(tmp_path: Path) -> None:
+    ogg = synthetic_vorbis()
+    _exercise(
+        tmp_path,
+        (PakFixtureEntry("Audio/voice.ogg", ogg),),
+        "Audio/voice.ogg",
+        "Audio/voice.ogg",
+    )
+
+
+def test_cooked_inline_ogg_is_censored_in_uexp_mod(tmp_path: Path) -> None:
+    ogg = synthetic_vorbis()
+    cooked = build_package("OGG", ogg)
+    _exercise(
+        tmp_path,
+        (
+            PakFixtureEntry("Audio/voice.uasset", cooked.uasset),
+            PakFixtureEntry("Audio/voice.uexp", cooked.uexp),
+        ),
+        "Audio/voice.uasset",
+        "Audio/voice.uexp",
+    )
+
+
+def test_identical_untargeted_copy_refuses_group(tmp_path: Path) -> None:
+    data = synthetic_vorbis()
+    source = tmp_path / "source.pak"
+    source.write_bytes(
+        build_pak(
+            (
+                PakFixtureEntry("Audio/voice.ogg", data),
+                PakFixtureEntry("Elsewhere/copy.ogg", data),
+            )
+        )
+    )
+    index = index_pak(((source.name, source),))
+    reader = OGG_FORMAT.open(io.BytesIO(data), len(data))
+    try:
+        target = PakTarget(
+            source.name, "Audio/voice.ogg", reader.info, _instruction(reader.info)
+        )
+    finally:
+        reader.close()
+    plan = plan_pak_copies(index, {"voice": target}, lambda _name: source)
+    assert plan.problems == {"voice": "other-copy"}
+
+
+def test_different_patch_pak_version_at_virtual_path_refuses(tmp_path: Path) -> None:
+    first = tmp_path / "base.pak"
+    second = tmp_path / "patch.pak"
+    first.write_bytes(
+        build_pak((PakFixtureEntry("Audio/voice.ogg", synthetic_vorbis()),))
+    )
+    second.write_bytes(
+        build_pak((PakFixtureEntry("Audio/voice.ogg", b"OggS-different"),))
+    )
+    index = index_pak(((first.name, first), (second.name, second)))
+    data = synthetic_vorbis()
+    reader = OGG_FORMAT.open(io.BytesIO(data), len(data))
+    try:
+        target = PakTarget(
+            first.name, "Audio/voice.ogg", reader.info, _instruction(reader.info)
+        )
+    finally:
+        reader.close()
+    plan = plan_pak_copies(index, {"voice": target}, lambda name: tmp_path / name)
+    assert plan.problems == {"voice": "other-copy"}
+
+
+def test_signature_iostore_and_unreadable_pak_are_reported(tmp_path: Path) -> None:
+    source = tmp_path / "signed.pak"
+    source.write_bytes(build_pak((PakFixtureEntry("voice.ogg", synthetic_vorbis()),)))
+    (tmp_path / "signed.sig").write_bytes(b"signature")
+    signature = tmp_path / "signed.sig"
+    signed_index = index_pak(((source.name, source), (signature.name, signature)))
+    assert signed_index.signed
+    reader = OGG_FORMAT.open(io.BytesIO(synthetic_vorbis()), len(synthetic_vorbis()))
+    try:
+        signed_target = PakTarget(
+            source.name, "voice.ogg", reader.info, _instruction(reader.info)
+        )
+    finally:
+        reader.close()
+    assert plan_pak_copies(
+        signed_index, {"voice": signed_target}, lambda _name: source
+    ).problems == {"voice": "signed"}
+    utoc = tmp_path / "install.utoc"
+    utoc.write_bytes(b"")
+    assert index_pak(((source.name, source), (utoc.name, utoc))).unchecked
+    broken = tmp_path / "broken.pak"
+    broken.write_bytes(source.read_bytes()[:-1] + b"x")
+    broken_index = index_pak(((broken.name, broken),))
+    assert broken_index.unchecked
+    assert plan_pak_copies(
+        broken_index, {"voice": signed_target}, lambda _name: broken
+    ).problems == {"voice": "unchecked"}
+
+
+def test_unreadable_unrelated_texture_does_not_block_pak(tmp_path: Path) -> None:
+    source = tmp_path / "source.pak"
+    source.write_bytes(
+        build_pak(
+            (
+                PakFixtureEntry("voice.ogg", synthetic_vorbis()),
+                PakFixtureEntry(
+                    "texture.ubulk",
+                    b"unsupported",
+                    method="Oodle",
+                    compressor=lambda _data: b"not-oodle",
+                ),
+            )
+        )
+    )
+    assert not index_pak(((source.name, source),)).unchecked

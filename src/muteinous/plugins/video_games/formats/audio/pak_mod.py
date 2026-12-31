@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-import hashlib
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
 from blake3 import blake3
 
 from muteinous.core.archive_key import ArchiveKey
-from muteinous.infrastructure.sources.fingerprints import fingerprint_file
 from muteinous.models.source import SourceFingerprint
 from muteinous.plugins.video_games.formats.audio.pak_copies import PakMod
 from muteinous.plugins.video_games.formats.containers.pak import (
@@ -72,18 +70,29 @@ def write_pak_mod(
                 with target.open("xb") as output:
                     created.append(target)
                     copy_entry(
-                        archive, directory, entry, output.write,
-                        archive_key=archive_key, cancelled=cancelled,
+                        archive,
+                        directory,
+                        entry,
+                        output.write,
+                        archive_key=archive_key,
+                        cancelled=cancelled,
                     )
                 if item.sound is not None:
                     replacement = sounds[item.sound]
                     if replacement.stat().st_size != item.size:
                         raise MalformedFormat("censored Ogg length changed")
-                    if item.offset < 0 or item.size < 4 or item.offset > target.stat().st_size - item.size:
+                    if (
+                        item.offset < 0
+                        or item.size < 4
+                        or item.offset > target.stat().st_size - item.size
+                    ):
                         raise MalformedFormat("invalid Ogg patch range")
                     if _range_digest(target, item.offset, item.size) != item.sound:
                         raise MalformedFormat("pak Ogg patch range identity mismatch")
-                    with target.open("r+b") as output, replacement.open("rb") as source_ogg:
+                    with (
+                        target.open("r+b") as output,
+                        replacement.open("rb") as source_ogg,
+                    ):
                         output.seek(item.offset)
                         if output.read(4) != b"OggS":
                             raise MalformedFormat("pak patch range is not Ogg")
@@ -106,9 +115,6 @@ def write_pak_mod(
             files=extracted,
             cancelled=cancelled,
         )
-    except BaseException:
-        staged.unlink(missing_ok=True)
-        raise
     finally:
         for path in created:
             path.unlink(missing_ok=True)
