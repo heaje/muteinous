@@ -454,6 +454,10 @@ def pak_format(
                         except (MalformedFormat, UnsupportedFormat) as error:
                             report(entry.path, error, problems, summary)
                             continue
+                        has_soundwave_name = b"SoundWave\0" in package_data
+                        has_codec_name = (
+                            b"OGG\0" in package_data or b"OPUS\0" in package_data
+                        )
                     package = None
                     if export_entry is not None and entry.size <= MAX_PACKAGE_BYTES:
                         try:
@@ -552,8 +556,6 @@ def pak_format(
                             )
                         )
                         continue
-                    if not sound_ranges and not unreadable_subclasses:
-                        continue
                     if not sound_ranges:
                         problems.append(
                             SoundProblem(
@@ -564,15 +566,6 @@ def pak_format(
                             )
                         )
                         continue
-                    if unreadable_subclasses:
-                        problems.append(
-                            SoundProblem(
-                                f"{entry.path}::{unreadable_subclasses[0]}",
-                                UnsupportedFormat(
-                                    f"possible SoundWave subclass {unreadable_subclasses[0]} cannot be read"
-                                ),
-                            )
-                        )
                     if not ({"OGG", "OPUS"} & set(package.names)):
                         problems.append(
                             SoundProblem(
@@ -639,6 +632,15 @@ def pak_format(
                             serial_range=sound_ranges[0],
                         )
                     )
+                    if unreadable_subclasses:
+                        problems.append(
+                            SoundProblem(
+                                f"{entry.path}::{unreadable_subclasses[0]}",
+                                UnsupportedFormat(
+                                    f"possible SoundWave subclass {unreadable_subclasses[0]} cannot be read"
+                                ),
+                            )
+                        )
                 continue
             bank = fmt.sounds is not None
             limit = (

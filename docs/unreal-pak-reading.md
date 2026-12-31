@@ -153,6 +153,8 @@ For the supported layout, the first 1 MiB of the `.uasset` or `.umap` is probed
 while listing. Larger entries are read up to 16 MiB only when that first probe
 names `SoundWave`, `OGG`, or `OPUS`; entries up to the limit are fully copied
 with entry-hash verification, while larger entries are probed to the limit.
+If a package is larger than 1 MiB and the initial probe names none of those
+strings, it is not read further and is neither listed nor reported.
 Supported tables through 16 MiB can therefore be parsed; larger or otherwise
 uninterpretable tables are not listed. Then
 `.uexp`/`.ubulk` audio data is validated when the sound is opened. More than one

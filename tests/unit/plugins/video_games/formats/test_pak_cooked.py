@@ -549,3 +549,29 @@ def test_large_header_level_probe_and_open(reference_only: bool) -> None:
     with fmt.open_sound(io.BytesIO(archive), sound) as reader:
         assert reader.info.channels == 2
         assert sum(len(block) for block in reader.blocks()) > 0
+
+
+def test_codec_name_after_initial_probe_checks_extra_exports() -> None:
+    fixture = build_package(
+        "OGG",
+        encoded_ogg("vorbis", 4800),
+        extra_class_name="RuntimeVoice",
+        extra_export_valid_audio=True,
+        names_before_codec=tuple("F" * 1000 for _ in range(1100)),
+    )
+    archive = build_pak(
+        (
+            PakFixtureEntry("sound.uasset", fixture.uasset, method="Zlib"),
+            PakFixtureEntry("sound.uexp", fixture.uexp),
+        ),
+        version=5,
+    )
+    fmt = pak_format((OGG_FORMAT,))
+    assert fmt.sounds is not None
+    listing = fmt.sounds(io.BytesIO(archive), len(archive))
+    assert not listing.sounds
+    assert any(
+        problem.key == "sound.uasset"
+        and "multiple SoundWave exports" in str(problem.error)
+        for problem in listing.problems
+    )

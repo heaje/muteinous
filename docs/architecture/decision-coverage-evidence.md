@@ -311,8 +311,25 @@ whose audio cannot be read; more than one sound per package; arbitrary-class
 subclass checks when `.uexp` exceeds applicable limits; and tables beyond 16 MiB
 or uninterpretable. IoStore is unchanged. The earlier PR #427 read-only samples
 of installed games found no real example; **no installed game was checked for
-this change**. All new cases use synthetic files. Listing-time measurements for
-the requested four synthetic workloads were not available for this change. See
+this change**. For packages over 1 MiB, if the first 1 MiB names none of
+`SoundWave`, `OGG`, or `OPUS`, the remainder is not read and the package is
+neither listed nor reported.
+
+Synthetic listing-only timing on one Windows PC, median of three runs, baseline
+source extracted from `git archive 2f18c9f src` and current source explicitly
+selected by `PYTHONPATH` (both imported source paths were printed and verified):
+
+| Synthetic workload | Baseline seconds (sounds/problems) | Current seconds (sounds/problems) |
+| --- | ---: | ---: |
+| 500 ordinary cooked SoundWave packages | 0.018303 (500/0) | 0.017930 (500/0) |
+| 200 SoundWave packages with one extra non-audio export | 0.007730 (200/0) | 0.010567 (200/0) |
+| 20 reference-only levels with 4 MiB headers | 0.019419 (0/0) | 0.092470 (0/0) |
+| One level with 5,000 non-audio exports and 5,000 names, with OGG name and no ordinary SoundWave | 0.811159 (0/0) | 0.011613 (0/0) |
+
+These timings cover listing only on synthetic archives; they do not measure disk
+reads or whole scans. The large reference-only case is slower because the
+matching initial name probe causes the supported second read up to the table
+limit. All new cases use synthetic files. See
 the [audio pak
 reader](../../src/muteinous/plugins/video_games/formats/audio/pak.py), [legacy package
 parser](../../src/muteinous/plugins/video_games/formats/containers/legacy_package.py),

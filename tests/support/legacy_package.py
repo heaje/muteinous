@@ -81,8 +81,15 @@ def build_package(
     extra_export_valid_audio: bool = False,
     name_padding: int = 0,
     table_padding: int = 0,
+    names_before_codec: tuple[str, ...] = (),
 ) -> LegacyFixture:
-    names = ["/Script/CoreUObject", "Class", class_name, codec_name or codec]
+    names = [
+        "/Script/CoreUObject",
+        "Class",
+        class_name,
+        *names_before_codec,
+        codec_name or codec,
+    ]
     if extra_class_name is not None:
         names.append(extra_class_name)
     name_data = b"".join(
@@ -128,9 +135,9 @@ def build_package(
     summary += bytes(name_offset - len(summary))
     import_record = struct.pack("<7i", 0, 0, 1, 0, 0, 2, 0) + bytes(import_stride - 28)
     if extra_class_name is not None:
-        import_record += struct.pack("<7i", 0, 0, 1, 0, 0, 4, 0) + bytes(
-            import_stride - 28
-        )
+        import_record += struct.pack(
+            "<7i", 0, 0, 1, 0, 0, names.index(extra_class_name), 0
+        ) + bytes(import_stride - 28)
     export_record = bytearray(export_stride * export_count)
     for index in range(soundwave_exports):
         struct.pack_into(
@@ -141,7 +148,9 @@ def build_package(
     rel = 0
     body: bytes
     if codec == "OGG":
-        prefix = struct.pack("<ii", 1, 1) + struct.pack("<ii", 3, 0)
+        prefix = struct.pack("<ii", 1, 1) + struct.pack(
+            "<ii", names.index(codec_name or codec), 0
+        )
         p = len(prefix) - 8
         bulk = struct.pack(
             "<Iiiq", 0x48, len(payload), len(payload), header_size + p + 28
@@ -152,7 +161,7 @@ def build_package(
             struct.pack("<i", 1)
             + bytes(16)
             + struct.pack("<i", len(external) + 1)
-            + struct.pack("<ii", 3, 0)
+            + struct.pack("<ii", names.index(codec_name or codec), 0)
         )
         chunks = (payload, *external)
         sizes = audio_sizes or tuple(len(chunk) for chunk in chunks)
