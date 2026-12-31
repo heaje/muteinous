@@ -34,7 +34,7 @@
 
 | Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
 | --- | --- | --- | --- | --- |
-| D135 | Initial / as applicable | No implementation evidence | [#20](https://github.com/heaje/muteinous/issues/20) / [retained branch checkpoint `ccaf315`](https://github.com/heaje/muteinous/tree/ccaf315096509037e3784f1d73dca0d25841fdda); [#449](https://github.com/heaje/muteinous/issues/449) | No loader experiment or installation performed/authorized; future safeguards not implemented. [AST](../../.agents/findings/ast-pcm-roundtrip.md), [Vorbis](../../.agents/findings/vorbis-lossy-roundtrip.md), [verification handoff](https://github.com/heaje/muteinous/blob/ccaf315096509037e3784f1d73dca0d25841fdda/.agents/handoffs/issue-20.md). 2026-12-30: [amendment](decisions-amendments-december.md#amendment-2026-12-30-experimental-installation-may-replace-a-game-file-d135-449) allows replacing a game file, including an archive or bundle, in an experimental installation; documentation only, not implemented. |
+| D135 | Initial / as applicable | In progress | [#20](https://github.com/heaje/muteinous/issues/20) / [retained branch checkpoint `ccaf315`](https://github.com/heaje/muteinous/tree/ccaf315096509037e3784f1d73dca0d25841fdda); [#449](https://github.com/heaje/muteinous/issues/449); [#453](https://github.com/heaje/muteinous/issues/453) / [PR #483](https://github.com/heaje/muteinous/pull/483) | The guarded installer exposes an explicit confirmation for unproven loader acceptance, implemented in [guards.py](../../src/muteinous/infrastructure/installation/guards.py) and covered by synthetic [guard tests](../../tests/integration/installation/test_guards.py). No loader experiment or real installation was performed; no command/UI caller exists, and the actual experiment/acceptance remains unverified. |
 
 ## D136
 
@@ -82,7 +82,7 @@
 
 | Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
 | --- | --- | --- | --- | --- |
-| D141 | Initial / as applicable | No implementation evidence | — | — |
+| D141 | Initial / as applicable | In progress | [#453](https://github.com/heaje/muteinous/issues/453) / [PR #483](https://github.com/heaje/muteinous/pull/483) | Shared apply and restore run generic running-state checks and block when running or unknown; synthetic/fake-system cases are covered in [guard tests](../../tests/integration/installation/test_guards.py), with Windows process/API behavior in [process tests](../../tests/unit/infrastructure/platform/test_windows_processes.py). No command/UI caller or real game-folder permission/run test; platform support is limited and non-Windows systems are refused. |
 
 ## D142
 
@@ -90,7 +90,7 @@
 
 | Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
 | --- | --- | --- | --- | --- |
-| D142 | Initial / as applicable | No implementation evidence | — | — |
+| D142 | Initial / as applicable | In progress | [#453](https://github.com/heaje/muteinous/issues/453) / [PR #483](https://github.com/heaje/muteinous/pull/483); [#455](https://github.com/heaje/muteinous/issues/455) / [PR #484](https://github.com/heaje/muteinous/pull/484) | Guard code detects program/source changes and modified installed replacements, and only restores over bytes the installer wrote; verified-original read refusal and restoration cases are covered synthetically by [guard tests](../../tests/integration/installation/test_guards.py), [restore tests](../../tests/integration/installation/test_restore.py), and [originals tests](../../tests/integration/installation/test_originals.py). No real game/update run; recovery requires a user-initiated restore and there is no command/UI caller. |
 
 ## D143
 
