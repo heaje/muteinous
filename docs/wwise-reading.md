@@ -159,23 +159,33 @@ Each stream is subject to the WEM `max_sound_bytes` limit.
 ## Writing censored audio back
 
 The developer install CLI can prepare and apply silence censorship to Wwise
-sounds that are already uncompressed 16-bit PCM: loose `.wem` files,
-back-to-back Wwise stream files, sound-bank media, and streamed, external, or
-bank media in `.pck` packages. Accepted WAVE format tags are `1` and `0xFFFE`,
-with `fmt ` chunk sizes `0x10`, `0x12`, `0x18`, or `0x28`. Wwise Vorbis, ADPCM,
-Opus, and every other encoding remain refused; no codec is changed. D05 and the
-[2026-11-25 native reconstruction fidelity amendment](architecture/decisions-amendments-m1-m2.md)
-allow a different codec only when native and engine compatibility are
-established. That is not established here; the earlier narrow in-game test in
-[the decoder comparison](audio-decoder-comparison.md) is not enough. Wwise
-sounds in ZIP, VPK, or other archives, and big-endian media, are also refused.
+sounds that are already uncompressed 16-bit PCM, and—only with
+`--experimental-wwise-vorbis`—to supported compressed Vorbis packets. The
+compressed path silences packets covering a censored word by zeroing their
+contents except the mode number. It does not decode to PCM for editing or
+re-encode. File size, offsets, tables, seek data, and all other bytes stay
+unchanged. The option is off by default. This is an experimental implementation
+direction, not proof that a game accepts the result; the maintainer's decision
+is to try in-place silencing first, and a real-game test still needs separate
+approval.
 
-The change is in place: file size stays the same and only censored sample bytes
-change. Bank indexes, object data, package tables, loop information, and other
-metadata are untouched; rate, channel count, and sample count are unchanged.
-Staged output is checked against the original before installation. The shared
-installer replaces the file and saves the original; no Wwise mod-file route is
-established from any engine file.
+Compressed writing is limited to the current RIFF little-endian layout:
+format tag `0xFFFF`, a `0x42`-byte `fmt ` chunk, modified packets with 2-byte
+size headers, and two different block sizes. Older `vorb`-chunk layouts,
+standard-packet layouts, equal-block-size files, RIFX, and other codecs are
+refused. Missing vgmstream also refuses the line: byte checks alone cannot show
+that the word is silent. Staged output is independently byte-checked; complete
+copies are decoded before and after with vgmstream to check silence inside the
+word and unchanged sound elsewhere. Prefetch copies are byte-checked only.
+Synthetic CI tests use a stand-in decoder; the opt-in real-vgmstream check uses
+synthetic files only.
+
+Supported target locations include loose `.wem` files, back-to-back Wwise
+stream files, sound-bank media, and streamed, external, or bank media in
+`.pck` packages. The already-uncompressed PCM path continues to accept WAVE
+format tags `1` and `0xFFFE` with `fmt ` chunk sizes `0x10`, `0x12`, `0x18`, or
+`0x28`. Both paths use the shared installer, which saves originals before
+replacement; no Wwise mod-file route is established.
 
 Before preparation, the game folder is searched using file headers and sample
 data from same-sized candidates; no whole large file is held in memory.
@@ -190,16 +200,22 @@ unparseable banks or packages (including big-endian banks and unknown package
 versions), `.wem`/`.bnk`/`.pck` files with unrecognised contents, and recognised
 archives or bundles (ZIP, VPK, BIF, P3A, FBQ, CRAF, Unreal pak/IoStore/packages,
 and Unity), which are not searched. Games with such archives beside loose Wwise
-files are therefore often refused for now. Copies inside unrecognised file
-kinds, and re-encoded or resampled versions of the same words, are not found.
-Blocked lines can be left out with `--leave-out` or `--leave-out-blocked`.
+files are therefore refused by default. `--ignore-unsearched-archives` is an
+implementation option for the planned test, following a test-plan note on
+[#469](https://github.com/heaje/muteinous/issues/469#issuecomment-8258806971);
+it allows that test to proceed despite recognized archives/bundles not being
+searched for copies, with a warning that the game may still play an unchanged
+copy. Unreadable or broken-file refusals remain. No user-facing rule for
+unsearchable copies has been decided, and the installer's separate confirmation
+for unproven loading still applies. Copies inside unrecognised file kinds, and
+re-encoded or resampled versions of the same words, are not found. Blocked
+lines can be left out with `--leave-out` or `--leave-out-blocked`.
 
-Evidence is synthetic tests only with a stand-in decoder: no real Wwise file,
-listening test, or game was used, and no game has been confirmed to accept the
-result. This is CLI-only; there is no desktop UI. Remaining work in #469
-includes Vorbis and other codecs (requiring a maintainer decision or encoder),
-copies inside archives, Wwise sounds stored in archives, big-endian media, and
-real-game confirmation.
+Evidence is synthetic tests only; no real Wwise file, listening test, or game
+was used, and no game has been confirmed to accept the result. This is CLI-only;
+there is no desktop UI. Copies inside archives, Wwise sounds stored inside
+archives, big-endian media, unsupported Vorbis layouts, and real-game
+confirmation remain out of scope.
 
 The maintainer decided on 2026-12-29, in chat relayed by the supervising
 session, to keep numbered identities for chained-stream (`.afc`) clips.

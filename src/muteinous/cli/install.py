@@ -37,6 +37,7 @@ from muteinous.workflow.prepare import (
     WarningKind,
     install_scope_of,
 )
+from muteinous.workflow.prepare_wwise import WwiseOptions
 from muteinous.workflow.selection import select_lines
 from muteinous.workflow.service import (
     Review,
@@ -57,7 +58,9 @@ def _line_reason(reason: LineBlock) -> str:
         case LineBlock.NOT_ANALYZED:
             return "speech analysis is incomplete"
         case LineBlock.UNSUPPORTED_FORMAT:
-            return "the audio is not a supported loose PCM/ADPCM WAV, Ogg Vorbis, Ogg Opus or MP3 file, an Ogg Vorbis sound in an uncompressed Unreal 3 package, an Ogg Vorbis sound in an Unreal 4 pak, supported audio directly inside a ZIP, P3A or VPK archive, a Wwise sound already stored as uncompressed 16-bit PCM, or a PCM/MS ADPCM sound in a loose XACT wave bank"
+            return "the audio is not a supported loose PCM/ADPCM WAV, Ogg Vorbis, Ogg Opus or MP3 file, an Ogg Vorbis sound in an uncompressed Unreal 3 package, an Ogg Vorbis sound in an Unreal 4 pak, supported audio directly inside a ZIP, P3A or VPK archive, a Wwise PCM/Vorbis sound, or a PCM/MS ADPCM sound in a loose XACT wave bank"
+        case LineBlock.WWISE_VORBIS_OFF:
+            return "silencing compressed Wwise Vorbis is experimental and off; add --experimental-wwise-vorbis to try it"
         case LineBlock.OTHER_COPY:
             return "another copy of this sound in the game folder would keep the old words, or a short copy of it in a sound bank cannot be matched to one sound"
         case LineBlock.UNCHECKED_COPIES:
@@ -182,10 +185,18 @@ def _scope(review: Review, scope: PrepareScope, complete: PrepareScope) -> None:
         )
     if any(
         sid.startswith(("wem:", "bnk:", "pck:", "wwise-chain:"))
+        and review.scan.audio[sid].native_encoding == "wwise-pcm"
         for sid in scope.changing
     ):
         print(
-            "Censored Wwise sounds already stored as uncompressed PCM are changed in place, and every copy found in the game folder is changed with them; each changed file's original is saved. Copies inside files of a kind Muteinous does not recognise are not found. No game has been confirmed to accept the result."
+            "Censored Wwise PCM sounds are changed in place, and every copy found in the game folder is changed with them; each changed file's original is saved. Copies inside files of a kind Muteinous does not recognise are not found. No game has been confirmed to accept the result."
+        )
+    if any(
+        review.scan.audio[sid].native_encoding == "wwise-vorbis"
+        for sid in scope.changing
+    ):
+        print(
+            "Compressed Wwise Vorbis sounds are silenced in place (experimental; no game has been confirmed to accept the result; a little audio around each word is also silenced)."
         )
     if any(sid.startswith("xwb:") for sid in scope.changing):
         print(
@@ -509,7 +520,14 @@ def _plan_or_apply(
             }:
                 print("An installation is present or incomplete. Run restore first.")
                 return 1
-        with WorkflowService(app, models, tools) as service:
+        with WorkflowService(
+            app,
+            models,
+            tools,
+            wwise_options=WwiseOptions(
+                args.experimental_wwise_vorbis, args.ignore_unsearched_archives
+            ),
+        ) as service:
             session = service.open(folder)
             review = session.review()
             if review is None:
@@ -559,6 +577,20 @@ def _plan_or_apply(
                 _refusal(complete)
                 return 1
             _summary(review, selection.chosen, scope, complete)
+            if (
+                args.ignore_unsearched_archives
+                and any(
+                    sid.startswith(("wem:", "bnk:", "pck:", "wwise-chain:"))
+                    for sid in scope.changing
+                )
+                and any(
+                    warning.kind is WarningKind.UNCHECKED_FOR_COPIES
+                    for warning in scope.warnings
+                )
+            ):
+                print(
+                    "Warning: game archives were not searched for other copies of these sounds. The game may still play an unchanged copy."
+                )
             if args.action == "plan":
                 return int(bool(scope.blocked or not scope.changing))
             if scope.blocked:
@@ -662,11 +694,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--leave-out", action="append", default=[])
     parser.add_argument("--leave-out-blocked", action="store_true")
     parser.add_argument("--leave-changed", action="store_true")
+    parser.add_argument("--experimental-wwise-vorbis", action="store_true")
+    parser.add_argument("--ignore-unsearched-archives", action="store_true")
     args = parser.parse_args(argv)
     if args.action not in {"plan", "apply"} and (
-        args.only or args.leave_out or args.leave_out_blocked
+        args.only
+        or args.leave_out
+        or args.leave_out_blocked
+        or args.experimental_wwise_vorbis
+        or args.ignore_unsearched_archives
     ):
-        parser.error("selection options are only for plan and apply")
+        parser.error("selection and Wwise options are only for plan and apply")
     if args.action != "restore" and args.leave_changed:
         parser.error("--leave-changed is only for restore")
     folder = args.folder.expanduser().resolve()

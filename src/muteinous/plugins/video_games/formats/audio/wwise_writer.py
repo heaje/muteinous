@@ -13,13 +13,23 @@ from muteinous.core.filtering.audio_edits import (
     AudioInstruction,
     render_audio_instruction,
 )
+from muteinous.core.temporary_space import require_temporary_space
 from muteinous.infrastructure.sources.fingerprints import (
     SourceHasher,
     fingerprint_file,
     open_stable_source,
 )
 from muteinous.infrastructure.sources.validity import StaleSourceEvidenceError
+from muteinous.infrastructure.tools import ToolError
+from muteinous.infrastructure.tools.vgmstream import VgmstreamDecoder
 from muteinous.models.source import SourceFingerprint
+from muteinous.plugins.video_games.formats.audio.temporary import temporary_directory
+from muteinous.plugins.video_games.formats.audio.wwise_vorbis import (
+    censored_vorbis_blocks,
+    read_vorbis_layout,
+    verify_decoded,
+    verify_silenced_bytes,
+)
 from muteinous.plugins.video_games.formats.errors import (
     MalformedFormat,
     ReadCancelled,
@@ -151,7 +161,12 @@ def censored_blocks(
     *,
     cancelled: Callable[[], bool] | None = None,
 ) -> Iterator[bytes]:
-    """Yield one complete region with its PCM16 sample bytes censored."""
+    """Yield one complete Wwise region with its audio censored."""
+    if media.format_tag == 0xFFFF:
+        yield from censored_vorbis_blocks(
+            stream, offset, size, instruction, cancelled=cancelled
+        )
+        return
     if not media.pcm16 or media.channels is None or media.rate is None:
         raise UnsupportedFormat("Wwise media is not writable PCM16")
     assert media.data_offset is not None and media.data_size is not None
@@ -230,9 +245,15 @@ def _copy_step(
         start += len(block)
 
 
-def _patch_info(stream: BinaryIO, patch: MediaPatch) -> tuple[WwiseMedia, PCMFormat]:
+def _patch_info(
+    stream: BinaryIO, patch: MediaPatch
+) -> tuple[WwiseMedia, PCMFormat | None]:
     media = parse_media(stream, patch.source_offset, patch.source_size)
-    if media is None or not media.pcm16:
+    if media is None or not media.complete:
+        raise UnsupportedFormat("Wwise source media is not complete")
+    if media.format_tag == 0xFFFF:
+        return media, None
+    if not media.pcm16:
         raise UnsupportedFormat("Wwise source media is not complete PCM16")
     assert media.channels is not None and media.rate is not None
     assert media.data_size is not None
@@ -246,7 +267,11 @@ def _render_patch(
     stream: BinaryIO, patch: MediaPatch, media: WwiseMedia
 ) -> Iterator[bytes]:
     yield from censored_blocks(
-        stream, patch.source_offset, patch.length, media, patch.instruction
+        stream,
+        patch.source_offset,
+        patch.source_size if media.format_tag == 0xFFFF else patch.length,
+        media,
+        patch.instruction,
     )
 
 
@@ -257,6 +282,7 @@ def _verify_staged(
     sources: Callable[[str], Path],
     size: int,
     cancelled: Callable[[], bool] | None,
+    decoder: VgmstreamDecoder | None,
 ) -> SourceFingerprint:
     with (
         open_stable_source(original) as (before, original_size),
@@ -278,6 +304,59 @@ def _verify_staged(
                         "Staged Wwise file failed preservation checks"
                     )
                 media, info = _patch_info(media_stream, patch)
+                if media.format_tag == 0xFFFF:
+                    layout = read_vorbis_layout(
+                        media_stream, patch.source_offset, patch.source_size
+                    )
+                    verify_silenced_bytes(
+                        before,
+                        patch.offset,
+                        after,
+                        patch.offset,
+                        patch.length,
+                        layout,
+                        patch.instruction,
+                        cancelled=cancelled,
+                    )
+                    if patch.length == patch.source_size:
+                        if decoder is None:
+                            raise UnsupportedFormat(
+                                "vgmstream is needed to check silenced Wwise Vorbis"
+                            )
+                        with (
+                            temporary_directory() as original_dir,
+                            temporary_directory() as staged_dir,
+                        ):
+                            require_temporary_space(2 * patch.source_size)
+                            original_wem = Path(original_dir) / "original.wem"
+                            staged_wem = Path(staged_dir) / "staged.wem"
+                            for source_stream, start, destination in (
+                                (before, patch.offset, original_wem),
+                                (after, patch.offset, staged_wem),
+                            ):
+                                source_stream.seek(start)
+                                with destination.open("xb") as target:
+                                    remaining = patch.source_size
+                                    while remaining:
+                                        amount = min(_COPY_WINDOW, remaining)
+                                        block = source_stream.read(amount)
+                                        if len(block) != amount:
+                                            raise MalformedFormat(
+                                                "Staged Wwise file failed preservation checks"
+                                            )
+                                        target.write(block)
+                                        remaining -= amount
+                            verify_decoded(
+                                original_wem,
+                                staged_wem,
+                                layout,
+                                patch.instruction,
+                                decoder,
+                                cancelled=cancelled,
+                            )
+                    position = patch.offset + patch.length
+                    continue
+                assert info is not None
                 assert media.data_offset is not None
                 permitted = tuple(
                     (
@@ -366,6 +445,7 @@ def write_patched_file(
     *,
     expected: SourceFingerprint | None,
     cancelled: Callable[[], bool] | None = None,
+    decoder: Callable[[], VgmstreamDecoder] | None = None,
 ) -> tuple[SourceFingerprint, SourceFingerprint]:
     """Write and independently verify a patched Wwise container."""
     created = False
@@ -451,8 +531,30 @@ def write_patched_file(
             original_fingerprint = hasher.fingerprint()
             if expected is not None and original_fingerprint != expected:
                 raise StaleSourceEvidenceError("Wwise source fingerprint changed")
+        has_vorbis = False
+        for patch in normalized:
+            with sources(patch.source).open("rb") as media_stream:
+                candidate = parse_media(
+                    media_stream, patch.source_offset, patch.source_size
+                )
+            if candidate is not None and candidate.format_tag == 0xFFFF:
+                has_vorbis = True
+                break
+        if has_vorbis:
+            if decoder is None:
+                raise UnsupportedFormat(
+                    "vgmstream is needed to check silenced Wwise Vorbis"
+                )
+            try:
+                resolved_decoder = decoder()
+            except ToolError as error:
+                raise UnsupportedFormat(
+                    "vgmstream is needed to check silenced Wwise Vorbis"
+                ) from error
+        else:
+            resolved_decoder = None
         staged_fingerprint = _verify_staged(
-            original, staged, normalized, sources, size, cancelled
+            original, staged, normalized, sources, size, cancelled, resolved_decoder
         )
         return original_fingerprint, staged_fingerprint
     except BaseException as error:

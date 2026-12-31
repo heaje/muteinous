@@ -18,6 +18,9 @@ from muteinous.infrastructure.sources.validity import StaleSourceEvidenceError
 from muteinous.models.segment import SegmentKey
 from muteinous.models.source import SourceFingerprint
 from muteinous.plugins.video_games.formats.audio.bnk import read_bank
+from muteinous.plugins.video_games.formats.audio.wwise_vorbis import (
+    censored_vorbis_blocks,
+)
 from muteinous.plugins.video_games.formats.audio.wwise_writer import (
     MediaPatch,
     parse_media,
@@ -27,7 +30,9 @@ from muteinous.plugins.video_games.formats.errors import (
     MalformedFormat,
     UnsupportedFormat,
 )
+from tests.support.wwise import stand_in_provider
 from tests.support.wwise_banks import build_bank
+from tests.support.wwise_vorbis import build_vorbis_wem
 
 pytestmark = pytest.mark.portable
 
@@ -268,3 +273,68 @@ def test_duplicate_patches_are_accepted_and_partial_overlap_is_refused(
             expected=fingerprint_file(original),
         )
     assert not overlap_staged.exists()
+
+
+def test_vorbis_writer_checks_bytes_and_decoded_audio(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import muteinous.plugins.video_games.formats.audio.wwise_vorbis as vorbis
+    import muteinous.plugins.video_games.formats.audio.wwise_writer as writer
+
+    raw = build_vorbis_wem()
+    original, staged = tmp_path / "original.wem", tmp_path / "staged.wem"
+    original.write_bytes(raw)
+    patch = MediaPatch(0, len(raw), "media", 0, len(raw), _instruction())
+    decoder = stand_in_provider()
+    write_patched_file(
+        original,
+        staged,
+        [patch],
+        lambda _name: original,
+        expected=None,
+        decoder=decoder,
+    )
+    assert staged.read_bytes() != raw
+
+    missing = tmp_path / "missing.wem"
+    with pytest.raises(UnsupportedFormat, match="vgmstream"):
+        write_patched_file(
+            original, missing, [patch], lambda _name: original, expected=None
+        )
+    assert not missing.exists()
+
+    defeated = tmp_path / "defeated.wem"
+    monkeypatch.setattr(vorbis, "_selection", lambda *_args: set())
+    with pytest.raises(MalformedFormat):
+        write_patched_file(
+            original,
+            defeated,
+            [patch],
+            lambda _name: original,
+            expected=None,
+            decoder=decoder,
+        )
+    assert not defeated.exists()
+
+    monkeypatch.undo()
+    corrupted = tmp_path / "corrupted.wem"
+    render = censored_vorbis_blocks
+
+    def damaged(*args: object, **kwargs: object) -> Iterator[bytes]:
+        blocks = iter(render(*args, **kwargs))  # type: ignore[arg-type]
+        first = bytearray(next(blocks))
+        first[0] ^= 1
+        yield bytes(first)
+        yield from blocks
+
+    monkeypatch.setattr(writer, "censored_vorbis_blocks", damaged)
+    with pytest.raises(MalformedFormat):
+        write_patched_file(
+            original,
+            corrupted,
+            [patch],
+            lambda _name: original,
+            expected=None,
+            decoder=decoder,
+        )
+    assert not corrupted.exists()

@@ -67,7 +67,8 @@ stamp rather than with a fresh one.
 Silence censorship can be prepared for loose PCM/ADPCM WAV, loose Ogg Vorbis,
 loose Ogg Opus and MP3; inline Ogg Vorbis in uncompressed UE3 packages and UE4
 `.pak` files; supported direct ZIP/VPK audio entries; eligible direct P3A Ogg Opus entries; already-uncompressed
-16-bit PCM Wwise media; and loose XACT wave-bank entries
+16-bit PCM Wwise media; experimental compressed Wwise Vorbis when explicitly
+enabled; and loose XACT wave-bank entries
 stored as PCM 8/16-bit or Microsoft ADPCM. XWB writing changes selected wave
 bytes in place at the same bank size; other bank data is preserved and staged
 output is checked. XWB lines are blocked if identical stored-format copies in
@@ -79,6 +80,23 @@ by its stored format, length, and bytes whether or not it can be decoded. Partly
 overlapping entries are refused. See the [XWB writing guide](xwb-reading.md#writing-censored-audio-back)
 for its limits. The shared installer saves the original before replacement;
 these plans remain experimental because game acceptance is unverified.
+Compressed Wwise Vorbis is disabled by default and is supported only for the
+current little-endian RIFF packet layout. `--experimental-wwise-vorbis` enables
+it for plan and apply; it preserves codec and size by silencing packet contents
+in place, without re-encoding or PCM conversion. Staged bytes are independently
+checked, and complete copies require before/after vgmstream decoding; without
+vgmstream the line is refused. Prefetch copies are byte-checked only. Older or
+other packet layouts, equal block sizes, RIFX, and other codecs are refused.
+`--ignore-unsearched-archives` is an implementation option for the planned
+test, following a test-plan note on [#469](https://github.com/heaje/muteinous/issues/469#issuecomment-8258806971);
+it permits that test to proceed despite recognized archives/bundles not being
+searched for copies, warning that the game may still play an unchanged copy;
+unreadable or broken files still block. Normal refusal remains the default; no
+user-facing rule for unsearchable copies has been decided, and the installer's
+separate confirmation for unproven loading still applies. The
+maintainer's decision is to try in-place silencing, not codec replacement;
+game acceptance is unverified, and changing real game files for a test still
+needs separate approval. See the [Wwise writing guide](wwise-reading.md#writing-censored-audio-back).
 UE3 package writing replaces the package with its original saved for Restore;
 the whole package is staged, so disk space follows package size. A compressed
 package, an identical sound copy that cannot be changed with it, or any

@@ -24,8 +24,10 @@ from muteinous.plugins.video_games.formats.audio.wwise_writer import (
     parse_media,
     write_patched_file,
 )
+from tests.support.wwise import stand_in_provider
 from tests.support.wwise_banks import build_bank
 from tests.support.wwise_packages import build_package
+from tests.support.wwise_vorbis import build_vorbis_wem
 
 pytestmark = pytest.mark.portable
 
@@ -394,8 +396,9 @@ def test_unknown_candidates_and_unreadable_paths_are_unchecked(tmp_path: Path) -
         ),
         unreadable=("missing.bnk",),
     )
-    assert "archive.earc" in index.unchecked
-    assert "archive.pak" in index.unchecked
+    assert index.archives == ("archive.earc", "archive.pak", "archive.zip")
+    assert "archive.earc" not in index.unchecked
+    assert "archive.pak" not in index.unchecked
     targets = {
         "target": CopyTarget(
             "target.wem", None, PCMFormat(8000, 1, "s16", 16), _instruction()
@@ -403,6 +406,88 @@ def test_unknown_candidates_and_unreadable_paths_are_unchecked(tmp_path: Path) -
     }
     plan = plan_copies(index, targets, lambda name: tmp_path / name)
     assert plan.problems == {"target": CopyProblem.UNCHECKED}
+
+
+def test_vorbis_bank_prefetch_and_complete_copy_are_patched_consistently(
+    tmp_path: Path,
+) -> None:
+    full = build_vorbis_wem()
+    prefix = full[:-8]
+    bank = tmp_path / "prefetch.bnk"
+    bank.write_bytes(build_bank([(7, prefix)]))
+    loose = tmp_path / "7.wem"
+    loose.write_bytes(full)
+    complete_bank = tmp_path / "complete.bnk"
+    complete_bank.write_bytes(build_bank([(7, full)]))
+    with complete_bank.open("rb") as stream:
+        entries = list_bank(stream, 0, complete_bank.stat().st_size).sounds
+    complete = entries[0]
+    target = CopyTarget(
+        "complete.bnk",
+        "7",
+        PCMFormat(48000, 1, "s16", 4032),
+        AudioInstruction(
+            SegmentKey("content", "segment"),
+            AudioStyle.SILENCE,
+            0.0,
+            "linear",
+            (CensorSpan(0.012, 0.012, 0.024, 0.024),),
+        ),
+        True,
+    )
+    index = index_wwise(
+        (("prefetch.bnk", bank), ("7.wem", loose), ("complete.bnk", complete_bank))
+    )
+    targets = {
+        "target": target,
+        "loose": CopyTarget("7.wem", None, target.pcm, target.instruction, True),
+    }
+    plan = plan_copies(
+        index,
+        targets,
+        lambda name: {
+            "prefetch.bnk": bank,
+            "7.wem": loose,
+            "complete.bnk": complete_bank,
+        }[name],
+    )
+    assert plan.problems == {}
+    assert set(plan.patches) == {"prefetch.bnk", "complete.bnk", "7.wem"}
+    staged_files: dict[str, Path] = {}
+    files = {"prefetch.bnk": bank, "7.wem": loose, "complete.bnk": complete_bank}
+    for name, patches in plan.patches.items():
+        staged = tmp_path / f"staged-{name}"
+        write_patched_file(
+            files[name],
+            staged,
+            patches,
+            lambda source: files[source],
+            expected=None,
+            decoder=stand_in_provider(),
+        )
+        staged_files[name] = staged
+    result = staged_files["complete.bnk"].read_bytes()
+    prefetch_ref = next(ref for ref in index.media if ref.path == "prefetch.bnk")
+    prefetch_written = staged_files["prefetch.bnk"].read_bytes()[
+        prefetch_ref.offset : prefetch_ref.offset + prefetch_ref.size
+    ]
+    full_written = result[complete.offset : complete.offset + complete.size]
+    assert prefetch_written == full_written[: len(prefix)]
+    assert prefetch_written != prefix
+
+    broken = tmp_path / "broken-prefetch.bnk"
+    altered = bytearray(prefix)
+    altered[-1] ^= 1
+    broken.write_bytes(build_bank([(7, bytes(altered))]))
+    broken_index = index_wwise(
+        (("broken-prefetch.bnk", broken), ("complete.bnk", complete_bank))
+    )
+    broken_plan = plan_copies(
+        broken_index,
+        {"target": target},
+        lambda name: broken if name == "broken-prefetch.bnk" else complete_bank,
+    )
+    assert broken_plan.problems == {"target": CopyProblem.OTHER_COPY}
 
 
 def test_truncated_non_pcm_media_does_not_block_pcm_target(tmp_path: Path) -> None:

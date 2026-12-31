@@ -153,6 +153,7 @@ class LineBlock(StrEnum):
     UNCHECKED_COPIES = "unchecked-copies"
     COMPRESSED_PACKAGE = "compressed-package"
     ENCRYPTED_PAK = "encrypted-pak"
+    WWISE_VORBIS_OFF = "wwise-vorbis-off"
     SIGNED_PAK = "signed-pak"
 
 
@@ -176,6 +177,7 @@ def _wwise_problem_block(problem: CopyProblem) -> LineBlock:
         CopyProblem.COMPRESSED: LineBlock.COMPRESSED_PACKAGE,
         CopyProblem.SIGNED: LineBlock.SIGNED_PAK,
         CopyProblem.ENCRYPTED: LineBlock.ENCRYPTED_PAK,
+        CopyProblem.NOT_ENABLED: LineBlock.WWISE_VORBIS_OFF,
     }[problem]
 
 

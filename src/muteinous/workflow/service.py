@@ -172,7 +172,7 @@ from muteinous.workflow.prepare_vpk import (
     prepared_vpk_routes,
     vpk_checker,
 )
-from muteinous.workflow.prepare_wwise import wwise_checker
+from muteinous.workflow.prepare_wwise import WwiseOptions, wwise_checker
 from muteinous.workflow.prepare_xwb import xwb_checker
 
 
@@ -274,10 +274,18 @@ class Review:
 class WorkflowService:
     """Own settings, persistence namespace and the queue for a workflow lifetime."""
 
-    def __init__(self, app_root: Path, models_root: Path, tools_root: Path) -> None:
+    def __init__(
+        self,
+        app_root: Path,
+        models_root: Path,
+        tools_root: Path,
+        *,
+        wwise_options: WwiseOptions = WwiseOptions(),
+    ) -> None:
         self.app_root = app_root
         self.models_root = models_root
         self.tools_root = tools_root
+        self.wwise_options = wwise_options
         self.saved_results_problem = saved_results_problem(app_root)
         self.durable = self.saved_results_problem is None
 
@@ -1197,7 +1205,14 @@ class GameSession:
             exclude,
             mod_check=mod_checker(self.folder, self.service.app_root),
             vpk_check=vpk_checker(self.folder, self.service.app_root),
-            wwise_check=wwise_checker(self.folder, self.service.app_root),
+            wwise_check=wwise_checker(
+                self.folder,
+                self.service.app_root,
+                options=self.service.wwise_options,
+                decoder=managed_decoder(
+                    VgmstreamStore(self.service.tools_root).resolve
+                ),
+            ),
             xwb_check=xwb_checker(self.folder, self.service.app_root),
             upk_check=upk_checker(self.folder, self.service.app_root),
             pak_check=pak_checker(self.folder, self.service.app_root, self.archive_key),
@@ -1401,7 +1416,13 @@ class GameSession:
                     mod_check=mod_checker(self.folder, self.service.app_root),
                     vpk_check=vpk_checker(self.folder, self.service.app_root),
                     wwise_check=wwise_checker(
-                        self.folder, self.service.app_root, cancelled
+                        self.folder,
+                        self.service.app_root,
+                        cancelled,
+                        options=self.service.wwise_options,
+                        decoder=managed_decoder(
+                            VgmstreamStore(self.service.tools_root).resolve
+                        ),
                     ),
                     xwb_check=xwb_checker(
                         self.folder, self.service.app_root, cancelled
@@ -1495,7 +1516,14 @@ class GameSession:
                     prepared.excluded,
                     mod_check=mod_checker(self.folder, self.service.app_root),
                     vpk_check=vpk_checker(self.folder, self.service.app_root),
-                    wwise_check=wwise_checker(self.folder, self.service.app_root),
+                    wwise_check=wwise_checker(
+                        self.folder,
+                        self.service.app_root,
+                        options=self.service.wwise_options,
+                        decoder=managed_decoder(
+                            VgmstreamStore(self.service.tools_root).resolve
+                        ),
+                    ),
                     xwb_check=xwb_checker(self.folder, self.service.app_root),
                     upk_check=upk_checker(self.folder, self.service.app_root),
                     pak_check=pak_checker(

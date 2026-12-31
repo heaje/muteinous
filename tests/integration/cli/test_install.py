@@ -33,6 +33,19 @@ from tests.support.speech import FakeAligner, FakeRecognizer, speech_pipeline
 pytestmark = pytest.mark.portable
 
 
+@pytest.mark.parametrize(
+    "option",
+    ("--experimental-wwise-vorbis", "--ignore-unsearched-archives"),
+)
+@pytest.mark.parametrize("action", ("verify", "restore"))
+def test_wwise_options_are_plan_apply_only(
+    tmp_path: Path, option: str, action: str
+) -> None:
+    with pytest.raises(SystemExit) as error:
+        cli.main([action, str(tmp_path), option])
+    assert error.value.code == 2
+
+
 class ByLevelRecognizer(FakeRecognizer):
     def recognize(self, samples: Samples, cancelled: Cancelled) -> Recognition:
         del cancelled
