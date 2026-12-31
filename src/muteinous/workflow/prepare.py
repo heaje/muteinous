@@ -51,6 +51,7 @@ from muteinous.plugins.video_games.formats.audio.ogg_vorbis_writer import (
     write_censored_vorbis,
 )
 from muteinous.plugins.video_games.formats.audio.supported import READER_REVISION
+from muteinous.plugins.video_games.formats.audio.upk_copies import UpkTarget
 from muteinous.plugins.video_games.formats.audio.wav_writer import write_censored_wav
 from muteinous.plugins.video_games.formats.audio.wwise_copies import (
     CopyProblem,
@@ -84,6 +85,13 @@ from muteinous.plugins.video_games.formats.errors import (
 from muteinous.plugins.video_games.p3a_mods import ModCheck, ModProblem
 from muteinous.plugins.video_games.vpk_mods import VPKProblem, VPKRoute
 from muteinous.workflow.prepare_p3a import P3ASources, build_mod, p3a_parts
+from muteinous.workflow.prepare_upk import (
+    UpkCheck,
+    UpkWriteError,
+    upk_parts,
+    write_upk_files,
+)
+from muteinous.workflow.prepare_upk import target_map as upk_target_map
 from muteinous.workflow.prepare_vpk import (
     rewrite_vpk,
     volume_relative,
@@ -134,6 +142,7 @@ class LineBlock(StrEnum):
     SIGNED = "signed-archive"
     OTHER_COPY = "other-copy"
     UNCHECKED_COPIES = "unchecked-copies"
+    COMPRESSED_PACKAGE = "compressed-package"
 
 
 _VPK_BLOCKS = {
@@ -153,6 +162,7 @@ def _wwise_problem_block(problem: CopyProblem) -> LineBlock:
         CopyProblem.UNCHECKED: LineBlock.UNCHECKED_COPIES,
         CopyProblem.OTHER_COPY: LineBlock.OTHER_COPY,
         CopyProblem.LAYOUT: LineBlock.UNSUPPORTED_FORMAT,
+        CopyProblem.COMPRESSED: LineBlock.COMPRESSED_PACKAGE,
     }[problem]
 
 
@@ -297,6 +307,7 @@ def scope_of(
     | None = None,
     wwise_check: Callable[[Mapping[str, CopyTarget]], WwiseCheck] | None = None,
     xwb_check: Callable[[Mapping[str, XwbTarget]], XwbCheck] | None = None,
+    upk_check: Callable[[Mapping[str, UpkTarget]], UpkCheck] | None = None,
 ) -> PrepareScope | PrepareRefusal:
     """List changed, blocked, excluded, and language-limited scan lines."""
     scan = review.scan
@@ -324,6 +335,7 @@ def scope_of(
     vpk_candidates: dict[str, tuple[str, str]] = {}
     wwise_candidate_ids: set[str] = set()
     xwb_candidate_ids: set[str] = set()
+    upk_candidate_ids: set[str] = set()
     for segment in scan.segments:
         sid = segment.id
         if sid in exclude or sid in incomplete:
@@ -346,12 +358,23 @@ def scope_of(
             wwise_candidate_ids.add(sid)
         if xwb_parts(sid, metadata.native_encoding if metadata else "") is not None:
             xwb_candidate_ids.add(sid)
+        if upk_parts(sid, metadata.native_encoding if metadata else "") is not None:
+            upk_candidate_ids.add(sid)
     wwise_candidates = wwise_target_map(review, wwise_candidate_ids)
     try:
         checked_wwise = (
             wwise_check(wwise_candidates)
             if wwise_candidates and wwise_check is not None
             else None
+        )
+    except OriginalUnavailable as error:
+        return PrepareRefusal(RefusalKind.RESTORE_FIRST, detail=str(error))
+    except (InstallationError, OSError) as error:
+        return PrepareRefusal(RefusalKind.STORAGE_UNAVAILABLE, detail=str(error))
+    upk_candidates = upk_target_map(review, upk_candidate_ids)
+    try:
+        checked_upk = (
+            upk_check(upk_candidates) if upk_candidates and upk_check else None
         )
     except OriginalUnavailable as error:
         return PrepareRefusal(RefusalKind.RESTORE_FIRST, detail=str(error))
@@ -418,6 +441,7 @@ def scope_of(
             vpk_line = sid in vpk_candidates
             wwise_line = sid in wwise_candidates
             xwb_line = sid in xwb_candidates
+            upk_line = sid in upk_candidates
             stored = zipped or vpk_line
             is_wav = (sid.startswith("wav:") or stored) and (
                 encoding.startswith("wav-pcm-")
@@ -475,6 +499,16 @@ def scope_of(
             if xwb_line and xwb_problem is not None:
                 blocked.append(BlockedLine(sid, (_wwise_problem_block(xwb_problem),)))
                 continue
+            upk_problem = (
+                checked_upk.problems.get(sid)
+                if checked_upk is not None
+                else CopyProblem.UNCHECKED
+                if upk_line
+                else None
+            )
+            if upk_line and upk_problem is not None:
+                blocked.append(BlockedLine(sid, (_wwise_problem_block(upk_problem),)))
+                continue
             if not (
                 is_wav
                 or is_opus
@@ -485,9 +519,12 @@ def scope_of(
                 or vpk_line
                 or wwise_line
                 or xwb_line
+                or upk_line
             ) or (
                 "::" in sid
-                and not (p3a or zipped or vpk_line or wwise_line or xwb_line)
+                and not (
+                    p3a or zipped or vpk_line or wwise_line or xwb_line or upk_line
+                )
             ):
                 blocked.append(BlockedLine(sid, (LineBlock.UNSUPPORTED_FORMAT,)))
                 continue
@@ -531,6 +568,7 @@ def scope_of(
         set(
             (checked_wwise.unchecked if checked_wwise is not None else ())
             + (checked_xwb.unchecked if checked_xwb is not None else ())
+            + (checked_upk.unchecked if checked_upk is not None else ())
         )
     )
     if unchecked:
@@ -614,6 +652,7 @@ def write_prepared(
     vpk_check: Callable[[Mapping[str, tuple[str, str]]], Mapping[str, VPKRoute]],
     wwise_check: Callable[[Mapping[str, CopyTarget]], WwiseCheck] | None = None,
     xwb_check: Callable[[Mapping[str, XwbTarget]], XwbCheck] | None = None,
+    upk_check: Callable[[Mapping[str, UpkTarget]], UpkCheck] | None = None,
 ) -> PreparedInstall | PrepareRefusal:
     """Write verified censored replacements into private staging, or refuse.
 
@@ -726,18 +765,51 @@ def write_prepared(
             checked_xwb.sizes.get(path, 0) + 2 * sum(patch.size for patch in patches)
             for path, patches in checked_xwb.patches.items()
         )
+    upk_sids = {
+        sid
+        for sid in scope.changing
+        if upk_parts(sid, review.scan.audio[sid].native_encoding) is not None
+    }
+    upk_targets = upk_target_map(review, upk_sids)
+    try:
+        checked_upk = upk_check(upk_targets) if upk_targets and upk_check else None
+    except OriginalUnavailable as error:
+        return PrepareRefusal(RefusalKind.RESTORE_FIRST, detail=str(error))
+    except (InstallationError, OSError) as error:
+        return PrepareRefusal(RefusalKind.STORAGE_UNAVAILABLE, detail=str(error))
+    upk_blocked = (
+        {sid: CopyProblem.UNCHECKED for sid in upk_targets}
+        if checked_upk is None and upk_targets
+        else checked_upk.problems
+        if checked_upk is not None
+        else {}
+    )
+    if upk_blocked:
+        return PrepareRefusal(
+            RefusalKind.LINES_BLOCKED,
+            lines=tuple(
+                BlockedLine(sid, (_wwise_problem_block(problem),))
+                for sid, problem in upk_blocked.items()
+            ),
+            paths=checked_upk.unchecked if checked_upk is not None else (),
+        )
+    if checked_upk is not None:
+        needed += sum(
+            2 * checked_upk.sizes.get(path, 0) + sum(patch.size for patch in patches)
+            for path, patches in checked_upk.patches.items()
+        )
     vpk_archives: set[str] = set()
     vpk_chunks: dict[str, set[int]] = {}
     vpk_targets: dict[str, set[str]] = {}
     for sid in scope.changing:
-        if sid in wwise_sids or sid in xwb_sids:
+        if sid in wwise_sids or sid in xwb_sids or sid in upk_sids:
             continue
         item = vpk_parts(sid, review.scan.audio[sid].native_encoding)
         if item is not None:
             archive, entry = item
             vpk_targets.setdefault(archive, set()).add(entry)
     for sid in scope.changing:
-        if sid in wwise_sids or sid in xwb_sids:
+        if sid in wwise_sids or sid in xwb_sids or sid in upk_sids:
             continue
         zip_entry = zip_parts(sid, review.scan.audio[sid].native_encoding)
         if zip_entry is not None:
@@ -865,7 +937,7 @@ def write_prepared(
             )
 
         for index, sid in enumerate(scope.changing):
-            if sid in wwise_sids or sid in xwb_sids:
+            if sid in wwise_sids or sid in xwb_sids or sid in upk_sids:
                 continue
             if cancelled():
                 raise ReadCancelled("Preparation cancelled")
@@ -1335,6 +1407,41 @@ def write_prepared(
                             span_frames(pcm, instruction.cuts),
                         )
                     )
+        if checked_upk is not None and checked_upk.patches:
+            try:
+                written = write_upk_files(review, checked_upk, view, payload, cancelled)
+            except ReadCancelled:
+                raise
+            except UpkWriteError as failure:
+                failed_sid = next(
+                    sid
+                    for sid, target in upk_targets.items()
+                    if target.path == failure.relative
+                )
+                if not isinstance(failure.error, _WRITER_ERRORS):
+                    raise failure.error
+                return _writer_refusal(failed_sid, failure.error)
+            for relative, staged_path, original_fp, staged_fp in written:
+                if original_fp == staged_fp:
+                    continue
+                operations.append(
+                    ReplaceFile(relative, staged_path, staged_fp, original_fp)
+                )
+                for sid, upk_target in upk_targets.items():
+                    if upk_target.path != relative:
+                        continue
+                    pcm = review.scan.audio[sid].pcm
+                    instruction = checked_upk.instructions[sid]
+                    lines.append(
+                        PreparedLine(
+                            sid,
+                            relative,
+                            review.scan.fingerprints[SourceAssetId(relative)],
+                            staged_fp,
+                            pcm,
+                            span_frames(pcm, instruction.cuts),
+                        )
+                    )
         if not operations:
             return PrepareRefusal(RefusalKind.NOTHING_TO_CHANGE)
         refusal = game_refusal()
@@ -1346,6 +1453,7 @@ def write_prepared(
             vpk_check=vpk_check,
             wwise_check=wwise_check,
             xwb_check=xwb_check,
+            upk_check=upk_check,
         )
         assert not isinstance(complete_scope, PrepareRefusal)
         plan = InstallPlan(

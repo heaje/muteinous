@@ -201,6 +201,7 @@ class CopyProblem(StrEnum):
     UNCHECKED = "unchecked"
     OTHER_COPY = "other-copy"
     LAYOUT = "layout"
+    COMPRESSED = "compressed"
 
 
 @dataclass(frozen=True, slots=True)

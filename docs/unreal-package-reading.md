@@ -7,9 +7,9 @@ scan contract.
 ## Recognition and supported data
 
 `.upk` and `.pcc` are suffix claims; other suffixes, including `.u` and
-`.umap`, are considered when the package content signature matches. Packages
-are read in place; nothing is extracted or written, and packages inside
-archives are not opened.
+`.umap`, are considered when the package content signature matches. Scanning
+reads packages in place; nothing is extracted, and packages inside archives are
+not opened.
 
 The reader accepts package versions 491 through 900 and reads `SoundNodeWave`
 exports whose inline PC bulk data is Ogg Vorbis. Package chunks may be
@@ -136,3 +136,23 @@ than version 594; standard ByteProperty layout for version 633 and later on
 real data; speech analysis over a real installation; Linux real-data behavior;
 whether decoded audio sounds right; or peak memory. Real-data observations are
 not a broad compatibility qualification.
+
+## Writing censored audio back
+
+CLI preparation can censor inline Ogg Vorbis in uncompressed UE3 packages.
+Each censored sound keeps its byte length and offset; the staged package is
+reread and checked, with every other package byte unchanged. The package itself
+is replaced after saving the original for Restore because the engine loads no
+separate mod file. Whole packages are staged, so disk space follows package
+size.
+
+A sound in a compressed package is refused because recompression could move
+contents. An identical sound copy that cannot be changed with it is refused.
+If any Unreal package in the folder cannot be read or may hold audio the app
+cannot read, every UE3 line is refused; this can make a whole game's UE3 lines
+unwritable. The refusal reason is shown. UE4 `.pak` files, IoStore, and ZIP,
+VPK, and P3A audio remain unwritable.
+
+Tests use synthetic packages only. No game acceptance is verified; a game
+checking package content hashes may reject or ignore the changed package, and
+the app cannot know whether it does.

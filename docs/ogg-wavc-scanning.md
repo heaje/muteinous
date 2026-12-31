@@ -56,10 +56,12 @@ the requested span by less than half a long block on either side; decoded
 samples farther than one long block from every span are unchanged. The staged
 copy is reread and decoded and refused unless its format, length, headers,
 layout, silence, and outside-margin audio pass validation. Chained,
-multiplexed, and unusual streams are refused. Vorbis inside ZIP, VPK, P3A, or
-Unreal assets is not writable. Tests use synthetic streams and FFmpeg's decoder
-only; libvorbis-produced files, other decoders, and game acceptance are
-unverified.
+multiplexed, and unusual streams are refused. Vorbis inside ZIP, VPK, or P3A,
+inside UE4 `.pak` files, and in IoStore is not writable. Inline sounds in
+uncompressed UE3 packages are also writable; see the
+[UE3 writing guide](unreal-package-reading.md#writing-censored-audio-back).
+Tests use synthetic streams and FFmpeg's decoder only; libvorbis-produced files,
+other decoders, and game acceptance are unverified.
 
 ## Opus decoder comparison (#394)
 

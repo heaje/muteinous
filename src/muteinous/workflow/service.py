@@ -166,6 +166,7 @@ from muteinous.workflow.prepare import (
     write_prepared,
 )
 from muteinous.workflow.prepare_p3a import mod_checker, p3a_parts
+from muteinous.workflow.prepare_upk import upk_checker
 from muteinous.workflow.prepare_vpk import (
     prepared_vpk_routes,
     vpk_checker,
@@ -1197,6 +1198,7 @@ class GameSession:
             vpk_check=vpk_checker(self.folder, self.service.app_root),
             wwise_check=wwise_checker(self.folder, self.service.app_root),
             xwb_check=xwb_checker(self.folder, self.service.app_root),
+            upk_check=upk_checker(self.folder, self.service.app_root),
         )
         if (
             isinstance(result, PrepareRefusal)
@@ -1402,6 +1404,9 @@ class GameSession:
                     xwb_check=xwb_checker(
                         self.folder, self.service.app_root, cancelled
                     ),
+                    upk_check=upk_checker(
+                        self.folder, self.service.app_root, cancelled
+                    ),
                 )
             except ReadCancelled as error:
                 raise WorkflowCancelled() from error
@@ -1486,6 +1491,7 @@ class GameSession:
                     vpk_check=vpk_checker(self.folder, self.service.app_root),
                     wwise_check=wwise_checker(self.folder, self.service.app_root),
                     xwb_check=xwb_checker(self.folder, self.service.app_root),
+                    upk_check=upk_checker(self.folder, self.service.app_root),
                 )
                 if isinstance(scope, PrepareRefusal):
                     return scope
