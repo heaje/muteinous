@@ -66,9 +66,10 @@ stamp rather than with a fresh one.
 
 Silence censorship can be prepared for loose PCM/ADPCM WAV, loose Ogg Vorbis,
 loose Ogg Opus and MP3; inline Ogg Vorbis in uncompressed UE3 packages and UE4
-`.pak` files; supported direct ZIP/VPK audio entries; eligible direct P3A Ogg Opus entries; already-uncompressed
-16-bit PCM Wwise media; experimental compressed Wwise Vorbis when explicitly
-enabled; and loose XACT wave-bank entries
+`.pak` files; supported direct ZIP/VPK audio entries, Ogg Vorbis included;
+eligible direct P3A Ogg Opus entries; already-uncompressed 16-bit PCM Wwise
+media; experimental compressed Wwise Vorbis when explicitly enabled; and loose
+XACT wave-bank entries
 stored as PCM 8/16-bit or Microsoft ADPCM. XWB writing changes selected wave
 bytes in place at the same bank size; other bank data is preserved and staged
 output is checked. XWB lines are blocked if identical stored-format copies in

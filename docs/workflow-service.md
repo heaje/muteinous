@@ -53,15 +53,16 @@ If the volume is refused, the service can run without saving results.
 
 `GameSession.prepare(review, exclude=..., cancelled=...)` turns a reviewed scope
 into staged censored loose PCM/ADPCM WAV, loose Ogg Vorbis or Ogg Opus, loose
-MP3, inline Ogg Vorbis in uncompressed UE3 packages or UE4 `.pak` files, supported
-direct audio entries in ZIP and VPK archives, eligible Ogg Opus entries in
+MP3, inline Ogg Vorbis in uncompressed UE3 packages or UE4 `.pak` files,
+supported direct audio entries in ZIP and VPK archives, Ogg Vorbis included,
+eligible Ogg Opus entries in
 P3A archives, or already-uncompressed 16-bit PCM Wwise media, and an install
 plan. See [ZIP writing](zip-reading.md#writing-censored-audio-back),
 [VPK writing](vpk-reading.md#writing-censored-audio-back), and
 [Wwise writing](wwise-reading.md#writing-censored-audio-back).
 Vorbis writing also supports inline sounds in uncompressed UE3 packages and
 loose `.ogg` entries or cooked inline-Ogg `SoundWave` files in UE4 `.pak`.
-Other `.pak` audio, IoStore, ZIP, VPK and P3A entries remain unsupported.
+Other `.pak` audio, IoStore, and P3A Vorbis entries remain unsupported.
 Every plan is marked experimental because game loading is unproven. The
 developer install command applies it only after its explicit confirmations and
 final freshness check.
@@ -142,8 +143,9 @@ final freshness check.
 Limits: only loose PCM/ADPCM WAV, loose Ogg Vorbis, loose Ogg Opus, or MP3
 files, inline Ogg Vorbis in uncompressed UE3 packages, loose `.ogg` entries or
 cooked inline-Ogg `SoundWave` files in UE4 `.pak`, supported direct audio
-entries in ZIP or VPK archives, eligible P3A Ogg Opus entries using the mod
-route or safe rewrite fallback, and already-uncompressed 16-bit PCM Wwise media are prepared, and only
+entries in ZIP or VPK archives, Ogg Vorbis included, eligible P3A Ogg Opus
+entries using the mod route or safe rewrite fallback, and already-uncompressed
+16-bit PCM Wwise media are prepared, and only
 for silence censorship. ZIP entries use the same
 writers and limits as loose files; ZIP banks, nested archives, and other
 encodings are refused. VPK routes are established from game configuration;

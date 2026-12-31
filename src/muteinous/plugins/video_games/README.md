@@ -24,9 +24,10 @@ without re-encoding. Inline Vorbis in uncompressed UE3 packages can also be
 censored: same-offset, same-length sound replacements are checked in a staged
 package, and the original package is saved for Restore. Compressed packages,
 uncoupled identical sound copies, or any unreadable or potentially
-audio-bearing unreadable Unreal package block all UE3 lines. UE4 `.pak` now
-supports loose `.ogg` entries and cooked inline-Ogg `SoundWave` files; IoStore,
-ZIP, VPK, and P3A Vorbis remain unwritable. Synthetic tests only; no
+audio-bearing unreadable Unreal package block all UE3 lines. UE4 `.pak` supports
+loose `.ogg` entries and cooked inline-Ogg `SoundWave` files. IoStore and P3A
+Vorbis remain unwritable; direct ZIP and VPK Vorbis entries are supported
+through their existing archive routes. Synthetic tests only; no
 game acceptance, including package-hash behavior, is verified. See the
 [Ogg writing guide](../../../../docs/ogg-wavc-scanning.md#writing-censored-ogg-vorbis)
 and [UE3 writing guide](../../../../docs/unreal-package-reading.md#writing-censored-audio-back).

@@ -6,8 +6,12 @@ import math
 import random
 import struct
 from collections.abc import Sequence
+from io import BytesIO
 
-from muteinous.plugins.video_games.formats.audio.ogg import ogg_checksum
+import numpy as np
+
+from muteinous.core.audio.pcm import PCMFormat
+from muteinous.plugins.video_games.formats.audio.ogg import OGGReader, ogg_checksum
 
 
 class _Bits:
@@ -274,3 +278,35 @@ def synthetic_vorbis(
                 granule = -1
         pi += len(group)
     return b"".join(pages)
+
+
+def long_stereo_vorbis() -> bytes:
+    """Return a longer synthetic stereo stream for workflow tests."""
+
+    return synthetic_vorbis(channels=2, blocks=tuple(i % 5 != 4 for i in range(240)))
+
+
+def assert_censored_vorbis(
+    original: bytes, censored: bytes, ranges: Sequence[tuple[int, int]]
+) -> None:
+    """Check packet headers and decoded frame fidelity for staged Vorbis."""
+
+    def inspect(data: bytes) -> tuple[PCMFormat, tuple[bytes, ...], np.ndarray]:
+        reader = OGGReader(BytesIO(data), len(data))
+        try:
+            info = reader.info
+            headers = reader._headers
+            frames = np.frombuffer(b"".join(reader.blocks()), dtype=np.float32).reshape(
+                info.frames, info.channels
+            )
+            return info, headers, frames
+        finally:
+            reader.close()
+
+    before_info, before_headers, _ = inspect(original)
+    after_info, after_headers, after_frames = inspect(censored)
+    assert len(censored) == len(original)
+    assert after_headers == before_headers
+    assert after_info == before_info
+    for start, end in ranges:
+        assert np.count_nonzero(after_frames[start:end]) == 0

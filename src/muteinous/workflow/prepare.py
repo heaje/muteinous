@@ -477,7 +477,7 @@ def scope_of(
                 or encoding.startswith("wav-extensible-pcm-")
             )
             is_opus = sid.startswith("ogg:") and encoding == "opus"
-            is_vorbis = sid.startswith("ogg:") and encoding == "vorbis"
+            is_vorbis = (sid.startswith("ogg:") or stored) and encoding == "vorbis"
             is_adpcm = sid.startswith("wav:") and encoding in (
                 "wav-ms-adpcm",
                 "wav-ima-adpcm",
@@ -1039,7 +1039,9 @@ def write_prepared(
                 or (zipped is not None and encoding == "opus")
                 or (vpk is not None and encoding == "opus")
             )
-            is_vorbis = sid.startswith("ogg:") and encoding == "vorbis"
+            is_vorbis = encoding == "vorbis" and (
+                sid.startswith("ogg:") or zipped is not None or vpk is not None
+            )
             is_adpcm = encoding in ("wav-ms-adpcm", "wav-ima-adpcm") and (
                 sid.startswith("wav:") or zipped is not None or vpk is not None
             )
