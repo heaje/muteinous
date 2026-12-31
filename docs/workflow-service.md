@@ -100,7 +100,7 @@ are prepared. Only censored parts change; ADPCM blocks and MP3 frames around
 cuts are re-encoded once because both formats are lossy, and nearby Opus
 packets are re-encoded. MP3 headers/side information and reservoir bytes
 holding audio change only around cuts; frame sizes remain fixed and other
-bytes are preserved. The MP3 LAME tag's music checksum is not recomputed.
+bytes are preserved. The MP3 LAME tag's music checksum is recomputed when the source checksum is valid; otherwise, the tag is left unchanged.
 Unsupported WAV encodings, MP3 inside WAV, subsounds, and non-silence styles
 are refused. Synthetic tests only: no real game audio, listening test, or game
 acceptance has been verified.

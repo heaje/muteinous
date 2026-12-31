@@ -3,7 +3,7 @@
 from fractions import Fraction
 from io import BytesIO
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import av
 import numpy as np
@@ -17,7 +17,7 @@ from muteinous.infrastructure.sources.validity import StaleSourceEvidenceError
 from muteinous.models.segment import SegmentKey
 from muteinous.models.source import SourceFingerprint
 from muteinous.plugins.video_games.formats.audio import mp3_writer as writer
-from muteinous.plugins.video_games.formats.audio.mp3 import MP3_FORMAT
+from muteinous.plugins.video_games.formats.audio.mp3 import MP3_FORMAT, MP3Reader
 from muteinous.plugins.video_games.formats.audio.mp3_frames import parse_frames
 from muteinous.plugins.video_games.formats.audio.mp3_frames import (
     transplant as _transplant,
@@ -83,13 +83,15 @@ def _encoded(
 
 
 def _tagged() -> bytes:
-    rate, channels = 44100, 2
+    rate = 44100
     buffer = BytesIO()
     container = av.open(buffer, mode="w", format="mp3")
     stream = container.add_stream("libmp3lame", rate=rate)
     stream.layout = "stereo"
     for offset in range(0, rate * 3, 1152):
-        values = np.full((channels, 1152), 0.2, dtype=np.float32)
+        t = np.arange(offset, offset + 1152, dtype=np.float32) / rate
+        mono = 0.2 * np.sin(2 * np.pi * 437 * t)
+        values = np.stack((mono, mono * 0.87))
         frame = av.AudioFrame.from_ndarray(values, format="fltp", layout="stereo")
         frame.sample_rate = rate
         frame.pts = offset
@@ -100,6 +102,42 @@ def _tagged() -> bytes:
         container.mux(packet)
     container.close()
     return buffer.getvalue() + b"TAG" + bytes(125)
+
+
+def _crc16(data: bytes) -> int:
+    crc = 0
+    for byte in data:
+        crc ^= byte
+        for _ in range(8):
+            crc = (crc >> 1) ^ (0xA001 if crc & 1 else 0)
+    return crc
+
+
+def _lame_fields(raw: bytes) -> tuple[int, int, int, int, int]:
+    reader = MP3_FORMAT.open(BytesIO(raw), len(raw))
+    reader = cast(MP3Reader, reader)
+    try:
+        frames = parse_frames(raw, reader._start, reader._end, skip_first=False)
+    finally:
+        reader.close()
+    frame = frames[0]
+    crc_size = 0 if raw[frame.offset + 1] & 1 else 2
+    cursor = frame.offset + 4 + crc_size + (17 if frame.channels == 1 else 32)
+    assert raw[cursor : cursor + 4] in (b"Xing", b"Info")
+    flags = int.from_bytes(raw[cursor + 4 : cursor + 8], "big")
+    cursor += 8
+    for bit, length in ((1, 4), (2, 4), (4, 100), (8, 4)):
+        if flags & bit:
+            cursor += length
+    assert raw[cursor : cursor + 4] in (b"LAME", b"Lavf", b"Lavc")
+    music_length = int.from_bytes(raw[cursor + 28 : cursor + 32], "big")
+    return (
+        frame.offset,
+        frame.offset + frame.size,
+        music_length,
+        cursor + 32,
+        cursor + 34,
+    )
 
 
 def _pcm(raw: bytes) -> PCMFormat:
@@ -282,10 +320,20 @@ def test_reservoir_is_present_and_kept_frame_can_depend_on_it(tmp_path: Path) ->
 
 def test_tagged_metadata_and_trailer_are_preserved(tmp_path: Path) -> None:
     raw = _tagged()
+    tag_start, tag_end, music_length, music_crc_pos, tag_crc_pos = _lame_fields(raw)
+    music_start = tag_end
+    music_end = tag_start + music_length
+    assert _crc16(raw[music_start:music_end]) == int.from_bytes(
+        raw[music_crc_pos : music_crc_pos + 2], "big"
+    )
+    assert _crc16(raw[tag_start:tag_crc_pos]) == int.from_bytes(
+        raw[tag_crc_pos : tag_crc_pos + 2], "big"
+    )
     pcm = _pcm(raw)
     source, staged = tmp_path / "source.mp3", tmp_path / "staged.mp3"
     source.write_bytes(raw)
-    _write(source, staged, pcm, _instruction(pcm))
+    instruction = _instruction(pcm)
+    _write(source, staged, pcm, instruction)
     result = staged.read_bytes()
     assert result[:10] == raw[:10]
     assert raw[0:3] == b"ID3"
@@ -294,6 +342,23 @@ def test_tagged_metadata_and_trailer_are_preserved(tmp_path: Path) -> None:
     signature = b"Info" if b"Info" in raw[:2000] else b"Xing"
     position = raw.index(signature)
     assert result[position : position + 4] == raw[position : position + 4]
+    assert _crc16(result[music_start:music_end]) == int.from_bytes(
+        result[music_crc_pos : music_crc_pos + 2], "big"
+    )
+    assert _crc16(result[tag_start:tag_crc_pos]) == int.from_bytes(
+        result[tag_crc_pos : tag_crc_pos + 2], "big"
+    )
+    changed = {
+        index for index in range(tag_start, tag_end) if raw[index] != result[index]
+    }
+    assert changed <= set(range(music_crc_pos, music_crc_pos + 2)) | set(
+        range(tag_crc_pos, tag_crc_pos + 2)
+    )
+    lo, hi = _word_samples(instruction.cuts[0], pcm)
+    before, after = _decode(raw), _decode(result)
+    assert np.sqrt(np.mean(after[lo:hi] ** 2)) < 0.03 * np.sqrt(
+        np.mean(before[lo:hi] ** 2)
+    )
 
 
 def test_stale_cancelled_and_existing_staged_path(tmp_path: Path) -> None:
@@ -359,8 +424,18 @@ def test_damaged_stage_is_rejected_and_removed(
 
     monkeypatch.setattr(writer, "_encode_run", encode)
     monkeypatch.setattr(writer, "transplant", transplant)
+
+    def uncensored(
+        _reader: Any,
+        _pcm: PCMFormat,
+        _instruction: AudioInstruction,
+        windows: list[tuple[int, int, np.ndarray]],
+        trim: int,
+    ) -> int:
+        return writer._fill_windows([_decode(raw)], windows, trim)
+
     if damage == "uncensored":
-        monkeypatch.setattr(writer, "_collect_rendered", lambda *_args: _decode(raw))
+        monkeypatch.setattr(writer, "_collect_rendered_windows", uncensored)
     with pytest.raises(MalformedFormat):
         _write(source, staged, pcm, instruction)
     assert not staged.exists()

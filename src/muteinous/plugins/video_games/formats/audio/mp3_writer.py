@@ -35,6 +35,7 @@ from muteinous.plugins.video_games.formats.audio.mp3 import (
 from muteinous.plugins.video_games.formats.audio.mp3_frames import (
     Mp3Frame,
     parse_frames,
+    refresh_lame_music_crc,
     split_frames,
     transplant,
 )
@@ -60,15 +61,14 @@ def _verification_word_range(cut: Any, pcm: PCMFormat) -> tuple[int, int]:
     return start, end
 
 
-def _decode(
+def _decode_blocks(
     raw: bytes,
     frames: list[Mp3Frame],
     rate: int,
     channels: int,
     cancelled: Callable[[], bool] | None = None,
-) -> np.ndarray:
+) -> Any:
     decoder = create_decoder("mp3float", b"", rate, channels)
-    parts = []
     for index, frame in enumerate(frames):
         if index % 256 == 0:
             _check(cancelled)
@@ -76,12 +76,55 @@ def _decode(
             decoder, raw[frame.offset : frame.offset + frame.size]
         ):
             values = np.frombuffer(interleaved(decoded), dtype="<f4")
-            parts.append(values.reshape(-1, channels))
+            yield values.reshape(-1, channels)
     _check(cancelled)
     for decoded in decode_packet(decoder, None):
         values = np.frombuffer(interleaved(decoded), dtype="<f4")
-        parts.append(values.reshape(-1, channels))
-    return np.concatenate(parts) if parts else np.empty((0, channels), dtype=np.float32)
+        yield values.reshape(-1, channels)
+
+
+def _copy_window_overlaps(
+    block: np.ndarray,
+    position: int,
+    windows: list[tuple[int, int, np.ndarray]],
+) -> None:
+    end = position + len(block)
+    for start, stop, values in windows:
+        lo, hi = max(position, start), min(end, stop)
+        if lo < hi:
+            values[lo - start : hi - start] = block[lo - position : hi - position]
+
+
+def _fill_windows(
+    blocks: Any,
+    windows: list[tuple[int, int, np.ndarray]],
+    position_offset: int = 0,
+) -> int:
+    position = position_offset
+    for block in blocks:
+        _copy_window_overlaps(block, position, windows)
+        position += len(block)
+    return position - position_offset
+
+
+def _make_windows(
+    runs: list[tuple[int, int]], spf: int, frame_count: int, channels: int
+) -> list[tuple[int, int, np.ndarray]]:
+    return [
+        (
+            max(0, (first - 4) * spf),
+            min(frame_count * spf, (last + 5) * spf),
+            np.zeros(
+                (
+                    min(frame_count * spf, (last + 5) * spf)
+                    - max(0, (first - 4) * spf),
+                    channels,
+                ),
+                dtype=np.float32,
+            ),
+        )
+        for first, last in runs
+    ]
 
 
 def _encode_run(
@@ -110,15 +153,26 @@ def _encode_run(
     return split_frames(b"".join(bytes(packet) for packet in packets))
 
 
-def _collect_rendered(
-    reader: Any, pcm: PCMFormat, instruction: AudioInstruction
-) -> np.ndarray:
-    data = b"".join(
-        render_audio_instruction(
-            pcm, reader.blocks(), instruction, read_frames=lambda _start, _count: b""
-        )
+def _collect_rendered_windows(
+    reader: Any,
+    pcm: PCMFormat,
+    instruction: AudioInstruction,
+    windows: list[tuple[int, int, np.ndarray]],
+    trim: int,
+) -> int:
+    return _fill_windows(
+        (
+            np.frombuffer(block, dtype="<f4").reshape(-1, pcm.channels)
+            for block in render_audio_instruction(
+                pcm,
+                reader.blocks(),
+                instruction,
+                read_frames=lambda _start, _count: b"",
+            )
+        ),
+        windows,
+        trim,
     )
-    return np.frombuffer(data, dtype="<f4").reshape(-1, pcm.channels).copy()
 
 
 def _verify_staged(
@@ -129,7 +183,8 @@ def _verify_staged(
     original_frames: list[Mp3Frame],
     ranges: list[tuple[int, int]],
     file_ranges: list[tuple[int, int]],
-    expected: np.ndarray,
+    source_windows: list[tuple[int, int, np.ndarray]],
+    expected_windows: list[tuple[int, int, np.ndarray]],
     instruction: AudioInstruction,
     trim: int,
     spf: int,
@@ -165,23 +220,67 @@ def _verify_staged(
     staged_frames = parse_frames(
         staged_bytes, staged_start, staged_end, skip_first=staged_skip
     )
-    audio = _decode(staged_bytes, staged_frames, pcm.rate, pcm.channels, cancelled)
-    original = _decode(source, original_frames, pcm.rate, pcm.channels, cancelled)
-    if len(audio) != len(original):
-        raise MalformedFormat("Staged MP3 decoded length changed")
-    allowed = np.zeros(len(original), dtype=bool)
+    source_position = 0
+    staged_position = 0
+    staged_windows = [
+        (lo, hi, np.zeros_like(values)) for lo, hi, values in source_windows
+    ]
+    source_blocks = iter(
+        _decode_blocks(source, original_frames, pcm.rate, pcm.channels, cancelled)
+    )
+    staged_blocks = iter(
+        _decode_blocks(staged_bytes, staged_frames, pcm.rate, pcm.channels, cancelled)
+    )
+    sentinel = object()
+    allowed_ranges = []
     for first, last in ranges:
-        # The next frame's decode overlaps the last replaced frame by one granule plus the synthesis filter delay.
         lo = max(0, first * spf)
-        hi = min(len(allowed), last * spf + 576 + MP3_DECODER_DELAY)
-        allowed[lo:hi] = True
-    if not np.array_equal(original[~allowed], audio[~allowed]):
-        raise MalformedFormat("Staged MP3 changed kept decoded audio")
-    actual = audio[trim : trim + pcm.frames]
-    if len(actual) != pcm.frames:
+        hi = min(len(original_frames) * spf, last * spf + 576 + MP3_DECODER_DELAY)
+        allowed_ranges.append((lo, hi))
+    while True:
+        original_block = next(source_blocks, sentinel)
+        staged_block = next(staged_blocks, sentinel)
+        if original_block is sentinel and staged_block is sentinel:
+            break
+        if original_block is sentinel or staged_block is sentinel:
+            raise MalformedFormat("Staged MP3 decoded length changed")
+        assert isinstance(original_block, np.ndarray)
+        assert isinstance(staged_block, np.ndarray)
+        if len(original_block) != len(staged_block):
+            raise MalformedFormat("Staged MP3 decoded length changed")
+        _copy_window_overlaps(original_block, source_position, source_windows)
+        _copy_window_overlaps(staged_block, staged_position, staged_windows)
+        block_end = source_position + len(original_block)
+        cursor = source_position
+        for lo, hi in allowed_ranges:
+            if hi <= cursor or lo >= block_end:
+                continue
+            gap_end = min(lo, block_end)
+            if cursor < gap_end and not np.array_equal(
+                original_block[cursor - source_position : gap_end - source_position],
+                staged_block[cursor - staged_position : gap_end - staged_position],
+            ):
+                raise MalformedFormat("Staged MP3 changed kept decoded audio")
+            cursor = max(cursor, min(hi, block_end))
+        if cursor < block_end and not np.array_equal(
+            original_block[cursor - source_position :],
+            staged_block[cursor - staged_position :],
+        ):
+            raise MalformedFormat("Staged MP3 changed kept decoded audio")
+        source_position = block_end
+        staged_position += len(staged_block)
+    if (
+        source_position != staged_position
+        or source_position != len(original_frames) * spf
+    ):
+        raise MalformedFormat("Staged MP3 decoded length changed")
+    if source_position < trim + pcm.frames:
         raise MalformedFormat("Staged MP3 PCM length changed")
-    for run_first, run_last in ranges:
-        lo, hi = max(0, run_first * spf), min(len(original), (run_last + 1) * spf)
+    for run_index, (run_first, run_last) in enumerate(ranges):
+        window_start, window_end, expected_window = expected_windows[run_index]
+        _, _, source_window = source_windows[run_index]
+        _, _, staged_window = staged_windows[run_index]
+        lo, hi = max(0, run_first * spf), min(source_position, (run_last + 1) * spf)
         a = max(trim, lo)
         b = min(trim + pcm.frames, hi)
         window = max(1, spf // 2)
@@ -196,24 +295,28 @@ def _verify_staged(
                 )
                 if overlaps_cut:
                     continue
-                target = expected[raw_start - trim : raw_end - trim]
-                observed = actual[raw_start - trim : raw_end - trim]
+                target = expected_window[
+                    raw_start - window_start : raw_end - window_start
+                ]
+                observed = staged_window[
+                    raw_start - window_start : raw_end - window_start
+                ]
                 for channel in range(pcm.channels):
                     expected_channel = target[:, channel]
                     observed_channel = observed[:, channel]
                     rms = float(np.sqrt(np.mean(expected_channel**2)))
-                    expected_start = raw_start - trim
-                    expected_end = raw_end - trim
+                    expected_start = raw_start - window_start
+                    expected_end = raw_end - window_start
                     ref = float(
                         max(
                             float(
                                 np.sqrt(
                                     np.mean(
-                                        expected[
+                                        expected_window[
                                             max(
                                                 0, expected_start + offset * window
                                             ) : min(
-                                                len(expected),
+                                                len(expected_window),
                                                 expected_end + offset * window,
                                             ),
                                             channel,
@@ -238,13 +341,36 @@ def _verify_staged(
                         or (rms > 0.25 * ref and got < 0.15 * rms)
                     ):
                         raise MalformedFormat("Staged MP3 damaged kept audio")
-    source_pcm = original[trim : trim + pcm.frames]
     for cut in instruction.cuts:
         lo, hi = _verification_word_range(cut, pcm)
         if hi <= lo:
             raise MalformedFormat("MP3 cut has no verification samples")
-        before = source_pcm[lo:hi]
-        after = actual[lo:hi]
+        raw_lo, raw_hi = lo + trim, hi + trim
+        matching = next(
+            (
+                values
+                for start, end, values in source_windows
+                if start <= raw_lo and raw_hi <= end
+            ),
+            None,
+        )
+        actual_matching = next(
+            (
+                values
+                for start, end, values in staged_windows
+                if start <= raw_lo and raw_hi <= end
+            ),
+            None,
+        )
+        if matching is None or actual_matching is None:
+            raise MalformedFormat("MP3 cut has no verification samples")
+        start = next(
+            start
+            for start, end, _ in source_windows
+            if start <= raw_lo and raw_hi <= end
+        )
+        before = matching[raw_lo - start : raw_hi - start]
+        after = actual_matching[raw_lo - start : raw_hi - start]
         before_rms = float(np.sqrt(np.mean(before**2)))
         after_rms = float(np.sqrt(np.mean(after**2)))
         if after_rms > max(0.03 * before_rms, 0.001):
@@ -304,8 +430,19 @@ def write_censored_mp3(
                         runs[-1] = (runs[-1][0], max(runs[-1][1], last))
                     else:
                         runs.append((first, last))
-                decoded = _decode(original, frames, pcm.rate, pcm.channels, cancelled)
-                expected = _collect_rendered(reader, pcm, instruction)
+                source_windows = _make_windows(runs, spf, n, pcm.channels)
+                expected_windows = [
+                    (lo, hi, np.zeros_like(values)) for lo, hi, values in source_windows
+                ]
+                source_length = _fill_windows(
+                    _decode_blocks(original, frames, pcm.rate, pcm.channels, cancelled),
+                    source_windows,
+                )
+                rendered_length = _collect_rendered_windows(
+                    reader, pcm, instruction, expected_windows, trim
+                )
+                if source_length < trim + pcm.frames or rendered_length != pcm.frames:
+                    raise MalformedFormat("Decoded MP3 PCM length changed")
                 output = bytearray(original)
                 changed_ranges = []
                 bitrates = (
@@ -313,20 +450,26 @@ def write_censored_mp3(
                     if frames[0].version == 1
                     else (160, 144, 128, 112, 96, 80, 64, 56, 48, 40, 32, 24, 16, 8)
                 )
-                for first, last in runs:
+                for run_index, (first, last) in enumerate(runs):
                     _check(cancelled)
                     count = last - first
                     feed_start = (first - 3) * spf + 1105
                     feed_count = (3 + count + 3) * spf
                     feed = np.zeros((feed_count, pcm.channels), dtype=np.float32)
+                    window_start, window_end, decoded = source_windows[run_index]
                     raw_lo, raw_hi = (
                         max(0, feed_start),
-                        min(len(decoded), feed_start + feed_count),
+                        min(source_length, feed_start + feed_count),
                     )
-                    if raw_lo < raw_hi:
-                        feed[raw_lo - feed_start : raw_hi - feed_start] = decoded[
-                            raw_lo:raw_hi
+                    copy_lo, copy_hi = (
+                        max(raw_lo, window_start),
+                        min(raw_hi, window_end),
+                    )
+                    if copy_lo < copy_hi:
+                        feed[copy_lo - feed_start : copy_hi - feed_start] = decoded[
+                            copy_lo - window_start : copy_hi - window_start
                         ]
+                    _, _, expected = expected_windows[run_index]
                     for lo, hi in span_frames(pcm, instruction.cuts):
                         a, b = (
                             max(lo + trim, feed_start),
@@ -334,7 +477,7 @@ def write_censored_mp3(
                         )
                         if a < b:
                             feed[a - feed_start : b - feed_start] = expected[
-                                a - trim : b - trim
+                                a - window_start : b - window_start
                             ]
                         if lo == 0 and feed_start < trim:
                             feed[: max(0, min(feed_count, trim - feed_start))] = 0
@@ -370,6 +513,17 @@ def write_censored_mp3(
                         raise UnsupportedFormat(
                             "No MP3 bitrate fits replacement frames"
                         )
+                if reader._layout._skip_first:
+                    tag_frames = parse_frames(
+                        original,
+                        reader._start,
+                        reader._end,
+                        skip_first=False,
+                    )
+                    if tag_frames:
+                        changed_ranges.extend(
+                            refresh_lame_music_crc(output, original, tag_frames[0])
+                        )
                 with staged.open("xb") as target:
                     created = True
                     _check(cancelled)
@@ -382,7 +536,8 @@ def write_censored_mp3(
                     frames,
                     runs,
                     changed_ranges,
-                    expected,
+                    source_windows,
+                    expected_windows,
                     instruction,
                     trim,
                     spf,

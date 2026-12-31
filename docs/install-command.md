@@ -54,7 +54,7 @@ Only loose PCM/ADPCM WAV, Ogg Opus, and MP3 silence can be installed. Only the
 censored parts change; ADPCM blocks and MP3 frames around cuts are re-encoded
 once because they are lossy. MP3 headers/side information and reservoir bytes
 holding audio change only around cuts; frame sizes remain fixed and other
-bytes are preserved. The MP3 LAME tag's music checksum is not recomputed.
+bytes are preserved. The MP3 LAME tag's music checksum is recomputed when the source checksum is valid; otherwise, the tag is left unchanged.
 Unsupported WAV encodings, MP3 inside WAV, subsounds, and styles other than
 silence are refused.
 Scanning and speech analysis always cover the whole folder; selection does not

@@ -160,6 +160,61 @@ def _crc(header: bytes, side: bytes) -> bytes:
     return crc.to_bytes(2, "big")
 
 
+def _music_crc(data: bytes) -> int:
+    crc = 0
+    for byte in data:
+        crc ^= byte
+        for _ in range(8):
+            crc = (crc >> 1) ^ (0xA001 if crc & 1 else 0)
+    return crc
+
+
+def refresh_lame_music_crc(
+    output: bytearray, source: bytes, tag_frame: Mp3Frame
+) -> list[tuple[int, int]]:
+    start = tag_frame.offset
+    end = start + tag_frame.size
+    crc_size = 0 if source[start + 1] & 1 else 2
+    side_size = _side_size(tag_frame.version, tag_frame.channels)
+    cursor = start + 4 + crc_size + side_size
+    if source[cursor : cursor + 4] not in (b"Xing", b"Info") or cursor + 8 > end:
+        return []
+    flags = int.from_bytes(source[cursor + 4 : cursor + 8], "big")
+    cursor += 8
+    for bit, length in ((1, 4), (2, 4), (4, 100), (8, 4)):
+        if flags & bit:
+            cursor += length
+    extension = cursor
+    music_crc_offset = extension + 32
+    tag_crc_offset = extension + 34
+    if tag_crc_offset + 2 > end or source[extension : extension + 4] not in (
+        b"LAME",
+        b"Lavf",
+        b"Lavc",
+    ):
+        return []
+    music_length = int.from_bytes(source[extension + 28 : extension + 32], "big")
+    music_start = end
+    music_end = start + music_length
+    if music_end < music_start or music_end > len(source):
+        return []
+    original_music_crc = int.from_bytes(
+        source[music_crc_offset : music_crc_offset + 2], "big"
+    )
+    if _music_crc(source[music_start:music_end]) != original_music_crc:
+        return []
+    output[music_crc_offset : music_crc_offset + 2] = _music_crc(
+        bytes(output[music_start:music_end])
+    ).to_bytes(2, "big")
+    output[tag_crc_offset : tag_crc_offset + 2] = _music_crc(
+        bytes(output[start:tag_crc_offset])
+    ).to_bytes(2, "big")
+    return [
+        (music_crc_offset, music_crc_offset + 2),
+        (tag_crc_offset, tag_crc_offset + 2),
+    ]
+
+
 def transplant(
     output: bytearray, frames: list[Mp3Frame], first: int, new_frames: list[bytes]
 ) -> list[tuple[int, int]]:
