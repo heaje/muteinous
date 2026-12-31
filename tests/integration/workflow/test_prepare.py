@@ -1,7 +1,9 @@
 """Pure preparation-scope contract checks."""
 
+import hashlib
 import io
 import os
+import platform
 from dataclasses import replace
 from fractions import Fraction
 from pathlib import Path
@@ -586,6 +588,58 @@ def test_prepared_opus_install_is_quiet_and_restore_returns_original(
 
             source_audio = decode(original)
             installed_audio = decode(installed)
+
+            def ogg_packets(data: bytes) -> list[tuple[int, str]]:
+                packets: list[tuple[int, str]] = []
+                packet = bytearray()
+                offset = 0
+                while offset < len(data):
+                    segment_count = data[offset + 26]
+                    lacing_start = offset + 27
+                    lacing = data[lacing_start : lacing_start + segment_count]
+                    payload_start = lacing_start + segment_count
+                    payload_offset = payload_start
+                    for size in lacing:
+                        packet.extend(data[payload_offset : payload_offset + size])
+                        payload_offset += size
+                        if size < 255:
+                            packets.append(
+                                (
+                                    len(packet),
+                                    f"0x{packet[0]:02x}" if packet else "empty",
+                                )
+                            )
+                            packet.clear()
+                    offset = payload_offset
+                return packets
+
+            def rms_100ms(audio: np.ndarray) -> str:
+                return ",".join(
+                    f"{float(np.sqrt(np.mean(audio[start : start + sample_rate // 10] ** 2))):.8g}"
+                    for start in range(0, len(audio), sample_rate // 10)
+                )
+
+            line_preview = review.preview.line(segment.id)
+            assert line_preview.audio is not None
+            assert line_preview.audio.instruction is not None
+            diag = "\n".join(
+                (
+                    f"ranges={prepared.lines[0].ranges!r}",
+                    f"pcm={prepared.lines[0].pcm!r}",
+                    f"cuts={line_preview.audio.instruction.cuts!r}",
+                    f"audio_lengths source={len(source_audio)} "
+                    f"installed={len(installed_audio)}",
+                    f"rms_100ms_source={rms_100ms(source_audio)}",
+                    f"rms_100ms_installed={rms_100ms(installed_audio)}",
+                    f"ogg_packets_original={ogg_packets(original)!r}",
+                    f"ogg_packets_installed={ogg_packets(installed)!r}",
+                    f"sha256_original={hashlib.sha256(original).hexdigest()}",
+                    f"av_version={av.__version__} "
+                    f"processor={platform.processor()!r} "
+                    f"machine={platform.machine()!r}",
+                )
+            )
+            raise AssertionError(diag)
 
             def rms(audio: np.ndarray, start: float, end: float) -> float:
                 interval = audio[int(start * sample_rate) : int(end * sample_rate)]
