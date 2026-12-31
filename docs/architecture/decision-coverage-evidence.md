@@ -300,13 +300,40 @@ read sounds in `.umap` level files and in SoundWave subclasses whose audio is in
 already supported layout (Ogg Vorbis or UE4 Opus), and report a subclass whose class
 name ends in `SoundWave` whose audio cannot be read. This supersedes the statement
 above that unread packages are reported only when the tables show an export of the
-engine's SoundWave class. How subclasses are identified and the counting rules are
-agent-session choices. Still not covered: a differently named subclass whose audio
-cannot be read; in a package that already has an ordinary SoundWave, differently named
-subclasses are not checked and an extra unreadable `*SoundWave` object is not
-reported; packages whose tables cannot be interpreted or lie beyond the first 1 MiB;
-IoStore is unchanged. The PR's read-only samples of installed games found no real
-example of either case, so both have run on synthetic files only. See the [audio pak
+engine's SoundWave class. [PR #512](https://github.com/heaje/muteinous/pull/512)
+raises the inspection limit to 16 MiB after
+the initial 1 MiB name probe, checks other native-class exports beside an ordinary
+SoundWave, and preserves a listed sound while separately reporting an unreadable
+`*SoundWave` export. The `<package>::<Class>` failure key makes the archive
+unchecked for copy-safe writing. Codec name indices are computed once per package,
+and the legacy reader revision is 6. How subclasses are identified and the counting
+rules are agent-session choices. Still not covered: a differently named subclass
+whose audio cannot be read; more than one sound per package; arbitrary-class
+subclass checks when `.uexp` exceeds applicable limits; and tables beyond 16 MiB
+or uninterpretable. IoStore is unchanged. The earlier PR #427 read-only samples
+of installed games found no real example; **no installed game was checked
+for PR #512**. The probe checks only the single-byte spellings of `SoundWave`,
+`OGG`, and `OPUS`; format knowledge indicates this is the engine's form for
+plain ASCII names, but this was not tested on a game. For packages over 1 MiB,
+at least one such match must occur in the first 1 MiB; otherwise the package is
+not read further, listed, or reported.
+
+Synthetic listing-only timing on one Windows PC, median of three runs, baseline
+source extracted from `git archive 2f18c9f src` and current source explicitly
+selected by `PYTHONPATH` (both imported source paths were printed and verified):
+
+| Synthetic workload | Baseline seconds (sounds/problems) | Current seconds (sounds/problems) |
+| --- | ---: | ---: |
+| 500 ordinary cooked SoundWave packages | 0.018303 (500/0) | 0.017930 (500/0) |
+| 200 SoundWave packages with one extra non-audio export | 0.007730 (200/0) | 0.010567 (200/0) |
+| 20 reference-only levels with 4 MiB headers | 0.019419 (0/0) | 0.092470 (0/0) |
+| One level with 5,000 non-audio exports and 5,000 names, with OGG name and no ordinary SoundWave | 0.811159 (0/0) | 0.011613 (0/0) |
+
+These timings cover listing only on synthetic archives; they do not measure disk
+reads or whole scans. The large reference-only case is slower because the
+matching initial name probe causes the supported second read up to the table
+limit. All new cases use synthetic files. See
+the [audio pak
 reader](../../src/muteinous/plugins/video_games/formats/audio/pak.py), [legacy package
 parser](../../src/muteinous/plugins/video_games/formats/containers/legacy_package.py),
 [pak tests](../../tests/unit/plugins/video_games/formats/test_pak_cooked.py), and
@@ -401,9 +428,8 @@ KEY V1 display-name behavior is tracked separately in
 [#387](#infinity-engine-key-resource-names-387).
 
 Implementation choices in this change, not decided by the maintainer: raw ACM
-output follows the header channel count, and streams that end before their
-declared sample count are refused, although some shipped files do. Following
-the header count can halve the decoded length of mono tagged stereo or double
+output follows the header channel count. Following the header count can halve
+the decoded length of mono tagged stereo or double
 the length of stereo tagged mono. The header's channel field is unreliable in
 both directions in format references, and no other header field identifies
 mono; the [reading guide](../infinity-engine-reading.md) links the references.
@@ -416,7 +442,10 @@ archives its KEY lists, the same number as the KEY's audio resources, and
 15,671 are in 24 archives the KEY does not list. Of 546 loose `.acm` files, 79
 were Ogg and decoded, 376 were raw ACM decoded by PyAV, 58 were raw ACM decoded
 by vgmstream (level 7, 22050 Hz), and 33 were refused because they end before
-their declared sample count. All 467 raw ACM files declare two channels.
+their declared sample count. All 467 raw ACM files declare two channels. The
+[2026-12-31 #446 amendment](decisions-amendments-december.md#amendment-2026-12-31-read-raw-acm-sounds-that-end-early-as-far-as-they-go-446)
+changed short raw ACM to be read through its complete blocks; this was verified
+with synthetic fixtures only. The 33 refused files were not re-run.
 
 Not verified: compressed BIF variants (superseded by
 the [compressed BIF evidence](#infinity-engine-compressed-bif-reading-387)),

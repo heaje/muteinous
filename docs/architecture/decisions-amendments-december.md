@@ -850,6 +850,12 @@ The maintainer's decision, relayed by the supervising agent session and also rec
 
 **Not verified:** game acceptance; a game that checks package content hashes may reject or ignore a changed UE3 package, and the app cannot know whether it does; whether an engine lets `_999_P` override a virtual path, reads the older legacy pak version, or accepts an unsigned, unencrypted pak; files produced by libvorbis; or silence behavior with a decoder other than FFmpeg's. Tests use synthetic streams and FFmpeg's decoder only; UE3 and UE4 package tests are synthetic.
 
+## Amendment 2026-12-31: read raw ACM sounds that end early as far as they go (#446)
+
+**Status: Decided by the maintainer on 2026-12-31 ([#446](https://github.com/heaje/muteinous/issues/446)).** A raw ACM sound that ends slightly early is read as far as it goes, as decided for short xWMA sounds (#400), instead of being refused. This changes no D-number.
+
+**Implementation choices, not decided by the maintainer:** only whole blocks are kept (the incomplete last block is dropped, up to 65,536 sample values); in a short stream, blocks whose bits are all in the file are kept, with the one-zero-byte allowance applying only to the declared final block; no minimum share of the declared length is required beyond one whole block, so “slightly” is not enforced by a threshold; invalid codes fully inside the file remain damage, while invalid codes requiring bits past the file mark short data; this applies to raw ACM only (WAVC is unchanged); reader revision 4 to 5 so saved scans and speech from revision 4 are not reused.
+
 ## Amendment 2026-12-31: silence compressed Wwise Vorbis in place (#469)
 
 **Status: Decided by the maintainer on 2026-12-31 ([#469 comment](https://github.com/heaje/muteinous/issues/469#issuecomment-8261750554)): “try silencing compressed Wwise audio in place first, keeping its codec and size, instead of replacing it with uncompressed audio. The planned in-game test checks in-place silencing. Changing any game file still needs a separate approval.”** This refines [D05](decisions-native-boundaries.md#d05--strict-audio-fidelity-and-engine-compatibility). It does not establish game acceptance or authorize changing a game file for the test.

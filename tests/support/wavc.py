@@ -17,23 +17,36 @@ class _BitWriter:
         return bytes(output)
 
 
-def build_wavc(*, level: int = 7, rows: int = 16, channels: int = 1) -> bytes:
+def build_wavc(
+    *,
+    level: int = 7,
+    rows: int = 16,
+    channels: int = 1,
+    blocks: int = 1,
+    varying: bool = False,
+) -> bytes:
     values = rows * (1 << level)
     bits = _BitWriter()
-    bits.put(0, 4)
-    bits.put(1, 16)
-    for _ in range(1 << level):
-        bits.put(0, 5)
+    sequence = 0
+    for _ in range(blocks):
+        bits.put(0, 4)
+        bits.put(1, 16)
+        for _ in range(1 << level):
+            bits.put(3 if varying else 0, 5)
+            if varying:
+                for _ in range(rows):
+                    bits.put(sequence % 8, 3)
+                    sequence += 1
     acm = (
         b"\x97\x28\x03\x01"
-        + struct.pack("<IHHH", values, channels, 8000, (rows << 4) | level)
+        + struct.pack("<IHHH", values * blocks, channels, 8000, (rows << 4) | level)
         + bits.bytes()
     )
     header = struct.pack(
         "<4s4sIIIHHHH",
         b"WAVC",
         b"V1.0",
-        values * 2,
+        values * blocks * 2,
         len(acm),
         28,
         channels,
@@ -45,14 +58,15 @@ def build_wavc(*, level: int = 7, rows: int = 16, channels: int = 1) -> bytes:
 
 
 def build_oversized_raw_acm(
-    *, channels: int = 2, filler: int = 16, blocks: int = 1
+    *, channels: int = 2, filler: int | tuple[int, ...] = 16, blocks: int = 1
 ) -> bytes:
     bits = _BitWriter()
     for _ in range(blocks):
         bits.put(0, 4)
         bits.put(1, 16)
+        block_filler = filler[_] if isinstance(filler, tuple) else filler
         for _ in range(2):
-            bits.put(filler, 5)
+            bits.put(block_filler, 5)
             for _ in range(4):
                 bits.put(0, 16)
     return (

@@ -160,6 +160,11 @@ def index_pak(
                     and (
                         Path(item.key).suffix.casefold() in {".ogg", ".uasset", ".umap"}
                         or (
+                            "::" in item.key
+                            and Path(item.key.split("::", 1)[0]).suffix.casefold()
+                            in {".uasset", ".umap"}
+                        )
+                        or (
                             Path(item.key).suffix.casefold() == ".uexp"
                             and item.key[:-5] + ".uasset" in entry_names
                         )
