@@ -202,6 +202,8 @@ class CopyProblem(StrEnum):
     OTHER_COPY = "other-copy"
     LAYOUT = "layout"
     COMPRESSED = "compressed"
+    SIGNED = "signed"
+    ENCRYPTED = "encrypted"
 
 
 @dataclass(frozen=True, slots=True)
