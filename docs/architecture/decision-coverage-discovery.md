@@ -1,4 +1,4 @@
-# Game discovery, capabilities and installation safeguards — implementation and verification coverage
+﻿# Game discovery, capabilities and installation safeguards — implementation and verification coverage
 
 [Decision index](decisions.md) · [Coverage index](decision-coverage.md)
 
@@ -99,5 +99,3 @@
 | Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
 | --- | --- | --- | --- | --- |
 | D143 | Initial / as applicable | In progress | [#454](https://github.com/heaje/muteinous/issues/454) ; [#456](https://github.com/heaje/muteinous/issues/456)| 2026-12-30 (#454): `GameSession.prepare` accepts user-excluded segment IDs, and unknown IDs are refused. Excluded lines are not planned or written, and their files stay unchanged ([test_prepare.py](../../tests/integration/workflow/test_prepare.py)). The exclusion is part of the edit basis, so `check_prepared` compares against the same scope. D24's all-or-nothing rule applies within the selected scope. Not implemented or verified: the excluded selection is kept on the prepared result but is not recorded in the installation manifest, so an installed partial scope is not labelled partial; there is no before-Apply presentation of counts or of the selected, unsupported, unverified and excluded categories; unsafe proposed scopes are refused only by existing checks; no command or UI; no real game run. Unselected content is not reported as censored, but no user-facing presentation of that is verified.  2026-12-30 (#456): the CLI supports line-ID/path selection, leave-out precedence and excluding blocked lines; manifest v2 records scope and derives partial coverage. Plan/apply presentation and selection have synthetic workflow/CLI tests. This supersedes the earlier statements that scope is absent from the manifest and no command exists. Scanning remains whole-folder, and there is no UI or real-game run. 2026-12-31 (#504): XWB lines with an identical stored-format entry in any loose bank are blocked unless every copy is selected; unchecked bank-copy inventory blocks all XWB lines. `other-copy` and `unchecked-copies` can be excluded under the existing selection behavior. Synthetic fixtures only; no real bank or game acceptance.|
-
-
