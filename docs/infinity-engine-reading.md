@@ -81,7 +81,8 @@ for the method and numbers.
 
 Following the header channel count remains an implementation choice, not a
 maintainer decision. Under [amendment #446](architecture/decisions-amendments-december.md#amendment-2026-12-31-read-raw-acm-sounds-that-end-early-as-far-as-they-go-446),
-raw ACM keeps complete blocks when data ends early. Invalid block codes whose
+raw ACM keeps blocks whose bits are in the file when data ends early. The
+one-zero-byte allowance applies only to the declared final block. Invalid block codes whose
 bits are inside the file are treated as damage; an invalid code that requires
 bits past the end marks short data. A stream with no complete block is still
 reported as damaged. ACM has no checksum, so a cut/truncated copy

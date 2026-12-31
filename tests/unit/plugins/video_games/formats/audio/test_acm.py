@@ -56,6 +56,12 @@ def test_stream_without_complete_block_is_rejected() -> None:
         ACMReader(io.BytesIO(raw), len(raw), decoder=stand_in_provider())
 
 
+def test_earlier_block_past_file_end_is_not_counted() -> None:
+    raw = build_oversized_raw_acm(blocks=2)[:17]
+    with pytest.raises(MalformedFormat, match="sample count"):
+        ACMReader(io.BytesIO(raw), len(raw), decoder=stand_in_provider())
+
+
 def test_short_oversized_stream_fallback_is_truncated_to_complete_block() -> None:
     raw = build_oversized_raw_acm(blocks=2)[:-2]
     reader = ACMReader(io.BytesIO(raw), len(raw), decoder=stand_in_provider())

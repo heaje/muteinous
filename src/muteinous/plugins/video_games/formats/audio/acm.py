@@ -247,7 +247,7 @@ def acm_held_samples(
         block = header.rows * cols
         complete = 0
         total_blocks = (header.total + block - 1) // block
-        for _ in range(total_blocks):
+        for block_index in range(total_blocks):
             check_cancelled()
             try:
                 take(20)
@@ -255,7 +255,8 @@ def acm_held_samples(
                     variable(take(5))
             except _ShortBlock:
                 break
-            if used > payload_size * 8 + 8:
+            allowance = 8 if block_index == total_blocks - 1 else 0
+            if used > payload_size * 8 + allowance:
                 break
             complete += 1
         held = min(header.total, complete * block)
