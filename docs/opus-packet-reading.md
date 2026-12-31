@@ -13,10 +13,14 @@ to the next boundary. Other data may lie between clips.
 Recognition is by content only, and the format is last in the format list. The
 10,224-byte head check accepts either eight loose packets at offset zero or a
 run of 32 strict packets at any byte offset. Confirmation accepts a complete
-strict clip at zero or at least two complete strict clips at aligned offsets in
-the first MiB. Thus a damaged first clip can still be reported when enough
-later good clips confirm the file. For an otherwise unclaimed loose file of at
-least 256 MiB, the same confirmation is also tried when the head check fails.
+strict clip at zero, two complete strict clips at aligned offsets in the first
+MiB, or one such clip plus a separate varied chain of at least eight packets
+with the same exact TOC byte. The chain must not overlap the clip. Sub-chains
+inside the clip do not count, and a lone later clip remains insufficient.
+For an otherwise unclaimed loose file of at least 256 MiB, the same confirmation
+is also tried when the head check fails. The 256 MiB floor avoids adding a deep
+read to ordinary small unclaimed files, while finding sparse large voice files;
+the fixed 1 MiB window bounds that extra read and the candidate search.
 Smaller files with this layout remain unselected and unreported. Existing
 stream, head, tail, and suffix claims take precedence; archive entries are not
 included.
@@ -25,24 +29,42 @@ The reader searches aligned offsets throughout the file and lists only complete
 strict clips. It then searches uncovered gaps for mono/stereo IMA ADPCM; see
 the [ADPCM reading guide](xbox-adpcm-reading.md) for block structure and limits.
 ADPCM sounds count as read coverage, including when deciding whether to report
-`mostly-unread`. Later searches for unread Opus variants and packet runs skip
+`mostly-unread`. Later searches for unread Opus variants, packet runs and short
+clips skip
 both Opus clips and detected ADPCM sounds. For recognized files it reports, at
 most once per kind, complete aligned variant clips (multi-frame or changing
-TOC) as unsupported, unread strict packet runs of at least 32 packets at any
-offset as malformed, and files where less than half of the bytes (including
-clip padding) became recognized clips as unsupported. The latter reports the
+TOC) as unsupported; varied constant-TOC chains of at least 32 single-frame
+packets at any offset as malformed; varied chains of at least eight packets
+whose configuration is used by a read clip, including multi-frame chains, as
+malformed; and complete, varied, aligned clips of three to seven packets whose
+exact TOC is used by a read clip as unsupported. A short clip must end with a
+negative length and zero padding to the next 128-byte boundary or EOF. Overlapping
+packet chains count as one place. Files where less than half of the bytes
+(including clip padding) became recognized clips are also reported unsupported.
+The latter reports the
 share not turned into clips and says that part's contents are not known; it
 does not claim speech is missing. Messages give no file name. The percentage is
 rounded down to a whole number, so a reported value is still at least 50%.
 Runs whose packets are all byte-identical are ignored. It does not read archive
-entries.
+entries. The three skipped-clip messages say the data was not read and any
+speech in it was not censored.
 
 Each clip has 8 to 400,000 packets. Each packet is 2 to 1,276 bytes, contains
 one frame, and has the same TOC byte as every other packet in the clip. The
 clip ends with a negative length and has zero padding. More than 100,000 clips
-refuses the file. Other data is skipped. Complete clips under eight packets,
-pieces under 32 packets, and damaged or misaligned variant clips are not
-reported. A file whose only clips are damaged or variant, a file with fewer
+refuses the file. Other data is skipped. Eight packets is the minimum evidence
+for a damaged/off-boundary piece with a known configuration; 32 packets remains
+the fallback for any single-frame configuration. Three packets is the minimum
+reported short clip; two-packet clips are not reported. Fewer than eight
+packets remains unreadable by the decoder. Pieces under eight packets that are
+not complete aligned short clips are not reported. Short aligned clips whose
+exact TOC byte is not used by a read clip, or whose TOC byte changes within the
+clip, are not reported. Single-packet clips, two-packet clips, pieces with
+TOCs/configurations no read clip uses and fewer than 32 packets, short clips at unaligned offsets, and
+packets outside the 2-to-1,276-byte range are not reported. Complete
+multi-frame/changing-TOC variants are reported only when aligned; damaged or
+misaligned variants are reported only if they meet the packet-chain rules. A
+file whose only clips are damaged or variant, a file with fewer
 than two good clips in the first MiB when its first clip is not good, or a file
 beginning with other data whose head passes neither check is not selected unless
 it is an otherwise unclaimed loose file at least 256 MiB and passes the same
@@ -53,7 +75,8 @@ Segment IDs for both Opus clips and ADPCM sounds are
 no IDs; offsets do not depend on discovery order (D13). A rebuilt file that
 moves clips or sounds changes their IDs. A saved scan reuses an unchanged file
 without listing it: files with no earlier report show new sounds only after a
-fresh scan, while files with a report are listed again.
+fresh scan, while files with a report are listed again. `READER_REVISION` was
+raised to 5, so saved scans are redone rather than reusing prior reader output.
 
 ## Decoding and limits
 
@@ -82,8 +105,69 @@ recognition and packet-run thresholds, byte-offset identity and channel rule
 are also implementation choices. The below-half coverage failure is a
 maintainer decision recorded in the [#385 amendment](architecture/decisions-amendments-december.md#amendment-2026-12-29-report-a-voice-file-mostly-not-turned-into-clips-385);
 its application to this format, coverage calculation, message wording, 256 MiB
-floor and ignoring identical-packet runs remain implementation choices. No
+floor and ignoring identical-packet runs remain implementation choices. The
+below-half threshold is conservative against the prior aggregate evidence:
+ordinary voice files were about 95% covered, while the two mostly-unread files
+were only 4% and 14% covered before ADPCM reading.
+new reporting thresholds and recognition condition are implementation choices,
+not maintainer decisions. Raising `READER_REVISION` causes saved scans to be
+listed again. No
 other architecture decision or D-number changed.
+
+## Synthetic skipped-data measurements
+
+Measurements were made on one Windows PC with the locked environment, using
+synthetic data only. No real files were verified for this change. For false
+reports, each synthetic input is a separate 64 MiB gap. Each input was tested
+once with known TOC `{0xF8}` and once with `{0xE8}`. Rule 1 is the 32-packet single-frame rule, rule 2 is
+the known-configuration eight-packet rule, and rule 3 is the aligned short-clip
+rule. Each count is places or clips.
+
+| Synthetic data (64 MiB each) | Rule 1 places | Rule 2 places | Rule 3 short clips |
+| --- | ---: | ---: | ---: |
+| Seeded random bytes | 0 | 0 | 0 |
+| Repeating small int16 table | 0 | 0 | 0 |
+| PCM Gaussian noise, 1/2/4 channels, standard deviation 1, 2, 3, 4, 8, 16, 32, or 64; DC 0, -8, or -24; 256 zero bytes every 4 KiB | 0 | 0 | 0 at 3-packet minimum |
+
+For each of the 74 inputs (seeded random bytes, one repeating int16 table, and
+72 PCM combinations), both read-clip TOC sets `{0xF8}` and `{0xE8}` were tested.
+The eight-packet and 32-packet rules each reported zero false places in all 148
+case/configuration combinations. With the exact-TOC short rule, the 2-packet
+minimum falsely reported twice, both with `{0xE8}`; the 3-packet and 4-packet
+minimums each reported zero false clips across all combinations. The selected
+minimum is therefore 3 packets.
+
+For listing cost, synthetic recognized files were about 64 MB (about 61 MiB
+for the mostly-clips case and exactly 64 MiB for the mixed cases). One long
+valid clip was used for the mostly-clips case; each mixed case had a 32 MiB
+clip plus deterministic seeded random bytes or quiet stereo PCM (standard
+deviation 12). One run each compared the `origin/main` reader with this
+implementation:
+
+| File | Before listing | After listing | Listed clips | Problems |
+| --- | ---: | ---: | ---: | --- |
+| Mostly clips | 0.0277 s | 0.0276 s | 1 | none |
+| Half clips, half random | 0.6915 s | 0.6669 s | 1 | mostly-unread |
+| Half clips, half quiet PCM | 1.7881 s | 1.1053 s | 1 | mostly-unread |
+
+Confirmation on 1 MiB windows was timed warm, three calls per input. The added
+long-chain cases exercise a 10,000-packet later clip and a long identical-packet
+chain following one valid clip:
+
+| Window | Seconds (three runs) |
+| --- | --- |
+| Zeros | 0.0122, 0.0124, 0.0112 |
+| Seeded random | 0.0421, 0.0147, 0.0187 |
+| Quiet stereo PCM | 0.0136, 0.0109, 0.0114 |
+| Small int16 table | 0.0098, 0.0098, 0.0114 |
+| Unterminated dense packet chain | 0.1270, 0.1266, 0.1254 |
+| Junk plus one later 10,000-packet valid clip | 0.0083, 0.0079, 0.0080 |
+| Junk plus one valid clip and long identical chain | 0.0149, 0.0177, 0.0113 |
+
+Warm enumeration of two unclaimed sparse 256 MiB files (512 MiB total) took
+0.019, 0.011 and 0.011 s with confirmation enabled, versus 0.002 s each with
+`unclaimed_confirm_size=None`; neither mode selected a file. This is a small
+synthetic warm-cache folder, not representative installation-wide evidence.
 
 ## Earlier Opus-only evidence (superseded for current coverage)
 

@@ -39,6 +39,7 @@ ALIGNMENT = 128
 MIN_PACKET_BYTES = 2
 MAX_PACKET_BYTES = 1276
 MIN_PACKETS = 8
+MIN_SHORT_PACKETS = 3
 MIN_RUN_PACKETS = 32
 UNCLAIMED_CONFIRM_SIZE = 256 * 1024 * 1024
 CONFIRM_WINDOW = 1024 * 1024
@@ -171,6 +172,8 @@ def _chain_offsets(
     count: int,
     *,
     strict: bool,
+    toc_lookup: np.ndarray | None = None,
+    alignment: int | None = None,
     cancelled: Callable[[], bool] | None,
 ) -> Iterator[int]:
     """Yield starts of packet chains, vectorizing candidate byte offsets."""
@@ -188,21 +191,43 @@ def _chain_offsets(
         n = b.size
         if n < 3:
             continue
-        v = b[: n - 2].astype(np.int32) | (b[1 : n - 1].astype(np.int32) << 8)
-        v = np.where(v >= 32768, v - 65536, v)
-        a = np.abs(v)
-        t = b[2:]
-        good = (a >= MIN_PACKET_BYTES) & (a <= MAX_PACKET_BYTES)
-        if strict:
-            good &= (t & 3) == 0
-        p = np.flatnonzero(good)
-        if not p.size:
+        candidate_end = min(chunk_end, read_end - 2)
+        if alignment is not None:
+            first = ((chunk_start + alignment - 1) // alignment) * alignment
+            positions = np.arange(first, candidate_end, alignment, dtype=np.int64)
+            starts = positions - chunk_start
+        elif strict or toc_lookup is not None:
+            toc = b[2 : candidate_end - chunk_start + 2]
+            mask = np.ones(toc.size, dtype=np.bool_)
+            if strict:
+                mask &= (toc & 3) == 0
+            if toc_lookup is not None:
+                mask &= toc_lookup[toc]
+            starts = np.flatnonzero(mask)
+        else:
+            starts = np.arange(candidate_end - chunk_start, dtype=np.int64)
+        if alignment is not None and (strict or toc_lookup is not None):
+            candidate_tocs = b[starts + 2]
+            keep = np.ones(starts.size, dtype=np.bool_)
+            if strict:
+                keep &= (candidate_tocs & 3) == 0
+            if toc_lookup is not None:
+                keep &= toc_lookup[candidate_tocs]
+            starts = starts[keep]
+        if not starts.size:
             continue
-        start_offsets = p.copy()
-        cur = p.copy()
-        sizes = a[p]
-        negative = v[p] < 0
-        tocs = t[p]
+        length_bytes = b[starts].astype(np.int32) | (
+            b[starts + 1].astype(np.int32) << 8
+        )
+        lengths = np.where(length_bytes >= 32768, length_bytes - 65536, length_bytes)
+        sizes = np.abs(lengths)
+        tocs = b[starts + 2]
+        keep = (sizes >= MIN_PACKET_BYTES) & (sizes <= MAX_PACKET_BYTES)
+        start_offsets = starts[keep]
+        cur = start_offsets.copy()
+        sizes = sizes[keep]
+        negative = lengths[keep] < 0
+        tocs = tocs[keep]
         keep = cur + 2 + sizes <= n
         start_offsets, cur, sizes = (
             start_offsets[keep],
@@ -222,15 +247,18 @@ def _chain_offsets(
             )
             if not nxt.size:
                 break
-            next_lengths = v[nxt]
+            length_bytes = b[nxt].astype(np.int32) | (b[nxt + 1].astype(np.int32) << 8)
+            next_lengths = np.where(
+                length_bytes >= 32768, length_bytes - 65536, length_bytes
+            )
             next_sizes = np.abs(next_lengths)
-            next_tocs = t[nxt]
+            next_tocs = b[nxt + 2]
             keep = (
                 (next_sizes >= MIN_PACKET_BYTES)
                 & (next_sizes <= MAX_PACKET_BYTES)
                 & (nxt + 2 + next_sizes <= n)
             )
-            if strict:
+            if strict or toc_lookup is not None:
                 keep &= next_tocs == tocs
             start_offsets, cur, sizes = (
                 start_offsets[keep],
@@ -280,15 +308,82 @@ def _confirms_head(stream: BinaryIO, cancelled: Callable[[], bool]) -> bool:
     size = stream.tell()
     window = _Window(stream, size)
     found = 0
+    clips: list[tuple[int, int]] = []
     limit = min(size, CONFIRM_WINDOW)
-    for pos, valid, _, _, _ in _aligned_attempts(window, limit, cancelled):
+    for pos, valid, end, _, _ in _aligned_attempts(window, limit, cancelled):
         if valid:
             if pos == 0:
                 return True
             found += 1
+            clips.append((pos, end))
             if found >= CONFIRM_CLIPS:
                 return True
+    if len(clips) != 1:
+        return False
+    clip_start, clip_end = clips[0]
+    toc = window.get(clip_start + 2, 1)[0]
+    lookup = np.arange(256, dtype=np.uint8) == toc
+    next_available = 0
+    for offset in _chain_offsets(
+        stream,
+        0,
+        limit,
+        MIN_PACKETS,
+        strict=False,
+        toc_lookup=lookup,
+        cancelled=cancelled,
+    ):
+        _check(cancelled)
+        if clip_start <= offset < clip_end or offset < next_available:
+            continue
+        chain_end, count, varied, _, _ = _walk_chain(
+            window, offset, limit, cancelled=cancelled
+        )
+        next_available = chain_end
+        if (
+            count >= MIN_PACKETS
+            and varied
+            and (chain_end <= clip_start or offset >= clip_end)
+        ):
+            return True
     return False
+
+
+def _walk_chain(
+    window: _Window,
+    start: int,
+    end: int,
+    cancelled: Callable[[], bool] | None,
+    *,
+    packet_limit: int = MAX_PACKETS,
+) -> tuple[int, int, bool, int | None, bool]:
+    pos, count, toc = start, 0, None
+    first_packet: bytes | None = None
+    varied = False
+    terminated = False
+    while pos < end and count < packet_limit:
+        _check(cancelled)
+        raw = window.get(pos, 2)
+        if len(raw) != 2:
+            break
+        length = struct.unpack("<h", raw)[0]
+        amount = abs(length)
+        packet = window.get(pos + 2, amount)
+        if not MIN_PACKET_BYTES <= amount <= MAX_PACKET_BYTES or len(packet) != amount:
+            break
+        if toc is not None and packet[0] != toc:
+            break
+        if first_packet is None:
+            first_packet = packet
+        elif packet != first_packet:
+            varied = True
+        toc = packet[0] if toc is None else toc
+        count += 1
+        pos += 2 + amount
+        if length < 0:
+            terminated = True
+            break
+    return pos, count, varied, toc, terminated
 
 
 def _listing(
@@ -329,6 +424,16 @@ def _listing(
     if len(sounds) > MAX_CLIPS:
         raise UnsupportedFormat("Too many audio clips")
     regions = _gaps(0, size, sorted(covered))
+    known_tocs = {
+        int(window.get(sound.offset + 2, 1)[0])
+        for sound in sounds
+        if not isinstance(sound, XboxAdpcmSound)
+    }
+    known_configs = {toc & 0xF8 for toc in known_tocs}
+    config_lookup = np.asarray(
+        [(toc & 0xF8) in known_configs for toc in range(256)], dtype=np.bool_
+    )
+    exact_lookup = np.asarray([toc in known_tocs for toc in range(256)], dtype=np.bool_)
 
     variants_by_region: list[list[tuple[int, int]]] = []
     variant_count = 0
@@ -338,9 +443,15 @@ def _listing(
         variants_by_region.append(region_variants)
         next_available = left
         for aligned in _chain_offsets(
-            stream, left, right, MIN_PACKETS, strict=False, cancelled=cancelled
+            stream,
+            left,
+            right,
+            MIN_PACKETS,
+            strict=False,
+            alignment=ALIGNMENT,
+            cancelled=cancelled,
         ):
-            if aligned < next_available or aligned % ALIGNMENT:
+            if aligned < next_available:
                 continue
             _check(cancelled)
             valid, finish, multi, changed, count = _loose_clip(window, aligned)
@@ -359,54 +470,117 @@ def _listing(
             SoundProblem(
                 "unread-variants",
                 UnsupportedFormat(
-                    f"Opus clips with several frames per packet or a changing TOC byte were not read (clips: {variant_count}); the first starts at byte {variant_first}."
+                    f"Opus clips with several frames per packet or a changing TOC byte were not read, and any speech in them is not censored (clips: {variant_count}); the first starts at byte {variant_first}."
                 ),
             )
         )
-    run_count = 0
-    run_first = 0
+    run_intervals: list[tuple[int, int]] = []
     for (left, right), exclusions in zip(regions, variants_by_region, strict=True):
         for a, b in _gaps(left, right, exclusions):
             _check(cancelled)
             next_available = a
-            for offset in _chain_offsets(
-                stream, a, b, MIN_RUN_PACKETS, strict=True, cancelled=cancelled
-            ):
+            candidate_offsets = set(
+                _chain_offsets(
+                    stream,
+                    a,
+                    b,
+                    MIN_RUN_PACKETS,
+                    strict=True,
+                    cancelled=cancelled,
+                )
+            )
+            if known_configs:
+                candidate_offsets.update(
+                    _chain_offsets(
+                        stream,
+                        a,
+                        b,
+                        MIN_PACKETS,
+                        strict=False,
+                        toc_lookup=config_lookup,
+                        cancelled=cancelled,
+                    )
+                )
+            for offset in sorted(candidate_offsets):
                 if offset < next_available:
                     continue
-                packet_pos = offset
-                toc = None
-                first_packet: bytes | None = None
-                varied = False
-                while packet_pos < b:
-                    _check(cancelled)
-                    raw = window.get(packet_pos, 2)
-                    if len(raw) != 2:
-                        break
-                    length = struct.unpack("<h", raw)[0]
-                    amount = abs(length)
-                    packet = window.get(packet_pos + 2, amount)
-                    if not _packet_rule(length, packet, toc):
-                        break
-                    if first_packet is None:
-                        first_packet = packet
-                    elif packet != first_packet:
-                        varied = True
-                    toc = packet[0] if toc is None else toc
-                    packet_pos += 2 + amount
-                    if length < 0:
-                        break
-                if varied:
-                    run_count += 1
-                    if run_count == 1:
-                        run_first = offset
+                packet_pos, count, varied, toc, _ = _walk_chain(
+                    window, offset, b, cancelled=cancelled
+                )
+                if (
+                    varied
+                    and toc is not None
+                    and (
+                        (count >= MIN_PACKETS and (toc & 0xF8) in known_configs)
+                        or (count >= MIN_RUN_PACKETS and toc & 3 == 0)
+                    )
+                ):
+                    run_intervals.append((offset, packet_pos))
                 next_available = packet_pos
-    if run_count:
+    merged_runs: list[tuple[int, int]] = []
+    for left, right in sorted(run_intervals):
+        if merged_runs and left <= merged_runs[-1][1]:
+            merged_runs[-1] = (merged_runs[-1][0], max(right, merged_runs[-1][1]))
+        else:
+            merged_runs.append((left, right))
+    if merged_runs:
         problems.append(
             SoundProblem(
                 "unread-packets",
                 MalformedFormat(
-                    f"Opus packet data that is damaged or misaligned was not read (places: {run_count}); the first starts at byte {run_first}."
+                    f"Opus packet data that is damaged or misaligned was not read, and any speech in it is not censored (places: {len(merged_runs)}); the first starts at byte {merged_runs[0][0]}."
+                ),
+            )
+        )
+    short_count = 0
+    short_first = 0
+    if known_tocs:
+        for (left, right), exclusions in zip(regions, variants_by_region, strict=True):
+            for a, b in _gaps(left, right, exclusions):
+                next_available = a
+                for aligned in _chain_offsets(
+                    stream,
+                    a,
+                    b,
+                    2,
+                    strict=False,
+                    toc_lookup=exact_lookup,
+                    alignment=ALIGNMENT,
+                    cancelled=cancelled,
+                ):
+                    if aligned < next_available:
+                        continue
+                    _check(cancelled)
+                    end, count, varied, toc, terminated = _walk_chain(
+                        window,
+                        aligned,
+                        b,
+                        cancelled=cancelled,
+                        packet_limit=MIN_PACKETS,
+                    )
+                    pad_end = min((end + ALIGNMENT - 1) // ALIGNMENT * ALIGNMENT, b)
+                    if (
+                        MIN_SHORT_PACKETS <= count < MIN_PACKETS
+                        and terminated
+                        and varied
+                        and toc is not None
+                        and toc in known_tocs
+                        and not any(
+                            aligned < run_end and end > run_start
+                            for run_start, run_end in merged_runs
+                        )
+                        and not any(window.get(end, pad_end - end))
+                    ):
+                        short_count += 1
+                        next_available = end
+                        if short_count == 1:
+                            short_first = aligned
+    if short_count:
+        problems.append(
+            SoundProblem(
+                "unread-short-clips",
+                UnsupportedFormat(
+                    f"Opus short clips were not read, and any speech in them is not censored (clips: {short_count}); the first starts at byte {short_first}."
                 ),
             )
         )

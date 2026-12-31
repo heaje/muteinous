@@ -847,3 +847,22 @@ The maintainer's decision, relayed by the supervising agent session and also rec
 - A UE3 sound in a compressed package is refused because recompressing could move contents. An identical sound copy elsewhere that cannot be changed with it is refused. If any Unreal package in the folder cannot be read or may hold audio the app cannot read, every UE3 line is refused; this can make a whole game's UE3 lines unwritable. The refusal reason is shown.
 
 **Not verified:** game acceptance; a game that checks package content hashes may reject or ignore a changed package, and the app cannot know whether it does; files produced by libvorbis; or silence behavior with a decoder other than FFmpeg's. Tests use synthetic streams and FFmpeg's decoder only; UE3 package tests are synthetic.
+
+## Amendment 2026-12-31: report skipped clips in headerless Opus files (#385)
+
+**Status: The maintainer decided on 2026-12-31 to fix this now because skipped
+clips can contain speech that remains uncensored without the user knowing; the
+decision was relayed by the supervising agent session.** This changes no
+D-number. The implementation thresholds and detection rules below are
+implementation choices, not separate maintainer decisions.
+
+For recognized headerless Opus files, report varied constant-TOC packet chains
+of at least 32 packets with single-frame TOCs at any offset; also report chains
+of at least eight packets when their TOC configuration matches a read clip.
+Report complete varied aligned clips of three to seven packets when the exact
+TOC byte matches a read clip. Two-packet clips, clips whose TOC byte changes
+within the clip, and clips with an exact TOC byte not used by a read clip remain
+unreported by this rule. Merge overlapping packet-chain intervals, do not report
+byte-identical packet runs, and preserve already-listed sounds and decoded
+audio. A separate matching chain can help confirm a file with one later
+complete aligned clip; it must not overlap that clip.

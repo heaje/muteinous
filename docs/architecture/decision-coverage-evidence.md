@@ -819,16 +819,34 @@ Issue #271, updated by #385, provides
 bounded reading of headerless Opus clips and detected mono/stereo IMA ADPCM in
 loose files recognized by the Opus reader. Recognition uses eight loose packets at offset zero or a
 32-packet strict run at any head offset; confirmation requires a complete strict
-clip at zero or two aligned complete clips in the first MiB. Otherwise-unclaimed
+clip at zero, two aligned complete clips in the first MiB, or one aligned clip
+plus a separate varied eight-packet chain with its exact TOC. Otherwise-unclaimed
 loose files at least 256 MiB also receive that confirmation when the head check
 fails. Only strict, complete aligned clips are listed. Recognized files also
 search uncovered gaps for ADPCM; both types count toward coverage. Later not-read
-searches skip both. Recognized files report
-complete aligned variant clips and unread strict runs of at least 32 packets;
-identical-packet runs are ignored. A recognized file with less than half of its
-bytes covered by Opus clips, ADPCM sounds and padding is also reported as a scan failure. Shorter
-pieces and damaged/unaligned variants remain unreported. A scan saved before
+searches skip both. Recognized files report complete aligned variant clips,
+varied single-frame chains of at least 32 packets, varied chains of at least
+eight packets in a configuration used by a read clip, and complete varied
+aligned clips of three to seven packets with an exact TOC byte used by a read
+clip. Short clips whose TOC byte changes within the clip, or whose exact TOC
+byte is not used by a read clip, remain unreported.
+Packet-chain intervals are merged. Identical-packet runs are ignored. A
+recognized file with less than half of its bytes covered by Opus clips, ADPCM
+sounds and padding is also reported as a scan failure. Fragments under eight
+packets that are not complete aligned short clips, single- and two-packet
+clips, short clips with a changing TOC byte or an exact TOC not used by a read
+clip, unaligned short clips, unknown configurations under 32 packets, and
+invalid packet lengths remain unreported. A scan saved before
 this change reuses an unchanged file without listing it again. See the
+On 64 MiB synthetic cases, 32-packet and eight-packet rules each had zero
+false reports across 74 input families/configurations per read-TOC setting
+(`0xF8` and `0xE8`). The exact-TOC short rule had two false reports at a
+two-packet minimum, both for `0xE8`, and zero at three or four packets; three
+was selected. The inputs covered seeded random bytes, an int16 table, and PCM
+Gaussian noise at three channel counts, eight standard deviations, and three
+DC offsets, with 256-byte silence gaps every 4 KiB. Full measurements are in
+the [reading guide](../opus-packet-reading.md#synthetic-skipped-data-measurements).
+See the
 [reading guide](../opus-packet-reading.md),
 [reader](../../src/muteinous/plugins/video_games/formats/audio/opus_packets.py),
 [synthetic packet builder](../../tests/support/opus_packets.py), [unit
@@ -852,8 +870,9 @@ wording are also implementation choices. The displayed percentage is rounded
 down to a whole number and remains at least 50% when reported. The 256 MiB
 floor and ignoring identical-packet runs are implementation choices. The
 below-half failure is decided in the [#385 amendment](decisions-amendments-december.md#amendment-2026-12-29-report-a-voice-file-mostly-not-turned-into-clips-385).
-The only maintainer approval for real-file inspection was on 2026-12-29, for
-installed games on one PC, read-only.
+No real files were inspected for the 2026-12-31 change. The only maintainer
+approval for earlier real-file inspection was on 2026-12-29, for installed
+games on one PC, read-only.
 No D-number changed. D13 and D28 are touched for segment identity; no decision
 rows changed.
 
