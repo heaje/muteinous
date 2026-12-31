@@ -40,10 +40,26 @@ changes that preserve block loudness. No decoded-waveform SNR condition is
 applied: matrix measurements did not support one that avoided refusing
 legitimate material across the supported source modes.
 
-Vorbis, Opus files inside containers, unsupported layouts, mixed packet
+Opus files inside containers, unsupported layouts, mixed packet
 durations in a window, and styles other than silence are refused. The staged
 file is verified before it is returned. Synthetic tests do not verify
 acceptance or playback by any game.
+
+## Writing censored Ogg Vorbis
+
+[`write_censored_vorbis`](../src/muteinous/plugins/video_games/formats/audio/ogg_vorbis_writer.py)
+stages silence edits only for loose mono or stereo Ogg Vorbis files. It does
+not re-encode: selected packets retain their length and header bits, with the
+remaining bits zeroed. File size, page layout, granule positions, headers and
+tags, rate, channels, and sample count are preserved. Silence may extend past
+the requested span by less than half a long block on either side; decoded
+samples farther than one long block from every span are unchanged. The staged
+copy is reread and decoded and refused unless its format, length, headers,
+layout, silence, and outside-margin audio pass validation. Chained,
+multiplexed, and unusual streams are refused. Vorbis inside ZIP, VPK, P3A, or
+Unreal assets is not writable. Tests use synthetic streams and FFmpeg's decoder
+only; libvorbis-produced files, other decoders, and game acceptance are
+unverified.
 
 ## Opus decoder comparison (#394)
 

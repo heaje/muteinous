@@ -47,6 +47,9 @@ from muteinous.plugins.video_games.formats.audio.mp3_writer import write_censore
 from muteinous.plugins.video_games.formats.audio.ogg_opus_writer import (
     write_censored_opus,
 )
+from muteinous.plugins.video_games.formats.audio.ogg_vorbis_writer import (
+    write_censored_vorbis,
+)
 from muteinous.plugins.video_games.formats.audio.supported import READER_REVISION
 from muteinous.plugins.video_games.formats.audio.wav_writer import write_censored_wav
 from muteinous.plugins.video_games.formats.audio.wwise_copies import (
@@ -421,6 +424,7 @@ def scope_of(
                 or encoding.startswith("wav-extensible-pcm-")
             )
             is_opus = sid.startswith("ogg:") and encoding == "opus"
+            is_vorbis = sid.startswith("ogg:") and encoding == "vorbis"
             is_adpcm = sid.startswith("wav:") and encoding in (
                 "wav-ms-adpcm",
                 "wav-ima-adpcm",
@@ -474,6 +478,7 @@ def scope_of(
             if not (
                 is_wav
                 or is_opus
+                or is_vorbis
                 or is_adpcm
                 or is_mp3
                 or p3a
@@ -772,7 +777,7 @@ def write_prepared(
             continue
         relative = sid.partition(":")[2]
         source_size = sizes[relative]
-        if sid.startswith("ogg:"):
+        if sid.startswith("ogg:") and review.scan.audio[sid].native_encoding == "opus":
             metadata = review.scan.audio[sid]
             estimated_encoded_bytes = (
                 8000 * metadata.pcm.channels * metadata.pcm.frames // metadata.pcm.rate
@@ -869,11 +874,12 @@ def write_prepared(
             vpk = vpk_lines.get(sid)
             encoding = review.scan.audio[sid].native_encoding
             is_opus = (
-                sid.startswith("ogg:")
+                (sid.startswith("ogg:") and encoding == "opus")
                 or p3a
                 or (zipped is not None and encoding == "opus")
                 or (vpk is not None and encoding == "opus")
             )
+            is_vorbis = sid.startswith("ogg:") and encoding == "vorbis"
             is_adpcm = encoding in ("wav-ms-adpcm", "wav-ima-adpcm") and (
                 sid.startswith("wav:") or zipped is not None or vpk is not None
             )
@@ -895,7 +901,15 @@ def write_prepared(
             instruction = line_audio.instruction
             pcm = review.scan.audio[sid].pcm
             fingerprint = review.scan.fingerprints[asset]
-            suffix = ".opus" if is_opus else ".mp3" if is_mp3 else ".wav"
+            suffix = (
+                ".ogg"
+                if is_vorbis
+                else ".opus"
+                if is_opus
+                else ".mp3"
+                if is_mp3
+                else ".wav"
+            )
             staged = payload / f"{index:06d}{suffix}"
             try:
                 if zipped is not None:
@@ -966,6 +980,16 @@ def write_prepared(
                     )
                     result = write_result.staged
                     ranges = write_result.ranges
+                elif is_vorbis:
+                    result = write_censored_vorbis(
+                        source,
+                        staged,
+                        instruction,
+                        fingerprint=fingerprint,
+                        pcm=pcm,
+                        cancelled=cancelled,
+                    )
+                    ranges = span_frames(pcm, instruction.cuts)
                 elif is_adpcm:
                     result = write_censored_adpcm_wav(
                         source,

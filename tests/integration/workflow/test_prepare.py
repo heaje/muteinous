@@ -70,6 +70,7 @@ from tests.integration.installation.helpers import make_installer, make_plan, sn
 from tests.integration.workflow import test_service as helpers
 from tests.support.scanning import write_wav
 from tests.support.speech import FakeAligner, FakeRecognizer, speech_pipeline
+from tests.support.upk import synthetic_ogg
 
 pytestmark = pytest.mark.portable
 
@@ -98,6 +99,46 @@ def _review(
     assert review.stamp is not None
     assert review.speech is not None
     return service, session, review
+
+
+def _open_ogg_session(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, original: bytes
+) -> tuple[WorkflowService, GameSession, Path]:
+    pipe = speech_pipeline(_LongBitchRecognizer(), _FixedRangeAligner())
+    monkeypatch.setattr(
+        workflow_service,
+        "plan_speech_analysis",
+        lambda _store: SpeechPlan("fake", (), pipe.signature),
+    )
+    monkeypatch.setattr(
+        workflow_service, "build_speech_pipeline", lambda *_args, **_kwargs: pipe
+    )
+    monkeypatch.setattr(
+        workflow_service,
+        "speech_analysis_signature",
+        lambda *_args, **_kwargs: pipe.signature,
+    )
+    folder = tmp_path / "synthetic-installation"
+    folder.mkdir()
+    (folder / "synthetic.exe").write_bytes(b"synthetic program")
+    source = folder / "synthetic.ogg"
+    source.write_bytes(original)
+    factory = cast(
+        Callable[[Path, pytest.MonkeyPatch], JudgeAdapter],
+        getattr(shared.installed_fake_judge, "__wrapped__"),
+    )
+    adapter = factory(tmp_path, monkeypatch)
+    monkeypatch.setattr(workflow_service, "phi4_mini_adapter", lambda: adapter)
+    service, session = helpers._open(tmp_path)
+    return service, session, source
+
+
+def _decode_ogg(data: bytes) -> np.ndarray:
+    reader = OGG_FORMAT.open(io.BytesIO(data), len(data))
+    try:
+        return np.frombuffer(b"".join(reader.blocks()), dtype=np.float32)
+    finally:
+        reader.close()
 
 
 def test_ready_line_is_listed_as_changing_and_missing_stamp_refused(
@@ -543,32 +584,9 @@ def test_prepared_opus_install_is_quiet_and_restore_returns_original(
         container.mux(packet)
     container.close()
 
-    pipe = speech_pipeline(_LongBitchRecognizer(), _FixedRangeAligner())
-    monkeypatch.setattr(
-        workflow_service,
-        "plan_speech_analysis",
-        lambda _store: SpeechPlan("fake", (), pipe.signature),
+    service, session, source = _open_ogg_session(
+        tmp_path, monkeypatch, output.getvalue()
     )
-    monkeypatch.setattr(
-        workflow_service, "build_speech_pipeline", lambda *_args, **_kwargs: pipe
-    )
-    monkeypatch.setattr(
-        workflow_service,
-        "speech_analysis_signature",
-        lambda *_args, **_kwargs: pipe.signature,
-    )
-    folder = tmp_path / "synthetic-installation"
-    folder.mkdir()
-    (folder / "synthetic.exe").write_bytes(b"synthetic program")
-    source = folder / "synthetic.ogg"
-    source.write_bytes(output.getvalue())
-    factory = cast(
-        Callable[[Path, pytest.MonkeyPatch], JudgeAdapter],
-        getattr(shared.installed_fake_judge, "__wrapped__"),
-    )
-    adapter = factory(tmp_path, monkeypatch)
-    monkeypatch.setattr(workflow_service, "phi4_mini_adapter", lambda: adapter)
-    service, session = helpers._open(tmp_path)
     original = source.read_bytes()
     try:
         review = session.scan()
@@ -593,15 +611,8 @@ def test_prepared_opus_install_is_quiet_and_restore_returns_original(
             assert installed != original
             assert prepared.lines[0].destination == "synthetic.ogg"
 
-            def decode(data: bytes) -> np.ndarray:
-                reader = OGG_FORMAT.open(io.BytesIO(data), len(data))
-                try:
-                    return np.frombuffer(b"".join(reader.blocks()), dtype=np.float32)
-                finally:
-                    reader.close()
-
-            source_audio = decode(original)
-            installed_audio = decode(installed)
+            source_audio = _decode_ogg(original)
+            installed_audio = _decode_ogg(installed)
 
             line_preview = review.preview.line(segment.id)
             assert line_preview.audio is not None
@@ -641,6 +652,57 @@ def test_prepared_opus_install_is_quiet_and_restore_returns_original(
                     np.mean(source_block**2) / max(np.mean(noise**2), 1e-20)
                 )
                 assert snr > 10
+            report = installer.restore(session.folder)
+            assert report.complete
+            assert source.read_bytes() == original
+        finally:
+            prepared.close()
+    finally:
+        service.close()
+
+
+def test_prepared_vorbis_install_is_quiet_and_restore_returns_original(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    original = synthetic_ogg(frames=48000 * 2)
+    service, session, source = _open_ogg_session(tmp_path, monkeypatch, original)
+    try:
+        review = session.scan()
+        assert review.preview is not None
+        assert review.stamp is not None
+        assert review.speech is not None
+        segment = review.scan.segments[0]
+        assert segment.id == "ogg:synthetic.ogg"
+        assert review.scan.audio[segment.id].native_encoding == "vorbis"
+
+        prepared = session.prepare(review)
+        assert isinstance(prepared, PreparedInstall)
+        try:
+            installer = make_installer(service.app_root)
+            installer.apply(
+                session.folder,
+                prepared.plan,
+                confirmed=(ConfirmationKind.UNPROVEN_LOADING,),
+            )
+            installed = source.read_bytes()
+            assert installed != original
+            assert prepared.lines[0].destination == "synthetic.ogg"
+            source_audio = _decode_ogg(original).reshape(-1, 2)
+            installed_audio = _decode_ogg(installed).reshape(-1, 2)
+            assert source_audio.shape == installed_audio.shape
+            ranges = prepared.lines[0].ranges
+            for start, end in ranges:
+                assert np.any(source_audio[start:end] != 0)
+                assert np.all(installed_audio[start:end] == 0)
+
+            unaffected = np.ones(len(source_audio), dtype=bool)
+            frame_indices = np.arange(len(source_audio))
+            for start, end in ranges:
+                unaffected &= (frame_indices < start - 2048) | (
+                    frame_indices >= end + 2048
+                )
+            assert np.any(unaffected)
+            assert np.array_equal(source_audio[unaffected], installed_audio[unaffected])
             report = installer.restore(session.folder)
             assert report.complete
             assert source.read_bytes() == original

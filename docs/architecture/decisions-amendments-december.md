@@ -829,3 +829,19 @@ Every other D135 safeguard stays, including:
 **Status: Decided by the maintainer on 2026-12-30 ([#384](https://github.com/heaje/muteinous/issues/384)).** Scans stop reporting these files as failures, recognized by their `YS7_SAI` start and not by game name (D132). The maintainer asked to be consulted before they are made quiet if it cannot be confirmed that they hold no sound, dialogue or text-to-voice link. On 2026-12-30, the maintainer answered “All of them”: if the unexplained bytes stay unexplained, all files fitting the layout may be quiet, including the three with unexplained bytes. Two of those also hold part of a list of voice clip names and numbers without line text. This changes no D-number.
 
 **Implementation choices, not decided by the maintainer:** the layout test, the reason text, raising the reader revision (saved scans and speech results from revision 1 are not reused), and leaving archive entries unchanged.
+
+## Amendment 2026-12-31: censor Ogg Vorbis by silencing packets (#470)
+
+**Status: Decided by the maintainer on 2026-12-31 ([#470](https://github.com/heaje/muteinous/issues/470)); implemented with this record.** Refines [D05](decisions-native-boundaries.md#d05--strict-audio-fidelity-and-engine-compatibility); it does not change other D-number text.
+
+The maintainer's decision, relayed by the supervising agent session and also recorded in a [comment on #470](https://github.com/heaje/muteinous/issues/470): silence words in place; do not re-encode and do not add an encoder; the silence may extend slightly past the word. If this does not work, stop and ask before considering any encoder.
+
+**Implementation choices, not decided by the maintainer:**
+
+- Writing applies only to loose mono or stereo Ogg Vorbis files and only to silence censorship. Ogg Vorbis inside ZIP, VPK, P3A, or Unreal assets remains unwritable.
+- No audio packet is re-encoded. Each selected packet keeps its length and header bits, and its remaining bits are set to zero, which Vorbis I decodes as “channel unused.” Only those packet payload bytes and the CRCs of their pages change. File size, page layout, granule positions, header packets (including comments and loop tags), rate, channels, and sample count stay unchanged.
+- Silence may extend beyond each requested span by less than half a long block on either side. Every decoded sample farther than one long block (the larger stream block size) from every censored span is identical to the source. No additional maximum is imposed on large block sizes.
+- The staged copy is reread and decoded. It is refused unless format and length match, censored frames decode to exactly zero, frames outside the margin are identical, and headers and page layout remain unchanged. Chained and multiplexed streams and other unusual layouts are refused.
+- Replacement is in place after saving a restorable original, through the shared installer.
+
+**Not verified:** game acceptance; files produced by libvorbis; or silence behavior with a decoder other than FFmpeg's. Tests use synthetic streams and FFmpeg's decoder only.
