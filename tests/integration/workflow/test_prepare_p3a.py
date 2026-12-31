@@ -210,6 +210,36 @@ def test_p3a_mod_is_added_and_restore_removes_it(
         service.close()
 
 
+@pytest.mark.parametrize("tool", [True, False])
+def test_scope_after_apply_does_not_conflict_with_muteinous_output(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, tool: bool
+) -> None:
+    service, session, review, _archive = _setup(tmp_path, monkeypatch, tool=tool)
+    try:
+        excluded = next(
+            s.id for s in review.scan.segments if s.id.endswith("other.opus")
+        )
+        prepared = session.prepare(review, exclude=frozenset({excluded}))
+        assert isinstance(prepared, PreparedInstall)
+        try:
+            installer = make_installer(service.app_root)
+            installer.apply(
+                session.folder,
+                prepared.plan,
+                confirmed=(ConfirmationKind.UNPROVEN_LOADING,),
+            )
+        finally:
+            prepared.close()
+
+        repeated = session.scan()
+        scope = session.scope(repeated)
+        assert not isinstance(scope, PrepareRefusal)
+        assert scope.changing
+        assert scope.blocked == ()
+    finally:
+        service.close()
+
+
 def test_existing_mod_archive_blocks_all_lines(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

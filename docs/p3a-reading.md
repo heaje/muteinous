@@ -80,10 +80,10 @@ it. An existing destination is never overwritten.
 The route is unavailable when the tool is absent, the archive is in a
 subfolder, its version is 1100, or the `mods` folder is a link, not a folder,
 unreadable, or ambiguous. Existing refusals remain: a destination not added by
-Muteinous, a duplicate name in the source, or an unreadable or same-name
-archive in the root or `mods` folder causes `mod-conflict`. The mod-route check
-does not inspect archives in subfolders or loose files with the same name,
-unlike the rewrite check; this is unchanged.
+Muteinous causes `mod-conflict`; both routes apply the same copy checks
+described in the [rewrite section](#archive-rewrite-fallback). An unlistable or
+linked folder, or any unreadable archive anywhere in the game folder, also
+blocks the mod route.
 
 These are implementation choices under D133 and D135, not new maintainer
 decisions. The format author says its archive tool ships with games using the
@@ -140,8 +140,8 @@ rewritten archive or a Muteinous mod file. Evidence is synthetic only:
 [workflow tests](../tests/integration/workflow/test_prepare_p3a.py). Real
 archive alignment and packing are unknown. Copies of a sound under a different
 name, in another container kind, or outside the game folder are not checked.
-The mod route does not inspect subfolder archives. A game that loads mods
-through a tool this route does not recognise gets its archive rewritten instead.
+A game that loads mods through a tool this route does not recognise gets its
+archive rewritten instead.
 Speed and memory on very large archives are unmeasured. Installing is
 Windows-only. The `plan` and `apply` commands state how P3A sounds are written
 and that no Muteinous output has been confirmed in a game.
