@@ -565,19 +565,32 @@ refusal of real encrypted files (none were seen); or what the other 958 files ar
 
 ## Non-SEAD `.sab` files (#384)
 
-Docs-only; no code, behavior or decision status change. One-off local read-only
+**History:** docs-only; no code, behavior or decision status change. One-off local read-only
 scripts, not in the repository, examined 958 files / 699 distinct contents /
 four installed games on one Windows PC on 2026-12-30. They are not SEAD banks;
 their structure and readable fields show fixed-size behaviour-rule tables, not
 sound banks. No dialogue was found in readable text. Two files carry part of a
 voice clip name list and three files hold unreadable bytes, so the current
-report is kept (agent judgment against the maintainer's condition). See the
+report was kept at that time. See the
 [reading guide](../fmod-isact-sead-reading.md#other-files-with-a-sab-suffix).
 
 Not verified: what the unreadable bytes are; the meaning of the individual
 record fields; how the games use the files (no program code was examined); other
 games, PCs or releases; files inside archives that could not be listed or that
 the app does not read.
+
+On 2026-12-30, the maintainer answered “All of them”: all files fitting the
+layout may be quiet, including the three with unexplained bytes if those bytes
+stay unexplained. In the permitted follow-up check, real data was read for the
+three files; the other tables of that one game only to locate them; and that
+game's voice, music, sound-effect and movie files only to search for byte
+samples. The code was verified with synthetic tests only and was not run on
+real files. No
+decoding or decryption was done, no program was examined, nothing was written
+to the game folder, and no bytes were copied to disk. The bytes remain
+unexplained; nothing found shows sound, dialogue or a text-to-voice link beyond
+the known clip-name list. Header-size/version pairing, entries in archives,
+and whether a real install no longer reads as partial are not verified.
 
 ## CRAF SEAD reading (#270)
 

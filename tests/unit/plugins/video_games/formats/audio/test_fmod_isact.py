@@ -171,6 +171,35 @@ def test_sead_bank_without_materials_lists_empty(kind: bytes) -> None:
     assert listing.problems == ()
 
 
+@pytest.mark.parametrize(
+    ("version", "header_size", "count"),
+    [(1, 36, 0), (1, 40, 9), (5, 72, 1), (5, 36, 8)],
+)
+def test_ys7_sai_table_layout_is_skipped(
+    version: int, header_size: int, count: int
+) -> None:
+    value = b"YS7_SAI\0" + struct.pack(">I", version)
+    value += bytes(header_size - len(value) + count * (1024 if version == 1 else 1216))
+    with pytest.raises(SkippedContent, match="YS7_SAI table, not a SEAD bank"):
+        _list(sead_format(), value)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        b"YS7_SAI\0" + struct.pack(">I", 2) + bytes(24),
+        b"YS7_SAI\0" + struct.pack(">I", 1) + bytes(25),
+        b"YS7_SAI\0" + struct.pack(">I", 1) + bytes(40 + 2 * 1024 - 12),
+        b"YS7_SAI\0" + struct.pack(">I", 1),
+        b"YS7_SAI!" + struct.pack(">I", 1) + bytes(24),
+    ],
+)
+def test_nonmatching_ys7_sai_layout_remains_unsupported(value: bytes) -> None:
+    with pytest.raises(UnsupportedFormat, match="not a SEAD bank") as caught:
+        _list(sead_format(), value)
+    assert not isinstance(caught.value, SkippedContent)
+
+
 def test_sead_material_check_reads_constant_number_of_times() -> None:
     class CountingStream(io.BytesIO):
         def __init__(self, value: bytes) -> None:
