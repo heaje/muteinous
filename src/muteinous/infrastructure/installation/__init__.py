@@ -49,7 +49,10 @@ from muteinous.infrastructure.installation.results import (
 from muteinous.infrastructure.installation.survey import (
     GameStamp,
     StampedFile,
+    deserialize_game_stamp,
+    serialize_game_stamp,
     stamp_game,
+    stamp_survey,
     survey_game,
 )
 
@@ -76,6 +79,9 @@ __all__ = [
     "GameStamp",
     "StampedFile",
     "stamp_game",
+    "stamp_survey",
+    "serialize_game_stamp",
+    "deserialize_game_stamp",
     "survey_game",
     "Manifest",
     "ManifestFile",

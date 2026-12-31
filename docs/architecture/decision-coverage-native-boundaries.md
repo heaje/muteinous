@@ -10,7 +10,7 @@
 
 | Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
 | --- | --- | --- | --- | --- |
-| D01 | Initial / as applicable | No implementation evidence | — | — |
+| D01 | Initial / as applicable | In progress | [#452](https://github.com/heaje/muteinous/issues/452) / [PR #480](https://github.com/heaje/muteinous/pull/480) | The shared installer saves and verifies originals before game-folder writes, durably records its manifest, and restores only bytes it installed; interruption and restore cases are covered by [apply](../../tests/integration/installation/test_apply.py), [interruption](../../tests/integration/installation/test_interruption.py), and [restore](../../tests/integration/installation/test_restore.py) tests. No command/UI caller or real installation/game run; power-loss durability is not tested. |
 
 ## D02
 
@@ -18,7 +18,7 @@
 
 | Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
 | --- | --- | --- | --- | --- |
-| D02 | Initial / as applicable | No implementation evidence | — | — |
+| D02 | Initial / as applicable | In progress | [#452](https://github.com/heaje/muteinous/issues/452) / [PR #480](https://github.com/heaje/muteinous/pull/480); [#453](https://github.com/heaje/muteinous/issues/453) / [PR #483](https://github.com/heaje/muteinous/pull/483) | Shared installation infrastructure owns plan validation, managed writes, restore, and apply/restore guards; synthetic [apply](../../tests/integration/installation/test_apply.py), [restore](../../tests/integration/installation/test_restore.py), and [guard](../../tests/integration/installation/test_guards.py) tests cover those paths. Plugin-to-installer production caller and UI/command do not exist yet; no real game or installation run. |
 
 ## D03
 
@@ -42,7 +42,7 @@
 
 | Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
 | --- | --- | --- | --- | --- |
-| D05 | Initial / as applicable | In progress | [#19](https://github.com/heaje/muteinous/issues/19) / [PR #27](https://github.com/heaje/muteinous/pull/27) | Shared PCM editor preserves supported representations and unaffected frames; native integration/compatibility not established. [PCM tests](../../tests/unit/core/audio/), [scratch tests](../../tests/integration/test_audio_scratch.py); Earlier Windows/WSL results are historical. Current M1 CI evidence and limits: see note above; nonportable Linux/macOS tests remain unrun ([evidence and limits](../../.agents/current-state.md#deferred-verification)).  [#20](https://github.com/heaje/muteinous/issues/20) / [retained branch checkpoint `ccaf315`](https://github.com/heaje/muteinous/tree/ccaf315096509037e3784f1d73dca0d25841fdda): Shared PCM and canonical AST exact unaffected native bytes; loose Ogg bounded decoded fidelity, not bit-exact. Both independently decoded. Production native compatibility/fidelity remains open. [AST](../../.agents/findings/ast-pcm-roundtrip.md), [Vorbis](../../.agents/findings/vorbis-lossy-roundtrip.md), [verification handoff](https://github.com/heaje/muteinous/blob/ccaf315096509037e3784f1d73dca0d25841fdda/.agents/handoffs/issue-20.md). The 2026-11-28 locked Windows and native hosted Windows/Linux/macOS reruns reconfirmed canonical synthetic AST byte-preservation and independent-decode results; [verification PR](https://github.com/heaje/muteinous/pull/61). |
+| D05 | Initial / as applicable | In progress | [#19](https://github.com/heaje/muteinous/issues/19) / [PR #27](https://github.com/heaje/muteinous/pull/27); [#450](https://github.com/heaje/muteinous/issues/450) / [PR #478](https://github.com/heaje/muteinous/pull/478); [#454](https://github.com/heaje/muteinous/issues/454) | Shared PCM editor preserves supported representations and unaffected frames; [write_censored_wav](../../src/muteinous/plugins/video_games/formats/audio/wav_writer.py) verifies synthetic loose PCM WAV output and preserves non-edited bytes ([writer tests](../../tests/unit/plugins/video_games/formats/audio/test_wav_writer.py)). The #454 prepare step is now a caller: `GameSession.prepare` writes loose PCM WAV silence through `write_censored_wav` for ready lines only, and no command or UI calls prepare or Apply yet (#456 and later). Other styles, other native formats and text edits are not written by that path. No game-loader acceptance or real audio/install verified. Native integration/compatibility remains open. [PCM tests](../../tests/unit/core/audio/), [scratch tests](../../tests/integration/test_audio_scratch.py); earlier AST/Ogg and CI limits remain as recorded. |
 
 ## D06
 
@@ -66,7 +66,7 @@
 
 | Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
 | --- | --- | --- | --- | --- |
-| D08 | Initial / as applicable | In progress | [#19](https://github.com/heaje/muteinous/issues/19) / [PR #27](https://github.com/heaje/muteinous/pull/27) | Shared segment-relative PCM editing only; native and other consumer integration remains open. [PCM tests](../../tests/unit/core/audio/), [scratch tests](../../tests/integration/test_audio_scratch.py); Earlier Windows/WSL results are historical. Current M1 CI evidence and limits: see note above; nonportable Linux/macOS tests remain unrun ([evidence and limits](../../.agents/current-state.md#deferred-verification)).  [#20](https://github.com/heaje/muteinous/issues/20) / [retained branch checkpoint `ccaf315`](https://github.com/heaje/muteinous/tree/ccaf315096509037e3784f1d73dca0d25841fdda): Both isolated shared-PCM extraction/edit/rebuild/validation demonstrations; production consumers and plugin contract remain open. [AST](../../.agents/findings/ast-pcm-roundtrip.md), [Vorbis](../../.agents/findings/vorbis-lossy-roundtrip.md), [verification handoff](https://github.com/heaje/muteinous/blob/ccaf315096509037e3784f1d73dca0d25841fdda/.agents/handoffs/issue-20.md). Native hosted AST reruns on 2026-11-28 reconfirmed the isolated shared-editor demonstration; [verification PR](https://github.com/heaje/muteinous/pull/61). |
+| D08 | Initial / as applicable | In progress | [#19](https://github.com/heaje/muteinous/issues/19) / [PR #27](https://github.com/heaje/muteinous/pull/27); [#450](https://github.com/heaje/muteinous/issues/450) / [PR #478](https://github.com/heaje/muteinous/pull/478); [#454](https://github.com/heaje/muteinous/issues/454) | Shared PCM editing is used by [write_censored_wav](../../src/muteinous/plugins/video_games/formats/audio/wav_writer.py) to create and validate staged loose WAV output; synthetic writer coverage is in [test_wav_writer.py](../../tests/unit/plugins/video_games/formats/audio/test_wav_writer.py). The #454 prepare step is its workflow caller for loose PCM WAV silence (synthetic tests in [test_prepare.py](../../tests/integration/workflow/test_prepare.py)); no command or UI caller and no game acceptance. Native/reconstruction consumers beyond that path and the production plugin contract remain open. |
 
 ## D09
 
@@ -138,7 +138,7 @@
 
 | Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
 | --- | --- | --- | --- | --- |
-| D17 | Initial / as applicable | No implementation evidence | [#449](https://github.com/heaje/muteinous/issues/449) | 2026-12-30: [amendment](decisions-amendments-december.md#amendment-2026-12-30-first-usable-version-choices-449) (mod files first) recorded; documentation only, not implemented. |
+| D17 | Initial / as applicable | In progress | [#449](https://github.com/heaje/muteinous/issues/449); [#452](https://github.com/heaje/muteinous/issues/452) / [PR #480](https://github.com/heaje/muteinous/pull/480) | Shared installer validates declarative destinations and performs managed writes/restores, with synthetic [plan](../../tests/integration/installation/test_plan.py), [apply](../../tests/integration/installation/test_apply.py), and [restore](../../tests/integration/installation/test_restore.py) coverage. The plugin-side destination proposal/caller is not implemented; no real install/game run or command/UI caller. |
 
 ## D18
 
@@ -146,7 +146,7 @@
 
 | Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
 | --- | --- | --- | --- | --- |
-| D18 | Initial / as applicable | No implementation evidence | [#449](https://github.com/heaje/muteinous/issues/449) | 2026-12-30: [amendment](decisions-amendments-december.md#amendment-2026-12-30-experimental-installation-may-replace-a-game-file-d135-449) adds one D135 replacement case; documentation only, not implemented. |
+| D18 | Initial / as applicable | In progress | [#449](https://github.com/heaje/muteinous/issues/449); [#452](https://github.com/heaje/muteinous/issues/452) / [PR #480](https://github.com/heaje/muteinous/pull/480); [#454](https://github.com/heaje/muteinous/issues/454) | `InstallPlan` is a small declarative input to shared apply/restore and is exercised by [plan tests](../../tests/integration/installation/test_plan.py) and [apply tests](../../tests/integration/installation/test_apply.py). No plugin constructs production plans yet. The workflow prepare step (#454) builds an `InstallPlan` for loose PCM WAV silence, but no production code calls `Installer.apply`, and no command or UI calls prepare or Apply yet (#456 and later). No real installation/game run. |
 
 ## D19
 
@@ -154,7 +154,7 @@
 
 | Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
 | --- | --- | --- | --- | --- |
-| D19 | Initial / as applicable | No implementation evidence | [#449](https://github.com/heaje/muteinous/issues/449) | D180 distinguishes actual required edit outcomes from filtering-input identities; independent manifest checks remain required. 2026-12-30: [amendment](decisions-amendments-december.md#amendment-2026-12-30-first-usable-version-choices-449) places saved originals in the app's own folder; documentation only, not implemented. |
+| D19 | Initial / as applicable | In progress | [#449](https://github.com/heaje/muteinous/issues/449); [#452](https://github.com/heaje/muteinous/issues/452) / [PR #480](https://github.com/heaje/muteinous/pull/480) | Versioned per-installation manifest records ownership, saved originals, replacements/additions and program-file stamps in [manifest.py](../../src/muteinous/infrastructure/installation/manifest.py); synthetic [manifest](../../tests/integration/installation/test_manifest.py), [apply](../../tests/integration/installation/test_apply.py), and [restore](../../tests/integration/installation/test_restore.py) tests cover it. Manifests/originals are retained (not deleted); no real install or power-loss test. |
 
 ## D20
 
@@ -194,5 +194,5 @@
 
 | Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
 | --- | --- | --- | --- | --- |
-| D24 | Initial / as applicable | No implementation evidence | [#20](https://github.com/heaje/muteinous/issues/20) / [retained branch checkpoint `ccaf315`](https://github.com/heaje/muteinous/tree/ccaf315096509037e3784f1d73dca0d25841fdda) | Synthetic all-or-nothing preparation, requested edit validation and failure/cleanup demonstrated; no production Apply/installation plan gate implemented. [AST](../../.agents/findings/ast-pcm-roundtrip.md), [Vorbis](../../.agents/findings/vorbis-lossy-roundtrip.md), [verification handoff](https://github.com/heaje/muteinous/blob/ccaf315096509037e3784f1d73dca0d25841fdda/.agents/handoffs/issue-20.md). The 2026-11-28 locked Windows/native hosted reruns reconfirmed synthetic preparation/refusal/cleanup only; [verification PR](https://github.com/heaje/muteinous/pull/61). |
+| D24 | Initial / as applicable | In progress | [#20](https://github.com/heaje/muteinous/issues/20) / [retained branch checkpoint `ccaf315`](https://github.com/heaje/muteinous/tree/ccaf315096509037e3784f1d73dca0d25841fdda); [#450](https://github.com/heaje/muteinous/issues/450) / [PR #478](https://github.com/heaje/muteinous/pull/478); [#454](https://github.com/heaje/muteinous/issues/454) | In addition to the synthetic preparation evidence, `write_censored_wav` validates staged output before returning its fingerprint; synthetic failure/refusal/cleanup and byte-preservation cases are in [test_wav_writer.py](../../tests/unit/plugins/video_games/formats/audio/test_wav_writer.py). The #454 prepare step is now its caller (`GameSession.prepare`, `write_prepared`, `check_prepared`), for ready loose PCM WAV silence lines only. A failed line, or any blocked line (unsupported format, unaligned, undecided or not analyzed), refuses the whole preparation unless the line is excluded under D143, and a failure or cancellation removes staged files. The prepare step returns a plan and does not apply it ([prepare](../../src/muteinous/workflow/prepare.py); [test_prepare.py](../../tests/integration/workflow/test_prepare.py) covers failed-line cleanup, cancellation, space refusal, and excluded lines; the blocked-line refusal in `prepare` is code-only, while the listing is tested). Gaps: native-text edits are neither written nor gated by prepare; the all-or-nothing gate covers audio lines only; non-silence styles and other formats are refused; no command or UI calls prepare or Apply yet (#456 and later); no real game acceptance is verified. |
 

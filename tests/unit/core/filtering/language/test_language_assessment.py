@@ -3,6 +3,7 @@
 import inspect
 import json
 from collections.abc import Sequence
+from dataclasses import replace
 from typing import Any, cast
 
 import pytest
@@ -756,3 +757,25 @@ def test_fingerprint_changes_with_mixed_ranges_eligibility_and_coverage() -> Non
     ).fingerprint
     unsupported = _assess(scan, _mappings(segment_hints={"s0": "ja"})).fingerprint
     assert len({base, changed_audio, changed_text, unsupported}) == 4
+
+
+def test_outcome_lookup_is_by_segment_id_and_rejects_unknown_ids() -> None:
+    paths = ("voice/en/a.wav", "voice/line.wav", "voice/ja/c.wav")
+    assessment = _assess(make_scan(paths, order=(2, 0, 1)))
+    for index in range(len(paths)):
+        sid = f"s{index}"
+        assert assessment.outcome(sid).segment_id == sid
+    with pytest.raises(KeyError):
+        assessment.outcome("missing")
+
+
+def test_outcome_index_is_not_part_of_identity_or_replacement() -> None:
+    scan = make_scan(("voice/en/a.wav", "voice/line.wav"))
+    assessment = _assess(scan)
+    rebuilt = _assess(scan)
+    assert assessment == rebuilt
+    assert "_by_id" not in repr(assessment)
+    reordered = replace(assessment, outcomes=tuple(reversed(assessment.outcomes)))
+    assert reordered.outcome("s0") is assessment.outcome("s0")
+    assert reordered.outcome("s1") is assessment.outcome("s1")
+    assert reordered.outcomes == tuple(reversed(assessment.outcomes))

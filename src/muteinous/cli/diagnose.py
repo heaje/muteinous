@@ -212,6 +212,9 @@ def _problem(problem: Problem) -> None:
             f"Saved edit basis unreadable; replacing it: {detail}"
         ),
         ProblemKind.EDIT_BASIS_NOT_SAVED: f"Could not save edit basis: {detail}",
+        ProblemKind.GAME_STAMP_UNAVAILABLE: (
+            f"Game stamp unavailable; preparation will need a new scan: {detail}"
+        ),
     }
     print(messages[problem.kind])
 

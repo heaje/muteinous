@@ -50,6 +50,11 @@ unrelated unreadable folder does not block restore. A game folder that needs
 administrator rights stops with a message. Muteinous does not raise its own
 rights.
 
+An install plan is produced by the workflow's prepare step (see
+[workflow service](workflow-service.md#prepare-step)). Its `scanned` stamp is the
+game stamp taken when the scan ran, so Apply compares the game with that scan-time
+stamp rather than with a fresh one.
+
 Apply also blocks when files changed since the scan. It asks for confirmation
 when it finds anti-cheat components or cannot prove that the game loads changed
 files. Verify and the restore preview warn when files changed since

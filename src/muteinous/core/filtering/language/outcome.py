@@ -7,7 +7,7 @@ import json
 import math
 from collections import Counter
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any
 
@@ -163,9 +163,18 @@ class LanguageAssessment:
     rules_signature: RulesSignature
     fingerprint: LanguageOutcomeFingerprint
     coverage: LanguageCoverage
+    _by_id: dict[str, SegmentLanguageOutcome] = field(
+        init=False, repr=False, compare=False
+    )
+
+    def __post_init__(self) -> None:
+        index: dict[str, SegmentLanguageOutcome] = {}
+        for item in self.outcomes:
+            index.setdefault(item.segment_id, item)
+        object.__setattr__(self, "_by_id", index)
 
     def outcome(self, segment_id: str) -> SegmentLanguageOutcome:
-        return next(item for item in self.outcomes if item.segment_id == segment_id)
+        return self._by_id[segment_id]
 
 
 def _mapping_get(mapping: object, key: object, default: Any = None) -> Any:

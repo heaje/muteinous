@@ -35,6 +35,7 @@ if TYPE_CHECKING:
 
 Freshness = Callable[[], bool]
 _PAYLOAD = "result.json"
+_STAMP = "stamp.bin"
 
 
 def _context(provider: str, source_id: str) -> str:
@@ -332,6 +333,32 @@ class ScanPersistence:
         ) as path:
             return decode(path)
 
+    def load_stamped_scan(
+        self, configuration: str
+    ) -> tuple[ScanResult, bytes | None] | None:
+        """Read scan and optional stamp from one validated current bundle."""
+        identity = self._identity(self._scan, configuration)
+        if identity is None:
+            return None
+
+        def decode(directory: Path) -> tuple[ScanResult, bytes | None]:
+            scan = decode_scan((directory / _PAYLOAD).read_bytes())
+            self._check_context(scan)
+            stamp_path = directory / _STAMP
+            try:
+                raw_stamp = stamp_path.read_bytes()
+            except FileNotFoundError:
+                return scan, None
+            return scan, raw_stamp
+
+        def validate(directory: Path) -> None:
+            decode(directory)
+
+        with self.store.open_current(
+            self._scan, identity, validate_domain=validate
+        ) as path:
+            return decode(path)
+
     def load_speech(
         self, signature: AnalysisSignature, scan_configuration: str
     ) -> tuple[ScanResult, SpeechScanResult] | None:
@@ -363,6 +390,7 @@ class ScanPersistence:
         *,
         expected: SelectionState,
         is_current: Freshness,
+        stamp: bytes | None = None,
     ) -> Selection:
         self._check_job(job)
         if not isinstance(job.result, ScanResult):
@@ -372,9 +400,22 @@ class ScanPersistence:
 
         def validate(directory: Path) -> None:
             self._check_context(decode_scan((directory / _PAYLOAD).read_bytes()))
+            stored_stamp = directory / _STAMP
+            if stamp is None:
+                if stored_stamp.exists():
+                    raise StorageError("Unexpected game stamp")
+            elif stored_stamp.read_bytes() != stamp:
+                raise StorageError("Stored game stamp differs")
 
         return self._publish(
-            self._scan, job.job_id, configuration, raw, expected, is_current, validate
+            self._scan,
+            job.job_id,
+            configuration,
+            raw,
+            expected,
+            is_current,
+            validate,
+            extra_files={_STAMP: stamp} if stamp is not None else None,
         )
 
     def publish_speech(
@@ -421,11 +462,14 @@ class ScanPersistence:
         expected: SelectionState,
         is_current: Freshness,
         validate: Callable[[Path], None],
+        extra_files: dict[str, bytes] | None = None,
     ) -> Selection:
         _require_current(is_current)
         identity = ResultIdentity(self._source, configuration, job_id)
         with self.store.stage(job_id, minimum_bytes=len(raw)) as area:
             (area.path / _PAYLOAD).write_bytes(raw)
+            for name, content in (extra_files or {}).items():
+                (area.path / name).write_bytes(content)
             return self.store.publish(
                 area,
                 key,

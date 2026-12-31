@@ -148,15 +148,21 @@ def compute_edit_basis(
     scan: ScanResult,
     speech: SpeechScanResult,
     preview: PreviewService,
+    excluded: frozenset[str] = frozenset(),
 ) -> EditBasis:
     """Compute the edit comparison basis without persistence side effects."""
     analyzed_audio = tuple(
         line.audio
         for segment in scan.segments
+        if segment.id not in excluded
         if (line := preview.line(segment.id)).audio is not None
         and line.speech is not None
     )
-    unevaluated = segments_without_complete_assessment(scan, speech)
+    unevaluated = tuple(
+        segment_id
+        for segment_id in segments_without_complete_assessment(scan, speech)
+        if segment_id not in excluded
+    )
     return edit_basis(
         config,
         language,

@@ -140,6 +140,11 @@ def test_review_reuses_scan_results_and_does_not_load_models(
     service, session = _open(tmp_path)
     try:
         first = session.scan()
+        assert first.stamp is not None
+        expected_sources = sorted(
+            {str(asset).split("::", 1)[0] for asset in first.scan.fingerprints}
+        )
+        assert first.stamp == stamp_game(session.folder, expected_sources)
         build_count = builds
         adapter = installed_fake_judge
         monkeypatch.setattr(
@@ -152,6 +157,7 @@ def test_review_reuses_scan_results_and_does_not_load_models(
         view = session.review()
         assert view is not None
         assert view.from_saved and view.pending == ()
+        assert view.stamp == first.stamp
         assert view.model_classified == first.model_classified
         assert builds == build_count
         events: list[object] = []
@@ -159,6 +165,104 @@ def test_review_reuses_scan_results_and_does_not_load_models(
         assert second.speech is not None
         assert next(e for e in events if isinstance(e, SpeechFinished)).recognized == 0
         assert next(e for e in events if isinstance(e, FilteringFinished)).judged == 0
+        source = session.folder / expected_sources[0]
+        source.write_bytes(source.read_bytes() + b"changed after scan")
+        unchanged_stamp = session.review()
+        assert unchanged_stamp is not None
+        assert unchanged_stamp.stamp == second.stamp
+    finally:
+        service.close()
+
+
+def test_unavailable_game_stamp_does_not_prevent_saved_scan(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _speech(tmp_path, monkeypatch)
+    monkeypatch.setattr(
+        workflow_service,
+        "survey_game",
+        lambda _root: (_ for _ in ()).throw(OSError("synthetic survey failure")),
+    )
+    service, session = _open(tmp_path)
+    try:
+        events: list[object] = []
+        review = session.scan(observer=events.append)
+        assert "scan results" in review.saved
+        assert review.stamp is None
+        assert any(
+            isinstance(event, Problem)
+            and event.kind is ProblemKind.GAME_STAMP_UNAVAILABLE
+            for event in events
+        )
+        saved = session.review()
+        assert saved is not None
+        assert saved.stamp is None
+    finally:
+        service.close()
+
+
+def test_saved_scan_without_stamp_remains_unstamped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _speech(tmp_path, monkeypatch)
+    service, session = _open(tmp_path)
+    try:
+        scanned = session.scan()
+        assert session.persistence is not None
+        monkeypatch.setattr(
+            session.persistence,
+            "load_stamped_scan",
+            lambda _configuration: (scanned.scan, None),
+        )
+        loaded = session.review()
+        assert loaded is not None
+        assert loaded.stamp is None
+    finally:
+        service.close()
+
+
+def test_invalid_saved_stamp_reports_problem_and_keeps_scan(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _speech(tmp_path, monkeypatch)
+    service, session = _open(tmp_path)
+    try:
+        scanned = session.scan()
+        assert session.persistence is not None
+        monkeypatch.setattr(
+            session.persistence,
+            "load_stamped_scan",
+            lambda _configuration: (scanned.scan, b"invalid stamp"),
+        )
+        events: list[object] = []
+        loaded = session.review(observer=events.append)
+        assert loaded is not None
+        assert loaded.scan == scanned.scan
+        assert loaded.stamp is None
+        assert any(
+            isinstance(event, Problem)
+            and event.kind is ProblemKind.GAME_STAMP_UNAVAILABLE
+            for event in events
+        )
+    finally:
+        service.close()
+
+
+def test_mixed_case_sources_keep_saved_stamp(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _speech(tmp_path, monkeypatch)
+    folder = tmp_path / "synthetic-installation"
+    write_wav(folder / "B.wav", data=bytes(32000))
+    write_wav(folder / "a.wav", data=bytes(32000))
+    service, session = _open(tmp_path)
+    try:
+        scanned = session.scan()
+        loaded = session.review()
+        assert loaded is not None
+        assert loaded.stamp == scanned.stamp
+        assert scanned.stamp is not None
+        assert {item.path for item in scanned.stamp.sources} >= {"B.wav", "a.wav"}
     finally:
         service.close()
 

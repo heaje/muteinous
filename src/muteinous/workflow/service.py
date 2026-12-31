@@ -32,11 +32,17 @@ from muteinous.core.filtering.overrides import (
 )
 from muteinous.core.filtering.policy import eligible_occurrences, judge_inputs
 from muteinous.core.filtering.reevaluation import (
+    EditBasis,
+    Recalculation,
     StaleReason,
     recalculate_filtering,
     stale_reasons,
 )
-from muteinous.core.filtering.results import FilteringEvaluation, filtering_signature
+from muteinous.core.filtering.results import (
+    FilteringEvaluation,
+    FilteringResult,
+    filtering_signature,
+)
 from muteinous.core.filtering.settings import ConfigurationError
 from muteinous.core.filtering.word_catalog import load_word_catalog
 from muteinous.core.preview import OpenOriginal, PreviewService
@@ -50,9 +56,21 @@ from muteinous.infrastructure.inference.pipeline import (
     plan_speech_analysis,
     speech_analysis_signature,
 )
+from muteinous.infrastructure.installation.errors import (
+    InstallationError,
+    InstallBlocked,
+)
 from muteinous.infrastructure.installation.originals import (
     OriginalUnavailable,
     OriginalView,
+)
+from muteinous.infrastructure.installation.survey import (
+    GameStamp,
+    deserialize_game_stamp,
+    serialize_game_stamp,
+    stamp_game,
+    stamp_survey,
+    survey_game,
 )
 from muteinous.infrastructure.jobs.queue import JobPlan, JobQueue, JobSnapshot, JobState
 from muteinous.infrastructure.persistence.archive_keys import (
@@ -92,6 +110,7 @@ from muteinous.plugins.video_games.formats.audio.supported import (
     READER_REVISION,
     audio_formats,
 )
+from muteinous.plugins.video_games.formats.errors import ReadCancelled
 from muteinous.plugins.video_games.originals import SourceOriginals
 from muteinous.plugins.video_games.scanning.job import (
     SCAN_BACKEND,
@@ -128,6 +147,14 @@ from muteinous.workflow.persistence import (
     compute_edit_basis,
     record_edit_basis,
     supports_saved_results,
+)
+from muteinous.workflow.prepare import (
+    PreparedInstall,
+    PrepareRefusal,
+    RefusalKind,
+    review_basis,
+    scope_of,
+    write_prepared,
 )
 
 
@@ -197,6 +224,7 @@ class _ScanAndSpeech:
     speech: SpeechScanResult | None
     formats: tuple[AudioFormat, ...]
     saved: tuple[str, ...]
+    stamp: GameStamp | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -222,6 +250,7 @@ class Review:
     from_saved: bool = False
     pending: tuple[Occurrence, ...] = ()
     stale: tuple[StaleReason, ...] | None = None
+    stamp: GameStamp | None = None
 
 
 class WorkflowService:
@@ -413,17 +442,26 @@ class GameSession:
 
     def _load_saved(
         self, report: Callable[[Problem], None]
-    ) -> tuple[ScanResult, SpeechScanResult | None] | None:
+    ) -> tuple[ScanResult, SpeechScanResult | None, GameStamp | None] | None:
         persistence = self.persistence
         if persistence is None:
             return None
         try:
-            scan = persistence.load_scan(self.saved_configuration or "")
+            loaded = persistence.load_stamped_scan(self.saved_configuration or "")
         except (StorageError, OSError) as error:
             report(Problem(ProblemKind.SCAN_RESULTS_UNREADABLE, str(error)))
             return None
-        if scan is None:
-            return None
+        else:
+            if loaded is None:
+                return None
+            scan, raw_stamp = loaded
+            try:
+                stamp = (
+                    deserialize_game_stamp(raw_stamp) if raw_stamp is not None else None
+                )
+            except InstallationError as error:
+                stamp = None
+                report(Problem(ProblemKind.GAME_STAMP_UNAVAILABLE, str(error)))
         if scan.reader_revision != READER_REVISION:
             report(
                 Problem(
@@ -453,7 +491,7 @@ class GameSession:
                 )
             else:
                 speech = current_results(scan, stored_speech)
-        return scan, speech
+        return scan, speech, stamp
 
     def _build_review(
         self,
@@ -473,6 +511,7 @@ class GameSession:
         edit_report: EditBasisReport | None,
         report: Callable[[Problem], None],
         compute_stale: bool = True,
+        stamp: GameStamp | None = None,
     ) -> Review:
         language = assess_language(scan)
         classified = (
@@ -563,6 +602,7 @@ class GameSession:
             from_saved,
             pending,
             stale,
+            stamp,
         )
 
     def _scan_and_recognize(
@@ -579,6 +619,11 @@ class GameSession:
         expected_scan = None
         previous_scan = None
         scan_selection_available = persistence is not None
+        try:
+            before_survey = survey_game(self.folder)
+        except OSError as error:
+            before_survey = None
+            report(Problem(ProblemKind.GAME_STAMP_UNAVAILABLE, str(error)))
         if persistence is not None:
             try:
                 expected_scan = persistence.scan_selection()
@@ -662,6 +707,19 @@ class GameSession:
                 self.formats = formats
                 scan_snapshot = submit_scan_job(formats, previous_scan)
                 scan = cast(ScanResult, scan_snapshot.result)
+        stamp: GameStamp | None = None
+        try:
+            after_survey = survey_game(self.folder)
+            if before_survey is None:
+                raise OSError("Could not take the pre-scan game survey")
+            if before_survey.programs != after_survey.programs:
+                raise OSError("Program files changed during the scan")
+            sources = sorted(
+                {str(asset).split("::", 1)[0] for asset in scan.fingerprints}
+            )
+            stamp = stamp_survey(self.folder, sources, after_survey)
+        except (InstallationError, OSError) as error:
+            report(Problem(ProblemKind.GAME_STAMP_UNAVAILABLE, str(error)))
         if persistence is not None and scan_selection_available:
             try:
                 persistence.publish_scan(
@@ -669,6 +727,7 @@ class GameSession:
                     self.saved_configuration or "",
                     expected=expected_scan,
                     is_current=self.folder.is_dir,
+                    stamp=serialize_game_stamp(stamp) if stamp is not None else None,
                 )
                 saved_labels.append("scan results")
             except (StorageError, OSError) as error:
@@ -785,7 +844,7 @@ class GameSession:
                                 report(
                                     Problem(ProblemKind.SPEECH_NOT_SAVED, str(error))
                                 )
-        return _ScanAndSpeech(scan, speech, formats, tuple(saved_labels))
+        return _ScanAndSpeech(scan, speech, formats, tuple(saved_labels), stamp)
 
     def scan(
         self,
@@ -976,6 +1035,7 @@ class GameSession:
             edit_report=None,
             report=report,
             compute_stale=False,
+            stamp=result.stamp,
         )
         edit_report: EditBasisReport | None = None
         if choice_error:
@@ -1011,6 +1071,31 @@ class GameSession:
             problems=tuple(problems),
         )
 
+    @staticmethod
+    def _recalculate_review(
+        scan: ScanResult,
+        speech: SpeechScanResult | None,
+        matcher: Matcher,
+        overrides: tuple[ContextualOverride, ...],
+        previous: FilteringResult | None,
+    ) -> tuple[LanguageAssessment, Recalculation | None]:
+        """Rebuild filtering from evidence, without judge inference or models."""
+        language = assess_language(scan)
+        if speech is None:
+            return language, None
+        segments, sources = judge_inputs(scan, speech, matcher, language)
+        adapter = phi4_mini_adapter()
+        recalculation = recalculate_filtering(
+            adapter.identity,
+            matcher.config,
+            scan.content_id,
+            segments,
+            sources,
+            previous=previous,
+            overrides=overrides,
+        )
+        return language, recalculation
+
     def _review_locked(self, observer: Observer) -> Review | None:
         problems: list[Problem] = []
 
@@ -1023,7 +1108,7 @@ class GameSession:
         saved = self._load_saved(report)
         if saved is None:
             return None
-        scan, speech = saved
+        scan, speech, stamp = saved
         self._reload_settings()
         choices_readable = True
         overrides: tuple[ContextualOverride, ...] = ()
@@ -1033,37 +1118,28 @@ class GameSession:
             except ContextualOverrideError as error:
                 report(Problem(ProblemKind.CHOICES_UNREADABLE, str(error)))
                 choices_readable = False
-        adapter = phi4_mini_adapter()
         previous = None
         if self.persistence is not None:
             try:
                 previous = self.persistence.load_filtering(
-                    filtering_signature(adapter.identity, self.matcher.config)
+                    filtering_signature(
+                        phi4_mini_adapter().identity, self.matcher.config
+                    )
                 )
             except (StorageError, OSError) as error:
                 report(Problem(ProblemKind.FILTERING_UNREADABLE, str(error)))
-        language = assess_language(scan)
-        segments, sources = (
-            judge_inputs(scan, speech, self.matcher, language)
-            if speech is not None
-            else ([], {})
+        language, recalculation = self._recalculate_review(
+            scan, speech, self.matcher, overrides, previous
         )
-        evaluation = None
-        application = None
-        model_classified = None
-        if speech is not None:
-            recalculation = recalculate_filtering(
-                adapter.identity,
-                self.matcher.config,
-                scan.content_id,
-                segments,
-                sources,
-                previous=previous,
-                overrides=overrides,
-            )
-            evaluation = recalculation.evaluation
-            application = recalculation.applied if choices_readable else None
-            model_classified = evaluation.classification.occurrences
+        evaluation = recalculation.evaluation if recalculation is not None else None
+        application = (
+            recalculation.applied
+            if recalculation is not None and choices_readable
+            else None
+        )
+        model_classified = (
+            evaluation.classification.occurrences if evaluation is not None else None
+        )
         return self._build_review(
             scan,
             speech,
@@ -1079,12 +1155,171 @@ class GameSession:
             from_saved=True,
             edit_report=None,
             report=report,
+            stamp=stamp,
         )
 
     def review(self, *, observer: Observer = lambda _e: None) -> Review | None:
         """Recalculate a read-only view from saved evidence without inference."""
         with self.service._scan_lock:
             return self._review_locked(observer)
+
+    def compare_current(
+        self,
+        review: Review,
+        excluded: frozenset[str],
+        recorded: EditBasis,
+    ) -> tuple[StaleReason, ...] | PrepareRefusal:
+        """Compare a recorded scope basis with current settings and game evidence."""
+        with self.service._scan_lock:
+            return self._compare_current_locked(review, excluded, recorded)
+
+    def _stamp_refusal(self, review: Review) -> PrepareRefusal | None:
+        """Refuse unless the game still matches the review's scan-time stamp."""
+        if review.stamp is None:
+            return PrepareRefusal(RefusalKind.NEEDS_RESCAN)
+        try:
+            current_stamp = stamp_game(
+                self.folder, [source.path for source in review.stamp.sources]
+            )
+        except (InstallBlocked, InstallationError, OSError) as error:
+            return PrepareRefusal(RefusalKind.GAME_CHANGED, detail=str(error))
+        if current_stamp != review.stamp:
+            return PrepareRefusal(RefusalKind.GAME_CHANGED)
+        return None
+
+    def _compare_current_locked(
+        self,
+        review: Review,
+        excluded: frozenset[str],
+        recorded: EditBasis,
+    ) -> tuple[StaleReason, ...] | PrepareRefusal:
+        self._reload_settings()
+        try:
+            originals = OriginalView(self.folder, self.service.app_root)
+            if originals.has_unrestored_installation:
+                return PrepareRefusal(RefusalKind.RESTORE_FIRST)
+        except OriginalUnavailable as error:
+            return PrepareRefusal(RefusalKind.RESTORE_FIRST, detail=str(error))
+        except (InstallationError, OSError) as error:
+            return PrepareRefusal(RefusalKind.STORAGE_UNAVAILABLE, detail=str(error))
+
+        stamp_refusal = self._stamp_refusal(review)
+        if stamp_refusal is not None:
+            return stamp_refusal
+
+        source_id = review.scan.content_id or self.content_id
+        if self.persistence is not None:
+            try:
+                newer = self.persistence.load_scan(self.saved_configuration or "")
+            except (StorageError, OSError) as error:
+                return PrepareRefusal(
+                    RefusalKind.STORAGE_UNAVAILABLE, detail=str(error)
+                )
+            if newer is not None and newer.fingerprints != review.scan.fingerprints:
+                return (StaleReason.SOURCE,)
+        latest = self.service._latest_source_fingerprints.get(source_id)
+        if latest is not None and latest != review.scan.fingerprints:
+            return (StaleReason.SOURCE,)
+
+        overrides: tuple[ContextualOverride, ...] = ()
+        if self.service.durable:
+            try:
+                overrides = load_overrides(self.service.app_root)
+            except ContextualOverrideError as error:
+                return PrepareRefusal(RefusalKind.CHOICES_UNREADABLE, detail=str(error))
+        if review.speech is None:
+            return PrepareRefusal(RefusalKind.NO_SPEECH_RESULTS)
+
+        previous: FilteringResult | None = None
+        if self.persistence is not None:
+            try:
+                previous = self.persistence.load_filtering(
+                    filtering_signature(
+                        phi4_mini_adapter().identity, self.matcher.config
+                    )
+                )
+            except (StorageError, OSError) as error:
+                return PrepareRefusal(
+                    RefusalKind.STORAGE_UNAVAILABLE, detail=str(error)
+                )
+        if previous is None and review.evaluation is not None:
+            previous = review.evaluation.result
+
+        language, recalculation = self._recalculate_review(
+            review.scan, review.speech, self.matcher, overrides, previous
+        )
+        assert recalculation is not None
+        preview = PreviewService(
+            review.scan,
+            language,
+            self.matcher,
+            speech=review.speech,
+            classified=recalculation.applied.classified,
+        )
+        current = compute_edit_basis(
+            config=self.matcher.config,
+            language=language,
+            scan=review.scan,
+            speech=review.speech,
+            preview=preview,
+            excluded=excluded,
+        )
+        return stale_reasons(recorded, current)
+
+    def prepare(
+        self,
+        review: Review,
+        *,
+        exclude: frozenset[str] = frozenset(),
+        cancelled: Callable[[], bool] = lambda: False,
+    ) -> PreparedInstall | PrepareRefusal:
+        """Stage censored replacements for a reviewed scope, or refuse with a reason.
+
+        Nothing is written until the scope, edit basis, audio settings, saved
+        evidence and game stamp have all passed their checks. The returned
+        PreparedInstall owns the staged files until it is closed.
+        """
+        with self.service._scan_lock:
+            scope = scope_of(review, exclude)
+            if isinstance(scope, PrepareRefusal):
+                return scope
+            if scope.blocked:
+                return PrepareRefusal(RefusalKind.LINES_BLOCKED, lines=scope.blocked)
+            basis = review_basis(review, exclude)
+            if isinstance(basis, PrepareRefusal):
+                return basis
+            compared = self._compare_current_locked(review, exclude, basis)
+            if isinstance(compared, PrepareRefusal):
+                return compared
+            if compared:
+                return PrepareRefusal(RefusalKind.STALE, stale=compared)
+            if not scope.changing:
+                return PrepareRefusal(RefusalKind.NOTHING_TO_CHANGE)
+            try:
+                return write_prepared(
+                    review,
+                    scope,
+                    basis,
+                    game=self.folder,
+                    app_root=self.service.app_root,
+                    cancelled=cancelled,
+                    game_refusal=lambda: self._stamp_refusal(review),
+                )
+            except ReadCancelled as error:
+                raise WorkflowCancelled() from error
+
+    def check_prepared(
+        self, prepared: PreparedInstall
+    ) -> tuple[StaleReason, ...] | PrepareRefusal:
+        """Recheck a prepared install's evidence under the scan lock.
+
+        Call this immediately before Installer.apply. An empty tuple means the
+        prepared plan is still current.
+        """
+        with self.service._scan_lock:
+            return self._compare_current_locked(
+                prepared.review, prepared.excluded, prepared.plan.basis
+            )
 
     def judge(
         self,
@@ -1206,6 +1441,7 @@ class GameSession:
                 from_saved=True,
                 edit_report=None,
                 report=report,
+                stamp=view.stamp,
             )
 
     def set_choices(
@@ -1300,6 +1536,7 @@ class GameSession:
                 from_saved=review.from_saved,
                 edit_report=None,
                 report=report,
+                stamp=review.stamp,
             )
             return rebuilt
 

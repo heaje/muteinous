@@ -34,7 +34,7 @@
 
 | Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
 | --- | --- | --- | --- | --- |
-| D135 | Initial / as applicable | No implementation evidence | [#20](https://github.com/heaje/muteinous/issues/20) / [retained branch checkpoint `ccaf315`](https://github.com/heaje/muteinous/tree/ccaf315096509037e3784f1d73dca0d25841fdda); [#449](https://github.com/heaje/muteinous/issues/449) | No loader experiment or installation performed/authorized; future safeguards not implemented. [AST](../../.agents/findings/ast-pcm-roundtrip.md), [Vorbis](../../.agents/findings/vorbis-lossy-roundtrip.md), [verification handoff](https://github.com/heaje/muteinous/blob/ccaf315096509037e3784f1d73dca0d25841fdda/.agents/handoffs/issue-20.md). 2026-12-30: [amendment](decisions-amendments-december.md#amendment-2026-12-30-experimental-installation-may-replace-a-game-file-d135-449) allows replacing a game file, including an archive or bundle, in an experimental installation; documentation only, not implemented. |
+| D135 | Initial / as applicable | In progress | [#20](https://github.com/heaje/muteinous/issues/20) / [retained branch checkpoint `ccaf315`](https://github.com/heaje/muteinous/tree/ccaf315096509037e3784f1d73dca0d25841fdda); [#449](https://github.com/heaje/muteinous/issues/449); [#453](https://github.com/heaje/muteinous/issues/453) / [PR #483](https://github.com/heaje/muteinous/pull/483) | The guarded installer exposes an explicit confirmation for unproven loader acceptance, implemented in [guards.py](../../src/muteinous/infrastructure/installation/guards.py) and covered by synthetic [guard tests](../../tests/integration/installation/test_guards.py). No loader experiment or real installation was performed; no command/UI caller exists, and the actual experiment/acceptance remains unverified. |
 
 ## D136
 
@@ -82,7 +82,7 @@
 
 | Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
 | --- | --- | --- | --- | --- |
-| D141 | Initial / as applicable | No implementation evidence | — | — |
+| D141 | Initial / as applicable | In progress | [#453](https://github.com/heaje/muteinous/issues/453) / [PR #483](https://github.com/heaje/muteinous/pull/483) | Shared apply and restore run generic running-state checks and block when running or unknown; synthetic/fake-system cases are covered in [guard tests](../../tests/integration/installation/test_guards.py), with Windows process/API behavior in [process tests](../../tests/unit/infrastructure/platform/test_windows_processes.py). No command/UI caller or real game-folder permission/run test; platform support is limited and non-Windows systems are refused. |
 
 ## D142
 
@@ -90,7 +90,7 @@
 
 | Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
 | --- | --- | --- | --- | --- |
-| D142 | Initial / as applicable | No implementation evidence | — | — |
+| D142 | Initial / as applicable | In progress | [#453](https://github.com/heaje/muteinous/issues/453) / [PR #483](https://github.com/heaje/muteinous/pull/483); [#455](https://github.com/heaje/muteinous/issues/455) / [PR #484](https://github.com/heaje/muteinous/pull/484); [#454](https://github.com/heaje/muteinous/issues/454) | Guard code detects program/source changes and modified installed replacements, and only restores over bytes the installer wrote; verified-original read refusal and restoration cases are covered synthetically by [guard tests](../../tests/integration/installation/test_guards.py), [restore tests](../../tests/integration/installation/test_restore.py), and [originals tests](../../tests/integration/installation/test_originals.py). No real game/update run; recovery requires a user-initiated restore and there is no command/UI caller. 2026-12-30 (#454): `GameSession.prepare` and `check_prepared` compare the game with the scan-time stamp saved with the review, and refuse with `GAME_CHANGED` when a stamped source file changed or a program file was added (the tested cases); an unrestored installation refuses with `RESTORE_FIRST`. Loading a saved review does not refresh the stamp, and nothing rescans automatically ([prepare path](../../src/muteinous/workflow/service.py); [test_prepare.py](../../tests/integration/workflow/test_prepare.py) covers the source and program cases, a change after preparation, and restore-first; [test_service.py](../../tests/integration/workflow/test_service.py) covers stamp retention). Synthetic only. |
 
 ## D143
 
@@ -98,5 +98,5 @@
 
 | Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
 | --- | --- | --- | --- | --- |
-| D143 | Initial / as applicable | No implementation evidence | — | — |
+| D143 | Initial / as applicable | In progress | [#454](https://github.com/heaje/muteinous/issues/454) | 2026-12-30 (#454): `GameSession.prepare` accepts user-excluded segment IDs, and unknown IDs are refused. Excluded lines are not planned or written, and their files stay unchanged ([test_prepare.py](../../tests/integration/workflow/test_prepare.py)). The exclusion is part of the edit basis, so `check_prepared` compares against the same scope. D24's all-or-nothing rule applies within the selected scope. Not implemented or verified: the excluded selection is kept on the prepared result but is not recorded in the installation manifest, so an installed partial scope is not labelled partial; there is no before-Apply presentation of counts or of the selected, unsupported, unverified and excluded categories; unsafe proposed scopes are refused only by existing checks; no command or UI; no real game run. Unselected content is not reported as censored, but no user-facing presentation of that is verified. |
 

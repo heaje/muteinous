@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import stat
 from dataclasses import dataclass
@@ -66,6 +67,69 @@ class GameStamp:
     sources: tuple[StampedFile, ...] = ()
 
 
+def serialize_game_stamp(stamp: GameStamp) -> bytes:
+    """Serialize a game stamp in a canonical, versioned representation."""
+    return json.dumps(
+        {
+            "schema": 1,
+            "programs": [_stamped_file_value(item) for item in stamp.programs],
+            "sources": [_stamped_file_value(item) for item in stamp.sources],
+        },
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+    ).encode("utf-8")
+
+
+def deserialize_game_stamp(raw: bytes) -> GameStamp:
+    """Decode a strictly validated game stamp."""
+    try:
+        value = json.loads(raw)
+        if (
+            not isinstance(value, dict)
+            or set(value) != {"schema", "programs", "sources"}
+            or type(value["schema"]) is not int
+            or value["schema"] != 1
+        ):
+            raise ValueError("Invalid game stamp")
+        programs = _decode_stamped_files(value["programs"], validate_paths=False)
+        sources = _decode_stamped_files(value["sources"], validate_paths=True)
+        stamp = GameStamp(programs, sources)
+        if serialize_game_stamp(stamp) != raw:
+            raise ValueError("Noncanonical game stamp")
+        return stamp
+    except (UnicodeError, json.JSONDecodeError, KeyError, TypeError, ValueError) as exc:
+        raise InstallationError("Invalid serialized game stamp") from exc
+
+
+def _stamped_file_value(item: StampedFile) -> dict[str, object]:
+    return {"path": item.path, "size": item.size, "modified_ns": item.modified_ns}
+
+
+def _decode_stamped_files(
+    value: object, *, validate_paths: bool
+) -> tuple[StampedFile, ...]:
+    if not isinstance(value, list):
+        raise ValueError("Invalid stamped file list")
+    result = []
+    for item in value:
+        if (
+            not isinstance(item, dict)
+            or set(item) != {"path", "size", "modified_ns"}
+            or not isinstance(item["path"], str)
+            or not item["path"]
+            or type(item["size"]) is not int
+            or item["size"] < 0
+            or type(item["modified_ns"]) is not int
+            or item["modified_ns"] < 0
+        ):
+            raise ValueError("Invalid stamped file")
+        if validate_paths:
+            validate_destination(item["path"])
+        result.append(StampedFile(item["path"], item["size"], item["modified_ns"]))
+    return tuple(result)
+
+
 @dataclass(frozen=True)
 class GameSurvey:
     programs: tuple[StampedFile, ...]
@@ -123,7 +187,12 @@ def survey_game(root: Path) -> GameSurvey:
 
 
 def stamp_game(game_root: Path, sources: Iterable[str] = ()) -> GameStamp:
-    survey = survey_game(game_root)
+    return _stamp_game_from_survey(game_root, sources, survey_game(game_root))
+
+
+def _stamp_game_from_survey(
+    game_root: Path, sources: Iterable[str], survey: GameSurvey
+) -> GameStamp:
     if survey.unreadable:
         raise InstallBlocked(
             GuardReport(
@@ -148,3 +217,10 @@ def stamp_game(game_root: Path, sources: Iterable[str] = ()) -> GameStamp:
             raise InstallationError(f"Invalid stamped source: {relative}")
         stamped.append(StampedFile(relative, info.st_size, info.st_mtime_ns))
     return GameStamp(survey.programs, tuple(stamped))
+
+
+def stamp_survey(
+    game_root: Path, sources: Iterable[str], survey: GameSurvey
+) -> GameStamp:
+    """Create a stamp using an already captured survey."""
+    return _stamp_game_from_survey(game_root, sources, survey)
