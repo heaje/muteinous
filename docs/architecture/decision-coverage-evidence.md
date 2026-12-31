@@ -870,7 +870,7 @@ Identical-packet short clips are reported. Runs of eight or more identical
 packets are ignored because repeated-value tables can resemble them. A repeated
 packet can carry sound, so an identical-packet damaged run is a known limit,
 not proof of silence.
-`READER_REVISION` was raised to 6, so saved scans are not reused and unchanged
+`READER_REVISION` was raised to 7, so saved scans are not reused and unchanged
 files are listed again. See the
 [reading guide](../opus-packet-reading.md),
 [reader](../../src/muteinous/plugins/video_games/formats/audio/opus_packets.py),
