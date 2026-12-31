@@ -92,7 +92,7 @@ def check_mod_route(
         for item in items:
             try:
                 if (
-                    not stat.S_ISREG(item.lstat().st_mode)
+                    not stat.S_ISREG(item.stat().st_mode)
                     or item.suffix.casefold() != ".p3a"
                 ):
                     continue

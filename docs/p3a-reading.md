@@ -83,8 +83,10 @@ blocks the line as `no-mod-route`.
 Conflicts are refused because archive load order is not established. A line is
 blocked as `mod-conflict` if its entry name, ignoring case, also occurs in
 another root `.p3a` or in `mods/*.p3a`; if a `mods/muteinous.p3a` exists that
-Muteinous did not add; or if any archive in those locations cannot be read.
-These conflicts are checked again immediately before apply.
+Muteinous did not add; or if any such archive's header or entry table cannot be
+read, leaving its entry names unknown. The check compares names only: contents
+of other archives' entries are not decompressed or checksummed. These conflicts
+are checked again immediately before apply.
 
 These are implementation choices under D133 and D135, not new maintainer
 decisions. The format author says its archive tool ships with games using the

@@ -1,3 +1,4 @@
+import sys
 from collections.abc import Iterable
 from pathlib import Path
 
@@ -82,6 +83,22 @@ def test_entry_in_second_base_conflicts(tmp_path: Path) -> None:
     archive(tmp_path / "second.p3a", [("SOUND", b"x", 0)])
     result = check_mod_route(tmp_path, {"line": ("base.p3a", "sound")})
     assert result.problems == {"line": ModProblem.CONFLICT}
+
+
+if sys.platform != "win32":
+    # Creating file symlinks needs extra rights on Windows.
+    def test_symlinked_mod_archive_conflicts(tmp_path: Path) -> None:
+        setup_game(tmp_path)
+        archive(tmp_path / "base.p3a", [("sound", b"x", 0)])
+        outside = tmp_path / "outside"
+        outside.mkdir()
+        target = outside / "other.p3a"
+        archive(target, [("sound", b"x", 0)])
+        link = tmp_path / "mods" / "other.p3a"
+        link.symlink_to(target)
+
+        result = check_mod_route(tmp_path, {"line": ("base.p3a", "sound")})
+        assert result.problems == {"line": ModProblem.CONFLICT}
 
 
 def test_existing_mod_archive_conflicts_unless_managed(tmp_path: Path) -> None:
