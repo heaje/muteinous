@@ -8,6 +8,7 @@ import threading
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 from dataclasses import dataclass, replace
+from enum import StrEnum
 from pathlib import Path
 from typing import cast
 
@@ -61,7 +62,10 @@ from muteinous.infrastructure.installation.errors import (
     InstallationError,
     InstallBlocked,
 )
-from muteinous.infrastructure.installation.manifest import Manifest
+from muteinous.infrastructure.installation.installer import (
+    FileState,
+    InstallationStatus,
+)
 from muteinous.infrastructure.installation.originals import (
     OriginalUnavailable,
     OriginalView,
@@ -117,6 +121,7 @@ from muteinous.plugins.video_games.formats.audio.supported import (
 from muteinous.plugins.video_games.formats.errors import ReadCancelled
 from muteinous.plugins.video_games.originals import SourceOriginals
 from muteinous.plugins.video_games.p3a_mods import ModProblem
+from muteinous.plugins.video_games.scanning.changes import could_hold_speech
 from muteinous.plugins.video_games.scanning.job import (
     SCAN_BACKEND,
     submit_scan,
@@ -269,6 +274,25 @@ class Review:
     pending: tuple[Occurrence, ...] = ()
     stale: tuple[StaleReason, ...] | None = None
     stamp: GameStamp | None = None
+
+
+class InstalledUnknown(StrEnum):
+    RESULTS = "results"
+    FILE_RECORD = "file_record"
+    FOLDER_UNREADABLE = "folder_unreadable"
+    SCAN_UNREADABLE = "scan_unreadable"
+    MANAGED_FILES = "managed_files"
+
+
+@dataclass(frozen=True)
+class InstalledCheck:
+    stale: tuple[StaleReason, ...] = ()
+    changed: tuple[str, ...] = ()
+    unknown: tuple[InstalledUnknown, ...] = ()
+
+    @property
+    def current(self) -> bool:
+        return not (self.stale or self.changed or self.unknown)
 
 
 class WorkflowService:
@@ -745,6 +769,10 @@ class GameSession:
                 {str(asset).split("::", 1)[0] for asset in scan.fingerprints}
             )
             stamp = stamp_survey(self.folder, sources, after_survey)
+            stamp = replace(
+                stamp,
+                files=(before_survey.files if not before_survey.unreadable else None),
+            )
         except (InstallationError, OSError) as error:
             report(Problem(ProblemKind.GAME_STAMP_UNAVAILABLE, str(error)))
         if persistence is not None and scan_selection_available:
@@ -1230,31 +1258,136 @@ class GameSession:
         return result
 
     def installed_outdated(
-        self, manifest: Manifest, *, observer: Observer = lambda _e: None
-    ) -> tuple[StaleReason, ...] | None:
-        """Recalculate the manifest's recorded censorship basis without inference."""
+        self, status: InstallationStatus, *, observer: Observer = lambda _e: None
+    ) -> InstalledCheck:
+        """Compare installed evidence and speech-relevant game files, without inference."""
+        manifest = status.manifest
+        if manifest is None:
+            return InstalledCheck(unknown=(InstalledUnknown.RESULTS,))
         with self.service._scan_lock:
             review = self._review_locked(observer)
+            stale: tuple[StaleReason, ...] = ()
+            unknown: set[InstalledUnknown] = set()
+            changed: set[str] = set()
+            if review is None:
+                unknown.add(InstalledUnknown.RESULTS)
+                return InstalledCheck(unknown=tuple(sorted(unknown, key=str)))
+            if review.stamp is None or review.stamp.files is None:
+                unknown.add(InstalledUnknown.FILE_RECORD)
             if (
-                review is None
-                or review.speech is None
+                review.speech is None
                 or not review.choices_readable
                 or review.preview is None
                 or review.content_id != manifest.content_id
             ):
-                return None
-            recorded = EditBasis(
-                manifest.content_id,
-                manifest.audio_settings,
-                manifest.language_rules,
-                manifest.language_outcome,
-                manifest.edit_outcome,
-                {SourceAssetId(key): value for key, value in manifest.sources.items()},
+                unknown.add(InstalledUnknown.RESULTS)
+            else:
+                recorded = EditBasis(
+                    manifest.content_id,
+                    manifest.audio_settings,
+                    manifest.language_rules,
+                    manifest.language_outcome,
+                    manifest.edit_outcome,
+                    {
+                        SourceAssetId(key): value
+                        for key, value in manifest.sources.items()
+                    },
+                )
+                current = review_basis(review, frozenset(manifest.scope.excluded))
+                if isinstance(current, PrepareRefusal):
+                    unknown.add(InstalledUnknown.RESULTS)
+                else:
+                    stale = stale_reasons(recorded, current)
+
+            survey = survey_game(self.folder)
+            if survey.unreadable:
+                unknown.add(InstalledUnknown.FOLDER_UNREADABLE)
+            if (
+                len(review.scan.failures) + len(review.scan.enumeration_failures)
+                > manifest.scope.unreadable_files
+            ):
+                unknown.add(InstalledUnknown.SCAN_UNREADABLE)
+            if any(item.state is not FileState.INSTALLED for item in status.files):
+                unknown.add(InstalledUnknown.MANAGED_FILES)
+
+            current_files = {item.path.casefold(): item for item in survey.files}
+            stamp = review.stamp
+            has_file_record = stamp is not None and stamp.files is not None
+            recorded_files = {}
+            if has_file_record:
+                assert stamp is not None and stamp.files is not None
+                recorded_files = {item.path.casefold(): item for item in stamp.files}
+            stamped_sources = (
+                {item.path.casefold(): item for item in stamp.sources}
+                if stamp is not None
+                else {}
             )
-            current = review_basis(review, frozenset(manifest.scope.excluded))
-            if isinstance(current, PrepareRefusal):
-                return None
-            return stale_reasons(recorded, current)
+            managed = {item.destination.casefold() for item in manifest.files}
+            source_paths = {
+                item.path.casefold()
+                for item in (stamp.sources if stamp is not None else ())
+            }
+            if review.scan.unused_chunks is not None:
+                for values in review.scan.unused_chunks.values():
+                    source_paths.update(str(path).casefold() for path in values)
+            unreadable = tuple(path.casefold() for path in survey.unreadable)
+
+            def under_unreadable(path: str) -> bool:
+                return any(
+                    parent == "."
+                    or path == parent
+                    or path.startswith(parent.rstrip("/") + "/")
+                    for parent in unreadable
+                )
+
+            for source in source_paths:
+                if source in managed:
+                    continue
+                old = recorded_files.get(source) or stamped_sources.get(source)
+                now = current_files.get(source)
+                if now is None:
+                    if not under_unreadable(source) and (
+                        old is not None or not has_file_record
+                    ):
+                        changed.add(old.path if old is not None else source)
+                elif (old is None and has_file_record) or (
+                    old is not None
+                    and (old.size, old.modified_ns) != (now.size, now.modified_ns)
+                ):
+                    changed.add(now.path)
+            siblings_by_folder: dict[str, set[str]] = {}
+            for item in survey.files:
+                parent = str(Path(item.path).parent).replace("\\", "/").casefold()
+                if parent == ".":
+                    parent = ""
+                siblings_by_folder.setdefault(parent, set()).add(
+                    Path(item.path).name.casefold()
+                )
+            if has_file_record:
+                for key, now in current_files.items():
+                    if key in source_paths or key in managed:
+                        continue
+                    old = recorded_files.get(key)
+                    if old is None or (old.size, old.modified_ns) != (
+                        now.size,
+                        now.modified_ns,
+                    ):
+                        relative = Path(now.path)
+                        parent = str(relative.parent).replace("\\", "/").casefold()
+                        if parent == ".":
+                            parent = ""
+                        if could_hold_speech(
+                            self.folder,
+                            relative,
+                            self.formats,
+                            siblings_by_folder.get(parent, set()),
+                        ):
+                            changed.add(now.path)
+            return InstalledCheck(
+                stale,
+                tuple(sorted(changed, key=str.casefold)),
+                tuple(sorted(unknown, key=str)),
+            )
 
     def compare_current(
         self,

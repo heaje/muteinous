@@ -177,7 +177,17 @@ def test_end_to_end_apply_verify_rescan_restore(
     verify_output = capsys.readouterr().out
     assert verify_code == 0
     assert "State: INSTALLED" in verify_output
-    assert "Matches current settings and word lists" in verify_output
+    assert (
+        "Matches current settings and word lists for the chosen lines; no change "
+        "found in files that could hold speech since the saved scan."
+    ) in verify_output
+    update_voice = folder / "new-voice.wav"
+    update_voice.write_bytes((folder / chosen[0].removeprefix("wav:")).read_bytes())
+    assert cli.main(_args("verify", folder, tmp_path)) == 1
+    changed_output = capsys.readouterr().out
+    assert "files that could hold speech changed since the saved scan" in changed_output
+    assert update_voice.name in changed_output
+    update_voice.unlink()
     service = workflow_service.WorkflowService(
         tmp_path / "app", tmp_path / "models", tmp_path / "tools"
     )

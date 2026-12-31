@@ -40,6 +40,7 @@ from muteinous.workflow.prepare import (
 from muteinous.workflow.prepare_wwise import WwiseOptions
 from muteinous.workflow.selection import select_lines
 from muteinous.workflow.service import (
+    InstalledUnknown,
     Review,
     SettingsRefused,
     UnsafeRoot,
@@ -388,25 +389,51 @@ def _verify(
         try:
             with WorkflowService(app, models, tools) as service:
                 session = service.open(folder)
-                stale_reasons = session.installed_outdated(manifest)
+                check = session.installed_outdated(status)
         except (SettingsRefused, UnsafeRoot, OSError) as error:
             print(f"Cannot be shown to be current: {error}")
             attention = True
         else:
-            if stale_reasons is None:
-                print("Cannot be shown to be current from saved results or settings.")
-                attention = True
-            elif stale_reasons:
+            if check.stale:
                 print(
                     "OUT OF DATE: "
-                    + ", ".join(_stale_reason(reason) for reason in stale_reasons)
+                    + ", ".join(_stale_reason(reason) for reason in check.stale)
                 )
+                attention = True
+            if check.changed:
+                print(
+                    "Cannot be shown to be current: files that could hold speech changed since the saved scan:"
+                )
+                for path in check.changed[:10]:
+                    print(f"  {path}")
+                if len(check.changed) > 10:
+                    print(f"  and {len(check.changed) - 10} more")
+            messages = {
+                InstalledUnknown.RESULTS: "Saved results or settings cannot be compared; run diagnose again.",
+                InstalledUnknown.FILE_RECORD: "The saved scan has no record of the game's files (it may come from an earlier version); run diagnose again, then verify.",
+                InstalledUnknown.FOLDER_UNREADABLE: "Part of the game folder cannot be read, so changes cannot be fully checked.",
+                InstalledUnknown.SCAN_UNREADABLE: "The saved scan could not read more files than when censorship was applied.",
+                InstalledUnknown.MANAGED_FILES: "One or more installed files are no longer as applied.",
+            }
+            for reason in check.unknown:
+                print(messages[reason])
+            if (
+                check.stale
+                or check.changed
+                or (InstalledUnknown.MANAGED_FILES in check.unknown)
+            ):
                 print(
                     "To update, restore, scan again, and apply again. Nothing changes by itself."
                 )
+            if not check.current:
                 attention = True
             else:
-                print("Matches current settings and word lists for the chosen lines.")
+                print(
+                    "Matches current settings and word lists for the chosen lines; no change found in files that could hold speech since the saved scan."
+                )
+                print(
+                    "Not checked: changes that keep a file's size and time; files behind links or junctions; changes to other files such as text or configuration; and whether the game still loads the censored files."
+                )
     return int(attention)
 
 

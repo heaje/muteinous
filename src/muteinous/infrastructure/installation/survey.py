@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import os
 import stat
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterable
 
@@ -65,36 +65,53 @@ class StampedFile:
 class GameStamp:
     programs: tuple[StampedFile, ...]
     sources: tuple[StampedFile, ...] = ()
+    files: tuple[StampedFile, ...] | None = field(default=None, compare=False)
 
 
 def serialize_game_stamp(stamp: GameStamp) -> bytes:
     """Serialize a game stamp in a canonical, versioned representation."""
+    value: dict[str, object] = {
+        "schema": 1 if stamp.files is None else 2,
+        "programs": [_stamped_file_value(item) for item in stamp.programs],
+        "sources": [_stamped_file_value(item) for item in stamp.sources],
+    }
+    if stamp.files is not None:
+        value["files"] = [_stamped_file_value(item) for item in stamp.files]
     return json.dumps(
-        {
-            "schema": 1,
-            "programs": [_stamped_file_value(item) for item in stamp.programs],
-            "sources": [_stamped_file_value(item) for item in stamp.sources],
-        },
+        value,
         ensure_ascii=False,
         sort_keys=True,
         separators=(",", ":"),
-    ).encode("utf-8")
+    ).encode("utf-8", "surrogatepass")
 
 
 def deserialize_game_stamp(raw: bytes) -> GameStamp:
     """Decode a strictly validated game stamp."""
     try:
         value = json.loads(raw)
+        schema = value.get("schema") if isinstance(value, dict) else None
+        expected = (
+            {"schema", "programs", "sources"}
+            if schema == 1
+            else {"schema", "programs", "sources", "files"}
+        )
         if (
             not isinstance(value, dict)
-            or set(value) != {"schema", "programs", "sources"}
+            or set(value) != expected
             or type(value["schema"]) is not int
-            or value["schema"] != 1
+            or value["schema"] not in {1, 2}
         ):
             raise ValueError("Invalid game stamp")
         programs = _decode_stamped_files(value["programs"], validate_paths=False)
         sources = _decode_stamped_files(value["sources"], validate_paths=True)
-        stamp = GameStamp(programs, sources)
+        files = (
+            _decode_stamped_files(
+                value["files"], validate_paths=False, validate_mtime=False
+            )
+            if schema == 2
+            else None
+        )
+        stamp = GameStamp(programs, sources, files)
         if serialize_game_stamp(stamp) != raw:
             raise ValueError("Noncanonical game stamp")
         return stamp
@@ -107,7 +124,7 @@ def _stamped_file_value(item: StampedFile) -> dict[str, object]:
 
 
 def _decode_stamped_files(
-    value: object, *, validate_paths: bool
+    value: object, *, validate_paths: bool, validate_mtime: bool = True
 ) -> tuple[StampedFile, ...]:
     if not isinstance(value, list):
         raise ValueError("Invalid stamped file list")
@@ -121,7 +138,7 @@ def _decode_stamped_files(
             or type(item["size"]) is not int
             or item["size"] < 0
             or type(item["modified_ns"]) is not int
-            or item["modified_ns"] < 0
+            or (validate_mtime and item["modified_ns"] < 0)
         ):
             raise ValueError("Invalid stamped file")
         if validate_paths:
@@ -135,12 +152,14 @@ class GameSurvey:
     programs: tuple[StampedFile, ...]
     anti_cheat: tuple[str, ...]
     unreadable: tuple[str, ...]
+    files: tuple[StampedFile, ...] = ()
 
 
 def survey_game(root: Path) -> GameSurvey:
     programs: list[StampedFile] = []
     anti: list[str] = []
     unreadable: list[str] = []
+    files: list[StampedFile] = []
     stack = [root]
     anti_roots: list[Path] = []
     while stack:
@@ -170,6 +189,7 @@ def survey_game(root: Path) -> GameSurvey:
                     stack.append(Path(entry.path))
                 elif stat.S_ISREG(info.st_mode):
                     path = Path(entry.path)
+                    files.append(StampedFile(rel, info.st_size, info.st_mtime_ns))
                     inside_anti = any(path.is_relative_to(base) for base in anti_roots)
                     if entry.name.casefold() in _FILES and not inside_anti:
                         anti.append(rel)
@@ -183,6 +203,7 @@ def survey_game(root: Path) -> GameSurvey:
         tuple(sorted(programs, key=lambda x: x.path.casefold())),
         tuple(sorted(set(anti), key=str.casefold)),
         tuple(sorted(set(unreadable), key=str.casefold)),
+        tuple(sorted(files, key=lambda x: x.path.casefold())),
     )
 
 

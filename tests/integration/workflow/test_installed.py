@@ -4,6 +4,7 @@ from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from typing import cast
+from zipfile import ZipFile
 
 import pytest
 
@@ -20,16 +21,17 @@ from muteinous.infrastructure.installation import (
     GuardReport,
     InstallBlocked,
 )
-from muteinous.infrastructure.installation.manifest import load_manifest
+from muteinous.infrastructure.installation.manifest import ManifestFile, load_manifest
 from muteinous.infrastructure.installation.survey import GameSurvey
 from muteinous.infrastructure.persistence.censorship_settings import (
     set_content_settings,
     set_global_settings,
 )
+from muteinous.infrastructure.sources.fingerprints import fingerprint_file
 from muteinous.workflow import service as workflow_service
 from muteinous.workflow.prepare import PrepareRefusal, RefusalKind
 from muteinous.workflow.selection import select_lines
-from muteinous.workflow.service import Review
+from muteinous.workflow.service import InstalledUnknown, Review
 from tests.integration.installation.helpers import make_installer
 from tests.integration.workflow import test_prepare as prepare_helpers
 
@@ -146,28 +148,115 @@ def test_installed_outdated_recalculates_saved_censorship_and_scope(
         assert manifest is not None
         assert manifest.scope == prepared.plan.scope
         assert manifest.scope.partial is True
-        assert session.installed_outdated(manifest) == ()
+        status = make_installer(service.app_root).verify(session.folder)
+        assert status.manifest is not None
+        check = session.installed_outdated(status)
+        assert check.current
+        rescan = session.scan()
+        assert session.installed_outdated(
+            make_installer(service.app_root).verify(session.folder)
+        ).current
+        assert rescan.stamp is not None and rescan.stamp.files is not None
+
+        added = session.folder / "app-added.wav"
+        added.write_bytes((session.folder / "other.wav").read_bytes())
+        add_record = ManifestFile(
+            "app-added.wav",
+            "add",
+            None,
+            None,
+            fingerprint_file(added),
+            added.stat().st_size,
+        )
+        added_status = replace(
+            status,
+            manifest=replace(
+                status.manifest, files=(*status.manifest.files, add_record)
+            ),
+        )
+        assert session.installed_outdated(added_status).current
+        assert "app-added.wav" in session.installed_outdated(status).changed
+
+        zip_with_audio = session.folder / "new-audio.zip"
+        with ZipFile(zip_with_audio, "w") as archive:
+            archive.writestr("voice.wav", (session.folder / "other.wav").read_bytes())
+        assert zip_with_audio.name in session.installed_outdated(status).changed
+
+        voice = session.folder / "new-voice.wav"
+        voice.write_bytes((session.folder / "other.wav").read_bytes())
+        changed_voice = session.installed_outdated(
+            make_installer(service.app_root).verify(session.folder)
+        )
+        assert str(voice.name) in changed_voice.changed
+        voice.unlink()
+        (session.folder / "new.log").write_text("log", encoding="utf-8")
+        (session.folder / "save.dat").write_bytes(b"save")
+        (session.folder / "settings.ini").write_text("setting", encoding="utf-8")
+        with ZipFile(session.folder / "empty.zip", "w"):
+            pass
+        added.unlink()
+        zip_with_audio.unlink()
+        assert session.installed_outdated(
+            make_installer(service.app_root).verify(session.folder)
+        ).current
+
+        managed_paths = {item.destination.casefold() for item in status.manifest.files}
+        source_record = next(
+            item
+            for item in review.stamp.sources
+            if item.path.casefold() not in managed_paths
+        )
+        source = session.folder / source_record.path
+        source.write_bytes(source.read_bytes() + b"updated")
+        changed_source = session.installed_outdated(
+            make_installer(service.app_root).verify(session.folder)
+        )
+        assert source.name in changed_source.changed
+
+        old_scan = replace(review, stamp=replace(review.stamp, files=None))
+        review_locked = session._review_locked
+        monkeypatch.setattr(session, "_review_locked", lambda _observer: old_scan)
+        old_source = session.installed_outdated(status)
+        assert source.name in old_source.changed
+        assert InstalledUnknown.FILE_RECORD in old_source.unknown
+        monkeypatch.setattr(session, "_review_locked", review_locked)
+
+        managed_path = session.folder / manifest.files[0].destination
+        managed_path.write_bytes(managed_path.read_bytes() + b"updated")
+        managed_status = make_installer(service.app_root).verify(session.folder)
+        assert (
+            InstalledUnknown.MANAGED_FILES
+            in session.installed_outdated(managed_status).unknown
+        )
 
         set_content_settings(
             service.app_root,
             review.content_id,
             ContentSettings(audio=AudioOverrides(before_ms=100)),
         )
-        stale_audio = session.installed_outdated(manifest)
-        assert stale_audio is not None
+        stale_audio = session.installed_outdated(
+            make_installer(service.app_root).verify(session.folder)
+        )
         from muteinous.core.filtering.reevaluation import StaleReason
 
-        assert StaleReason.AUDIO_SETTINGS in stale_audio
+        assert StaleReason.AUDIO_SETTINGS in stale_audio.stale
 
         set_global_settings(
             service.app_root,
             GlobalSettings(custom_entries=(CustomEntry("custom.foobar", "bitch"),)),
         )
-        stale_words = session.installed_outdated(manifest)
-        assert stale_words is not None and stale_words
+        stale_words = session.installed_outdated(
+            make_installer(service.app_root).verify(session.folder)
+        )
+        assert stale_words.stale
 
         session.persistence = None
-        assert session.installed_outdated(manifest) is None
+        assert (
+            InstalledUnknown.RESULTS
+            in session.installed_outdated(
+                make_installer(service.app_root).verify(session.folder)
+            ).unknown
+        )
     finally:
         prepared.close()
         service.close()
