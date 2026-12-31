@@ -15,7 +15,8 @@ establish behavior on real archives.
 P3A archives are read in place and supported audio entries, including banks,
 are passed to existing readers; nested archives are refused. See the
 [P3A reading guide](../../../../docs/p3a-reading.md). No app screen uses this
-reader yet.
+reader yet; eligible direct P3A Ogg Opus entries can also be censored through an
+added mod archive, with loader acceptance still unverified.
 
 Staged vgmstream banks reuse the first decode for counting when that sound is
 needed and batch bounded sequential sound ranges where possible. Failures and

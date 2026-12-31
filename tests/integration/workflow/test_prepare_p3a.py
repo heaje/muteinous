@@ -1,0 +1,267 @@
+"""Coordinator integration checks for P3A-contained Opus preparation."""
+
+import io
+import os
+from fractions import Fraction
+from pathlib import Path
+from typing import Any, Callable, cast
+
+import av
+import numpy as np
+import pytest
+
+from muteinous.infrastructure.inference.context_judge import JudgeAdapter
+from muteinous.infrastructure.inference.pipeline import SpeechPlan
+from muteinous.infrastructure.installation import ConfirmationKind
+from muteinous.infrastructure.sources.fingerprints import fingerprint_file
+from muteinous.plugins.video_games.formats.audio.ogg import OGG_FORMAT
+from muteinous.plugins.video_games.formats.containers.p3a import copy_entry, read_p3a
+from muteinous.workflow import service as workflow_service
+from muteinous.workflow.prepare import (
+    LineBlock,
+    PreparedInstall,
+    PrepareRefusal,
+    RefusalKind,
+)
+from muteinous.workflow.prepare_p3a import P3ASources
+from muteinous.workflow.service import GameSession, Review, WorkflowService
+from tests.integration.cli import test_diagnose as shared
+from tests.integration.installation.helpers import make_installer
+from tests.integration.workflow import test_prepare as prepare_helpers
+from tests.integration.workflow import test_service as helpers
+from tests.support.p3a import build_p3a
+from tests.support.speech import speech_pipeline
+
+pytestmark = pytest.mark.portable
+
+
+def test_p3a_extract_accepts_larger_compressed_opus_entry(tmp_path: Path) -> None:
+    content = os.urandom(4096)
+    archive = tmp_path / "source.p3a"
+    archive.write_bytes(build_p3a([("a.opus", content, 1)]))
+    with archive.open("rb") as stream:
+        directory = read_p3a(stream, archive.stat().st_size)
+    entry = next(item for item in directory.entries if item.name == "a.opus")
+    assert entry.compressed_size > entry.uncompressed_size
+
+    extracted = tmp_path / "extracted.opus"
+    P3ASources().extract(
+        archive,
+        fingerprint_file(archive),
+        "a.opus",
+        extracted,
+        lambda: False,
+    )
+    assert extracted.read_bytes() == content
+
+
+def _opus() -> bytes:
+    rate = 48000
+    time = np.arange(rate, dtype=np.float64) / rate
+    samples = (6000 * np.sin(2 * np.pi * 330 * time)).astype(np.int16)
+    output = io.BytesIO()
+    container = av.open(output, mode="w", format="ogg")
+    stream: Any = container.add_stream("libopus", rate=rate)
+    stream.codec_context.layout = "mono"
+    frame = av.AudioFrame.from_ndarray(
+        samples.reshape(1, -1), format="s16", layout="mono"
+    )
+    frame.sample_rate = rate
+    frame.pts = 0
+    frame.time_base = Fraction(1, rate)
+    for packet in stream.encode(frame):
+        container.mux(packet)
+    for packet in stream.encode(None):
+        container.mux(packet)
+    container.close()
+    return output.getvalue()
+
+
+def _setup(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, tool: bool = True
+) -> tuple[WorkflowService, GameSession, Review, Path]:
+    pipe = speech_pipeline(
+        prepare_helpers._LongBitchRecognizer(), prepare_helpers._FixedRangeAligner()
+    )
+    monkeypatch.setattr(
+        workflow_service,
+        "plan_speech_analysis",
+        lambda _store: SpeechPlan("fake", (), pipe.signature),
+    )
+    monkeypatch.setattr(
+        workflow_service, "build_speech_pipeline", lambda *_args, **_kwargs: pipe
+    )
+    monkeypatch.setattr(
+        workflow_service,
+        "speech_analysis_signature",
+        lambda *_args, **_kwargs: pipe.signature,
+    )
+    folder = tmp_path / "synthetic-installation"
+    folder.mkdir()
+    (folder / ("p3a_tool.exe" if tool else "game.exe")).write_bytes(b"synthetic")
+    first, second = _opus(), _opus()
+    archive = folder / "voice.p3a"
+    archive.write_bytes(
+        build_p3a(
+            [
+                ("voice/opus/line.opus", first, 1),
+                ("voice/opus/other.opus", second, 0),
+            ]
+        )
+    )
+    factory = cast(
+        Callable[[Path, pytest.MonkeyPatch], JudgeAdapter],
+        getattr(shared.installed_fake_judge, "__wrapped__"),
+    )
+    adapter = factory(tmp_path, monkeypatch)
+    monkeypatch.setattr(workflow_service, "phi4_mini_adapter", lambda: adapter)
+    service, session = helpers._open(tmp_path)
+    review = session.scan()
+    assert (
+        review.preview is not None
+        and review.stamp is not None
+        and review.speech is not None
+    )
+    assert review.scan.segments, f"no audio segments discovered: {review.scan.failures}"
+    return service, session, review, archive
+
+
+def test_p3a_mod_is_added_and_restore_removes_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, review, archive = _setup(tmp_path, monkeypatch)
+    original = archive.read_bytes()
+    try:
+        excluded = next(
+            sid
+            for sid in (s.id for s in review.scan.segments)
+            if sid.endswith("other.opus")
+        )
+        prepared = session.prepare(review, exclude=frozenset({excluded}))
+        assert isinstance(prepared, PreparedInstall)
+        try:
+            assert session.check_prepared(prepared) == ()
+            installer = make_installer(service.app_root)
+            installer.apply(
+                session.folder,
+                prepared.plan,
+                confirmed=(ConfirmationKind.UNPROVEN_LOADING,),
+            )
+            mod = session.folder / "mods" / "muteinous.p3a"
+            assert mod.is_file()
+            with mod.open("rb") as stream:
+                directory = read_p3a(stream, mod.stat().st_size)
+                assert [entry.name for entry in directory.entries] == [
+                    "voice/opus/line.opus"
+                ]
+                payload = bytearray()
+                copy_entry(
+                    stream,
+                    directory,
+                    directory.entries[0],
+                    payload.extend,
+                    max_compressed_bytes=512 * 1024**2,
+                )
+            with archive.open("rb") as stream:
+                original_directory = read_p3a(stream, archive.stat().st_size)
+                original_payload = bytearray()
+                copy_entry(
+                    stream,
+                    original_directory,
+                    original_directory.entries[0],
+                    original_payload.extend,
+                    max_compressed_bytes=512 * 1024**2,
+                )
+
+            def decode(data: bytes) -> np.ndarray:
+                reader = OGG_FORMAT.open(io.BytesIO(data), len(data))
+                try:
+                    return np.frombuffer(b"".join(reader.blocks()), dtype=np.float32)
+                finally:
+                    reader.close()
+
+            before, after = decode(bytes(original_payload)), decode(bytes(payload))
+            line = prepared.lines[0]
+            for start, end in line.ranges:
+                before_rms = np.sqrt(np.mean(before[start:end] ** 2))
+                after_rms = np.sqrt(np.mean(after[start:end] ** 2))
+                assert before_rms > 0.05
+                assert after_rms < before_rms * 0.2
+            assert archive.read_bytes() == original
+            assert payload
+            installer.restore(session.folder)
+            assert not mod.exists()
+            assert not mod.parent.exists()
+        finally:
+            prepared.close()
+    finally:
+        service.close()
+
+
+def test_existing_mod_archive_blocks_all_lines(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, review, _archive = _setup(tmp_path, monkeypatch)
+    mod_dir = session.folder / "mods"
+    mod_dir.mkdir()
+    mod = mod_dir / "muteinous.p3a"
+    mod.write_bytes(b"existing")
+    try:
+        scope = session.scope(review)
+        assert not isinstance(scope, PrepareRefusal)
+        assert {line.reasons for line in scope.blocked} == {(LineBlock.MOD_CONFLICT,)}
+        assert len(scope.blocked) == 2
+        refused = session.prepare(review)
+        assert (
+            isinstance(refused, PrepareRefusal)
+            and refused.kind is RefusalKind.LINES_BLOCKED
+        )
+        assert mod.read_bytes() == b"existing"
+    finally:
+        service.close()
+
+
+def test_missing_tool_blocks_without_mod_route(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, review, _archive = _setup(tmp_path, monkeypatch, tool=False)
+    try:
+        scope = session.scope(review)
+        assert not isinstance(scope, PrepareRefusal)
+        assert len(scope.blocked) == 2
+        assert all(line.reasons == (LineBlock.NO_MOD_ROUTE,) for line in scope.blocked)
+    finally:
+        service.close()
+
+
+def test_new_conflicting_mod_archive_invalidates_prepared_plan(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, review, _archive = _setup(tmp_path, monkeypatch)
+    try:
+        prepared = session.prepare(
+            review,
+            exclude=frozenset(
+                {
+                    next(
+                        s.id
+                        for s in review.scan.segments
+                        if s.id.endswith("other.opus")
+                    )
+                }
+            ),
+        )
+        assert isinstance(prepared, PreparedInstall)
+        try:
+            mod_dir = session.folder / "mods"
+            mod_dir.mkdir()
+            (mod_dir / "other.p3a").write_bytes(
+                build_p3a([("voice/opus/line.opus", b"x", 0)])
+            )
+            result = session.check_prepared(prepared)
+            assert isinstance(result, PrepareRefusal)
+            assert result.kind is RefusalKind.LINES_BLOCKED
+        finally:
+            prepared.close()
+    finally:
+        service.close()

@@ -57,7 +57,11 @@ def _line_reason(reason: LineBlock) -> str:
         case LineBlock.NOT_ANALYZED:
             return "speech analysis is incomplete"
         case LineBlock.UNSUPPORTED_FORMAT:
-            return "the audio is not a supported loose PCM/ADPCM WAV, Ogg Opus, or MP3 file"
+            return "the audio is not a supported loose PCM/ADPCM WAV, Ogg Opus or MP3 file, or Ogg Opus directly inside a P3A archive"
+        case LineBlock.NO_MOD_ROUTE:
+            return "the audio is inside a P3A archive and the game folder does not show a usable mod route for it"
+        case LineBlock.MOD_CONFLICT:
+            return "another P3A archive also holds this sound, or an existing mod file is in the way or cannot be checked"
         case _:
             assert_never(reason)
 
@@ -148,6 +152,10 @@ def _refusal(refusal: PrepareRefusal) -> None:
 def _scope(review: Review, scope: PrepareScope, complete: PrepareScope) -> None:
     assert review.preview is not None
     print("Lines that will change:")
+    if any(sid.startswith("p3a:") for sid in scope.changing):
+        print(
+            "Censored P3A sounds go into an added mod file in the game's mods folder; the game's own archives are not changed. No mod file written by Muteinous has been confirmed to work in any game."
+        )
     for sid in scope.changing:
         audio = review.preview.line(sid).audio
         assert audio is not None and audio.instruction is not None

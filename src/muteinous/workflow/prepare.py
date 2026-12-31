@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -20,6 +21,7 @@ from muteinous.infrastructure.installation.originals import (
     OriginalView,
 )
 from muteinous.infrastructure.installation.plan import (
+    AddFile,
     InstallPlan,
     ReplaceFile,
     validate_plan,
@@ -49,9 +51,10 @@ from muteinous.plugins.video_games.formats.errors import (
     ReadCancelled,
     UnsupportedFormat,
 )
+from muteinous.plugins.video_games.p3a_mods import ModCheck, ModProblem
+from muteinous.workflow.prepare_p3a import P3ASources, build_mod, p3a_parts
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
     from contextlib import AbstractContextManager
 
     from muteinous.workflow.service import Review
@@ -62,6 +65,8 @@ class LineBlock(StrEnum):
     UNDECIDED = "undecided"
     NOT_ANALYZED = "not-analyzed"
     UNSUPPORTED_FORMAT = "unsupported-format"
+    NO_MOD_ROUTE = "no-mod-route"
+    MOD_CONFLICT = "mod-conflict"
 
 
 @dataclass(frozen=True, slots=True)
@@ -137,7 +142,7 @@ class PreparedLine:
 
 
 class PreparedInstall:
-    """A prepared replacement plan whose staged files live until closed."""
+    """A prepared replacement and added-file plan whose staging lives until closed."""
 
     def __init__(
         self,
@@ -196,7 +201,10 @@ def review_basis(
 
 
 def scope_of(
-    review: Review, exclude: frozenset[str] = frozenset()
+    review: Review,
+    exclude: frozenset[str] = frozenset(),
+    *,
+    mod_check: Callable[[Mapping[str, tuple[str, str]]], ModCheck] | None = None,
 ) -> PrepareScope | PrepareRefusal:
     """List changed, blocked, excluded, and language-limited scan lines."""
     scan = review.scan
@@ -219,6 +227,27 @@ def scope_of(
         return PrepareRefusal(RefusalKind.UNKNOWN_LINE, detail=", ".join(unknown))
 
     incomplete = set(segments_without_complete_assessment(scan, review.speech))
+    p3a_candidates: dict[str, tuple[str, str]] = {}
+    for segment in scan.segments:
+        sid = segment.id
+        if sid in exclude or sid in incomplete:
+            continue
+        line = review.preview.line(sid)
+        if line.audio is None or line.audio.status is not AudioPlanStatus.READY:
+            continue
+        metadata = scan.audio.get(sid)
+        parts = p3a_parts(sid, metadata.native_encoding if metadata else "")
+        if parts is not None:
+            p3a_candidates[sid] = parts
+    if p3a_candidates:
+        checked = mod_check(p3a_candidates) if mod_check is not None else None
+        p3a_problems = (
+            checked.problems
+            if checked is not None
+            else {sid: ModProblem.NO_ROUTE for sid in p3a_candidates}
+        )
+    else:
+        p3a_problems = {}
     changing: list[str] = []
     blocked: list[BlockedLine] = []
     unverified: list[str] = []
@@ -260,7 +289,18 @@ def scope_of(
                 "wav-ima-adpcm",
             )
             is_mp3 = sid.startswith("mp3:") and encoding == "mp3"
-            if not (is_wav or is_opus or is_adpcm or is_mp3) or "::" in sid:
+            p3a = sid in p3a_candidates
+            if p3a and sid in p3a_problems:
+                reason = (
+                    LineBlock.NO_MOD_ROUTE
+                    if p3a_problems[sid] is ModProblem.NO_ROUTE
+                    else LineBlock.MOD_CONFLICT
+                )
+                blocked.append(BlockedLine(sid, (reason,)))
+                continue
+            if not (is_wav or is_opus or is_adpcm or is_mp3 or p3a) or (
+                "::" in sid and not p3a
+            ):
                 blocked.append(BlockedLine(sid, (LineBlock.UNSUPPORTED_FORMAT,)))
                 continue
             changing.append(sid)
@@ -349,6 +389,7 @@ def write_prepared(
     app_root: Path,
     cancelled: Callable[[], bool],
     game_refusal: Callable[[], PrepareRefusal | None],
+    mod_check: Callable[[Mapping[str, tuple[str, str]]], ModCheck],
 ) -> PreparedInstall | PrepareRefusal:
     """Write verified censored replacements into private staging, or refuse.
 
@@ -366,6 +407,13 @@ def write_prepared(
     sizes = {source.path: source.size for source in review.stamp.sources}
     needed = 0
     for sid in scope.changing:
+        if p3a_parts(sid, review.scan.audio[sid].native_encoding) is not None:
+            metadata = review.scan.audio[sid]
+            needed += 3 * (
+                32000 * metadata.pcm.channels * metadata.pcm.frames // metadata.pcm.rate
+                + 65536
+            )
+            continue
         relative = sid.partition(":")[2]
         source_size = sizes[relative]
         if sid.startswith("ogg:"):
@@ -398,6 +446,31 @@ def write_prepared(
     payload = area.path
     done = False
     try:
+        p3a_lines = {
+            sid: parts
+            for sid in scope.changing
+            if (parts := p3a_parts(sid, review.scan.audio[sid].native_encoding))
+            is not None
+        }
+        checked_mod = mod_check(p3a_lines) if p3a_lines else ModCheck(None, {})
+        if p3a_lines and (checked_mod.destination is None or checked_mod.problems):
+            return PrepareRefusal(
+                RefusalKind.LINES_BLOCKED,
+                lines=tuple(
+                    BlockedLine(
+                        sid,
+                        (
+                            LineBlock.NO_MOD_ROUTE
+                            if checked_mod.destination is None
+                            or checked_mod.problems.get(sid) is ModProblem.NO_ROUTE
+                            else LineBlock.MOD_CONFLICT,
+                        ),
+                    )
+                    for sid in p3a_lines
+                    if checked_mod.destination is None
+                    or checked_mod.problems.get(sid) is not None
+                ),
+            )
         try:
             view = OriginalView(game, app_root)
         except OriginalUnavailable as error:
@@ -405,17 +478,22 @@ def write_prepared(
         except (InstallationError, OSError) as error:
             return PrepareRefusal(RefusalKind.STORAGE_UNAVAILABLE, detail=str(error))
 
-        operations: list[ReplaceFile] = []
+        operations: list[ReplaceFile | AddFile] = []
         lines: list[PreparedLine] = []
+        sources = P3ASources()
+        p3a_staged: list[tuple[str, Path, SourceFingerprint]] = []
+        p3a_lines_prepared: list[PreparedLine] = []
         for index, sid in enumerate(scope.changing):
             if cancelled():
                 raise ReadCancelled("Preparation cancelled")
-            is_opus = sid.startswith("ogg:")
+            p3a = sid in p3a_lines
+            is_opus = sid.startswith("ogg:") or p3a
             is_adpcm = sid.startswith("wav:") and review.scan.audio[
                 sid
             ].native_encoding in ("wav-ms-adpcm", "wav-ima-adpcm")
             is_mp3 = sid.startswith("mp3:")
-            relative = sid.partition(":")[2]
+            parts = p3a_lines.get(sid)
+            relative = sid.partition(":")[2] if parts is None else parts[0]
             asset = SourceAssetId(relative)
             line_audio = preview.line(sid).audio
             assert line_audio is not None and line_audio.instruction is not None
@@ -425,7 +503,16 @@ def write_prepared(
             suffix = ".opus" if is_opus else ".mp3" if is_mp3 else ".wav"
             staged = payload / f"{index:06d}{suffix}"
             try:
-                source = view.path(Path(relative))
+                if p3a:
+                    assert parts is not None
+                    source = view.path(Path(relative))
+                    extracted = payload / f"{index:06d}.source.opus"
+                    fingerprint = sources.extract(
+                        source, fingerprint, parts[1], extracted, cancelled
+                    )
+                    source = extracted
+                else:
+                    source = view.path(Path(relative))
                 if is_opus:
                     write_result = write_censored_opus(
                         source,
@@ -488,6 +575,24 @@ def write_prepared(
                 return _line_failed(sid, LineFailure.UNREADABLE, error)
             except (MalformedFormat, StorageError) as error:
                 return _line_failed(sid, LineFailure.UNREADABLE, error)
+            if p3a:
+                extracted.unlink(missing_ok=True)
+                if result == fingerprint:
+                    staged.unlink()
+                    continue
+                assert parts is not None
+                p3a_staged.append((parts[1], staged, result))
+                p3a_lines_prepared.append(
+                    PreparedLine(
+                        sid,
+                        checked_mod.destination or "",
+                        review.scan.fingerprints[asset],
+                        result,
+                        pcm,
+                        ranges,
+                    )
+                )
+                continue
             if result == fingerprint:
                 staged.unlink()
                 continue
@@ -503,12 +608,45 @@ def write_prepared(
                 )
             )
 
+        if p3a_staged:
+            try:
+                sources.require_unchanged()
+            except (StaleSourceEvidenceError, UnstableSourceError, OSError) as error:
+                return PrepareRefusal(RefusalKind.GAME_CHANGED, detail=str(error))
+            mod_path = payload / "mod.p3a"
+            try:
+                mod_fingerprint = build_mod(mod_path, p3a_staged, cancelled)
+            except ReadCancelled:
+                raise
+            except InsufficientSpace as error:
+                return PrepareRefusal(RefusalKind.NOT_ENOUGH_SPACE, detail=str(error))
+            except OSError as error:
+                if _out_of_space(error):
+                    return PrepareRefusal(
+                        RefusalKind.NOT_ENOUGH_SPACE, detail=str(error)
+                    )
+                return PrepareRefusal(
+                    RefusalKind.STORAGE_UNAVAILABLE, detail=str(error)
+                )
+            except (MalformedFormat, UnsupportedFormat, StorageError) as error:
+                return PrepareRefusal(
+                    RefusalKind.STORAGE_UNAVAILABLE, detail=str(error)
+                )
+            for _name, staged_path, _fingerprint in p3a_staged:
+                staged_path.unlink(missing_ok=True)
+            operations.append(
+                AddFile(checked_mod.destination or "", mod_path, mod_fingerprint)
+            )
+            lines.extend(
+                replace(line, staged=mod_fingerprint) for line in p3a_lines_prepared
+            )
+
         if not operations:
             return PrepareRefusal(RefusalKind.NOTHING_TO_CHANGE)
         refusal = game_refusal()
         if refusal is not None:
             return refusal
-        complete_scope = scope_of(review)
+        complete_scope = scope_of(review, mod_check=mod_check)
         assert not isinstance(complete_scope, PrepareRefusal)
         plan = InstallPlan(
             basis,

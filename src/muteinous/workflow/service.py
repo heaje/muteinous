@@ -66,6 +66,7 @@ from muteinous.infrastructure.installation.originals import (
     OriginalUnavailable,
     OriginalView,
 )
+from muteinous.infrastructure.installation.plan import AddFile
 from muteinous.infrastructure.installation.results import BlockKind
 from muteinous.infrastructure.installation.survey import (
     GameStamp,
@@ -160,6 +161,7 @@ from muteinous.workflow.prepare import (
     scope_of,
     write_prepared,
 )
+from muteinous.workflow.prepare_p3a import mod_checker
 
 
 def check_original(_provider: str, _source_id: str, root: Path) -> str | None:
@@ -1178,7 +1180,9 @@ class GameSession:
     def _scope_locked(
         self, review: Review, exclude: frozenset[str]
     ) -> PrepareScope | PrepareRefusal:
-        result = scope_of(review, exclude)
+        result = scope_of(
+            review, exclude, mod_check=mod_checker(self.folder, self.service.app_root)
+        )
         if (
             isinstance(result, PrepareRefusal)
             and result.kind is RefusalKind.NEEDS_RESCAN
@@ -1375,6 +1379,7 @@ class GameSession:
                     app_root=self.service.app_root,
                     cancelled=cancelled,
                     game_refusal=lambda: self._stamp_refusal(review),
+                    mod_check=mod_checker(self.folder, self.service.app_root),
                 )
             except ReadCancelled as error:
                 raise WorkflowCancelled() from error
@@ -1388,9 +1393,24 @@ class GameSession:
         prepared plan is still current.
         """
         with self.service._scan_lock:
-            return self._compare_current_locked(
+            compared = self._compare_current_locked(
                 prepared.review, prepared.excluded, prepared.plan.basis
             )
+            if compared == () and any(
+                isinstance(operation, AddFile) for operation in prepared.plan.operations
+            ):
+                scope = scope_of(
+                    prepared.review,
+                    prepared.excluded,
+                    mod_check=mod_checker(self.folder, self.service.app_root),
+                )
+                if isinstance(scope, PrepareRefusal):
+                    return scope
+                if scope.blocked:
+                    return PrepareRefusal(
+                        RefusalKind.LINES_BLOCKED, lines=scope.blocked
+                    )
+            return compared
 
     def judge(
         self,

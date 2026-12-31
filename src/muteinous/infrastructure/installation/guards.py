@@ -326,7 +326,7 @@ def assess_apply(
         confirmations.append(
             Confirmation(
                 ConfirmationKind.UNPROVEN_LOADING,
-                "It is not proven that this game loads changed files; it may have no effect or the game may refuse it. The saved originals can be put back afterwards.",
+                "It is not proven that this game loads changed or added files; it may have no effect or the game may refuse it. Restore puts saved originals back and removes added files.",
                 destinations,
             )
         )
