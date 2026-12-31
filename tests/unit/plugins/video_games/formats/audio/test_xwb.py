@@ -70,6 +70,24 @@ def test_ms_adpcm_real_reader_round_trip() -> None:
     assert np.max(np.abs(samples)) > 100
 
 
+def test_ms_adpcm_large_mono_block_decodes_full_entry() -> None:
+    block = b"\x00" + struct.pack("<Hhh", 16, 1000, 0) + bytes(63)
+    bank = make_xwb(
+        block * 2,
+        codec_tag=2,
+        bits=0,
+        align_field=48,
+        duration=256,
+    )
+    sound = _listing(bank).sounds[0]
+    assert isinstance(sound, XWBSound)
+    assert sound.block_align == 70
+    assert sound.samples_per_block == 128
+    reader, decoded = _read(sound, bank[sound.offset : sound.offset + sound.size])
+    assert reader.info == PCMFormat(8000, 1, "s16", 256)
+    assert len(decoded) == 256 * 2
+
+
 def test_minimum_temporary_tracks_only_pcm_wav_spooling() -> None:
     size = 4 * 1024 * 1024 + 2
     pcm_bank = make_xwb(bytes(size))

@@ -57,7 +57,7 @@ def _line_reason(reason: LineBlock) -> str:
         case LineBlock.NOT_ANALYZED:
             return "speech analysis is incomplete"
         case LineBlock.UNSUPPORTED_FORMAT:
-            return "the audio is not a supported loose PCM/ADPCM WAV, Ogg Opus or MP3 file, supported audio directly inside a ZIP, P3A or VPK archive, or a Wwise sound already stored as uncompressed 16-bit PCM"
+            return "the audio is not a supported loose PCM/ADPCM WAV, Ogg Opus or MP3 file, supported audio directly inside a ZIP, P3A or VPK archive, a Wwise sound already stored as uncompressed 16-bit PCM, or a PCM/MS ADPCM sound in a loose XACT wave bank"
         case LineBlock.OTHER_COPY:
             return "another copy of this sound in the game folder would keep the old words, or a short copy of it in a sound bank cannot be matched to one sound"
         case LineBlock.UNCHECKED_COPIES:
@@ -181,6 +181,10 @@ def _scope(review: Review, scope: PrepareScope, complete: PrepareScope) -> None:
         print(
             "Censored Wwise sounds already stored as uncompressed PCM are changed in place, and every copy found in the game folder is changed with them; each changed file's original is saved. Copies inside files of a kind Muteinous does not recognise are not found. No game has been confirmed to accept the result."
         )
+    if any(sid.startswith("xwb:") for sid in scope.changing):
+        print(
+            "Censored XACT wave bank sounds are changed in place inside the bank; every identical copy found in loose wave banks in the game folder is changed with them, and each changed bank's original is saved. Copies stored differently (other encoding, loose audio files) are not found; no game has been confirmed to accept the result."
+        )
     for sid in scope.changing:
         audio = review.preview.line(sid).audio
         assert audio is not None and audio.instruction is not None
@@ -212,7 +216,7 @@ def _scope(review: Review, scope: PrepareScope, complete: PrepareScope) -> None:
                 print(f"Warning: unreadable files: {', '.join(warning.ids)}")
             case WarningKind.UNCHECKED_FOR_COPIES:
                 print(
-                    f"Warning: could not check for other copies of Wwise sounds in: {', '.join(warning.ids)}"
+                    f"Warning: could not check for other copies of sounds in: {', '.join(warning.ids)}"
                 )
             case _:
                 assert_never(warning.kind)

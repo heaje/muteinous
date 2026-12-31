@@ -18,6 +18,8 @@ Standard compressed WAV routing and checks are unchanged except that the compres
 
 Compressed encodings, ambiguous multiple `fmt ` or `data` chunks, padded sample frames, incomplete declared PCM data, stale scan evidence, or sample bytes that do not match the reader's decoded PCM are refused. With multiple `data` chunks the reader decodes the last one, so a writer cannot establish which one should receive the edit and refuses the file. Reader failures propagate; failed staging is removed. Faded samples use the full container width even when a file declares fewer valid bits. `GameSession.prepare` also supports standalone MS/IMA ADPCM WAV silence edits through [`write_censored_adpcm_wav`](../src/muteinous/plugins/video_games/formats/audio/adpcm_wav_writer.py): only touched ADPCM blocks are re-encoded once, while other bytes are preserved. Other compressed WAV encodings, subsounds, and non-silence styles are refused. ADPCM is lossy, so re-encoding can reduce quality. Synthetic tests only; no real audio, listening test, or game acceptance has been verified. Installation remains the shared installer's responsibility.
 
+The same PCM and ADPCM writers are also used for eligible loose XACT wave-bank entries; see [XWB writing](xwb-reading.md#writing-censored-audio-back). This does not make bank-contained audio a WAV file or change the standalone WAV limits above.
+
 ## Historical evidence
 
 The 2026-11-30 installation census documented producer padding variants. The later #269 read-only local census found 5,912 of 21,175 archived sounds refused by the strict reader, with none missing audio. This evidence motivates the decoder change; it is not a broad game-compatibility claim.

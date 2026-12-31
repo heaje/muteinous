@@ -64,6 +64,18 @@ An install plan is produced by the workflow's prepare step (see
 game stamp taken when the scan ran, so Apply compares the game with that scan-time
 stamp rather than with a fresh one.
 
+Silence censorship can be prepared for loose PCM/ADPCM WAV, Ogg Opus and MP3,
+supported direct ZIP/VPK audio entries, eligible direct P3A Ogg Opus entries,
+already-uncompressed 16-bit PCM Wwise media, and loose XACT wave-bank entries
+stored as PCM 8/16-bit or Microsoft ADPCM. XWB writing changes selected wave
+bytes in place at the same bank size; other bank data is preserved and staged
+output is checked. XWB lines are blocked if identical stored-format copies in
+loose banks are not all selected, or if copy checking is incomplete due to an
+unreadable file, damaged or big-endian bank, or recognized archive/bundle.
+Partly overlapping entries are refused. See the [XWB writing guide](xwb-reading.md#writing-censored-audio-back)
+for its limits. The shared installer saves the original before replacement;
+these plans remain experimental because game acceptance is unverified.
+
 Apply also blocks when files changed since the scan. It asks for confirmation
 when it finds anti-cheat components or cannot prove that the game loads changed
 files. Verify and the restore preview warn when files changed since
