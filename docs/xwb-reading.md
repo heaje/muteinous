@@ -44,11 +44,14 @@ mod-file route, so this in-place replacement is experimental.
 Before writing, every entry with the same stored format and byte-identical data
 in any loose bank in the game folder, including the same bank, must be among
 the selected lines. Otherwise the line is blocked as `other-copy`. Partially
-overlapping entries are refused. Any unreadable file, damaged or big-endian
-bank, or recognized archive or bundle that could hide a bank blocks all XWB
-lines as unchecked. This does not find the same recording stored differently
-(including different encoding, padding or trimming), in loose audio files, or
-inside unrecognized file kinds.
+overlapping entries are refused. An unreadable file, a bank whose tables cannot
+be read, a truncated entry table, a big-endian bank, a PCM or ADPCM entry
+pointing outside the bank, or a recognized archive or bundle that could hide a
+bank blocks all XWB lines as unchecked. Every other nonempty entry is compared
+by its stored format, length, and bytes, whether or not that entry can be
+decoded. This does not find the same recording stored differently (including
+different encoding, padding or trimming), in loose audio files, or inside
+unrecognized file kinds.
 
 The reader revision advanced from 3 to 4 because MS ADPCM entries with more
 than 32 samples per block had been reported as damaged due to a fixed block

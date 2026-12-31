@@ -67,6 +67,7 @@ def xwb_checker(
     view: OriginalView | None = None
     indexed = False
     cached_index = None
+    digests: dict[tuple[str, int, int], bytes] = {}
     sizes: dict[str, int] = {}
 
     def check(targets: Mapping[str, XwbTarget]) -> XwbCheck:
@@ -83,6 +84,7 @@ def xwb_checker(
             targets,
             lambda relative: view.path(Path(relative)),
             cancelled=cancelled,
+            digests=digests,
         )
         return XwbCheck(
             plan.problems,

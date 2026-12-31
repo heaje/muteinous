@@ -70,9 +70,12 @@ already-uncompressed 16-bit PCM Wwise media, and loose XACT wave-bank entries
 stored as PCM 8/16-bit or Microsoft ADPCM. XWB writing changes selected wave
 bytes in place at the same bank size; other bank data is preserved and staged
 output is checked. XWB lines are blocked if identical stored-format copies in
-loose banks are not all selected, or if copy checking is incomplete due to an
-unreadable file, damaged or big-endian bank, or recognized archive/bundle.
-Partly overlapping entries are refused. See the [XWB writing guide](xwb-reading.md#writing-censored-audio-back)
+loose banks are not all selected. Copy checking is incomplete, blocking all
+XWB lines, for an unreadable file, a bank whose tables cannot be read, a
+truncated entry table, a big-endian bank, a PCM or ADPCM entry pointing outside
+the bank, or a recognized archive/bundle. Every other nonempty entry is compared
+by its stored format, length, and bytes whether or not it can be decoded. Partly
+overlapping entries are refused. See the [XWB writing guide](xwb-reading.md#writing-censored-audio-back)
 for its limits. The shared installer saves the original before replacement;
 these plans remain experimental because game acceptance is unverified.
 

@@ -115,6 +115,38 @@ def test_same_bytes_different_rate_are_not_copies(tmp_path: Path) -> None:
     assert set(plan.patches) == {"a.xwb"}
 
 
+def test_digest_cache_avoids_reopening_banks(tmp_path: Path) -> None:
+    bank = make_xwb(bytes(8))
+    (tmp_path / "voice.xwb").write_bytes(bank)
+    index = index_xwb((("voice.xwb", tmp_path / "voice.xwb"),))
+    cache: dict[tuple[str, int, int], bytes] = {}
+    calls = 0
+
+    def path(relative: str) -> Path:
+        nonlocal calls
+        calls += 1
+        return tmp_path / relative
+
+    targets = {"line": _target("voice.xwb")}
+    plan_xwb_copies(index, targets, path, digests=cache)
+    first_calls = calls
+    assert first_calls == 1
+    plan_xwb_copies(index, targets, path, digests=cache)
+    assert calls == first_calls
+
+
+def test_out_of_range_pcm_entry_marks_every_target_unchecked(tmp_path: Path) -> None:
+    raw = bytearray(make_xwb((bytes(8), bytes(8))))
+    meta_offset = struct.unpack_from("<I", raw, 20)[0]
+    struct.pack_into("<I", raw, meta_offset + 24 + 8, 0xFFFFFFFF)
+    plan = _plan(
+        tmp_path,
+        {"voice.xwb": bytes(raw)},
+        {"line": _target("voice.xwb")},
+    )
+    assert plan.problems == {"line": CopyProblem.UNCHECKED}
+
+
 @pytest.mark.parametrize(
     "files",
     [

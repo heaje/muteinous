@@ -145,6 +145,31 @@ def test_ms_adpcm_mono_cuts_decoded_frames_and_preserves_other_blocks(
     )
 
 
+def test_ms_adpcm_nonzero_duration_below_decodable_frames_writes(
+    tmp_path: Path,
+) -> None:
+    rng = np.random.default_rng(417)
+    blocks = []
+    for _ in range(3):
+        header = b"\x00" + struct.pack("<Hhh", 16, 1000, -500)
+        nibbles = rng.integers(0, 256, size=63, dtype=np.uint8).tobytes()
+        blocks.append(header + nibbles)
+    raw = make_xwb(
+        b"".join(blocks),
+        codec_tag=2,
+        bits=0,
+        align_field=48,
+        duration=380,
+        rate=8000,
+    )
+    patch = _patches(raw, PCMFormat(8000, 1, "s16", 380))
+
+    staged = _run(raw, patch, tmp_path)
+
+    decoded = _decode(staged, patch)
+    assert len(decoded) == 380 * 2
+
+
 def test_compact_bank_patch_preserves_other_entry(tmp_path: Path) -> None:
     raw = make_xwb(
         [

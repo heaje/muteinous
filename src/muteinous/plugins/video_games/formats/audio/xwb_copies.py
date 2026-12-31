@@ -164,6 +164,7 @@ def plan_xwb_copies(
     paths: Callable[[str], Path],
     *,
     cancelled: Callable[[], bool] | None = None,
+    digests: dict[tuple[str, int, int], bytes] | None = None,
 ) -> XwbPlan:
     if index.unchecked:
         return XwbPlan({}, {key: CopyProblem.UNCHECKED for key in targets}, {})
@@ -227,7 +228,7 @@ def plan_xwb_copies(
         if (entry.path, entry.key) in bad_locations:
             problems[target_id] = CopyProblem.LAYOUT
 
-    digest_cache: dict[tuple[str, int, int], bytes] = {}
+    digest_cache = digests if digests is not None else {}
 
     def identity(entry: XwbEntry) -> tuple[int, int, bytes]:
         location = (entry.path, entry.offset, entry.length)
