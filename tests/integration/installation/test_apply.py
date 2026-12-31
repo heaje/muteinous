@@ -81,6 +81,28 @@ def test_guard_mutation_is_detected_without_overwrite(tmp_path: Path) -> None:
     assert target.read_bytes() == b"changed while awaiting commit"
 
 
+def test_case_mismatch_after_validation_is_refused_before_replacement(
+    tmp_path: Path,
+) -> None:
+    game = tmp_path / "game"
+    game.mkdir()
+    plan = make_plan(game, tmp_path / "stage", add=False)
+    target = game / "audio" / "original.bin"
+    calls = 0
+
+    def rename_case_before_commit() -> None:
+        nonlocal calls
+        calls += 1
+        if calls == 3:
+            intermediate = target.with_name("case-change.tmp")
+            target.rename(intermediate)
+            intermediate.rename(target.with_name("Original.bin"))
+
+    with pytest.raises(InstallationError, match="Case-mismatched destination"):
+        Installer(tmp_path / "app").apply(game, plan, guard=rename_case_before_commit)
+    assert (target.parent / "Original.bin").read_bytes() == b"verified original bytes"
+
+
 def test_junction_swapped_after_validation_is_not_used_for_replace(
     tmp_path: Path,
 ) -> None:

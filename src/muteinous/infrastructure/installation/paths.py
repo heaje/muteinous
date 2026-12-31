@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from muteinous.infrastructure.installation.errors import InstallationError
+from muteinous.infrastructure.platform.directory_entry import matching_names
 from muteinous.infrastructure.platform.installation_volume import volume_problem
 from muteinous.infrastructure.storage._filesystem import (
     StorageError,
@@ -64,15 +65,11 @@ def validate_destination(destination: str) -> tuple[str, ...]:
 def validate_destinations(destinations: tuple[str, ...]) -> None:
     """Reject duplicate, case-ambiguous, or nested plan destinations."""
     parsed = [(value, validate_destination(value)) for value in destinations]
-    folded = [tuple(part.casefold() for part in parts) for _, parts in parsed]
-    if len(set(folded)) != len(folded):
+    folded = {tuple(part.casefold() for part in parts) for _, parts in parsed}
+    if len(folded) != len(parsed):
         raise InstallationError("Installation plan contains duplicate destinations.")
-    for index, current in enumerate(folded):
-        if any(
-            len(other) > len(current) and other[: len(current)] == current
-            for other_index, other in enumerate(folded)
-            if index != other_index
-        ):
+    for current in folded:
+        if any(current[:length] in folded for length in range(1, len(current))):
             raise InstallationError(
                 "One installation destination is a parent of another."
             )
@@ -87,11 +84,7 @@ def walk_destination(root: Path, destination: str) -> Destination:
     device = root_info.st_dev
     current = root
     for index, part in enumerate(parts):
-        matches = [
-            entry.name
-            for entry in current.iterdir()
-            if entry.name.casefold() == part.casefold()
-        ]
+        matches = matching_names(current, part)
         if matches and matches != [part]:
             raise InstallationError(f"Case-mismatched destination: {destination}")
         child = current / part

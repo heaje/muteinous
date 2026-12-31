@@ -259,22 +259,23 @@ class Installer:
         ]
         if not replaced:
             return
-        records: list[Manifest] = []
-        for manifest_path in installations.glob("*/manifest.json"):
-            records.append(self._read_other_manifest(manifest_path))
-        for history_path in installations.glob("*/history/*.json"):
-            records.append(self._read_other_manifest(history_path))
+        installed_files: set[tuple[str, SourceFingerprint]] = set()
+        for pattern in ("*/manifest.json", "*/history/*.json"):
+            for manifest_path in installations.glob(pattern):
+                manifest = self._read_other_manifest(manifest_path)
+                installed_files.update(
+                    (
+                        record.destination.rsplit("/", 1)[-1].casefold(),
+                        record.installed,
+                    )
+                    for record in manifest.files
+                )
         for operation in replaced:
-            name = Path(operation.destination).name.casefold()
-            for manifest in records:
-                for record in manifest.files:
-                    if (
-                        Path(record.destination).name.casefold() == name
-                        and record.installed == operation.original_fingerprint
-                    ):
-                        raise InstallationError(
-                            f"{operation.destination} contains previously installed Muteinous bytes."
-                        )
+            name = operation.destination.rsplit("/", 1)[-1].casefold()
+            if (name, operation.original_fingerprint) in installed_files:
+                raise InstallationError(
+                    f"{operation.destination} contains previously installed Muteinous bytes."
+                )
 
     @staticmethod
     def _read_other_manifest(path: Path) -> Manifest:
