@@ -216,3 +216,5 @@ has been verified. This also adds partial evidence for [D01](#d01),
 
 
 2026-12-31 (#469): Wwise writing covers only already-uncompressed 16-bit PCM and preserves file size, metadata, and all non-censored sample bytes. Staged output is checked against the original and installed by replacement with the original saved for Restore. Synthetic tests use a stand-in decoder; there is no real Wwise file, listening test, or confirmed game acceptance. Other codecs, archive copies, archive-stored Wwise media, and big-endian media remain refused. This adds partial evidence for [D01](#d01), [D02](#d02), [D05](#d05), and [D24](#d24).
+
+2026-12-31 (#504): loose XWB writing uses existing PCM WAV and Microsoft ADPCM WAV writers, preserving the stored codec; touched ADPCM blocks are lossy. The same-size staged bank is re-read and checked for listing and byte preservation outside patched entries. The shared installer replaces it with the original saved for Restore. Synthetic fixtures only; no real bank or game acceptance is verified. This adds partial evidence for [D01](#d01), [D02](#d02), [D05](#d05), and [D24](#d24).

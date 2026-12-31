@@ -108,18 +108,24 @@ def _setup(
     *,
     duplicate: bool = False,
     archive: bool = False,
+    complete_bank: bool = False,
 ) -> tuple[WorkflowService, GameSession, Review, Path]:
     folder = tmp_path / "synthetic-installation"
     folder.mkdir()
     (folder / "program.exe").write_bytes(b"program")
     samples = np.full(16_000, 1200, dtype=np.int16).tobytes()
     source = build_wem(samples, tag=0xFFFE)
-    (folder / "voice.wem").write_bytes(source)
+    if complete_bank:
+        (folder / "voice.bnk").write_bytes(build_bank([(17, source)]))
+        source_path = folder / "voice.bnk"
+    else:
+        (folder / "voice.wem").write_bytes(source)
+        source_path = folder / "voice.wem"
     if duplicate:
         (folder / "copy.wem").write_bytes(source)
     if archive:
         (folder / "unknown.zip").write_bytes(b"not parsed as a known Wwise container")
-    elif not duplicate:
+    elif not duplicate and not complete_bank:
         prefetched = source[:11_000]
         (folder / "voice.bnk").write_bytes(build_bank([(17, prefetched)]))
     pipe = speech_pipeline(
@@ -152,7 +158,34 @@ def _setup(
     service, session = service_helpers._open(tmp_path)
     review = session.scan()
     assert review.preview is not None and review.stamp is not None
-    return service, session, review, folder / "voice.wem"
+    return service, session, review, source_path
+
+
+def test_prepare_apply_restore_complete_pcm_inside_bank(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, review, bank = _setup(tmp_path, monkeypatch, complete_bank=True)
+    sid = "bnk:voice.bnk::17"
+    try:
+        scope = session.scope(review)
+        assert not isinstance(scope, PrepareRefusal)
+        assert sid in scope.changing
+        original = bank.read_bytes()
+        prepared = session.prepare(review)
+        assert isinstance(prepared, PreparedInstall)
+        try:
+            make_installer(service.app_root).apply(
+                session.folder,
+                prepared.plan,
+                confirmed=(ConfirmationKind.UNPROVEN_LOADING,),
+            )
+            assert bank.read_bytes() != original
+            assert make_installer(service.app_root).restore(session.folder).complete
+            assert bank.read_bytes() == original
+        finally:
+            prepared.close()
+    finally:
+        service.close()
 
 
 def _data_extent(raw: bytes) -> tuple[int, int]:

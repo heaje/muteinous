@@ -76,7 +76,7 @@ def _head(stream: BinaryIO, size: int, amount: int = 40) -> bytes:
     return stream.read(min(size, amount))
 
 
-def _archive_candidate(
+def archive_candidate(
     stream: BinaryIO,
     path: str,
     size: int,
@@ -190,7 +190,7 @@ def index_wwise(
                     continue
                 if suffix in {".wem", ".bnk", ".pck"}:
                     unchecked.add(path)
-                elif _archive_candidate(stream, path, size, head, formats):
+                elif archive_candidate(stream, path, size, head, formats):
                     unchecked.add(path)
         except OSError:
             unchecked.add(path)

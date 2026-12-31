@@ -39,6 +39,12 @@ remain refused, and `other-copy` or `unchecked-copies` can block lines. See the
 [Wwise writing section](../../../../docs/wwise-reading.md#writing-censored-audio-back).
 No app screen uses these readers yet.
 
+CLI preparation can also censor eligible loose XACT wave-bank entries stored
+as PCM 8/16-bit or Microsoft ADPCM. Loose-bank duplicate copies must all be
+selected; unreadable or recognized archive/bundle content blocks XWB lines.
+There is no mod route, and game acceptance is unverified. See the
+[XWB writing guide](../../../../docs/xwb-reading.md#writing-censored-audio-back).
+
 CRAF archives are searched in place for SEAD banks; see the
 [CRAF reading guide](../../../../docs/craf-reading.md). No app screen uses this
 reader yet.

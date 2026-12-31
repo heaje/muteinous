@@ -12,6 +12,7 @@ import av
 
 from muteinous.core.audio.limits import DEFAULT_LIMITS, AudioLimits, describe_limit
 from muteinous.core.audio.pcm import BLOCK_FRAMES, PCMFormat, checked_blocks
+from muteinous.core.filtering.audio_edits import AudioInstruction
 from muteinous.plugins.video_games.formats.audio.base import (
     AudioFormat,
     AudioReader,
@@ -69,6 +70,15 @@ class XWBSound(Sound):
     byte_rate: int = 0
     samples_per_block: int = 0
     expected_frames: int = 0
+
+
+@dataclass(frozen=True, slots=True)
+class EntryPatch:
+    offset: int
+    size: int
+    sound: XWBSound
+    pcm: PCMFormat
+    instruction: AudioInstruction
 
 
 def _parse_format(packed: int, tool: int) -> tuple[str, int, int, int, int, int]:
@@ -183,6 +193,61 @@ def _xwma_header(sound: XWBSound) -> bytes:
         0,
     )
     return _riff(fmt, sound.size, form=b"XWMA")
+
+
+def wave_header(sound: XWBSound) -> bytes:
+    """Return the RIFF/WAVE header used to decode an XWB entry."""
+    fact = None
+    if sound.codec == "pcm-u8":
+        wave_fmt = struct.pack(
+            "<HHIIHH",
+            1,
+            sound.channels,
+            sound.rate,
+            sound.byte_rate,
+            sound.block_align,
+            8,
+        )
+    elif sound.codec == "pcm-s16le":
+        wave_fmt = struct.pack(
+            "<HHIIHH",
+            1,
+            sound.channels,
+            sound.rate,
+            sound.byte_rate,
+            sound.block_align,
+            16,
+        )
+    elif sound.codec == "ms-adpcm":
+        ext = struct.pack("<HH", sound.samples_per_block, 7) + b"".join(
+            struct.pack("<hh", *pair) for pair in _COEFFICIENTS
+        )
+        wave_fmt = (
+            struct.pack(
+                "<HHIIHHH",
+                2,
+                sound.channels,
+                sound.rate,
+                sound.byte_rate,
+                sound.block_align,
+                4,
+                len(ext),
+            )
+            + ext
+        )
+        duration = sound.expected_frames
+        if duration:
+            full, remainder = divmod(sound.size, sound.block_align)
+            decodable = full * sound.samples_per_block
+            if remainder >= 7 * sound.channels:
+                decodable += 2 + (
+                    (remainder - 7 * sound.channels) * 2 // sound.channels
+                )
+            if duration <= decodable and decodable - duration < sound.samples_per_block:
+                fact = duration
+    else:
+        raise UnsupportedFormat(f"Unsupported XWB codec {sound.codec}")
+    return _riff(wave_fmt, sound.size, fact=fact)
 
 
 def _open_xwma(joined: _Joined, sound: XWBSound) -> tuple[Any, Any]:
@@ -393,61 +458,7 @@ def xwb_format(limits: AudioLimits = DEFAULT_LIMITS) -> AudioFormat:
         if sound.codec in ("wmav2", "wmapro"):
             reader: AudioReader = _XWMAReader(source, sound, cancelled=cancelled)
         else:
-            wave_fmt: bytes
-            fact = None
-            if sound.codec == "pcm-u8":
-                wave_fmt = struct.pack(
-                    "<HHIIHH",
-                    1,
-                    sound.channels,
-                    sound.rate,
-                    sound.byte_rate,
-                    sound.block_align,
-                    8,
-                )
-            elif sound.codec == "pcm-s16le":
-                wave_fmt = struct.pack(
-                    "<HHIIHH",
-                    1,
-                    sound.channels,
-                    sound.rate,
-                    sound.byte_rate,
-                    sound.block_align,
-                    16,
-                )
-            elif sound.codec == "ms-adpcm":
-                ext = struct.pack("<HH", 32, 7) + b"".join(
-                    struct.pack("<hh", *pair) for pair in _COEFFICIENTS
-                )
-                wave_fmt = (
-                    struct.pack(
-                        "<HHIIHHH",
-                        2,
-                        sound.channels,
-                        sound.rate,
-                        sound.byte_rate,
-                        sound.block_align,
-                        4,
-                        len(ext),
-                    )
-                    + ext
-                )
-                duration = sound.expected_frames
-                if duration:
-                    full, remainder = divmod(sound.size, sound.block_align)
-                    decodable = full * sound.samples_per_block
-                    if remainder >= 7 * sound.channels:
-                        decodable += 2 + (
-                            (remainder - 7 * sound.channels) * 2 // sound.channels
-                        )
-                    if (
-                        duration <= decodable
-                        and decodable - duration < sound.samples_per_block
-                    ):
-                        fact = duration
-            else:
-                raise UnsupportedFormat(f"Unsupported XWB codec {sound.codec}")
-            header = _riff(wave_fmt, sound.size, fact=fact)
+            header = wave_header(sound)
             joined = _Joined(source, header, sound.size)
             wav_reader = WAV_FORMAT.open(
                 cast(BinaryIO, joined),

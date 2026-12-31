@@ -53,6 +53,7 @@ from muteinous.plugins.video_games.formats.audio.wwise_copies import (
     CopyProblem,
     CopyTarget,
 )
+from muteinous.plugins.video_games.formats.audio.xwb_copies import XwbTarget
 from muteinous.plugins.video_games.formats.containers.p3a_rewriter import (
     rewrite_p3a,
 )
@@ -92,6 +93,13 @@ from muteinous.workflow.prepare_wwise import (
     wwise_parts,
 )
 from muteinous.workflow.prepare_wwise import target_map as wwise_target_map
+from muteinous.workflow.prepare_xwb import (
+    XwbCheck,
+    XwbWriteError,
+    write_xwb_files,
+    xwb_parts,
+)
+from muteinous.workflow.prepare_xwb import target_map as xwb_target_map
 from muteinous.workflow.prepare_zip import zip_parts
 
 _WRITER_ERRORS = (
@@ -285,6 +293,7 @@ def scope_of(
     vpk_check: Callable[[Mapping[str, tuple[str, str]]], Mapping[str, VPKRoute]]
     | None = None,
     wwise_check: Callable[[Mapping[str, CopyTarget]], WwiseCheck] | None = None,
+    xwb_check: Callable[[Mapping[str, XwbTarget]], XwbCheck] | None = None,
 ) -> PrepareScope | PrepareRefusal:
     """List changed, blocked, excluded, and language-limited scan lines."""
     scan = review.scan
@@ -311,6 +320,7 @@ def scope_of(
     zip_candidates: set[str] = set()
     vpk_candidates: dict[str, tuple[str, str]] = {}
     wwise_candidate_ids: set[str] = set()
+    xwb_candidate_ids: set[str] = set()
     for segment in scan.segments:
         sid = segment.id
         if sid in exclude or sid in incomplete:
@@ -331,12 +341,23 @@ def scope_of(
         line = review.preview.line(sid)
         if wwise is not None and metadata is not None and line.audio is not None:
             wwise_candidate_ids.add(sid)
+        if xwb_parts(sid, metadata.native_encoding if metadata else "") is not None:
+            xwb_candidate_ids.add(sid)
     wwise_candidates = wwise_target_map(review, wwise_candidate_ids)
     try:
         checked_wwise = (
             wwise_check(wwise_candidates)
             if wwise_candidates and wwise_check is not None
             else None
+        )
+    except OriginalUnavailable as error:
+        return PrepareRefusal(RefusalKind.RESTORE_FIRST, detail=str(error))
+    except (InstallationError, OSError) as error:
+        return PrepareRefusal(RefusalKind.STORAGE_UNAVAILABLE, detail=str(error))
+    xwb_candidates = xwb_target_map(review, xwb_candidate_ids)
+    try:
+        checked_xwb = (
+            xwb_check(xwb_candidates) if xwb_candidates and xwb_check else None
         )
     except OriginalUnavailable as error:
         return PrepareRefusal(RefusalKind.RESTORE_FIRST, detail=str(error))
@@ -393,6 +414,7 @@ def scope_of(
             zipped = sid in zip_candidates
             vpk_line = sid in vpk_candidates
             wwise_line = sid in wwise_candidates
+            xwb_line = sid in xwb_candidates
             stored = zipped or vpk_line
             is_wav = (sid.startswith("wav:") or stored) and (
                 encoding.startswith("wav-pcm-")
@@ -439,9 +461,29 @@ def scope_of(
                     )
                 )
                 continue
+            xwb_problem = (
+                checked_xwb.problems.get(sid)
+                if checked_xwb is not None
+                else CopyProblem.UNCHECKED
+                if xwb_line
+                else None
+            )
+            if xwb_line and xwb_problem is not None:
+                blocked.append(BlockedLine(sid, (_wwise_problem_block(xwb_problem),)))
+                continue
             if not (
-                is_wav or is_opus or is_adpcm or is_mp3 or p3a or vpk_line or wwise_line
-            ) or ("::" in sid and not (p3a or zipped or vpk_line or wwise_line)):
+                is_wav
+                or is_opus
+                or is_adpcm
+                or is_mp3
+                or p3a
+                or vpk_line
+                or wwise_line
+                or xwb_line
+            ) or (
+                "::" in sid
+                and not (p3a or zipped or vpk_line or wwise_line or xwb_line)
+            ):
                 blocked.append(BlockedLine(sid, (LineBlock.UNSUPPORTED_FORMAT,)))
                 continue
             changing.append(sid)
@@ -480,11 +522,15 @@ def scope_of(
     )
     if unreadable:
         warnings.append(PrepareWarning(WarningKind.UNREADABLE_FILES, unreadable))
-    if checked_wwise is not None and checked_wwise.unchecked:
+    unchecked = sorted(
+        set(
+            (checked_wwise.unchecked if checked_wwise is not None else ())
+            + (checked_xwb.unchecked if checked_xwb is not None else ())
+        )
+    )
+    if unchecked:
         warnings.append(
-            PrepareWarning(
-                WarningKind.UNCHECKED_FOR_COPIES, checked_wwise.unchecked[:10]
-            )
+            PrepareWarning(WarningKind.UNCHECKED_FOR_COPIES, tuple(unchecked[:10]))
         )
     return PrepareScope(tuple(changing), tuple(blocked), exclude, tuple(warnings))
 
@@ -562,6 +608,7 @@ def write_prepared(
     mod_check: Callable[[Mapping[str, tuple[str, str]]], ModCheck],
     vpk_check: Callable[[Mapping[str, tuple[str, str]]], Mapping[str, VPKRoute]],
     wwise_check: Callable[[Mapping[str, CopyTarget]], WwiseCheck] | None = None,
+    xwb_check: Callable[[Mapping[str, XwbTarget]], XwbCheck] | None = None,
 ) -> PreparedInstall | PrepareRefusal:
     """Write verified censored replacements into private staging, or refuse.
 
@@ -610,6 +657,12 @@ def write_prepared(
         if wwise_parts(sid, review.scan.audio[sid].native_encoding) is not None
     }
     wwise_targets = wwise_target_map(review, wwise_sids)
+    xwb_sids = {
+        sid
+        for sid in scope.changing
+        if xwb_parts(sid, review.scan.audio[sid].native_encoding) is not None
+    }
+    xwb_targets = xwb_target_map(review, xwb_sids)
     try:
         checked_wwise = (
             wwise_check(wwise_targets) if wwise_targets and wwise_check else None
@@ -641,17 +694,46 @@ def write_prepared(
         needed += sum(
             checked_wwise.sizes.get(path, 0) for path in checked_wwise.patches
         )
+    try:
+        checked_xwb = xwb_check(xwb_targets) if xwb_targets and xwb_check else None
+    except OriginalUnavailable as error:
+        return PrepareRefusal(RefusalKind.RESTORE_FIRST, detail=str(error))
+    except (InstallationError, OSError) as error:
+        return PrepareRefusal(RefusalKind.STORAGE_UNAVAILABLE, detail=str(error))
+    xwb_blocked = (
+        {sid: CopyProblem.UNCHECKED for sid in xwb_targets}
+        if checked_xwb is None and xwb_targets
+        else checked_xwb.problems
+        if checked_xwb is not None
+        else {}
+    )
+    if xwb_blocked:
+        return PrepareRefusal(
+            RefusalKind.LINES_BLOCKED,
+            lines=tuple(
+                BlockedLine(sid, (_wwise_problem_block(problem),))
+                for sid, problem in xwb_blocked.items()
+            ),
+            paths=checked_xwb.unchecked if checked_xwb is not None else (),
+        )
+    if checked_xwb is not None:
+        needed += sum(
+            checked_xwb.sizes.get(path, 0) + 2 * sum(patch.size for patch in patches)
+            for path, patches in checked_xwb.patches.items()
+        )
     vpk_archives: set[str] = set()
     vpk_chunks: dict[str, set[int]] = {}
     vpk_targets: dict[str, set[str]] = {}
     for sid in scope.changing:
-        if sid in wwise_sids:
+        if sid in wwise_sids or sid in xwb_sids:
             continue
         item = vpk_parts(sid, review.scan.audio[sid].native_encoding)
         if item is not None:
             archive, entry = item
             vpk_targets.setdefault(archive, set()).add(entry)
     for sid in scope.changing:
+        if sid in wwise_sids or sid in xwb_sids:
+            continue
         zip_entry = zip_parts(sid, review.scan.audio[sid].native_encoding)
         if zip_entry is not None:
             archive, _entry = zip_entry
@@ -778,7 +860,7 @@ def write_prepared(
             )
 
         for index, sid in enumerate(scope.changing):
-            if sid in wwise_sids:
+            if sid in wwise_sids or sid in xwb_sids:
                 continue
             if cancelled():
                 raise ReadCancelled("Preparation cancelled")
@@ -1194,13 +1276,52 @@ def write_prepared(
                             span_frames(pcm, instruction.cuts),
                         )
                     )
+        if checked_xwb is not None and checked_xwb.patches:
+            try:
+                written = write_xwb_files(review, checked_xwb, view, payload, cancelled)
+            except ReadCancelled:
+                raise
+            except XwbWriteError as failure:
+                failed_sid = next(
+                    sid
+                    for sid, target in xwb_targets.items()
+                    if target.path == failure.relative
+                )
+                if not isinstance(failure.error, _WRITER_ERRORS):
+                    raise failure.error
+                return _writer_refusal(failed_sid, failure.error)
+            for relative, staged_path, original_fp, staged_fp in written:
+                if original_fp == staged_fp:
+                    continue
+                operations.append(
+                    ReplaceFile(relative, staged_path, staged_fp, original_fp)
+                )
+                for sid, xwb_target in xwb_targets.items():
+                    if xwb_target.path != relative:
+                        continue
+                    pcm = review.scan.audio[sid].pcm
+                    instruction = checked_xwb.instructions[sid]
+                    lines.append(
+                        PreparedLine(
+                            sid,
+                            relative,
+                            review.scan.fingerprints[SourceAssetId(relative)],
+                            staged_fp,
+                            pcm,
+                            span_frames(pcm, instruction.cuts),
+                        )
+                    )
         if not operations:
             return PrepareRefusal(RefusalKind.NOTHING_TO_CHANGE)
         refusal = game_refusal()
         if refusal is not None:
             return refusal
         complete_scope = scope_of(
-            review, mod_check=mod_check, vpk_check=vpk_check, wwise_check=wwise_check
+            review,
+            mod_check=mod_check,
+            vpk_check=vpk_check,
+            wwise_check=wwise_check,
+            xwb_check=xwb_check,
         )
         assert not isinstance(complete_scope, PrepareRefusal)
         plan = InstallPlan(

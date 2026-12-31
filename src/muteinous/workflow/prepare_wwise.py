@@ -65,7 +65,7 @@ def wwise_parts(sid: str, native_encoding: str) -> tuple[str, str | None] | None
     return None
 
 
-def _installation_files(
+def installation_files(
     game: Path, view: OriginalView
 ) -> tuple[tuple[tuple[str, Path], ...], tuple[str, ...]]:
     files: list[tuple[str, Path]] = []
@@ -114,7 +114,7 @@ def wwise_checker(
         nonlocal view, indexed, indexed_files, unchecked, cached_index
         if not indexed:
             view = OriginalView(game, app_root)
-            indexed_files, unreadable = _installation_files(game, view)
+            indexed_files, unreadable = installation_files(game, view)
             index = index_wwise(
                 indexed_files, unreadable=unreadable, cancelled=cancelled
             )
