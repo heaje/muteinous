@@ -13,6 +13,7 @@ from muteinous.infrastructure.installation.plan import (
     ReplaceFile,
     validate_plan,
 )
+from muteinous.infrastructure.installation.survey import GameStamp
 from muteinous.models.source import SourceAssetId, SourceFingerprint
 
 pytestmark = pytest.mark.portable
@@ -47,6 +48,7 @@ def test_plan_accepts_valid_add_and_replace(tmp_path: Path) -> None:
             ),
         ),
         experimental=False,
+        scanned=GameStamp(()),
     )
 
     validate_plan(plan)
@@ -57,14 +59,16 @@ def test_plan_refuses_incomplete_basis_and_unapproved_experiment(
 ) -> None:
     staged = tmp_path / "staged"
     operation = AddFile("mods/new.bin", staged, FP)
-    incomplete = InstallPlan(basis(edits=None), AudioSettings(), (operation,), False)
+    incomplete = InstallPlan(
+        basis(edits=None), AudioSettings(), (operation,), False, GameStamp(())
+    )
     with pytest.raises(InstallationError):
         validate_plan(incomplete)
 
-    experimental = InstallPlan(basis(), AudioSettings(), (operation,), True)
-    with pytest.raises(InstallationError):
-        validate_plan(experimental)
-    validate_plan(experimental, experimental_approved=True)
+    experimental = InstallPlan(
+        basis(), AudioSettings(), (operation,), True, GameStamp(())
+    )
+    validate_plan(experimental)
 
 
 def test_plan_refuses_replacement_identical_to_original(tmp_path: Path) -> None:
@@ -74,6 +78,7 @@ def test_plan_refuses_replacement_identical_to_original(tmp_path: Path) -> None:
         AudioSettings(),
         (ReplaceFile("audio/file.bin", staged, FP, FP),),
         experimental=False,
+        scanned=GameStamp(()),
     )
     with pytest.raises(InstallationError):
         validate_plan(plan)

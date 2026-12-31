@@ -7,6 +7,7 @@ import os
 import secrets
 import shutil
 import stat
+from collections.abc import Collection
 from contextlib import contextmanager
 from dataclasses import dataclass
 from dataclasses import replace as dataclass_replace
@@ -16,11 +17,22 @@ from typing import Callable, Iterator
 
 from muteinous.core.filtering.settings import AudioSettings
 from muteinous.infrastructure.installation.errors import (
+    ConfirmationRequired,
     InstallationBusy,
     InstallationError,
+    InstallBlocked,
     RestoreBlocked,
 )
 from muteinous.infrastructure.installation.files import copy_verified
+from muteinous.infrastructure.installation.guards import (
+    GameSystem,
+    RunningGuard,
+    WindowsGameSystem,
+    access_blocks,
+    assess_apply,
+    assess_restore,
+    installation_warning,
+)
 from muteinous.infrastructure.installation.manifest import (
     Manifest,
     ManifestFile,
@@ -38,6 +50,12 @@ from muteinous.infrastructure.installation.plan import (
     ReplaceFile,
     validate_plan,
 )
+from muteinous.infrastructure.installation.results import (
+    ConfirmationKind,
+    GuardReport,
+    GuardWarning,
+)
+from muteinous.infrastructure.installation.survey import StampedFile
 from muteinous.infrastructure.platform import durable_files
 from muteinous.infrastructure.platform.file_lock import lock_exclusive
 from muteinous.infrastructure.sources.fingerprints import fingerprint_file
@@ -85,6 +103,7 @@ class InstallationStatus:
     content_id: str | None = None
     audio: AudioSettings | None = None
     manifest: Manifest | None = None
+    warnings: tuple[GuardWarning, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -101,8 +120,16 @@ class _FilesystemState:
 
 
 class Installer:
-    def __init__(self, app_root: Path) -> None:
+    def __init__(
+        self,
+        app_root: Path,
+        *,
+        system: GameSystem | None = None,
+        recheck_seconds: float = 1.0,
+    ) -> None:
         self.app_root = app_root
+        self.system = system or WindowsGameSystem()
+        self.recheck_seconds = recheck_seconds
 
     @contextmanager
     def _lock(self, app_root: Path) -> Iterator[Path]:
@@ -140,6 +167,8 @@ class Installer:
             OSError,
             StorageError,
         ) as exc:
+            if isinstance(exc, InstallBlocked) and state.game_changes_started:
+                exc.recovery_needed = True
             suffix = " Run Restore to recover." if state.game_changes_started else ""
             if isinstance(exc, (InstallationError, InsufficientSpace)):
                 if suffix and "Run Restore to recover." not in str(exc):
@@ -388,8 +417,12 @@ class Installer:
         staged_sizes: dict[str, int],
         token: str,
         created: tuple[str, ...],
+        programs: tuple[StampedFile, ...],
     ) -> Manifest:
         files = []
+        managed_destinations = {
+            operation.destination.casefold() for operation in plan.operations
+        }
         for operation in plan.operations:
             original = (
                 operation.original_fingerprint
@@ -426,6 +459,11 @@ class Installer:
             files=tuple(files),
             created_directories=created,
             left_unchanged=(),
+            program_files=tuple(
+                item
+                for item in programs
+                if item.path.casefold() not in managed_destinations
+            ),
         )
 
     @staticmethod
@@ -508,10 +546,9 @@ class Installer:
         game_root: Path,
         plan: InstallPlan,
         *,
-        guard: Callable[[], None],
-        experimental_approved: bool = False,
+        confirmed: Collection[ConfirmationKind] = (),
     ) -> InstallationStatus:
-        validate_plan(plan, experimental_approved=experimental_approved)
+        validate_plan(plan)
         root, app_root = validate_root(game_root, self.app_root)
         with self._filesystem() as filesystem:
             with self._lock(app_root) as installations:
@@ -520,6 +557,15 @@ class Installer:
                     raise InstallationError(
                         "An installation already exists; restore first."
                     )
+                assessment = assess_apply(root, self.system, plan, previous=existing)
+                report = assessment.report
+                if report.blocks:
+                    raise InstallBlocked(report)
+                if report.missing(confirmed):
+                    raise ConfirmationRequired(report)
+                guard = RunningGuard(
+                    root, self.system, assessment.programs, self.recheck_seconds
+                )
                 staged_sizes = {}
                 for operation in plan.operations:
                     filesystem.destination = operation.destination
@@ -532,28 +578,82 @@ class Installer:
                 self._refuse_copied_installed_file(installations, plan)
                 folder = self._prepare_folder(app_root, root)
                 self._preflight(root, folder, plan, staged_sizes)
-                guard()
+                guard.now()
                 self._save_originals(root, folder, plan)
                 self._sync_recovery_directories(root, app_root, installations, folder)
 
                 token = secrets.token_hex(8)
                 created = self._created_directories(root, plan)
                 manifest = self._manifest_for_plan(
-                    root, folder, plan, staged_sizes, token, created
+                    root,
+                    folder,
+                    plan,
+                    staged_sizes,
+                    token,
+                    created,
+                    assessment.programs,
                 )
                 manifest_path = self._manifest_path(app_root, root)
                 if existing is not None:
                     self._store_history(folder, existing)
+                guard.now()
                 write_manifest(manifest_path, manifest)
 
-                guard()
                 filesystem.game_changes_started = True
+                guard()
                 self._prepare_game_folder(root, manifest)
                 temporary_paths = self._stage_game_temporaries(root, plan, token)
                 self._commit(root, plan, temporary_paths, guard)
                 installed = self._finish_manifest(root, manifest)
                 write_manifest(manifest_path, installed)
                 return self._status(root, app_root, installed)
+
+    def check_apply(self, game_root: Path, plan: InstallPlan) -> GuardReport:
+        validate_plan(plan)
+        try:
+            root, app_root = validate_root(game_root, self.app_root)
+        except InstallBlocked as exc:
+            return exc.report
+        with self._filesystem():
+            with self._lock(app_root):
+                previous = self._load(app_root, root)
+                if previous is not None and previous.state != "restored":
+                    raise InstallationError(
+                        "An installation already exists; restore first."
+                    )
+                return assess_apply(root, self.system, plan, previous=previous).report
+
+    def check_restore(self, game_root: Path) -> GuardReport:
+        try:
+            root, app_root = validate_root(game_root, self.app_root)
+        except InstallBlocked as exc:
+            return exc.report
+        with self._filesystem():
+            with self._lock(app_root):
+                manifest = self._load(app_root, root)
+                if manifest is None:
+                    raise InstallationError("No installation manifest exists.")
+                assessment = assess_restore(root, self.system, manifest)
+                statuses = self._classify(root, app_root, manifest)
+                destinations = tuple(
+                    record.destination
+                    for record, status in zip(manifest.files, statuses, strict=True)
+                    if status.state is FileState.INSTALLED and status.original_available
+                )
+                blocks = access_blocks(root, self.system, destinations)
+                warning = installation_warning(
+                    root,
+                    manifest,
+                    tuple(
+                        item.destination
+                        for item in statuses
+                        if item.state in {FileState.CHANGED, FileState.MISSING}
+                    ),
+                )
+                return GuardReport(
+                    (*assessment.report.blocks, *blocks),
+                    warnings=(warning,) if warning else (),
+                )
 
     def _original_available(
         self, app_root: Path, root: Path, record: ManifestFile
@@ -733,7 +833,7 @@ class Installer:
         root: Path,
         app_root: Path,
         manifest: Manifest,
-        guard: Callable[[], None],
+        guard: RunningGuard,
         leave_changed_files: bool,
         filesystem: _FilesystemState,
     ) -> RestoreReport:
@@ -768,6 +868,11 @@ class Installer:
             if file_status.state is FileState.INSTALLED
             and file_status.original_available
         ]
+        access = access_blocks(
+            root, self.system, tuple(record.destination for _, record, _ in to_restore)
+        )
+        if access:
+            raise InstallBlocked(GuardReport(blocks=access))
         largest_original = 0
         for _, record, _ in to_restore:
             filesystem.destination = record.destination
@@ -781,6 +886,7 @@ class Installer:
             preflight((SpaceRequirement(root, largest_original),))
 
         restoring = dataclass_replace(manifest, state="restoring")
+        guard.now()
         write_manifest(self._manifest_path(app_root, root), restoring)
         filesystem.game_changes_started = True
         for index, record, _ in to_restore:
@@ -820,12 +926,15 @@ class Installer:
             state = InstallationState.INCOMPLETE
         else:
             state = InstallationState(manifest.state.upper())
+        classified = (
+            statuses
+            if statuses is not None
+            else self._classify(root, app_root, manifest)
+        )
         return InstallationStatus(
             state,
             manifest.experimental,
-            statuses
-            if statuses is not None
-            else self._classify(root, app_root, manifest),
+            classified,
             manifest.content_id,
             manifest.audio,
             manifest,
@@ -836,13 +945,21 @@ class Installer:
         with self._filesystem():
             with self._lock(app_root):
                 manifest = self._load(app_root, root)
-                return self._status(root, app_root, manifest)
+                status = self._status(root, app_root, manifest)
+                if manifest is None:
+                    return status
+                changed = tuple(
+                    item.destination
+                    for item in status.files
+                    if item.state in {FileState.CHANGED, FileState.MISSING}
+                )
+                warning = installation_warning(root, manifest, changed)
+                return dataclass_replace(status, warnings=(warning,) if warning else ())
 
     def restore(
         self,
         game_root: Path,
         *,
-        guard: Callable[[], None],
         leave_changed_files: bool = False,
     ) -> RestoreReport:
         root, app_root = validate_root(game_root, self.app_root)
@@ -851,6 +968,13 @@ class Installer:
                 manifest = self._load(app_root, root)
                 if manifest is None:
                     raise InstallationError("No installation manifest exists.")
+                assessment = assess_restore(root, self.system, manifest)
+                report = assessment.report
+                if report.blocks:
+                    raise InstallBlocked(report)
+                guard = RunningGuard(
+                    root, self.system, assessment.programs, self.recheck_seconds
+                )
                 return self._restore_locked(
                     root,
                     app_root,

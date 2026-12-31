@@ -1,8 +1,10 @@
 """Shared installation validation and persistence building blocks."""
 
 from muteinous.infrastructure.installation.errors import (
+    ConfirmationRequired,
     InstallationBusy,
     InstallationError,
+    InstallBlocked,
     RestoreBlocked,
 )
 from muteinous.infrastructure.installation.files import copy_verified
@@ -35,6 +37,21 @@ from muteinous.infrastructure.installation.plan import (
     ReplaceFile,
     validate_plan,
 )
+from muteinous.infrastructure.installation.results import (
+    Block,
+    BlockKind,
+    Confirmation,
+    ConfirmationKind,
+    GuardReport,
+    GuardWarning,
+    WarningKind,
+)
+from muteinous.infrastructure.installation.survey import (
+    GameStamp,
+    StampedFile,
+    stamp_game,
+    survey_game,
+)
 
 __all__ = [
     "AddFile",
@@ -47,6 +64,19 @@ __all__ = [
     "InstallPlan",
     "InstallationBusy",
     "InstallationError",
+    "InstallBlocked",
+    "ConfirmationRequired",
+    "Block",
+    "BlockKind",
+    "Confirmation",
+    "ConfirmationKind",
+    "GuardReport",
+    "GuardWarning",
+    "WarningKind",
+    "GameStamp",
+    "StampedFile",
+    "stamp_game",
+    "survey_game",
     "Manifest",
     "ManifestFile",
     "ReplaceFile",

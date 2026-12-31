@@ -30,6 +30,26 @@ the folder back before restoring.
 Restore preserves file contents, not timestamps, access-control lists, or
 other filesystem metadata.
 
-Running-game, game-update, and anti-cheat checks are not yet covered; they are
-tracked in #453. No user-facing command is available yet; that is tracked in
-#456.
+## Installation checks
+
+Apply and restore block when the game is running or its state is unknown.
+Both also block on an unsupported system or drive, an unreadable folder, or
+files that need administrator rights, are read-only, or are in use. A game
+folder that needs administrator rights stops with a message. Muteinous does not
+raise its own rights.
+
+Apply also blocks when files changed since the scan. It asks for confirmation
+when it finds anti-cheat components or cannot prove that the game loads changed
+files. Verify and the restore preview warn when files changed since
+installation. Restore only changes files that still contain Muteinous's
+installed content.
+
+Running detection uses the location of running programs, so a game run by a
+program outside its folder is not recognised. Anti-cheat installed only
+server-side or elsewhere is not recognised, so no warning is not proof that
+there is no anti-cheat. Update detection uses program files and scanned source
+file sizes and times, and content fingerprints for replaced files. The first
+version supports Windows games on local NTFS drives only; Linux and macOS
+running checks are a later issue.
+
+No user-facing command is available yet; tracked in #456.
