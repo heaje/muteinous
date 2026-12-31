@@ -32,8 +32,8 @@ from muteinous.infrastructure.inference.models import (
     SetupBlocker,
 )
 from muteinous.infrastructure.inference.pipeline import SpeechPlan
-from muteinous.infrastructure.installation.installer import Installer
 from muteinous.infrastructure.installation.plan import AddFile, InstallPlan, ReplaceFile
+from muteinous.infrastructure.installation.survey import stamp_game
 from muteinous.infrastructure.persistence.censorship_settings import (
     set_content_settings,
 )
@@ -56,6 +56,7 @@ from muteinous.workflow.service import (
 )
 from tests.integration.cli import test_diagnose as shared
 from tests.integration.cli import test_diagnose_saved as saved_shared
+from tests.integration.installation.helpers import make_installer
 from tests.support.context_judge import FakeJudge
 from tests.support.scanning import write_wav
 from tests.support.speech import FakeRecognizer, speech_pipeline
@@ -191,13 +192,14 @@ def test_apply_rescan_preserves_workflow_speech_edits_and_original_preview(
         )
 
         game = session.folder
+        (game / "game.exe").touch()
         staging = tmp_path / "staging"
         staging.mkdir()
         replacement = staging / "replacement.wav"
         write_wav(replacement, data=bytes([1]) * 32000)
         added = staging / "added.wav"
         write_wav(added, data=bytes([2]) * 32000)
-        Installer(service.app_root).apply(
+        make_installer(service.app_root).apply(
             game,
             InstallPlan(
                 EditBasis(
@@ -219,8 +221,8 @@ def test_apply_rescan_preserves_workflow_speech_edits_and_original_preview(
                     AddFile("mods/added.wav", added, fingerprint_file(added)),
                 ),
                 False,
+                stamp_game(game, ("synthetic.wav",)),
             ),
-            guard=lambda: None,
         )
 
         after = session.scan()

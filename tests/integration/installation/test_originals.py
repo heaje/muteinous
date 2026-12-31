@@ -18,12 +18,14 @@ from muteinous.infrastructure.installation.originals import (
     OriginalView,
 )
 from muteinous.infrastructure.installation.plan import AddFile, InstallPlan, ReplaceFile
+from muteinous.infrastructure.installation.survey import stamp_game
 from muteinous.infrastructure.sources.fingerprints import fingerprint_file
 from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespace
 from muteinous.models.segment import SegmentKey
 from muteinous.plugins.video_games.formats.audio.supported import audio_formats
 from muteinous.plugins.video_games.originals import SourceOriginals
 from muteinous.plugins.video_games.scanning.job import submit_scan
+from tests.integration.installation.helpers import make_installer
 from tests.support.scanning import make_queue, originals, write_wav
 from tests.support.vpk import build_vpk
 from tests.support.wwise import stand_in_provider
@@ -40,6 +42,7 @@ def _install(
     replace_audio: bool = True,
     add_audio: bool = True,
 ) -> None:
+    (game / "game.exe").touch(exist_ok=True)
     staging.mkdir(parents=True, exist_ok=True)
     operations: list[ReplaceFile | AddFile] = []
     if replace_audio:
@@ -59,10 +62,15 @@ def _install(
         write_wav(added, tag=1, data=b"\x01\x00" * 32)
         operations.append(AddFile("mods/added.wav", added, fingerprint_file(added)))
     basis = EditBasis("content", _SHA, _SHA, _SHA, _SHA, {})
-    Installer(app).apply(
+    make_installer(app).apply(
         game,
-        InstallPlan(basis, AudioSettings(), tuple(operations), False),
-        guard=lambda: None,
+        InstallPlan(
+            basis,
+            AudioSettings(),
+            tuple(operations),
+            False,
+            stamp_game(game, ("voice.wav",) if replace_audio else ()),
+        ),
     )
 
 
@@ -74,6 +82,7 @@ def test_original_view_passthrough_and_apply_restore_states(tmp_path: Path) -> N
     game = tmp_path / "game"
     app = tmp_path / "app"
     game.mkdir()
+    (game / "game.exe").touch()
     original = game / "voice.wav"
     original.write_bytes(b"original")
     assert OriginalView(game).path(Path("voice.wav")).read_bytes() == b"original"
@@ -98,16 +107,17 @@ def test_original_view_passthrough_and_apply_restore_states(tmp_path: Path) -> N
             AddFile("mods/added.wav", add, fingerprint_file(add)),
         ),
         False,
+        stamp_game(game, ("voice.wav",)),
     )
-    installer = Installer(app)
-    installer.apply(game, plan, guard=lambda: None)
+    installer = make_installer(app)
+    installer.apply(game, plan)
     view = OriginalView(game, app)
     assert view.path(Path("voice.wav")).read_bytes() == b"original"
     assert view.is_added(Path("mods/added.wav"))
     with pytest.raises(FileNotFoundError):
         view.path(Path("mods/added.wav"))
 
-    installer.restore(game, guard=lambda: None)
+    installer.restore(game)
     restored = OriginalView(game, app)
     assert restored.path(Path("voice.wav")).read_bytes() == b"original"
 
@@ -164,7 +174,7 @@ def test_changed_replaced_and_added_files_are_not_trusted(tmp_path: Path) -> Non
     with pytest.raises(OriginalUnavailable):
         OriginalView(game, app).path(Path("voice.wav"))
 
-    Installer(app).restore(game, guard=lambda: None, leave_changed_files=True)
+    make_installer(app).restore(game, leave_changed_files=True)
     (game / "voice.wav").write_bytes(b"original")
     _install(game, app, tmp_path / "stage2")
     (game / "mods" / "added.wav").write_bytes(b"modified")
@@ -205,6 +215,7 @@ def test_incomplete_overlap_and_manifest_change_are_refused(tmp_path: Path) -> N
 def test_apply_preserves_scan_and_preview_of_original_wav(tmp_path: Path) -> None:
     game = tmp_path / "game"
     game.mkdir()
+    (game / "game.exe").touch()
     write_wav(game / "voice.wav", tag=1, data=b"\x10\x00" * 64)
     app = tmp_path / "app"
     formats = audio_formats(stand_in_provider())
@@ -255,6 +266,7 @@ def test_apply_preserves_scan_and_preview_of_original_wav(tmp_path: Path) -> Non
 def test_apply_reads_saved_numbered_vpk_volume(tmp_path: Path) -> None:
     game = tmp_path / "game"
     game.mkdir()
+    (game / "game.exe").touch()
     source_audio = write_wav(tmp_path / "source.wav", data=b"\x10\x00" * 3000)
     directory, chunk = build_vpk(
         "voices/voice.wav", source_audio, version=2, preload_size=24, chunked=True
@@ -286,7 +298,7 @@ def test_apply_reads_saved_numbered_vpk_volume(tmp_path: Path) -> None:
     before = scan(None)
     replacement = tmp_path / "replacement-volume"
     replacement.write_bytes(bytes(len(chunk)))
-    installer = Installer(app)
+    installer = make_installer(app)
     installer.apply(
         game,
         InstallPlan(
@@ -301,8 +313,8 @@ def test_apply_reads_saved_numbered_vpk_volume(tmp_path: Path) -> None:
                 ),
             ),
             False,
+            stamp_game(game),
         ),
-        guard=lambda: None,
     )
     after = scan(app)
     assert after.segments == before.segments
