@@ -22,7 +22,7 @@ MOD_FILE = "muteinous.p3a"
 
 
 class ModProblem(StrEnum):
-    NO_ROUTE = "no-mod-route"
+    UNUSABLE = "unusable-archive"
     CONFLICT = "mod-conflict"
 
 
@@ -30,6 +30,65 @@ class ModProblem(StrEnum):
 class ModCheck:
     destination: str | None
     problems: Mapping[str, ModProblem]
+    rewrites: frozenset[str] = frozenset()
+
+
+def _read_archive(path: Path) -> P3ADirectory | None:
+    errors = (OSError, MalformedFormat, UnsupportedFormat)
+    try:
+        with path.open("rb") as stream:
+            return read_p3a(stream, os.fstat(stream.fileno()).st_size)
+    except errors:
+        return None
+
+
+def _entry_counts(directory: P3ADirectory) -> Counter[str]:
+    names = [entry.name for entry in directory.entries]
+    names.extend(name for name, _ in directory.problems)
+    return Counter(name.replace("\\", "/").casefold() for name in names)
+
+
+def _is_link_or_reparse(entry: os.DirEntry[str]) -> bool:
+    info = entry.stat(follow_symlinks=False)
+    return stat.S_ISLNK(info.st_mode) or bool(
+        getattr(info, "st_file_attributes", 0)
+        & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
+    )
+
+
+def _walk_files(game: Path) -> tuple[dict[str, Path], bool]:
+    files: dict[str, Path] = {}
+    complete = True
+
+    def visit(folder: Path, relative: str) -> None:
+        nonlocal complete
+        try:
+            with os.scandir(folder) as iterator:
+                entries = list(iterator)
+        except OSError:
+            complete = False
+            return
+        for entry in entries:
+            child_relative = f"{relative}/{entry.name}" if relative else entry.name
+            try:
+                item_stat = entry.stat(follow_symlinks=False)
+                linked = _is_link_or_reparse(entry)
+                if linked:
+                    target_stat = entry.stat(follow_symlinks=True)
+                    if stat.S_ISDIR(target_stat.st_mode):
+                        complete = False
+                    elif stat.S_ISREG(target_stat.st_mode):
+                        files[child_relative] = Path(entry.path)
+                    continue
+                if stat.S_ISDIR(item_stat.st_mode):
+                    visit(Path(entry.path), child_relative)
+                elif stat.S_ISREG(item_stat.st_mode):
+                    files[child_relative] = Path(entry.path)
+            except OSError:
+                complete = False
+
+    visit(game, "")
+    return files, complete
 
 
 def check_mod_route(
@@ -41,140 +100,167 @@ def check_mod_route(
     if not lines:
         return ModCheck(None, {})
 
-    def no_route() -> ModCheck:
-        return ModCheck(None, {line_id: ModProblem.NO_ROUTE for line_id in lines})
-
     try:
         game_items = list(game.iterdir())
     except OSError:
-        return no_route()
+        return ModCheck(None, {line_id: ModProblem.UNUSABLE for line_id in lines})
 
-    tool_found = False
-    for item in game_items:
-        if item.name.casefold() != ARCHIVE_TOOL.casefold():
-            continue
-        try:
-            item_stat = item.lstat()
-        except OSError:
-            continue
-        if stat.S_ISREG(item_stat.st_mode):
-            tool_found = True
-            break
-    if not tool_found:
-        return no_route()
-
+    tool_found = any(
+        item.name.casefold() == ARCHIVE_TOOL.casefold() and _is_regular_file(item)
+        for item in game_items
+    )
     folders = [
         item for item in game_items if item.name.casefold() == MOD_FOLDER.casefold()
     ]
+    folder_name: str | None = None
+    mod_items: list[Path] = []
+    folder_usable = False
     if not folders:
+        folder_usable = True
         folder_name = MOD_FOLDER
-        folder_path = game / folder_name
-        mod_items: list[Path] = []
     elif len(folders) == 1:
-        folder_path = folders[0]
+        folder = folders[0]
         try:
-            folder_stat = folder_path.lstat()
-            if not stat.S_ISDIR(folder_stat.st_mode) or getattr(
-                folder_stat, "st_file_attributes", 0
-            ) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400):
-                return no_route()
-            mod_items = list(folder_path.iterdir())
+            info = folder.lstat()
+            if stat.S_ISDIR(info.st_mode) and not (
+                getattr(info, "st_file_attributes", 0)
+                & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
+            ):
+                mod_items = list(folder.iterdir())
+                folder_usable = True
+                folder_name = folder.name
         except OSError:
-            return no_route()
-        folder_name = folder_path.name
-    else:
-        return no_route()
-
-    destination = f"{folder_name}/{MOD_FILE}"
+            pass
+    destination = f"{folder_name}/{MOD_FILE}" if tool_found and folder_usable else None
 
     def archive_files(items: list[Path]) -> list[tuple[str, Path]]:
-        found: list[tuple[str, Path]] = []
+        result = []
         for item in items:
             try:
                 if (
-                    not stat.S_ISREG(item.stat().st_mode)
-                    or item.suffix.casefold() != ".p3a"
+                    stat.S_ISREG(item.stat().st_mode)
+                    and item.suffix.casefold() == ".p3a"
                 ):
-                    continue
+                    relative = item.relative_to(game).as_posix()
+                    if not managed(relative):
+                        result.append((relative, item))
             except OSError:
                 continue
-            relative = item.relative_to(game).as_posix()
-            if not managed(relative):
-                found.append((relative, item))
-        return found
+        return result
 
     base_archives = archive_files(game_items)
     mod_archives = archive_files(mod_items)
-
-    if any(
-        Path(relative).name.casefold() == MOD_FILE.casefold()
-        for relative, _ in mod_archives
-    ):
-        return ModCheck(
-            destination, {line_id: ModProblem.CONFLICT for line_id in lines}
-        )
-
-    directories: dict[str, P3ADirectory] = {}
-    name_counts: dict[str, Counter[str]] = {}
-    unreadable: set[str] = set()
     all_archives = base_archives + mod_archives
-    for relative, path in all_archives:
-        try:
-            with path.open("rb") as stream:
-                directory = read_p3a(stream, os.fstat(stream.fileno()).st_size)
-        except OSError, MalformedFormat, UnsupportedFormat:
-            unreadable.add(relative.casefold())
-        else:
-            directories[relative.casefold()] = directory
-            name_counts[relative.casefold()] = Counter(
-                name.casefold()
-                for name in (
-                    [entry.name for entry in directory.entries]
-                    + [problem_name for problem_name, _ in directory.problems]
-                )
-            )
+    directories: dict[str, P3ADirectory | None] = {
+        relative.casefold(): _read_archive(path) for relative, path in all_archives
+    }
+    counts = {
+        key: _entry_counts(directory)
+        for key, directory in directories.items()
+        if directory is not None
+    }
+    mod_file_exists = any(
+        Path(relative).name.casefold() == MOD_FILE for relative, _ in mod_archives
+    )
 
     problems: dict[str, ModProblem] = {}
+    rewrites: set[str] = set()
+    candidates: list[tuple[str, str, str]] = []
     for line_id, (archive, entry_name) in lines.items():
-        if "/" in archive or "\\" in archive:
-            problems[line_id] = ModProblem.NO_ROUTE
+        matching = next(
+            (
+                relative
+                for relative, _ in base_archives
+                if Path(relative).name.casefold() == archive.casefold()
+            ),
+            None,
+        )
+        directory = (
+            directories.get(matching.casefold()) if matching is not None else None
+        )
+        usable = (
+            destination is not None
+            and "/" not in archive
+            and "\\" not in archive
+            and matching is not None
+            and directory is not None
+            and directory.version == 1200
+        )
+        if not usable:
+            candidates.append((line_id, archive, entry_name))
             continue
-        source_matches = [
-            relative
-            for relative, _ in base_archives
-            if Path(relative).name.casefold() == archive.casefold()
-        ]
-        if not source_matches:
-            problems[line_id] = ModProblem.NO_ROUTE
-            continue
-        source = source_matches[0].casefold()
-        if source in unreadable:
-            problems[line_id] = ModProblem.NO_ROUTE
-            continue
-        own_directory = directories.get(source)
-        if own_directory is None or own_directory.version != 1200:
-            problems[line_id] = ModProblem.NO_ROUTE
-            continue
-        name = entry_name.casefold()
-        if name_counts[source][name] > 1:
-            problems[line_id] = ModProblem.CONFLICT
-            continue
-        if any(
-            relative.casefold() in unreadable
-            for relative, _ in all_archives
-            if relative.casefold() != source
+        assert matching is not None
+        source = matching.casefold()
+        if (
+            mod_file_exists
+            or counts[source][entry_name.replace("\\", "/").casefold()] > 1
         ):
             problems[line_id] = ModProblem.CONFLICT
             continue
-        conflict = False
-        for relative, _ in all_archives:
-            key = relative.casefold()
-            if key == source or key in unreadable:
-                continue
-            if name_counts[key][name]:
-                conflict = True
-                break
-        if conflict:
+        name = entry_name.replace("\\", "/").casefold()
+        if any(
+            key != source
+            and (other_directory is None or name in counts.get(key, Counter()))
+            for key, other_directory in directories.items()
+        ):
             problems[line_id] = ModProblem.CONFLICT
 
-    return ModCheck(destination, problems)
+    if candidates:
+        files, complete = _walk_files(game)
+        folded_files = {relative.casefold() for relative in files}
+        archive_data: dict[str, P3ADirectory | None] = {}
+        for relative in files:
+            if managed(relative) or Path(relative).suffix.casefold() != ".p3a":
+                continue
+            archive_data[relative] = _read_archive(files[relative])
+        archive_counts = {
+            key: _entry_counts(value)
+            for key, value in archive_data.items()
+            if value is not None
+        }
+        for line_id, archive, entry_name in candidates:
+            source = archive
+            source_dir = archive_data.get(source)
+            if (
+                Path(source).suffix.casefold() != ".p3a"
+                or source not in files
+                or source_dir is None
+            ):
+                problems[line_id] = ModProblem.UNUSABLE
+                continue
+            name = entry_name.replace("\\", "/").casefold()
+            parent = str(Path(source).parent).replace("\\", "/").casefold()
+            if parent == ".":
+                parent = ""
+            loose = (
+                name in folded_files
+                or f"mods/{name}" in folded_files
+                or (f"{parent}/{name}" if parent else name) in folded_files
+            )
+            conflict = (
+                not complete
+                or any(
+                    value is None
+                    for key, value in archive_data.items()
+                    if key != source
+                )
+                or archive_counts[source][name] > 1
+                or any(
+                    key != source and archive_counts.get(key, Counter())[name]
+                    for key in archive_data
+                )
+                or loose
+            )
+            if conflict:
+                problems[line_id] = ModProblem.CONFLICT
+            else:
+                rewrites.add(line_id)
+
+    return ModCheck(destination, problems, frozenset(rewrites))
+
+
+def _is_regular_file(path: Path) -> bool:
+    try:
+        return stat.S_ISREG(path.lstat().st_mode)
+    except OSError:
+        return False

@@ -67,9 +67,12 @@ final freshness check.
   folder is reported as `FOLDER_UNREADABLE` with paths; scanning again cannot
   fix it. A line blocks when it has not been analyzed,
   is unaligned or undecided, or would change and is not a supported loose
-  encoding, supported direct ZIP/VPK audio entry, eligible direct P3A Ogg
-  Opus entry, or supported Wwise PCM. P3A bank sounds and other encodings are refused. P3A entries
-  without a recognized mod route block as `no-mod-route`; VPK entries use a
+  encoding, supported direct ZIP/VPK audio entry, eligible P3A Ogg Opus entry,
+  or supported Wwise PCM. P3A bank sounds and other encodings are refused. P3A
+  entries use the added mod archive when its recognized route is usable;
+  otherwise a safe archive rewrite is attempted. P3A route and conflict rules
+  are described in the [P3A writing guide](p3a-reading.md#writing-censored-sounds).
+  VPK entries use a
   shared `custom/*` route first, otherwise a clean earlier plain-folder route,
   and rewrite the VPK when neither loose-file route is available.
   Unclear VPK load order or a possible competing mod source blocks preparation.
@@ -94,11 +97,13 @@ final freshness check.
 - Staged files: a successful call returns a `PreparedInstall`. Its staged files
   live under the application data folder until it is closed (`close()` or a
   `with` block). Abandoned staging is removed by the next preparation.
-- Added files: censored P3A entries are packed into one staged
-  `mods/muteinous.p3a` archive, with changed entry names only, version 1200 and
-  stored entries. The shared installer installs it as an added file; restore
-  removes it and any `mods` folder created by Muteinous. Existing destination
-  files are never overwritten.
+- P3A changes: the recognized mod route remains first choice and packs changed
+  entries into a staged `mods/muteinous.p3a` (version 1200, stored entries).
+  When no usable route exists, a safe rewrite of the source archive is staged
+  instead. One plan may include both kinds of change. The shared installer
+  saves originals before replacing them; Restore returns rewritten archives and
+  removes added files and any `mods` folder created by Muteinous. See the
+  [P3A writing guide](p3a-reading.md#writing-censored-sounds).
 - VPK changes: a detected custom-file route adds censored files under
   `custom/muteinous/`; absent that route, a clean earlier plain-folder route
   adds files directly under that folder. Otherwise affected archives and
@@ -121,14 +126,15 @@ final freshness check.
   the content of every file the plan replaces.
 
 Limits: only loose PCM/ADPCM WAV, Ogg Opus, or MP3 files, supported direct audio
-entries in ZIP or VPK archives, direct P3A Ogg Opus entries on the recognized mod
-route, and already-uncompressed 16-bit PCM Wwise media are prepared, and only
+entries in ZIP or VPK archives, eligible P3A Ogg Opus entries using the mod
+route or safe rewrite fallback, and already-uncompressed 16-bit PCM Wwise media are prepared, and only
 for silence censorship. ZIP entries use the same
 writers and limits as loose files; ZIP banks, nested archives, and other
 encodings are refused. VPK routes are established from game configuration;
 unclear routing, conflicts, signed/unsupported archives and unreproducible
-checksums are refused. P3A routing is file-based: `p3a_tool.exe` and the version-1200
-source archive must be files directly in the game folder. Only censored parts
+checksums are refused. P3A routing is file-based: the mod route requires
+`p3a_tool.exe` and a version-1200 source archive directly in the game folder;
+without a usable route, a safe rewrite may be used instead. Only censored parts
 change; ADPCM blocks and MP3 frames around cuts are re-encoded once because both
 formats are lossy, and nearby Opus packets are re-encoded. MP3 headers/side
 information and reservoir bytes holding audio change only around cuts; frame

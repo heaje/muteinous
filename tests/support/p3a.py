@@ -66,6 +66,7 @@ def build_p3a(
     version: int = 1200,
     dictionary: bytes | None = None,
     empty_without_frame: bool = False,
+    alignment: int = 1,
 ) -> bytes:
     """Build records from (name, content, compression) tuples."""
     entry_size = 296 if version == 1100 else 304
@@ -80,6 +81,7 @@ def build_p3a(
     payloads: list[bytes] = []
     records = bytearray()
     for name, data, method in entries:
+        offset = (offset + alignment - 1) // alignment * alignment
         if empty_without_frame and not data:
             packed = b""
         elif method == 0:
@@ -106,6 +108,7 @@ def build_p3a(
             records += struct.pack("<Q", xxh64(data))
         payloads.append(packed)
         offset += len(packed)
+    end = (offset + alignment - 1) // alignment * alignment
     header24 = b"PH3ARCV\0" + struct.pack(
         "<IIQ", int(dictionary is not None), version, len(entries)
     )
@@ -114,4 +117,10 @@ def build_p3a(
     if version == 1200:
         tail = struct.pack("<II", 16, 304)
         extended = struct.pack("<Q", xxh64(tail)) + tail
-    return header + extended + records + dictionary_blob + b"".join(payloads)
+    prefix = header + extended + records + dictionary_blob
+    result = bytearray(prefix)
+    for payload in payloads:
+        result.extend(b"\0" * ((-len(result)) % alignment))
+        result.extend(payload)
+    result.extend(b"\0" * (end - len(result)))
+    return bytes(result)

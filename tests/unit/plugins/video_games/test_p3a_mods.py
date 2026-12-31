@@ -1,9 +1,11 @@
+import os
 import sys
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 
 import pytest
 
+import muteinous.plugins.video_games.p3a_mods as p3a_mods
 from muteinous.plugins.video_games.p3a_mods import (
     ModProblem,
     check_mod_route,
@@ -42,26 +44,29 @@ def test_existing_mod_folder_name_is_preserved(tmp_path: Path) -> None:
     assert result.problems == {}
 
 
-def test_no_tool_returns_no_route(tmp_path: Path) -> None:
+def test_no_tool_rewrites(tmp_path: Path) -> None:
     (tmp_path / "mods").mkdir()
     archive(tmp_path / "base.p3a", [("sound", b"x", 0)])
     result = check_mod_route(tmp_path, {"line": ("base.p3a", "sound")})
-    assert result.problems == {"line": ModProblem.NO_ROUTE}
+    assert result.problems == {}
+    assert result.rewrites == frozenset({"line"})
 
 
-def test_archive_in_subfolder_returns_no_route(tmp_path: Path) -> None:
+def test_archive_in_subfolder_rewrites(tmp_path: Path) -> None:
     setup_game(tmp_path)
     (tmp_path / "nested").mkdir()
     archive(tmp_path / "nested" / "base.p3a", [("sound", b"x", 0)])
     result = check_mod_route(tmp_path, {"line": ("nested/base.p3a", "sound")})
-    assert result.problems == {"line": ModProblem.NO_ROUTE}
+    assert result.problems == {}
+    assert result.rewrites == frozenset({"line"})
 
 
-def test_old_source_version_returns_no_route(tmp_path: Path) -> None:
+def test_old_source_version_rewrites(tmp_path: Path) -> None:
     setup_game(tmp_path)
     archive(tmp_path / "base.p3a", [("sound", b"x", 0)], version=1100)
     result = check_mod_route(tmp_path, {"line": ("base.p3a", "sound")})
-    assert result.problems == {"line": ModProblem.NO_ROUTE}
+    assert result.problems == {}
+    assert result.rewrites == frozenset({"line"})
 
 
 def test_entry_in_mod_conflicts_only_matching_line(tmp_path: Path) -> None:
@@ -85,8 +90,105 @@ def test_entry_in_second_base_conflicts(tmp_path: Path) -> None:
     assert result.problems == {"line": ModProblem.CONFLICT}
 
 
+def test_existing_mod_archive_conflicts_unless_managed(tmp_path: Path) -> None:
+    setup_game(tmp_path)
+    archive(tmp_path / "base.p3a", [("sound", b"x", 0)])
+    archive(tmp_path / "mods" / "muteinous.p3a", [("other", b"x", 0)])
+    lines = {"line": ("base.p3a", "sound")}
+    result = check_mod_route(tmp_path, lines)
+    assert result.problems == {"line": ModProblem.CONFLICT}
+    managed_result = check_mod_route(
+        tmp_path, lines, managed=lambda relative: relative == "mods/muteinous.p3a"
+    )
+    assert managed_result.problems == {}
+
+
+def test_rewrite_conflicts_with_duplicate_and_other_archive(tmp_path: Path) -> None:
+    (tmp_path / "nested").mkdir()
+    archive(tmp_path / "nested" / "base.p3a", [("sound", b"x", 0), ("SOUND", b"x", 0)])
+    archive(tmp_path / "other.p3a", [("sound", b"x", 0)])
+    result = check_mod_route(tmp_path, {"line": ("nested/base.p3a", "sound")})
+    assert result.problems == {"line": ModProblem.CONFLICT}
+
+
+@pytest.mark.parametrize("where", ["root", "mods", "source-parent"])
+def test_rewrite_conflicts_with_loose_file(tmp_path: Path, where: str) -> None:
+    (tmp_path / "nested").mkdir()
+    (tmp_path / "mods").mkdir()
+    archive(tmp_path / "nested" / "base.p3a", [("sound", b"x", 0)])
+    loose = {
+        "root": tmp_path / "sound",
+        "mods": tmp_path / "mods" / "sound",
+        "source-parent": tmp_path / "nested" / "sound",
+    }[where]
+    loose.write_bytes(b"x")
+    result = check_mod_route(tmp_path, {"line": ("nested/base.p3a", "sound")})
+    assert result.problems == {"line": ModProblem.CONFLICT}
+
+
+def test_rewrite_conflicts_with_mod_archive_and_unreadable_archive(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "nested").mkdir()
+    (tmp_path / "mods").mkdir()
+    archive(tmp_path / "nested" / "base.p3a", [("sound", b"x", 0)])
+    (tmp_path / "mods" / "broken.p3a").write_bytes(b"junk")
+    result = check_mod_route(tmp_path, {"line": ("nested/base.p3a", "sound")})
+    assert result.problems == {"line": ModProblem.CONFLICT}
+
+
+def test_rewrite_conflicts_with_readable_mod_archive(tmp_path: Path) -> None:
+    (tmp_path / "nested").mkdir()
+    (tmp_path / "mods").mkdir()
+    archive(tmp_path / "nested" / "base.p3a", [("sound", b"x", 0)])
+    archive(tmp_path / "mods" / "extra.p3a", [("sound", b"x", 0)])
+    result = check_mod_route(tmp_path, {"line": ("nested/base.p3a", "sound")})
+    assert result.problems == {"line": ModProblem.CONFLICT}
+
+
+def test_rewrite_conflicts_if_directory_is_unlistable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "nested").mkdir()
+    archive(tmp_path / "base.p3a", [("sound", b"x", 0)])
+    original = os.scandir
+
+    def scandir(path: str | os.PathLike[str]) -> Iterator[os.DirEntry[str]]:
+        if Path(path).name == "nested":
+            raise PermissionError
+        return original(path)
+
+    monkeypatch.setattr(os, "scandir", scandir)
+    result = check_mod_route(tmp_path, {"line": ("base.p3a", "sound")})
+    assert result.problems == {"line": ModProblem.CONFLICT}
+
+
+def test_rewrite_conflicts_if_directory_is_linked(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "nested").mkdir()
+    archive(tmp_path / "base.p3a", [("sound", b"x", 0)])
+    monkeypatch.setattr(
+        p3a_mods,
+        "_is_link_or_reparse",
+        lambda entry: Path(entry.path).name == "nested",
+    )
+    result = check_mod_route(tmp_path, {"line": ("base.p3a", "sound")})
+    assert result.problems == {"line": ModProblem.CONFLICT}
+
+
+if sys.platform == "linux":
+
+    def test_rewrite_conflicts_with_case_variant_archive(tmp_path: Path) -> None:
+        (tmp_path / "nested").mkdir()
+        archive(tmp_path / "nested" / "Voice.p3a", [("sound", b"x", 0)])
+        archive(tmp_path / "nested" / "voice.p3a", [("sound", b"x", 0)])
+        result = check_mod_route(tmp_path, {"line": ("nested/Voice.p3a", "sound")})
+        assert result.problems == {"line": ModProblem.CONFLICT}
+
+
 if sys.platform != "win32":
-    # Creating file symlinks needs extra rights on Windows.
+
     def test_symlinked_mod_archive_conflicts(tmp_path: Path) -> None:
         setup_game(tmp_path)
         archive(tmp_path / "base.p3a", [("sound", b"x", 0)])
@@ -101,17 +203,38 @@ if sys.platform != "win32":
         assert result.problems == {"line": ModProblem.CONFLICT}
 
 
-def test_existing_mod_archive_conflicts_unless_managed(tmp_path: Path) -> None:
-    setup_game(tmp_path)
-    archive(tmp_path / "base.p3a", [("sound", b"x", 0)])
-    archive(tmp_path / "mods" / "muteinous.p3a", [("other", b"x", 0)])
-    lines = {"line": ("base.p3a", "sound")}
-    result = check_mod_route(tmp_path, lines)
-    assert result.problems == {"line": ModProblem.CONFLICT}
-    managed_result = check_mod_route(
-        tmp_path, lines, managed=lambda relative: relative == "mods/muteinous.p3a"
+def test_rewrite_ignores_managed_added_file(tmp_path: Path) -> None:
+    (tmp_path / "nested").mkdir()
+    archive(tmp_path / "nested" / "base.p3a", [("sound", b"x", 0)])
+    archive(tmp_path / "added.p3a", [("sound", b"x", 0)])
+    result = check_mod_route(
+        tmp_path,
+        {"line": ("nested/base.p3a", "sound")},
+        managed=lambda relative: relative == "added.p3a",
     )
-    assert managed_result.problems == {}
+    assert result.rewrites == frozenset({"line"})
+
+
+def test_mixed_mod_route_and_rewrite(tmp_path: Path) -> None:
+    setup_game(tmp_path)
+    (tmp_path / "nested").mkdir()
+    archive(tmp_path / "base.p3a", [("root sound", b"x", 0)])
+    archive(tmp_path / "nested" / "other.p3a", [("nested sound", b"x", 0)])
+    result = check_mod_route(
+        tmp_path,
+        {
+            "root": ("base.p3a", "root sound"),
+            "nested": ("nested/other.p3a", "nested sound"),
+        },
+    )
+    assert result.destination == "mods/muteinous.p3a"
+    assert result.problems == {}
+    assert result.rewrites == frozenset({"nested"})
+
+
+def test_missing_rewrite_source_is_unusable(tmp_path: Path) -> None:
+    result = check_mod_route(tmp_path, {"line": ("missing.p3a", "sound")})
+    assert result.problems == {"line": ModProblem.UNUSABLE}
 
 
 def test_unreadable_mod_archive_conflicts(tmp_path: Path) -> None:

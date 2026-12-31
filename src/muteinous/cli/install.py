@@ -62,10 +62,10 @@ def _line_reason(reason: LineBlock) -> str:
             return "another copy of this sound in the game folder would keep the old words, or a short copy of it in a sound bank cannot be matched to one sound"
         case LineBlock.UNCHECKED_COPIES:
             return "some files in the game folder could not be checked for other copies of this sound"
-        case LineBlock.NO_MOD_ROUTE:
-            return "the audio is inside a P3A archive and the game folder does not show a usable mod route for it"
+        case LineBlock.ARCHIVE_UNUSABLE:
+            return "the P3A archive holding the audio cannot be read, or is not a .p3a file the game would load"
         case LineBlock.MOD_CONFLICT:
-            return "another archive or mod file also holds this sound, or an existing file is in the way or cannot be checked"
+            return "another archive, mod file or loose file also holds this sound, or an existing file or folder is in the way or cannot be checked"
         case LineBlock.LOAD_ORDER_UNCLEAR:
             return "the audio is inside a VPK archive and the game's own search-path files do not show clearly which files it loads first"
         case LineBlock.SIGNED:
@@ -164,7 +164,7 @@ def _scope(review: Review, scope: PrepareScope, complete: PrepareScope) -> None:
     print("Lines that will change:")
     if any(sid.startswith("p3a:") for sid in scope.changing):
         print(
-            "Censored P3A sounds go into an added mod file in the game's mods folder; the game's own archives are not changed. No mod file written by Muteinous has been confirmed to work in any game."
+            "Censored P3A sounds go into an added mod file when the game folder shows a usable mod route; otherwise the P3A archive is rewritten with only those sounds changed and its original is saved. No game has been confirmed to accept a rewritten archive or a mod file written by Muteinous."
         )
     if any(sid.startswith("zip:") for sid in scope.changing):
         print(
