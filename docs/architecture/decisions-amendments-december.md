@@ -847,3 +847,9 @@ The maintainer's decision, relayed by the supervising agent session and also rec
 - A UE3 sound in a compressed package is refused because recompressing could move contents. An identical sound copy elsewhere that cannot be changed with it is refused. If any Unreal package in the folder cannot be read or may hold audio the app cannot read, every UE3 line is refused; this can make a whole game's UE3 lines unwritable. The refusal reason is shown.
 
 **Not verified:** game acceptance; a game that checks package content hashes may reject or ignore a changed package, and the app cannot know whether it does; files produced by libvorbis; or silence behavior with a decoder other than FFmpeg's. Tests use synthetic streams and FFmpeg's decoder only; UE3 package tests are synthetic.
+
+## Amendment 2026-12-31: read raw ACM sounds that end early as far as they go (#446)
+
+**Status: Decided by the maintainer on 2026-12-31 ([#446](https://github.com/heaje/muteinous/issues/446)).** A raw ACM sound that ends slightly early is read as far as it goes, as decided for short xWMA sounds (#400), instead of being refused. This changes no D-number.
+
+**Implementation choices, not decided by the maintainer:** only whole blocks are kept (the incomplete last block is dropped, up to 65,536 sample values); no minimum share of the declared length is required beyond one whole block, so “slightly” is not enforced by a threshold; invalid codes fully inside the file remain damage, while invalid codes requiring bits past the file mark short data; this applies to raw ACM only (WAVC is unchanged); reader revision 4 to 5 so saved scans and speech from revision 4 are not reused.

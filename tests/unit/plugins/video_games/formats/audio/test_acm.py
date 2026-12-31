@@ -6,7 +6,7 @@ import pytest
 
 from muteinous.plugins.video_games.formats.audio.acm import (
     ACMReader,
-    check_acm_complete,
+    acm_held_samples,
     parse_acm_header,
 )
 from muteinous.plugins.video_games.formats.audio.wavc import WAVCReader
@@ -50,10 +50,47 @@ def test_mono_header_controls_fallback_channel_framing() -> None:
     assert reader.info.frames == 8
 
 
-def test_truncated_stream_is_rejected_before_decoder() -> None:
+def test_stream_without_complete_block_is_rejected() -> None:
     raw = build_oversized_raw_acm()[:-2]
     with pytest.raises(MalformedFormat, match="sample count"):
         ACMReader(io.BytesIO(raw), len(raw), decoder=stand_in_provider())
+
+
+def test_short_oversized_stream_fallback_is_truncated_to_complete_block() -> None:
+    raw = build_oversized_raw_acm(blocks=2)[:-2]
+    reader = ACMReader(io.BytesIO(raw), len(raw), decoder=stand_in_provider())
+    assert reader.info.rate == 8000
+    assert reader.info.channels == 2
+    assert reader.info.frames == 4
+    assert len(b"".join(reader.blocks())) == 16
+
+
+def test_invalid_filler_in_later_complete_block_is_damage() -> None:
+    raw = build_oversized_raw_acm(blocks=2, filler=(16, 1))
+    with pytest.raises(MalformedFormat, match="Invalid ACM block"):
+        ACMReader(io.BytesIO(raw), len(raw), decoder=stand_in_provider())
+
+
+def test_invalid_looking_filler_beyond_cut_is_short_data() -> None:
+    full = build_oversized_raw_acm(blocks=4, filler=(16, 16, 16, 1))
+    raw = full[: 14 + 62]
+    reader = ACMReader(io.BytesIO(raw), len(raw), decoder=stand_in_provider())
+    assert reader.info.frames == 12
+
+
+def test_short_pyav_stream_keeps_complete_block_prefix() -> None:
+    full = build_wavc(level=0, rows=16, channels=2, blocks=2, varying=True)[28:]
+    complete = ACMReader(io.BytesIO(full), len(full))
+    complete_pcm = b"".join(complete.blocks())
+    short = full[:24]
+    reader = ACMReader(io.BytesIO(short), len(short))
+    short_pcm = b"".join(reader.blocks())
+    assert reader.info.rate == 8000
+    assert reader.info.channels == 2
+    assert reader.info.frames == 8
+    assert len(short_pcm) == 32
+    assert any(short_pcm)
+    assert short_pcm == complete_pcm[: len(short_pcm)]
 
 
 def test_invalid_oversized_block_is_rejected_before_decoder() -> None:
@@ -70,12 +107,12 @@ def test_variable_filler_shapes_are_checked_through_the_last_payload_bits(
     assert reader.info.frames == 80
     complete = tmp_path / "complete.acm"
     complete.write_bytes(raw)
-    check_acm_complete(complete, parse_acm_header(raw[:14]), None)
+    acm_held_samples(complete, parse_acm_header(raw[:14]), None)
+    truncated = raw[:-2]
+    path = tmp_path / "truncated.acm"
+    path.write_bytes(truncated)
     with pytest.raises(MalformedFormat, match="sample count"):
-        truncated = raw[:-2]
-        path = tmp_path / "truncated.acm"
-        path.write_bytes(truncated)
-        check_acm_complete(path, parse_acm_header(truncated[:14]), None)
+        acm_held_samples(path, parse_acm_header(truncated[:14]), None)
 
 
 def test_large_fallback_stream_is_checked_across_read_chunks(tmp_path: Path) -> None:
@@ -83,18 +120,17 @@ def test_large_fallback_stream_is_checked_across_read_chunks(tmp_path: Path) -> 
     complete = tmp_path / "large.acm"
     complete.write_bytes(raw)
     header = parse_acm_header(raw[:14])
-    check_acm_complete(complete, header, None)
+    acm_held_samples(complete, header, None)
     reader = ACMReader(io.BytesIO(raw), len(raw), decoder=stand_in_provider())
     assert reader.info.frames == 20_000
 
     truncated = raw[:-2]
     incomplete = tmp_path / "large-truncated.acm"
     incomplete.write_bytes(truncated)
-    with pytest.raises(MalformedFormat, match="sample count"):
-        check_acm_complete(incomplete, header, None)
+    assert acm_held_samples(incomplete, header, None) // header.channels == 19_996
 
 
-def test_truncated_regular_acm_is_refused() -> None:
+def test_truncated_regular_acm_without_complete_block_is_refused() -> None:
     raw = build_wavc()[28:-10]
     with pytest.raises(MalformedFormat, match="sample count"):
         ACMReader(io.BytesIO(raw), len(raw), decoder=stand_in_provider())

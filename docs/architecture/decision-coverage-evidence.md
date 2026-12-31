@@ -401,9 +401,8 @@ KEY V1 display-name behavior is tracked separately in
 [#387](#infinity-engine-key-resource-names-387).
 
 Implementation choices in this change, not decided by the maintainer: raw ACM
-output follows the header channel count, and streams that end before their
-declared sample count are refused, although some shipped files do. Following
-the header count can halve the decoded length of mono tagged stereo or double
+output follows the header channel count. Following the header count can halve
+the decoded length of mono tagged stereo or double
 the length of stereo tagged mono. The header's channel field is unreliable in
 both directions in format references, and no other header field identifies
 mono; the [reading guide](../infinity-engine-reading.md) links the references.
@@ -416,7 +415,10 @@ archives its KEY lists, the same number as the KEY's audio resources, and
 15,671 are in 24 archives the KEY does not list. Of 546 loose `.acm` files, 79
 were Ogg and decoded, 376 were raw ACM decoded by PyAV, 58 were raw ACM decoded
 by vgmstream (level 7, 22050 Hz), and 33 were refused because they end before
-their declared sample count. All 467 raw ACM files declare two channels.
+their declared sample count. All 467 raw ACM files declare two channels. The
+[2026-12-31 #446 amendment](decisions-amendments-december.md#amendment-2026-12-31-read-raw-acm-sounds-that-end-early-as-far-as-they-go-446)
+changed short raw ACM to be read through its complete blocks; this was verified
+with synthetic fixtures only. The 33 refused files were not re-run.
 
 Not verified: compressed BIF variants (superseded by
 the [compressed BIF evidence](#infinity-engine-compressed-bif-reading-387)),
