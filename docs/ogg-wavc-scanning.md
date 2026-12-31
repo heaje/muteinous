@@ -56,10 +56,11 @@ the requested span by less than half a long block on either side; decoded
 samples farther than one long block from every span are unchanged. The staged
 copy is reread and decoded and refused unless its format, length, headers,
 layout, silence, and outside-margin audio pass validation. Chained,
-multiplexed, and unusual streams are refused. Vorbis inside ZIP, VPK, or P3A,
-inside UE4 `.pak` files, and in IoStore is not writable. Inline sounds in
-uncompressed UE3 packages are also writable; see the
-[UE3 writing guide](unreal-package-reading.md#writing-censored-audio-back).
+multiplexed, and unusual streams are refused. Vorbis inside ZIP, VPK, or P3A
+is not writable. Inline sounds in uncompressed UE3 packages and loose `.ogg`
+entries or cooked inline-Ogg `SoundWave` files in UE4 `.pak` are also writable;
+see the [UE3 writing guide](unreal-package-reading.md#writing-censored-audio-back)
+and [UE4 pak writing guide](unreal-pak-reading.md#writing-censored-audio-back).
 Tests use synthetic streams and FFmpeg's decoder only; libvorbis-produced files,
 other decoders, and game acceptance are unverified.
 
