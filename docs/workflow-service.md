@@ -5,6 +5,10 @@ composition used by the diagnostic CLI and intended for the desktop application
 later. It owns session settings, saved-result access and queued work. Pure policy
 and evaluation remain in `core`.
 
+Scanning, speech analysis, archive-key checks, and previews use the shared
+read-only verified-original view after Apply; see
+[installation and restore](installation.md#scanning-and-preview-after-apply).
+
 `WorkflowService.open(folder)` creates a `GameSession` for a selected
 installation. `scan`, `review`, `judge` and `set_choices` are serialized per
 service. Settings are re-read by `scan`, `review` and `judge`; the effective

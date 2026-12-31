@@ -41,6 +41,7 @@ from muteinous.core.temporary_space import (
     temporary_space_shortfall,
 )
 from muteinous.infrastructure.inference.pipeline import SpeechPlan
+from muteinous.infrastructure.installation.originals import OriginalView
 from muteinous.infrastructure.jobs.queue import (
     JobContext,
     JobPlan,
@@ -59,7 +60,7 @@ from muteinous.infrastructure.sources.fingerprints import (
     UnstableSourceError,
     open_stable_source,
 )
-from muteinous.infrastructure.sources.paths import ScanCancelled, source_path
+from muteinous.infrastructure.sources.paths import ScanCancelled
 from muteinous.infrastructure.sources.scheduled import OriginalCheck
 from muteinous.infrastructure.sources.validity import compare_source_evidence
 from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespace
@@ -184,8 +185,9 @@ def _prove_volume(
     relative: Path,
     expected: SourceFingerprint,
     cancelled: Callable[[], bool],
+    view: OriginalView | None = None,
 ) -> _VolumeProof:
-    with open_volume_asset(root, relative) as (stream, size):
+    with open_volume_asset(root, relative, view) as (stream, size):
         evidence = fingerprint_container(stream, size, cancelled=cancelled)
         info = os.fstat(stream.fileno())
     return _VolumeProof(
@@ -323,6 +325,7 @@ def submit_speech_analysis(
     namespace: ProvisionalNamespace,
     scan: ScanResult,
     root: Path,
+    app_root: Path | None = None,
     check_original: OriginalCheck,
     plan: SpeechPlan,
     performance: PerformanceSettings,
@@ -408,6 +411,8 @@ def submit_speech_analysis(
     )
 
     def run(submitted: JobPlan, context: JobContext) -> SpeechScanResult:
+        view = OriginalView(root, app_root)
+        view.verify(lambda: context.cancelled)
         reason = validate_speech_plan(submitted, check_original, models_available)
         if reason is not None:
             raise ValueError(reason)
@@ -544,7 +549,7 @@ def submit_speech_analysis(
                 raise ScanCancelled("Speech analysis cancelled")
             try:
                 relative = Path(str(asset))
-                with open_stable_source(source_path(root, relative)) as (
+                with open_stable_source(view.path(relative)) as (
                     minimum_stream,
                     minimum_size,
                 ):
@@ -614,7 +619,7 @@ def submit_speech_analysis(
                 None
             )
             try:
-                path = source_path(root, Path(str(asset)))
+                path = view.path(Path(str(asset)))
                 media_expected = expected
                 media_size: int | None = None
                 sound = None
@@ -644,6 +649,7 @@ def submit_speech_analysis(
                                         Path(str(chunk_asset)),
                                         chunk_expected,
                                         cancelled,
+                                        view,
                                     )
                                 except BaseException as error:
                                     volume_proofs[chunk_asset] = error
@@ -677,7 +683,7 @@ def submit_speech_analysis(
                                     fmt,
                                     expected,
                                     cancelled,
-                                    volume_provider(root, Path(str(asset)), fmt)
+                                    volume_provider(root, Path(str(asset)), fmt, view)
                                     if fmt.volume_name is not None
                                     else None,
                                 )
@@ -760,7 +766,7 @@ def submit_speech_analysis(
                             raise MalformedFormat("Container chunk evidence is missing")
                         chunk_proof = chunk_record[1]
                         chunk_context = open_volume_asset(
-                            root, Path(str(selected_chunk_asset))
+                            root, Path(str(selected_chunk_asset)), view
                         )
                 with (
                     chunk_context as chunk_opened,
@@ -974,7 +980,7 @@ def submit_speech_analysis(
                 if sound is None and hasher.bytes_read != media_size:
                     raise UnstableSourceError("Incomplete source fingerprint")
                 try:
-                    source_path(root, Path(str(asset)))
+                    view.path(Path(str(asset)))
                 except OSError:
                     return (
                         segment_id,

@@ -16,6 +16,7 @@ import pytest
 
 from muteinous.core.audio.pcm import PCMFormat
 from muteinous.core.scan import ScanFailureKind
+from muteinous.infrastructure.installation.originals import OriginalView
 from muteinous.infrastructure.jobs.queue import (
     JobPlan,
     JobQueue,
@@ -35,7 +36,6 @@ from muteinous.plugins.video_games.formats.audio.ast import AST_FORMAT, ASTReade
 from muteinous.plugins.video_games.formats.audio.base import AudioFormat, SoundListing
 from muteinous.plugins.video_games.formats.audio.containers import ContainerEvidence
 from muteinous.plugins.video_games.formats.audio.supported import audio_formats
-from muteinous.plugins.video_games.scanning import inventory
 from muteinous.plugins.video_games.scanning import job as scan_job_module
 from muteinous.plugins.video_games.scanning.job import (
     SCAN_BACKEND,
@@ -578,13 +578,13 @@ def test_cancellation_during_enumeration(
     source_path = shared_source_path
     inspected: set[Path] = set()
 
-    def blocked(root: Path, relative: Path, *, directory: bool = False) -> Path:
+    def blocked(view: OriginalView, relative: Path, *, directory: bool = False) -> Path:
         inspected.add(relative)
         entered.set()
         assert release.wait(5)
-        return source_path(root, relative, directory=directory)
+        return source_path(view.root, relative, directory=directory)
 
-    monkeypatch.setattr(inventory, "source_path", blocked)
+    monkeypatch.setattr(OriginalView, "path", blocked)
     with make_queue() as queue:
         job = submit(queue, tmp_path)
         try:

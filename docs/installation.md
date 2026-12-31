@@ -23,6 +23,15 @@ again; the manifest keeps enough state for recovery. If Restore reports changed
 files, inspect and resolve those files before trying again. Keep the saved
 originals until restore is complete.
 
+## Scanning and preview after Apply
+
+Scans and previews read verified saved originals for replaced files, so their
+results remain based on pre-Apply content. Files added by Muteinous are ignored
+as game content. Changed, missing or unverifiable files block reading; Restore
+may leave changed files in place if that is intentional. An incomplete
+installation must be restored before retrying. For an overlapping folder, open
+the folder that was installed rather than restoring the other installation.
+
 While an installation is active, do not move or copy the game folder to manage
 it from a new location. The installation is tracked by its folder path; move
 the folder back before restoring.

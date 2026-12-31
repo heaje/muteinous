@@ -16,7 +16,9 @@ from muteinous.core.filtering.judgment import (
     JudgeRequest,
     JudgmentCancelled,
 )
-from muteinous.core.filtering.settings import ContentSettings
+from muteinous.core.filtering.reevaluation import EditBasis
+from muteinous.core.filtering.settings import AudioSettings, ContentSettings
+from muteinous.core.preview import LinePreview
 from muteinous.core.scan import ScanResult
 from muteinous.core.speech.results import SpeechScanResult
 from muteinous.core.speech.signature import AnalysisSignature
@@ -30,10 +32,13 @@ from muteinous.infrastructure.inference.models import (
     SetupBlocker,
 )
 from muteinous.infrastructure.inference.pipeline import SpeechPlan
+from muteinous.infrastructure.installation.installer import Installer
+from muteinous.infrastructure.installation.plan import AddFile, InstallPlan, ReplaceFile
 from muteinous.infrastructure.persistence.censorship_settings import (
     set_content_settings,
 )
 from muteinous.infrastructure.persistence.contextual_overrides import load_overrides
+from muteinous.infrastructure.sources.fingerprints import fingerprint_file
 from muteinous.infrastructure.storage._filesystem import StorageError
 from muteinous.workflow import service as workflow_service
 from muteinous.workflow.choices import ChoiceRequest
@@ -43,7 +48,12 @@ from muteinous.workflow.events import (
     ProblemKind,
     SpeechFinished,
 )
-from muteinous.workflow.service import GameSession, WorkflowCancelled, WorkflowService
+from muteinous.workflow.service import (
+    GameSession,
+    Review,
+    WorkflowCancelled,
+    WorkflowService,
+)
 from tests.integration.cli import test_diagnose as shared
 from tests.integration.cli import test_diagnose_saved as saved_shared
 from tests.support.context_judge import FakeJudge
@@ -150,6 +160,106 @@ def test_review_reuses_scan_results_and_does_not_load_models(
         assert next(e for e in events if isinstance(e, FilteringFinished)).judged == 0
     finally:
         service.close()
+
+
+def test_apply_rescan_preserves_workflow_speech_edits_and_original_preview(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    installed_fake_judge: JudgeAdapter,
+) -> None:
+    _speech(tmp_path, monkeypatch, "bitch")
+    service, session = _open(tmp_path)
+    try:
+        before = session.scan()
+        assert before.speech is not None
+        judged_before = session.judge()
+        assert judged_before is not None
+        assert judged_before.speech is not None
+        assert judged_before.preview is not None
+        assert judged_before.scan.segments
+        segment = judged_before.scan.segments[0]
+        before_line = judged_before.preview.line(segment.id)
+        assert {
+            segment_id: analysis.transcript
+            for segment_id, analysis in before.speech.analyses.items()
+        } == {
+            segment_id: analysis.transcript
+            for segment_id, analysis in judged_before.speech.analyses.items()
+        }
+        before_audio = _workflow_preview_bytes(
+            session, judged_before, before_line, tmp_path / "preview-before"
+        )
+
+        game = session.folder
+        staging = tmp_path / "staging"
+        staging.mkdir()
+        replacement = staging / "replacement.wav"
+        write_wav(replacement, data=bytes([1]) * 32000)
+        added = staging / "added.wav"
+        write_wav(added, data=bytes([2]) * 32000)
+        Installer(service.app_root).apply(
+            game,
+            InstallPlan(
+                EditBasis(
+                    judged_before.content_id,
+                    "a" * 64,
+                    "b" * 64,
+                    "c" * 64,
+                    "d" * 64,
+                    {},
+                ),
+                AudioSettings(),
+                (
+                    ReplaceFile(
+                        "synthetic.wav",
+                        replacement,
+                        fingerprint_file(replacement),
+                        fingerprint_file(game / "synthetic.wav"),
+                    ),
+                    AddFile("mods/added.wav", added, fingerprint_file(added)),
+                ),
+                False,
+            ),
+            guard=lambda: None,
+        )
+
+        after = session.scan()
+        judged_after = session.judge()
+        assert judged_after is not None
+        assert judged_after.speech is not None
+        assert judged_after.preview is not None
+        assert judged_after.scan.segments == judged_before.scan.segments
+        assert judged_after.scan.fingerprints == judged_before.scan.fingerprints
+        assert after.scan.segments == before.scan.segments
+        assert after.scan.fingerprints == before.scan.fingerprints
+        assert judged_after.speech.analyses == judged_before.speech.analyses
+        assert {
+            segment_id: analysis.transcript
+            for segment_id, analysis in judged_after.speech.analyses.items()
+        } == {
+            segment_id: analysis.transcript
+            for segment_id, analysis in judged_before.speech.analyses.items()
+        }
+        assert "mods/added.wav" not in {
+            str(asset) for asset in judged_after.scan.fingerprints
+        }
+        after_line = judged_after.preview.line(segment.id)
+        assert after_line.audio == before_line.audio
+        after_audio = _workflow_preview_bytes(
+            session, judged_after, after_line, tmp_path / "preview-after"
+        )
+        assert after_audio == before_audio
+        assert after.speech is not None
+    finally:
+        service.close()
+
+
+def _workflow_preview_bytes(
+    session: GameSession, review: Review, line: LinePreview, scratch: Path
+) -> bytes:
+    assert review.preview is not None
+    with review.preview.open_audio(line, session.originals(review, scratch)) as audio:
+        return b"".join(audio.blocks)
 
 
 def test_review_rejects_stale_reader_results(

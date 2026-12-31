@@ -4,7 +4,7 @@ import os
 from collections.abc import Iterator
 from dataclasses import replace
 from pathlib import Path
-from typing import BinaryIO
+from typing import Any, BinaryIO
 
 import pytest
 
@@ -14,6 +14,7 @@ from muteinous.core.scan import ScanFailureKind, ScanResult
 from muteinous.core.speech.analysis import SpeechAssessmentKind
 from muteinous.core.speech.results import SpeechScanResult
 from muteinous.infrastructure.inference.pipeline import SpeechPlan
+from muteinous.infrastructure.installation import originals as installation_originals
 from muteinous.infrastructure.jobs.queue import JobQueue, JobState
 from muteinous.infrastructure.persistence.performance_settings import (
     PerformanceSettings,
@@ -315,7 +316,14 @@ def test_unverified_dependency_does_not_discard_verified_other_asset(
             raise error("synthetic unavailable original")
         return source_path(root, relative, directory=directory)
 
-    monkeypatch.setattr(scan_job, "source_path", deny)
+    enumerate_candidates = getattr(scan_job, "enumerate_candidates")
+
+    def enumerate_then_deny(*args: Any, **kwargs: Any) -> Any:
+        selected = enumerate_candidates(*args, **kwargs)
+        monkeypatch.setattr(installation_originals, "source_path", deny)
+        return selected
+
+    monkeypatch.setattr(scan_job, "enumerate_candidates", enumerate_then_deny)
     with speech_queue() as queue:
         installation = _installation(queue, root, storage)
         refreshed = _scan(installation)

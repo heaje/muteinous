@@ -17,6 +17,7 @@ from muteinous.core.temporary_space import (
     format_bytes,
     temporary_space_shortfall,
 )
+from muteinous.infrastructure.installation.originals import OriginalView
 from muteinous.infrastructure.jobs.queue import (
     JobContext,
     JobPlan,
@@ -31,7 +32,7 @@ from muteinous.infrastructure.sources.fingerprints import (
     new_fingerprint_buffer,
     open_stable_source,
 )
-from muteinous.infrastructure.sources.paths import ScanCancelled, source_path
+from muteinous.infrastructure.sources.paths import ScanCancelled
 from muteinous.infrastructure.sources.scheduled import OriginalCheck
 from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespace
 from muteinous.models.segment import Segment
@@ -290,6 +291,7 @@ def submit_scan(
     *,
     namespace: ProvisionalNamespace,
     root: Path,
+    app_root: Path | None = None,
     check_original: OriginalCheck,
     formats: Sequence[AudioFormat] = AUDIO_FORMATS,
     previous: ScanResult | None = None,
@@ -337,6 +339,10 @@ def submit_scan(
     )
 
     def run(submitted: JobPlan, context: JobContext) -> ScanResult:
+        view = OriginalView(root, app_root)
+        if view.has_managed_files:
+            context.report(Progress(stage="Verifying saved originals"))
+        view.verify(lambda: context.cancelled)
         reason = validate_scan_plan(submitted, check_original)
         if reason is not None:
             raise ValueError(reason)
@@ -363,6 +369,7 @@ def submit_scan(
             context,
             enumeration_failures,
             kinds=formats,
+            view=view,
         )
         reference_candidates: list[SourceAssetId] = [
             SourceAssetId(relative.as_posix())
@@ -401,12 +408,12 @@ def submit_scan(
                 continue
             if fmt.minimum_temporary is not None:
                 try:
-                    with open_stable_source(source_path(root, relative)) as (
+                    with open_stable_source(view.path(relative)) as (
                         minimum_stream,
                         minimum_size,
                     ):
                         volumes = (
-                            volume_provider(root, relative, fmt)
+                            volume_provider(root, relative, fmt, view)
                             if fmt.volume_name is not None
                             else None
                         )
@@ -496,7 +503,7 @@ def submit_scan(
             report(0)
             release = None
             try:
-                path = source_path(root, relative)
+                path = view.path(relative)
                 if fmt.sounds is not None:
                     container_segments: list[Segment] = []
                     container_audio: dict[str, AudioMetadata] = {}
@@ -594,7 +601,9 @@ def submit_scan(
                             expected_chunks.update(history.unused_chunks.get(asset, {}))
                             for chunk, expected_fingerprint in expected_chunks.items():
                                 try:
-                                    with open_volume_asset(root, Path(str(chunk))) as (
+                                    with open_volume_asset(
+                                        root, Path(str(chunk)), view
+                                    ) as (
                                         chunk_stream,
                                         chunk_size,
                                     ):
@@ -648,7 +657,7 @@ def submit_scan(
                                 listing = fmt.sounds(
                                     *listing_args,
                                     cancelled=lambda: context.cancelled,
-                                    volumes=volume_provider(root, relative, fmt),
+                                    volumes=volume_provider(root, relative, fmt, view),
                                 )
                             else:
                                 listing = fmt.sounds(
@@ -712,7 +721,7 @@ def submit_scan(
                                             chunk_stream, chunk_size = (
                                                 stack.enter_context(
                                                     volume_provider(
-                                                        root, relative, fmt
+                                                        root, relative, fmt, view
                                                     )(volume_id)
                                                 )
                                             )
@@ -1078,7 +1087,7 @@ def submit_scan(
                                                 str(error),
                                             )
                     try:
-                        source_path(root, relative)
+                        view.path(relative)
                     except OSError as error:
                         raise UnstableSourceError(
                             "Source path changed during scan"
@@ -1145,7 +1154,7 @@ def submit_scan(
                         cancelled=lambda: context.cancelled,
                         report_bytes=report_hash,
                     )
-                    source_path(root, relative)
+                    view.path(relative)
                     if fingerprint == history.fingerprints[asset]:
                         segments.append(segment)
                         audio[segment.id] = history.audio[segment.id]
@@ -1168,7 +1177,7 @@ def submit_scan(
                         raise UnstableSourceError("Incomplete source fingerprint")
                 # Recheck the path boundary before accepting the result.
                 try:
-                    source_path(root, relative)
+                    view.path(relative)
                 except OSError as error:
                     raise UnstableSourceError(
                         "Source path changed during scan"
@@ -1219,6 +1228,7 @@ def submit_scan(
             root,
             [segment.id for segment in segments],
             cancelled=lambda: context.cancelled,
+            view=view,
         )
         failures.update(name_failures)
         scanned = ScanResult(
@@ -1236,12 +1246,14 @@ def submit_scan(
             resource_names=resource_names,
             reader_revision=READER_REVISION,
         )
-        return with_language_evidence(
+        result = with_language_evidence(
             scanned,
             previous,
             asset_hints=asset_hints,
             segment_hints=segment_hints,
             portions=portions,
         )
+        view.require_unchanged()
+        return result
 
     return queue.submit(plan, run)
