@@ -117,7 +117,7 @@ def index_pak(
     unchecked = set(unreadable)
     rows = tuple(files)
     signed_stems = {
-        PurePosixPath(path).with_suffix("").name.casefold()
+        PurePosixPath(path).with_suffix("").as_posix().casefold()
         for path, _source in rows
         if Path(path).suffix.casefold() == ".sig"
     }
@@ -138,7 +138,10 @@ def index_pak(
                 stream.seek(max(0, size - 205))
                 if not matches_tail(stream.read(min(205, size))):
                     continue
-                if PurePosixPath(path).with_suffix("").name.casefold() in signed_stems:
+                if (
+                    PurePosixPath(path).with_suffix("").as_posix().casefold()
+                    in signed_stems
+                ):
                     signed = True
                 directory = read_directory(
                     stream, size, archive_key=archive_key, cancelled=cancelled
@@ -275,6 +278,7 @@ def plan_pak_copies(
     if index.unchecked:
         return PakPlan((), {}, {key: CopyProblem.UNCHECKED for key in targets}, {})
     if index.signed:
+        # A game enforcing pak signatures will reject an unsigned mod in any folder.
         return PakPlan((), {}, {key: CopyProblem.SIGNED for key in targets}, {})
     by_loc: dict[tuple[str, str], list[_Sound]] = {}
     for sound in index.sounds:

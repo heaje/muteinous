@@ -198,9 +198,16 @@ def test_different_patch_pak_version_at_virtual_path_refuses(tmp_path: Path) -> 
 def test_signature_iostore_and_unreadable_pak_are_reported(tmp_path: Path) -> None:
     source = tmp_path / "signed.pak"
     source.write_bytes(build_pak((PakFixtureEntry("voice.ogg", synthetic_vorbis()),)))
-    (tmp_path / "signed.sig").write_bytes(b"signature")
-    signature = tmp_path / "signed.sig"
-    signed_index = index_pak(((source.name, source), (signature.name, signature)))
+    other_signature = tmp_path / "signed.sig"
+    other_signature.write_bytes(b"signature")
+    unsigned_index = index_pak(
+        (("A/signed.pak", source), ("B/signed.sig", other_signature))
+    )
+    assert not unsigned_index.signed
+
+    signature = tmp_path / "sibling.sig"
+    signature.write_bytes(b"signature")
+    signed_index = index_pak((("A/signed.pak", source), ("A/signed.sig", signature)))
     assert signed_index.signed
     reader = OGG_FORMAT.open(io.BytesIO(synthetic_vorbis()), len(synthetic_vorbis()))
     try:
