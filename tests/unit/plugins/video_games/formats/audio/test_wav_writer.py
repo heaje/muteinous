@@ -477,9 +477,8 @@ def test_source_change_during_write_removes_stage(tmp_path: Path) -> None:
         nonlocal changed
         if staged.exists() and not changed:
             changed = True
-            with source.open("r+b") as stream:
-                stream.seek(0)
-                stream.write(b"R")
+            with source.open("ab") as stream:
+                stream.write(b"\0")
         return False
 
     with pytest.raises(UnstableSourceError, match="changed"):
