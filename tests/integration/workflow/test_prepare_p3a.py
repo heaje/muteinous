@@ -248,6 +248,7 @@ def test_existing_mod_archive_blocks_all_lines(
     mod_dir.mkdir()
     mod = mod_dir / "muteinous.p3a"
     mod.write_bytes(b"existing")
+    review = session.scan()
     try:
         scope = session.scope(review)
         assert not isinstance(scope, PrepareRefusal)
@@ -390,7 +391,8 @@ def test_new_conflicting_mod_archive_invalidates_prepared_plan(
             )
             result = session.check_prepared(prepared)
             assert isinstance(result, PrepareRefusal)
-            assert result.kind is RefusalKind.LINES_BLOCKED
+            assert result.kind is RefusalKind.GAME_CHANGED
+            assert result.paths == ("mods/other.p3a",)
         finally:
             prepared.close()
     finally:
@@ -405,6 +407,7 @@ def test_rewrite_refuses_conflicting_archive(
     (session.folder / "other.p3a").write_bytes(
         build_p3a([("voice/opus/line.opus", b"other", 0)])
     )
+    review = session.scan()
     try:
         result = session.prepare(review)
         assert isinstance(result, PrepareRefusal)
@@ -431,7 +434,8 @@ def test_check_prepared_rechecks_rewrite_route(
             )
             result = session.check_prepared(prepared)
             assert isinstance(result, PrepareRefusal)
-            assert result.kind is RefusalKind.LINES_BLOCKED
+            assert result.kind is RefusalKind.GAME_CHANGED
+            assert result.paths == ("other.p3a",)
         finally:
             prepared.close()
     finally:

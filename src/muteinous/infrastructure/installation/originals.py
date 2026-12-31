@@ -262,3 +262,10 @@ class OriginalView:
     def has_unrestored_installation(self) -> bool:
         """Whether this game has an installation manifest not marked restored."""
         return self._manifest is not None and self._manifest.state != "restored"
+
+    @property
+    def managed_destinations(self) -> frozenset[str]:
+        """Case-preserving manifest destinations still owned by the installation."""
+        if not self.has_unrestored_installation or self._manifest is None:
+            return frozenset()
+        return frozenset(record.destination for record in self._manifest.files)

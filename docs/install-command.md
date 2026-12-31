@@ -31,6 +31,15 @@ miss words. Select lines with repeatable `--only SEL` and `--leave-out SEL`;
 case and backslashes. `--leave-out` wins if a line is also selected by
 `--only`. `--leave-out-blocked` excludes blocking lines. Unknown selectors are
 errors.
+Both `plan` and `apply` refuse and ask for a new diagnose scan when the saved
+scan's recorded game-file inventory shows a speech-capable file was added,
+changed, or removed. This is the same metadata comparison used by `verify`.
+Changes that keep a file's size and time, links and junctions, and unrelated
+files such as text/configuration are not detected. Saves, logs, settings, and
+files belonging to an active Muteinous installation are ignored. Container
+rules and exceptions are the same as in the `verify` paragraph below. A scan
+without a complete file record also requires a new scan.
+Restore can change file times, so diagnose again after restore.
 
 `apply` requires an interactive terminal. It refuses an existing installation,
 shows a summary, prepares and displays staged files, checks the game, and asks
@@ -54,9 +63,10 @@ detect changes that keep a file's
 size and time, files behind links or junctions, changes to other files such as
 text or configuration, or whether the game still loads the censored files.
 Missing scan-time file records require scanning again with diagnose. Nothing
-marks installed content automatically; the check happens only on verify. To
-update, restore, scan again, and apply again. Nothing changes by itself. Tests
-use synthetic fixtures only; no real game installation is verified.
+marks installed content automatically; plan/apply only refuse outdated evidence,
+and verify reports outdated installed content. To update, restore, scan again,
+and apply again. Nothing changes by itself. Tests use synthetic fixtures only;
+no real game installation is verified.
 
 `restore` shows what it will restore and waits for `restore`. If some files
 were changed by another program or have no saved original, the default is to

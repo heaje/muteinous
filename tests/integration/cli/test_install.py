@@ -208,6 +208,20 @@ def test_end_to_end_apply_verify_rescan_restore(
     )
 
 
+def test_plan_and_apply_refuse_added_speech_file_after_scan(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    folder, _chosen, _originals = _setup(tmp_path, monkeypatch)
+    added = folder / "new-voice.wav"
+    added.write_bytes((folder / "one.wav").read_bytes())
+    for action in ("plan", "apply"):
+        assert cli.main(_args(action, folder, tmp_path)) == 1
+        output = capsys.readouterr().out
+        assert "Files that could hold speech were added, changed or removed" in output
+        assert added.name in output
+        assert "Run diagnose again before planning or applying." in output
+
+
 def test_apply_and_restore_require_terminal(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

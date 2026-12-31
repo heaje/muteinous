@@ -100,14 +100,30 @@ def _stale_reason(reason: StaleReason) -> str:
             assert_never(reason)
 
 
+def _path_listing(paths: tuple[str, ...]) -> None:
+    for path in paths[:10]:
+        print(f"  {path}")
+    if len(paths) > 10:
+        print(f"  and {len(paths) - 10} more")
+
+
 def _refusal(refusal: PrepareRefusal) -> None:
     match refusal.kind:
         case RefusalKind.NEEDS_RESCAN:
             print("Run diagnose again before planning or applying.")
         case RefusalKind.GAME_CHANGED:
-            print(
-                f"The game changed: {refusal.detail or 'the scan no longer matches'}. Restore also changes file times, so scan again."
-            )
+            if refusal.paths:
+                print(
+                    "Files that could hold speech were added, changed or removed since the saved scan:"
+                )
+                _path_listing(refusal.paths)
+                print(
+                    "Run diagnose again before planning or applying. Restore also changes file times."
+                )
+            else:
+                print(
+                    f"The game changed: {refusal.detail or 'the scan no longer matches'}. Restore also changes file times, so scan again."
+                )
         case RefusalKind.RESTORE_FIRST:
             print("An installation is active or incomplete. Run restore first.")
         case RefusalKind.NO_SPEECH_RESULTS:
@@ -404,10 +420,7 @@ def _verify(
                 print(
                     "Cannot be shown to be current: files that could hold speech changed since the saved scan:"
                 )
-                for path in check.changed[:10]:
-                    print(f"  {path}")
-                if len(check.changed) > 10:
-                    print(f"  and {len(check.changed) - 10} more")
+                _path_listing(check.changed)
             messages = {
                 InstalledUnknown.RESULTS: "Saved results or settings cannot be compared; run diagnose again.",
                 InstalledUnknown.FILE_RECORD: "The saved scan has no record of the game's files (it may come from an earlier version); run diagnose again, then verify.",

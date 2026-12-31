@@ -60,7 +60,6 @@ from muteinous.infrastructure.inference.pipeline import (
 )
 from muteinous.infrastructure.installation.errors import (
     InstallationError,
-    InstallBlocked,
 )
 from muteinous.infrastructure.installation.installer import (
     FileState,
@@ -71,12 +70,11 @@ from muteinous.infrastructure.installation.originals import (
     OriginalView,
 )
 from muteinous.infrastructure.installation.plan import AddFile
-from muteinous.infrastructure.installation.results import BlockKind
 from muteinous.infrastructure.installation.survey import (
     GameStamp,
+    GameSurvey,
     deserialize_game_stamp,
     serialize_game_stamp,
-    stamp_game,
     stamp_survey,
     survey_game,
 )
@@ -1228,7 +1226,11 @@ class GameSession:
     def _scope_locked(
         self, review: Review, exclude: frozenset[str]
     ) -> PrepareScope | PrepareRefusal:
-        result = scope_of(
+        survey = survey_game(self.folder)
+        refusal = self._changes_refusal(review, survey)
+        if refusal is not None:
+            return refusal
+        return scope_of(
             review,
             exclude,
             mod_check=mod_checker(self.folder, self.service.app_root),
@@ -1245,17 +1247,125 @@ class GameSession:
             upk_check=upk_checker(self.folder, self.service.app_root),
             pak_check=pak_checker(self.folder, self.service.app_root, self.archive_key),
         )
-        if (
-            isinstance(result, PrepareRefusal)
-            and result.kind is RefusalKind.NEEDS_RESCAN
-            and review.stamp is None
-        ):
-            survey = survey_game(self.folder)
-            if survey.unreadable:
-                return PrepareRefusal(
-                    RefusalKind.FOLDER_UNREADABLE, paths=survey.unreadable
+
+    def _changed_speech_files(
+        self,
+        scan: ScanResult,
+        stamp: GameStamp | None,
+        survey: GameSurvey,
+        managed: set[str],
+    ) -> set[str]:
+        """Return changed speech-capable files shared by verify, plan and apply."""
+        current_files = {item.path.casefold(): item for item in survey.files}
+        has_file_record = stamp is not None and stamp.files is not None
+        recorded_files = (
+            {item.path.casefold(): item for item in stamp.files}
+            if has_file_record and stamp is not None and stamp.files is not None
+            else {}
+        )
+        stamped_sources = (
+            {item.path.casefold(): item for item in stamp.sources}
+            if stamp is not None
+            else {}
+        )
+        source_paths = {
+            item.path.casefold()
+            for item in (stamp.sources if stamp is not None else ())
+        }
+        if scan.unused_chunks is not None:
+            for values in scan.unused_chunks.values():
+                source_paths.update(str(path).casefold() for path in values)
+        unreadable = tuple(path.casefold() for path in survey.unreadable)
+
+        def under_unreadable(path: str) -> bool:
+            return any(
+                parent == "."
+                or path == parent
+                or path.startswith(parent.rstrip("/") + "/")
+                for parent in unreadable
+            )
+
+        changed: set[str] = set()
+        for source in source_paths:
+            if source in managed:
+                continue
+            old = recorded_files.get(source) or stamped_sources.get(source)
+            now = current_files.get(source)
+            if now is None:
+                if not under_unreadable(source) and (
+                    old is not None or not has_file_record
+                ):
+                    changed.add(old.path if old is not None else source)
+            elif (old is None and has_file_record) or (
+                old is not None
+                and (old.size, old.modified_ns) != (now.size, now.modified_ns)
+            ):
+                changed.add(now.path)
+
+        changed_non_source = (
+            [
+                now
+                for key, now in current_files.items()
+                if key not in source_paths
+                and key not in managed
+                and (
+                    (old := recorded_files.get(key)) is None
+                    or (old.size, old.modified_ns) != (now.size, now.modified_ns)
                 )
-        return result
+            ]
+            if has_file_record
+            else []
+        )
+        if changed_non_source:
+            siblings_by_folder: dict[str, set[str]] = {}
+            for item in survey.files:
+                parent = str(Path(item.path).parent).replace("\\", "/").casefold()
+                if parent == ".":
+                    parent = ""
+                siblings_by_folder.setdefault(parent, set()).add(
+                    Path(item.path).name.casefold()
+                )
+            for now in changed_non_source:
+                relative = Path(now.path)
+                parent = str(relative.parent).replace("\\", "/").casefold()
+                if parent == ".":
+                    parent = ""
+                if could_hold_speech(
+                    self.folder,
+                    relative,
+                    self.formats,
+                    siblings_by_folder.get(parent, set()),
+                ):
+                    changed.add(now.path)
+        return changed
+
+    def _changes_refusal(
+        self, review: Review, survey: GameSurvey
+    ) -> PrepareRefusal | None:
+        if survey.unreadable:
+            return PrepareRefusal(
+                RefusalKind.FOLDER_UNREADABLE, paths=survey.unreadable
+            )
+        if review.stamp is None or review.stamp.files is None:
+            return PrepareRefusal(RefusalKind.NEEDS_RESCAN)
+        try:
+            managed = {
+                path.casefold()
+                for path in OriginalView(
+                    self.folder, self.service.app_root
+                ).managed_destinations
+            }
+        except OriginalUnavailable as error:
+            return PrepareRefusal(RefusalKind.RESTORE_FIRST, detail=str(error))
+        except (InstallationError, OSError) as error:
+            return PrepareRefusal(RefusalKind.STORAGE_UNAVAILABLE, detail=str(error))
+        changed = self._changed_speech_files(review.scan, review.stamp, survey, managed)
+        if changed:
+            return PrepareRefusal(
+                RefusalKind.GAME_CHANGED,
+                paths=tuple(sorted(changed, key=str.casefold)),
+            )
+        return None
 
     def installed_outdated(
         self, status: InstallationStatus, *, observer: Observer = lambda _e: None
@@ -1268,7 +1378,6 @@ class GameSession:
             review = self._review_locked(observer)
             stale: tuple[StaleReason, ...] = ()
             unknown: set[InstalledUnknown] = set()
-            changed: set[str] = set()
             if review is None:
                 unknown.add(InstalledUnknown.RESULTS)
                 return InstalledCheck(unknown=tuple(sorted(unknown, key=str)))
@@ -1310,79 +1419,12 @@ class GameSession:
             if any(item.state is not FileState.INSTALLED for item in status.files):
                 unknown.add(InstalledUnknown.MANAGED_FILES)
 
-            current_files = {item.path.casefold(): item for item in survey.files}
-            stamp = review.stamp
-            has_file_record = stamp is not None and stamp.files is not None
-            recorded_files = {}
-            if has_file_record:
-                assert stamp is not None and stamp.files is not None
-                recorded_files = {item.path.casefold(): item for item in stamp.files}
-            stamped_sources = (
-                {item.path.casefold(): item for item in stamp.sources}
-                if stamp is not None
-                else {}
+            changed = self._changed_speech_files(
+                review.scan,
+                review.stamp,
+                survey,
+                {item.destination.casefold() for item in manifest.files},
             )
-            managed = {item.destination.casefold() for item in manifest.files}
-            source_paths = {
-                item.path.casefold()
-                for item in (stamp.sources if stamp is not None else ())
-            }
-            if review.scan.unused_chunks is not None:
-                for values in review.scan.unused_chunks.values():
-                    source_paths.update(str(path).casefold() for path in values)
-            unreadable = tuple(path.casefold() for path in survey.unreadable)
-
-            def under_unreadable(path: str) -> bool:
-                return any(
-                    parent == "."
-                    or path == parent
-                    or path.startswith(parent.rstrip("/") + "/")
-                    for parent in unreadable
-                )
-
-            for source in source_paths:
-                if source in managed:
-                    continue
-                old = recorded_files.get(source) or stamped_sources.get(source)
-                now = current_files.get(source)
-                if now is None:
-                    if not under_unreadable(source) and (
-                        old is not None or not has_file_record
-                    ):
-                        changed.add(old.path if old is not None else source)
-                elif (old is None and has_file_record) or (
-                    old is not None
-                    and (old.size, old.modified_ns) != (now.size, now.modified_ns)
-                ):
-                    changed.add(now.path)
-            siblings_by_folder: dict[str, set[str]] = {}
-            for item in survey.files:
-                parent = str(Path(item.path).parent).replace("\\", "/").casefold()
-                if parent == ".":
-                    parent = ""
-                siblings_by_folder.setdefault(parent, set()).add(
-                    Path(item.path).name.casefold()
-                )
-            if has_file_record:
-                for key, now in current_files.items():
-                    if key in source_paths or key in managed:
-                        continue
-                    old = recorded_files.get(key)
-                    if old is None or (old.size, old.modified_ns) != (
-                        now.size,
-                        now.modified_ns,
-                    ):
-                        relative = Path(now.path)
-                        parent = str(relative.parent).replace("\\", "/").casefold()
-                        if parent == ".":
-                            parent = ""
-                        if could_hold_speech(
-                            self.folder,
-                            relative,
-                            self.formats,
-                            siblings_by_folder.get(parent, set()),
-                        ):
-                            changed.add(now.path)
             return InstalledCheck(
                 stale,
                 tuple(sorted(changed, key=str.casefold)),
@@ -1404,25 +1446,13 @@ class GameSession:
         if review.stamp is None:
             return PrepareRefusal(RefusalKind.NEEDS_RESCAN)
         try:
-            current_stamp = stamp_game(
-                self.folder, [source.path for source in review.stamp.sources]
+            survey = survey_game(self.folder)
+            refusal = self._changes_refusal(review, survey)
+            if refusal is not None:
+                return refusal
+            current_stamp = stamp_survey(
+                self.folder, [source.path for source in review.stamp.sources], survey
             )
-        except InstallBlocked as error:
-            unreadable = next(
-                (
-                    block
-                    for block in error.report.blocks
-                    if block.kind is BlockKind.FOLDER_UNREADABLE
-                ),
-                None,
-            )
-            if unreadable is not None:
-                return PrepareRefusal(
-                    RefusalKind.FOLDER_UNREADABLE,
-                    paths=unreadable.items,
-                    detail=str(error),
-                )
-            return PrepareRefusal(RefusalKind.GAME_CHANGED, detail=str(error))
         except (InstallationError, OSError) as error:
             return PrepareRefusal(RefusalKind.GAME_CHANGED, detail=str(error))
         if current_stamp != review.stamp:
