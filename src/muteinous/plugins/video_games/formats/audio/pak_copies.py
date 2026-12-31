@@ -122,8 +122,11 @@ def index_pak(
         if Path(path).suffix.casefold() == ".sig"
     }
     signed = False
-    if any(Path(path).suffix.casefold() in {".utoc", ".ucas"} for path, _ in rows):
-        unchecked.add("<iostore>")
+    unchecked.update(
+        path
+        for path, _source in rows
+        if Path(path).suffix.casefold() in {".utoc", ".ucas"}
+    )
     fmt = pak_format((OGG_FORMAT,), archive_key=archive_key)
     assert fmt.sounds is not None
     for path, source in rows:
@@ -145,6 +148,7 @@ def index_pak(
                     unchecked.add(path)
                     continue
                 listing = fmt.sounds(stream, size, cancelled=cancelled)
+                entry_names = {entry.path for entry in directory.entries}
                 audio_errors = {
                     item.key
                     for item in listing.problems
@@ -153,8 +157,7 @@ def index_pak(
                         Path(item.key).suffix.casefold() in {".ogg", ".uasset", ".umap"}
                         or (
                             Path(item.key).suffix.casefold() == ".uexp"
-                            and item.key[:-5] + ".uasset"
-                            in {entry.path for entry in directory.entries}
+                            and item.key[:-5] + ".uasset" in entry_names
                         )
                     )
                 }

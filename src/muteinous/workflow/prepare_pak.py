@@ -26,6 +26,7 @@ from muteinous.plugins.video_games.formats.audio.pak_copies import (
 from muteinous.plugins.video_games.formats.audio.pak_mod import write_pak_mod
 from muteinous.plugins.video_games.formats.audio.wwise_copies import CopyProblem
 from muteinous.plugins.video_games.formats.containers.pak import (
+    PakEntry,
     copy_entry,
     read_directory,
 )
@@ -78,6 +79,7 @@ def pak_checker(
     view: OriginalView | None = None
     cached_index: PakIndex | None = None
     sizes: dict[str, int] = {}
+    digests: dict[tuple[str, str, int, int], bytes] = {}
 
     def check(targets: Mapping[str, PakTarget]) -> PakCheck:
         nonlocal view, cached_index
@@ -98,6 +100,7 @@ def pak_checker(
             lambda relative: view.path(Path(relative)),
             archive_key=archive_key,
             cancelled=cancelled,
+            digests=digests,
         )
         return PakCheck(
             plan.problems,
@@ -130,6 +133,7 @@ def write_pak_files(
 ) -> tuple[tuple[str, Path, SourceFingerprint], ...]:
     sounds: dict[bytes, Path] = {}
     temporary: list[Path] = []
+    entries_by_origin: dict[str, Mapping[str, PakEntry]] = {}
     try:
         for number, (digest, edit) in enumerate(check.edits.items()):
             if cancelled():
@@ -141,18 +145,24 @@ def write_pak_files(
                 if file.sound == digest
             )
             source = view.path(Path(origin))
+            entries = entries_by_origin.get(origin)
+            if entries is None:
+                with source.open("rb") as stream:
+                    stream.seek(0, 2)
+                    directory = read_directory(
+                        stream,
+                        stream.tell(),
+                        archive_key=archive_key,
+                        cancelled=cancelled,
+                    )
+                entries = {item.path: item for item in directory.entries}
+                entries_by_origin[origin] = entries
+            archive_entry = entries[entry.name]
             entry_path = payload / f"pak-entry-{number:06d}.bin"
             extracted = payload / f"pak-source-{number:06d}.ogg"
             censored = payload / f"pak-sound-{number:06d}.ogg"
             temporary.extend((entry_path, extracted, censored))
             with source.open("rb") as stream:
-                stream.seek(0, 2)
-                directory = read_directory(
-                    stream, stream.tell(), archive_key=archive_key, cancelled=cancelled
-                )
-                archive_entry = next(
-                    item for item in directory.entries if item.path == entry.name
-                )
                 with entry_path.open("wb") as output:
                     copy_entry(
                         stream,

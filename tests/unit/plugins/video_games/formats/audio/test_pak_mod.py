@@ -214,7 +214,12 @@ def test_signature_iostore_and_unreadable_pak_are_reported(tmp_path: Path) -> No
     ).problems == {"voice": "signed"}
     utoc = tmp_path / "install.utoc"
     utoc.write_bytes(b"")
-    assert index_pak(((source.name, source), (utoc.name, utoc))).unchecked
+    ucas = tmp_path / "install.ucas"
+    ucas.write_bytes(b"")
+    iostore_index = index_pak(
+        ((source.name, source), (utoc.name, utoc), (ucas.name, ucas))
+    )
+    assert iostore_index.unchecked == ("install.ucas", "install.utoc")
     broken = tmp_path / "broken.pak"
     broken.write_bytes(source.read_bytes()[:-1] + b"x")
     broken_index = index_pak(((broken.name, broken),))

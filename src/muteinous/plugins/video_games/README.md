@@ -24,11 +24,22 @@ without re-encoding. Inline Vorbis in uncompressed UE3 packages can also be
 censored: same-offset, same-length sound replacements are checked in a staged
 package, and the original package is saved for Restore. Compressed packages,
 uncoupled identical sound copies, or any unreadable or potentially
-audio-bearing unreadable Unreal package block all UE3 lines. UE4 `.pak`,
-IoStore, ZIP, VPK, and P3A Vorbis remain unwritable. Synthetic tests only; no
+audio-bearing unreadable Unreal package block all UE3 lines. UE4 `.pak` now
+supports loose `.ogg` entries and cooked inline-Ogg `SoundWave` files; IoStore,
+ZIP, VPK, and P3A Vorbis remain unwritable. Synthetic tests only; no
 game acceptance, including package-hash behavior, is verified. See the
 [Ogg writing guide](../../../../docs/ogg-wavc-scanning.md#writing-censored-ogg-vorbis)
 and [UE3 writing guide](../../../../docs/unreal-package-reading.md#writing-censored-audio-back).
+
+UE4 `.pak` preparation supports loose `.ogg` entries and cooked `SoundWave`
+files with inline Ogg. It adds a sibling `_muteinous_999_P.pak` and leaves
+source paks unchanged; Restore removes the added mod pak. Signed or encrypted
+paks/entries, unsafe copies or version conflicts, unreadable or possibly-audio
+entries, and IoStore block every pak line. This can make a whole game's lines
+unwritable. Other pak audio formats are unsupported. Patch-pak override,
+legacy-version compatibility, unsigned-pak acceptance, and game acceptance are
+unverified; tests use synthetic paks only. See the
+[UE4 pak writing guide](../../../../docs/unreal-pak-reading.md#writing-censored-audio-back).
 
 P3A archives are read in place and supported audio entries, including banks,
 are passed to existing readers; nested archives are refused. See the
