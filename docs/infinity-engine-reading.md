@@ -45,9 +45,14 @@ does not change, and names are saved with the scan and printed by
 No app screen displays names. Dialogue text is not linked to clips, and the
 dialogue text file is not read.
 
-Raw ACM files use PyAV first. When PyAV cannot decode a stream, the reader checks
-that the declared ACM blocks are structurally complete before trying
-[vgmstream r2168](architecture/decisions-amendments-december.md#amendment-2026-12-24-extend-vgmstream-r2168-decoder-approval-236).
+Raw ACM files use PyAV first when a size check says the stream may hold its
+declared total. If that attempt is skipped or fails, the reader counts complete
+blocks held; a short stream is then decoded to that shorter count, with PyAV
+first and [vgmstream
+r2168](architecture/decisions-amendments-december.md#amendment-2026-12-24-extend-vgmstream-r2168-decoder-approval-236)
+as fallback. The vgmstream fallback receives a temporary copy whose header
+declares only the held samples; this was tested only with the stand-in, not real
+vgmstream.
 The fallback exists because FFmpeg's ACM decoder cannot handle a block whose
 compressed byte size exceeds its sample-value count. Without installed
 vgmstream, those files are unsupported; its download is approved only after
@@ -74,11 +79,18 @@ not decided by the maintainer. The maintainer chose to close
 [coverage evidence](architecture/decision-coverage-evidence.md#infinity-engine-bif-and-raw-acm-reading-258)
 for the method and numbers.
 
-Following the header channel count and refusing streams that end before their
-declared sample count (even though some shipped files do) are implementation
-choices in this change, not decisions made by the maintainer. ACM has no
-checksum, so a file cut by only a few bytes can still pass, as described for
-WAVC in the [Ogg and WAVC guide](ogg-wavc-scanning.md#limits-and-verification).
+Following the header channel count remains an implementation choice, not a
+maintainer decision. Under [amendment #446](architecture/decisions-amendments-december.md#amendment-2026-12-31-read-raw-acm-sounds-that-end-early-as-far-as-they-go-446),
+raw ACM keeps blocks whose bits are in the file when data ends early. The
+one-zero-byte allowance applies only to the declared final block. Invalid block codes whose
+bits are inside the file are treated as damage; an invalid code that requires
+bits past the end marks short data. A stream with no complete block is still
+reported as damaged. ACM has no checksum, so a cut/truncated copy
+cannot be distinguished from a sound shipped short. Corruption that makes the
+parser run past the end before an invalid code is also read as short, and audio
+before the cut may be wrong. A cut inside the final block may still decode to
+the full declared length with wrong final samples, as before, because the
+structural walk runs only when the first decode fails. The vgmstream fallback
 The scan job and diagnostic command use these readers; no app screen does yet.
 Reads are bounded, read-only and cancellable. Synthetic fixtures do not establish
 behavior on every real archive or ACM stream; no game assets are used in tests.

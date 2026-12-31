@@ -47,6 +47,10 @@ READ_WINDOW = 64 * 1024
 SIGNATURE = b"\x97\x28\x03\x01"
 
 
+class _ShortBlock(Exception):
+    pass
+
+
 @dataclass(frozen=True, slots=True)
 class AcmHeader:
     total: int
@@ -79,12 +83,11 @@ def parse_acm_header(header: bytes) -> AcmHeader:
     return AcmHeader(total, channels, rate, level, rows, header)
 
 
-def check_acm_minimum_size(header: AcmHeader, size: int) -> None:
+def acm_can_hold_total(header: AcmHeader, size: int) -> bool:
     cols = 1 << header.level
     block_values = header.rows * cols
     blocks = (header.total + block_values - 1) // block_values
-    if blocks * (20 + 5 * cols) > 8 * (size - 14) + 8:
-        raise MalformedFormat("ACM stream ended before its sample count")
+    return blocks * (20 + 5 * cols) <= 8 * (size - 14) + 8
 
 
 def decode_acm(
@@ -142,9 +145,10 @@ def decode_acm(
         remaining -= count
 
 
-def check_acm_complete(
+def acm_held_samples(
     source: Path, header: AcmHeader, cancelled: Callable[[], bool] | None
-) -> None:
+) -> int:
+    """Count complete ACM block samples present in the stream."""
     payload_size = source.stat().st_size - 14
     acc = nbits = used = 0
 
@@ -178,6 +182,11 @@ def check_acm_complete(
             nbits -= width
             used += width
             return value
+
+        def invalid() -> None:
+            if used > payload_size * 8:
+                raise _ShortBlock
+            raise MalformedFormat("Invalid ACM block")
 
         def variable(index: int) -> None:
             if index == 0:
@@ -220,29 +229,41 @@ def check_acm_complete(
             if index == 19:
                 for _ in range(0, header.rows, 3):
                     if take(5) > 26:
-                        raise MalformedFormat("Invalid ACM block")
+                        invalid()
                 return
             if index == 22:
                 for _ in range(0, header.rows, 3):
                     if take(7) > 124:
-                        raise MalformedFormat("Invalid ACM block")
+                        invalid()
                 return
             if index == 29:
                 for _ in range(0, header.rows, 2):
                     if take(7) > 120:
-                        raise MalformedFormat("Invalid ACM block")
+                        invalid()
                 return
-            raise MalformedFormat(f"Invalid ACM block: filler {index}")
+            invalid()
 
         cols = 1 << header.level
         block = header.rows * cols
-        for _ in range((header.total + block - 1) // block):
+        complete = 0
+        total_blocks = (header.total + block - 1) // block
+        for block_index in range(total_blocks):
             check_cancelled()
-            take(20)
-            for _ in range(cols):
-                variable(take(5))
-            if used > payload_size * 8 + 8:
-                raise MalformedFormat("ACM stream ended before its sample count")
+            try:
+                take(20)
+                for _ in range(cols):
+                    variable(take(5))
+            except _ShortBlock:
+                break
+            allowance = 8 if block_index == total_blocks - 1 else 0
+            if used > payload_size * 8 + allowance:
+                break
+            complete += 1
+        held = min(header.total, complete * block)
+        held -= held % header.channels
+        if held == 0:
+            raise MalformedFormat("ACM stream ended before its sample count")
+        return held
 
 
 class ACMReader:
@@ -277,14 +298,35 @@ class ACMReader:
                 )
             with source.open("rb") as staged:
                 header = parse_acm_header(staged.read(14))
-            check_acm_minimum_size(header, size)
-            try:
-                decoded = self._decode_pyav(source, Path(directory), header, cancelled)
-            except MalformedFormat:
-                check_acm_complete(source, header, cancelled)
-                decoded = self._decode_vgmstream(
-                    source, Path(directory), header, decoder, cancelled
-                )
+            can_hold_total = acm_can_hold_total(header, size)
+            decoded = None
+            if can_hold_total:
+                try:
+                    decoded = self._decode_pyav(
+                        source, Path(directory), header, cancelled
+                    )
+                except MalformedFormat:
+                    pass
+            if decoded is None:
+                held = acm_held_samples(source, header, cancelled)
+                if held < header.total:
+                    header = replace(
+                        header,
+                        total=held,
+                        raw=header.raw[:4] + struct.pack("<I", held) + header.raw[8:],
+                    )
+                    with temporary_writes(), source.open("r+b") as staged:
+                        staged.write(header.raw)
+                    try:
+                        decoded = self._decode_pyav(
+                            source, Path(directory), header, cancelled
+                        )
+                    except MalformedFormat:
+                        pass
+                if decoded is None:
+                    decoded = self._decode_vgmstream(
+                        source, Path(directory), header, decoder, cancelled
+                    )
             self._reader: AudioReader = DecodedPCMReader(decoded, "acm", cancelled)
 
     @staticmethod
