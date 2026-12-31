@@ -58,6 +58,70 @@ def _first_claim[K: CandidateKind](
     return next((kind for kind in kinds if claims(kind)), None)
 
 
+def claim_stream[K: CandidateKind](
+    stream: BinaryIO,
+    size: int,
+    kinds: Sequence[K],
+    claimed: K | None,
+    cancelled: Callable[[], bool],
+) -> K | None:
+    """Classify an already-open stream using scan content rules."""
+    head_size = max((kind.head_size for kind in kinds), default=0)
+    tail_size = max(
+        (kind.tail_size for kind in kinds if kind.matches_tail is not None),
+        default=0,
+    )
+    head = stream.read(head_size)
+    matched = _first_claim(
+        kinds,
+        lambda kind: (
+            kind.matches_stream is not None and kind.matches_stream(stream, head)
+        ),
+    )
+    if matched is None:
+        matched = _first_claim(
+            kinds,
+            lambda kind: (
+                kind.matches_head(head)
+                and (
+                    kind.confirms_head is None or kind.confirms_head(stream, cancelled)
+                )
+            ),
+        )
+    if tail_size:
+        stream.seek(0, os.SEEK_END)
+        size = stream.tell()
+        stream.seek(max(0, size - tail_size))
+        tail = stream.read(tail_size)
+        if matched is None:
+            matched = _first_claim(
+                kinds,
+                lambda kind: kind.matches_tail is not None and kind.matches_tail(tail),
+            )
+    if matched is None and claimed is None:
+        matched = _first_claim(
+            kinds,
+            lambda kind: (
+                kind.unclaimed_confirm_size is not None
+                and size >= kind.unclaimed_confirm_size
+                and kind.confirms_head is not None
+                and kind.confirms_head(stream, cancelled)
+            ),
+        )
+    return matched if matched is not None else claimed
+
+
+def is_owned_volume[K: CandidateKind](
+    name: str, kinds: Sequence[K], sibling_names: set[str]
+) -> bool:
+    """Whether the scan's volume-owner rule claims this file as a volume."""
+    return any(
+        kind.volume_owner is not None
+        and any(owner.casefold() in sibling_names for owner in kind.volume_owner(name))
+        for kind in kinds
+    )
+
+
 def enumerate_candidates[K: CandidateKind](
     root: Path,
     context: JobContext,
@@ -78,11 +142,6 @@ def enumerate_candidates[K: CandidateKind](
     view = view or OriginalView(root)
     pending = [Path()]
     selected: list[tuple[Path, K]] = []
-    head_size = max((kind.head_size for kind in kinds), default=0)
-    tail_size = max(
-        (kind.tail_size for kind in kinds if kind.matches_tail is not None),
-        default=0,
-    )
     examined = 0
     last_report = time.monotonic()
     context.report(Progress(stage="Enumerating candidates", stage_count=WorkCount(0)))
@@ -142,93 +201,40 @@ def enumerate_candidates[K: CandidateKind](
                         if stat.S_ISDIR(info.st_mode):
                             pending.append(relative)
                         elif stat.S_ISREG(info.st_mode):
-                            if any(
-                                kind.volume_owner is not None
-                                and any(
-                                    owner.casefold() in sibling_names
-                                    for owner in kind.volume_owner(entry.name)
-                                )
-                                for kind in kinds
-                            ):
+                            if is_owned_volume(entry.name, kinds, sibling_names):
                                 continue
-                            suffix = relative.suffix.casefold()
                             claimed = _first_claim(
-                                kinds, lambda kind: suffix in kind.suffixes
+                                kinds,
+                                lambda kind: (
+                                    relative.suffix.casefold() in kind.suffixes
+                                ),
                             )
                             matched = None
-                            if kinds:
-                                candidate = view.path(relative)
-                                try:
+                            candidate = view.path(relative) if kinds else None
+                            try:
+                                if kinds:
+                                    assert candidate is not None
                                     with open_stable_source(candidate) as (
                                         stream,
                                         size,
                                     ):
-                                        head = stream.read(head_size)
-                                        tail = b""
-
-                                        def matches_stream(kind: K) -> bool:
-                                            matcher = kind.matches_stream
-                                            return matcher is not None and matcher(
-                                                stream, head
-                                            )
-
-                                        stream_match = _first_claim(
+                                        matched = claim_stream(
+                                            stream,
+                                            size,
                                             kinds,
-                                            matches_stream,
+                                            claimed,
+                                            lambda: context.cancelled,
                                         )
-                                        if stream_match is not None:
-                                            matched = stream_match
-                                        else:
-                                            matched = _first_claim(
-                                                kinds,
-                                                lambda kind: (
-                                                    kind.matches_head(head)
-                                                    and (
-                                                        kind.confirms_head is None
-                                                        or kind.confirms_head(
-                                                            stream,
-                                                            lambda: context.cancelled,
-                                                        )
-                                                    )
-                                                ),
-                                            )
-                                        if tail_size:
-                                            stream.seek(0, os.SEEK_END)
-                                            size = stream.tell()
-                                            stream.seek(max(0, size - tail_size))
-                                            tail = stream.read(tail_size)
-                                        if matched is None and tail_size:
-                                            matched = _first_claim(
-                                                kinds,
-                                                lambda kind: (
-                                                    kind.matches_tail is not None
-                                                    and kind.matches_tail(tail)
-                                                ),
-                                            )
-                                        if matched is None and claimed is None:
-                                            matched = _first_claim(
-                                                kinds,
-                                                lambda kind: (
-                                                    kind.unclaimed_confirm_size
-                                                    is not None
-                                                    and size
-                                                    >= kind.unclaimed_confirm_size
-                                                    and kind.confirms_head is not None
-                                                    and kind.confirms_head(
-                                                        stream,
-                                                        lambda: context.cancelled,
-                                                    )
-                                                ),
-                                            )
-                                except ReadCancelled as error:
-                                    raise ScanCancelled(
-                                        "Scan enumeration cancelled"
-                                    ) from error
-                                except OSError:
-                                    if claimed is not None:
-                                        selected.append((relative, claimed))
-                                        continue
-                                    raise
+                            except ReadCancelled as error:
+                                raise ScanCancelled(
+                                    "Scan enumeration cancelled"
+                                ) from error
+                            except OSError:
+                                if claimed is not None:
+                                    selected.append((relative, claimed))
+                                    continue
+                                raise
+                            if kinds:
                                 view.path(relative)
                             winner = matched if matched is not None else claimed
                             if winner is not None:

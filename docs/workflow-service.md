@@ -130,10 +130,20 @@ final freshness check.
   scanned/changed counts, excluded matching and blocked counts, language
   coverage counts, and unreadable-file counts. It stores no words or dialogue;
   `partial` is derived.
-- Outdated installation: `session.installed_outdated(manifest)` compares its
-  recorded edit basis with current saved evidence and settings. `None` means
-  the comparison cannot be made; otherwise it returns stale reasons. This is
-  an explicit verify operation, not automatic marking.
+- Outdated installation: `session.installed_outdated(status)` compares the
+  installed manifest with saved evidence/settings and takes one read-only game
+  folder survey to find changed files that could hold speech. Its frozen result
+  contains stale reasons, changed paths and unknown reasons; `current` is true
+  only when all are empty. It never rescans or infers. Metadata comparison
+  cannot detect changes preserving size and time; links/junctions are skipped;
+  other files such as text/configuration are not checked; it cannot establish
+  whether the game loads censored files. New or changed audio files are always
+  reported. Other containers are ignored only when they are 64 MiB or smaller,
+  neither volume-based nor name-referencing, and list no sound; other new or
+  changed containers are conservatively reported even if they contain no speech.
+  Touching an identical file is reported. Other files are ignored only when no
+  supported format recognizes them. Nothing marks installed content
+  automatically: this runs only on verify. Tests are synthetic only.
 - Before Apply: call `session.check_prepared(prepared)` immediately before
   `Installer.apply`. An empty tuple means the plan is still current; otherwise it
   returns the stale reasons or a `PrepareRefusal`. `check_prepared` compares game

@@ -40,10 +40,23 @@ each prompt. The unproven-loading confirmation is always asked because every
 prepared plan is experimental. The command checks the prepared plan again
 before writing.
 
-`verify` does not write to the game. It reports installation state, recorded
-scope, file states and whether settings or word-list changes make installed
-censorship outdated. If outdated, restore, scan, and apply again; verify does
-not change anything automatically.
+`verify` is read-only: it does not scan or infer. It reports installation state,
+recorded scope and file states, then compares saved settings and required edits
+and checks game-file metadata for speech-relevant changes since the saved scan.
+It reports stale settings/edits, changed speech-capable files, or why the result
+cannot be shown to be current; a file whose size or time changed is reported
+even if its contents are identical. New/changed containers over 64 MiB,
+volume-based containers, and name-referencing containers are reported even when
+they hold no speech. A container is ignored only when it is 64 MiB or smaller,
+neither volume-based nor name-referencing, and lists no sound. It ignores saves,
+logs, settings, and other files no supported format recognizes. It cannot
+detect changes that keep a file's
+size and time, files behind links or junctions, changes to other files such as
+text or configuration, or whether the game still loads the censored files.
+Missing scan-time file records require scanning again with diagnose. Nothing
+marks installed content automatically; the check happens only on verify. To
+update, restore, scan again, and apply again. Nothing changes by itself. Tests
+use synthetic fixtures only; no real game installation is verified.
 
 `restore` shows what it will restore and waits for `restore`. If some files
 were changed by another program or have no saved original, the default is to
