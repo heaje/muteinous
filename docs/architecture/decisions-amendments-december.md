@@ -855,3 +855,24 @@ The maintainer's decision, relayed by the supervising agent session and also rec
 **Status: Decided by the maintainer on 2026-12-31 ([#446](https://github.com/heaje/muteinous/issues/446)).** A raw ACM sound that ends slightly early is read as far as it goes, as decided for short xWMA sounds (#400), instead of being refused. This changes no D-number.
 
 **Implementation choices, not decided by the maintainer:** only whole blocks are kept (the incomplete last block is dropped, up to 65,536 sample values); in a short stream, blocks whose bits are all in the file are kept, with the one-zero-byte allowance applying only to the declared final block; no minimum share of the declared length is required beyond one whole block, so “slightly” is not enforced by a threshold; invalid codes fully inside the file remain damage, while invalid codes requiring bits past the file mark short data; this applies to raw ACM only (WAVC is unchanged); reader revision 4 to 5 so saved scans and speech from revision 4 are not reused.
+
+## Amendment 2026-12-31: report skipped clips in headerless Opus files (#385)
+
+**Status: The maintainer decided on 2026-12-31 to fix this now because skipped
+clips can contain speech that remains uncensored without the user knowing; the
+decision was relayed by the supervising agent session.** This changes no
+D-number. The implementation thresholds and detection rules below are
+implementation choices, not separate maintainer decisions.
+
+For recognized headerless Opus files, report varied constant-TOC packet chains
+of at least 32 packets with single-frame TOCs at any offset; also report chains
+of at least eight packets when their TOC configuration matches a read clip.
+Report complete aligned clips of three to seven packets, identical packets or
+not, when the exact TOC byte matches a read clip. Two-packet clips, clips whose TOC byte changes
+within the clip, and clips with an exact TOC byte not used by a read clip remain
+unreported by this rule. Merge overlapping packet-chain intervals, do not report
+byte-identical packet runs (which can resemble repeated-value tables), and
+preserve already-listed sounds and decoded audio. A repeated packet can carry
+sound, so an identical-packet damaged run is a known limit, not proof of
+silence. A separate matching chain can help confirm a file with one later
+complete aligned clip; it must not overlap that clip.

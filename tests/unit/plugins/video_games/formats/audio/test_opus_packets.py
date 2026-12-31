@@ -1,7 +1,9 @@
 import io
+import random
 from collections.abc import Callable, Iterator
 from typing import BinaryIO
 
+import numpy as np
 import pytest
 
 from muteinous.plugins.video_games.formats.audio.opus_packets import (
@@ -144,7 +146,26 @@ def test_long_unread_run_is_counted_once() -> None:
     assert "(places: 1)" in str(result.problems[0].error)
 
 
-def test_clip_like_short_run_and_other_data_are_not_reported() -> None:
+def test_listing_reports_short_damaged_piece_with_known_configuration() -> None:
+    listing = OPUS_PACKETS_FORMAT.sounds
+    assert listing is not None
+    packets = opus_packets(count=20)
+    damaged = bytearray(clip(packets, terminated=False))
+    position = sum(2 + len(packet) for packet in packets[:4])
+    damaged[position : position + 2] = b"\0\0"
+    raw = aligned_file(clip(opus_packets()), bytes(damaged))
+
+    result = listing(io.BytesIO(raw), len(raw))
+
+    assert len(result.sounds) == 1
+    assert "unread-packets" in [problem.key for problem in result.problems]
+    unread = next(
+        problem.error for problem in result.problems if problem.key == "unread-packets"
+    )
+    assert "not censored" in str(unread)
+
+
+def test_listing_reports_12_packet_damaged_piece() -> None:
     listing = OPUS_PACKETS_FORMAT.sounds
     assert listing is not None
     first = clip(opus_packets())
@@ -153,6 +174,129 @@ def test_clip_like_short_run_and_other_data_are_not_reported() -> None:
         first, b"\x93" * 200 + short + b"\x00" * 100, clip(opus_packets())
     )
     result = listing(io.BytesIO(raw), len(raw))
+    assert len(result.sounds) == 2
+    assert [problem.key for problem in result.problems] == ["unread-packets"]
+    assert "(places: 1)" in str(result.problems[0].error)
+
+
+def test_piece_under_eight_packets_is_not_reported() -> None:
+    listing = OPUS_PACKETS_FORMAT.sounds
+    assert listing is not None
+    first = clip(opus_packets())
+    short = clip(opus_packets(count=7), terminated=False)
+    raw = aligned_file(first, short)
+
+    result = listing(io.BytesIO(raw), len(raw))
+
+    assert len(result.sounds) == 1
+    assert result.problems == ()
+
+
+@pytest.mark.parametrize(
+    "multi_frame", [False, True], ids=["single-frame", "multi-frame"]
+)
+def test_listing_reports_off_boundary_shorter_packet_chain(
+    multi_frame: bool,
+) -> None:
+    listing = OPUS_PACKETS_FORMAT.sounds
+    assert listing is not None
+    packets = opus_packets(count=16)
+    if multi_frame:
+        packets = [bytes((packet[0] | 1,)) + packet[1:] for packet in packets]
+    packets = [
+        packet[:1] + bytes((index,)) + packet[2:]
+        for index, packet in enumerate(packets)
+    ]
+    prefix = clip(opus_packets())
+    prefix += bytes((-len(prefix)) % 128)
+    piece = b"x" + clip(packets)
+    raw = prefix + piece + bytes((-len(prefix + piece)) % 128)
+
+    result = listing(io.BytesIO(raw), len(raw))
+
+    assert len(result.sounds) == 1
+    assert "unread-packets" in [problem.key for problem in result.problems]
+
+
+@pytest.mark.parametrize(
+    ("packet_count", "reported", "identical"),
+    [(2, False, False), (3, True, False), (4, True, False), (4, True, True)],
+    ids=["below-minimum", "minimum", "longer-short-clip", "identical-packets"],
+)
+def test_listing_reports_complete_aligned_short_clip(
+    packet_count: int, reported: bool, identical: bool
+) -> None:
+    listing = OPUS_PACKETS_FORMAT.sounds
+    assert listing is not None
+    packets = opus_packets(count=packet_count)
+    if identical:
+        packets = [packets[0]] * packet_count
+    else:
+        packets = [
+            packet[:1] + bytes((index,)) + packet[2:]
+            for index, packet in enumerate(packets)
+        ]
+    raw = aligned_file(clip(opus_packets()), clip(packets))
+
+    result = listing(io.BytesIO(raw), len(raw))
+
+    assert len(result.sounds) == 1
+    assert (
+        "unread-short-clips" in [problem.key for problem in result.problems]
+    ) is reported
+    if not reported:
+        assert result.problems == ()
+        return
+    assert [problem.key for problem in result.problems] == ["unread-short-clips"]
+    assert "(clips: 1)" in str(result.problems[0].error)
+    assert "not censored" in str(result.problems[0].error)
+
+
+@pytest.mark.parametrize(
+    "kind",
+    [
+        "random",
+        "small-int16",
+        "quiet-pcm-4",
+        "quiet-pcm-32",
+        "quiet-pcm-dc",
+        "correlated-pcm",
+        "utf16",
+        "zeros",
+    ],
+)
+def test_non_audio_gaps_do_not_report_skipped_opus(kind: str) -> None:
+    listing = OPUS_PACKETS_FORMAT.sounds
+    assert listing is not None
+    rng = np.random.default_rng(385)
+    if kind == "random":
+        gap = random.Random(385).randbytes(128 * 1024)
+    elif kind == "small-int16":
+        table = np.asarray([-3, -1, 0, 1, 2, 4, 7], dtype="<i2")
+        gap = np.resize(table, 64 * 1024).tobytes()
+    elif kind.startswith("quiet-pcm"):
+        level = 4 if kind.endswith("4") else 32
+        offset = 2_000 if kind.endswith("dc") else 0
+        values = rng.normal(offset, level, 32 * 1024).clip(-32768, 32767).astype("<i2")
+        gap = np.column_stack((values, values[::-1])).tobytes()
+    elif kind == "correlated-pcm":
+        values = rng.normal(0, 80, 32 * 1024)
+        values = np.convolve(values, np.ones(31) / 31, mode="same")
+        samples = np.rint(values * 10).astype("<i2")
+        gap = np.column_stack((samples, samples)).tobytes()
+    elif kind == "utf16":
+        gap = ("Synthetic text without audio. " * 1024).encode("utf-16-le")
+    else:
+        gap = bytes(128 * 1024)
+    packets = [
+        b"\xf8" + index.to_bytes(2, "little") + bytes(61) for index in range(2_000)
+    ]
+    sound = clip(packets)
+    raw = sound + bytes((-len(sound)) % 128) + gap
+    raw += bytes((-len(raw)) % 128) + sound
+
+    result = listing(io.BytesIO(raw), len(raw))
+
     assert len(result.sounds) == 2
     assert result.problems == ()
 
@@ -275,6 +419,8 @@ def test_cancellation_during_unread_region_search(
         count: int,
         *,
         strict: bool,
+        toc_lookup: np.ndarray | None = None,
+        alignment: int | None = None,
         cancelled: Callable[[], bool] | None,
     ) -> Iterator[int]:
         nonlocal searching
@@ -285,6 +431,8 @@ def test_cancellation_during_unread_region_search(
             end,
             count,
             strict=strict,
+            toc_lookup=toc_lookup,
+            alignment=alignment,
             cancelled=cancelled,
         )
 

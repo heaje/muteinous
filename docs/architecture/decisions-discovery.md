@@ -25,6 +25,7 @@ Reference-based navigation, not a determination of amendment scope. Read the [fu
 - [Amendment 2026-12-30: log empty SEAD placeholder sounds at debug level (#374)](decisions-amendments-december.md#amendment-2026-12-30-log-empty-sead-placeholder-sounds-at-debug-level-374)
 - [Amendment 2026-12-30: quiet skipped notes for YS7_SAI tables (#384)](decisions-amendments-december.md#amendment-2026-12-30-quiet-skipped-notes-for-ys7_sai-tables-384)
 - [Amendment 2026-12-31: read raw ACM sounds that end early as far as they go (#446)](decisions-amendments-december.md#amendment-2026-12-31-read-raw-acm-sounds-that-end-early-as-far-as-they-go-446)
+- [Amendment 2026-12-31: report skipped clips in headerless Opus files (#385)](decisions-amendments-december.md#amendment-2026-12-31-report-skipped-clips-in-headerless-opus-files-385)
 
 ## Numbered decisions
 

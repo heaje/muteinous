@@ -78,8 +78,9 @@ reader yet.
 
 Headerless Opus packet clips and detected mono/stereo IMA ADPCM are read from
 recognized loose files by byte offset. ADPCM counts toward read coverage and
-the existing mostly-unread report. Long unread strict packet runs, complete
-variant clips, and recognized files with less than half of their bytes covered
+the existing mostly-unread report. Varied unread packet chains, complete
+variant clips, aligned short clips of at least three packets with a read-clip
+TOC byte, and recognized files with less than half of their bytes covered
 by Opus clips, ADPCM sounds and padding are reported as scan failures. See the
 [Opus packet reading guide](../../../../docs/opus-packet-reading.md) and the
 [ADPCM reading guide](../../../../docs/xbox-adpcm-reading.md). No app screen
