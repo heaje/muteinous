@@ -556,17 +556,38 @@ installation scan with all formats; `muteinous diagnose` on real archives;
 other games or producers; real damaged archives; peak memory; or behavior on
 Linux/macOS beyond CI.
 
-**P3A mod writing (#465, 2026-12-31).** Preparation censors direct P3A Ogg
-Opus entries through the existing Opus writer and stages changed entries in one
-added, stored version-1200 mod archive. The route and conflict rules are
-file-based; bank sounds and other encodings remain refused. The staged archive
-is checked before install, and the shared installer owns add and restore.
-Synthetic evidence is in the [P3A writer tests](../../tests/unit/plugins/video_games/formats/containers/test_p3a_writer.py),
+**P3A writing (#465, 2026-12-31).** Preparation censors eligible direct P3A
+Ogg Opus entries through the existing Opus writer. The recognized mod route
+remains first choice: `p3a_tool.exe`, a root-level version-1200 archive, and a
+usable `mods` folder add changed entries to one stored version-1200
+`mods/muteinous.p3a`. Existing conflicts remain refusals. Without a usable mod
+route (missing tool, subfolder archive, version 1100, or unusable `mods`
+folder), a safe rewrite may replace the source through the shared installer.
+The original is saved first and Restore returns it byte for byte. This applies
+the maintainer's #449 choice and D135 amendment; it adds no maintainer decision.
+One plan may mix additions and rewrites.
+
+Rewrite requires every possible competing `.p3a` and relevant folder to be
+checkable, no duplicate source name, no other archive or loose file with the
+same name, and a readable source. Names compare case-insensitively with slash
+direction normalized; Muteinous-managed additions are ignored. Conflicts are
+rechecked immediately before apply. Only selected entries change; unchanged
+stored data and record fields (except offset), table and data order, header, and
+dictionary are preserved. Changed entries keep their compression method, with
+sizes, offset and XXH64 checksums rebuilt. Layouts with unreadable entries,
+overlap/shared data, unsupported gaps or trailing data, or unsupported
+version/layout are refused. Staged output is re-read and checked; two-copy
+space is checked, and large archives are copied in chunks.
+
+Synthetic evidence is in the [rewriter tests](../../tests/unit/plugins/video_games/formats/containers/test_p3a_rewriter.py),
 [mod tests](../../tests/unit/plugins/video_games/test_p3a_mods.py), and
 [workflow tests](../../tests/integration/workflow/test_prepare_p3a.py). These
-are implementation choices under D133/D135, not new decisions. No Muteinous
-output is confirmed in any game. Load order, archive layouts in subfolders,
-and version 1100 archives are not verified. The format author's [P3A format
+are implementation choices under D133/D135 and #449, not new decisions. No game
+has been confirmed to accept a rewritten archive or a Muteinous mod file. Real
+archive alignment/packing, very-large-archive speed and memory are unverified.
+Copies under another name, in other container kinds, or outside the game folder
+are not checked; the mod-route conflict check still omits subfolder archives.
+Installation is Windows-only. The format author's [P3A format
 project](https://github.com/ph3at/p3a-format) describes shipped tooling and
 overlay replacement support, but does not document this folder, filename, or
 load order. Only `p3a_tool.exe` is accepted; the format author's README spells

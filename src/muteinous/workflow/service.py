@@ -116,6 +116,7 @@ from muteinous.plugins.video_games.formats.audio.supported import (
 )
 from muteinous.plugins.video_games.formats.errors import ReadCancelled
 from muteinous.plugins.video_games.originals import SourceOriginals
+from muteinous.plugins.video_games.p3a_mods import ModProblem
 from muteinous.plugins.video_games.scanning.job import (
     SCAN_BACKEND,
     submit_scan,
@@ -154,6 +155,7 @@ from muteinous.workflow.persistence import (
 )
 from muteinous.workflow.prepare import (
     BlockedLine,
+    LineBlock,
     PreparedInstall,
     PrepareRefusal,
     PrepareScope,
@@ -163,7 +165,7 @@ from muteinous.workflow.prepare import (
     vpk_problem_block,
     write_prepared,
 )
-from muteinous.workflow.prepare_p3a import mod_checker
+from muteinous.workflow.prepare_p3a import mod_checker, p3a_parts
 from muteinous.workflow.prepare_vpk import (
     prepared_vpk_routes,
     vpk_checker,
@@ -1412,6 +1414,38 @@ class GameSession:
                 prepared.review, prepared.excluded, prepared.plan.basis
             )
             if compared == ():
+                p3a_lines: dict[str, tuple[str, str]] = {}
+                for line in prepared.lines:
+                    parts = p3a_parts(
+                        line.segment_id,
+                        prepared.review.scan.audio[line.segment_id].native_encoding,
+                    )
+                    if parts is not None:
+                        p3a_lines[line.segment_id] = parts
+                if p3a_lines:
+                    checked = mod_checker(self.folder, self.service.app_root)(p3a_lines)
+                    for sid, parts in p3a_lines.items():
+                        problem = checked.problems.get(sid)
+                        if problem is not None:
+                            reason = (
+                                LineBlock.ARCHIVE_UNUSABLE
+                                if problem is ModProblem.UNUSABLE
+                                else LineBlock.MOD_CONFLICT
+                            )
+                            return PrepareRefusal(
+                                RefusalKind.LINES_BLOCKED,
+                                lines=(BlockedLine(sid, (reason,)),),
+                            )
+                        expected_destination = (
+                            parts[0] if sid in checked.rewrites else checked.destination
+                        )
+                        line = next(
+                            item for item in prepared.lines if item.segment_id == sid
+                        )
+                        if expected_destination is None or (
+                            expected_destination != line.destination
+                        ):
+                            return PrepareRefusal(RefusalKind.GAME_CHANGED)
                 routes = prepared_vpk_routes(
                     [
                         (

@@ -53,6 +53,9 @@ from muteinous.plugins.video_games.formats.audio.wwise_copies import (
     CopyProblem,
     CopyTarget,
 )
+from muteinous.plugins.video_games.formats.containers.p3a_rewriter import (
+    rewrite_p3a,
+)
 from muteinous.plugins.video_games.formats.containers.vpk_writer import (
     VPKLayout,
     target_volume,
@@ -114,7 +117,7 @@ class LineBlock(StrEnum):
     UNDECIDED = "undecided"
     NOT_ANALYZED = "not-analyzed"
     UNSUPPORTED_FORMAT = "unsupported-format"
-    NO_MOD_ROUTE = "no-mod-route"
+    ARCHIVE_UNUSABLE = "unusable-archive"
     MOD_CONFLICT = "mod-conflict"
     LOAD_ORDER_UNCLEAR = "load-order-unclear"
     SIGNED = "signed-archive"
@@ -344,7 +347,7 @@ def scope_of(
         p3a_problems = (
             checked.problems
             if checked is not None
-            else {sid: ModProblem.NO_ROUTE for sid in p3a_candidates}
+            else {sid: ModProblem.UNUSABLE for sid in p3a_candidates}
         )
     else:
         p3a_problems = {}
@@ -409,8 +412,8 @@ def scope_of(
             is_mp3 = is_mp3 or (stored and encoding == "mp3")
             if p3a and sid in p3a_problems:
                 reason = (
-                    LineBlock.NO_MOD_ROUTE
-                    if p3a_problems[sid] is ModProblem.NO_ROUTE
+                    LineBlock.ARCHIVE_UNUSABLE
+                    if p3a_problems[sid] is ModProblem.UNUSABLE
                     else LineBlock.MOD_CONFLICT
                 )
                 blocked.append(BlockedLine(sid, (reason,)))
@@ -575,6 +578,31 @@ def write_prepared(
     root = app / "prepared"
     sizes = {source.path: source.size for source in review.stamp.sources}
     needed = 0
+    p3a_lines = {
+        sid: parts
+        for sid in scope.changing
+        if (parts := p3a_parts(sid, review.scan.audio[sid].native_encoding)) is not None
+    }
+    checked_mod = mod_check(p3a_lines) if p3a_lines else ModCheck(None, {})
+    p3a_blocked = tuple(
+        BlockedLine(
+            sid,
+            (
+                LineBlock.ARCHIVE_UNUSABLE
+                if checked_mod.problems.get(sid) is ModProblem.UNUSABLE
+                else LineBlock.MOD_CONFLICT,
+            ),
+        )
+        for sid in p3a_lines
+        if sid in checked_mod.problems
+        or (sid not in checked_mod.rewrites and checked_mod.destination is None)
+    )
+    if p3a_blocked:
+        return PrepareRefusal(RefusalKind.LINES_BLOCKED, lines=p3a_blocked)
+    p3a_rewrite_archives = {
+        p3a_lines[sid][0] for sid in checked_mod.rewrites if sid in p3a_lines
+    }
+    needed += sum(2 * sizes[archive] for archive in p3a_rewrite_archives)
     zip_archives: set[str] = set()
     wwise_sids = {
         sid
@@ -692,13 +720,6 @@ def write_prepared(
     payload = area.path
     done = False
     try:
-        p3a_lines = {
-            sid: parts
-            for sid in scope.changing
-            if (parts := p3a_parts(sid, review.scan.audio[sid].native_encoding))
-            is not None
-        }
-        checked_mod = mod_check(p3a_lines) if p3a_lines else ModCheck(None, {})
         vpk_lines = {
             sid: parts
             for sid in scope.changing
@@ -722,24 +743,6 @@ def write_prepared(
                 RefusalKind.LINES_BLOCKED,
                 lines=tuple(vpk_blocked),
             )
-        if p3a_lines and (checked_mod.destination is None or checked_mod.problems):
-            return PrepareRefusal(
-                RefusalKind.LINES_BLOCKED,
-                lines=tuple(
-                    BlockedLine(
-                        sid,
-                        (
-                            LineBlock.NO_MOD_ROUTE
-                            if checked_mod.destination is None
-                            or checked_mod.problems.get(sid) is ModProblem.NO_ROUTE
-                            else LineBlock.MOD_CONFLICT,
-                        ),
-                    )
-                    for sid in p3a_lines
-                    if checked_mod.destination is None
-                    or checked_mod.problems.get(sid) is not None
-                ),
-            )
         try:
             view = OriginalView(game, app_root)
         except OriginalUnavailable as error:
@@ -752,6 +755,8 @@ def write_prepared(
         sources = P3ASources()
         p3a_staged: list[tuple[str, Path, SourceFingerprint]] = []
         p3a_lines_prepared: list[PreparedLine] = []
+        p3a_replacements: dict[str, dict[str, Path]] = {}
+        p3a_rewrite_lines: dict[str, list[PreparedLine]] = {}
         zip_layouts: dict[str, ZipLayout] = {}
         zip_staged: dict[str, dict[str, Path]] = {}
         zip_prepared: dict[str, list[PreparedLine]] = {}
@@ -986,17 +991,30 @@ def write_prepared(
                     staged.unlink()
                     continue
                 assert parts is not None
-                p3a_staged.append((parts[1], staged, result))
-                p3a_lines_prepared.append(
-                    PreparedLine(
-                        sid,
-                        checked_mod.destination or "",
-                        review.scan.fingerprints[asset],
-                        result,
-                        pcm,
-                        ranges,
+                if sid in checked_mod.rewrites:
+                    p3a_replacements.setdefault(parts[0], {})[parts[1]] = staged
+                    p3a_rewrite_lines.setdefault(parts[0], []).append(
+                        PreparedLine(
+                            sid,
+                            parts[0],
+                            review.scan.fingerprints[asset],
+                            result,
+                            pcm,
+                            ranges,
+                        )
                     )
-                )
+                else:
+                    p3a_staged.append((parts[1], staged, result))
+                    p3a_lines_prepared.append(
+                        PreparedLine(
+                            sid,
+                            checked_mod.destination or "",
+                            review.scan.fingerprints[asset],
+                            result,
+                            pcm,
+                            ranges,
+                        )
+                    )
                 continue
             if result == fingerprint:
                 staged.unlink()
@@ -1045,6 +1063,33 @@ def write_prepared(
             lines.extend(
                 replace(line, staged=mod_fingerprint) for line in p3a_lines_prepared
             )
+
+        for archive_index, (archive, replacements) in enumerate(
+            p3a_replacements.items()
+        ):
+            first_sid = p3a_rewrite_lines[archive][0].segment_id
+            staged_archive = payload / f"p3a-{archive_index:06d}.p3a"
+            original_fingerprint = review.scan.fingerprints[SourceAssetId(archive)]
+            try:
+                result = rewrite_p3a(
+                    view.path(Path(archive)),
+                    staged_archive,
+                    replacements,
+                    fingerprint=original_fingerprint,
+                    cancelled=cancelled,
+                )
+            except ReadCancelled:
+                raise
+            except _WRITER_ERRORS as error:
+                return _writer_refusal(first_sid, error)
+            operations.append(
+                ReplaceFile(archive, staged_archive, result, original_fingerprint)
+            )
+            lines.extend(
+                replace(line, staged=result) for line in p3a_rewrite_lines[archive]
+            )
+            for staged_sound in replacements.values():
+                staged_sound.unlink(missing_ok=True)
 
         for archive_index, (archive, replacements) in enumerate(zip_staged.items()):
             first_sid = zip_prepared[archive][0].segment_id
