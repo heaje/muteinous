@@ -2,7 +2,10 @@
 
 from pathlib import Path
 
-from muteinous.infrastructure.sources.fingerprints import open_stable_source
+from muteinous.infrastructure.sources.fingerprints import (
+    UnstableSourceError,
+    open_stable_source,
+)
 from muteinous.plugins.video_games.formats.audio.base import AudioFormat
 from muteinous.plugins.video_games.formats.errors import (
     MalformedFormat,
@@ -23,6 +26,7 @@ def could_hold_speech(
     sibling_names: set[str],
 ) -> bool:
     """Whether a changed ordinary game file might contain speech."""
+    unclaimed = False
     try:
         if is_owned_volume(relative.name, formats, sibling_names):
             return True
@@ -33,6 +37,7 @@ def could_hold_speech(
         with open_stable_source(root / relative) as (stream, size):
             fmt = claim_stream(stream, size, formats, claimed, cancelled=lambda: False)
             if fmt is None:
+                unclaimed = True
                 return False
             if (
                 fmt.sounds is None
@@ -48,5 +53,7 @@ def could_hold_speech(
             finally:
                 if listing.release is not None:
                     listing.release()
+    except UnstableSourceError:
+        return not unclaimed
     except OSError, MalformedFormat, UnsupportedFormat:
         return True
