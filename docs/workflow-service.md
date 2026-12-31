@@ -52,7 +52,8 @@ If the volume is refused, the service can run without saving results.
 ## Prepare step
 
 `GameSession.prepare(review, exclude=..., cancelled=...)` turns a reviewed scope
-into staged censored loose PCM/ADPCM WAV, loose Ogg Opus, or loose MP3 files and an install plan.
+into staged censored loose PCM/ADPCM WAV, loose Ogg Opus, loose MP3, or eligible
+Ogg Opus entries in P3A archives, and an install plan.
 Every plan is marked experimental because game loading is unproven. The
 developer install command applies it only after its explicit confirmations and
 final freshness check.
@@ -62,7 +63,10 @@ final freshness check.
   folder is reported as `FOLDER_UNREADABLE` with paths; scanning again cannot
   fix it. A line blocks when it has not been analyzed,
   is unaligned or undecided, or would change and is not a loose PCM/ADPCM WAV,
-  loose Ogg Opus, or loose MP3. Sub-sounds and other encodings are refused.
+  loose Ogg Opus, loose MP3, or eligible direct P3A Ogg Opus entry. P3A bank
+  sounds and other encodings are refused. P3A entries without a recognized mod
+  route block as `no-mod-route`; archive-name collisions, unreadable relevant
+  archives, or an unowned destination mod archive block as `mod-conflict`.
   Any blocking line refuses preparation
   (`LINES_BLOCKED`) until it is resolved or left out.
   Language that is unverified, or that language rules leave out, is a warning
@@ -74,13 +78,19 @@ final freshness check.
   game that changed (`GAME_CHANGED`), an installation that must be restored
   first (`RESTORE_FIRST`), not enough free space (`NOT_ENOUGH_SPACE`), and a line
   that could not be written (`LINE_FAILED`, with the line and a `LineFailure`
-  cause). Nothing is staged until the review has been checked against the
+  cause). P3A conflicts are checked again immediately before apply. Nothing is
+  staged until the review has been checked against the
   current settings, scan and game. Preparation never changes the game files; if
   a line fails, the staged work is removed. Cancellation raises
   `WorkflowCancelled`.
 - Staged files: a successful call returns a `PreparedInstall`. Its staged files
   live under the application data folder until it is closed (`close()` or a
   `with` block). Abandoned staging is removed by the next preparation.
+- Added files: censored P3A entries are packed into one staged
+  `mods/muteinous.p3a` archive, with changed entry names only, version 1200 and
+  stored entries. The shared installer installs it as an added file; restore
+  removes it and any `mods` folder created by Muteinous. Existing destination
+  files are never overwritten.
 - Recorded scope: the applied version-2 manifest records excluded line IDs,
   scanned/changed counts, excluded matching and blocked counts, language
   coverage counts, and unreadable-file counts. It stores no words or dialogue;
@@ -95,12 +105,16 @@ final freshness check.
   files by size and modification time; `Installer.apply` additionally verifies
   the content of every file the plan replaces.
 
-Limits: only loose PCM/ADPCM WAV, Ogg Opus, or MP3 files and silence censorship
-are prepared. Only censored parts change; ADPCM blocks and MP3 frames around
-cuts are re-encoded once because both formats are lossy, and nearby Opus
-packets are re-encoded. MP3 headers/side information and reservoir bytes
-holding audio change only around cuts; frame sizes remain fixed and other
-bytes are preserved. The MP3 LAME tag's music checksum is recomputed when the source checksum is valid; otherwise, the tag is left unchanged.
+Limits: only loose PCM/ADPCM WAV, Ogg Opus, or MP3 files, and direct P3A Ogg
+Opus entries on the recognized mod route, are prepared, and only for silence
+censorship. P3A routing is file-based: `p3a_tool.exe` and the version-1200
+source archive must be files directly in the game folder. Only censored parts
+change; ADPCM blocks and MP3 frames around cuts are re-encoded once because both
+formats are lossy, and nearby Opus packets are re-encoded. MP3 headers/side
+information and reservoir bytes holding audio change only around cuts; frame
+sizes remain fixed and other bytes are preserved. The MP3 LAME tag's music
+checksum is recomputed when the source checksum is valid; otherwise, the tag is
+left unchanged.
 Unsupported WAV encodings, MP3 inside WAV, subsounds, and non-silence styles
 are refused. Synthetic tests only: no real game audio, listening test, or game
 acceptance has been verified.

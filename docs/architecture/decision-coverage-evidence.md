@@ -556,6 +556,22 @@ installation scan with all formats; `muteinous diagnose` on real archives;
 other games or producers; real damaged archives; peak memory; or behavior on
 Linux/macOS beyond CI.
 
+**P3A mod writing (#465, 2026-12-31).** Preparation censors direct P3A Ogg
+Opus entries through the existing Opus writer and stages changed entries in one
+added, stored version-1200 mod archive. The route and conflict rules are
+file-based; bank sounds and other encodings remain refused. The staged archive
+is checked before install, and the shared installer owns add and restore.
+Synthetic evidence is in the [P3A writer tests](../../tests/unit/plugins/video_games/formats/containers/test_p3a_writer.py),
+[mod tests](../../tests/unit/plugins/video_games/test_p3a_mods.py), and
+[workflow tests](../../tests/integration/workflow/test_prepare_p3a.py). These
+are implementation choices under D133/D135, not new decisions. No Muteinous
+output is confirmed in any game. Load order, archive layouts in subfolders,
+and version 1100 archives are not verified. The format author's [P3A format
+project](https://github.com/ph3at/p3a-format) describes shipped tooling and
+overlay replacement support, but does not document this folder, filename, or
+load order. Only `p3a_tool.exe` is accepted; the format author's README spells
+the tool `p3atool.exe`, which is not accepted.
+
 ## SEAD header variant survey (#266)
 
 Docs-only; no code or behavior change and no decision status change. The
