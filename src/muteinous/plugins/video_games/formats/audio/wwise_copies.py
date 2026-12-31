@@ -230,19 +230,6 @@ def _digest(stream: BinaryIO, offset: int, amount: int) -> bytes:
     return hasher.digest()
 
 
-def _prefix_equal(a: BinaryIO, ao: int, b: BinaryIO, bo: int, amount: int) -> bool:
-    position = 0
-    while position < amount:
-        count = min(_BLOCK, amount - position)
-        a.seek(ao + position)
-        b.seek(bo + position)
-        left, right = a.read(count), b.read(count)
-        if len(left) != count or left != right:
-            return False
-        position += count
-    return True
-
-
 def _render_digest(
     stream: BinaryIO, ref: MediaRef, instruction: AudioInstruction, amount: int
 ) -> bytes:
@@ -372,8 +359,6 @@ def _evaluate_prefetch(
     cancelled: Callable[[], bool] | None,
 ) -> CopyPlan:
     prefetch_patches: dict[str, list[MediaPatch]] = {}
-    prefix_index: dict[bytes, list[MediaRef]] = {}
-    prefix_index_built = False
     targets_by_format: dict[tuple[int | None, int | None, int | None], list[str]] = {}
     targets_by_media_id: dict[int, list[str]] = {}
     active_by_format: dict[tuple[int | None, int | None, int | None], set[str]] = {}
@@ -402,7 +387,8 @@ def _evaluate_prefetch(
         if ref.media_id is not None:
             active_by_media_id[ref.media_id].discard(key)
 
-    explanations_by_prefetch: list[tuple[MediaRef, tuple[MediaRef, ...]]] = []
+    pending_prefetches: list[tuple[MediaRef, bytes, bytes]] = []
+    sizes_by_bucket: dict[bytes, set[int]] = {}
     for pref in index.media:
         _check(cancelled)
         media = pref.media
@@ -418,32 +404,54 @@ def _evaluate_prefetch(
             or (pref.media_id is not None and active_by_media_id.get(pref.media_id))
         ):
             continue
-        if not prefix_index_built:
-            for full in index.media:
-                _check(cancelled)
-                if full.media.complete:
-                    with paths(full.path).open("rb") as stream:
-                        stream.seek(full.offset)
-                        prefix_index.setdefault(stream.read(16), []).append(full)
-            prefix_index_built = True
         with paths(pref.path).open("rb") as stream:
             stream.seek(pref.offset)
             prefix = stream.read(16)
-        explanations: list[MediaRef] = []
-        with paths(pref.path).open("rb") as pstream:
-            for full in prefix_index.get(prefix, ()):
-                _check(cancelled)
-                if full.size < pref.size:
+            own_digest = _digest(stream, pref.offset, pref.size)
+        pending_prefetches.append((pref, prefix, own_digest))
+        sizes_by_bucket.setdefault(prefix, set()).add(pref.size)
+
+    digest_index: dict[tuple[bytes, int, bytes], list[MediaRef]] = {}
+    if sizes_by_bucket:
+        for full in index.media:
+            _check(cancelled)
+            if not full.media.complete:
+                continue
+            with paths(full.path).open("rb") as stream:
+                stream.seek(full.offset)
+                bucket = stream.read(16)
+                lengths = tuple(
+                    size
+                    for size in sorted(sizes_by_bucket.get(bucket, ()))
+                    if size <= full.size
+                )
+                if not lengths:
                     continue
-                with paths(full.path).open("rb") as qstream:
-                    if _prefix_equal(
-                        pstream, pref.offset, qstream, full.offset, pref.size
-                    ):
-                        explanations.append(full)
-        explanations_by_prefetch.append((pref, tuple(explanations)))
+                stream.seek(full.offset)
+                hasher = blake3()
+                position = 0
+                for amount in lengths:
+                    while position < amount:
+                        _check(cancelled)
+                        block = stream.read(min(_BLOCK, amount - position))
+                        if not block:
+                            raise OSError("short Wwise sample read")
+                        hasher.update(block)
+                        position += len(block)
+                    digest_index.setdefault(
+                        (bucket, amount, hasher.digest()), []
+                    ).append(full)
+
+    explanations_by_prefetch = [
+        (pref, tuple(digest_index.get((bucket, pref.size, own_digest), ())))
+        for pref, bucket, own_digest in pending_prefetches
+    ]
 
     render_digests: dict[tuple[str, str | None, int, int, int], bytes] = {}
-    own_digests: dict[tuple[str, int, int], bytes] = {}
+    own_digests = {
+        (pref.path, pref.offset, pref.size): digest
+        for pref, _, digest in pending_prefetches
+    }
 
     while True:
         changed = False

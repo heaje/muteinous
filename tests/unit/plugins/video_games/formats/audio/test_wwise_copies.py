@@ -291,8 +291,14 @@ def test_many_distinct_sounds_bound_digest_and_render_calls(
         for number in range(count)
     }
     calls = {"digest": 0, "render": 0}
+    path_calls = 0
     original_digest = copies._digest
     original_render = copies._render_digest
+
+    def resolve_path(path: str) -> Path:
+        nonlocal path_calls
+        path_calls += 1
+        return paths[path]
 
     def counted_digest(*args: object, **kwargs: object) -> bytes:
         calls["digest"] += 1
@@ -304,11 +310,42 @@ def test_many_distinct_sounds_bound_digest_and_render_calls(
 
     monkeypatch.setattr(copies, "_digest", counted_digest)
     monkeypatch.setattr(copies, "_render_digest", counted_render)
-    plan = plan_copies(index, targets, paths.__getitem__)
+    plan = plan_copies(index, targets, resolve_path)
     assert plan.problems == {}
     assert len(plan.patches["prefetch.bnk"]) == count
     assert calls["digest"] <= 4 * count
     assert calls["render"] <= 2 * count
+    assert path_calls <= 6 * count
+
+
+def test_prefetches_with_distinct_sizes_share_prefix_bucket(tmp_path: Path) -> None:
+    full = _wem()
+    parsed = parse_media(io.BytesIO(full), 0, len(full))
+    assert parsed is not None and parsed.data_offset is not None
+    short_size = parsed.data_offset + 8
+    long_size = parsed.data_offset + 16
+    bank = build_bank(
+        [
+            (4, full[:short_size]),
+            (5, full[:long_size]),
+        ]
+    )
+    sources = {}
+    for name, data in {"target.wem": full, "prefetch.bnk": bank}.items():
+        sources[name] = tmp_path / name
+        sources[name].write_bytes(data)
+    index = index_wwise((name, path) for name, path in sources.items())
+    target = CopyTarget(
+        "target.wem", None, PCMFormat(8000, 1, "s16", 16), _instruction()
+    )
+
+    plan = plan_copies(index, {"target": target}, sources.__getitem__)
+
+    assert plan.problems == {}
+    assert {patch.length for patch in plan.patches["prefetch.bnk"]} == {
+        short_size,
+        long_size,
+    }
 
 
 def test_unrenderable_prefetch_target_is_reported_as_layout(
