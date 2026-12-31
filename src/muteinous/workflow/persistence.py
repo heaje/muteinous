@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -14,7 +13,7 @@ from muteinous.core.preview import PreviewService
 from muteinous.core.scan import ScanResult
 from muteinous.core.speech.results import SpeechScanResult
 from muteinous.infrastructure.jobs.queue import JobQueue
-from muteinous.infrastructure.platform.windows_drives import is_local_ntfs_drive
+from muteinous.infrastructure.platform.installation_volume import volume_problem
 from muteinous.infrastructure.sources.scheduled import OriginalCheck
 from muteinous.infrastructure.storage._filesystem import StorageError
 from muteinous.infrastructure.storage.bundles import ResultStore
@@ -26,12 +25,14 @@ from muteinous.plugins.video_games.formats.audio.base import AudioFormat
 from muteinous.plugins.video_games.scanning.persistence import InstallationPersistence
 
 
-def supports_saved_results(app_root: Path) -> bool:
-    """Use durable results only on a local fixed NTFS Windows volume."""
-    if sys.platform != "win32":
-        return False
-    drive = app_root.resolve().drive
-    return len(drive) == 2 and drive[1] == ":" and is_local_ntfs_drive(drive + "\\")
+def saved_results_problem(app_root: Path) -> str | None:
+    """Require app and results roots to remain on supported durable volumes."""
+    app = app_root.resolve()
+    for path in (app, app / "results"):
+        problem = volume_problem(path)
+        if problem is not None:
+            return problem
+    return None
 
 
 class SavedResults:

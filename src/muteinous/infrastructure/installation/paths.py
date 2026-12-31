@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import stat
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -48,14 +49,20 @@ def validate_root(game_root: Path, app_root: Path) -> tuple[Path, Path]:
                 blocks=(
                     Block(
                         BlockKind.UNSUPPORTED_DRIVE,
-                        "Muteinous can only change games on a local NTFS drive.",
+                        (
+                            "Muteinous can only change games on a local NTFS drive."
+                            if sys.platform == "win32"
+                            else "Muteinous can only change games on a supported local drive. "
+                            + problem
+                        ),
                     ),
                 )
             )
         )
-    problem = volume_problem(app)
-    if problem is not None:
-        raise InstallationError(problem)
+    for app_path in (app, app / "installations"):
+        problem = volume_problem(app_path)
+        if problem is not None:
+            raise InstallationError(problem)
     return root, app
 
 

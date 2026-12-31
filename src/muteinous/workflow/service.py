@@ -148,7 +148,7 @@ from muteinous.workflow.persistence import (
     SavedResults,
     compute_edit_basis,
     record_edit_basis,
-    supports_saved_results,
+    saved_results_problem,
 )
 from muteinous.workflow.prepare import (
     PreparedInstall,
@@ -263,7 +263,8 @@ class WorkflowService:
         self.app_root = app_root
         self.models_root = models_root
         self.tools_root = tools_root
-        self.durable = supports_saved_results(app_root)
+        self.saved_results_problem = saved_results_problem(app_root)
+        self.durable = self.saved_results_problem is None
 
         def validate(plan: JobPlan) -> str | None:
             from muteinous.workflow.filtering import FILTERING_BACKEND

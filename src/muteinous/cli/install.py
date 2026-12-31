@@ -192,7 +192,11 @@ def _report(report: GuardReport) -> None:
             case BlockKind.UNSUPPORTED_SYSTEM:
                 action = "Use a supported Windows system."
             case BlockKind.UNSUPPORTED_DRIVE:
-                action = "Use a local NTFS drive."
+                action = (
+                    "Use a local NTFS drive."
+                    if sys.platform == "win32"
+                    else "Use a supported local drive."
+                )
             case BlockKind.GAME_RUNNING:
                 action = "Close the game and its launcher."
             case BlockKind.RUNNING_UNKNOWN:
@@ -465,7 +469,8 @@ def _plan_or_apply(
                 if not service.durable:
                     print(
                         "This system does not save results, so plan and apply cannot work here. "
-                        "Use Windows with a local NTFS app folder."
+                        "Use Windows with a local NTFS app folder. "
+                        + (service.saved_results_problem or "")
                     )
                     return 1
                 print(

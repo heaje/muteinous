@@ -89,7 +89,6 @@ def _setup(
         "speech_analysis_signature",
         lambda *_args, **_kwargs: pipe.signature,
     )
-    monkeypatch.setattr(workflow_service, "supports_saved_results", lambda _root: True)
     factory = cast(
         Callable[[Path, pytest.MonkeyPatch], object],
         getattr(diagnose_helpers.installed_fake_judge, "__wrapped__"),
@@ -202,14 +201,19 @@ def test_plan_and_apply_explain_unsupported_saved_results(
 ) -> None:
     folder = tmp_path / "g"
     folder.mkdir()
-    monkeypatch.setattr(workflow_service, "supports_saved_results", lambda _root: False)
+    monkeypatch.setattr(
+        workflow_service, "saved_results_problem", lambda _root: "test volume refused."
+    )
     monkeypatch.setattr(sys, "stdin", SimpleNamespace(isatty=lambda: True))
     expected = "This system does not save results, so plan and apply cannot work here."
     assert cli.main(_args("plan", folder, tmp_path)) == 1
-    assert expected in capsys.readouterr().out
+    output = capsys.readouterr().out
+    assert expected in output
+    assert "test volume refused." in output
     assert cli.main(_args("apply", folder, tmp_path)) == 1
     output = capsys.readouterr().out
     assert expected in output
+    assert "test volume refused." in output
     assert "Windows with a local NTFS app folder" in output
 
 

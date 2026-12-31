@@ -932,6 +932,7 @@ on 2026-12-29 and relayed by the supervising session as “Merge now, add the
 check next,” is to retain this behavior here. A post-scan check is follow-up
 work on issue #255: it will report only referenced sounds not actually listed
 from another package. That check is not implemented here.
+
 Names, imports, and exports are each limited to 500,000 entries; decoded name
 text to 16 Mi characters; compressed block entries to 65,536; sound identities
 to 1,024 characters; and sound or unclassifiable exports to 65,536. Exceeding
@@ -996,3 +997,22 @@ sampled packages of the 19,478, including 118 previously reported malformed, wer
 unsupported after it), and [PR #432](https://github.com/heaje/muteinous/pull/432) made
 clearly cut-off packages malformed again (see the reporting update at the top of this
 section). The current rule is in the [package guide](../unreal-package-reading.md).
+
+## Saved results on Linux and macOS (#473)
+
+Saved results, saved originals, and the installation manifest now share a
+platform-specific local-volume rule. Synthetic tests in
+[platform unit tests](../../tests/unit/infrastructure/platform/) cover the
+volume checks; portability CI exercises the Linux ext4 and macOS APFS hosted
+runners. The Linux portability job remounts the hosted runner's root with
+barriers on, because the runner image turns them off and the check refuses
+that. macOS installer file and folder flushes fail rather than falling back
+to weaker flushes, and the app folder's parent is flushed. Portability CI
+results are recorded on the PR.
+
+Not verified: behavior on a real Linux or macOS computer, removable, network,
+or LUKS disk, power loss, or a real installation. The saved-results guarantee
+still excludes power-loss durability (D125); results are rehashed before reuse.
+Extended attributes and resource forks remain outside the integrity guarantee.
+
+2026-12-31 (#473): this adds volume-boundary evidence for [D01](decision-coverage-native-boundaries.md#d01), [D19](decision-coverage-native-boundaries.md#d19), [D108](decision-coverage-storage.md#d108), [D109](decision-coverage-storage.md#d109), and portability-job coverage for [D165](decision-coverage-governance.md#d165).

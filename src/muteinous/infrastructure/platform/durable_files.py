@@ -21,11 +21,8 @@ def sync_file(fileno: int) -> None:
     if sys.platform == "darwin":
         import fcntl
 
-        try:
-            fcntl.fcntl(fileno, fcntl.F_FULLFSYNC)
-            return
-        except OSError:
-            pass
+        fcntl.fcntl(fileno, fcntl.F_FULLFSYNC)
+        return
     os.fsync(fileno)
 
 
@@ -37,11 +34,8 @@ def sync_directory(path: Path) -> None:
         if sys.platform == "darwin":
             import fcntl
 
-            try:
-                fcntl.fcntl(descriptor, fcntl.F_FULLFSYNC)
-                return
-            except OSError:
-                pass
+            fcntl.fcntl(descriptor, fcntl.F_FULLFSYNC)
+            return
         os.fsync(descriptor)
     finally:
         os.close(descriptor)

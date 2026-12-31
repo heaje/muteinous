@@ -125,7 +125,6 @@ def test_folder_becoming_unreadable_after_scan_refuses_prepare(
 def test_installed_outdated_recalculates_saved_censorship_and_scope(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(workflow_service, "supports_saved_results", lambda _root: True)
     service, session, review = prepare_helpers._review(
         tmp_path, monkeypatch, extra=("other.wav",), program=True
     )

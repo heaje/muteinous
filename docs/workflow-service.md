@@ -45,9 +45,9 @@ job progress, scan/speech completion, judge availability, applied choices and
 problems. Scan, judge and queued work accept cooperative cancellation; a
 completed cancellation raises `WorkflowCancelled`.
 
-Durable saved results are supported only when the app root is on a local fixed
-NTFS drive on Windows. On other systems the service can run without durable
-results.
+Saved results require the supported local app-root volume described in the
+[storage foundation](storage-foundation.md#filesystem-and-concurrency-limits).
+If the volume is refused, the service can run without saving results.
 
 ## Prepare step
 

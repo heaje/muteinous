@@ -1,6 +1,6 @@
 # Filtering result bundles
 
-Entry points are [`filtering_signature`](../src/muteinous/core/filtering/results.py), `evaluate_filtering`, and [`ScanPersistence.filtering_selection`](../src/muteinous/infrastructure/storage/scan_persistence.py), `load_filtering`, and `publish_filtering`. The workflow service composes these operations for the developer diagnostic (#102); persistence is used only when the app root is on a local fixed NTFS Windows drive.
+Entry points are [`filtering_signature`](../src/muteinous/core/filtering/results.py), `evaluate_filtering`, and [`ScanPersistence.filtering_selection`](../src/muteinous/infrastructure/storage/scan_persistence.py), `load_filtering`, and `publish_filtering`. The workflow service composes these operations for the developer diagnostic (#102); persistence uses the supported app-root volume rule in the [storage foundation](storage-foundation.md#filesystem-and-concurrency-limits).
 
 The signature includes its schema number; every `JudgeIdentity` field (including `low_confidence_below`); `JUDGE_INPUT_IDENTITY`; `MATCH_RULES_IDENTITY` (bumped when code can change matched occurrences, targets, or classifications); catalog ID, version, and content hash; and `policy_fingerprint`. It excludes audio margins/styles and text enablement/style. Any included signature change—including a word preference, preset, or region change—re-judges all contextual occurrences.
 
