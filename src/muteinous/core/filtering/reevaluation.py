@@ -31,7 +31,11 @@ from muteinous.core.filtering.overrides import (
     OverrideApplication,
     apply_overrides,
 )
-from muteinous.core.filtering.results import FilteringResult, evaluate_filtering
+from muteinous.core.filtering.results import (
+    FilteringEvaluation,
+    FilteringResult,
+    evaluate_filtering,
+)
 from muteinous.core.filtering.settings import (
     PROVISIONAL_BEEP_HZ,
     PROVISIONAL_BEEP_LEVEL,
@@ -168,6 +172,7 @@ def language_reassessment_needed(recorded: EditBasis) -> bool:
 @dataclass(frozen=True, slots=True)
 class Recalculation:
     applied: OverrideApplication
+    evaluation: FilteringEvaluation
 
     @property
     def classified(self) -> tuple[ClassifiedOccurrence, ...]:
@@ -216,4 +221,4 @@ def recalculate_filtering(
         sources,
         previous=previous,
     )
-    return Recalculation(apply_overrides(evaluation, overrides))
+    return Recalculation(apply_overrides(evaluation, overrides), evaluation)

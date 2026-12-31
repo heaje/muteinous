@@ -9,18 +9,14 @@ from typing import Any
 
 from muteinous.core.audio.wav import WaveStorage
 from muteinous.core.filtering.audio_edits import AudioPlanStatus
-from muteinous.core.filtering.coverage import filtering_coverage
-from muteinous.core.filtering.judgment import ClassifiedOccurrence
-from muteinous.core.filtering.language import LanguageAssessment
-from muteinous.core.filtering.matching import Matcher
+from muteinous.core.filtering.coverage import FilteringCoverage
 from muteinous.core.preview import (
     DEFAULT_SUGGESTION_LIMIT,
     OpenOriginal,
     PreviewService,
 )
-from muteinous.core.scan import ScanResult
 from muteinous.core.speech.analysis import SpeechAssessmentKind
-from muteinous.core.speech.results import SpeechScanResult
+from muteinous.workflow.service import Review
 
 
 def check_preview_folder(destination: Path, scanned_folder: Path) -> str | None:
@@ -46,22 +42,12 @@ def check_preview_folder(destination: Path, scanned_folder: Path) -> str | None:
     return None
 
 
-def report_filtering(
-    scan: ScanResult,
-    *,
-    language: LanguageAssessment,
-    matcher: Matcher,
-    speech: SpeechScanResult | None,
-    classified: tuple[ClassifiedOccurrence, ...] | None,
-    excluded_by_language: int,
-    model_classified: tuple[ClassifiedOccurrence, ...] | None = None,
-) -> PreviewService | None:
+def report_filtering(review: Review) -> None:
     """Print grounded edit plans and separate coverage dimensions."""
-    service = (
-        PreviewService(scan, language, matcher, speech=speech, classified=classified)
-        if speech is not None and classified is not None
-        else None
-    )
+    scan = review.scan
+    speech = review.speech
+    service = review.preview
+    coverage: FilteringCoverage = review.coverage
     if service is not None:
         for segment in sorted(scan.segments, key=lambda item: item.id):
             line = service.line(segment.id)
@@ -86,24 +72,6 @@ def report_filtering(
             elif plan.status is AudioPlanStatus.BLOCKED:
                 for target in plan.blocked:
                     print(f"  {target.occurrence.entry_id} ({target.reason.value})")
-    coverage = filtering_coverage(
-        scan,
-        config=matcher.config,
-        language=language,
-        speech=speech,
-        model=model_classified if model_classified is not None else classified,
-        effective=classified,
-        audio_plans=(
-            (
-                line.audio
-                for segment in scan.segments
-                if (line := service.line(segment.id)).audio is not None
-                and line.speech is not None
-            )
-            if service is not None
-            else ()
-        ),
-    )
     inspection = coverage.inspection
     print(
         "Filtering coverage (counts only; not a claim that profanity was found or removed):"
@@ -148,7 +116,7 @@ def report_filtering(
             f"matched {c.matched} words; censored without judge {c.unconditional} words; "
             f"judged {c.decided} words; low confidence {c.low_confidence} words; "
             f"unresolved {c.unresolved} words; excluded by language before judging "
-            f"{excluded_by_language} words"
+            f"{review.excluded_by_language} words"
         )
     print("Text classification: not searched (no native text reader)")
     edits = coverage.required_edits.audio
@@ -162,7 +130,6 @@ def report_filtering(
     print(
         f"User choices: audio filtering {'on' if user.audio_enabled else 'off'}; text filtering {'on' if user.text_enabled else 'off'}; words kept by user choice audio {user.audio_kept}, text {user.text_kept}"
     )
-    return service
 
 
 def _enum_counts(values: Mapping[Any, int]) -> str:

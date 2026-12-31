@@ -1,5 +1,7 @@
 """Immutable scheduled speech-analysis result and cautious coverage summary."""
 
+from __future__ import annotations
+
 from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -42,6 +44,29 @@ def current_assessment(
     ):
         return SpeechAssessment(SpeechAssessmentKind.STALE_SOURCE)
     return assessment
+
+
+def current_results(scan: ScanResult, speech: SpeechScanResult) -> SpeechScanResult:
+    """Restrict saved speech evidence to this scan and mark stale sources."""
+    assessments = {
+        segment.id: assessment
+        for segment in scan.segments
+        if (assessment := current_assessment(scan, speech, segment.id)) is not None
+    }
+    analyses = {
+        segment_id: analysis
+        for segment_id, analysis in speech.analyses.items()
+        if segment_id in assessments
+        and assessments[segment_id].kind is not SpeechAssessmentKind.STALE_SOURCE
+    }
+    return SpeechScanResult(
+        speech.content_id,
+        speech.source_id,
+        speech.signature,
+        analyses,
+        assessments,
+        speech.source_fingerprints,
+    )
 
 
 @dataclass(frozen=True, slots=True)

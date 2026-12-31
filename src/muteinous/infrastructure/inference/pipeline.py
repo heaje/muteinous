@@ -68,6 +68,27 @@ def _default_aligner_backend() -> AlignerBackend:
     )
 
 
+def speech_analysis_signature(
+    recognizer_backend: RecognizerBackend | None = None,
+    aligner_backend: AlignerBackend | None = None,
+) -> AnalysisSignature:
+    """Compute speech identity without checking or loading installed models."""
+    recognizer = recognizer_backend or _default_recognizer_backend()
+    aligner = aligner_backend or _default_aligner_backend()
+
+    class IdentityStage:
+        def __init__(self, identity: Identity) -> None:
+            self.identity: Identity = identity
+
+    return analysis_signature(
+        cast(Recognizer, IdentityStage(recognizer.identity(recognizer.manifest))),
+        cast(Aligner, IdentityStage(aligner.identity(aligner.manifest))),
+        NoOpGate(),
+        limits=LIMITS_IDENTITY,
+        audio_preparation=PREPARATION_IDENTITY,
+    )
+
+
 @dataclass(frozen=True, slots=True)
 class SpeechPlan:
     engine: str
@@ -110,17 +131,7 @@ def plan_speech_analysis(
         if reason is not None:
             raise SetupBlocker(reason)
 
-    class IdentityStage:
-        def __init__(self, identity: Identity) -> None:
-            self.identity: Identity = identity
-
-    signature = analysis_signature(
-        cast(Recognizer, IdentityStage(recognizer.identity(recognizer.manifest))),
-        cast(Aligner, IdentityStage(aligner.identity(aligner.manifest))),
-        NoOpGate(),
-        limits=LIMITS_IDENTITY,
-        audio_preparation=PREPARATION_IDENTITY,
-    )
+    signature = speech_analysis_signature(recognizer, aligner)
     return SpeechPlan(
         recognizer.engine,
         tuple((model.model_id, model.revision) for model in manifests),
