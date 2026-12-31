@@ -16,6 +16,7 @@ from muteinous.infrastructure.installation.manifest import (
     serialize_manifest,
     write_manifest,
 )
+from muteinous.infrastructure.installation.scope import InstallScope
 from muteinous.infrastructure.storage._filesystem import canonical_json
 from muteinous.models.source import SourceFingerprint
 
@@ -40,6 +41,16 @@ def sample_manifest() -> Manifest:
         files=(ManifestFile("audio/file.bin", "replace", FP, 12, FP, 11),),
         created_directories=("audio",),
         left_unchanged=(),
+        scope=InstallScope(
+            ("wav:excluded.wav",),
+            3,
+            1,
+            1,
+            (("unaligned", 1),),
+            1,
+            0,
+            2,
+        ),
     )
 
 
@@ -56,7 +67,7 @@ def test_manifest_round_trip_and_load_distinguishes_missing(tmp_path: Path) -> N
 @pytest.mark.parametrize(
     ("mutation", "message"),
     [
-        (lambda d: d.update(version=2), "version"),
+        (lambda d: d.update(version=1), "version"),
         (lambda d: d["files"][0].update(destination="../outside"), "destination"),
         (lambda d: d["files"][0].update(installed="sha256:bad"), "fingerprint"),
     ],

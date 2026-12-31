@@ -13,6 +13,7 @@ from muteinous.infrastructure.installation.paths import (
     validate_destination,
     validate_destinations,
 )
+from muteinous.infrastructure.installation.scope import InstallScope, validate_scope
 from muteinous.infrastructure.installation.survey import StampedFile
 from muteinous.infrastructure.platform import durable_files
 from muteinous.infrastructure.storage._filesystem import (
@@ -43,6 +44,7 @@ _TOP_KEYS = {
     "created_directories",
     "left_unchanged",
     "program_files",
+    "scope",
 }
 _FILE_KEYS = {
     "destination",
@@ -81,7 +83,8 @@ class Manifest:
     files: tuple[ManifestFile, ...]
     created_directories: tuple[str, ...]
     left_unchanged: tuple[str, ...]
-    version: int = 1
+    scope: InstallScope
+    version: int = 2
     program_files: tuple[StampedFile, ...] = ()
 
 
@@ -147,6 +150,18 @@ def manifest_data(manifest: Manifest) -> dict[str, object]:
             {"path": item.path, "size": item.size, "modified_ns": item.modified_ns}
             for item in manifest.program_files
         ],
+        "scope": {
+            "excluded": list(manifest.scope.excluded),
+            "lines_scanned": manifest.scope.lines_scanned,
+            "lines_changed": manifest.scope.lines_changed,
+            "left_out_with_match": manifest.scope.left_out_with_match,
+            "left_out_blocked": [
+                list(item) for item in manifest.scope.left_out_blocked
+            ],
+            "unverified_language": manifest.scope.unverified_language,
+            "left_by_language": manifest.scope.left_by_language,
+            "unreadable_files": manifest.scope.unreadable_files,
+        },
     }
 
 
@@ -165,8 +180,41 @@ def parse_manifest(raw: bytes) -> Manifest:
         ) from exc
     if set(value) != _TOP_KEYS:
         raise InstallationError("Installation manifest has unknown or missing fields.")
-    if type(value["version"]) is not int or value["version"] != 1:
+    if type(value["version"]) is not int or value["version"] != 2:
         raise InstallationError("Unsupported installation manifest version.")
+    scope_value = value["scope"]
+    scope_keys = {
+        "excluded",
+        "lines_scanned",
+        "lines_changed",
+        "left_out_with_match",
+        "left_out_blocked",
+        "unverified_language",
+        "left_by_language",
+        "unreadable_files",
+    }
+    if not isinstance(scope_value, dict) or set(scope_value) != scope_keys:
+        raise InstallationError("Invalid installation scope.")
+    excluded_value = scope_value["excluded"]
+    blocked_value = scope_value["left_out_blocked"]
+    if (
+        not isinstance(excluded_value, list)
+        or not isinstance(blocked_value, list)
+        or any(not isinstance(item, list) or len(item) != 2 for item in blocked_value)
+    ):
+        raise InstallationError("Invalid installation scope.")
+    scope = InstallScope(
+        tuple(excluded_value),
+        scope_value["lines_scanned"],
+        scope_value["lines_changed"],
+        scope_value["left_out_with_match"],
+        tuple(tuple(item) for item in blocked_value),
+        scope_value["unverified_language"],
+        scope_value["left_by_language"],
+        scope_value["unreadable_files"],
+    )
+    if not validate_scope(scope):
+        raise InstallationError("Invalid installation scope.")
     if not isinstance(value["game_root"], str) or not value["game_root"]:
         raise InstallationError("Invalid manifest game root.")
     if not isinstance(value["content_id"], str) or not value["content_id"]:
@@ -297,6 +345,7 @@ def parse_manifest(raw: bytes) -> Manifest:
         files=tuple(files),
         created_directories=path_list("created_directories"),
         left_unchanged=path_list("left_unchanged"),
+        scope=scope,
         program_files=tuple(programs),
     )
 

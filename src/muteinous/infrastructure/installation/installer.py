@@ -460,6 +460,7 @@ class Installer:
             files=tuple(files),
             created_directories=created,
             left_unchanged=(),
+            scope=plan.scope,
             program_files=tuple(
                 item
                 for item in programs

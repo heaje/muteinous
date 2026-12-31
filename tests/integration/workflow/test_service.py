@@ -33,6 +33,7 @@ from muteinous.infrastructure.inference.models import (
 )
 from muteinous.infrastructure.inference.pipeline import SpeechPlan
 from muteinous.infrastructure.installation.plan import AddFile, InstallPlan, ReplaceFile
+from muteinous.infrastructure.installation.scope import InstallScope
 from muteinous.infrastructure.installation.survey import stamp_game
 from muteinous.infrastructure.persistence.censorship_settings import (
     set_content_settings,
@@ -326,6 +327,7 @@ def test_apply_rescan_preserves_workflow_speech_edits_and_original_preview(
                 ),
                 False,
                 stamp_game(game, ("synthetic.wav",)),
+                InstallScope((), 0, 0, 0, (), 0, 0, 0),
             ),
         )
 

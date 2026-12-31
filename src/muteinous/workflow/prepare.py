@@ -24,6 +24,7 @@ from muteinous.infrastructure.installation.plan import (
     ReplaceFile,
     validate_plan,
 )
+from muteinous.infrastructure.installation.scope import InstallScope
 from muteinous.infrastructure.sources.fingerprints import UnstableSourceError
 from muteinous.infrastructure.sources.validity import StaleSourceEvidenceError
 from muteinous.infrastructure.storage._filesystem import InsufficientSpace, StorageError
@@ -96,6 +97,7 @@ class RefusalKind(StrEnum):
     NOT_ENOUGH_SPACE = "not-enough-space"
     LINE_FAILED = "line-failed"
     STORAGE_UNAVAILABLE = "storage-unavailable"
+    FOLDER_UNREADABLE = "folder-unreadable"
 
 
 @dataclass(frozen=True, slots=True)
@@ -106,6 +108,7 @@ class PrepareRefusal:
     line: str | None = None
     cause: LineFailure | None = None
     detail: str = ""
+    paths: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -289,6 +292,28 @@ def scope_of(
     return PrepareScope(tuple(changing), tuple(blocked), exclude, tuple(warnings))
 
 
+def install_scope_of(
+    review: Review, chosen: PrepareScope, complete: PrepareScope
+) -> InstallScope:
+    """Summarize chosen and left-out review lines without retaining their words."""
+    chosen_warnings = {warning.kind: len(warning.ids) for warning in chosen.warnings}
+    blocked: dict[str, int] = {}
+    for line in complete.blocked:
+        if line.segment_id in chosen.excluded:
+            for reason in line.reasons:
+                blocked[reason.value] = blocked.get(reason.value, 0) + 1
+    return InstallScope(
+        tuple(sorted(chosen.excluded)),
+        len(review.scan.segments),
+        len(chosen.changing),
+        len(set(complete.changing) & set(chosen.excluded)),
+        tuple(sorted(blocked.items())),
+        chosen_warnings.get(WarningKind.LANGUAGE_UNVERIFIED, 0),
+        chosen_warnings.get(WarningKind.LEFT_BY_LANGUAGE, 0),
+        chosen_warnings.get(WarningKind.UNREADABLE_FILES, 0),
+    )
+
+
 def _line_failed(sid: str, cause: LineFailure, error: BaseException) -> PrepareRefusal:
     return PrepareRefusal(
         RefusalKind.LINE_FAILED, line=sid, cause=cause, detail=str(error)
@@ -423,12 +448,15 @@ def write_prepared(
         refusal = game_refusal()
         if refusal is not None:
             return refusal
+        complete_scope = scope_of(review)
+        assert not isinstance(complete_scope, PrepareRefusal)
         plan = InstallPlan(
             basis,
             review.matcher.config.audio,
             tuple(operations),
-            False,
+            True,  # Acceptance is unverified, so replacing game files stays experimental.
             review.stamp,
+            install_scope_of(review, scope, complete_scope),
         )
         validate_plan(plan)
         done = True

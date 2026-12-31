@@ -30,7 +30,7 @@ from muteinous.core.scan import ScanResult
 from muteinous.core.speech.stages import Cancelled, Recognition, Samples
 from muteinous.infrastructure.inference.context_judge import JudgeAdapter
 from muteinous.infrastructure.inference.pipeline import SpeechPlan
-from muteinous.infrastructure.installation import InstallationError
+from muteinous.infrastructure.installation import ConfirmationKind, InstallationError
 from muteinous.infrastructure.persistence.censorship_settings import (
     set_content_settings,
 )
@@ -442,8 +442,16 @@ def test_prepared_install_applies_and_changes_only_reported_ranges(
         assert isinstance(prepared, PreparedInstall)
         try:
             assert session.check_prepared(prepared) == ()
+            assert prepared.plan.experimental is True
+            assert prepared.plan.scope.lines_scanned == 2
+            assert prepared.plan.scope.lines_changed == 2
+            assert prepared.plan.scope.partial is False
             assert {line.destination for line in prepared.lines} == set(originals)
-            make_installer(service.app_root).apply(session.folder, prepared.plan)
+            make_installer(service.app_root).apply(
+                session.folder,
+                prepared.plan,
+                confirmed=(ConfirmationKind.UNPROVEN_LOADING,),
+            )
             for line in prepared.lines:
                 before = originals[line.destination]
                 after = (session.folder / line.destination).read_bytes()
@@ -487,10 +495,18 @@ def test_excluded_line_is_not_planned_and_its_file_is_unchanged(
         assert isinstance(prepared, PreparedInstall)
         try:
             assert prepared.excluded == frozenset({excluded})
+            assert prepared.plan.scope.excluded == (excluded,)
+            assert prepared.plan.scope.lines_scanned == 2
+            assert prepared.plan.scope.lines_changed == 1
+            assert prepared.plan.scope.partial is True
             assert [item.destination for item in prepared.plan.operations] == [
                 "synthetic.wav"
             ]
-            make_installer(service.app_root).apply(session.folder, prepared.plan)
+            make_installer(service.app_root).apply(
+                session.folder,
+                prepared.plan,
+                confirmed=(ConfirmationKind.UNPROVEN_LOADING,),
+            )
             assert (session.folder / "second.wav").read_bytes() == original
         finally:
             prepared.close()
@@ -681,7 +697,11 @@ def test_same_size_game_change_with_kept_times_is_refused_by_apply(
             assert target.stat().st_mtime_ns == info.st_mtime_ns
             expected = snapshot(session.folder)
             with pytest.raises(InstallationError, match="changed since scan"):
-                make_installer(service.app_root).apply(session.folder, prepared.plan)
+                make_installer(service.app_root).apply(
+                    session.folder,
+                    prepared.plan,
+                    confirmed=(ConfirmationKind.UNPROVEN_LOADING,),
+                )
             assert snapshot(session.folder) == expected
             assert target.read_bytes() == bytes(changed)
         finally:
@@ -715,7 +735,11 @@ def test_prepare_after_apply_requires_restore(
     try:
         prepared = session.prepare(review)
         assert isinstance(prepared, PreparedInstall)
-        make_installer(service.app_root).apply(session.folder, prepared.plan)
+        make_installer(service.app_root).apply(
+            session.folder,
+            prepared.plan,
+            confirmed=(ConfirmationKind.UNPROVEN_LOADING,),
+        )
         prepared.close()
         refusal = session.prepare(review)
         assert isinstance(refusal, PrepareRefusal)

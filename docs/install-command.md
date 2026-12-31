@@ -1,0 +1,61 @@
+# Developer installation command
+
+The install command uses saved scan and speech results. Scan first with
+[`diagnose`](diagnostic-command.md); install does not scan or run the judge.
+
+```powershell
+.venv\Scripts\python.exe -m muteinous.cli.diagnose <folder>
+.venv\Scripts\python.exe -m muteinous.cli.install plan <folder>
+.venv\Scripts\python.exe -m muteinous.cli.install apply <folder>
+.venv\Scripts\python.exe -m muteinous.cli.install verify <folder>
+.venv\Scripts\python.exe -m muteinous.cli.install restore <folder>
+```
+
+Use `--app-root`, `--models-root` or `--tools-root` to select roots. Their
+defaults are the same as `diagnose`. The `censorship-settings.json` file is in
+the app root and is created by the first `diagnose` run. To add a custom word,
+add an entry to the existing `global.custom_entries` list, for example:
+
+```json
+"custom_entries": [{"entry_id": "custom.example", "text": "lighthouse"}]
+```
+
+Keep the surrounding settings in the file. Run `diagnose` again after editing
+the list.
+
+`plan` makes no changes and stages no files. It lists proposed changes and
+their time ranges, chosen lines with nothing to censor, blocking lines and
+reasons, excluded lines, warnings and partial coverage. Speech recognition can
+miss words. Select lines with repeatable `--only SEL` and `--leave-out SEL`;
+`SEL` is a printed line ID or a path inside the folder. Path matching ignores
+case and backslashes. `--leave-out` wins if a line is also selected by
+`--only`. `--leave-out-blocked` excludes blocking lines. Unknown selectors are
+errors.
+
+`apply` requires an interactive terminal. It refuses an existing installation,
+shows a summary, prepares and displays staged files, checks the game, and asks
+you to type `apply`. It can then ask two separate confirmations: one if
+anti-cheat is possible, and one for unproven game loading. Type `accept` for
+each prompt. The unproven-loading confirmation is always asked because every
+prepared plan is experimental. The command checks the prepared plan again
+before writing.
+
+`verify` does not write to the game. It reports installation state, recorded
+scope, file states and whether settings or word-list changes make installed
+censorship outdated. If outdated, restore, scan, and apply again; verify does
+not change anything automatically.
+
+`restore` shows what it will restore and waits for `restore`. If some files
+were changed by another program or have no saved original, the default is to
+refuse. `--leave-changed` restores the other files and leaves those files
+untouched. Scan again before the next apply: restore does not keep file times.
+
+Only loose PCM WAV silence can be installed. Scanning and speech analysis
+always cover the whole folder; selection does not limit scanning to chosen
+files. This command has only been tested with synthetic files. No real game
+has been installed to, and game acceptance and playback are unverified. There
+is no user interface.
+
+Exit status: 0 means the operation completed; 1 means refused, blocked,
+declined, failed or needs attention; 2 means bad arguments, unknown selector,
+unsafe roots, refused settings or no terminal; 130 means Ctrl+C.
