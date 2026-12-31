@@ -53,6 +53,25 @@ def _copy(
         start += len(block)
 
 
+def _splice(
+    replacement: Path,
+    output: BinaryIO,
+    size: int,
+    cancelled: Callable[[], bool] | None,
+) -> None:
+    with replacement.open("rb") as source:
+        remaining = size
+        while remaining:
+            _check(cancelled)
+            block = source.read(min(_BLOCK, remaining))
+            if not block:
+                raise MalformedFormat("Unreal replacement sound is incomplete")
+            output.write(block)
+            remaining -= len(block)
+        if source.read(1):
+            raise MalformedFormat("Unreal replacement sound changed size")
+
+
 def _equal(
     source: BinaryIO,
     staged: BinaryIO,
@@ -71,10 +90,32 @@ def _equal(
         start += amount
 
 
+def _replacement_equal(
+    staged: BinaryIO,
+    replacement: Path,
+    offset: int,
+    size: int,
+    cancelled: Callable[[], bool] | None,
+) -> None:
+    staged.seek(offset)
+    with replacement.open("rb") as expected:
+        remaining = size
+        while remaining:
+            _check(cancelled)
+            amount = min(_BLOCK, remaining)
+            actual = staged.read(amount)
+            block = expected.read(amount)
+            if len(block) != amount or actual != block:
+                raise MalformedFormat("Staged Unreal patch changed")
+            remaining -= amount
+        if expected.read(1):
+            raise MalformedFormat("Staged Unreal replacement changed size")
+
+
 def write_patched_package(
     source: Path,
     staged: Path,
-    patches: Sequence[tuple[int, bytes]],
+    patches: Sequence[tuple[int, Path]],
     *,
     fingerprint: SourceFingerprint,
     cancelled: Callable[[], bool] | None = None,
@@ -98,12 +139,13 @@ def write_patched_package(
                 raise UnsupportedFormat("Compressed Unreal packages cannot be patched")
             previous_end = 0
             for offset, replacement in ordered:
+                replacement_size = replacement.stat().st_size
                 if (
                     offset < previous_end
                     or offset < 0
-                    or not replacement
+                    or not replacement_size
                     or offset > size
-                    or len(replacement) > size - offset
+                    or replacement_size > size - offset
                 ):
                     raise UnsupportedFormat(
                         "Invalid or overlapping Unreal package patch"
@@ -111,14 +153,15 @@ def write_patched_package(
                 original.seek(offset)
                 if original.read(4) != b"OggS":
                     raise UnsupportedFormat("Unreal package patch does not target Ogg")
-                previous_end = offset + len(replacement)
+                previous_end = offset + replacement_size
             with staged.open("xb") as output:
                 created = True
                 position = 0
                 for offset, replacement in ordered:
+                    replacement_size = replacement.stat().st_size
                     _copy(original, output, position, offset, cancelled)
-                    output.write(replacement)
-                    position = offset + len(replacement)
+                    _splice(replacement, output, replacement_size, cancelled)
+                    position = offset + replacement_size
                 _copy(original, output, position, size, cancelled)
         with (
             open_stable_source(source) as (before, source_size),
@@ -128,11 +171,12 @@ def write_patched_package(
                 raise MalformedFormat("Staged Unreal package size changed")
             position = 0
             for offset, replacement in ordered:
+                replacement_size = replacement.stat().st_size
                 _equal(before, after, position, offset, cancelled)
-                after.seek(offset)
-                if after.read(len(replacement)) != replacement:
-                    raise MalformedFormat("Staged Unreal patch changed")
-                position = offset + len(replacement)
+                _replacement_equal(
+                    after, replacement, offset, replacement_size, cancelled
+                )
+                position = offset + replacement_size
             _equal(before, after, position, size, cancelled)
             read_package(after, size, cancelled=cancelled)
         return _fingerprint(staged, cancelled)
