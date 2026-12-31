@@ -74,6 +74,8 @@ The [#385 mostly-unread voice-file amendment](decisions-amendments-december.md#a
 
 #### [Amendment 2026-12-31: censor Ogg Vorbis by silencing packets (#470)](decisions-amendments-december.md#amendment-2026-12-31-censor-ogg-vorbis-by-silencing-packets-470)
 
+#### [Amendment 2026-12-31: read raw ACM sounds that end early as far as they go (#446)](decisions-amendments-december.md#amendment-2026-12-31-read-raw-acm-sounds-that-end-early-as-far-as-they-go-446)
+
 The [#385 skipped-clip amendment](decisions-amendments-december.md#amendment-2026-12-31-report-skipped-clips-in-headerless-opus-files-385) adds reporting for unread headerless Opus clips without changing a D-number.
 
 #### [Amendment 2026-12-31: report skipped clips in headerless Opus files (#385)](decisions-amendments-december.md#amendment-2026-12-31-report-skipped-clips-in-headerless-opus-files-385)

@@ -4,7 +4,7 @@ This format slice follows the [Issue #228 amendment](architecture/decisions-amen
 
 ## Supported formats
 
-Audio is identified by content first and suffix second. The WAVC reader validates the 28-byte wrapper and ACM header, including matching fields and lengths, and accepts mono or stereo. PyAV's `av` 19.1.0 decodes ACM in process to 16-bit PCM, whose output length must match the header. One zero byte followed by `0xFF` filler is appended for the decoder; most real files decode, while truncated data is refused. Raw ACM is described in the [Infinity Engine reading guide](infinity-engine-reading.md); the limitations below still apply.
+Audio is identified by content first and suffix second. The WAVC reader validates the 28-byte wrapper and ACM header, including matching fields and lengths, and accepts mono or stereo. PyAV's `av` 19.1.0 decodes ACM in process to 16-bit PCM, whose output length must match the header. One zero byte followed by `0xFF` filler is appended for the decoder; most real files decode, while truncated WAVC data is refused. Raw ACM is described in the [Infinity Engine reading guide](infinity-engine-reading.md); the limitations below still apply.
 
 The Ogg reader checks every page, including CRC, sequence, single-stream structure, first/last-page flags and exact end-of-file. PyAV decodes the packets in process, Vorbis with FFmpeg's decoder and Opus with libopus, to mono or stereo 32-bit float PCM. Output length is the final granule, minus Opus pre-skip. An excess shorter than one packet is trimmed; short output is refused. Chained or multiplexed streams and other codecs are unsupported.
 
@@ -56,10 +56,11 @@ the requested span by less than half a long block on either side; decoded
 samples farther than one long block from every span are unchanged. The staged
 copy is reread and decoded and refused unless its format, length, headers,
 layout, silence, and outside-margin audio pass validation. Chained,
-multiplexed, and unusual streams are refused. Vorbis inside ZIP, VPK, or P3A,
-inside UE4 `.pak` files, and in IoStore is not writable. Inline sounds in
-uncompressed UE3 packages are also writable; see the
-[UE3 writing guide](unreal-package-reading.md#writing-censored-audio-back).
+multiplexed, and unusual streams are refused. Vorbis inside ZIP, VPK, or P3A
+is not writable. Inline sounds in uncompressed UE3 packages and loose `.ogg`
+entries or cooked inline-Ogg `SoundWave` files in UE4 `.pak` are also writable;
+see the [UE3 writing guide](unreal-package-reading.md#writing-censored-audio-back)
+and [UE4 pak writing guide](unreal-pak-reading.md#writing-censored-audio-back).
 Tests use synthetic streams and FFmpeg's decoder only; libvorbis-produced files,
 other decoders, and game acceptance are unverified.
 

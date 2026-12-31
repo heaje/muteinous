@@ -45,6 +45,10 @@ from muteinous.plugins.video_games.formats.audio.mp3 import MP3_FORMAT
 from muteinous.plugins.video_games.formats.audio.ogg import OGG_FORMAT
 from muteinous.plugins.video_games.formats.audio.wav import WAV_FORMAT
 from muteinous.plugins.video_games.formats.audio.wav_writer import write_censored_wav
+from muteinous.plugins.video_games.formats.containers.pak import (
+    copy_entry,
+    read_directory,
+)
 from muteinous.plugins.video_games.formats.errors import UnsupportedFormat
 from muteinous.workflow import prepare as prepare_module
 from muteinous.workflow import service as workflow_service
@@ -68,6 +72,7 @@ from muteinous.workflow.service import (
 from tests.integration.cli import test_diagnose as shared
 from tests.integration.installation.helpers import make_installer, make_plan, snapshot
 from tests.integration.workflow import test_service as helpers
+from tests.support.pak import PakFixtureEntry, build_pak
 from tests.support.scanning import write_wav
 from tests.support.speech import FakeAligner, FakeRecognizer, speech_pipeline
 from tests.support.upk import build_upk, synthetic_ogg
@@ -796,6 +801,140 @@ def test_compressed_upk_sound_is_blocked(
         assert scope.changing == ()
         assert len(scope.blocked) == 1
         assert scope.blocked[0].reasons == (LineBlock.COMPRESSED_PACKAGE,)
+    finally:
+        service.close()
+
+
+def _open_pak_session(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    package: bytes,
+    *,
+    signed: bool = False,
+) -> tuple[WorkflowService, GameSession, Path]:
+    pipe = speech_pipeline(_LongBitchRecognizer(), _FixedRangeAligner())
+    monkeypatch.setattr(
+        workflow_service,
+        "plan_speech_analysis",
+        lambda _store: SpeechPlan("fake", (), pipe.signature),
+    )
+    monkeypatch.setattr(
+        workflow_service, "build_speech_pipeline", lambda *_args, **_kwargs: pipe
+    )
+    monkeypatch.setattr(
+        workflow_service,
+        "speech_analysis_signature",
+        lambda *_args, **_kwargs: pipe.signature,
+    )
+    folder = tmp_path / "synthetic-installation"
+    folder.mkdir()
+    (folder / "synthetic.exe").write_bytes(b"synthetic program")
+    source = folder / "synthetic.pak"
+    source.write_bytes(package)
+    if signed:
+        (folder / "synthetic.sig").write_bytes(b"signature")
+    factory = cast(
+        Callable[[Path, pytest.MonkeyPatch], JudgeAdapter],
+        getattr(shared.installed_fake_judge, "__wrapped__"),
+    )
+    monkeypatch.setattr(
+        workflow_service, "phi4_mini_adapter", lambda: factory(tmp_path, monkeypatch)
+    )
+    service, session = helpers._open(tmp_path)
+    return service, session, source
+
+
+def test_prepared_pak_mod_install_and_restore_preserve_source(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    original_ogg = synthetic_ogg(frames=48000 * 2)
+    original = build_pak((PakFixtureEntry("Sounds/synthetic.ogg", original_ogg),))
+    service, session, source = _open_pak_session(tmp_path, monkeypatch, original)
+    mod = source.with_name("synthetic_muteinous_999_P.pak")
+    try:
+        review = session.scan()
+        assert review.preview is not None and review.stamp is not None
+        assert review.speech is not None
+        segment = review.scan.segments[0]
+        assert segment.id == "pak:synthetic.pak::Sounds/synthetic.ogg"
+        assert review.scan.audio[segment.id].native_encoding == "vorbis"
+        prepared = session.prepare(review)
+        assert isinstance(prepared, PreparedInstall)
+        try:
+            installer = make_installer(service.app_root)
+            installer.apply(
+                session.folder,
+                prepared.plan,
+                confirmed=(ConfirmationKind.UNPROVEN_LOADING,),
+            )
+            assert source.read_bytes() == original
+            assert mod.is_file()
+            directory = read_directory(io.BytesIO(mod.read_bytes()), mod.stat().st_size)
+            item = next(
+                entry
+                for entry in directory.entries
+                if entry.path == "Sounds/synthetic.ogg"
+            )
+            staged_audio = io.BytesIO()
+            copy_entry(
+                io.BytesIO(mod.read_bytes()), directory, item, staged_audio.write
+            )
+            decoded = _decode_ogg(staged_audio.getvalue()).reshape(-1, 2)
+            for start, end in prepared.lines[0].ranges:
+                assert np.all(decoded[start:end] == 0)
+            report = installer.restore(session.folder)
+            assert report.complete
+            assert source.read_bytes() == original
+            assert not mod.exists()
+        finally:
+            prepared.close()
+    finally:
+        service.close()
+
+
+def test_signed_pak_sound_is_blocked(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    package = build_pak((PakFixtureEntry("Sounds/synthetic.ogg", synthetic_ogg()),))
+    service, session, _source = _open_pak_session(
+        tmp_path, monkeypatch, package, signed=True
+    )
+    try:
+        review = session.scan()
+        scope = session.scope(review)
+        assert not isinstance(scope, PrepareRefusal)
+        assert scope.changing == ()
+        assert len(scope.blocked) == 1
+        assert scope.blocked[0].reasons == (LineBlock.SIGNED_PAK,)
+    finally:
+        service.close()
+
+
+def test_prepared_lines_include_identical_sound_in_multiple_paks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ogg = synthetic_ogg(frames=48000 * 2)
+    package = build_pak((PakFixtureEntry("Sounds/shared.ogg", ogg),))
+    service, session, _source = _open_pak_session(tmp_path, monkeypatch, package)
+    (session.folder / "patch.pak").write_bytes(package)
+    try:
+        review = session.scan()
+        ids = {segment.id for segment in review.scan.segments}
+        expected = {
+            "pak:synthetic.pak::Sounds/shared.ogg",
+            "pak:patch.pak::Sounds/shared.ogg",
+        }
+        assert expected <= ids
+        prepared = session.prepare(review)
+        assert isinstance(prepared, PreparedInstall)
+        try:
+            prepared_ids = {line.segment_id for line in prepared.lines}
+            assert expected <= prepared_ids
+            destination = prepared.lines[0].destination
+            assert {line.destination for line in prepared.lines} == {destination}
+            assert destination == "patch_muteinous_999_P.pak"
+        finally:
+            prepared.close()
     finally:
         service.close()
 
