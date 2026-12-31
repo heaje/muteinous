@@ -312,9 +312,11 @@ whose audio cannot be read; more than one sound per package; arbitrary-class
 subclass checks when `.uexp` exceeds applicable limits; and tables beyond 16 MiB
 or uninterpretable. IoStore is unchanged. The earlier PR #427 read-only samples
 of installed games found no real example; **no installed game was checked
-for PR #512**. For packages over 1 MiB, if the first 1 MiB names none of
-`SoundWave`, `OGG`, or `OPUS`, the remainder is not read and the package is
-neither listed nor reported.
+for PR #512**. The probe checks only the single-byte spellings of `SoundWave`,
+`OGG`, and `OPUS`; format knowledge indicates this is the engine's form for
+plain ASCII names, but this was not tested on a game. For packages over 1 MiB,
+at least one such match must occur in the first 1 MiB; otherwise the package is
+not read further, listed, or reported.
 
 Synthetic listing-only timing on one Windows PC, median of three runs, baseline
 source extracted from `git archive 2f18c9f src` and current source explicitly
