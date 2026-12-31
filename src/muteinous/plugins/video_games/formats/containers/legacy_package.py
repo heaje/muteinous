@@ -12,8 +12,8 @@ from muteinous.plugins.video_games.formats.errors import (
 )
 
 TAG = 0x9E2A83C1
-MAX_PACKAGE_BYTES = 1024 * 1024
-MAX_RECORDS = 65_536
+MAX_PACKAGE_BYTES = 16 * 1024 * 1024
+MAX_RECORDS = 262_144
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,6 +39,7 @@ def validate_audio_records(
     ubulk_length: int,
     *,
     cancelled: Callable[[], bool] | None = None,
+    codec_indices: tuple[tuple[str, tuple[int, ...]], ...] | None = None,
 ) -> AudioRecord:
     """Find exactly one structurally valid cooked OGG or UE4 OPUS record."""
     candidates: list[AudioRecord] = []
@@ -58,8 +59,16 @@ def validate_audio_records(
             raise MalformedFormat("truncated cooked audio record")
         return cast(int, struct.unpack_from("<q", body, at)[0])
 
+    indices_by_codec = (
+        dict(codec_indices)
+        if codec_indices is not None
+        else {
+            codec: tuple(index for index, value in enumerate(names) if value == codec)
+            for codec in ("OGG", "OPUS")
+        }
+    )
     for codec in ("OGG", "OPUS"):
-        indices = [index for index, value in enumerate(names) if value == codec]
+        indices = indices_by_codec.get(codec, ())
         if len(indices) != 1:
             continue
         target = struct.pack("<ii", indices[0], 0)
