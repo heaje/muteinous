@@ -65,8 +65,8 @@ game stamp taken when the scan ran, so Apply compares the game with that scan-ti
 stamp rather than with a fresh one.
 
 Silence censorship can be prepared for loose PCM/ADPCM WAV, loose Ogg Vorbis,
-loose Ogg Opus and MP3; inline Ogg Vorbis in uncompressed UE3 packages; supported direct
-ZIP/VPK audio entries; eligible direct P3A Ogg Opus entries; already-uncompressed
+loose Ogg Opus and MP3; inline Ogg Vorbis in uncompressed UE3 packages and UE4
+`.pak` files; supported direct ZIP/VPK audio entries; eligible direct P3A Ogg Opus entries; already-uncompressed
 16-bit PCM Wwise media; and loose XACT wave-bank entries
 stored as PCM 8/16-bit or Microsoft ADPCM. XWB writing changes selected wave
 bytes in place at the same bank size; other bank data is preserved and staged
@@ -83,8 +83,14 @@ UE3 package writing replaces the package with its original saved for Restore;
 the whole package is staged, so disk space follows package size. A compressed
 package, an identical sound copy that cannot be changed with it, or any
 unreadable or potentially audio-bearing unreadable Unreal package blocks every
-UE3 line in the folder. See the
-[UE3 writing guide](unreal-package-reading.md#writing-censored-audio-back).
+UE3 line in the folder. UE4 `.pak` writing adds a sibling mod pak; source paks
+are unchanged, and Restore removes the added pak. A signed or encrypted pak,
+encrypted entry, unsafe copy or version conflict, unreadable pak/possibly-audio
+entry, or IoStore blocks every pak line, potentially making a whole game's lines
+unwritable. Only `.ogg` entries and cooked inline-Ogg `SoundWave` files are
+supported. See the
+[UE3 writing guide](unreal-package-reading.md#writing-censored-audio-back) and
+[UE4 pak writing guide](unreal-pak-reading.md#writing-censored-audio-back).
 
 Apply also blocks when files changed since the scan. It asks for confirmation
 when it finds anti-cheat components or cannot prove that the game loads changed

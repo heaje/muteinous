@@ -113,6 +113,28 @@ The index is limited to 256 MiB and 1,000,000 entries; names are limited to
 Shared audio size limits also apply; see [size and time limits](scanning.md#size-and-time-limits).
 Reads are read-only and cancellable.
 
+## Writing censored audio back
+
+CLI preparation can censor loose `.ogg` entries and cooked `SoundWave` files
+with inline Ogg. Changed files go in a sibling
+`<name>_muteinous_999_P.pak`; source paks are never changed. A cooked sound
+includes its `.uasset`, `.uexp`, and `.ubulk`. The mod pak is uncompressed,
+unencrypted, uses a legacy index, and uses the source pak version capped at 7.
+Restore removes the added mod pak. This is the separate-mod-file route under
+the [#449 amendment](architecture/decisions-amendments-december.md#amendment-2026-12-30-experimental-installation-may-replace-a-game-file-d135-449).
+
+Signed paks (`.sig`), encrypted source paks or entries, identical copies that
+cannot all be changed, and another pak's different version of the same file
+(including delete records) are refused. Any unreadable pak or possibly-audio
+entry, or IoStore containers (`.utoc`/`.ucas`), blocks every pak line. This can
+make a whole game's lines unwritable. Other pak audio, including Opus and
+banks, and IoStore audio remain unsupported.
+
+The writer relies on, but this project has not verified, `_999_P` patch-pak
+override behavior, engine support for the older legacy pak version, or
+acceptance of unsigned, unencrypted paks. Tests use synthetic paks only; no
+game has been confirmed to accept the output.
+
 ## Cooked SoundWave audio (#254)
 
 The reader also handles UE4 cooked packages and levels inside pak archives. It supports

@@ -50,8 +50,8 @@ were changed by another program or have no saved original, the default is to
 refuse. `--leave-changed` restores the other files and leaves those files
 untouched. Scan again before the next apply: restore does not keep file times.
 
-Only silence in loose PCM/ADPCM WAV, loose Ogg Vorbis, loose Ogg Opus, and MP3; inline
-Vorbis in uncompressed UE3 packages; supported direct ZIP/VPK audio entries;
+Only silence in loose PCM/ADPCM WAV, loose Ogg Vorbis, loose Ogg Opus, and MP3;
+inline Vorbis in uncompressed UE3 packages and UE4 `.pak` files; supported direct ZIP/VPK audio entries;
 eligible P3A Ogg Opus entries using the recognized added-mod route or safe
 archive-rewrite fallback; and already-uncompressed 16-bit PCM Wwise media can
 be installed. P3A rewrite saves the original before replacement
@@ -75,6 +75,12 @@ compressed package, an identical sound copy that cannot be changed with it, or
 any unreadable or potentially audio-bearing unreadable Unreal package blocks
 every UE3 line. See the
 [UE3 writing guide](unreal-package-reading.md#writing-censored-audio-back).
+UE4 writing adds a sibling mod pak and leaves source paks unchanged; Restore
+removes that mod pak. Signed/encrypted paks or entries, unsafe copies or version
+conflicts, unreadable paks or possibly-audio entries, and IoStore block every
+pak line, potentially making a whole game's lines unwritable. Only loose `.ogg`
+entries and cooked inline-Ogg `SoundWave` files are supported.
+See the [UE4 pak writing guide](unreal-pak-reading.md#writing-censored-audio-back).
 Scanning and speech analysis always cover the whole folder; selection does not
 limit scanning to chosen files. This command has only been tested with
 synthetic files. No real game audio, listening test, or game acceptance has
