@@ -152,6 +152,7 @@ A result's `issues` describes problems encountered. A true `truncated` flag indi
 | [`formats/audio/sead.py`](formats/audio/sead.py) | Locates and stages supported SEAD banks for vgmstream. |
 | [`formats/audio/vpk.py`](formats/audio/vpk.py) | Claims and reads audio entries from VPK directories and sibling volumes. |
 | [`formats/containers/vpk.py`](formats/containers/vpk.py) | Parses bounded VPK directory trees without extracting files. |
+| [`formats/containers/zip_writer.py`](formats/containers/zip_writer.py) | Rebuilds ZIP archives with censored audio entries. |
 | [`scanning/volumes.py`](scanning/volumes.py) | Opens numbered sibling volumes through stable source checks. |
 
 Two reusable modules live outside the plugin: [`environment.py`](../../infrastructure/platform/environment.py) identifies the current OS, [`windows_registry.py`](../../infrastructure/platform/windows_registry.py) reads bounded text values from the Windows Registry, and [`windows_drives.py`](../../infrastructure/platform/windows_drives.py) identifies mapped network drives. Windows-only adapters are imported only on Windows by discovery.

@@ -46,6 +46,12 @@ from muteinous.plugins.video_games.formats.audio.ogg_opus_writer import (
 )
 from muteinous.plugins.video_games.formats.audio.supported import READER_REVISION
 from muteinous.plugins.video_games.formats.audio.wav_writer import write_censored_wav
+from muteinous.plugins.video_games.formats.containers.zip_writer import (
+    ZipLayout,
+    extract_entry,
+    read_layout,
+    write_zip,
+)
 from muteinous.plugins.video_games.formats.errors import (
     MalformedFormat,
     ReadCancelled,
@@ -53,6 +59,19 @@ from muteinous.plugins.video_games.formats.errors import (
 )
 from muteinous.plugins.video_games.p3a_mods import ModCheck, ModProblem
 from muteinous.workflow.prepare_p3a import P3ASources, build_mod, p3a_parts
+from muteinous.workflow.prepare_zip import zip_parts
+
+_WRITER_ERRORS = (
+    UnsupportedFormat,
+    StaleSourceEvidenceError,
+    UnstableSourceError,
+    OriginalUnavailable,
+    FileNotFoundError,
+    InsufficientSpace,
+    OSError,
+    MalformedFormat,
+    StorageError,
+)
 
 if TYPE_CHECKING:
     from contextlib import AbstractContextManager
@@ -228,6 +247,7 @@ def scope_of(
 
     incomplete = set(segments_without_complete_assessment(scan, review.speech))
     p3a_candidates: dict[str, tuple[str, str]] = {}
+    zip_candidates: set[str] = set()
     for segment in scan.segments:
         sid = segment.id
         if sid in exclude or sid in incomplete:
@@ -239,6 +259,8 @@ def scope_of(
         parts = p3a_parts(sid, metadata.native_encoding if metadata else "")
         if parts is not None:
             p3a_candidates[sid] = parts
+        if zip_parts(sid, metadata.native_encoding if metadata else "") is not None:
+            zip_candidates.add(sid)
     if p3a_candidates:
         checked = mod_check(p3a_candidates) if mod_check is not None else None
         p3a_problems = (
@@ -279,7 +301,8 @@ def scope_of(
         if plan is not None and plan.status is AudioPlanStatus.READY:
             metadata = scan.audio.get(sid)
             encoding = metadata.native_encoding if metadata is not None else ""
-            is_wav = sid.startswith("wav:") and (
+            zipped = sid in zip_candidates
+            is_wav = (sid.startswith("wav:") or zipped) and (
                 encoding.startswith("wav-pcm-")
                 or encoding.startswith("wav-extensible-pcm-")
             )
@@ -290,6 +313,11 @@ def scope_of(
             )
             is_mp3 = sid.startswith("mp3:") and encoding == "mp3"
             p3a = sid in p3a_candidates
+            is_opus = is_opus or (zipped and encoding == "opus")
+            is_adpcm = is_adpcm or (
+                zipped and encoding in ("wav-ms-adpcm", "wav-ima-adpcm")
+            )
+            is_mp3 = is_mp3 or (zipped and encoding == "mp3")
             if p3a and sid in p3a_problems:
                 reason = (
                     LineBlock.NO_MOD_ROUTE
@@ -299,7 +327,7 @@ def scope_of(
                 blocked.append(BlockedLine(sid, (reason,)))
                 continue
             if not (is_wav or is_opus or is_adpcm or is_mp3 or p3a) or (
-                "::" in sid and not p3a
+                "::" in sid and not (p3a or zipped)
             ):
                 blocked.append(BlockedLine(sid, (LineBlock.UNSUPPORTED_FORMAT,)))
                 continue
@@ -380,6 +408,29 @@ def _out_of_space(error: OSError) -> bool:
     return False
 
 
+def _writer_refusal(sid: str, error: BaseException) -> PrepareRefusal:
+    if isinstance(error, UnsupportedFormat):
+        return _line_failed(sid, LineFailure.UNSUPPORTED_LAYOUT, error)
+    if isinstance(
+        error,
+        (
+            StaleSourceEvidenceError,
+            UnstableSourceError,
+            OriginalUnavailable,
+            FileNotFoundError,
+        ),
+    ):
+        return _line_failed(sid, LineFailure.SOURCE_CHANGED, error)
+    if isinstance(error, InsufficientSpace):
+        return PrepareRefusal(RefusalKind.NOT_ENOUGH_SPACE, detail=str(error))
+    if isinstance(error, OSError):
+        if _out_of_space(error):
+            return PrepareRefusal(RefusalKind.NOT_ENOUGH_SPACE, detail=str(error))
+        return _line_failed(sid, LineFailure.UNREADABLE, error)
+    assert isinstance(error, (MalformedFormat, StorageError))
+    return _line_failed(sid, LineFailure.UNREADABLE, error)
+
+
 def write_prepared(
     review: Review,
     scope: PrepareScope,
@@ -406,7 +457,17 @@ def write_prepared(
     root = app / "prepared"
     sizes = {source.path: source.size for source in review.stamp.sources}
     needed = 0
+    zip_archives: set[str] = set()
     for sid in scope.changing:
+        zip_entry = zip_parts(sid, review.scan.audio[sid].native_encoding)
+        if zip_entry is not None:
+            archive, _entry = zip_entry
+            metadata = review.scan.audio[sid]
+            needed += 3 * (metadata.pcm.frames * metadata.pcm.frame_bytes + 65536)
+            if archive not in zip_archives:
+                needed += 2 * sizes[archive]
+                zip_archives.add(archive)
+            continue
         if p3a_parts(sid, review.scan.audio[sid].native_encoding) is not None:
             metadata = review.scan.audio[sid]
             needed += 3 * (
@@ -483,17 +544,34 @@ def write_prepared(
         sources = P3ASources()
         p3a_staged: list[tuple[str, Path, SourceFingerprint]] = []
         p3a_lines_prepared: list[PreparedLine] = []
+        zip_layouts: dict[str, ZipLayout] = {}
+        zip_staged: dict[str, dict[str, Path]] = {}
+        zip_prepared: dict[str, list[PreparedLine]] = {}
         for index, sid in enumerate(scope.changing):
             if cancelled():
                 raise ReadCancelled("Preparation cancelled")
             p3a = sid in p3a_lines
-            is_opus = sid.startswith("ogg:") or p3a
-            is_adpcm = sid.startswith("wav:") and review.scan.audio[
-                sid
-            ].native_encoding in ("wav-ms-adpcm", "wav-ima-adpcm")
-            is_mp3 = sid.startswith("mp3:")
+            zipped = zip_parts(sid, review.scan.audio[sid].native_encoding)
+            encoding = review.scan.audio[sid].native_encoding
+            is_opus = (
+                sid.startswith("ogg:")
+                or p3a
+                or (zipped is not None and encoding == "opus")
+            )
+            is_adpcm = encoding in ("wav-ms-adpcm", "wav-ima-adpcm") and (
+                sid.startswith("wav:") or zipped is not None
+            )
+            is_mp3 = encoding == "mp3" and (
+                sid.startswith("mp3:") or zipped is not None
+            )
             parts = p3a_lines.get(sid)
-            relative = sid.partition(":")[2] if parts is None else parts[0]
+            relative = (
+                zipped[0]
+                if zipped is not None
+                else sid.partition(":")[2]
+                if parts is None
+                else parts[0]
+            )
             asset = SourceAssetId(relative)
             line_audio = preview.line(sid).audio
             assert line_audio is not None and line_audio.instruction is not None
@@ -503,7 +581,25 @@ def write_prepared(
             suffix = ".opus" if is_opus else ".mp3" if is_mp3 else ".wav"
             staged = payload / f"{index:06d}{suffix}"
             try:
-                if p3a:
+                if zipped is not None:
+                    archive, entry = zipped
+                    archive_path = view.path(Path(archive))
+                    layout = zip_layouts.get(archive)
+                    if layout is None:
+                        layout = read_layout(archive_path, cancelled=cancelled)
+                        zip_layouts[archive] = layout
+                    extracted = payload / f"{index:06d}.source{suffix}"
+                    fingerprint = extract_entry(
+                        archive_path, layout, entry, extracted, cancelled=cancelled
+                    )
+                    source = extracted
+                    if is_opus:
+                        with source.open("rb") as stream:
+                            if stream.read(4) != b"OggS":
+                                raise UnsupportedFormat(
+                                    "only Ogg Opus entries can be written"
+                                )
+                elif p3a:
                     assert parts is not None
                     source = view.path(Path(relative))
                     extracted = payload / f"{index:06d}.source.opus"
@@ -556,25 +652,25 @@ def write_prepared(
                     ranges = span_frames(pcm, instruction.cuts)
             except ReadCancelled:
                 raise
-            except UnsupportedFormat as error:
-                return _line_failed(sid, LineFailure.UNSUPPORTED_LAYOUT, error)
-            except (
-                StaleSourceEvidenceError,
-                UnstableSourceError,
-                OriginalUnavailable,
-                FileNotFoundError,
-            ) as error:
-                return _line_failed(sid, LineFailure.SOURCE_CHANGED, error)
-            except InsufficientSpace as error:
-                return PrepareRefusal(RefusalKind.NOT_ENOUGH_SPACE, detail=str(error))
-            except OSError as error:
-                if _out_of_space(error):
-                    return PrepareRefusal(
-                        RefusalKind.NOT_ENOUGH_SPACE, detail=str(error)
+            except _WRITER_ERRORS as error:
+                return _writer_refusal(sid, error)
+            if zipped is not None:
+                extracted.unlink(missing_ok=True)
+                if result == fingerprint:
+                    staged.unlink()
+                    continue
+                zip_staged.setdefault(zipped[0], {})[zipped[1]] = staged
+                zip_prepared.setdefault(zipped[0], []).append(
+                    PreparedLine(
+                        sid,
+                        zipped[0],
+                        review.scan.fingerprints[asset],
+                        result,
+                        pcm,
+                        ranges,
                     )
-                return _line_failed(sid, LineFailure.UNREADABLE, error)
-            except (MalformedFormat, StorageError) as error:
-                return _line_failed(sid, LineFailure.UNREADABLE, error)
+                )
+                continue
             if p3a:
                 extracted.unlink(missing_ok=True)
                 if result == fingerprint:
@@ -640,6 +736,30 @@ def write_prepared(
             lines.extend(
                 replace(line, staged=mod_fingerprint) for line in p3a_lines_prepared
             )
+
+        for archive_index, (archive, replacements) in enumerate(zip_staged.items()):
+            first_sid = zip_prepared[archive][0].segment_id
+            staged_zip = payload / f"archive-{archive_index:06d}.zip"
+            original_fingerprint = review.scan.fingerprints[SourceAssetId(archive)]
+            try:
+                source = view.path(Path(archive))
+                result = write_zip(
+                    source,
+                    staged_zip,
+                    replacements,
+                    fingerprint=original_fingerprint,
+                    cancelled=cancelled,
+                )
+            except ReadCancelled:
+                raise
+            except _WRITER_ERRORS as error:
+                return _writer_refusal(first_sid, error)
+            operations.append(
+                ReplaceFile(archive, staged_zip, result, original_fingerprint)
+            )
+            lines.extend(replace(line, staged=result) for line in zip_prepared[archive])
+            for staged_entry in replacements.values():
+                staged_entry.unlink(missing_ok=True)
 
         if not operations:
             return PrepareRefusal(RefusalKind.NOTHING_TO_CHANGE)

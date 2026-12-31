@@ -52,8 +52,9 @@ If the volume is refused, the service can run without saving results.
 ## Prepare step
 
 `GameSession.prepare(review, exclude=..., cancelled=...)` turns a reviewed scope
-into staged censored loose PCM/ADPCM WAV, loose Ogg Opus, loose MP3, or eligible
-Ogg Opus entries in P3A archives, and an install plan.
+into staged censored loose PCM/ADPCM WAV, loose Ogg Opus, loose MP3, supported
+direct audio entries in ZIP archives, or eligible Ogg Opus entries in P3A
+archives, and an install plan. See [ZIP writing](zip-reading.md#writing-censored-audio-back).
 Every plan is marked experimental because game loading is unproven. The
 developer install command applies it only after its explicit confirmations and
 final freshness check.
@@ -62,11 +63,12 @@ final freshness check.
   change, lines that block, and warnings from `scope_of`. An unreadable game
   folder is reported as `FOLDER_UNREADABLE` with paths; scanning again cannot
   fix it. A line blocks when it has not been analyzed,
-  is unaligned or undecided, or would change and is not a loose PCM/ADPCM WAV,
-  loose Ogg Opus, loose MP3, or eligible direct P3A Ogg Opus entry. P3A bank
-  sounds and other encodings are refused. P3A entries without a recognized mod
-  route block as `no-mod-route`; archive-name collisions, unreadable relevant
-  archives, or an unowned destination mod archive block as `mod-conflict`.
+  is unaligned or undecided, or would change and is not a supported loose
+  encoding, supported direct ZIP audio entry, or eligible direct P3A Ogg Opus
+  entry. P3A bank sounds and other encodings are refused. P3A entries without a
+  recognized mod route block as `no-mod-route`; archive-name collisions,
+  unreadable relevant archives, or an unowned destination mod archive block as
+  `mod-conflict`.
   Any blocking line refuses preparation
   (`LINES_BLOCKED`) until it is resolved or left out.
   Language that is unverified, or that language rules leave out, is a warning
@@ -105,9 +107,11 @@ final freshness check.
   files by size and modification time; `Installer.apply` additionally verifies
   the content of every file the plan replaces.
 
-Limits: only loose PCM/ADPCM WAV, Ogg Opus, or MP3 files, and direct P3A Ogg
-Opus entries on the recognized mod route, are prepared, and only for silence
-censorship. P3A routing is file-based: `p3a_tool.exe` and the version-1200
+Limits: only loose PCM/ADPCM WAV, Ogg Opus, or MP3 files, supported direct audio
+entries in ZIP archives, and direct P3A Ogg Opus entries on the recognized mod
+route are prepared, and only for silence censorship. ZIP entries use the same
+writers and limits as loose files; ZIP banks, nested archives, and other
+encodings are refused. P3A routing is file-based: `p3a_tool.exe` and the version-1200
 source archive must be files directly in the game folder. Only censored parts
 change; ADPCM blocks and MP3 frames around cuts are re-encoded once because both
 formats are lossy, and nearby Opus packets are re-encoded. MP3 headers/side

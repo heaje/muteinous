@@ -1082,3 +1082,26 @@ Not verified: real installations, native Linux/macOS behavior outside CI, or
 real-world speed. This evidence does not establish an atomic source snapshot or
 detect an unread-byte change in a repeated source that is reverted before block
 close.
+
+**ZIP archive writing (#467, 2026-12-31).**
+
+The prepare step can censor supported audio stored directly in ZIP archives
+using the existing loose-file writers. The archive is rebuilt with changed
+entries replaced; unchanged entry bytes and archive ordering, methods, names,
+and metadata are retained. The staged archive is re-read and checked before the
+shared installer replaces the original, which is saved for byte-for-byte
+restore. Unsupported archive structures refuse preparation. No ZIP mod route
+was invented because no engine file establishes that added ZIP files are
+loaded.
+
+Synthetic evidence is in the [ZIP writer tests](../../tests/unit/plugins/video_games/formats/containers/test_zip_writer.py)
+and [prepare ZIP integration tests](../../tests/integration/workflow/test_prepare_zip.py).
+Memory is streamed in chunks with only the central directory held; preparation
+requires twice the archive size plus room for changed entries, and large
+archives are rewritten and read more than once. Later stored-entry alignment is
+not preserved after an earlier entry changes size.
+
+No real game archive was used, and no game has been confirmed to accept a
+rebuilt archive. Apply still asks for experimental confirmation; a game that
+checks archive checksums may reject it. Real-game acceptance and performance on
+large archives remain unverified.
