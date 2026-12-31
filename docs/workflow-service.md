@@ -143,12 +143,19 @@ final freshness check.
   changed containers are conservatively reported even if they contain no speech.
   Touching an identical file is reported. Other files are ignored only when no
   supported format recognizes them. Nothing marks installed content
-  automatically: this runs only on verify. Tests are synthetic only.
+  automatically. `scope` (and therefore plan), `prepare`, `check_prepared`, and
+  `compare_current` also refuse with `GAME_CHANGED` when the shared speech-file
+  comparison finds added, changed, or removed speech-capable files since the
+  saved scan. A missing file record requires a rescan. Saves, logs, settings,
+  soundless containers, and files owned by an active Muteinous installation are
+  ignored. Restore returns managed files to ordinary game-file status and can
+  change file times, so rescan after restore. Tests are synthetic only.
 - Before Apply: call `session.check_prepared(prepared)` immediately before
   `Installer.apply`. An empty tuple means the plan is still current; otherwise it
-  returns the stale reasons or a `PrepareRefusal`. `check_prepared` compares game
-  files by size and modification time; `Installer.apply` additionally verifies
-  the content of every file the plan replaces.
+  returns the stale reasons or a `PrepareRefusal`. The check uses one folder
+  survey and the same speech-file rules as verify, comparing size and
+  modification time; `Installer.apply` additionally verifies the content of
+  every file the plan replaces.
 
 Limits: only loose PCM/ADPCM WAV, loose Ogg Vorbis, loose Ogg Opus, or MP3
 files, inline Ogg Vorbis in uncompressed UE3 packages, loose `.ogg` entries or

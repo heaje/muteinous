@@ -14,13 +14,7 @@ from muteinous.core.filtering.settings import (
     CustomEntry,
     GlobalSettings,
 )
-from muteinous.infrastructure.installation import (
-    Block,
-    BlockKind,
-    ConfirmationKind,
-    GuardReport,
-    InstallBlocked,
-)
+from muteinous.infrastructure.installation import ConfirmationKind
 from muteinous.infrastructure.installation.manifest import ManifestFile, load_manifest
 from muteinous.infrastructure.installation.survey import GameSurvey
 from muteinous.infrastructure.persistence.censorship_settings import (
@@ -100,20 +94,8 @@ def test_folder_becoming_unreadable_after_scan_refuses_prepare(
     service, session, review = prepare_helpers._review(tmp_path, monkeypatch)
     monkeypatch.setattr(
         workflow_service,
-        "stamp_game",
-        lambda *_args: (_ for _ in ()).throw(
-            InstallBlocked(
-                GuardReport(
-                    blocks=(
-                        Block(
-                            BlockKind.FOLDER_UNREADABLE,
-                            "Unreadable folder",
-                            ("blocked-folder",),
-                        ),
-                    )
-                )
-            )
-        ),
+        "survey_game",
+        lambda _folder: GameSurvey((), (), ("blocked-folder",)),
     )
     try:
         refusal = session.prepare(review)
@@ -121,6 +103,118 @@ def test_folder_becoming_unreadable_after_scan_refuses_prepare(
         assert refusal.kind is RefusalKind.FOLDER_UNREADABLE
         assert refusal.paths == ("blocked-folder",)
     finally:
+        service.close()
+
+
+def test_scope_and_prepare_refuse_added_speech_file_since_scan(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, review = prepare_helpers._review(tmp_path, monkeypatch)
+    added = session.folder / "new-voice.wav"
+    added.write_bytes((session.folder / "synthetic.wav").read_bytes())
+    try:
+        scope = session.scope(review)
+        assert isinstance(scope, PrepareRefusal)
+        assert scope.kind is RefusalKind.GAME_CHANGED
+        assert scope.paths == (added.name,)
+        prepared = session.prepare(review)
+        assert isinstance(prepared, PrepareRefusal)
+        assert prepared.kind is RefusalKind.GAME_CHANGED
+        assert prepared.paths == (added.name,)
+    finally:
+        service.close()
+
+
+def test_check_prepared_refuses_added_speech_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, review = prepare_helpers._review(tmp_path, monkeypatch)
+    prepared = session.prepare(review)
+    assert not isinstance(prepared, PrepareRefusal)
+    added = session.folder / "new-voice.wav"
+    try:
+        added.write_bytes((session.folder / "synthetic.wav").read_bytes())
+        refusal = session.check_prepared(prepared)
+        assert isinstance(refusal, PrepareRefusal)
+        assert refusal.kind is RefusalKind.GAME_CHANGED
+        assert refusal.paths == (added.name,)
+    finally:
+        prepared.close()
+        service.close()
+
+
+def test_changed_scanned_source_refuses_scope_and_prepare(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, review = prepare_helpers._review(tmp_path, monkeypatch)
+    source = session.folder / "synthetic.wav"
+    source.write_bytes(source.read_bytes() + b"changed")
+    try:
+        scope = session.scope(review)
+        assert isinstance(scope, PrepareRefusal)
+        assert scope.kind is RefusalKind.GAME_CHANGED
+        assert source.name in scope.paths
+        refusal = session.prepare(review)
+        assert isinstance(refusal, PrepareRefusal)
+        assert refusal.kind is RefusalKind.GAME_CHANGED
+        assert source.name in refusal.paths
+    finally:
+        service.close()
+
+
+def test_scan_without_file_inventory_requires_rescan(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, review = prepare_helpers._review(tmp_path, monkeypatch)
+    assert review.stamp is not None
+    old_record = replace(review, stamp=replace(review.stamp, files=None))
+    try:
+        refusal = session.scope(old_record)
+        assert isinstance(refusal, PrepareRefusal)
+        assert refusal.kind is RefusalKind.NEEDS_RESCAN
+    finally:
+        service.close()
+
+
+def test_non_speech_additions_do_not_refuse_scope(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, review = prepare_helpers._review(tmp_path, monkeypatch)
+    (session.folder / "save.dat").write_bytes(b"save")
+    (session.folder / "settings.ini").write_text("setting", encoding="utf-8")
+    (session.folder / "session.log").write_text("log", encoding="utf-8")
+    with ZipFile(session.folder / "soundless.zip", "w") as archive:
+        archive.writestr("note.txt", "not audio")
+    try:
+        assert not isinstance(session.scope(review), PrepareRefusal)
+    finally:
+        service.close()
+
+
+def test_restore_then_rescan_allows_scope_and_prepare(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, review = prepare_helpers._review(
+        tmp_path, monkeypatch, program=True
+    )
+    prepared = session.prepare(review)
+    assert not isinstance(prepared, PrepareRefusal)
+    try:
+        installer = make_installer(service.app_root)
+        installer.apply(
+            session.folder,
+            prepared.plan,
+            confirmed=(ConfirmationKind.UNPROVEN_LOADING,),
+        )
+        installer.restore(session.folder)
+        rescanned = session.scan()
+        scope = session.scope(rescanned)
+        assert not isinstance(scope, PrepareRefusal)
+        next_prepared = session.prepare(rescanned)
+        assert not isinstance(next_prepared, PrepareRefusal)
+        next_prepared.close()
+    finally:
+        prepared.close()
         service.close()
 
 
@@ -150,6 +244,8 @@ def test_installed_outdated_recalculates_saved_censorship_and_scope(
         assert manifest.scope.partial is True
         status = make_installer(service.app_root).verify(session.folder)
         assert status.manifest is not None
+        active_scope = session.scope(review)
+        assert not isinstance(active_scope, PrepareRefusal)
         check = session.installed_outdated(status)
         assert check.current
         rescan = session.scan()

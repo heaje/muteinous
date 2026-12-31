@@ -117,12 +117,14 @@ def test_original_view_passthrough_and_apply_restore_states(tmp_path: Path) -> N
     view = OriginalView(game, app)
     assert view.path(Path("voice.wav")).read_bytes() == b"original"
     assert view.is_added(Path("mods/added.wav"))
+    assert view.managed_destinations == frozenset({"voice.wav", "mods/added.wav"})
     with pytest.raises(FileNotFoundError):
         view.path(Path("mods/added.wav"))
 
     installer.restore(game)
     restored = OriginalView(game, app)
     assert restored.path(Path("voice.wav")).read_bytes() == b"original"
+    assert restored.managed_destinations == frozenset()
 
 
 def test_missing_corrupt_and_changed_originals_refuse_reads(tmp_path: Path) -> None:

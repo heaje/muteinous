@@ -1279,7 +1279,7 @@ def test_game_change_after_prepare_is_reported_by_check(
             source = session.folder / "synthetic.wav"
             source.write_bytes(source.read_bytes() + b"changed")
             assert session.check_prepared(prepared) == PrepareRefusal(
-                RefusalKind.GAME_CHANGED
+                RefusalKind.GAME_CHANGED, paths=("synthetic.wav",)
             )
         finally:
             prepared.close()
