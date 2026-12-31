@@ -76,10 +76,10 @@ confirmation.
 Segment IDs for both Opus clips and ADPCM sounds are
 `opus-packets:<file path>::<byte offset>`. Opus IDs are unchanged. The data has
 no IDs; offsets do not depend on discovery order (D13). A rebuilt file that
-moves clips or sounds changes their IDs. A saved scan reuses an unchanged file
-without listing it: files with no earlier report show new sounds only after a
-fresh scan, while files with a report are listed again. `READER_REVISION` is
-raised to 6, so saved scans are redone rather than reusing prior reader output.
+moves clips or sounds changes their IDs. Raising `READER_REVISION` to 7 means a
+scan saved under an earlier reader revision is not reused: unchanged files are
+read again, and newly detected sounds and reports appear in the fresh result.
+Later scans with the same reader revision may reuse unchanged files.
 
 ## Decoding and limits
 
