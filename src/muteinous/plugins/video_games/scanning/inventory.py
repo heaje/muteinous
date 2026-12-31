@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import BinaryIO, Protocol
 
 from muteinous.core.scan import ScanFailure, ScanFailureKind
+from muteinous.infrastructure.installation.originals import OriginalView
 from muteinous.infrastructure.jobs.queue import JobContext, Progress, WorkCount
 from muteinous.infrastructure.sources.fingerprints import (
     UnstableSourceError,
@@ -16,7 +17,6 @@ from muteinous.infrastructure.sources.fingerprints import (
 from muteinous.infrastructure.sources.paths import (
     ScanCancelled,
     ordinary_path,
-    source_path,
 )
 from muteinous.plugins.video_games.formats.errors import ReadCancelled
 
@@ -64,6 +64,7 @@ def enumerate_candidates[K: CandidateKind](
     failures: dict[str, ScanFailure],
     *,
     kinds: Sequence[K],
+    view: OriginalView | None = None,
 ) -> list[tuple[Path, K]]:
     """Classify ordinary candidates by content first, then by suffix.
 
@@ -74,6 +75,7 @@ def enumerate_candidates[K: CandidateKind](
     reader can report the asset failure. A format can confirm a head match by
     reading the source. Suffixes are casefolded by the caller.
     """
+    view = view or OriginalView(root)
     pending = [Path()]
     selected: list[tuple[Path, K]] = []
     head_size = max((kind.head_size for kind in kinds), default=0)
@@ -102,16 +104,22 @@ def enumerate_candidates[K: CandidateKind](
         directory = pending.pop()
         try:
             if directory.parts:
-                path = source_path(root, directory, directory=True)
+                path = view.path(directory, directory=True)
             else:
                 ordinary_path(root, directory=True)
                 path = root
             with os.scandir(path) as entries:
                 records = list(entries)
-                sibling_names = {entry.name.casefold() for entry in records}
+                sibling_names = {
+                    entry.name.casefold()
+                    for entry in records
+                    if not view.is_added(directory / entry.name)
+                }
                 for entry in records:
                     check()
                     relative = directory / entry.name
+                    if view.is_added(relative):
+                        continue
                     examined += 1
                     now = time.monotonic()
                     if now - last_report >= 0.25:
@@ -149,7 +157,7 @@ def enumerate_candidates[K: CandidateKind](
                             )
                             matched = None
                             if kinds:
-                                candidate = source_path(root, relative)
+                                candidate = view.path(relative)
                                 try:
                                     with open_stable_source(candidate) as (
                                         stream,
@@ -221,7 +229,7 @@ def enumerate_candidates[K: CandidateKind](
                                         selected.append((relative, claimed))
                                         continue
                                     raise
-                                source_path(root, relative)
+                                view.path(relative)
                             winner = matched if matched is not None else claimed
                             if winner is not None:
                                 selected.append((relative, winner))

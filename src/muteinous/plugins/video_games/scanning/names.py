@@ -7,11 +7,12 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from muteinous.core.scan import ScanFailure, ScanFailureKind
+from muteinous.infrastructure.installation.originals import OriginalView
 from muteinous.infrastructure.sources.fingerprints import (
     UnstableSourceError,
     open_stable_source,
 )
-from muteinous.infrastructure.sources.paths import ScanCancelled, source_path
+from muteinous.infrastructure.sources.paths import ScanCancelled
 from muteinous.models.source import SourceAssetId
 from muteinous.plugins.video_games.formats.containers.bif import read_bif
 from muteinous.plugins.video_games.formats.containers.key import SIGNATURE, read_key
@@ -27,7 +28,9 @@ def read_resource_names(
     segment_ids: Sequence[str],
     *,
     cancelled: Callable[[], bool],
+    view: OriginalView | None = None,
 ) -> tuple[dict[str, str], dict[SourceAssetId, ScanFailure]]:
+    view = view or OriginalView(root)
     bif_ids = [item for item in segment_ids if item.startswith("bif:")]
     if not bif_ids:
         return {}, {}
@@ -45,15 +48,14 @@ def read_resource_names(
             cached = listings[folder]
             return [] if isinstance(cached, OSError) else cached
         try:
-            path = (
-                root if not folder.parts else source_path(root, folder, directory=True)
-            )
+            path = root if not folder.parts else view.path(folder, directory=True)
             with os.scandir(path) as entries:
                 keys = [
                     folder / item.name
                     for item in entries
                     if item.name.casefold().endswith(".key")
                     and not item.is_dir(follow_symlinks=False)
+                    and not view.is_added(folder / item.name)
                 ]
             listings[folder] = keys
             return keys
@@ -71,7 +73,8 @@ def read_resource_names(
         if path in parsed:
             return parsed[path]
         try:
-            with open_stable_source(source_path(root, path)) as (stream, size):
+            path_to_read = view.path(path)
+            with open_stable_source(path_to_read) as (stream, size):
                 head = stream.read(8)
                 if head != SIGNATURE:
                     parsed[path] = None
@@ -146,7 +149,8 @@ def read_resource_names(
         if not selected:
             continue
         try:
-            with open_stable_source(source_path(root, relative)) as (stream, size):
+            path_to_read = view.path(relative)
+            with open_stable_source(path_to_read) as (stream, size):
                 entries = {
                     entry.index: entry.resource_type
                     for entry in read_bif(stream, size, cancelled=cancelled)

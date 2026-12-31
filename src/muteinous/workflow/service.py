@@ -50,6 +50,10 @@ from muteinous.infrastructure.inference.pipeline import (
     plan_speech_analysis,
     speech_analysis_signature,
 )
+from muteinous.infrastructure.installation.originals import (
+    OriginalUnavailable,
+    OriginalView,
+)
 from muteinous.infrastructure.jobs.queue import JobPlan, JobQueue, JobSnapshot, JobState
 from muteinous.infrastructure.persistence.archive_keys import (
     ArchiveKeyError,
@@ -596,6 +600,7 @@ class GameSession:
                 queue,
                 namespace=self.namespace,
                 root=self.folder,
+                app_root=self.service.app_root,
                 check_original=check_original,
                 formats=selected_formats,
                 previous=previous,
@@ -627,17 +632,18 @@ class GameSession:
             archive_paths = tuple(
                 dict.fromkeys(str(asset).split("::", 1)[0] for asset, _ in key_failures)
             )
+            original_view = OriginalView(self.folder, self.service.app_root)
 
             def verify(candidate: ArchiveKey) -> bool:
                 for archive_path in archive_paths:
                     try:
-                        archive = self.folder / archive_path
+                        archive = original_view.path(Path(archive_path))
                         with archive.open("rb") as stream:
                             if check_pak_key(
                                 stream, archive.stat().st_size, candidate, formats
                             ):
                                 return True
-                    except OSError, ValueError:
+                    except OSError, ValueError, OriginalUnavailable:
                         continue
                 return False
 
@@ -708,6 +714,7 @@ class GameSession:
                         namespace=self.namespace,
                         scan=scan,
                         root=self.folder,
+                        app_root=self.service.app_root,
                         check_original=check_original,
                         plan=plan,
                         performance=self.performance,
@@ -1298,5 +1305,9 @@ class GameSession:
 
     def originals(self, review: Review, scratch_root: Path) -> OpenOriginal:
         return SourceOriginals(
-            review.scan, self.folder, self.formats, scratch_root
+            review.scan,
+            self.folder,
+            self.formats,
+            scratch_root,
+            self.service.app_root,
         ).open

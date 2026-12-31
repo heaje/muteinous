@@ -12,11 +12,11 @@ from muteinous.core.audio.wav import WaveStorage
 from muteinous.core.preview import StalePreviewError
 from muteinous.core.scan import ScanResult
 from muteinous.core.temporary_space import require_temporary_space
+from muteinous.infrastructure.installation.originals import OriginalView
 from muteinous.infrastructure.sources.fingerprints import (
     SourceHasher,
     open_stable_source,
 )
-from muteinous.infrastructure.sources.paths import source_path
 from muteinous.models.segment import SegmentKey
 from muteinous.models.source import SourceAssetId, SourceFingerprint
 from muteinous.plugins.video_games.formats.audio.base import AudioFormat, Sound
@@ -77,12 +77,15 @@ class SourceOriginals:
         root: Path,
         formats: Sequence[AudioFormat],
         scratch_root: Path,
+        app_root: Path | None = None,
     ) -> None:
         self.scan, self.root, self.scratch_root = scan, root, scratch_root
+        self.app_root = app_root
         self.formats = {item.id: item for item in formats}
 
     @contextmanager
     def open(self, key: SegmentKey) -> Iterator[_Audio]:
+        original_view = OriginalView(self.root, self.app_root)
         if (
             key.content_id != self.scan.content_id
             or key.segment_id not in self.scan.audio
@@ -103,13 +106,13 @@ class SourceOriginals:
         if set(fingerprints) != set(expected_assets):
             raise StalePreviewError("scan lacks complete source fingerprints")
         relative = Path(str(asset))
-        path = source_path(self.root, relative)
+        path = original_view.path(relative)
         sound_key = (
             relative_and_key.split("::", 1)[1] if "::" in relative_and_key else ""
         )
         with audio_scratch(self.scratch_root, WaveStorage()) as scratch:
             for dependency in expected_assets - {asset}:
-                dependency_path = source_path(self.root, Path(str(dependency)))
+                dependency_path = original_view.path(Path(str(dependency)))
                 with open_stable_source(dependency_path) as (
                     dependency_stream,
                     dependency_size,
@@ -161,7 +164,11 @@ class SourceOriginals:
                         size,
                         cancelled=lambda: False,
                         **(
-                            {"volumes": volume_provider(self.root, relative, fmt)}
+                            {
+                                "volumes": volume_provider(
+                                    self.root, relative, fmt, original_view
+                                )
+                            }
                             if fmt.volume_name
                             else {}
                         ),
@@ -252,7 +259,7 @@ class SourceOriginals:
                             if volume_asset not in fingerprints:
                                 raise StalePreviewError("scan lacks volume fingerprint")
                             volume_context = open_volume_asset(
-                                self.root, Path(str(volume_asset))
+                                self.root, Path(str(volume_asset)), original_view
                             )
                         with volume_context as opened:
                             if opened is not None:
