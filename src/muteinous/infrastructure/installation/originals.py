@@ -257,3 +257,8 @@ class OriginalView:
     @property
     def has_managed_files(self) -> bool:
         return bool(self._records)
+
+    @property
+    def has_unrestored_installation(self) -> bool:
+        """Whether this game has an installation manifest not marked restored."""
+        return self._manifest is not None and self._manifest.state != "restored"

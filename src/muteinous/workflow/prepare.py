@@ -4,16 +4,48 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import StrEnum
+from pathlib import Path
 from typing import TYPE_CHECKING
+from uuid import uuid4
 
+from muteinous.core.audio.pcm import PCMFormat, span_frames
 from muteinous.core.filtering.audio_edits import AudioPlanStatus, BlockReason
 from muteinous.core.filtering.language import CoverageStatus, LanguageVerdict
 from muteinous.core.filtering.policy import segments_without_complete_assessment
-from muteinous.core.filtering.reevaluation import StaleReason
+from muteinous.core.filtering.reevaluation import EditBasis, StaleReason
 from muteinous.core.filtering.settings import AudioStyle
+from muteinous.infrastructure.installation.errors import InstallationError
+from muteinous.infrastructure.installation.originals import (
+    OriginalUnavailable,
+    OriginalView,
+)
+from muteinous.infrastructure.installation.plan import (
+    InstallPlan,
+    ReplaceFile,
+    validate_plan,
+)
+from muteinous.infrastructure.sources.fingerprints import UnstableSourceError
+from muteinous.infrastructure.sources.validity import StaleSourceEvidenceError
+from muteinous.infrastructure.storage._filesystem import InsufficientSpace, StorageError
+from muteinous.infrastructure.storage.space import (
+    SpaceRequirement,
+    preflight,
+    translate_write_error,
+)
+from muteinous.infrastructure.storage.staging import Staging, StagingArea
+from muteinous.models.source import SourceAssetId, SourceFingerprint
 from muteinous.plugins.video_games.formats.audio.supported import READER_REVISION
+from muteinous.plugins.video_games.formats.audio.wav_writer import write_censored_wav
+from muteinous.plugins.video_games.formats.errors import (
+    MalformedFormat,
+    ReadCancelled,
+    UnsupportedFormat,
+)
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+    from contextlib import AbstractContextManager
+
     from muteinous.workflow.service import Review
 
 
@@ -84,6 +116,75 @@ class PrepareScope:
     warnings: tuple[PrepareWarning, ...]
 
 
+@dataclass(frozen=True, slots=True)
+class PreparedLine:
+    segment_id: str
+    destination: str
+    source: SourceFingerprint
+    staged: SourceFingerprint
+    pcm: PCMFormat
+    ranges: tuple[tuple[int, int], ...]
+
+
+class PreparedInstall:
+    """A prepared replacement plan whose staged files live until closed."""
+
+    def __init__(
+        self,
+        plan: InstallPlan,
+        lines: tuple[PreparedLine, ...],
+        excluded: frozenset[str],
+        warnings: tuple[PrepareWarning, ...],
+        review: Review,
+        staging: Staging,
+        context: AbstractContextManager[StagingArea],
+    ) -> None:
+        self.plan = plan
+        self.lines = lines
+        self.excluded = excluded
+        self.warnings = warnings
+        self.review = review
+        self._staging = staging
+        self._context = context
+        self._closed = False
+
+    def close(self) -> None:
+        """Remove staged payloads and release the staging lease once."""
+        if self._closed:
+            return
+        self._closed = True
+        try:
+            self._context.__exit__(None, None, None)
+        finally:
+            self._staging.cleanup_abandoned()
+
+    def __enter__(self) -> PreparedInstall:
+        return self
+
+    def __exit__(self, *_args: object) -> None:
+        self.close()
+
+
+def review_basis(
+    review: Review, excluded: frozenset[str] = frozenset()
+) -> EditBasis | PrepareRefusal:
+    """Return the edit basis represented by this review, without side effects."""
+    if review.speech is None:
+        return PrepareRefusal(RefusalKind.NO_SPEECH_RESULTS)
+    if review.preview is None:
+        return PrepareRefusal(RefusalKind.NOT_JUDGED)
+    from muteinous.workflow.persistence import compute_edit_basis
+
+    return compute_edit_basis(
+        config=review.matcher.config,
+        language=review.language,
+        scan=review.scan,
+        speech=review.speech,
+        preview=review.preview,
+        excluded=excluded,
+    )
+
+
 def scope_of(
     review: Review, exclude: frozenset[str] = frozenset()
 ) -> PrepareScope | PrepareRefusal:
@@ -122,9 +223,7 @@ def scope_of(
             continue
         line = review.preview.line(sid)
         plan = line.audio
-        if plan is None:
-            continue
-        if plan.status is AudioPlanStatus.BLOCKED:
+        if plan is not None and plan.status is AudioPlanStatus.BLOCKED:
             reasons = {
                 {
                     BlockReason.UNALIGNED: LineBlock.UNALIGNED,
@@ -138,7 +237,7 @@ def scope_of(
                 )
             )
             continue
-        if plan.status is AudioPlanStatus.READY:
+        if plan is not None and plan.status is AudioPlanStatus.READY:
             metadata = scan.audio.get(sid)
             encoding = metadata.native_encoding if metadata is not None else ""
             if not (
@@ -158,7 +257,10 @@ def scope_of(
             ):
                 unverified.append(sid)
         if (
-            plan.status is AudioPlanStatus.SKIPPED_INCOMPLETE_ISOLATION
+            (
+                plan is not None
+                and plan.status is AudioPlanStatus.SKIPPED_INCOMPLETE_ISOLATION
+            )
             or review.language.outcome(sid).verdict is LanguageVerdict.UNSUPPORTED
             or (
                 line.transcript is not None
@@ -185,3 +287,161 @@ def scope_of(
     if unreadable:
         warnings.append(PrepareWarning(WarningKind.UNREADABLE_FILES, unreadable))
     return PrepareScope(tuple(changing), tuple(blocked), exclude, tuple(warnings))
+
+
+def _line_failed(sid: str, cause: LineFailure, error: BaseException) -> PrepareRefusal:
+    return PrepareRefusal(
+        RefusalKind.LINE_FAILED, line=sid, cause=cause, detail=str(error)
+    )
+
+
+def _out_of_space(error: OSError) -> bool:
+    try:
+        translate_write_error(error)
+    except InsufficientSpace:
+        return True
+    except OSError:
+        return False
+    return False
+
+
+def write_prepared(
+    review: Review,
+    scope: PrepareScope,
+    basis: EditBasis,
+    *,
+    game: Path,
+    app_root: Path,
+    cancelled: Callable[[], bool],
+    game_refusal: Callable[[], PrepareRefusal | None],
+) -> PreparedInstall | PrepareRefusal:
+    """Write verified censored replacements into private staging, or refuse.
+
+    Every return path other than a successful PreparedInstall releases the
+    staging lease and removes the abandoned payload before returning.
+    """
+    if review.stamp is None:
+        return PrepareRefusal(RefusalKind.NEEDS_RESCAN)
+    preview = review.preview
+    if preview is None:
+        return PrepareRefusal(RefusalKind.NOT_JUDGED)
+
+    app = app_root.resolve()
+    root = app / "prepared"
+    sizes = {source.path: source.size for source in review.stamp.sources}
+    needed = sum(sizes[sid.removeprefix("wav:")] for sid in scope.changing)
+    try:
+        (root / "staging").mkdir(parents=True, exist_ok=True)
+        (root / "leases").mkdir(parents=True, exist_ok=True)
+        staging = Staging(root / "staging", root / "leases", controlled_root=app)
+        staging.cleanup_abandoned()
+        assessments = preflight((SpaceRequirement(root / "staging", needed),), root=app)
+    except InsufficientSpace as error:
+        return PrepareRefusal(RefusalKind.NOT_ENOUGH_SPACE, detail=str(error))
+    except (StorageError, OSError) as error:
+        return PrepareRefusal(RefusalKind.STORAGE_UNAVAILABLE, detail=str(error))
+
+    context = staging.create(uuid4().hex, assessments)
+    try:
+        area = context.__enter__()
+    except InsufficientSpace as error:
+        return PrepareRefusal(RefusalKind.NOT_ENOUGH_SPACE, detail=str(error))
+    except (StorageError, OSError) as error:
+        return PrepareRefusal(RefusalKind.STORAGE_UNAVAILABLE, detail=str(error))
+
+    payload = area.path
+    done = False
+    try:
+        try:
+            view = OriginalView(game, app_root)
+        except OriginalUnavailable as error:
+            return PrepareRefusal(RefusalKind.RESTORE_FIRST, detail=str(error))
+        except (InstallationError, OSError) as error:
+            return PrepareRefusal(RefusalKind.STORAGE_UNAVAILABLE, detail=str(error))
+
+        operations: list[ReplaceFile] = []
+        lines: list[PreparedLine] = []
+        for index, sid in enumerate(scope.changing):
+            if cancelled():
+                raise ReadCancelled("Preparation cancelled")
+            relative = sid.removeprefix("wav:")
+            asset = SourceAssetId(relative)
+            audio = preview.line(sid).audio
+            assert audio is not None and audio.instruction is not None
+            instruction = audio.instruction
+            pcm = review.scan.audio[sid].pcm
+            fingerprint = review.scan.fingerprints[asset]
+            staged = payload / f"{index:06d}.wav"
+            try:
+                source = view.path(Path(relative))
+                result = write_censored_wav(
+                    source,
+                    staged,
+                    instruction,
+                    fingerprint=fingerprint,
+                    pcm=pcm,
+                    cancelled=cancelled,
+                )
+            except ReadCancelled:
+                raise
+            except UnsupportedFormat as error:
+                return _line_failed(sid, LineFailure.UNSUPPORTED_LAYOUT, error)
+            except (
+                StaleSourceEvidenceError,
+                UnstableSourceError,
+                OriginalUnavailable,
+                FileNotFoundError,
+            ) as error:
+                return _line_failed(sid, LineFailure.SOURCE_CHANGED, error)
+            except InsufficientSpace as error:
+                return PrepareRefusal(RefusalKind.NOT_ENOUGH_SPACE, detail=str(error))
+            except OSError as error:
+                if _out_of_space(error):
+                    return PrepareRefusal(
+                        RefusalKind.NOT_ENOUGH_SPACE, detail=str(error)
+                    )
+                return _line_failed(sid, LineFailure.UNREADABLE, error)
+            except (MalformedFormat, StorageError) as error:
+                return _line_failed(sid, LineFailure.UNREADABLE, error)
+            if result == fingerprint:
+                staged.unlink()
+                continue
+            operations.append(ReplaceFile(relative, staged, result, fingerprint))
+            lines.append(
+                PreparedLine(
+                    sid,
+                    relative,
+                    fingerprint,
+                    result,
+                    pcm,
+                    span_frames(pcm, instruction.cuts),
+                )
+            )
+
+        if not operations:
+            return PrepareRefusal(RefusalKind.NOTHING_TO_CHANGE)
+        refusal = game_refusal()
+        if refusal is not None:
+            return refusal
+        plan = InstallPlan(
+            basis,
+            review.matcher.config.audio,
+            tuple(operations),
+            False,
+            review.stamp,
+        )
+        validate_plan(plan)
+        done = True
+        return PreparedInstall(
+            plan,
+            tuple(lines),
+            scope.excluded,
+            scope.warnings,
+            review,
+            staging,
+            context,
+        )
+    finally:
+        if not done:
+            context.__exit__(None, None, None)
+            staging.cleanup_abandoned()
