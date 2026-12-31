@@ -279,3 +279,33 @@ def test_corrupted_replacement_fails_verification(
             source, staged, {"a": replacement}, fingerprint=fingerprint_file(source)
         )
     assert not staged.exists()
+
+
+def test_unchanged_entry_verification_reads_in_chunks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import muteinous.plugins.video_games.formats.containers.p3a_rewriter as writer
+
+    source = tmp_path / "source"
+    source.write_bytes(
+        build_p3a([("changed", b"before", 0), ("kept", bytes(range(256)) * 32, 0)])
+    )
+    replacement = tmp_path / "replacement"
+    replacement.write_bytes(b"after")
+    staged = tmp_path / "staged"
+    original_read_at = writer._read_at
+    requested = 0
+
+    def tracked_read_at(stream: BinaryIO, offset: int, size: int) -> bytes:
+        nonlocal requested
+        requested += size
+        return original_read_at(stream, offset, size)
+
+    monkeypatch.setattr(writer, "_read_at", tracked_read_at)
+    writer.rewrite_p3a(
+        source,
+        staged,
+        {"changed": replacement},
+        fingerprint=fingerprint_file(source),
+    )
+    assert requested <= 4 * source.stat().st_size

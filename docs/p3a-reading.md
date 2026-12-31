@@ -82,7 +82,8 @@ subfolder, its version is 1100, or the `mods` folder is a link, not a folder,
 unreadable, or ambiguous. Existing refusals remain: a destination not added by
 Muteinous, a duplicate name in the source, or an unreadable or same-name
 archive in the root or `mods` folder causes `mod-conflict`. The mod-route check
-does not inspect archives in subfolders; this is unchanged.
+does not inspect archives in subfolders or loose files with the same name,
+unlike the rewrite check; this is unchanged.
 
 These are implementation choices under D133 and D135, not new maintainer
 decisions. The format author says its archive tool ships with games using the

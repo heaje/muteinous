@@ -224,9 +224,8 @@ def _verify(
                     expected[280:288] = actual[280:288]
                     if expected != actual:
                         raise MalformedFormat("Unchanged P3A record differs")
-                    for offset in range(old_entry.compressed_size):
-                        if offset % CHUNK == 0:
-                            _cancel(cancelled)
+                    for offset in range(0, old_entry.compressed_size, CHUNK):
+                        _cancel(cancelled)
                         n = min(CHUNK, old_entry.compressed_size - offset)
                         if _read_at(old, old_entry.offset + offset, n) != _read_at(
                             new, new_entry.offset + offset, n
