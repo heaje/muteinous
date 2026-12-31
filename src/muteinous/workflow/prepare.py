@@ -27,7 +27,10 @@ from muteinous.infrastructure.installation.plan import (
     validate_plan,
 )
 from muteinous.infrastructure.installation.scope import InstallScope
-from muteinous.infrastructure.sources.fingerprints import UnstableSourceError
+from muteinous.infrastructure.sources.fingerprints import (
+    UnstableSourceError,
+    fingerprint_file,
+)
 from muteinous.infrastructure.sources.validity import StaleSourceEvidenceError
 from muteinous.infrastructure.storage._filesystem import InsufficientSpace, StorageError
 from muteinous.infrastructure.storage.space import (
@@ -46,6 +49,16 @@ from muteinous.plugins.video_games.formats.audio.ogg_opus_writer import (
 )
 from muteinous.plugins.video_games.formats.audio.supported import READER_REVISION
 from muteinous.plugins.video_games.formats.audio.wav_writer import write_censored_wav
+from muteinous.plugins.video_games.formats.containers.vpk_writer import (
+    VPKLayout,
+    target_volume,
+)
+from muteinous.plugins.video_games.formats.containers.vpk_writer import (
+    extract_entry as extract_vpk_entry,
+)
+from muteinous.plugins.video_games.formats.containers.vpk_writer import (
+    read_layout as read_vpk_layout,
+)
 from muteinous.plugins.video_games.formats.containers.zip_writer import (
     ZipLayout,
     extract_entry,
@@ -58,7 +71,13 @@ from muteinous.plugins.video_games.formats.errors import (
     UnsupportedFormat,
 )
 from muteinous.plugins.video_games.p3a_mods import ModCheck, ModProblem
+from muteinous.plugins.video_games.vpk_mods import VPKProblem, VPKRoute
 from muteinous.workflow.prepare_p3a import P3ASources, build_mod, p3a_parts
+from muteinous.workflow.prepare_vpk import (
+    rewrite_vpk,
+    volume_relative,
+    vpk_parts,
+)
 from muteinous.workflow.prepare_zip import zip_parts
 
 _WRITER_ERRORS = (
@@ -86,6 +105,20 @@ class LineBlock(StrEnum):
     UNSUPPORTED_FORMAT = "unsupported-format"
     NO_MOD_ROUTE = "no-mod-route"
     MOD_CONFLICT = "mod-conflict"
+    LOAD_ORDER_UNCLEAR = "load-order-unclear"
+    SIGNED = "signed-archive"
+
+
+_VPK_BLOCKS = {
+    VPKProblem.LOAD_ORDER_UNCLEAR: LineBlock.LOAD_ORDER_UNCLEAR,
+    VPKProblem.CONFLICT: LineBlock.MOD_CONFLICT,
+    VPKProblem.SIGNED: LineBlock.SIGNED,
+}
+
+
+def vpk_problem_block(problem: VPKProblem) -> LineBlock:
+    """Map one VPK route refusal to the coordinator's line-block reason."""
+    return _VPK_BLOCKS[problem]
 
 
 @dataclass(frozen=True, slots=True)
@@ -224,6 +257,8 @@ def scope_of(
     exclude: frozenset[str] = frozenset(),
     *,
     mod_check: Callable[[Mapping[str, tuple[str, str]]], ModCheck] | None = None,
+    vpk_check: Callable[[Mapping[str, tuple[str, str]]], Mapping[str, VPKRoute]]
+    | None = None,
 ) -> PrepareScope | PrepareRefusal:
     """List changed, blocked, excluded, and language-limited scan lines."""
     scan = review.scan
@@ -248,6 +283,7 @@ def scope_of(
     incomplete = set(segments_without_complete_assessment(scan, review.speech))
     p3a_candidates: dict[str, tuple[str, str]] = {}
     zip_candidates: set[str] = set()
+    vpk_candidates: dict[str, tuple[str, str]] = {}
     for segment in scan.segments:
         sid = segment.id
         if sid in exclude or sid in incomplete:
@@ -261,6 +297,9 @@ def scope_of(
             p3a_candidates[sid] = parts
         if zip_parts(sid, metadata.native_encoding if metadata else "") is not None:
             zip_candidates.add(sid)
+        vpk = vpk_parts(sid, metadata.native_encoding if metadata else "")
+        if vpk is not None:
+            vpk_candidates[sid] = vpk
     if p3a_candidates:
         checked = mod_check(p3a_candidates) if mod_check is not None else None
         p3a_problems = (
@@ -270,6 +309,14 @@ def scope_of(
         )
     else:
         p3a_problems = {}
+    vpk_routes = (
+        vpk_check(vpk_candidates)
+        if vpk_candidates and vpk_check is not None
+        else {
+            sid: VPKRoute(problem=VPKProblem.LOAD_ORDER_UNCLEAR)
+            for sid in vpk_candidates
+        }
+    )
     changing: list[str] = []
     blocked: list[BlockedLine] = []
     unverified: list[str] = []
@@ -302,7 +349,9 @@ def scope_of(
             metadata = scan.audio.get(sid)
             encoding = metadata.native_encoding if metadata is not None else ""
             zipped = sid in zip_candidates
-            is_wav = (sid.startswith("wav:") or zipped) and (
+            vpk_line = sid in vpk_candidates
+            stored = zipped or vpk_line
+            is_wav = (sid.startswith("wav:") or stored) and (
                 encoding.startswith("wav-pcm-")
                 or encoding.startswith("wav-extensible-pcm-")
             )
@@ -313,11 +362,11 @@ def scope_of(
             )
             is_mp3 = sid.startswith("mp3:") and encoding == "mp3"
             p3a = sid in p3a_candidates
-            is_opus = is_opus or (zipped and encoding == "opus")
+            is_opus = is_opus or (stored and encoding == "opus")
             is_adpcm = is_adpcm or (
-                zipped and encoding in ("wav-ms-adpcm", "wav-ima-adpcm")
+                stored and encoding in ("wav-ms-adpcm", "wav-ima-adpcm")
             )
-            is_mp3 = is_mp3 or (zipped and encoding == "mp3")
+            is_mp3 = is_mp3 or (stored and encoding == "mp3")
             if p3a and sid in p3a_problems:
                 reason = (
                     LineBlock.NO_MOD_ROUTE
@@ -326,8 +375,14 @@ def scope_of(
                 )
                 blocked.append(BlockedLine(sid, (reason,)))
                 continue
-            if not (is_wav or is_opus or is_adpcm or is_mp3 or p3a) or (
-                "::" in sid and not (p3a or zipped)
+            if vpk_line:
+                problem = vpk_routes[sid].problem
+                if problem is not None:
+                    reason = vpk_problem_block(problem)
+                    blocked.append(BlockedLine(sid, (reason,)))
+                    continue
+            if not (is_wav or is_opus or is_adpcm or is_mp3 or p3a or vpk_line) or (
+                "::" in sid and not (p3a or zipped or vpk_line)
             ):
                 blocked.append(BlockedLine(sid, (LineBlock.UNSUPPORTED_FORMAT,)))
                 continue
@@ -441,6 +496,7 @@ def write_prepared(
     cancelled: Callable[[], bool],
     game_refusal: Callable[[], PrepareRefusal | None],
     mod_check: Callable[[Mapping[str, tuple[str, str]]], ModCheck],
+    vpk_check: Callable[[Mapping[str, tuple[str, str]]], Mapping[str, VPKRoute]],
 ) -> PreparedInstall | PrepareRefusal:
     """Write verified censored replacements into private staging, or refuse.
 
@@ -458,6 +514,14 @@ def write_prepared(
     sizes = {source.path: source.size for source in review.stamp.sources}
     needed = 0
     zip_archives: set[str] = set()
+    vpk_archives: set[str] = set()
+    vpk_chunks: dict[str, set[int]] = {}
+    vpk_targets: dict[str, set[str]] = {}
+    for sid in scope.changing:
+        item = vpk_parts(sid, review.scan.audio[sid].native_encoding)
+        if item is not None:
+            archive, entry = item
+            vpk_targets.setdefault(archive, set()).add(entry)
     for sid in scope.changing:
         zip_entry = zip_parts(sid, review.scan.audio[sid].native_encoding)
         if zip_entry is not None:
@@ -467,6 +531,26 @@ def write_prepared(
             if archive not in zip_archives:
                 needed += 2 * sizes[archive]
                 zip_archives.add(archive)
+            continue
+        vpk_entry = vpk_parts(sid, review.scan.audio[sid].native_encoding)
+        if vpk_entry is not None:
+            archive, entry = vpk_entry
+            metadata = review.scan.audio[sid]
+            needed += 3 * (metadata.pcm.frames * metadata.pcm.frame_bytes + 65536)
+            if archive not in vpk_archives:
+                needed += 2 * sizes[archive]
+                try:
+                    layout = read_vpk_layout(game / archive)
+                    vpk_chunks[archive] = {
+                        chunk
+                        for target in vpk_targets[archive]
+                        if (chunk := target_volume(layout, target)) is not None
+                    }
+                except OSError, MalformedFormat, UnsupportedFormat, KeyError:
+                    vpk_chunks[archive] = set()
+                for chunk in vpk_chunks[archive]:
+                    needed += 2 * sizes[volume_relative(archive, chunk)]
+                vpk_archives.add(archive)
             continue
         if p3a_parts(sid, review.scan.audio[sid].native_encoding) is not None:
             metadata = review.scan.audio[sid]
@@ -514,6 +598,29 @@ def write_prepared(
             is not None
         }
         checked_mod = mod_check(p3a_lines) if p3a_lines else ModCheck(None, {})
+        vpk_lines = {
+            sid: parts
+            for sid in scope.changing
+            if (parts := vpk_parts(sid, review.scan.audio[sid].native_encoding))
+            is not None
+        }
+        checked_vpk = vpk_check(vpk_lines) if vpk_lines else {}
+        if vpk_lines and any(checked_vpk[sid].problem is not None for sid in vpk_lines):
+            vpk_blocked: list[BlockedLine] = []
+            for sid in vpk_lines:
+                problem = checked_vpk[sid].problem
+                if problem is None:
+                    continue
+                reason = {
+                    VPKProblem.LOAD_ORDER_UNCLEAR: LineBlock.LOAD_ORDER_UNCLEAR,
+                    VPKProblem.CONFLICT: LineBlock.MOD_CONFLICT,
+                    VPKProblem.SIGNED: LineBlock.SIGNED,
+                }[problem]
+                vpk_blocked.append(BlockedLine(sid, (reason,)))
+            return PrepareRefusal(
+                RefusalKind.LINES_BLOCKED,
+                lines=tuple(vpk_blocked),
+            )
         if p3a_lines and (checked_mod.destination is None or checked_mod.problems):
             return PrepareRefusal(
                 RefusalKind.LINES_BLOCKED,
@@ -547,31 +654,51 @@ def write_prepared(
         zip_layouts: dict[str, ZipLayout] = {}
         zip_staged: dict[str, dict[str, Path]] = {}
         zip_prepared: dict[str, list[PreparedLine]] = {}
+        vpk_layouts: dict[str, VPKLayout] = {}
+        vpk_replacements: dict[str, dict[str, Path]] = {}
+        vpk_prepared: dict[str, list[PreparedLine]] = {}
+        vpk_volumes: dict[str, dict[int, Path]] = {}
+        vpk_fingerprints: dict[str, dict[int | None, SourceFingerprint]] = {}
+        vpk_source_fingerprints: dict[str, SourceFingerprint] = {}
+
+        def vpk_source_matches(relative: str) -> bool:
+            if relative not in vpk_source_fingerprints:
+                vpk_source_fingerprints[relative] = fingerprint_file(
+                    view.path(Path(relative))
+                )
+            return (
+                vpk_source_fingerprints[relative]
+                == review.scan.fingerprints[SourceAssetId(relative)]
+            )
+
         for index, sid in enumerate(scope.changing):
             if cancelled():
                 raise ReadCancelled("Preparation cancelled")
             p3a = sid in p3a_lines
             zipped = zip_parts(sid, review.scan.audio[sid].native_encoding)
+            vpk = vpk_lines.get(sid)
             encoding = review.scan.audio[sid].native_encoding
             is_opus = (
                 sid.startswith("ogg:")
                 or p3a
                 or (zipped is not None and encoding == "opus")
+                or (vpk is not None and encoding == "opus")
             )
             is_adpcm = encoding in ("wav-ms-adpcm", "wav-ima-adpcm") and (
-                sid.startswith("wav:") or zipped is not None
+                sid.startswith("wav:") or zipped is not None or vpk is not None
             )
             is_mp3 = encoding == "mp3" and (
-                sid.startswith("mp3:") or zipped is not None
+                sid.startswith("mp3:") or zipped is not None or vpk is not None
             )
             parts = p3a_lines.get(sid)
-            relative = (
-                zipped[0]
-                if zipped is not None
-                else sid.partition(":")[2]
-                if parts is None
-                else parts[0]
-            )
+            if zipped is not None:
+                relative = zipped[0]
+            elif vpk is not None:
+                relative = vpk[0]
+            elif parts is not None:
+                relative = parts[0]
+            else:
+                relative = sid.partition(":")[2]
             asset = SourceAssetId(relative)
             line_audio = preview.line(sid).audio
             assert line_audio is not None and line_audio.instruction is not None
@@ -584,21 +711,44 @@ def write_prepared(
                 if zipped is not None:
                     archive, entry = zipped
                     archive_path = view.path(Path(archive))
-                    layout = zip_layouts.get(archive)
-                    if layout is None:
-                        layout = read_layout(archive_path, cancelled=cancelled)
-                        zip_layouts[archive] = layout
+                    zip_layout = zip_layouts.get(archive)
+                    if zip_layout is None:
+                        zip_layout = read_layout(archive_path, cancelled=cancelled)
+                        zip_layouts[archive] = zip_layout
                     extracted = payload / f"{index:06d}.source{suffix}"
                     fingerprint = extract_entry(
-                        archive_path, layout, entry, extracted, cancelled=cancelled
+                        archive_path, zip_layout, entry, extracted, cancelled=cancelled
                     )
                     source = extracted
-                    if is_opus:
-                        with source.open("rb") as stream:
-                            if stream.read(4) != b"OggS":
-                                raise UnsupportedFormat(
-                                    "only Ogg Opus entries can be written"
-                                )
+                elif vpk is not None:
+                    archive, entry = vpk
+                    archive_path = view.path(Path(archive))
+                    vpk_layout = vpk_layouts.get(archive)
+                    if vpk_layout is None:
+                        vpk_layout = read_vpk_layout(archive_path, cancelled=cancelled)
+                        vpk_layouts[archive] = vpk_layout
+                    chunk = target_volume(vpk_layout, entry)
+                    volume_path = None
+                    if chunk is not None:
+                        volume_rel = volume_relative(archive, chunk)
+                        volume_path = view.path(Path(volume_rel))
+                        vpk_volumes.setdefault(archive, {})[chunk] = volume_path
+                        vpk_fingerprints.setdefault(archive, {})[chunk] = (
+                            review.scan.fingerprints[SourceAssetId(volume_rel)]
+                        )
+                    vpk_fingerprints.setdefault(archive, {})[None] = (
+                        review.scan.fingerprints[asset]
+                    )
+                    extracted = payload / f"{index:06d}.source{suffix}"
+                    fingerprint = extract_vpk_entry(
+                        archive_path,
+                        vpk_layout,
+                        entry,
+                        extracted,
+                        volume=volume_path,
+                        cancelled=cancelled,
+                    )
+                    source = extracted
                 elif p3a:
                     assert parts is not None
                     source = view.path(Path(relative))
@@ -609,6 +759,12 @@ def write_prepared(
                     source = extracted
                 else:
                     source = view.path(Path(relative))
+                if is_opus and (zipped is not None or vpk is not None):
+                    with source.open("rb") as stream:
+                        if stream.read(4) != b"OggS":
+                            raise UnsupportedFormat(
+                                "only Ogg Opus entries can be written"
+                            )
                 if is_opus:
                     write_result = write_censored_opus(
                         source,
@@ -670,6 +826,56 @@ def write_prepared(
                         ranges,
                     )
                 )
+                continue
+            if vpk is not None:
+                extracted.unlink(missing_ok=True)
+                if result == fingerprint:
+                    staged.unlink()
+                    continue
+                archive, entry = vpk
+                route = checked_vpk[sid]
+                if route.destination is not None:
+                    try:
+                        if not vpk_source_matches(archive):
+                            return _line_failed(
+                                sid,
+                                LineFailure.SOURCE_CHANGED,
+                                StaleSourceEvidenceError("VPK directory changed"),
+                            )
+                        chunk = target_volume(vpk_layouts[archive], entry)
+                        if chunk is not None:
+                            volume_rel = volume_relative(archive, chunk)
+                            if not vpk_source_matches(volume_rel):
+                                return _line_failed(
+                                    sid,
+                                    LineFailure.SOURCE_CHANGED,
+                                    StaleSourceEvidenceError("VPK volume changed"),
+                                )
+                    except _WRITER_ERRORS as error:
+                        return _writer_refusal(sid, error)
+                    operations.append(AddFile(route.destination, staged, result))
+                    lines.append(
+                        PreparedLine(
+                            sid,
+                            route.destination,
+                            review.scan.fingerprints[asset],
+                            result,
+                            pcm,
+                            ranges,
+                        )
+                    )
+                else:
+                    vpk_replacements.setdefault(archive, {})[entry] = staged
+                    vpk_prepared.setdefault(archive, []).append(
+                        PreparedLine(
+                            sid,
+                            archive,
+                            review.scan.fingerprints[asset],
+                            result,
+                            pcm,
+                            ranges,
+                        )
+                    )
                 continue
             if p3a:
                 extracted.unlink(missing_ok=True)
@@ -761,12 +967,45 @@ def write_prepared(
             for staged_entry in replacements.values():
                 staged_entry.unlink(missing_ok=True)
 
+        for archive_index, (archive, replacements) in enumerate(
+            vpk_replacements.items()
+        ):
+            first_sid = vpk_prepared[archive][0].segment_id
+            staged_dir = payload / f"vpk-{archive_index:06d}"
+            staged_dir.mkdir()
+            try:
+                archive_operations = rewrite_vpk(
+                    archive,
+                    view.path(Path(archive)),
+                    vpk_volumes.get(archive, {}),
+                    replacements,
+                    staged_dir,
+                    vpk_fingerprints[archive],
+                    cancelled,
+                )
+            except ReadCancelled:
+                raise
+            except _WRITER_ERRORS as error:
+                return _writer_refusal(first_sid, error)
+            operations.extend(archive_operations)
+            directory_fingerprint = next(
+                item.staged_fingerprint
+                for item in archive_operations
+                if item.destination == archive
+            )
+            lines.extend(
+                replace(line, staged=directory_fingerprint)
+                for line in vpk_prepared[archive]
+            )
+            for staged_entry in replacements.values():
+                staged_entry.unlink(missing_ok=True)
+
         if not operations:
             return PrepareRefusal(RefusalKind.NOTHING_TO_CHANGE)
         refusal = game_refusal()
         if refusal is not None:
             return refusal
-        complete_scope = scope_of(review, mod_check=mod_check)
+        complete_scope = scope_of(review, mod_check=mod_check, vpk_check=vpk_check)
         assert not isinstance(complete_scope, PrepareRefusal)
         plan = InstallPlan(
             basis,

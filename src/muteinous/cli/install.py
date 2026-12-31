@@ -57,11 +57,15 @@ def _line_reason(reason: LineBlock) -> str:
         case LineBlock.NOT_ANALYZED:
             return "speech analysis is incomplete"
         case LineBlock.UNSUPPORTED_FORMAT:
-            return "the audio is not a supported loose PCM/ADPCM WAV, Ogg Opus or MP3 file, or Ogg Opus directly inside a P3A archive"
+            return "the audio is not a supported loose PCM/ADPCM WAV, Ogg Opus or MP3 file, or supported audio directly inside a ZIP, P3A or VPK archive"
         case LineBlock.NO_MOD_ROUTE:
             return "the audio is inside a P3A archive and the game folder does not show a usable mod route for it"
         case LineBlock.MOD_CONFLICT:
-            return "another P3A archive also holds this sound, or an existing mod file is in the way or cannot be checked"
+            return "another archive or mod file also holds this sound, or an existing file is in the way or cannot be checked"
+        case LineBlock.LOAD_ORDER_UNCLEAR:
+            return "the audio is inside a VPK archive and the game's own search-path files do not show clearly which files it loads first"
+        case LineBlock.SIGNED:
+            return "the archive holding the audio is signed or listed in a signature file, so a changed copy could not be trusted to load"
         case _:
             assert_never(reason)
 
@@ -159,6 +163,10 @@ def _scope(review: Review, scope: PrepareScope, complete: PrepareScope) -> None:
     if any(sid.startswith("zip:") for sid in scope.changing):
         print(
             "Censored sounds stored in a ZIP archive are written by rebuilding that archive with only those entries changed; the archive is replaced and its original is saved. No game has been confirmed to accept a rebuilt archive."
+        )
+    if any(sid.startswith("vpk:") for sid in scope.changing):
+        print(
+            "Censored sounds stored in a VPK archive go into an added mod folder when the game's own search-path file shows one; otherwise the archive is rewritten with only those entries changed and its original is saved. No game has been confirmed to accept either result."
         )
     for sid in scope.changing:
         audio = review.preview.line(sid).audio
