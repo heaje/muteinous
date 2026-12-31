@@ -60,12 +60,12 @@ user interface uses these readers; `muteinous diagnose` prints skipped notes.
 
 | Source | Windows | Linux | macOS |
 | --- | --- | --- | --- |
-| Steam | Implemented | Not yet | Not yet |
-| Epic Games Launcher | Implemented | Not yet | Not yet |
-| GOG | Implemented | Not yet | Not yet |
+| Steam | Implemented | Implemented | Implemented |
+| Epic Games Launcher | Implemented | Unavailable | Implemented |
+| GOG | Implemented | Implemented (GOG's own installers in the default folder only) | Unavailable |
 | Manually selected folder | Implemented | Implemented | Implemented |
 
-The table describes implemented discovery methods, not verified game compatibility. Automatic discovery has simulated-launcher coverage. During [#79's limited real Windows validation](../../../../docs/wav-scanning.md#real-installation-validation-2026-11-30-local-only), discovery matched four maintainer-confirmed original roots in one Steam library to launcher records (0.02 s). A later read-only validation on one Windows machine (2026-12-09, [#103 evidence](https://github.com/heaje/muteinous/issues/103#issuecomment-7574858101)) found Steam (43), GOG (2) and, after the current-launcher support in [#137](https://github.com/heaje/muteinous/issues/137), Epic (2) candidates from actual registry and launcher records with no issues. Other machines, launcher versions and layouts remain unverified. Automatic discovery refuses UNC paths and mapped network drives under [#139](https://github.com/heaje/muteinous/issues/139); manual selection remains available.
+The table describes implemented discovery methods, not verified game compatibility. Automatic discovery has simulated-launcher coverage. Linux and macOS discovery is tested only with synthetic records; no real Linux or macOS launcher has been checked. During [#79's limited real Windows validation](../../../../docs/wav-scanning.md#real-installation-validation-2026-11-30-local-only), discovery matched four maintainer-confirmed original roots in one Steam library to launcher records (0.02 s). A later read-only validation on one Windows machine (2026-12-09, [#103 evidence](https://github.com/heaje/muteinous/issues/103#issuecomment-7574858101)) found Steam (43), GOG (2) and, after the current-launcher support in [#137](https://github.com/heaje/muteinous/issues/137), Epic (2) candidates from actual registry and launcher records with no issues. Automatic discovery refuses UNC paths and mapped network drives under [#139](https://github.com/heaje/muteinous/issues/139); manual selection remains available. Linux and macOS network mounts are not detected.
 
 Manual folder selection works without a launcher, so users can locate games that automatic discovery misses.
 
@@ -73,12 +73,12 @@ Manual folder selection works without a launcher, so users can locate games that
 
 1. Ask each built-in store provider for installation locations using the current operating system's launcher information.
 2. Check the reported directories and collect their names, locations and sources.
-3. Refuse UNC paths, mapped network drives and candidate paths whose links target network locations, then combine remaining installation candidates when their resolved directories match. Link targets are read without following links and checked before walking farther. Steam library folders are also matched by resolved directory, so different spellings of the same library are recognized as one. If a folder cannot be resolved, compare its recorded spelling exactly, without case folding; an unresolvable stale entry stays a separate candidate.
+3. On Windows, refuse UNC paths and mapped network drives, including candidate paths whose links target network locations. Link targets are read without following links and checked before walking farther. Then combine remaining installation candidates when their resolved directories match. Steam library folders are also matched by resolved directory, so different spellings of the same library are recognized as one. If a folder cannot be resolved, compare its recorded spelling exactly, without case folding; an unresolvable stale entry stays a separate candidate. Linux and macOS network mounts are not detected.
 4. Return the candidates along with any problems encountered.
 
 A **candidate** is a possible game installation. An available candidate has an existing directory; it is not necessarily complete, playable or compatible with Muteinous. A recorded installation folder that is missing or inaccessible may be returned as a candidate with `missing` or `inaccessible` availability. However, automatic discovery reports an issue and omits the candidate if it cannot safely inspect a path component before resolving the folder.
 
-Not having a launcher installed is normal for supported (currently Windows) automatic sources and does not add a discovery issue. For example, an absent Epic Manifests directory, GOG registry key, or Steam root or library list produces no issue. A stale Steam registry value pointing to a missing root is treated the same way. On a platform where a store's automatic discovery is not implemented, that store reports a single “unavailable” issue; manual folder selection still works.
+Not having a launcher installed is normal for supported automatic sources and does not add a discovery issue. For example, an absent Epic metadata folder, GOG registry key or default Linux folder, or Steam root or library list produces no issue. A stale Steam registry value pointing to a missing root is treated the same way. A store without a supported source on the current platform reports a single “unavailable” issue; manual folder selection still works.
 
 An issue means discovery found launcher data that needs attention: unreadable or malformed metadata, invalid paths, oversized values, or a refused network location. This includes a Steam library listed in Steam's library list whose folder is gone (for example, on an unplugged local drive). An Epic installation marked incomplete by its launcher is also reported.
 
@@ -88,11 +88,11 @@ Discovery reads launcher information, not game content. It does not start the la
 
 Launchers keep small records of installed games. Each provider understands its own launcher's record format and locations.
 
-| Store | Information read on Windows |
-| --- | --- |
-| Steam | Installation directory from the Windows Registry and conventional Program Files locations; library lists (`libraryfolders.vdf`) and installed-game records (`appmanifest_*.acf`). |
-| Epic | Registry `AppDataPath` (HKCU then HKLM); only when no value exists, the legacy `%ProgramData%\Epic\EpicGamesLauncher\Data` folder. A present but unusable value is reported, not silently replaced. Reads legacy `Manifests/*.item` and current-launcher `installations.jsonl` metadata. |
-| GOG | Game paths and display names from the Windows Registry under `Software\GOG.com\Games`. |
+| Store | Windows | Linux | macOS |
+| --- | --- | --- | --- |
+| Steam | Registry and conventional Program Files locations; library lists (`libraryfolders.vdf`) and records (`appmanifest_*.acf`). | `~/.local/share/Steam`, `~/.steam` roots, `~/snap/steam/common/.local/share/Steam`, `~/.snap/data/steam/common/.local/share/Steam`, and `~/.var/app/com.valvesoftware.Steam/.local/share/Steam`; same library lists and records. | `~/Library/Application Support/Steam`; same library lists and records. |
+| Epic | Registry `AppDataPath` (HKCU then HKLM); if absent, legacy ProgramData folder; reads legacy `.item` and current `installations.jsonl`. | Unavailable; third-party launchers are not read. | Legacy `~/Library/Application Support/Epic/EpicGamesLauncher/Data` and current `~/Library/Application Support/com.epicgames.eglv2`. |
+| GOG | Paths and display names from the Windows Registry under `Software\GOG.com\Games`. | Direct children of `~/GOG Games` with `gameinfo`; default folder only. | Unavailable. |
 
 Steam checks the current-user `SteamPath` and machine-wide `InstallPath` values, and looks for its library list in `config/` before falling back to `steamapps/` if the first file is absent. Both modern and older library-list layouts are supported.
 
@@ -167,7 +167,7 @@ Providers can accept alternate metadata sources for testing. Split platform-spec
 
 ## Safety and responsiveness
 
-Finding games should be inexpensive and should leave the original installation untouched. Neither discovery nor the probe writes to games or launcher metadata, hashes or decodes game content, or runs speech recognition. Automatic launcher-derived discovery refuses UNC and mapped network locations before filesystem probes, including best-effort checks of link targets along candidate paths; users may still manually select a network folder. On one machine, read-only verification on 2026-12-10 found mapped Z: reported DRIVE_REMOTE (4) and fixed C: reported 3. The maintainer mapped Z:; network traffic was not captured, so this is not proof of no server contact.
+Finding games should be inexpensive and should leave the original installation untouched. Neither discovery nor the probe writes to games or launcher metadata, hashes or decodes game content, or runs speech recognition. On Windows, automatic launcher-derived discovery refuses UNC and mapped network locations before filesystem probes, including best-effort checks of link targets along candidate paths; Linux and macOS network mounts are not detected. Users may still manually select a network folder. On one machine, read-only verification on 2026-12-10 found mapped Z: reported DRIVE_REMOTE (4) and fixed C: reported 3. The maintainer mapped Z:; network traffic was not captured, so this is not proof of no server contact.
 
 The following are provisional limits, chosen to keep browsing lightweight rather than to define game compatibility. They will be revisited using measurements from real installations.
 
@@ -189,11 +189,12 @@ The two discovery entry points, `discover_installations()` and `select_folder()`
 ## Known limitations
 
 - Nonstandard launcher locations may be missed, including Epic's relocated PCB-mode metadata.
-- Link-target checks are best-effort and do not eliminate check/open races; Linux/macOS network mounts are not detected, and automatic discovery is not implemented on those platforms.
+- Link-target checks are best-effort and do not eliminate check/open races. Network drives/mounts are still not detected on Linux and macOS (the Windows refusal does not apply there).
 - Unreadable reparse points, such as cloud-file placeholders, are not classified as links.
 - The file checks do not guarantee protection against every ancestor link or a file changing between inspection and opening. Operating-system read-ahead is outside the application's byte limits.
 - #103 added read-only Windows Steam, GOG and current-launcher Epic evidence after #79. Other machines, launcher versions, installation layouts and profiles remain unverified; see #103's closure for cases the maintainer elected not to pursue.
-- Native Linux and macOS launcher discovery and definitive game compatibility checks are future work. Explicit installation scanning is documented in [installation scanning](../../../../docs/scanning.md); local real WAV scans and CPU speech runs provide limited evidence, not broad game coverage or human-verified recognition/timing; see [#103](https://github.com/heaje/muteinous/issues/103) and [#104](https://github.com/heaje/muteinous/issues/104). The browsing limits above do not apply to separately requested scanning.
+- Custom GOG install folders on Linux, and games installed by third-party launchers, are not found; choose the folder. Steam's own tools (runtimes, compatibility tools) are listed like other installations, since filtering them would need a title list (D132). Linux and macOS discovery is tested only with synthetic records; no real launcher there has been checked.
+- Installing stays Windows only. Explicit installation scanning is documented in [installation scanning](../../../../docs/scanning.md); local real WAV scans and CPU speech runs provide limited evidence, not broad game coverage or human-verified recognition/timing; see [#103](https://github.com/heaje/muteinous/issues/103) and [#104](https://github.com/heaje/muteinous/issues/104).
 
 ## Testing
 
@@ -221,4 +222,7 @@ See the [testing guide](../../../../docs/testing.md) for the full validation pro
 - [Steam client data format](https://reverseengineering.wiki/index.php/Format:Steam_client_data_files) and [SKIF library discovery implementation](https://github.com/SpecialKO/SKIF/blob/master/src/stores/Steam/steam_library.cpp): Steam manifest and library-list formats and locations.
 - [Observed launcher metadata layouts](https://github.com/VantaCode420/SmartHdrManager/blob/main/Library.cs): examples of Steam and GOG registry information and Epic manifest fields.
 - [Epic's launcher documentation](https://dev.epicgames.com/documentation/en-us/unreal-engine/multiple-launcher-unreal-engine-installs): normal and relocated metadata locations.
+- [Steam locations on Linux and macOS](https://github.com/WilliamVenner/steamlocate-rs/tree/HEAD/src/locate) and [Linux locations and Flatpak mapping](https://github.com/Matoking/protontricks/blob/master/src/protontricks/steam.py).
+- [Legacy Epic macOS folders](https://github.com/FriendsOfGalaxy/galaxy-integration-epic/blob/master/src/consts.py) and a [user report of current macOS `installations.jsonl`](https://forums.unrealengine.com/t/2884076).
+- [GOG default Linux folder](https://support.gog.com/hc/en-us/articles/213148105-How-do-I-download-my-purchased-items) and the [`gameinfo` file](https://wiki.gnome.org/Design(2f)Playground(2f)Games(2f)GOGGames.html).
 - [Microsoft's RegQueryValueExW documentation](https://learn.microsoft.com/windows/win32/api/winreg/nf-winreg-regqueryvalueexw): the native API used for fixed-buffer registry reads.
