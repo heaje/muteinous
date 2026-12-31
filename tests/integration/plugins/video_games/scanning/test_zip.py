@@ -2052,7 +2052,7 @@ def test_zip_change_after_speech_proof_is_stale(
         assert queue.drain(JOB_HANG_SECONDS)
         scan = queue.snapshot(job).result
     assert isinstance(scan, ScanResult)
-    prove = cast(Callable[..., object], getattr(speech_module, "_prove_container"))
+    prove = cast(Callable[..., object], getattr(speech_module, "prove_container"))
 
     def prove_then_edit(*args: object, **kwargs: object) -> object:
         proof = prove(*args, **kwargs)
@@ -2063,7 +2063,7 @@ def test_zip_change_after_speech_proof_is_stale(
         os.utime(archive, ns=(before.st_atime_ns, before.st_mtime_ns))
         return proof
 
-    monkeypatch.setattr(speech_module, "_prove_container", prove_then_edit)
+    monkeypatch.setattr(speech_module, "prove_container", prove_then_edit)
     with make_queue() as queue:
         job = submit_speech_analysis(
             queue,

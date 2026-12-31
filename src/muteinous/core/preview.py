@@ -116,6 +116,8 @@ class LinePreview:
 
 
 class OriginalAudio(Protocol):
+    """Verified original audio; shared-block output is accepted only on exit."""
+
     @property
     def info(self) -> PCMFormat: ...
 
@@ -128,6 +130,7 @@ class OriginalAudio(Protocol):
 
 
 OpenOriginal = Callable[[SegmentKey], AbstractContextManager[OriginalAudio]]
+"""Provider used within a shared block; output is accepted only on block exit."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -361,6 +364,7 @@ class PreviewService:
         *,
         censored: bool = False,
     ) -> Iterator[PreviewAudio]:
+        """Yield audio whose shared source block must also exit successfully."""
         if not self.is_current(preview):
             raise StalePreviewError("preview is stale")
         if not preview.original_audio_available or (
