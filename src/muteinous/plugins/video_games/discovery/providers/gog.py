@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Iterator
+from pathlib import Path
 from typing import override
 
 from muteinous.infrastructure.platform.environment import OperatingSystem
@@ -25,10 +26,13 @@ class GOGProvider(InstallationProvider):
     def discover(self, state: context.DiscoveryContext) -> None:
         records = self._records
         if records is None:
-            if state.os != OperatingSystem.WINDOWS:
+            if state.os == OperatingSystem.WINDOWS:
+                records = self._windows_records
+            elif state.os == OperatingSystem.LINUX:
+                records = self._linux_records
+            else:
                 state.issue("GOG", f"automatic discovery unavailable on {state.os}")
                 return
-            records = self._windows_records
         for location, name in records(state):
             state.step()
             state.add(location, name, "gog")
@@ -74,3 +78,47 @@ class GOGProvider(InstallationProvider):
                     pass
                 except OSError as error:
                     state.issue("GOG registry", str(error))
+
+    @staticmethod
+    def _linux_records(
+        state: context.DiscoveryContext,
+    ) -> Iterator[tuple[object, object]]:
+        directory = Path.home() / "GOG Games"
+        try:
+            directory.lstat()
+        except FileNotFoundError, NotADirectoryError:
+            return
+        except OSError as error:
+            state.issue(directory, str(error))
+            return
+        try:
+            if not directory.is_dir():
+                return
+            directory = directory.resolve()
+        except (OSError, RuntimeError, ValueError) as error:
+            state.issue(directory, str(error))
+            return
+        for folder in state.files(directory):
+            try:
+                real = folder.resolve()
+            except (OSError, RuntimeError, ValueError) as error:
+                state.issue(folder, str(error))
+                continue
+            gameinfo = real / "gameinfo"
+            try:
+                gameinfo.lstat()
+            except FileNotFoundError, NotADirectoryError:
+                continue
+            except OSError as error:
+                state.issue(gameinfo, str(error))
+                yield real, None
+                continue
+            try:
+                lines = state.read(gameinfo).splitlines()
+                title = lines[0].strip() if lines else ""
+            except (OSError, ValueError) as error:
+                state.issue(gameinfo, str(error))
+                title = None
+            else:
+                title = title or None
+            yield real, title

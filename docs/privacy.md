@@ -29,9 +29,9 @@ This comes from inspecting the pinned Windows x64 binaries and from local event 
 
 ## Data kept on your computer
 
-Muteinous can read game installation folders, Windows registry entries and launcher files to find installed games, and it reads your Windows region setting to choose default censorship settings. Scan and speech analysis results (including transcripts), settings, user-supplied pak keys and downloaded models are stored locally. Pak keys are kept in plain text in `archive-keys.json` under the app data root, scoped to the installation folder path; they are not encrypted at rest. Keys are not included in logs, errors, scan results or exports. Muteinous does not ship, look up or download keys. Delete `archive-keys.json` from the app data root to remove its saved keys (for all installations). See [encrypted pak keys](diagnostic-command.md#encrypted-pak-keys).
+Muteinous can read game installation folders, Windows registry entries and launcher files (on Linux and macOS, files in your home folder) to find installed games, and it reads your Windows region setting to choose default censorship settings. Scan and speech analysis results (including transcripts), settings, user-supplied pak keys and downloaded models are stored locally. Pak keys are kept in plain text in `archive-keys.json` under the app data root, scoped to the installation folder path; they are not encrypted at rest. Keys are not included in logs, errors, scan results or exports. Muteinous does not ship, look up or download keys. Delete `archive-keys.json` from the app data root to remove its saved keys (for all installations). See [encrypted pak keys](diagnostic-command.md#encrypted-pak-keys).
 
-If you choose a folder on a network share or mapped drive, Windows reads its files over that network. Automatic game discovery skips network locations on a best-effort basis.
+If you choose a folder on a network share or mapped drive, Windows reads its files over that network. On Windows, automatic game discovery skips network locations on a best-effort basis; on Linux and macOS it does not detect network mounts.
 
 ## Outside Muteinous
 

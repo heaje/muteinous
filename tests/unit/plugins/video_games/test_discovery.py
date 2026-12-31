@@ -36,6 +36,21 @@ def _vdf_path(path: Path) -> str:
     return str(path).replace("\\", "\\\\").replace('"', '\\"')
 
 
+@pytest.fixture(autouse=True)
+def synthetic_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    home = tmp_path / "synthetic-home"
+    home.mkdir()
+    monkeypatch.setattr(Path, "home", lambda: home)
+    return home
+
+
+def _default_discovery(os: OperatingSystem) -> discovery.DiscoveryResult:
+    return service._discover(
+        context.DiscoveryContext(lambda: False, os=os),
+        (SteamProvider(), EpicProvider(), GOGProvider()),
+    )
+
+
 def _steam_manifest(library: Path, folder: str, app: int = 1) -> Path:
     steamapps = library / "steamapps"
     steamapps.mkdir(parents=True, exist_ok=True)
@@ -538,10 +553,210 @@ def test_platform_neutral_discovery_uses_selected_providers(
     assert result.candidates == (
         discovery.Candidate(tmp_path, "Synthetic", ("epic",), "available"),
     )
-    assert len(result.issues) == 2
-    assert any(issue.startswith("Steam") for issue in result.issues)
-    assert any(issue.startswith("GOG") for issue in result.issues)
+    assert not result.issues
     assert not result.truncated
+
+
+@pytest.mark.portable
+def test_linux_steam_native_and_second_library(synthetic_home: Path) -> None:
+    native = synthetic_home / ".local/share/Steam"
+    second = synthetic_home / "second-library"
+    native_game = native / "steamapps/common/Synthetic"
+    second_game = second / "steamapps/common/Second"
+    native_game.mkdir(parents=True)
+    second_game.mkdir(parents=True)
+    _steam_manifest(native, "Synthetic")
+    _steam_manifest(second, "Second")
+    (native / "config").mkdir()
+    (native / "config/libraryfolders.vdf").write_text(
+        f'"libraryfolders" {{ "1" "{_vdf_path(second)}" }}', encoding="utf-8"
+    )
+    before = {p: p.read_bytes() for p in synthetic_home.rglob("*") if p.is_file()}
+
+    result = _default_discovery(OperatingSystem.LINUX)
+
+    assert {candidate.path for candidate in result.candidates} == {
+        native_game,
+        second_game,
+    }
+    assert result.issues == ("Epic: automatic discovery unavailable on linux",)
+    assert {
+        p: p.read_bytes() for p in synthetic_home.rglob("*") if p.is_file()
+    } == before
+
+
+@pytest.mark.portable
+def test_flatpak_only_steam_remaps_its_native_library_path(
+    synthetic_home: Path,
+) -> None:
+    flatpak = synthetic_home / ".var/app/com.valvesoftware.Steam/.local/share/Steam"
+    game = flatpak / "steamapps/common/Synthetic"
+    game.mkdir(parents=True)
+    _steam_manifest(flatpak, "Synthetic")
+    (flatpak / "config").mkdir()
+    (flatpak / "config/libraryfolders.vdf").write_text(
+        f'"libraryfolders" {{ "1" "{_vdf_path(synthetic_home / ".local/share/Steam")}" }}',
+        encoding="utf-8",
+    )
+
+    result = _default_discovery(OperatingSystem.LINUX)
+
+    assert [candidate.path for candidate in result.candidates] == [game]
+    assert result.issues == ("Epic: automatic discovery unavailable on linux",)
+
+
+@pytest.mark.portable
+def test_macos_steam_and_epic_formats(synthetic_home: Path) -> None:
+    steam = synthetic_home / "Library/Application Support/Steam"
+    steam_game = steam / "steamapps/common/Synthetic"
+    steam_game.mkdir(parents=True)
+    _steam_manifest(steam, "Synthetic")
+    legacy = synthetic_home / "Library/Application Support/Epic/EpicGamesLauncher/Data"
+    legacy_game = synthetic_home / "legacy-game"
+    legacy_game.mkdir()
+    _epic_manifest(legacy / "Manifests", legacy_game)
+    current = synthetic_home / "Library/Application Support/com.epicgames.eglv2"
+    current.mkdir(parents=True)
+    current_game = synthetic_home / "current-game"
+    current_game.mkdir()
+    (current / "installations.jsonl").write_text(
+        json.dumps(
+            {"installationId": "synthetic", "dir": str(current_game), "complete": True}
+        ),
+        encoding="utf-8",
+    )
+    before = {p: p.read_bytes() for p in synthetic_home.rglob("*") if p.is_file()}
+
+    result = _default_discovery(OperatingSystem.MACOS)
+
+    assert {candidate.path for candidate in result.candidates} == {
+        steam_game,
+        legacy_game,
+        current_game,
+    }
+    assert result.issues == ("GOG: automatic discovery unavailable on darwin",)
+    assert {
+        p: p.read_bytes() for p in synthetic_home.rglob("*") if p.is_file()
+    } == before
+
+
+@pytest.mark.portable
+def test_linux_gog_games_and_platform_availability(synthetic_home: Path) -> None:
+    folder = synthetic_home / "GOG Games/Synthetic-folder"
+    folder.mkdir(parents=True)
+    (folder / "gameinfo").write_text("Synthetic title\nextra", encoding="utf-8")
+    (synthetic_home / "GOG Games/no-metadata").mkdir()
+    (synthetic_home / "GOG Games/plain-file").write_text("skip", encoding="utf-8")
+
+    linux = _default_discovery(OperatingSystem.LINUX)
+    assert [(candidate.path, candidate.name) for candidate in linux.candidates] == [
+        (folder, "Synthetic title")
+    ]
+    assert linux.issues == ("Epic: automatic discovery unavailable on linux",)
+
+    (synthetic_home / "GOG Games").rename(synthetic_home / "removed")
+    macos = _default_discovery(OperatingSystem.MACOS)
+    assert not macos.candidates
+    assert macos.issues == ("GOG: automatic discovery unavailable on darwin",)
+
+
+@pytest.mark.portable
+def test_linux_gog_unreadable_gameinfo_still_lists_folder(
+    synthetic_home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = synthetic_home / "GOG Games/Synthetic"
+    folder.mkdir(parents=True)
+    gameinfo = folder / "gameinfo"
+    gameinfo.write_text("Synthetic", encoding="utf-8")
+    original_read = context.DiscoveryContext.read
+
+    def fail_read(state: context.DiscoveryContext, path: Path) -> str:
+        if path == gameinfo:
+            raise OSError("synthetic read failure")
+        return original_read(state, path)
+
+    monkeypatch.setattr(context.DiscoveryContext, "read", fail_read)
+    result = service._discover(
+        context.DiscoveryContext(lambda: False, os=OperatingSystem.LINUX),
+        (GOGProvider(),),
+    )
+
+    assert [(candidate.path, candidate.name) for candidate in result.candidates] == [
+        (folder, folder.name)
+    ]
+    assert len(result.issues) == 1
+    assert "synthetic read failure" in result.issues[0]
+
+
+@pytest.mark.portable
+def test_linux_gog_follows_linked_default_folder_and_game(
+    synthetic_home: Path, tmp_path: Path
+) -> None:
+    actual_root = tmp_path / "actual-gog"
+    actual_root.mkdir()
+    actual_game = tmp_path / "actual-game"
+    actual_game.mkdir()
+    (actual_game / "gameinfo").write_text("Linked title", encoding="utf-8")
+    linked_root = synthetic_home / "GOG Games"
+    linked_root.parent.mkdir(exist_ok=True)
+    linked_child = actual_root / "Synthetic"
+    if os.name == "nt":
+        import _winapi
+
+        getattr(_winapi, "CreateJunction")(str(actual_root), str(linked_root))
+        getattr(_winapi, "CreateJunction")(str(actual_game), str(linked_child))
+    else:
+        linked_root.symlink_to(actual_root, target_is_directory=True)
+        linked_child.symlink_to(actual_game, target_is_directory=True)
+
+    result = service._discover(
+        context.DiscoveryContext(lambda: False, os=OperatingSystem.LINUX),
+        (GOGProvider(),),
+    )
+
+    assert [(candidate.path, candidate.name) for candidate in result.candidates] == [
+        (actual_game, "Linked title")
+    ]
+    assert not result.issues
+
+
+@pytest.mark.portable
+def test_absent_portable_launchers_are_silent(synthetic_home: Path) -> None:
+    for os_value in (OperatingSystem.LINUX, OperatingSystem.MACOS):
+        result = _default_discovery(os_value)
+        expected = (
+            ("Epic: automatic discovery unavailable on linux",)
+            if os_value == OperatingSystem.LINUX
+            else ("GOG: automatic discovery unavailable on darwin",)
+        )
+        assert not result.candidates
+        assert result.issues == expected
+
+
+@pytest.mark.portable
+def test_linux_steam_symlink_root_is_returned_once_at_real_path(
+    synthetic_home: Path,
+) -> None:
+    real = synthetic_home / ".local/share/Steam"
+    game = real / "steamapps/common/Synthetic"
+    game.mkdir(parents=True)
+    _steam_manifest(real, "Synthetic")
+    (synthetic_home / ".steam").mkdir()
+    link = synthetic_home / ".steam/steam"
+    if os.name == "nt":
+        import _winapi
+
+        getattr(_winapi, "CreateJunction")(str(real), str(link))
+    else:
+        link.symlink_to(real, target_is_directory=True)
+
+    result = service._discover(
+        context.DiscoveryContext(lambda: False, os=OperatingSystem.LINUX),
+        (SteamProvider(),),
+    )
+
+    assert [candidate.path for candidate in result.candidates] == [game]
+    assert not result.issues
 
 
 @pytest.mark.portable
