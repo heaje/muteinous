@@ -305,6 +305,41 @@ def test_cooked_inline_ogg_is_censored_in_uexp_mod(tmp_path: Path) -> None:
     )
 
 
+def test_large_header_level_is_copy_indexed_and_written(tmp_path: Path) -> None:
+    cooked = build_package("OGG", synthetic_vorbis(), table_padding=1024 * 1024 + 17)
+    _exercise(
+        tmp_path,
+        (
+            PakFixtureEntry("Audio/level.umap", cooked.uasset, method="Zlib"),
+            PakFixtureEntry("Audio/level.uexp", cooked.uexp, method="Zlib"),
+        ),
+        "Audio/level.umap",
+        "Audio/level.uexp",
+    )
+
+
+def test_unreadable_sibling_class_makes_pak_unchecked(tmp_path: Path) -> None:
+    cooked = build_package(
+        "OGG",
+        synthetic_vorbis(),
+        extra_class_name="DerivedSoundWave",
+        extra_export_valid_audio=False,
+    )
+    source = tmp_path / "source.pak"
+    source.write_bytes(
+        build_pak(
+            (
+                PakFixtureEntry("Audio/voice.umap", cooked.uasset),
+                PakFixtureEntry("Audio/voice.uexp", cooked.uexp),
+            ),
+            version=5,
+        )
+    )
+    index = index_pak(((source.name, source),))
+    assert index.unchecked == (source.name,)
+    assert len(index.sounds) == 1
+
+
 def test_identical_untargeted_copy_refuses_group(tmp_path: Path) -> None:
     data = synthetic_vorbis()
     source = tmp_path / "source.pak"

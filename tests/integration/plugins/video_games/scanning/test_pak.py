@@ -286,6 +286,68 @@ def test_unread_cooked_sound_makes_pak_scan_incomplete(tmp_path: Path) -> None:
     assert SourceAssetId("unread.pak::Cooked/voice.uasset") in scan.failures
 
 
+def test_unreadable_sibling_export_keeps_cooked_sound_scannable_and_reopenable(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    cooked = build_package(
+        "OGG",
+        encoded_ogg("vorbis", 4800),
+        extra_class_name="DerivedSoundWave",
+        extra_export_valid_audio=False,
+    )
+    archive = root / "sibling.pak"
+    archive.write_bytes(
+        build_pak(
+            (
+                PakFixtureEntry("Cooked/voice.uasset", cooked.uasset),
+                PakFixtureEntry("Cooked/voice.uexp", cooked.uexp),
+            ),
+            version=5,
+        )
+    )
+    namespace = ProvisionalNamespace("video-games", "known-originals")
+    formats = audio_formats()
+    pipeline = speech_pipeline(FakeRecognizer(), FakeAligner())
+    with make_queue() as queue:
+        scan_job = submit_scan(
+            queue,
+            namespace=namespace,
+            root=root,
+            check_original=originals,
+            formats=formats,
+        )
+        assert queue.drain(10)
+        scan = queue.snapshot(scan_job).result
+        assert isinstance(scan, ScanResult)
+        assert not scan.complete
+        assert "pak:sibling.pak::Cooked/voice.uasset" in {
+            segment.id for segment in scan.segments
+        }
+        assert (
+            SourceAssetId("sibling.pak::Cooked/voice.uasset::DerivedSoundWave")
+            in scan.failures
+        )
+        speech_job = submit_speech_analysis(
+            queue,
+            namespace=namespace,
+            scan=scan,
+            root=root,
+            check_original=originals,
+            plan=SpeechPlan(engine="parakeet", models=(), signature=pipeline.signature),
+            performance=PerformanceSettings(RecommendedSettings(1, 2, 1)),
+            pipeline_factory=lambda _plan: pipeline,
+            formats=formats,
+        )
+        assert queue.drain(10)
+        speech = queue.snapshot(speech_job).result
+    assert isinstance(speech, SpeechScanResult)
+    assert speech.assessments["pak:sibling.pak::Cooked/voice.uasset"].kind == (
+        SpeechAssessmentKind.SPEECH_RECOGNIZED
+    )
+
+
 def test_v11_pak_lists_and_reads_compressed_audio(tmp_path: Path) -> None:
     root = tmp_path / "install"
     root.mkdir()

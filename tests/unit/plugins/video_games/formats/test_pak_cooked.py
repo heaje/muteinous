@@ -438,7 +438,7 @@ def test_other_layout_subclass_and_unreadable_level_are_reported() -> None:
 
 @pytest.mark.parametrize(
     ("extra_audio", "listed", "reported"),
-    ((False, True, False), (True, False, True)),
+    ((False, True, True), (True, False, True)),
 )
 def test_extra_soundwave_named_export_counts_only_when_audio_validates(
     extra_audio: bool, listed: bool, reported: bool
@@ -462,9 +462,116 @@ def test_extra_soundwave_named_export_counts_only_when_audio_validates(
     assert ("sound.uasset" in {sound.key for sound in listing.sounds}) is listed
     assert (
         any(
-            problem.key == "sound.uasset"
+            problem.key
+            == ("sound.uasset::CustomSoundWave" if not extra_audio else "sound.uasset")
             and isinstance(problem.error, UnsupportedFormat)
             for problem in listing.problems
         )
         is reported
+    )
+
+
+def test_ordinary_and_differently_named_readable_subclass_are_multiple() -> None:
+    fixture = build_package(
+        "OGG",
+        encoded_ogg("vorbis", 4800),
+        extra_class_name="RuntimeVoice",
+        extra_export_valid_audio=True,
+    )
+    archive = build_pak(
+        (
+            PakFixtureEntry("sound.uasset", fixture.uasset),
+            PakFixtureEntry("sound.uexp", fixture.uexp),
+        ),
+        version=5,
+    )
+    fmt = pak_format((OGG_FORMAT,))
+    assert fmt.sounds is not None
+    listing = fmt.sounds(io.BytesIO(archive), len(archive))
+    assert not listing.sounds
+    assert any(
+        problem.key == "sound.uasset"
+        and "multiple SoundWave exports" in str(problem.error)
+        for problem in listing.problems
+    )
+
+
+def test_ordinary_sound_stays_listed_with_unreadable_soundwave_export() -> None:
+    fixture = build_package(
+        "OGG",
+        encoded_ogg("vorbis", 4800),
+        extra_class_name="DerivedSoundWave",
+        extra_export_valid_audio=False,
+    )
+    archive = build_pak(
+        (
+            PakFixtureEntry("sound.uasset", fixture.uasset),
+            PakFixtureEntry("sound.uexp", fixture.uexp),
+        ),
+        version=5,
+    )
+    fmt = pak_format((OGG_FORMAT,))
+    assert fmt.sounds is not None
+    listing = fmt.sounds(io.BytesIO(archive), len(archive))
+    assert "sound.uasset" in {sound.key for sound in listing.sounds}
+    assert any(
+        problem.key == "sound.uasset::DerivedSoundWave"
+        and isinstance(problem.error, UnsupportedFormat)
+        for problem in listing.problems
+    )
+
+
+@pytest.mark.parametrize("reference_only", (False, True))
+def test_large_header_level_probe_and_open(reference_only: bool) -> None:
+    fixture = build_package(
+        "OGG",
+        encoded_ogg("vorbis", 4800),
+        holds_soundwave=not reference_only,
+        table_padding=1024 * 1024 + 17,
+    )
+    archive = build_pak(
+        (
+            PakFixtureEntry(
+                "level.umap", fixture.uasset, method="Zlib", block_size=64 * 1024
+            ),
+            PakFixtureEntry("level.uexp", fixture.uexp, method="Zlib"),
+        ),
+        version=5,
+    )
+    fmt = pak_format((OGG_FORMAT,))
+    assert fmt.sounds is not None and fmt.open_sound is not None
+    listing = fmt.sounds(io.BytesIO(archive), len(archive))
+    if reference_only:
+        assert not listing.sounds
+        assert not listing.problems
+        return
+    sound = next(item for item in listing.sounds if item.key == "level.umap")
+    with fmt.open_sound(io.BytesIO(archive), sound) as reader:
+        assert reader.info.channels == 2
+        assert sum(len(block) for block in reader.blocks()) > 0
+
+
+def test_codec_name_after_initial_probe_checks_extra_exports() -> None:
+    fixture = build_package(
+        "OGG",
+        encoded_ogg("vorbis", 4800),
+        extra_class_name="RuntimeVoice",
+        extra_export_valid_audio=True,
+        names_before_codec=tuple("F" * 1000 for _ in range(1100)),
+    )
+    archive = build_pak(
+        (
+            PakFixtureEntry("sound.uasset", fixture.uasset, method="Zlib"),
+            PakFixtureEntry("sound.uexp", fixture.uexp),
+        ),
+        version=5,
+    )
+    fmt = pak_format((OGG_FORMAT,))
+    assert fmt.sounds is not None
+    listing = fmt.sounds(io.BytesIO(archive), len(archive))
+    assert not listing.sounds
+    assert any(
+        problem.key == "sound.uasset"
+        and "multiple SoundWave exports" in str(problem.error)
+        for problem in listing.problems
     )
