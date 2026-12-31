@@ -412,6 +412,10 @@ def _evaluate_prefetch(
         sizes_by_bucket.setdefault(prefix, set()).add(pref.size)
 
     digest_index: dict[tuple[bytes, int, bytes], list[MediaRef]] = {}
+    wanted = {
+        (bucket, pref.size, own_digest)
+        for pref, bucket, own_digest in pending_prefetches
+    }
     if sizes_by_bucket:
         for full in index.media:
             _check(cancelled)
@@ -438,14 +442,17 @@ def _evaluate_prefetch(
                             raise OSError("short Wwise sample read")
                         hasher.update(block)
                         position += len(block)
-                    digest_index.setdefault(
-                        (bucket, amount, hasher.digest()), []
-                    ).append(full)
+                    digest_key = (bucket, amount, hasher.digest())
+                    if digest_key in wanted:
+                        digest_index.setdefault(digest_key, []).append(full)
 
-    explanations_by_prefetch = [
-        (pref, tuple(digest_index.get((bucket, pref.size, own_digest), ())))
-        for pref, bucket, own_digest in pending_prefetches
-    ]
+    explanations_by_key: dict[tuple[bytes, int, bytes], tuple[MediaRef, ...]] = {}
+    explanations_by_prefetch: list[tuple[MediaRef, tuple[MediaRef, ...]]] = []
+    for pref, bucket, own_digest in pending_prefetches:
+        digest_key = (bucket, pref.size, own_digest)
+        if digest_key not in explanations_by_key:
+            explanations_by_key[digest_key] = tuple(digest_index.get(digest_key, ()))
+        explanations_by_prefetch.append((pref, explanations_by_key[digest_key]))
 
     render_digests: dict[tuple[str, str | None, int, int, int], bytes] = {}
     own_digests = {
@@ -486,11 +493,17 @@ def _evaluate_prefetch(
                     continue
                 active.append((ref, target_id))
                 instruction = instructions[target_id]
-                digest_key = (ref.path, ref.key, ref.offset, id(instruction), pref.size)
-                if digest_key not in render_digests:
+                render_key = (
+                    ref.path,
+                    ref.key,
+                    ref.offset,
+                    id(instruction),
+                    pref.size,
+                )
+                if render_key not in render_digests:
                     with paths(ref.path).open("rb") as stream:
                         try:
-                            render_digests[digest_key] = _render_digest(
+                            render_digests[render_key] = _render_digest(
                                 stream, ref, instruction, pref.size
                             )
                         except ValueError:
@@ -498,7 +511,7 @@ def _evaluate_prefetch(
                             changed = True
                             render_failed = True
                             break
-                rendered.add(render_digests[digest_key])
+                rendered.add(render_digests[render_key])
             if render_failed:
                 continue
             if not active:
