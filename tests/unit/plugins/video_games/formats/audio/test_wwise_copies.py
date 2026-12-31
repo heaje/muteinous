@@ -265,6 +265,81 @@ def test_package_stream_and_nested_bank_prefetch_are_patched(tmp_path: Path) -> 
     }
 
 
+def test_package_vorbis_stream_and_nested_prefetch_are_patched(
+    tmp_path: Path,
+) -> None:
+    full = build_vorbis_wem()
+    prefix = full[:-8]
+    bank = build_bank([(17, prefix)])
+    package_bytes = build_package(
+        banks=[(21, 0, bank)],
+        streams=[(22, 0, full)],
+    )
+    package = tmp_path / "copy.pck"
+    package.write_bytes(package_bytes)
+    index = index_wwise((("copy.pck", package),))
+    refs = [ref for ref in index.media if ref.path == "copy.pck"]
+    stream_ref = next(
+        ref for ref in refs if ref.key is not None and ref.key.startswith("stream:")
+    )
+    prefetch_ref = next(ref for ref in refs if ref is not stream_ref)
+    target = CopyTarget(
+        stream_ref.path,
+        stream_ref.key,
+        PCMFormat(48000, 1, "s16", 4032),
+        _instruction(),
+        True,
+    )
+    plan = plan_copies(index, {"stream": target}, lambda _name: package)
+    assert plan.problems == {}
+    assert set(plan.patches) == {"copy.pck"}
+    assert {patch.offset for patch in plan.patches["copy.pck"]} == {
+        stream_ref.offset,
+        prefetch_ref.offset,
+    }
+
+    staged = tmp_path / "copy-staged.pck"
+    write_patched_file(
+        package,
+        staged,
+        plan.patches["copy.pck"],
+        lambda _name: package,
+        expected=None,
+        decoder=stand_in_provider(),
+    )
+    result = staged.read_bytes()
+    assert len(result) == len(package_bytes)
+    original_stream = package_bytes[
+        stream_ref.offset : stream_ref.offset + stream_ref.size
+    ]
+    patched_stream = result[stream_ref.offset : stream_ref.offset + stream_ref.size]
+    original_prefetch = package_bytes[
+        prefetch_ref.offset : prefetch_ref.offset + prefetch_ref.size
+    ]
+    patched_prefetch = result[
+        prefetch_ref.offset : prefetch_ref.offset + prefetch_ref.size
+    ]
+    assert stream_ref.offset > 0
+    assert patched_stream != original_stream
+    assert patched_prefetch == patched_stream[: len(original_prefetch)]
+    assert patched_prefetch != original_prefetch
+
+    unchanged_ranges = []
+    cursor = 0
+    for start, end in sorted(
+        (
+            (stream_ref.offset, stream_ref.offset + stream_ref.size),
+            (prefetch_ref.offset, prefetch_ref.offset + prefetch_ref.size),
+        )
+    ):
+        unchanged_ranges.append((cursor, start))
+        cursor = end
+    unchanged_ranges.append((cursor, len(package_bytes)))
+    assert all(
+        package_bytes[start:end] == result[start:end] for start, end in unchanged_ranges
+    )
+
+
 def test_many_distinct_sounds_bound_digest_and_render_calls(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
