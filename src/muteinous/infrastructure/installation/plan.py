@@ -10,6 +10,7 @@ from muteinous.core.filtering.reevaluation import EditBasis
 from muteinous.core.filtering.settings import AudioSettings
 from muteinous.infrastructure.installation.errors import InstallationError
 from muteinous.infrastructure.installation.paths import validate_destinations
+from muteinous.infrastructure.installation.survey import GameStamp
 from muteinous.models.source import SourceFingerprint
 
 
@@ -34,6 +35,7 @@ class InstallPlan:
     audio: AudioSettings
     operations: tuple[ReplaceFile | AddFile, ...]
     experimental: bool
+    scanned: GameStamp
 
 
 def _fingerprint(value: object) -> bool:
@@ -47,10 +49,12 @@ def _basis_fingerprint(value: object) -> bool:
     return isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value) is not None
 
 
-def validate_plan(plan: InstallPlan, *, experimental_approved: bool = False) -> None:
+def validate_plan(plan: InstallPlan) -> None:
     """Perform the pure checks required before resolving any filesystem path."""
     if not isinstance(plan, InstallPlan):
         raise InstallationError("Invalid installation plan.")
+    if not isinstance(plan.scanned, GameStamp):
+        raise InstallationError("Installation plan has no valid game stamp.")
     if not plan.operations:
         raise InstallationError("Installation plan has no operations.")
     if not isinstance(plan.basis, EditBasis) or plan.basis.edits is None:
@@ -92,5 +96,3 @@ def validate_plan(plan: InstallPlan, *, experimental_approved: bool = False) -> 
                     f"Replacement is unchanged from the original: {operation.destination}"
                 )
     validate_destinations(tuple(operation.destination for operation in plan.operations))
-    if plan.experimental and not experimental_approved:
-        raise InstallationError("Experimental installation requires explicit approval.")

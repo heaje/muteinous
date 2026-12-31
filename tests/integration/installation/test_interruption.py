@@ -10,16 +10,16 @@ from muteinous.core.filtering.settings import AudioSettings
 from muteinous.infrastructure.installation import (
     FileState,
     InstallationState,
-    Installer,
 )
 from muteinous.infrastructure.installation import files as installation_files
 from muteinous.infrastructure.installation.manifest import load_manifest
 from muteinous.infrastructure.installation.plan import AddFile, InstallPlan, ReplaceFile
+from muteinous.infrastructure.installation.survey import stamp_game
 from muteinous.infrastructure.platform import durable_files
 from muteinous.infrastructure.sources.fingerprints import fingerprint_file
 from muteinous.models.source import SourceAssetId, SourceFingerprint
 
-from .helpers import snapshot
+from .helpers import make_installer, snapshot
 
 pytestmark = pytest.mark.portable
 
@@ -48,6 +48,7 @@ def fixture_tree(
     (game / "audio" / "existing").mkdir(parents=True)
     (game / "audio" / "existing" / "one.bin").write_bytes(b"original one")
     (game / "audio" / "two.bin").write_bytes(b"original two")
+    (game / "game.exe").write_bytes(b"program")
     start = snapshot(game)
     stage.mkdir()
     first = stage / "first.bin"
@@ -83,6 +84,7 @@ def fixture_tree(
             AddFile("mods/deep/new/added.bin", added, fingerprint_file(added)),
         ),
         False,
+        stamp_game(game, ("audio/existing/one.bin", "audio/two.bin")),
     )
     return game, app, plan, start
 
@@ -166,9 +168,9 @@ def test_apply_crash_points_recover_to_original_tree(
         game, app, plan, start = fixture_tree(tmp_path / str(number))
         injector = CrashAt(number)
         crash_injector(monkeypatch, injector)
-        installer = Installer(app)
+        installer = make_installer(app)
         try:
-            installer.apply(game, plan, guard=lambda: None)
+            installer.apply(game, plan)
         except Crash:
             total_points = max(total_points, injector.count)
         else:
@@ -193,7 +195,7 @@ def test_apply_crash_points_recover_to_original_tree(
                     assert (
                         target.exists() and fingerprint_file(target) == record.original
                     ) or (saved.exists() and fingerprint_file(saved) == record.original)
-            Installer(app).restore(game, guard=lambda: None, leave_changed_files=True)
+            make_installer(app).restore(game, leave_changed_files=True)
         assert snapshot(game) == start
         assert_no_owned_temporaries(game)
     assert completed_at is not None
@@ -208,12 +210,12 @@ def test_restore_crash_points_and_retries_recover(
     for number in range(1, 400):
         monkeypatch.undo()
         game, app, plan, start = fixture_tree(tmp_path / str(number))
-        installer = Installer(app)
-        installer.apply(game, plan, guard=lambda: None)
+        installer = make_installer(app)
+        installer.apply(game, plan)
         injector = CrashAt(number)
         crash_injector(monkeypatch, injector)
         try:
-            installer.restore(game, guard=lambda: None, leave_changed_files=True)
+            installer.restore(game, leave_changed_files=True)
         except Crash:
             points = max(points, injector.count)
         else:
@@ -221,7 +223,7 @@ def test_restore_crash_points_and_retries_recover(
             points = injector.count
             break
         monkeypatch.undo()
-        Installer(app).restore(game, guard=lambda: None, leave_changed_files=True)
+        make_installer(app).restore(game, leave_changed_files=True)
         assert snapshot(game) == start
         assert_no_owned_temporaries(game)
     assert completed_at is not None
@@ -236,18 +238,17 @@ def test_apply_then_interrupted_restore_then_retry_recovers(
     for number in range(1, 400):
         monkeypatch.undo()
         game, app, plan, start = fixture_tree(tmp_path / str(number))
-        installer = Installer(app)
-        calls = 0
+        installer = make_installer(app)
+        from muteinous.infrastructure.platform import durable_files
 
-        def crash_before_third_commit() -> None:
-            nonlocal calls
-            calls += 1
-            if calls == 5:
-                raise Crash
+        def crash_on_new_file(source: Path, destination: Path) -> None:
+            raise Crash
+
+        monkeypatch.setattr(durable_files, "rename_new", crash_on_new_file)
 
         with pytest.raises(Crash):
-            installer.apply(game, plan, guard=crash_before_third_commit)
-        status = Installer(app).verify(game)
+            installer.apply(game, plan)
+        status = make_installer(app).verify(game)
         assert [item.state for item in status.files] == [
             FileState.INSTALLED,
             FileState.INSTALLED,
@@ -266,7 +267,7 @@ def test_apply_then_interrupted_restore_then_retry_recovers(
         injector = CrashAt(number)
         crash_injector(monkeypatch, injector)
         try:
-            Installer(app).restore(game, guard=lambda: None, leave_changed_files=True)
+            make_installer(app).restore(game, leave_changed_files=True)
         except Crash:
             points = max(points, injector.count)
         else:
@@ -274,7 +275,7 @@ def test_apply_then_interrupted_restore_then_retry_recovers(
             points = injector.count
             break
         monkeypatch.undo()
-        Installer(app).restore(game, guard=lambda: None, leave_changed_files=True)
+        make_installer(app).restore(game, leave_changed_files=True)
         assert snapshot(game) == start
         assert_no_owned_temporaries(game)
     assert completed_at is not None
@@ -283,8 +284,8 @@ def test_apply_then_interrupted_restore_then_retry_recovers(
 
 def test_linked_temporary_and_destination_is_recovered(tmp_path: Path) -> None:
     game, app, plan, start = fixture_tree(tmp_path)
-    installer = Installer(app)
-    installer.apply(game, plan, guard=lambda: None)
+    installer = make_installer(app)
+    installer.apply(game, plan)
     manifest = load_manifest(
         app / "installations" / installer._key(game.resolve()) / "manifest.json"
     )
@@ -298,6 +299,6 @@ def test_linked_temporary_and_destination_is_recovered(tmp_path: Path) -> None:
     temporary.parent.mkdir(parents=True, exist_ok=True)
     temporary.write_bytes(data)
     destination.hardlink_to(temporary)
-    installer.restore(game, guard=lambda: None, leave_changed_files=True)
+    installer.restore(game, leave_changed_files=True)
     assert snapshot(game) == start
     assert_no_owned_temporaries(game)

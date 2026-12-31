@@ -7,7 +7,11 @@ import stat
 from dataclasses import dataclass
 from pathlib import Path
 
-from muteinous.infrastructure.installation.errors import InstallationError
+from muteinous.infrastructure.installation.errors import (
+    InstallationError,
+    InstallBlocked,
+)
+from muteinous.infrastructure.installation.results import Block, BlockKind, GuardReport
 from muteinous.infrastructure.platform.directory_entry import matching_names
 from muteinous.infrastructure.platform.installation_volume import volume_problem
 from muteinous.infrastructure.storage._filesystem import (
@@ -37,10 +41,21 @@ def validate_root(game_root: Path, app_root: Path) -> tuple[Path, Path]:
         raise InstallationError("Game root must be a non-root directory.")
     if root == app or root in app.parents or app in root.parents:
         raise InstallationError("Game root and application root must be separate.")
-    for path in (root, app):
-        problem = volume_problem(path)
-        if problem is not None:
-            raise InstallationError(problem)
+    problem = volume_problem(root)
+    if problem is not None:
+        raise InstallBlocked(
+            GuardReport(
+                blocks=(
+                    Block(
+                        BlockKind.UNSUPPORTED_DRIVE,
+                        "Muteinous can only change games on a local NTFS drive.",
+                    ),
+                )
+            )
+        )
+    problem = volume_problem(app)
+    if problem is not None:
+        raise InstallationError(problem)
     return root, app
 
 

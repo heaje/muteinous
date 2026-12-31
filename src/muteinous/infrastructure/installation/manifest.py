@@ -13,6 +13,7 @@ from muteinous.infrastructure.installation.paths import (
     validate_destination,
     validate_destinations,
 )
+from muteinous.infrastructure.installation.survey import StampedFile
 from muteinous.infrastructure.platform import durable_files
 from muteinous.infrastructure.storage._filesystem import (
     StorageError,
@@ -41,6 +42,7 @@ _TOP_KEYS = {
     "files",
     "created_directories",
     "left_unchanged",
+    "program_files",
 }
 _FILE_KEYS = {
     "destination",
@@ -80,6 +82,7 @@ class Manifest:
     created_directories: tuple[str, ...]
     left_unchanged: tuple[str, ...]
     version: int = 1
+    program_files: tuple[StampedFile, ...] = ()
 
 
 def _string(value: object, field: str) -> str:
@@ -140,6 +143,10 @@ def manifest_data(manifest: Manifest) -> dict[str, object]:
         ],
         "created_directories": list(manifest.created_directories),
         "left_unchanged": list(manifest.left_unchanged),
+        "program_files": [
+            {"path": item.path, "size": item.size, "modified_ns": item.modified_ns}
+            for item in manifest.program_files
+        ],
     }
 
 
@@ -256,6 +263,22 @@ def parse_manifest(raw: bytes) -> Manifest:
             raise InstallationError(f"Duplicate manifest paths: {field}")
         return result
 
+    programs_value = value["program_files"]
+    if not isinstance(programs_value, list):
+        raise InstallationError("Invalid manifest program files.")
+    programs: list[StampedFile] = []
+    for item in programs_value:
+        if not isinstance(item, dict) or set(item) != {"path", "size", "modified_ns"}:
+            raise InstallationError("Invalid manifest program file record.")
+        path = _relative(item["path"], "program_files.path")
+        size = _size(item["size"], "program_files.size")
+        modified = _size(item["modified_ns"], "program_files.modified_ns")
+        assert size is not None and modified is not None
+        if not path.casefold().endswith((".exe", ".dll")):
+            raise InstallationError("Invalid manifest program path.")
+        programs.append(StampedFile(path, size, modified))
+    if len({item.path.casefold() for item in programs}) != len(programs):
+        raise InstallationError("Duplicate manifest program paths.")
     return Manifest(
         game_root=value["game_root"],
         content_id=value["content_id"],
@@ -274,6 +297,7 @@ def parse_manifest(raw: bytes) -> Manifest:
         files=tuple(files),
         created_directories=path_list("created_directories"),
         left_unchanged=path_list("left_unchanged"),
+        program_files=tuple(programs),
     )
 
 
