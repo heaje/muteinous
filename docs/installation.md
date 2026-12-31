@@ -70,8 +70,15 @@ program outside its folder is not recognised. Anti-cheat installed only
 server-side or elsewhere is not recognised, so no warning is not proof that
 there is no anti-cheat. Update detection uses program files and scanned source
 file sizes and times, and content fingerprints for replaced files. The first
-version supports Windows games on local NTFS drives only; Linux and macOS
-running checks are a later issue.
+version supports Windows games on local NTFS drives only. Installing into a
+game remains Windows-only: Linux/macOS running-game checks (#475) are not
+implemented, so apply and restore are refused there regardless of filesystem.
+Saved originals and the manifest use the volume rule in the
+[storage foundation](storage-foundation.md#filesystem-and-concurrency-limits).
+Tests exercise this machinery on Linux/macOS with a stand-in game system; this
+does not establish real installation support. On macOS, installer file and
+folder flushes fail rather than falling back to a weaker flush, and the app
+folder's parent folder is flushed.
 
 The developer-only plan, apply, verify and restore commands are documented in
 the [install command guide](install-command.md). Every prepared plan is
