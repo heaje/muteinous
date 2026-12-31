@@ -84,9 +84,9 @@ Synthetic tests do not establish behavior on every real archive.
 The [ZIP writer](../src/muteinous/plugins/video_games/formats/containers/zip_writer.py)
 lets the prepare step censor supported sounds stored directly in a ZIP archive,
 recognized by content regardless of suffix: PCM WAV, MS/IMA ADPCM WAV, Ogg
-Opus, and MP3. It uses the same writers and limits as loose files. Only silence
-censorship is supported. Sounds inside a bank inside a ZIP, nested archives,
-and other encodings are unsupported.
+Opus, Ogg Vorbis, and MP3. It uses the same writers and limits as loose
+files. Only silence censorship is supported. Sounds inside a bank inside a
+ZIP, nested archives, and other encodings are unsupported.
 
 The archive is rebuilt, replacing only changed entries. Every other entry keeps
 its stored bytes, name, order in both the local headers and central directory,

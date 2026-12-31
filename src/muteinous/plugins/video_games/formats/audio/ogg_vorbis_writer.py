@@ -1,4 +1,4 @@
-"""Packet-preserving silence edits for loose Ogg Vorbis streams."""
+"""Packet-preserving silence edits for Ogg Vorbis streams."""
 
 from __future__ import annotations
 

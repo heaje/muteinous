@@ -48,7 +48,7 @@ acceptance or playback by any game.
 ## Writing censored Ogg Vorbis
 
 [`write_censored_vorbis`](../src/muteinous/plugins/video_games/formats/audio/ogg_vorbis_writer.py)
-stages silence edits only for loose mono or stereo Ogg Vorbis files. It does
+stages silence edits only for supported mono or stereo Ogg Vorbis files. It does
 not re-encode: selected packets retain their length and header bits, with the
 remaining bits zeroed. File size, page layout, granule positions, headers and
 tags, rate, channels, and sample count are preserved. Silence may extend past
@@ -56,7 +56,8 @@ the requested span by less than half a long block on either side; decoded
 samples farther than one long block from every span are unchanged. The staged
 copy is reread and decoded and refused unless its format, length, headers,
 layout, silence, and outside-margin audio pass validation. Chained,
-multiplexed, and unusual streams are refused. Vorbis inside ZIP, VPK, or P3A
+multiplexed, and unusual streams are refused. Direct Ogg Vorbis entries in ZIP
+and VPK archives are writable through their existing archive routes; P3A Vorbis
 is not writable. Inline sounds in uncompressed UE3 packages and loose `.ogg`
 entries or cooked inline-Ogg `SoundWave` files in UE4 `.pak` are also writable;
 see the [UE3 writing guide](unreal-package-reading.md#writing-censored-audio-back)

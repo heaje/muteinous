@@ -25,7 +25,7 @@ def vpk_parts(segment_id: str, encoding: str) -> tuple[str, str] | None:
     supported = (
         encoding.startswith("wav-pcm-")
         or encoding.startswith("wav-extensible-pcm-")
-        or encoding in ("wav-ms-adpcm", "wav-ima-adpcm", "opus", "mp3")
+        or encoding in ("wav-ms-adpcm", "wav-ima-adpcm", "opus", "mp3", "vorbis")
     )
     if not supported or (encoding == "opus" and entry.casefold().endswith(".wem")):
         return None

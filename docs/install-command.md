@@ -51,8 +51,9 @@ refuse. `--leave-changed` restores the other files and leaves those files
 untouched. Scan again before the next apply: restore does not keep file times.
 
 Only silence in loose PCM/ADPCM WAV, loose Ogg Vorbis, loose Ogg Opus, and MP3;
-inline Vorbis in uncompressed UE3 packages and UE4 `.pak` files; supported direct ZIP/VPK audio entries;
-eligible P3A Ogg Opus entries using the recognized added-mod route or safe
+inline Vorbis in uncompressed UE3 packages and UE4 `.pak` files; supported
+direct ZIP/VPK audio entries, Ogg Vorbis included; eligible P3A Ogg Opus entries
+using the recognized added-mod route or safe
 archive-rewrite fallback; and already-uncompressed 16-bit PCM Wwise media can
 be installed. P3A rewrite saves the original before replacement
 and Restore returns it byte for byte. See the

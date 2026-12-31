@@ -35,6 +35,7 @@ from tests.integration.workflow import test_prepare as prepare_helpers
 from tests.integration.workflow import test_service as helpers
 from tests.support.scanning import write_wav
 from tests.support.speech import speech_pipeline
+from tests.support.vorbis import assert_censored_vorbis, long_stereo_vorbis
 from tests.support.vpk import build_vpk, build_vpk_set
 
 pytestmark = pytest.mark.portable
@@ -47,6 +48,7 @@ def _setup(
     chunked: bool = False,
     unclear: bool = False,
     mod_route: bool = False,
+    vorbis: bool = False,
 ) -> tuple[WorkflowService, GameSession, Review, Path, bytes]:
     folder = tmp_path / "synthetic-installation"
     folder.mkdir()
@@ -55,25 +57,30 @@ def _setup(
     write_wav(audio, data=bytes([240]) * 64000)
     sound = audio.read_bytes()
     archive = folder / "pak01_dir.vpk"
+    vorbis_data = long_stereo_vorbis()
     if chunked:
-        directory, chunks = build_vpk_set(
-            [
-                ("voice.wav", sound, 0, 7),
-                ("other.wav", sound, 0, None),
-                ("readme.txt", b"unchanged entry", 0, None),
-            ]
-        )
+        chunk_entries = [
+            ("voice.wav", sound, 0, 7),
+            ("other.wav", sound, 0, None),
+            ("readme.txt", b"unchanged entry", 0, None),
+        ]
+        if vorbis:
+            chunk_entries.append(("voice.ogg", vorbis_data, 0, 7))
+        directory, chunks = build_vpk_set(chunk_entries)
         archive.write_bytes(directory)
         (folder / "pak01_007.vpk").write_bytes(chunks[7])
     else:
+        vpk_entries: list[tuple[str, bytes, int, bool]] = [
+            ("voice.wav", sound, 0, False),
+            ("other.wav", sound, 0, False),
+            ("readme.txt", b"unchanged entry", 0, False),
+        ]
+        if vorbis:
+            vpk_entries.append(("voice.ogg", vorbis_data, 0, False))
         directory, _ = build_vpk(
             "voice.wav",
             sound,
-            entries=[
-                ("voice.wav", sound, 0, False),
-                ("other.wav", sound, 0, False),
-                ("readme.txt", b"unchanged entry", 0, False),
-            ],
+            entries=vpk_entries,
         )
         archive.write_bytes(directory)
     if unclear:
@@ -126,6 +133,11 @@ def test_vpk_parts_and_scope_signed(
         "pak01_dir.vpk",
         "a.wav",
     )
+    assert vpk_parts("vpk:pak01_dir.vpk::a.ogg", "vorbis") == (
+        "pak01_dir.vpk",
+        "a.ogg",
+    )
+    assert vpk_parts("vpk:pak01_dir.vpk::bank.bnk::17", "vorbis") is None
     assert vpk_parts("vpk:pak01_dir.vpk::a.wem", "opus") is None
     service, _session, review, _archive, _sound = _setup(tmp_path, monkeypatch)
     try:
@@ -187,6 +199,95 @@ def test_vpk_mod_route_adds_and_restore_removes_file(
             assert installer.restore(session.folder).complete
             assert not destination.exists()
             assert not (session.folder / "modx" / "custom" / "muteinous").exists()
+        finally:
+            prepared.close()
+    finally:
+        service.close()
+
+
+def test_vpk_vorbis_chunk_rewrite_installs_and_restores(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, review, archive, _sound = _setup(
+        tmp_path, monkeypatch, chunked=True, vorbis=True
+    )
+    original_dir = archive.read_bytes()
+    chunk = session.folder / "pak01_007.vpk"
+    original_chunk = chunk.read_bytes()
+    source_data = long_stereo_vorbis()
+    try:
+        excluded = frozenset(
+            item.id
+            for item in review.scan.segments
+            if item.id != "vpk:pak01_dir.vpk::voice.ogg"
+        )
+        prepared = session.prepare(review, exclude=excluded)
+        assert isinstance(prepared, PreparedInstall)
+        try:
+            line = next(
+                item
+                for item in prepared.lines
+                if item.segment_id == "vpk:pak01_dir.vpk::voice.ogg"
+            )
+            installer = make_installer(service.app_root)
+            installer.apply(
+                session.folder,
+                prepared.plan,
+                confirmed=(ConfirmationKind.UNPROVEN_LOADING,),
+            )
+            installed_entry = tmp_path / "installed.ogg"
+            extract_entry(
+                archive,
+                read_layout(archive),
+                "voice.ogg",
+                installed_entry,
+                volume=chunk,
+            )
+            assert_censored_vorbis(
+                source_data, installed_entry.read_bytes(), line.ranges
+            )
+            assert installer.restore(session.folder).complete
+            assert archive.read_bytes() == original_dir
+            assert chunk.read_bytes() == original_chunk
+        finally:
+            prepared.close()
+    finally:
+        service.close()
+
+
+def test_vpk_vorbis_mod_route_adds_and_restore_removes_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, review, archive, _sound = _setup(
+        tmp_path, monkeypatch, mod_route=True, vorbis=True
+    )
+    original = archive.read_bytes()
+    source_data = long_stereo_vorbis()
+    destination = session.folder / "modx" / "custom" / "muteinous" / "voice.ogg"
+    try:
+        excluded = frozenset(
+            item.id
+            for item in review.scan.segments
+            if item.id != "vpk:pak01_dir.vpk::voice.ogg"
+        )
+        prepared = session.prepare(review, exclude=excluded)
+        assert isinstance(prepared, PreparedInstall)
+        try:
+            line = next(
+                item
+                for item in prepared.lines
+                if item.segment_id == "vpk:pak01_dir.vpk::voice.ogg"
+            )
+            installer = make_installer(service.app_root)
+            installer.apply(
+                session.folder,
+                prepared.plan,
+                confirmed=(ConfirmationKind.UNPROVEN_LOADING,),
+            )
+            assert archive.read_bytes() == original
+            assert_censored_vorbis(source_data, destination.read_bytes(), line.ranges)
+            assert installer.restore(session.folder).complete
+            assert not destination.exists()
         finally:
             prepared.close()
     finally:
