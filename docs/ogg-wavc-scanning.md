@@ -25,8 +25,9 @@ stages edits only for loose Ogg Opus files. It keeps the headers, tags, packet
 timings, page granules and identifiers, sample count and pre-skip, plus every
 audio packet outside the edit windows byte for byte. It re-encodes packets
 within about 10 ms before and 50 ms after each cut, rounded outward to whole
-packets. Decoded audio before a cut is bit-identical; the re-encoded portions
-and a short stretch after them differ slightly because Opus is lossy.
+packets. The writer verifies bit-identical decoded audio before the first edit
+window; the re-encoded portions and a short stretch after them differ slightly
+because Opus is lossy.
 
 Vorbis, Opus files inside containers, unsupported layouts, mixed packet
 durations in a window, and styles other than silence are refused. The staged
