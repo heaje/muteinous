@@ -70,6 +70,7 @@ class PakDirectory:
     entries: tuple[PakEntry, ...]
     problems: tuple[tuple[str, Exception], ...]
     mount: str = ""
+    deleted: tuple[str, ...] = ()
 
 
 def _check(cancelled: Callable[[], bool] | None) -> None:
@@ -331,6 +332,7 @@ def read_directory(
         if count > MAX_ENTRIES or count > (len(raw) - reader.pos) // 4:
             raise MalformedFormat("invalid pak entry count")
         entries = []
+        deleted: list[str] = []
         total_blocks = 0
         total_path_characters = 0
         for _ in range(count):
@@ -408,6 +410,7 @@ def read_directory(
         if dirs > MAX_ENTRIES:
             raise MalformedFormat("directory count exceeds limit")
         entries = []
+        deleted = []
         directory_entries = 0
         decoded_records: dict[int, PakEntry] = {}
         for _ in range(dirs):
@@ -423,11 +426,12 @@ def read_directory(
                 name, reference = dr.string(), dr.number("<i")
                 directory_entries += 1
                 path = (directory.lstrip("/") + name) if directory != "/" else name
+                if reference == -(1 << 31):
+                    deleted.append(path)
+                    continue
                 total_path_characters += len(directory) + len(name)
                 if total_path_characters > MAX_TOTAL_PATH_CHARACTERS:
                     raise UnsupportedFormat("pak path data exceeds supported limit")
-                if reference == -(1 << 31):
-                    continue
                 if reference < 0:
                     index = -reference - 1
                     if index >= len(nonencoded):
@@ -489,6 +493,7 @@ def read_directory(
         tuple(sorted(valid, key=lambda item: item.offset)),
         tuple(problems),
         mount,
+        tuple(deleted) + tuple(entry.path for entry in entries if entry.deleted),
     )
 
 

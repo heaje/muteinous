@@ -6,7 +6,6 @@ import tempfile
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath
-from typing import BinaryIO, cast
 
 from blake3 import blake3
 
@@ -104,19 +103,6 @@ class PakIndex:
 def _check(cancelled: Callable[[], bool] | None) -> None:
     if cancelled is not None and cancelled():
         raise ReadCancelled("Pak copy operation cancelled")
-
-
-def _digest(stream: BinaryIO, offset: int, size: int) -> bytes:
-    digest = blake3()
-    stream.seek(offset)
-    remaining = size
-    while remaining:
-        block = stream.read(min(_BLOCK, remaining))
-        if not block:
-            raise OSError("short pak Ogg read")
-        digest.update(block)
-        remaining -= len(block)
-    return digest.digest()
 
 
 def index_pak(
@@ -301,57 +287,62 @@ def plan_pak_copies(
             target_sounds[key] = matches[0]
     cache = digests if digests is not None else {}
 
+    def content_digest(
+        archive_name: str, entry: PakEntry, offset: int = 0, amount: int | None = None
+    ) -> bytes:
+        length = entry.size - offset if amount is None else amount
+        digest = blake3()
+        position = 0
+
+        def consume(block: bytes) -> None:
+            nonlocal position
+            first = max(0, offset - position)
+            last = min(len(block), offset + length - position)
+            if first < last:
+                digest.update(block[first:last])
+            position += len(block)
+
+        with paths(archive_name).open("rb") as archive:
+            copy_entry(
+                archive,
+                index.directories[archive_name],
+                entry,
+                consume,
+                archive_key=archive_key,
+                cancelled=cancelled,
+            )
+        if offset < 0 or length < 0 or position < offset + length:
+            raise OSError("short pak entry range")
+        return digest.digest()
+
     def identity(sound: _Sound) -> bytes:
         loc = (sound.archive, sound.entry.path, sound.offset, sound.size)
         if loc not in cache:
-            with paths(sound.archive).open("rb") as stream:
-                directory = index.directories[sound.archive]
-                with tempfile.TemporaryFile() as temp:
-                    copy_entry(
-                        stream,
-                        directory,
-                        sound.entry,
-                        temp.write,
-                        archive_key=archive_key,
-                        cancelled=cancelled,
-                    )
-                    cache[loc] = _digest(cast(BinaryIO, temp), sound.offset, sound.size)
+            cache[loc] = content_digest(
+                sound.archive, sound.entry, sound.offset, sound.size
+            )
         return bytes(cache[loc])
 
+    target_sizes = {sound.size for sound in target_sounds.values()}
     grouped: dict[bytes, list[str]] = {}
     for key, sound in target_sounds.items():
         _check(cancelled)
         grouped.setdefault(identity(sound), []).append(key)
-    all_ids = {sound: identity(sound) for sound in index.sounds}
-
-    def content_digest(archive_name: str, entry: PakEntry) -> bytes:
-        directory = index.directories[archive_name]
-        with (
-            paths(archive_name).open("rb") as archive,
-            tempfile.TemporaryFile() as content,
-        ):
-            copy_entry(
-                archive,
-                directory,
-                entry,
-                content.write,
-                archive_key=archive_key,
-                cancelled=cancelled,
-            )
-            content.seek(0)
-            digest = blake3()
-            while True:
-                _check(cancelled)
-                block = content.read(_BLOCK)
-                if not block:
-                    return digest.digest()
-                digest.update(block)
+    eligible_sounds = tuple(
+        sound for sound in index.sounds if sound.size in target_sizes
+    )
+    all_ids = {sound: identity(sound) for sound in eligible_sounds}
 
     virtual_entries: dict[str, list[tuple[str, PakEntry]]] = {}
     for archive_name, directory in index.directories.items():
         for entry in directory.entries:
             virtual = (directory.mount + entry.path).casefold()
             virtual_entries.setdefault(virtual, []).append((archive_name, entry))
+    deleted_virtuals = {
+        (directory.mount + path).casefold()
+        for directory in index.directories.values()
+        for path in directory.deleted
+    }
 
     edits: dict[bytes, PakEdit] = {}
     instructions: dict[str, AudioInstruction] = {}
@@ -401,7 +392,11 @@ def plan_pak_copies(
                     if item is not None
                 )
             }
+            if desired & deleted_virtuals:
+                issue = CopyProblem.OTHER_COPY
             for virtual in desired:
+                if issue is not None:
+                    break
                 candidates = virtual_entries.get(virtual, ())
                 digests_at_path = {
                     content_digest(archive_name, entry)

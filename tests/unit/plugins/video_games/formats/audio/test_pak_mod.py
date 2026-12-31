@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 
+from muteinous.core.archive_key import ArchiveKey
 from muteinous.core.audio.pcm import CensorSpan, PCMFormat
 from muteinous.core.filtering.audio_edits import AudioInstruction
 from muteinous.core.filtering.settings import AudioStyle
@@ -26,7 +27,7 @@ from muteinous.plugins.video_games.formats.containers.pak import (
 )
 from muteinous.plugins.video_games.formats.errors import MalformedFormat
 from tests.support.legacy_package import build_package
-from tests.support.pak import PakFixtureEntry, build_pak
+from tests.support.pak import PakFixtureEntry, build_pak, build_v11_pak_many
 from tests.support.vorbis import synthetic_vorbis
 
 
@@ -239,3 +240,91 @@ def test_unreadable_unrelated_texture_does_not_block_pak(tmp_path: Path) -> None
         )
     )
     assert not index_pak(((source.name, source),)).unchecked
+
+
+def test_delete_record_at_virtual_path_refuses_group(tmp_path: Path) -> None:
+    source = tmp_path / "source.pak"
+    source.write_bytes(
+        build_pak(
+            (
+                PakFixtureEntry("Audio/voice.ogg", synthetic_vorbis()),
+                PakFixtureEntry("Audio/voice.ogg", b"", deleted=True),
+            )
+        )
+    )
+    index = index_pak(((source.name, source),))
+    assert index.directories[source.name].deleted == ("Audio/voice.ogg",)
+    data = synthetic_vorbis()
+    reader = OGG_FORMAT.open(io.BytesIO(data), len(data))
+    try:
+        target = PakTarget(
+            source.name, "Audio/voice.ogg", reader.info, _instruction(reader.info)
+        )
+    finally:
+        reader.close()
+    assert plan_pak_copies(index, {"voice": target}, lambda _name: source).problems == {
+        "voice": "other-copy"
+    }
+
+
+def test_v11_delete_record_name_not_in_entries_refuses_group(tmp_path: Path) -> None:
+    source = tmp_path / "v11.pak"
+    source.write_bytes(
+        build_v11_pak_many(
+            (
+                PakFixtureEntry("Audio/voice.ogg", synthetic_vorbis()),
+                PakFixtureEntry("Audio/voice.ogg", b"", deleted=True),
+            )
+        )
+    )
+    index = index_pak(((source.name, source),))
+    assert index.directories[source.name].deleted == ("Audio/voice.ogg",)
+    data = synthetic_vorbis()
+    reader = OGG_FORMAT.open(io.BytesIO(data), len(data))
+    try:
+        target = PakTarget(
+            source.name, "Audio/voice.ogg", reader.info, _instruction(reader.info)
+        )
+    finally:
+        reader.close()
+    assert plan_pak_copies(index, {"voice": target}, lambda _name: source).problems == {
+        "voice": "other-copy"
+    }
+
+
+def test_encrypted_target_and_old_pak_refuse_with_contract_problems(
+    tmp_path: Path,
+) -> None:
+    data = synthetic_vorbis()
+    reader = OGG_FORMAT.open(io.BytesIO(data), len(data))
+    try:
+        info = reader.info
+    finally:
+        reader.close()
+    instruction = _instruction(info)
+    key_bytes = bytes(range(32))
+    encrypted = tmp_path / "encrypted.pak"
+    encrypted.write_bytes(
+        build_pak(
+            (PakFixtureEntry("voice.ogg", data, encrypted=True),),
+            key=key_bytes,
+        )
+    )
+    encrypted_index = index_pak(
+        ((encrypted.name, encrypted),), archive_key=ArchiveKey(key_bytes)
+    )
+    encrypted_target = PakTarget(encrypted.name, "voice.ogg", info, instruction)
+    assert plan_pak_copies(
+        encrypted_index,
+        {"voice": encrypted_target},
+        lambda _name: encrypted,
+        archive_key=ArchiveKey(key_bytes),
+    ).problems == {"voice": "encrypted"}
+
+    old = tmp_path / "old.pak"
+    old.write_bytes(build_pak((PakFixtureEntry("voice.ogg", data),), version=1))
+    old_index = index_pak(((old.name, old),))
+    old_target = PakTarget(old.name, "voice.ogg", info, instruction)
+    assert plan_pak_copies(
+        old_index, {"voice": old_target}, lambda _name: old
+    ).problems == {"voice": "layout"}
